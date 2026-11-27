@@ -14,9 +14,10 @@
 <label>Compare <select id="reference"><option>None</option></select></label><button id="prev" aria-label="Previous sequence window">←</button><button id="next" aria-label="Next sequence window">→</button></div>
 <div id="seqScale" hidden><button id="wholeRecord">Whole record</button><label>Zoom <input id="sequenceZoom" type="range" min="0" max="1000" step="1" value="0"></label><output id="visibleRange"></output></div>
 <div id="sequenceBody"></div></section>
-<section id="plots"><h1>Plots</h1><select id="metric" aria-label="Plot metric"></select>
-<div id="measurementControls" hidden><select id="measureView" aria-label="Measurement display"><option value="SD">Mean ± SD</option><option value="SEM">Mean ± SEM</option><option value="individual">Individual readings</option></select>
-<button id="measurementDetails">Source records…</button></div>
+<section id="plots"><h1>Plots <button id="exportPlot" disabled>Save plot PNG…</button></h1><select id="metric" aria-label="Plot metric"></select>
+<div id="measurementControls" hidden><select id="xMetric" aria-label="Horizontal axis"></select>
+<select id="measureView" aria-label="Measurement display"><option value="SD">Mean ± SD</option><option value="SEM">Mean ± SEM</option><option value="individual">Individual readings</option></select>
+<button id="measurementDetails">Source records…</button><button id="exportComparison" hidden>Export comparison…</button></div>
 <div id="plot"></div><div id="plotInfo" class="caption"></div></section>
 <section id="structures"><h1>Structures <small id="coordinate"></small></h1><div id="referenceScope" hidden></div><div class="strip"><select id="model" aria-label="Coordinate file"></select><select id="style" aria-label="Structure representation"><option>Stick</option><option>Cartoon</option><option>Sphere</option></select><button id="fit">Fit</button></div><div id="molecule"><span>Select a component to inspect coordinates.</span></div></section>
 </main><footer role="status" id="status">Open a project or explore the synthetic example.</footer>

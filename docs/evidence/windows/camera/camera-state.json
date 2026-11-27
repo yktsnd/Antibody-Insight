@@ -28,7 +28,7 @@
     }
   },
   "webview2_runtime": "158.0.4370.33",
-  "structure_a": "f50e66c0d05e406e89dff547e88d6f19",
+  "structure_a": "000d99d5302b4c6c84938eb0b1fe7dcc",
   "camera_a": {
     "component_order": [
       "modelGroup.x",
@@ -111,7 +111,7 @@
       -0.6167007245604403
     ]
   },
-  "structure_b": "f3f774c6af2c40478c1a7f654cac7103",
+  "structure_b": "088a6dc638d84648985a966cc0912e16",
   "camera_b": {
     "initial_without_stored_camera": [
       -3.08375,

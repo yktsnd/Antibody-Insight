@@ -23,6 +23,8 @@ class Desktop:
         self._lock = RLock()
         self._alignment_lock = Lock()
         self._alignment = None
+        self._comparison = None
+        self._comparison_version = 0
 
     def _check(self, session):
         if self._path is None or session != self._session:
@@ -57,6 +59,7 @@ class Desktop:
         with self._lock:
             self._session = uuid4().hex
             self._path, self._pending, self._inspected, self._alignment = file, None, None, None
+            self._comparison = None
             return self.current()
 
     def inspect(self, session, key):
@@ -194,7 +197,50 @@ class Desktop:
             except sqlite3.IntegrityError as error:
                 raise ValueError("A component label or imported observation already exists. No rows were saved.") from error
             self._pending = None
+            self._comparison = None
+            self._comparison_version += 1
             return self.current()
+
+    def compare_metrics(self,session,x_axis,y_axis):
+        from .comparison import compare
+        with self._lock:
+            self._check(session)
+            path=self._path
+            self._comparison_version+=1
+            version=self._comparison_version
+        result=compare(path,x_axis,y_axis)
+        with self._lock:
+            self._check(session)
+            token=uuid4().hex
+            if version==self._comparison_version:
+                self._comparison=token,result
+            return dict(token=token,**{k:v for k,v in result.items() if k!="records"})
+
+    def export_comparison(self,session,token):
+        from .comparison import workbook
+        with self._lock:
+            self._check(session)
+            if not self._comparison or self._comparison[0]!=token:
+                raise ValueError("Reopen the comparison before exporting.")
+            result=self._comparison[1]
+        dest=self._choose(True,("Excel workbook (*.xlsx)",),"Candidate comparison.xlsx")
+        if dest is None:
+            return False
+        data=workbook(result)
+        return self._write_export(session,dest,data,{".xlsx"})
+
+    def export_plot(self,session,image):
+        import base64
+        with self._lock:
+            self._check(session)
+        prefix="data:image/png;base64,"
+        if not isinstance(image,str) or len(image)>32*1024*1024 or not image.startswith(prefix):
+            raise ValueError("The plot image is unavailable.")
+        data=base64.b64decode(image[len(prefix):],validate=True)
+        if not data.startswith(b"\x89PNG\r\n\x1a\n") or data[-8:-4]!=b"IEND":
+            raise ValueError("Invalid plot image.")
+        dest=self._choose(True,("PNG image (*.png)",),"Plot.png")
+        return dest is not None and self._write_export(session,dest,data,{".png"})
 
     def save_view(self, session, state):
         with self._lock:
@@ -219,15 +265,18 @@ class Desktop:
         dest = self._choose(True, ("FASTA (*.fasta)",), name)
         if dest is None:
             return False
+        return self._write_export(session,dest,data.encode("utf-8"),{".fa",".fasta",".fna",".faa"})
+
+    def _write_export(self,session,dest,data,suffixes):
         with self._lock:
             self._check(session)
-            if dest.suffix.lower() not in {".fa",".fasta",".fna",".faa"} or dest.resolve() == self._path.resolve():
-                raise ValueError("Choose a FASTA filename.")
+            if dest.suffix.lower() not in suffixes or dest.resolve() == self._path.resolve():
+                raise ValueError("Choose a filename with a supported export extension.")
             import tempfile
             with tempfile.NamedTemporaryFile(dir=dest.parent,delete=False) as f:
                 temp = Path(f.name)
             try:
-                temp.write_bytes(data.encode("utf-8"))
+                temp.write_bytes(data)
                 os.replace(temp,dest)
             finally:
                 temp.unlink(missing_ok=True)
