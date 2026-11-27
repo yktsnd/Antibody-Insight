@@ -69,7 +69,7 @@ MEASUREMENT_SCHEMA = """CREATE TABLE IF NOT EXISTS measurement_detail(
 
 
 def measurements(db):
-    fields = "o.id,o.candidate,o.metric,o.value,o.unit,o.kind,o.sample,o.conditions,o.source,o.event_time,o.filename,o.row_no"
+    fields = "o.id,o.candidate,o.metric,o.value,o.unit,o.kind,o.sample,o.conditions,o.source,o.event_time,o.filename,o.row_no,o.hash,o.imported"
     has_details = db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='measurement_detail'").fetchone()
     if has_details:
         query = f"""SELECT {fields},coalesce(d.statistic,'Individual') AS statistic,

@@ -37,6 +37,12 @@ Use **Import → Choose file**, review the assignments and choose **Save reviewe
 
 Keep the project on a local drive. Close the application before copying its `.ais` file for backup. Install dependencies before working offline. Project data and the viewer assets are local.
 
+## Compare two metrics
+
+In the example, import the measurement series above. In **Plots**, choose **Demo signal** for the vertical axis and **Example recovery** for the horizontal axis. Each point represents one candidate. Both axes use the displayed unit, origin, conditions and source. A candidate contributes when each axis has one numeric mean or one ungrouped numeric record. **Source records** shows which candidates have missing or ambiguous values. The displayed Pearson correlation uses the included pairs and is undefined for constant axes or fewer than two pairs.
+
+Click a point to inspect its candidate. **Save plot PNG** writes a 1,920 × 1,200 image with axis context and the selection. **Export comparison** saves an Excel workbook with the correlation, candidate values, exclusions and imported source records, including sample IDs, event times, filenames and SHA-256 fingerprints.
+
 ## Build and verify
 
 ```powershell

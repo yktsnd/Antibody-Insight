@@ -13,6 +13,8 @@ let alignment=null, aligning=false;
 let ticket = 0, modelTicket = 0, refTicket = 0, pendingSave = Promise.resolve();
 let queuedView = null, saving = false;
 let metricGroups = [], plotDraw = Promise.resolve();
+let comparison=null, comparisonTicket=0;
+let plotTicket=0, renderedPlot=null;
 const msg = text => { by("status").textContent = text; };
 const report = error => {
   const message = error?.message || String(error);
@@ -499,6 +501,23 @@ function prepareMetric(){
   select.append(opt("Component length · amino acids","AA"),opt("Component length · nucleotides","DNA"));
   if(![...select.options].some(o=>o.value===view.metric))view.metric=select.options[0].value;
   select.value=view.metric;
+  prepareAxes();
+}
+function prepareAxes(){
+  const x=by("xMetric"), y=by("metric");
+  const options=[...y.options].filter(o=>metricGroups.some(([key])=>key===o.value)&&o.value!==view.metric);
+  x.replaceChildren(opt("X · Candidate",""),...options.map(o=>opt("X · "+o.text,o.value)));
+  if(!metricGroups.some(([key])=>key===view.metric)||!options.some(o=>o.value===view.xMetric))view.xMetric="";
+  x.value=view.xMetric;x.hidden=!options.length;
+  refreshComparison().catch(report);
+}
+async function refreshComparison(){
+  const version=++comparisonTicket;
+  comparison=null;
+  if(!view.xMetric)return;
+  const result=await api().compare_metrics(project.session,JSON.parse(view.xMetric),JSON.parse(view.metric));
+  if(version!==comparisonTicket)return;
+  comparison=result;drawPlot();
 }
 function selectedSummaries(){
   const rows=metricGroups.find(([key])=>key===view.metric)?.[1];
@@ -525,6 +544,17 @@ function showMeasurementRecords(){
     }
     box.append(node("h3",title),t);
   }
+  if(comparison){
+    table("Candidate pairs",["Candidate","X","X basis","Y","Y basis"],comparison.pairs
+      .map(p=>[p.label,p.x,p.x_basis,p.y,p.y_basis]));
+    for(const [axis,key] of [["X",view.xMetric],["Y",view.metric]]){
+      const source=metricGroups.find(([k])=>k===key)[1];
+      table(axis+" · "+source[0].metric,["Candidate","Sample","Value","Unit","Record","Set","Conditions","Source","File"],
+        source.filter(r=>!selected||r.candidate===selected).map(r=>[owner(r.candidate),r.sample,r.value,r.unit,r.statistic,r.replicate_set,r.conditions,r.source,r.filename]));
+    }
+    by("recordsDialog").showModal();
+    return;
+  }
   const matching=rows.filter(r=>!selected||r.candidate===selected);
   table("Means",["Candidate","Replicate set","Origin","Mean","SD","SEM","n"],selectedSummaries()
     .filter(r=>!selected||r.candidate===selected).map(r=>[owner(r.candidate),r.replicate_set,r.origin,r.value,r.sd,r.sem,r.n]));
@@ -534,15 +564,24 @@ function showMeasurementRecords(){
   by("recordsDialog").showModal();
 }
 function drawPlot(){
+  const version=++plotTicket;
+  renderedPlot=null;
+  by("exportPlot").disabled=true;
+  by("exportComparison").disabled=true;
   const item=selectedComponent(), selected=item?.candidate;
   const metric=metricGroups.find(([key])=>key===view.metric);
   let points=[],axis="",missing=0;
   const summaries=selectedSummaries();
   const display=summaries.length ? (view.measureView||"SD") : "individual";
   by("measurementControls").hidden=!metric;
+  by("measureView").hidden=Boolean(view.xMetric);
+  by("exportComparison").hidden=!comparison;
   by("measureView").value=display;
   by("measureView").disabled=!summaries.length;
-  if(metric){
+  if(metric && view.xMetric){
+    points=(comparison?.pairs||[]).filter(p=>p.included).map(p=>({key:p.candidate,name:p.label,x:p.x,y:p.y,label:p.x_basis+" / "+p.y_basis}));
+    axis=metric[1][0].metric+" ("+metric[1][0].unit+")";
+  }else if(metric){
     const rows=metric[1];
     if(display==="individual"){
       points=rows.filter(r=>r.statistic==="Individual"&&r.value!==null)
@@ -569,21 +608,50 @@ function drawPlot(){
     marker:{size:points.map(p=>(p.component?p.component===item?.id:p.key===selected)?12:8),
       color:points.map(p=>(p.component?p.component===item?.id:p.key===selected)?"#c96a19":"#26776f")},
     hovertemplate:"%{customdata[2]} · %{customdata[3]}<br>%{y}<extra></extra>"};
-  if(metric && display!=="individual")trace.error_y={type:"data",array:points.map(p=>p.error),visible:true};
+  if(metric && !view.xMetric && display!=="individual")trace.error_y={type:"data",array:points.map(p=>p.error),visible:true};
   const layout={margin:{l:52,r:12,t:12,b:45},xaxis:{type:"category",categoryorder:"array",categoryarray:labels,tickmode:"array",tickvals:labels,ticktext:labels.map(k=>safeLabel(owner(k))),automargin:true},
     yaxis:{title:{text:safeLabel(axis)},automargin:true},showlegend:false,dragmode:false,paper_bgcolor:"white",plot_bgcolor:"#f5f8f6"};
   by("plotInfo").textContent=metric?points.length+(display==="individual"?" observations":" means")+" · "+missing+" candidates without a plotted value":"";
+  if(metric && view.xMetric){
+    const [name,unit]=JSON.parse(view.xMetric);
+    trace.x=points.map(p=>p.x);
+    trace.hovertemplate="%{customdata[2]}<br>X %{x} · Y %{y}<br>%{customdata[3]}<extra></extra>";
+    layout.xaxis={title:{text:safeLabel(name+" ("+unit+")")},automargin:true};
+    by("plotInfo").textContent=comparison?"Pearson r "+(comparison.r==null?"undefined":comparison.r.toFixed(3))+
+      " · "+comparison.n+" paired candidates · "+(comparison.pairs.length-comparison.n)+" excluded":"Comparing candidates…";
+  }
   plotDraw=plotDraw.catch(report).then(async()=>{
-    if(project?.session!==session)return;
+    if(project?.session!==session || version!==plotTicket)return;
     await Plotly.react(box,points.length?[trace]:[],layout,{displayModeBar:false,responsive:true});
+    if(version!==plotTicket)return;
+    if(points.length){
+      const description=[by("metric").selectedOptions[0].text];
+      if(view.xMetric)description.push(by("xMetric").selectedOptions[0].text);
+      else if(metric)description.push(by("measureView").selectedOptions[0].text);
+      description.push(by("plotInfo").textContent);
+      if(selected)description.push("Selected candidate · "+owner(selected));
+      renderedPlot={trace,layout,session,version,description:description.filter(Boolean)};
+      by("exportPlot").disabled=false;
+    }
+    by("exportComparison").disabled=!comparison;
     box.removeAllListeners("plotly_click");
     box.on("plotly_click",e=>{
-      if(project?.session!==session)return;
+      if(project?.session!==session || version!==plotTicket)return;
       const [candidate,component]=e.points[0].customdata;
       const id=component||(selectedComponent()?.candidate===candidate?view.component:project.components.find(c=>c.candidate===candidate)?.id);
       if(id) select(id).catch(report);
     });
   });
+}
+async function savePlot(){
+  const snapshot=renderedPlot;
+  if(!snapshot)return;
+  const lines=snapshot.description.map(s=>safeLabel(s));
+  const layout={...snapshot.layout,margin:{...snapshot.layout.margin,t:35+20*lines.length},
+    title:{text:lines.join("<br>"),font:{size:14},x:0.04,xanchor:"left"}};
+  const png=await Plotly.toImage({data:[snapshot.trace],layout},{format:"png",width:960,height:600,scale:2});
+  if(snapshot.version!==plotTicket)throw new Error("The plot changed. Save the current view again.");
+  if(await api().export_plot(snapshot.session,png))msg("Plot image saved.");
 }
 function resetPreview(){
   packet=null;by("preview").replaceChildren();by("confirm").hidden=true;by("importError").textContent="";
@@ -659,7 +727,10 @@ function renderPreview(result){
   by("confirm").hidden=false;
 }
 action("newProject",()=>openProject("new"));action("openProject",()=>openProject("open"));action("example",()=>openProject("example"));
-action("filter",drawTree,"input");action("metric",()=>{view.metric=by("metric").value;drawTree();drawPlot();return save();},"change");
+action("filter",drawTree,"input");action("metric",()=>{view.metric=by("metric").value;prepareAxes();drawTree();drawPlot();return save();},"change");
+action("xMetric",()=>{view.xMetric=by("xMetric").value;const result=refreshComparison();drawPlot();return Promise.all([result,save()]);},"change");
+action("exportComparison",async()=>{if(comparison && await api().export_comparison(project.session,comparison.token))msg("Comparison workbook exported.");});
+action("exportPlot",savePlot);
 action("measureView",()=>{view.measureView=by("measureView").value;drawPlot();return save();},"change");
 action("measurementDetails",showMeasurementRecords);
 action("pos",()=>at(Number(by("pos").value)),"change");action("prev",()=>at(Math.max(1,view.position-sequenceWindow().width)));action("next",()=>at(Math.min(detail.seq.length,view.position+sequenceWindow().width)));
