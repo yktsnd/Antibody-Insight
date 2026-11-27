@@ -138,7 +138,62 @@ class Desktop:
                     positions = []
                 return dict(dict(row), mapping=positions)
 
-    def preview(self, session, kind, component=None):
+    def overlay(self,session,component,fixed_key,moving_component,moving_key,bounds=None):
+        from .alignment import align_pair
+        if fixed_key==moving_key:
+            raise ValueError("Choose two different structures.")
+        with self._lock:
+            self._check(session)
+            fixed=self.coordinates(session,component,fixed_key)
+            moving=self.coordinates(session,moving_component,moving_key)
+            with project.connection(self._path) as db:
+                rows={r["id"]:r for r in db.execute("SELECT id,seq,kind FROM component WHERE id IN (?,?)",
+                                                  (component,moving_component))}
+        a,b=rows[component],rows[moving_component]
+        if a["kind"]!="AA" or b["kind"]!="AA":
+            raise ValueError("Superposition requires registered protein sequences.")
+        if a["seq"]==b["seq"]:
+            columns=[[i,i] for i in range(1,len(a["seq"])+1)]
+        else:
+            aligned=align_pair(a["seq"],b["seq"],"AA")
+            if not aligned["unique"]:
+                raise ValueError("Multiple optimal alignments prevent an unambiguous structure comparison.")
+            columns=[pair for pair in aligned["columns"] if None not in pair]
+        fit_columns=columns
+        if bounds is not None:
+            if (not isinstance(bounds,list) or len(bounds)!=2 or any(type(n) is not int for n in bounds)
+                    or not 1<=bounds[0]<=bounds[1]<=len(a["seq"])):
+                raise ValueError("Fit range must use valid positions on the displayed sequence.")
+            fit_columns=[(i,j) for i,j in columns if bounds[0]<=i<=bounds[1]]
+        result=structures.superpose(fixed,moving,fit_columns)
+        with self._lock:
+            self._check(session)
+        return dict(result,moving=moving,correspondence=columns,fit_positions=len(fit_columns),bounds=bounds)
+
+    def model_catalog(self,session):
+        with self._lock:
+            self._check(session)
+            with project.connection(self._path) as db:
+                return [dict(r) for r in db.execute(
+                    "SELECT id,component,filename,chain,origin FROM structure WHERE chain<>'' ORDER BY rowid")]
+
+    def structure_values(self,session,component,key):
+        with self._lock:
+            self._check(session)
+            with project.connection(self._path) as db:
+                if db.execute("SELECT 1 FROM structure WHERE id=? AND component=?",(key,component)).fetchone() is None:
+                    raise ValueError("The selected coordinates are unavailable.")
+                return project.structure_metrics(db,"WHERE s.id=? ORDER BY m.rowid",key)
+
+    def select_representative(self,session,component,key):
+        with self._lock:
+            self._check(session)
+            project.set_representative(self._path,component,key)
+            self._comparison = None
+            self._comparison_version += 1
+            return self.current()
+
+    def preview(self, session, kind, component=None, structure=None):
         with self._lock:
             self._check(session)
             self._pending = None
@@ -164,6 +219,10 @@ class Desktop:
                             } for f in r["features"]]) for r in packet["records"]])
             else:
                 output = dict(records=packet["records"])
+            if packet["mode"]=="structure_metrics":
+                target=self.coordinates(session,component,structure)
+                packet["structure"]=structure
+                output["target"]=dict(filename=target["filename"],chain=target["chain"],origin=target["origin"])
         return self._preview_result(session,packet,output)
 
     def preview_measurements(self, session, content):
@@ -189,6 +248,8 @@ class Desktop:
             try:
                 if packet["mode"] == "structure":
                     structures.save(self._path,packet,options.get("chain"),options["origin"])
+                elif packet["mode"] == "structure_metrics":
+                    project.commit_structure_metrics(self._path,packet,packet["structure"])
                 else:
                     bindings = options.get("bindings")
                     if bindings is not None and len(bindings) != len(packet["records"]):
@@ -230,16 +291,22 @@ class Desktop:
         return self._write_export(session,dest,data,{".xlsx"})
 
     def export_plot(self,session,image):
+        return self._write_image(session,image,"Plot.png")
+
+    def export_structure_image(self,session,image):
+        return self._write_image(session,image,"Structure.png")
+
+    def _write_image(self,session,image,name):
         import base64
         with self._lock:
             self._check(session)
         prefix="data:image/png;base64,"
         if not isinstance(image,str) or len(image)>32*1024*1024 or not image.startswith(prefix):
-            raise ValueError("The plot image is unavailable.")
+            raise ValueError("The image is unavailable.")
         data=base64.b64decode(image[len(prefix):],validate=True)
         if not data.startswith(b"\x89PNG\r\n\x1a\n") or data[-8:-4]!=b"IEND":
             raise ValueError("Invalid plot image.")
-        dest=self._choose(True,("PNG image (*.png)",),"Plot.png")
+        dest=self._choose(True,("PNG image (*.png)",),name)
         return dest is not None and self._write_export(session,dest,data,{".png"})
 
     def save_view(self, session, state):
@@ -248,6 +315,23 @@ class Desktop:
             with project.connection(self._path) as db:
                 db.execute("INSERT OR REPLACE INTO meta VALUES('view',?)",(json.dumps(state,allow_nan=False),))
             return True
+
+    def bookmarks(self,session):
+        with self._lock:
+            self._check(session)
+            return project.bookmark_names(self._path)
+
+    def add_bookmark(self,session,name,state):
+        with self._lock:
+            self._check(session)
+            project.add_bookmark(self._path,name,state)
+            return project.bookmark_names(self._path)
+
+    def open_bookmark(self,session,name):
+        with self._lock:
+            self._check(session)
+            project.restore_bookmark(self._path,name)
+            return self.current()
 
     def export_fasta(self, session, keys):
         with self._lock:

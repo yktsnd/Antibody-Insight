@@ -66,11 +66,99 @@ def create_project(path):
 MEASUREMENT_SCHEMA = """CREATE TABLE IF NOT EXISTS measurement_detail(
  observation TEXT PRIMARY KEY REFERENCES observation(id), replicate_set TEXT NOT NULL,
  statistic TEXT NOT NULL, error_type TEXT NOT NULL, error REAL, n INTEGER)"""
+REPRESENTATIVE_SCHEMA = """CREATE TABLE IF NOT EXISTS representative(
+ candidate TEXT PRIMARY KEY REFERENCES candidate(id), structure_id TEXT NOT NULL REFERENCES structure(id))"""
+STRUCTURE_METRIC_SCHEMA = """CREATE TABLE IF NOT EXISTS structure_metric(
+ id TEXT PRIMARY KEY, structure_id TEXT NOT NULL REFERENCES structure(id), metric TEXT NOT NULL,
+ value REAL NOT NULL, unit TEXT NOT NULL, region TEXT NOT NULL, conditions TEXT NOT NULL,
+ source TEXT NOT NULL, hash TEXT NOT NULL REFERENCES source(hash), filename TEXT NOT NULL,
+ imported TEXT NOT NULL, row_no INTEGER NOT NULL, UNIQUE(structure_id,metric,unit,region,conditions,source))"""
+
+
+def has_table(db,name):
+    return db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",(name,)).fetchone() is not None
+
+
+def saved_view(db):
+    return json.loads(db.execute("SELECT coalesce((SELECT value FROM meta WHERE key='view'),'{}')").fetchone()[0])
+
+
+def bookmark_names(path):
+    with connection(path) as db:
+        if not has_table(db,"bookmark"):
+            return []
+        return [r[0] for r in db.execute("SELECT name FROM bookmark ORDER BY rowid")]
+
+
+def add_bookmark(path,name,state):
+    if not isinstance(name,str) or not (name:=name.strip()) or len(name)>100:
+        raise ValueError("Enter a bookmark name of 1 to 100 characters.")
+    if not isinstance(state,dict):
+        raise ValueError("The observation is unavailable.")
+    snapshot={k:v for k,v in state.items() if k!="note"}
+    with connection(path) as db:
+        db.execute("CREATE TABLE IF NOT EXISTS bookmark(name TEXT PRIMARY KEY, state TEXT NOT NULL)")
+        try:
+            db.execute("INSERT INTO bookmark VALUES(?,?)",(name,json.dumps(snapshot,allow_nan=False)))
+        except sqlite3.IntegrityError as exc:
+            raise ValueError("A bookmark with this name already exists.") from exc
+
+
+def restore_bookmark(path,name):
+    with connection(path) as db:
+        db.execute("BEGIN IMMEDIATE")
+        row=db.execute("SELECT state FROM bookmark WHERE name=?",(name,)).fetchone() if has_table(db,"bookmark") else None
+        if row is None:
+            raise ValueError("The bookmark is unavailable.")
+        state=json.loads(row[0])
+        state["note"]=saved_view(db).get("note","")
+        db.execute("INSERT OR REPLACE INTO meta VALUES('view',?)",(json.dumps(state,allow_nan=False),))
+
+
+def representatives(db):
+    if not has_table(db,"representative"):
+        return {}
+    return dict(db.execute("""SELECT r.candidate,r.structure_id FROM representative r
+        JOIN structure s ON s.id=r.structure_id JOIN component c ON c.id=s.component AND c.candidate=r.candidate""").fetchall())
+
+
+def set_representative(path,component,structure):
+    with connection(path) as db:
+        row=db.execute("""SELECT c.candidate FROM component c JOIN structure s ON s.component=c.id
+                          WHERE c.id=? AND s.id=?""",(component,structure)).fetchone()
+        if row is None:
+            raise ValueError("Select a coordinate file belonging to the active component.")
+        db.execute(REPRESENTATIVE_SCHEMA)
+        db.execute("INSERT OR REPLACE INTO representative VALUES(?,?)",(row[0],structure))
+
+
+def commit_structure_metrics(path,packet,structure):
+    with connection(path) as db:
+        db.execute("BEGIN")
+        if not db.execute("SELECT 1 FROM structure WHERE id=?",(structure,)).fetchone():
+            raise ValueError("The selected structure is unavailable.")
+        db.execute(STRUCTURE_METRIC_SCHEMA)
+        db.execute("INSERT OR IGNORE INTO source VALUES(?,?)",(packet["sha"],packet["raw"]))
+        stamp=now()
+        for i,r in enumerate(packet["records"],1):
+            db.execute("INSERT INTO structure_metric VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
+                       (uid(),structure,*[r[k] for k in ("metric","value","unit","region","conditions","source")],
+                        packet["sha"],packet["filename"],stamp,i))
+
+
+def structure_metrics(db,where,value=None):
+    if not has_table(db,"structure_metric"):
+        return []
+    rows=db.execute("""SELECT m.*,s.chain,s.origin AS coordinate_origin,s.hash AS coordinate_hash,
+        s.filename AS coordinate_file,c.candidate,c.label AS coordinate_component
+        FROM structure_metric m JOIN structure s ON s.id=m.structure_id JOIN component c ON c.id=s.component """
+        +where,() if value is None else (value,))
+    return [dict(row) for row in rows]
 
 
 def measurements(db):
     fields = "o.id,o.candidate,o.metric,o.value,o.unit,o.kind,o.sample,o.conditions,o.source,o.event_time,o.filename,o.row_no,o.hash,o.imported"
-    has_details = db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='measurement_detail'").fetchone()
+    has_details = has_table(db,"measurement_detail")
     if has_details:
         query = f"""SELECT {fields},coalesce(d.statistic,'Individual') AS statistic,
                     coalesce(d.replicate_set,'') AS replicate_set,d.error_type,d.error,d.n
@@ -106,22 +194,30 @@ def measurements(db):
                               value=statistics.mean(values) if n else None, n=n, sd=sd,
                               sem=sem,
                               readings=[r["id"] for r in members]))
+    if has_table(db,"representative"):
+        rows.extend(dict(r,kind="Structure computed",statistic="Individual",
+                         sample=r["coordinate_file"]+" · chain "+r["chain"],event_time="",
+                         replicate_set="",error_type=None,error=None,n=None)
+                    for r in structure_metrics(db,"JOIN representative p ON p.structure_id=s.id AND p.candidate=c.candidate ORDER BY m.rowid"))
     return rows,summaries
 
 
 def summary(path):
     with connection(path) as db:
+        db.execute("BEGIN")
         if db.execute("SELECT value FROM meta WHERE key='format'").fetchone()[0] != "antibody-insight-project/1":
             raise ValueError("Unknown project format.")
         observations, summaries = measurements(db)
         return dict(title=Path(path).stem,
                     candidates=[dict(r) for r in db.execute("SELECT id,label FROM candidate ORDER BY rowid")],
                     components=[dict(r) for r in db.execute("SELECT id,candidate,label,kind,length(seq) AS size FROM component ORDER BY rowid")],
-                    observations=observations,summaries=summaries,
-                    state=json.loads(db.execute("SELECT coalesce((SELECT value FROM meta WHERE key='view'),'{}')").fetchone()[0]))
+                    observations=observations,summaries=summaries,representatives=representatives(db),
+                    state=saved_view(db))
 
 
 def commit(path, packet, bindings=None):
+    if packet["mode"] not in {"sequence","observation"}:
+        raise ValueError("Choose the record target before saving.")
     stamp = now()
     with connection(path) as db:
         db.execute("INSERT OR IGNORE INTO source VALUES(?,?)", (packet["sha"],packet["raw"]))

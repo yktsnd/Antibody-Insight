@@ -156,6 +156,7 @@ def run(path, out, executable=None):
         state_before_b_input = project.summary(path)["state"].get("cameras", {})
         assert result["structure_b"] not in state_before_b_input, state_before_b_input
         camera_b_initial = camera(page)
+        assert max(abs(a-b) for a,b in zip(camera_b_initial[4:8],[0,0,0,1]))<1e-6, camera_b_initial
         result["boundary_cases"]["first_view_without_saved_camera"] = {
             "candidate": "Example B / Peptide",
             "structure_key_distinct": True,

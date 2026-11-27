@@ -20,6 +20,7 @@ ALPHABETS = {"DNA": set("ACGTRYSWKMBDHVN"), "AA": set("ACDEFGHIKLMNPQRSTVWYBXZJU
 SEQ_COLUMNS = ("candidate", "component", "kind", "sequence")
 OBS_COLUMNS = ("candidate", "metric", "value", "unit", "kind", "sample", "conditions", "source", "event_time")
 MEASUREMENT_COLUMNS = OBS_COLUMNS + ("replicate_set", "statistic", "error_type", "error", "n")
+STRUCTURE_COLUMNS = ("metric","value","unit","region","conditions","source")
 
 
 def sequence(value, kind):
@@ -94,12 +95,22 @@ def observation(row):
     return dict(row,value=value,error=error,n=int(n) if n else None)
 
 
+def structural_value(row):
+    if not all(row[k] for k in STRUCTURE_COLUMNS):
+        raise ValueError("Every structure metric field is required.")
+    value=float(row["value"])
+    if not math.isfinite(value):
+        raise ValueError("Structure metrics must be finite.")
+    return dict(row,value=value)
+
+
 def structured(data, ext):
     iterator = rows(data, ext)
     try:
         header = tuple(next(iterator, []))
-        if header not in (SEQ_COLUMNS, OBS_COLUMNS, MEASUREMENT_COLUMNS):
-            raise ValueError("Column headings must match the sequence or observation template.")
+        if header not in (SEQ_COLUMNS, OBS_COLUMNS, MEASUREMENT_COLUMNS, STRUCTURE_COLUMNS):
+            raise ValueError("Column headings must match a supported template.")
+        mode = {SEQ_COLUMNS:"sequence",STRUCTURE_COLUMNS:"structure_metrics"}.get(header,"observation")
         records = []
         for number, cells in enumerate(iterator, 2):
             if not any(cells):
@@ -108,11 +119,16 @@ def structured(data, ext):
                 raise ValueError(f"Row {number}: wrong column count.")
             row = dict(zip(header, (v.strip() for v in cells)))
             try:
-                records.append(record(row["candidate"], row["component"], row["kind"], row["sequence"])
-                               if header == SEQ_COLUMNS else observation(row))
+                if mode=="sequence":
+                    item=record(row["candidate"],row["component"],row["kind"],row["sequence"])
+                elif mode=="structure_metrics":
+                    item=structural_value(row)
+                else:
+                    item=observation(row)
+                records.append(item)
             except ValueError as error:
                 raise ValueError(f"Row {number}: {error}") from error
-        return ("sequence" if header == SEQ_COLUMNS else "observation"), records
+        return mode, records
     finally:
         iterator.close()
 
