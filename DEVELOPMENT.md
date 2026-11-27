@@ -42,7 +42,7 @@
 | R-19 | 配列ビューワ（Q1, Q2, Q5, Q19, Q20, Q22–Q24, Q29） | 実装中 | desktop.json | 登録配列の位置指定・比較を実行。配列の各表示形式を検証する。 |
 | R-20 | 連続的な縮尺（Q20–Q23, Q35） | 実装中 | whole-record.png・zoomed-codon.png | 公開702 nt記録を1 ntまで連続拡大し、分割コドンの元座標を保持。抗体番号付き領域と円環表示が残る。 |
 | R-21 | プラスミド（Q1, Q2, Q21） | 実装中 | imports.py・test_project.py | 環状DNAとCDS区間を検査。全体マップと発現カセットの確認が残る。 |
-| R-22 | アラインメントと一致度（Q1, Q2, Q5, Q19, Q29） | 実装中 | test_pairwise.py・aligned-reference.json | 全長2本の整列・一致率の分母・ギャップ・同点を検証。CDR/FR別の多配列整列が残る。 |
+| R-22 | アラインメントと一致度（Q1, Q2, Q5, Q19, Q29） | 実装中 | test_pairwise.py・aligned-reference.json | 全長整列とIMGTのCDR/FR比較を検証。番号付きの位置で一致数・両方に残基がある列数を表示。GOIと任意領域の多配列比較が残る。 |
 | R-23 | 配列上の注釈・位置依存指標（Q20, Q22, Q24, Q32） | 実装中 | imports.py | 原本のfeatureと区間を保存。位置依存指標トラックを検証する。 |
 | R-24 | 配列着色・検索（Q5, Q24, Q36） | 実装中 | workspace.png | 選択位置・配列差を着色。検索と着色方式を追加検証する。 |
 | R-25 | 構造表示・比較（Q2, Q5, Q22, Q24, Q33） | 実装中 | structures.py・independent.ja.md | 公開1IGTの番号・Cα整列・範囲フィット・並列カメラ・座標選択を照合。表面と着色の検証が残る。 |
@@ -67,7 +67,7 @@
 | R-44 | 性能評価（Q35） | 実装中 | catalog-performance.json | 候補3規模で各10回。全体起動、転送、フレーム・GPU等を別途測る。 |
 | R-45 | デザイン（Q5, Q17, Q23, Q39, Q43） | 実装中 | workspace.png・SCIENTIFIC_UX.md | 英語4ペインの実画面を確認。実研究者の操作評価が残る。 |
 | AC-01 | `.dna` とExcelを受領し取り込む | 実装中 | public-snapgene.json・public-cds.json | 公開注釈付き.dnaとExcel定量表を同じ候補に登録。CDSはGenBankで別途照合。抗体の外部設計案件を通した照合が残る。 |
-| AC-02 | 3種類の抗体のGOI/CDR/FRを比較 | 未確認 | — | 3候補の領域別番号・CDR/FR・ロゴを照合する。 |
+| AC-02 | 3種類の抗体のGOI/CDR/FRを比較 | 実装中 | numbering.json・numbering.png | 公開3候補の重鎖を同じIMGT番号で比較。CDR・FR、占有数、元配列・構造の往復を検査。GOIを含む実案件の確認が残る。 |
 | AC-03 | プラスミド全体から個々のコドンまで拡大 | 実装中 | public-cds.json・whole-record.png | 公開直線DNAと合成3,000 nt環状記録で全長から単一塩基まで照合。原点をまたぐコドン3000・1・2を確認。実受領プラスミドでの操作評価が残る。 |
 | AC-04 | 同義コドン最適化配列を比較 | 実装中 | desktop.json | 同義DNAの差を実画面表示。成熟AAとの明示対応とCAI/tAIを検証する。 |
 | AC-05 | SP変更体を比較 | 未確認 | — | SPの変更・切断・由来の根拠を確認する。 |
@@ -98,9 +98,9 @@
 | V-04 | SAP/TAP等の実装と参照値の定義、構造・対象領域の条件 | 未確認 | — | 実装・対象領域・参照集合が一致する公開値を選ぶ。 |
 | V-05 | SP切断、由来推定、G4、RNAi等の予測手法と内部/外部の境界 | 未確認 | — | SP切断等の根拠、対象範囲と外部境界を確認する。 |
 | V-06 | ヒト・マウス標準参照とCHO等の扱い、参照切り替えのライセンス境界 | 未確認 | — | 生物種と宿主の参照条件を別々に検証する。 |
-| V-07 | 配列一致度、CDR境界、Germline、tAI/CAI、局所RNA指標等の計算定義 | 実装中 | alignment.py・test_pairwise.py | 全長整列の採点・一致分母を明示し手計算で照合。抗体番号、領域定義、宿主依存指標が残る。 |
+| V-07 | 配列一致度、CDR境界、Germline、tAI/CAI、局所RNA指標等の計算定義 | 実装中 | alignment.py・test_pairwise.py | 全長整列の採点・一致分母を明示し手計算で照合。公式IMGTのCDR境界、1IGTの番号・長さと比較した。内外の番号体系、Germline、宿主依存指標が残る。 |
 | V-08 | PCA・クラスタリングの特徴量選定、集約・正規化、欠測処理 | 未確認 | — | 特徴量・距離・正規化・欠測の判断を検証する。 |
-| V-09 | 塩基、翻訳残基、成熟配列、番号付け、構造座標の対応 | 実装中 | public-cds.json・public-structure.json・native-files.json | 原DNAから翻訳、原本の成熟境界、実座標と挿入番号まで検査。抗体固有番号を含む横断照合が残る。 |
+| V-09 | 塩基、翻訳残基、成熟配列、番号付け、構造座標の対応 | 実装中 | public-cds.json・public-structure.json・native-files.json | 塩基→翻訳→成熟鎖と、公開IMGT 58→登録53→著者D 52Aを確認。実案件で両経路が同一鎖を指すことを検証する。 |
 | V-10 | ADC、糖鎖、複合体、修飾、複数構造の必要なデータ表現範囲 | 未確認 | structures.py | 1モデルの正確な鎖を対象とする。ADC・糖鎖・修飾や部分構造は要検証。 |
 | V-11 | pywebview＋Mol*等の性能・配布・別ウィンドウ動作、既存コードとの適合 | 実装中 | SCIENTIFIC_UX.md・desktop.json | WebView2＋3Dmolによる実描画を確認。独立ウィンドウと長時間負荷が残る。 |
 | V-12 | SQLite・ファイル保存、参照データの更新・固定、バックアップ | 実装中 | project.py・test_project.py | SQLite取込と再起動を確認。参照DBの版固定と障害時バックアップ復元が残る。 |
@@ -133,7 +133,7 @@ Q1・Q7・Q21、R-21・R-33、AC-01、V-02。公開のSnapGeneサンプルDの�
 - 合成の反復値0、2、4と欠測1件の平均2、標本SD 2、SEM 1.1547005383792517、n=3を手計算と照合した。別候補の提供平均5・SEM 0.5にはnも個別値も追加していない。画面でSD・SEM・個別点を切り替え、元試料と欠測行を確認した。直接入力と表貼付のプレビューを共通化した際のファイル名参照エラーを実画面で見つけ、修正後に両経路を再走した。[実測](docs/evidence/measurements.json)・[表示](docs/evidence/measurement-means.png)
 - Biopython 1.88 の公開ファイル sample-d.dna で、4注釈の元座標と方向属性を突き合わせた。3件は原本で方向未指定、1件は正鎖。さらに公開の短い環状記録2件の原点をまたぐ区間を確認した。Excelの値は公開配列長を記した検査用の計算値であり、実験測定値の照合には使っていない。[実測](docs/evidence/public-snapgene.json)・[公開バイナリ](https://github.com/biopython/biopython/tree/biopython-188/Tests/SnapGene)
 
-公開データをローカルに保存して再走するには、NCBI Nucleotideから M27660.1.gb と M27661.1.gb、NCBI Proteinから AAA58746.1.faa と AAA58747.1.faa、RCSB PDBから1IGT.cifとポリマーFASTA 1IGT.faa、Biopythonの上記ディレクトリから sample-d.dna、looped_feature.dna、looped_feature_origin.dna を同じ場所に置く。入手した版は各結果のハッシュで照合できる。[NCBI重鎖記録](https://www.ncbi.nlm.nih.gov/nuccore/M27660.1)・[NCBI軽鎖記録](https://www.ncbi.nlm.nih.gov/nuccore/M27661.1)・[RCSB PDB 1IGT](https://www.rcsb.org/structure/1IGT)
+公開データをローカルに保存して再走するには、NCBI Nucleotideから M27660.1.gb と M27661.1.gb、NCBI Proteinから AAA58746.1.faa と AAA58747.1.faa、RCSB PDBから1IGT.cifとポリマーFASTA 1IGT.faa・1MCP.faa、Biopythonの上記ディレクトリから sample-d.dna、looped_feature.dna、looped_feature_origin.dna を同じ場所に置く。入手した版は各結果のハッシュで照合できる。[NCBI重鎖記録](https://www.ncbi.nlm.nih.gov/nuccore/M27660.1)・[NCBI軽鎖記録](https://www.ncbi.nlm.nih.gov/nuccore/M27661.1)・[RCSB PDB 1IGT](https://www.rcsb.org/structure/1IGT)
 
 配布ZIPの再走は `tests/verify_windows.py dist/AntibodyInsight-Windows-x64.zip <公開入力の場所> docs/evidence/windows` を仮想環境のPythonで実行する。新しい一時フォルダに展開して全UI資産とソースを照合し、その実行ファイルを通常の案件パスから起動する。独立したクリーンOSでの試験は別途必要である。
 
@@ -184,3 +184,15 @@ Q8・Q9・Q34、R-09・R-34、AC-17・AC-24、V-11。研究者が名前を付け
 修正版ZIPを一時フォルダに展開し、UI資産のバイト照合と14本の実GUIシナリオを通過した。空フォルダと新しい仮想環境でも58件の回帰試験、依存照合、ビルド、案件の再開、個別カメラと代表構造の再起動復元を確認した。クリーンビルドの再走は `tests/clean_windows.py docs/evidence/windows/clean-structure-build.json` に記録した。同一OS上の確認であり、企業端末や別Windows環境の受入は残る。[配布ZIPの検査証拠](docs/evidence/windows/bundle.json)・[クリーンビルドの結果](docs/evidence/windows/clean-structure-build.json)
 
 Q5・Q19・Q29、AC-02、V-03・V-07。抗体番号付け候補の Immunum 2.1.0 をWindows用wheelのSHA-256をPyPIと照合して一時フォルダに導入した。1IGTの長さ444・214のポリマーと、登録タンパク質AAA58746.1・AAA58747.1の4入力で、領域を結合すると元配列へ戻ることを確認した。2残基の負例は戻り値が存在しても鎖・スコアが未設定で番号は0件だった。コードのMIT表記、コンセンサスの由来とライセンス、IMGT自体のデータとツールの条件を一次資料で照合した。独立した番号・CDR境界・挿入順の突合せ、短い断片・連結ドメイン、バンドルの帰属表示は未検証。検査用wheelは配布物に加えていない。[実測](docs/evidence/numbering-pilot.json)・[配布元のwheel](https://pypi.org/project/immunum/2.1.0/)・[コンセンサスの由来](https://github.com/ENPICOM/immunum/blob/main/resources/consensus/README.md)・[IMGTの利用条件](https://www.imgt.org/about/termsofuse.php)
+
+## IMGT番号と複数鎖の領域比較
+
+Q5・Q19・Q22・Q29、R-19・R-22・R-24、AC-02・AC-06、V-03・V-07・V-09。選んだ登録タンパク質の可変ドメインをローカルで番号付けし、同じ鎖型のドメインをIMGTの番号で比較する。入力は変更していないアミノ酸配列と明示選択したドメイン。出力は元配列位置、IMGT番号、CDR/FR、配列一致数、行間の欠番・挿入位置。番号から元配列と観測済みの構造残基へ移動する。正常例は1IGTの可変重鎖と公式のCDR長 [8,8,11]。境界は負例、既知アンカー、欠番、112側挿入順、複数ドメインと鎖型の混在、案件再開である。
+
+公開3候補として1IGT、1MCP、抗ジゴキシン重鎖を登録し、CDR/FRを選んで比較した。1IGT D鎖についてはIMGT公開図のCDR長 [8,8,11] と十個の番号・残基を手で読み合わせた。IMGT 58のAsnを選ぶと配列53と著者D 52Aが選択され、再開後も候補・領域・残基が復元した。空欄は欠番、頻度の分母は位置を占有するドメイン数とし、全選択数に対する占有数も表示した。2残基の負例には番号が付かない。比較対象を端点・主要アンカーがそろう同鎖型ドメインに限定した。CDR3の挿入順は公式表と合成の番号列で照合し、長い実在CDR3の評価は保留した。[GUI実測](docs/evidence/numbering.json)・[1IGT D鎖の公開図](https://www.imgt.org/IMGTrepertoire/2D-3Dstruct/2D-representations/mouse/IG/1igt/collier1igt.html)・[IMGT挿入順](https://www.imgt.org/IMGTScientificChart/Numbering/CDR3-IMGTposition.html)
+
+Windows用wheelのMITライセンスを収録し、計算に含まれるIMGT/GENE-DB 202641-7由来のスコア行列について、CC BY 4.0の帰属と加工内容をTHIRD_PARTY.mdに記録した。[Immunum 2.1.0](https://pypi.org/project/immunum/2.1.0/)・[IMGTの利用条件](https://www.imgt.org/about/termsofuse.php)
+
+GitHubの成果物は公開用の workspace ブランチに置く。ローカル原本3件へのリンクは公開用記録で文書名に置き換え、原本を含むローカル履歴を公開ブランチの親にしない。公開対象は製品ソース、起動・試験手順、検証済みの公開・合成データによる証拠と要求ID別の進捗である。
+
+番号付けを含むWindows ZIPで、UI資産照合と15本の実GUI再走を通過した。新しい仮想環境に指定依存を導入し、61件の回帰試験、ビルド、案件再開、カメラと代表構造の再起動照合を確認した。ZIP内の番号付けライブラリにMITライセンスが含まれることを確認した。[配布の照合](docs/evidence/windows/bundle.json)・[配布版のCDR比較](docs/evidence/windows/numbering.json)・[クリーンビルド](docs/evidence/windows/clean-numbering-build.json)

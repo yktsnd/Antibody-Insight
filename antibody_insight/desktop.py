@@ -177,6 +177,39 @@ class Desktop:
                 return [dict(r) for r in db.execute(
                     "SELECT id,component,filename,chain,origin FROM structure WHERE chain<>'' ORDER BY rowid")]
 
+    def numbered_domains(self,session,component):
+        from .numbering import domains
+        with self._lock:
+            self._check(session)
+            with project.connection(self._path) as db:
+                row=db.execute("SELECT kind,seq FROM component WHERE id=?",(component,)).fetchone()
+        if row is None or row["kind"]!="AA":
+            raise ValueError("Select a registered amino acid sequence.")
+        if len(row["seq"])>20000:
+            raise ValueError("Numbering supports records of up to 20,000 amino acids.")
+        value=domains(row["seq"])
+        with self._lock:
+            self._check(session)
+        return value
+
+    def compare_domains(self,session,choices):
+        from .numbering import comparison
+        if not isinstance(choices,list) or len(choices)<2:
+            raise ValueError("Select two or more variable domains.")
+        rows=[]
+        seen=set()
+        for choice in choices:
+            component,idx=choice["component"],choice["domain"]
+            if (not isinstance(component,str) or type(idx) is not int or idx<0
+                    or (component,idx) in seen):
+                raise ValueError("Choose distinct domains from registered proteins.")
+            seen.add((component,idx))
+            result=self.numbered_domains(session,component)["domains"]
+            if idx>=len(result):
+                raise ValueError("A selected domain is unavailable.")
+            rows.append(result[idx])
+        return comparison(rows)
+
     def structure_values(self,session,component,key):
         with self._lock:
             self._check(session)

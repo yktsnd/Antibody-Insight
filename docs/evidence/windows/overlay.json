@@ -1,10 +1,10 @@
 {
   "pass": true,
-  "webview": "158.0.4370.33",
+  "webview": "158.0.4370.45",
   "errors": [],
   "restart": {
     "pass": true,
-    "webview": "158.0.4370.33",
+    "webview": "158.0.4370.45",
     "errors": []
   },
   "entry": "1IGT",

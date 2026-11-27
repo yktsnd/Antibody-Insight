@@ -43,6 +43,12 @@ In the example, import the measurement series above. In **Plots**, choose **Demo
 
 Click a point to inspect its candidate. **Save plot PNG** writes a 1,920 × 1,200 image with axis context and the selection. **Export comparison** saves an Excel workbook with the correlation, candidate values, exclusions and imported source records, including sample IDs, event times, filenames and SHA-256 fingerprints.
 
+## Compare variable domains
+
+Open a registered protein and choose **IMGT domains**. The app numbers antibody variable domains locally using Immunum. The current residue shows its IMGT position, its region and its original position in the registered sequence. Use **Go to region** to jump to the first supported residue of a CDR or framework. The orange selection and author residue in a linked structure follow the original sequence position.
+
+Add a domain to the comparison, then select another registered protein and add its domain. The matrix aligns domains of the same chain type by IMGT label. Select any residue to open its candidate at that position. Dashes indicate no residue at that label. The frequency row reports occupancy among the selected domains and shows observed residue counts when you hover. Domains lacking terminal numbering or key anchors can be inspected, and the comparison includes domains with supported coverage and anchors.
+
 ## Compare structures
 
 Select a coordinate file and pick a second mapped chain under **Overlay structure**. **Side by side** keeps both cameras synchronized. Enter two positions in **Fit range** to fit a region of the displayed sequence, or leave both blank to fit all paired positions. The fit uses shared observed Cα atoms with positive occupancy and a single location. The display reports the RMSD in ångströms, the number of contributing pairs, and the selected author residue on each chain. **Focus residue** centers the selected residue. **Save structure PNG** writes the current view with the file, selection and fit context.
