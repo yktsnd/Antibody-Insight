@@ -13,10 +13,13 @@ FIELDS=("metric","unit","kind","conditions","source")
 
 
 def series_values(records,summaries,axis):
-    if not isinstance(axis,list) or len(axis)!=len(FIELDS) or not all(isinstance(v,str) for v in axis):
+    if not isinstance(axis,list) or len(axis) not in {len(FIELDS),len(FIELDS)+1} or not all(isinstance(v,str) for v in axis):
         raise ValueError("Choose a project metric for each axis.")
     def matches(row):
-        return tuple(row[k] for k in FIELDS)==tuple(axis)
+        fields=[row[k] for k in FIELDS]
+        if row.get("region"):
+            fields.append(row["region"])
+        return fields==axis
     rows=[r for r in records if matches(r)]
     if not rows:
         raise ValueError("The selected measurement series is unavailable.")
@@ -88,7 +91,7 @@ def workbook(result):
             row.append(cell)
         sheet.append(row)
     method=book.create_sheet("Comparison")
-    append(method,["Axis",*FIELDS])
+    append(method,["Axis",*FIELDS,"Region"])
     for axis in ("x","y"):
         append(method,[axis.upper(),*result[axis+"_axis"]])
     append(method,["Unit of comparison","Candidate"])
@@ -101,12 +104,14 @@ def workbook(result):
         append(pairs,[p[k] for k in ("candidate","label","x","x_basis","y","y_basis","included")])
     records=book.create_sheet("Source records")
     keys=("id","candidate",*FIELDS,"value","statistic","sample","replicate_set","error_type","error","n",
-          "event_time","filename","row_no","hash","imported")
+          "event_time","filename","row_no","region","structure_id","coordinate_component","chain","coordinate_origin",
+          "coordinate_hash","hash","imported")
     append(records,["Axis","Record ID","Candidate ID","Metric","Unit","Kind","Conditions","Source","Value",
-                    "Statistic","Sample","Replicate set","Error type","Error","n","Event time","File","Record ordinal","SHA-256","Imported at"])
+                    "Statistic","Sample","Replicate set","Error type","Error","n","Event time","File","Record ordinal",
+                    "Region","Structure ID","Component","Author chain","Coordinate origin","Coordinate SHA-256","SHA-256","Imported at"])
     for axis,rows in result["records"].items():
         for row in rows:
-            append(records,[axis.upper(),*[row[k] for k in keys]])
+            append(records,[axis.upper(),*[row.get(k) for k in keys]])
     output=io.BytesIO()
     book.save(output)
     return output.getvalue()

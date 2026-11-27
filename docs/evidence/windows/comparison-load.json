@@ -6,9 +6,9 @@
   "candidates": 300,
   "observation_rows": 3900,
   "duration_ms": {
-    "Bench 001": 59.799999952316284,
-    "Bench 002": 72.79999995231628,
-    "comparison_response": 204.70000004768372
+    "Bench 001": 57.5,
+    "Bench 002": 75.80000019073486,
+    "comparison_response": 228
   },
   "selected_candidate": "Bench 002",
   "protocol": "Two timed clicks on visible controls during the actual local comparison; single run"

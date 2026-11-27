@@ -1,11 +1,12 @@
-"""Display one declared coordinate model. Link only exact, unambiguous protein chains."""
+"""Inspect deposited coordinates and compare explicitly matched protein chains."""
 import hashlib
 import io
 import json
 import warnings
 
 from Bio.Data.PDBData import protein_letters_3to1
-from Bio.PDB import MMCIFParser, PDBIO, PDBParser, is_aa
+import numpy as np
+from Bio.PDB import MMCIFParser, PDBIO, PDBParser, Superimposer, is_aa
 from Bio.PDB.MMCIF2Dict import MMCIF2Dict
 from Bio.PDB.PDBExceptions import PDBConstructionWarning
 
@@ -91,7 +92,11 @@ def pdb_mappings(text, sequence, model):
         residues = [r for r in chain if r.id[0] == " " or is_aa(r)]
         letters = "".join(protein_letters_3to1.get(r.resname,"?") for r in residues)
         if letters == sequence and all(r.id[0]==" " and r.is_disordered()!=2 for r in residues):
-            mappings[chain.id] = [[r.id[1],r.id[2].strip()] for r in residues]
+            positions = [[r.id[1],r.id[2].strip()]
+                         if any(a.occupancy is not None and a.occupancy>0 for a in r.get_unpacked_list())
+                         else None for r in residues]
+            if any(positions):
+                mappings[chain.id] = positions
     return mappings
 
 
@@ -138,3 +143,38 @@ def save(path, packet, chain, origin):
         db.execute("INSERT INTO structure VALUES(?,?,?,?,?,?,?,?,?)",
                    (uid(),packet["component"],packet["filename"],packet["sha"],now(),chain or "",origin,
                     packet["display"],json.dumps({"positions":packet["mappings"].get(chain,[]),"version":2})))
+
+
+def alpha_carbons(data):
+    model = PDBParser(PERMISSIVE=False).get_structure("coordinates",io.StringIO(data["display_pdb"]))[0]
+    chain = model[data["chain"]]
+    atoms = {}
+    for index,key in enumerate(data["mapping"],1):
+        if key is None:
+            continue
+        residue = chain.child_dict.get((" ",key[0],key[1] or " "))
+        atom = residue["CA"] if residue is not None and "CA" in residue else None
+        if atom is not None and not atom.is_disordered() and atom.occupancy and atom.occupancy>0:
+            if np.isfinite(atom.coord).all():
+                atoms[index] = atom
+    return atoms
+
+
+def superpose(fixed,moving,columns):
+    """Return a proper rigid transform for the observed, unambiguous Cα pairs."""
+    if not fixed["mapping"] or not moving["mapping"]:
+        raise ValueError("Both structures need a mapped protein chain.")
+    fixed_atoms,moving_atoms = alpha_carbons(fixed),alpha_carbons(moving)
+    pairs = [[a,b] for a,b in columns if a in fixed_atoms and b in moving_atoms]
+    if len(pairs)<3:
+        raise ValueError("Superposition needs at least three shared, unambiguous Cα atoms.")
+    atom_sets = ([fixed_atoms[a] for a,_ in pairs],[moving_atoms[b] for _,b in pairs])
+    for atoms in atom_sets:
+        positions = np.array([a.coord for a in atoms],dtype=float)
+        if np.linalg.matrix_rank(positions-positions.mean(axis=0),tol=1e-6)<2:
+            raise ValueError("The matched Cα atoms lie on a line.")
+    fit = Superimposer()
+    fit.set_atoms(*atom_sets)
+    rotation,translation = fit.rotran
+    return dict(rotation=rotation.tolist(),translation=translation.tolist(),rmsd=float(fit.rms),
+                pairs=pairs,correspondence=columns)
