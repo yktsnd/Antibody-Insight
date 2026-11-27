@@ -1,0 +1,48 @@
+# Antibody Insight
+
+Inspect candidate sequences, local coordinates and quantitative observations together in a Windows desktop workspace.
+
+## Start
+
+Extract `AntibodyInsight-Windows-x64.zip` to a folder and open `AntibodyInsight/AntibodyInsight.exe`. Local builds also place the executable in `dist/AntibodyInsight/`. The Windows build uses the installed Microsoft Edge WebView2 runtime. Keep all files in the folder together.
+
+To run from source with Python 3.12 on Windows, open PowerShell in this directory.
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\start.ps1
+```
+
+## Inspect a project
+
+1. Choose **Open example** and choose an unused filename. The short sequences, coordinates and observations are synthetic. **New** creates an empty project. **Open** resumes a saved `.ais` file.
+2. Expand a candidate in **Antibodies** and select a component. The sequence, structure and plot highlight follow that selection. Click a point in **Plots** to inspect its component or candidate. For a candidate-level measured point the workspace keeps its current component or opens its first component. Hover over the point to see the sample.
+3. Select a sequence position or click an atom in a mapped structure. The structure header gives the source chain, residue number and insertion code. Choose a component of the same alphabet under **Compare** to view the original record positions side by side. Choose **Align sequences** for a global pairwise alignment. Identity counts identical letters among columns that contain two letters. Gap columns are counted separately. The display reports its scoring parameters. At a uniquely aligned residue, **Inspect aligned reference** opens the reference at its own position. Gaps and tied optimal alignments have no cross-record navigation.
+4. Choose **Export FASTA** to write the selected component. Its stable ID, candidate key, component label and alphabet accompany its registered sequence. **Project note** stores one free-text note in the project.
+
+Choose **Whole record** for an overview of a long sequence. Each bar occupies its recorded interval. Choose a bar to inspect its position, or set **Position** directly. Drag **Zoom** to follow the selected coordinate from the full record down to a single letter. In a translated region, the coding track gives all three source bases, including bases in different exons. The project remembers the zoom for each component.
+
+## Import local research data
+
+Use **Import → Choose file**, review the assignments and choose **Save reviewed records**. Each table import commits as one transaction. Source bytes, filename, fingerprint and import time stay in the project.
+
+- **Sequences**. Use [the sequence template](examples/sequences.csv) as CSV, TSV or a single-sheet Excel workbook. Candidate keys group components within one project. Assign distinct component labels within a candidate. For FASTA, choose the DNA or protein alphabet explicitly and check the candidate and component fields in preview.
+- **Annotated DNA**. Open SnapGene `.dna` or GenBank records. Inspect **Annotations** for strand, intervals and available CDS translations. A deposited segment can have a verified translation without a terminal stop. An explicit `mat_peptide` with a unique parent CDS and codon-aligned boundaries enables mature-chain navigation. A known start with an open end is shown as a fragment. Complete mature FASTA export requires two exact boundaries. A signal peptide alone does not establish the mature sequence.
+- **CDS coordinates**. In the example, select **Example A → Example plasmid** and choose DNA base 8. The coding strand reads GCT across source bases 9, 8 and 4. **Inspect Peptide** opens the matching registered protein at Ala 2 and highlights structure residue A 10A. **Go to source codon** returns to base 9. The terminal stop has no protein residue. A link requires an explicit choice, exact translation identity and the same candidate.
+- **Mature chain**. Select **Example A → Annotated precursor**, then base 10. The display identifies precursor residue 4 and mature residue 2. **Inspect Peptide · mature 2** opens the registered mature chain. **Export mature FASTA** writes the annotated mature sequence with its source fingerprint and precursor interval.
+- **Observations**. Use [the observations template](examples/observations.csv). Match the exact project candidate key and supply the actual sample key for measurements. Keep different units, sources and conditions explicit. Blank numeric cells remain missing. Accepted kinds are `Measured`, `Computed`, `Reference measured` and `Reference computed`. A supplied event time includes its UTC offset. The graph plots individual records.
+- **Repeated measurements**. Open the example and import [the measurement series](examples/measurement-series.csv). Choose **Demo signal** in **Plots**. Example A has three numeric readings and one blank. Its mean and sample SD are both 2 AU. Example B supplies only a mean and SEM. Switch between **Mean ± SD**, **Mean ± SEM** and **Individual readings**. **Source records** shows the readings or reported summaries for the selected candidate. Calculations require an explicit replicate set and matching candidate, metric, kind, unit, conditions and source. An empty count or error stays unknown. To enter a record directly or paste a table including its headings, choose **Import → Enter or paste measurements** and review it before saving.
+- **Coordinates**. Select the intended component, choose **PDB / mmCIF** and confirm the source chain. A matching deposited mmCIF polymer can include unobserved positions. The viewer maps each supported observed position to its author chain, number and insertion code. Selecting a missing position displays its status. Coordinates with a different sequence or ambiguous chain correspondence can be viewed without a sequence link. Support is limited to single models representable in the local PDB display format. The original file is retained.
+
+Keep the project on a local drive. Close the application before copying its `.ais` file for backup. Install dependencies before working offline. Project data and the viewer assets are local.
+
+## Build and verify
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
+.\.venv\Scripts\python.exe -m pytest -q
+.\build.ps1
+```
+
+The implementation covers the workflows described above. See [development and acceptance records](DEVELOPMENT.md) for the verification scope.
