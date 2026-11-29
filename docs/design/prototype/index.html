@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="data:,">
+  <title>Antibody Insight — Visual Research Workspace</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="../../../antibody_insight/ui/vendor/3dmol/3Dmol-min.js"></script>
+  <script src="../../../antibody_insight/ui/vendor/plotly.js-basic-dist-min/plotly-basic.min.js"></script>
+  <script src="data.js"></script>
+  <script src="pdb_gen.js"></script>
+</head>
+<body>
+  <!-- Unified Desktop Top Bar (38px compact studio chrome) -->
+  <header class="topbar">
+    <div class="topbar-left">
+      <div class="brand">
+        <svg class="brand-mark" width="18" height="18" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+          <path d="M5 3v6.2L10 13m5-10v6.2L10 13m0 0v5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          <circle cx="5" cy="3" r="1.6" fill="#0F766E"/>
+          <circle cx="15" cy="3" r="1.6" fill="#D97706"/>
+          <circle cx="10" cy="13" r="1.7" fill="currentColor"/>
+        </svg>
+        <span>Antibody Insight</span>
+      </div>
+
+      <nav class="primary-nav" aria-label="Workspace Modules">
+        <button class="nav-tab active" data-module="project">Project</button>
+        <button class="nav-tab" data-module="library">Library</button>
+        <button class="nav-tab" data-module="design">Design <span class="ext-dot" title="Design Extension">EXT</span></button>
+        <button class="nav-tab" data-module="settings">Settings</button>
+      </nav>
+
+      <div class="project-chip" title="Local SQLite Project · Auto-saved">
+        <span class="status-dot local"></span>
+        <span class="project-name">HER2-Panel-2026-11.ais</span>
+        <span class="project-meta">7 candidates · Offline</span>
+      </div>
+    </div>
+
+    <div class="topbar-right">
+      <div class="tool-group">
+        <button class="tb-btn" id="btnImport" title="Import .dna, FASTA, PDB/mmCIF, Excel">
+          <svg width="13" height="13" viewBox="0 0 16 16" fill="none"><path d="M8 2v8m0 0L5 7m3 3l3-3M3 12v1.5A1.5 1.5 0 004.5 15h7a1.5 1.5 0 001.5-1.5V12" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          Import
+        </button>
+        <button class="tb-btn" id="btnExport" title="Export FASTA, Excel, SVG, Snapshot">
+          <svg width="13" height="13" viewBox="0 0 16 16" fill="none"><path d="M8 10V2m0 0L5 5m3-3l3 3M3 12v1.5A1.5 1.5 0 004.5 15h7a1.5 1.5 0 001.5-1.5V12" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          Export
+        </button>
+      </div>
+
+      <div class="tool-group">
+        <button class="tb-btn" id="btnUndo" title="Undo (Ctrl+Z)">
+          <svg width="13" height="13" viewBox="0 0 16 16" fill="none"><path d="M4 6h6a3.5 3.5 0 110 7H8M4 6l2.5-2.5M4 6l2.5 2.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <button class="tb-btn" id="btnRedo" title="Redo (Ctrl+Y)">
+          <svg width="13" height="13" viewBox="0 0 16 16" fill="none"><path d="M12 6H6a3.5 3.5 0 100 7h2M12 6L9.5 3.5M12 6L9.5 8.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <button class="tb-btn" id="btnBookmarks" title="Saved Observation Bookmarks">
+          <svg width="13" height="13" viewBox="0 0 16 16" fill="none"><path d="M4 2.5h8v11l-4-2.5-4 2.5v-11z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>
+          Bookmarks <span class="caret">▾</span>
+        </button>
+        <button class="tb-btn" id="btnNote" title="Project Research Note">
+          <svg width="13" height="13" viewBox="0 0 16 16" fill="none"><path d="M3 3h10v10H3V3zm2.5 3h5m-5 2.5h5m-5 2.5h3" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+          Note
+        </button>
+      </div>
+
+      <div class="tool-group">
+        <button class="tb-btn icon-only" id="btnTheme" title="Toggle Light / Dark Theme">
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="3.2" stroke="currentColor" stroke-width="1.4"/><path d="M8 1.5v1.3M8 13.2v1.3M1.5 8h1.3M13.2 8h1.3M3.4 3.4l.9.9M11.7 11.7l.9.9M12.6 3.4l-.9.9M4.3 11.7l-.9.9" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+        </button>
+        <button class="tb-btn ai-toggle" id="btnAI" title="Toggle Local AI Assistant (MCP)">
+          <svg width="13" height="13" viewBox="0 0 16 16" fill="none"><path d="M8 1.5l1.4 3.6L13 6.5l-3.6 1.4L8 11.5 6.6 7.9 3 6.5l3.6-1.4L8 1.5z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/><path d="M12.5 11l.6 1.4 1.4.6-1.4.6-.6 1.4-.6-1.4-1.4-.6 1.4-.6.6-1.4z" fill="currentColor"/></svg>
+          AI
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace Area (4-pane Project OR Library OR Design + optional AI Side Panel) -->
+  <div class="workspace-shell" id="workspaceShell">
+    <!-- PROJECT 4-PANE WORKSPACE -->
+    <main class="project-grid" id="projectGrid">
+      <!-- LEFT COLUMN: Antibodies (top) + Plots (bottom) -->
+      <div class="col-left" id="colLeft">
+        <!-- PANE 1: ANTIBODIES -->
+        <section class="pane" id="paneAntibodies">
+          <div class="pane-header">
+            <div class="pane-title-group">
+              <span class="pane-title">Antibodies</span>
+              <span class="pane-count" id="abCount">7</span>
+              <div class="seg-ctrl compact" id="colPresetGroup" title="Column View Presets">
+                <button class="seg active" data-preset="developability">Developability</button>
+                <button class="seg" data-preset="expression">Expression</button>
+                <button class="seg" data-preset="qc">Seq QC</button>
+              </div>
+            </div>
+            <div class="pane-controls">
+              <div class="search-mini">
+                <svg width="11" height="11" viewBox="0 0 16 16" fill="none"><circle cx="7" cy="7" r="4.5" stroke="currentColor" stroke-width="1.5"/><path d="M10.5 10.5L14 14" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+                <input type="text" id="abFilter" placeholder="Filter..." aria-label="Filter candidates">
+              </div>
+              <button class="pane-icon-btn" title="Add custom column">+</button>
+              <button class="pane-icon-btn" title="Detach into separate window">
+                <svg width="11" height="11" viewBox="0 0 16 16" fill="none"><path d="M9 2h5v5m0-5L7.5 8.5M6 3H3.5A1.5 1.5 0 002 4.5v8A1.5 1.5 0 003.5 14h8a1.5 1.5 0 001.5-1.5V10" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </button>
+              <button class="pane-icon-btn" title="Maximize / Restore pane">
+                <svg width="11" height="11" viewBox="0 0 16 16" fill="none"><path d="M3 6V3h3M13 6V3h-3M3 10v3h3M13 10v3h-3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </button>
+            </div>
+          </div>
+
+          <div class="pane-body grid-body" id="antibodiesBody">
+            <!-- Rendered by app.js -->
+          </div>
+        </section>
+
+        <div class="splitter-h" title="Drag to resize Antibodies / Plots"></div>
+
+        <!-- PANE 4: PLOTS -->
+        <section class="pane" id="panePlots">
+          <div class="pane-header">
+            <div class="pane-title-group">
+              <span class="pane-title">Plots</span>
+              <div class="seg-ctrl compact" id="plotModeGroup">
+                <button class="seg active" data-plot="scatter">Scatter</button>
+                <button class="seg" data-plot="bar">Bar ± SD</button>
+                <button class="seg" data-plot="ref">Ref Overlay</button>
+                <button class="seg" data-plot="pca">PCA</button>
+              </div>
+            </div>
+            <div class="pane-controls">
+              <label class="inline-check" title="Overlay Thera-SAbDab clinical antibody cohort (n=240)">
+                <input type="checkbox" id="chkRefOverlay" checked>
+                <span>Thera-SAbDab</span>
+              </label>
+              <button class="pane-icon-btn" title="Save Plot SVG/PNG">
+                <svg width="11" height="11" viewBox="0 0 16 16" fill="none"><path d="M2.5 10.5v2A1.5 1.5 0 004 14h8a1.5 1.5 0 001.5-1.5v-2M8 2v8m0 0L5 7m3 3l3-3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+              </button>
+              <button class="pane-icon-btn" title="Detach into separate window">
+                <svg width="11" height="11" viewBox="0 0 16 16" fill="none"><path d="M9 2h5v5m0-5L7.5 8.5M6 3H3.5A1.5 1.5 0 002 4.5v8A1.5 1.5 0 003.5 14h8a1.5 1.5 0 001.5-1.5V10" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </button>
+              <button class="pane-icon-btn" title="Maximize / Restore pane">
+                <svg width="11" height="11" viewBox="0 0 16 16" fill="none"><path d="M3 6V3h3M13 6V3h-3M3 10v3h3M13 10v3h-3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </button>
+            </div>
+          </div>
+
+          <div class="plot-subbar" id="plotSubbar">
+            <!-- Rendered dynamically (Axis pickers + r + n + missing count) -->
+          </div>
+          <div class="pane-body plot-body" id="plotsBody">
+            <!-- Rendered by app.js using Plotly / crisp SVG -->
+          </div>
+        </section>
+      </div>
+
+      <div class="splitter-v" title="Drag to resize left / right columns"></div>
+
+      <!-- RIGHT COLUMN: Sequences (top) + Structures (bottom) -->
+      <div class="col-right" id="colRight">
+        <!-- PANE 2: SEQUENCES -->
+        <section class="pane" id="paneSequences">
+          <div class="pane-header">
+            <div class="pane-title-group">
+              <span class="pane-title">Sequences</span>
+              <div class="seg-ctrl compact" id="seqModeGroup">
+                <button class="seg active" data-seqmode="align">AA Align</button>
+                <button class="seg" data-seqmode="dna">DNA / Codon</button>
+                <button class="seg" data-seqmode="plasmid">Plasmid</button>
+              </div>
+              <div class="seg-ctrl compact" id="schemeGroup">
+                <button class="seg active" data-scheme="IMGT">IMGT</button>
+                <button class="seg" data-scheme="Kabat">Kabat</button>
+              </div>
+              <select class="mini-select" id="seqColorBy" aria-label="Color sequences by">
+                <option value="region">Color: Region + Diff</option>
+                <option value="property">Color: Hydropathy</option>
+                <option value="conservation">Color: Conservation</option>
+                <option value="plddt">Color: pLDDT</option>
+              </select>
+            </div>
+
+            <div class="pane-controls">
+              <div class="search-mini mono">
+                <svg width="11" height="11" viewBox="0 0 16 16" fill="none"><circle cx="7" cy="7" r="4.5" stroke="currentColor" stroke-width="1.5"/><path d="M10.5 10.5L14 14" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+                <input type="text" id="seqMotifSearch" placeholder="Motif (e.g. WGGD)..." aria-label="Sequence motif search">
+              </div>
+              <button class="pane-icon-btn" title="Export Alignment SVG/FASTA">
+                <svg width="11" height="11" viewBox="0 0 16 16" fill="none"><path d="M2.5 10.5v2A1.5 1.5 0 004 14h8a1.5 1.5 0 001.5-1.5v-2M8 2v8m0 0L5 7m3 3l3-3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+              </button>
+              <button class="pane-icon-btn" title="Detach into separate window">
+                <svg width="11" height="11" viewBox="0 0 16 16" fill="none"><path d="M9 2h5v5m0-5L7.5 8.5M6 3H3.5A1.5 1.5 0 002 4.5v8A1.5 1.5 0 003.5 14h8a1.5 1.5 0 001.5-1.5V10" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </button>
+              <button class="pane-icon-btn" title="Maximize / Restore pane">
+                <svg width="11" height="11" viewBox="0 0 16 16" fill="none"><path d="M3 6V3h3M13 6V3h-3M3 10v3h3M13 10v3h-3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </button>
+            </div>
+          </div>
+
+          <div class="seq-subbar" id="seqSubbar">
+            <!-- Region jump pills, Reference selector, Zoom range, Selection telemetry -->
+          </div>
+          <div class="pane-body seq-body" id="sequencesBody">
+            <!-- Rendered by app.js -->
+          </div>
+        </section>
+
+        <div class="splitter-h" title="Drag to resize Sequences / Structures"></div>
+
+        <!-- PANE 3: STRUCTURES -->
+        <section class="pane" id="paneStructures">
+          <div class="pane-header">
+            <div class="pane-title-group">
+              <span class="pane-title">Structures</span>
+              <select class="mini-select" id="structModelSel" aria-label="Primary structure">
+                <option value="mab01_af3">mAb01_WT_AF3.pdb ★ Rep</option>
+                <option value="mab01_xtal">1N8Z_Fab_Ref.cif (Exp 2.52Å)</option>
+                <option value="mab02_af3">mAb02_W99F_AF3.pdb ★ Rep</option>
+              </select>
+              <div class="seg-ctrl compact" id="structLayoutGroup">
+                <button class="seg active" data-slayout="overlay">Overlay</button>
+                <button class="seg" data-slayout="side">Side-by-Side</button>
+                <button class="seg" data-slayout="single">Single</button>
+              </div>
+              <div class="seg-ctrl compact" id="structRepGroup">
+                <button class="seg active" data-srep="cartoon">Cartoon</button>
+                <button class="seg" data-srep="surface">Surface</button>
+                <button class="seg" data-srep="stick">Sticks</button>
+              </div>
+              <select class="mini-select" id="structColorSel" aria-label="Structure coloring">
+                <option value="candidate">Color: Candidate / Chain</option>
+                <option value="cdr">Color: CDR Regions</option>
+                <option value="hydropathy">Color: Hydropathy (KD)</option>
+                <option value="sap">Color: SAP Score</option>
+                <option value="plddt">Color: pLDDT</option>
+              </select>
+            </div>
+
+            <div class="pane-controls">
+              <button class="mini-btn active" id="btnSyncCam" title="Synchronize cameras across views">Sync Cam</button>
+              <button class="mini-btn" id="btnFocusSel" title="Focus camera on selected residue H:99">Focus H:99</button>
+              <button class="pane-icon-btn" title="Save Structure PNG">
+                <svg width="11" height="11" viewBox="0 0 16 16" fill="none"><path d="M2.5 10.5v2A1.5 1.5 0 004 14h8a1.5 1.5 0 001.5-1.5v-2M8 2v8m0 0L5 7m3 3l3-3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+              </button>
+              <button class="pane-icon-btn" title="Detach into separate window">
+                <svg width="11" height="11" viewBox="0 0 16 16" fill="none"><path d="M9 2h5v5m0-5L7.5 8.5M6 3H3.5A1.5 1.5 0 002 4.5v8A1.5 1.5 0 003.5 14h8a1.5 1.5 0 001.5-1.5V10" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </button>
+              <button class="pane-icon-btn" title="Maximize / Restore pane">
+                <svg width="11" height="11" viewBox="0 0 16 16" fill="none"><path d="M3 6V3h3M13 6V3h-3M3 10v3h3M13 10v3h-3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </button>
+            </div>
+          </div>
+
+          <div class="pane-body struct-body" id="structuresBody">
+            <!-- 3Dmol viewports + clean corner HUD overlays -->
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <!-- SECONDARY MODULE VIEWS (Library / Design / Settings) -->
+    <main class="secondary-module hidden" id="secondaryModule">
+      <!-- Rendered dynamically when Library or Design is active -->
+    </main>
+
+    <!-- TOGGLEABLE AI ASSISTANT SIDE PANEL (VS Code Copilot-style docked drawer) -->
+    <aside class="ai-drawer hidden" id="aiDrawer" aria-label="AI Assistant">
+      <!-- Rendered by app.js -->
+    </aside>
+  </div>
+
+  <!-- Compact Scientific Telemetry Status Bar -->
+  <footer class="statusbar">
+    <div class="status-left">
+      <span class="sb-item"><strong>Active:</strong> <span class="swatch" style="background:#0F766E"></span> mAb-01 WT · HC (VH)</span>
+      <span class="sb-sep">|</span>
+      <span class="sb-item"><strong>Compare:</strong> <span class="swatch" style="background:#D97706"></span> mAb-02 W99F</span>
+      <span class="sb-sep">|</span>
+      <span class="sb-item mono">Sel: H:W99 (IMGT 107 · CDR-H3) · DNA nt 945–947 (TGG)</span>
+      <span class="sb-sep">|</span>
+      <span class="sb-item mono">Struct: mAb01_WT_AF3.pdb [★ Rep · Predicted] · Chain H:99</span>
+    </div>
+    <div class="status-right">
+      <span class="sb-item">Host Ref: Human (Kazusa)</span>
+      <span class="sb-sep">|</span>
+      <span class="sb-item">Numbering: Immunum IMGT</span>
+      <span class="sb-sep">|</span>
+      <span class="sb-item">Local · Zero External Calls</span>
+    </div>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
