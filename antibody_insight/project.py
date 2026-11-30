@@ -208,17 +208,23 @@ def summary(path):
         if db.execute("SELECT value FROM meta WHERE key='format'").fetchone()[0] != "antibody-insight-project/1":
             raise ValueError("Unknown project format.")
         observations, summaries = measurements(db)
+        linked_rows = db.execute("SELECT value FROM meta WHERE key='library_imports'").fetchone()
+        library_imports = json.loads(linked_rows[0]) if linked_rows else []
+        design_rows = db.execute("SELECT value FROM meta WHERE key='design_history'").fetchone()
+        design_history = [{key: value for key, value in record.items() if key != "base_sequence"}
+                          for record in (json.loads(design_rows[0]) if design_rows else [])]
         return dict(title=Path(path).stem,
                     candidates=[dict(r) for r in db.execute("SELECT id,label FROM candidate ORDER BY rowid")],
                     components=[dict(r) for r in db.execute("SELECT id,candidate,label,kind,length(seq) AS size FROM component ORDER BY rowid")],
                     observations=observations,summaries=summaries,representatives=representatives(db),
-                    state=saved_view(db))
+                    state=saved_view(db),library_imports=library_imports,design_history=design_history)
 
 
-def commit(path, packet, bindings=None):
+def commit(path, packet, bindings=None, design_record=None):
     if packet["mode"] not in {"sequence","observation"}:
         raise ValueError("Choose the record target before saving.")
     stamp = now()
+    created_components = []
     with connection(path) as db:
         db.execute("INSERT OR IGNORE INTO source VALUES(?,?)", (packet["sha"],packet["raw"]))
         for i, item in enumerate(packet["records"]):
@@ -238,9 +244,11 @@ def commit(path, packet, bindings=None):
                 component = identity["component"].strip()
                 if not component:
                     raise ValueError("Component label is required.")
+                component_id = uid()
                 db.execute("INSERT INTO component VALUES(?,?,?,?,?,?,?,?,?,?)",
-                           (uid(),candidate,component,item["kind"],item["sequence"],json.dumps(item["features"]),
+                           (component_id,candidate,component,item["kind"],item["sequence"],json.dumps(item["features"]),
                             item["topology"],packet["sha"],packet["filename"],stamp))
+                created_components.append(component_id)
             else:
                 fields = [item[k] for k in ("metric","value","unit","kind","sample","conditions","source","event_time")]
                 observation_id = uid()
@@ -251,6 +259,15 @@ def commit(path, packet, bindings=None):
                         db.execute(MEASUREMENT_SCHEMA)
                     db.execute("INSERT INTO measurement_detail VALUES(?,?,?,?,?,?)",
                                (observation_id,item["replicate_set"],item["statistic"],item["error_type"],item["error"],item["n"]))
+        if design_record is not None:
+            if packet["mode"] != "sequence" or len(created_components) != 1:
+                raise ValueError("A saved Design must create exactly one sequence component.")
+            row = db.execute("SELECT value FROM meta WHERE key='design_history'").fetchone()
+            history = json.loads(row[0]) if row else []
+            history.append(dict(design_record, component=created_components[0]))
+            db.execute("INSERT OR REPLACE INTO meta VALUES('design_history',?)",
+                       (json.dumps(history, ensure_ascii=False, allow_nan=False),))
+    return created_components
 
 
 def component_detail(path, key):

@@ -45,6 +45,20 @@ Use **Import → Choose file**, review the assignments and choose **Save reviewe
 
 Keep the project on a local drive. Close the application before copying its `.ais` file for backup. Install dependencies before working offline. Project data and the viewer assets are local.
 
+## Reuse components in a local Library
+
+Choose **Library → New library** to create an independent `.ail` file, or open an existing one. Register sequence records from FASTA, GenBank, SnapGene `.dna`, CSV/TSV, or an Excel sequence table. Choose the alphabet for FASTA records and review each record before saving. You can also register the selected Project component; this carries its exact source file, sequence annotations, and topology into the Library. Add a category, origin or host, and notes as supplied. The Library keeps source bytes and a SHA-256 fingerprint on this device.
+
+Search by name, category, source, notes, or sequence. Selecting an annotated DNA part shows its feature names, source coordinates, strand, and qualifiers alongside the original sequence and source fingerprint. **Compare in Sequences** opens a same-alphabet Library part in the existing sequence comparison without copying it into the Project. Ambiguous optimal alignments remain visible and do not enable residue transfer. To reuse a part, choose a Project candidate and component name, then select **Use in Project**. The Project retains Library provenance. **Export FASTA** writes the selected sequence with its Library identifier and source hash.
+
+## Inspect and edit a sequence in Design
+
+Choose **Design → New design**, select a Project or Library sequence as the base, and open it. Select the target Project candidate, give the sequence a component name, and record why it is being changed. **Replace range**, **Insert before position**, and **Delete range** use one-based coordinates. The before/after view and change ledger show each edit; use **Undo last** or **Reset changes** to revise the draft. A same-alphabet Library part can replace a selected range or be inserted at a position; the ledger retains its Library identifier and source hash.
+
+For annotated DNA, the workspace recomputes CDS translations and supported mature regions. It reports frame changes, incomplete codons, missing terminal stops, internal stops, annotation-boundary edits, and exact matches against proteins in the explicitly selected candidate. Matches are literal sequence identity checks; no DNA-to-protein pairing is inferred. Exact duplicate Project sequences are disclosed before saving. The structure view, when available, shows the selected base structure only; the app does not create a mutant structure.
+
+Choose **Export FASTA** to write a reviewed design with its base source and edit count. **Add to Project** requires a target candidate and design intent, then saves the base source, ordered edits, validation results, and Library provenance with the new component. The Project opens the designed sequence alongside its base for comparison. Library and Project files remain local.
+
 ## Compare two metrics
 
 In the example, import the measurement series above. In **Plots**, choose **Demo signal** for the vertical axis and **Example recovery** for the horizontal axis. Each point represents one candidate. Both axes use the displayed unit, origin, conditions and source. A candidate contributes when each axis has one numeric mean or one ungrouped numeric record. **Source records** shows which candidates have missing or ambiguous values. The displayed Pearson correlation uses the included pairs and is undefined for constant axes or fewer than two pairs.

@@ -48,7 +48,7 @@ function save() {
   return pendingSave;
 }
 function selectedComponent() {return project?.components.find(r => r.id === view.component);}
-function owner(id) {return project.candidates.find(c => c.id === id)?.label || "";}
+function owner(id) {return project?.candidates.find(c => c.id === id)?.label || "";}
 async function setProject(data) {
   ticket++; refTicket++; modelTicket++; referenceTicket++;
   comparison=null;referenceComparison=null;
@@ -57,11 +57,14 @@ async function setProject(data) {
   aligning=false;
   view = {component:null, position:1, reference:"", metric:"", model:"", style:"Stick", cameras:{}, note:"",
     referenceDistribution:"",includeConditionMismatch:false,...data?.state};
-  by("projectTitle").textContent = data?.title || "No project open";
+  window.libraryUI?.setProject(data);
+  window.designUI?.setProject(data);
+  window.libraryUI?.setHeaderTitle();
   by("import").disabled = by("note").disabled = by("bookmarks").disabled = by("addReference").disabled = !data;
   by("export").disabled = true;
   by("filter").value = ""; by("count").textContent = data ? String(data.candidates.length) : "";
   prepareWorkspace();
+  if (data && nativeWindowId === "main") await window.libraryUI?.refreshForProject();
   prepareMetric(); drawTree(); drawSequence(); clearModel(); drawPlot();
   if (data && selectedComponent()) await select(view.component, true);
   else msg(data ? "Choose a component or import local data." : "Open a project or explore the synthetic example.");
@@ -69,6 +72,7 @@ async function setProject(data) {
     await api().sync_pane_windows(project.session, view.presentation?.poppedPanes || []);
   }
 }
+window.projectUI = { setProject };
 async function openProject(mode) {
   await pendingSave;
   const data = await api().open_project(mode);
@@ -217,8 +221,13 @@ async function select(id, restore=false, position=1, feature=null, compareWith="
   detail = result;
   view.position = Math.max(1,Math.min(detail.seq.length,parseInt(view.position)||1));
   const candidates = project.components.filter(c => c.id !== id && c.kind === item.kind);
-  by("reference").replaceChildren(opt("None",""),...candidates.map(c=>opt(owner(c.candidate)+" / "+c.label,c.id)));
-  if (!candidates.some(c=>c.id===view.reference)) view.reference="";
+  const libraryParts = window.libraryUI?.partsForAlignment(item.kind) || [];
+  const referenceOptions = [...candidates.map(c=>opt(owner(c.candidate)+" / "+c.label,c.id)),
+    ...libraryParts.map(c=>opt("Library / "+c.category+" · "+c.label,"library:"+c.id))];
+  const designBase = (project.design_history || []).find(record=>record.component===item.id);
+  if (designBase) referenceOptions.push(opt("Design base / "+designBase.base_label,"design:"+item.id));
+  by("reference").replaceChildren(opt("None",""),...referenceOptions);
+  if (!referenceOptions.some(option=>option.value===view.reference)) view.reference="";
   by("reference").value=view.reference;
   const files=detail.structures;
   if (!files.some(r=>r.id===view.model)) view.model=files[0]?.id || "";
@@ -232,7 +241,11 @@ async function readReference() {
   const version=++refTicket, key=view.reference;
   reference=alignment=null;aligning=false;
   if(key) {
-    const result=await api().inspect(project.session,key);
+    const result=key.startsWith("library:")
+      ? await api().inspect_library_part(project.session,key.slice(8))
+      : key.startsWith("design:")
+        ? await api().inspect_design_base(project.session,key.slice(7))
+      : await api().inspect(project.session,key);
     if(version!==refTicket) return;
     reference=result;
   }
@@ -243,7 +256,11 @@ async function alignRecords() {
   const version=refTicket, session=project.session, query=detail.id, ref=reference.id;
   aligning=true;drawSequence();
   try {
-    const result=await api().align(session,query,ref);
+    const result=reference?.dataset==="Library"
+      ? await api().align_library(session,query,ref.replace(/^library:/,""))
+      : reference?.dataset==="Design base"
+        ? await api().align_design_base(session,query,ref.replace(/^design:/,""))
+        : await api().align(session,query,ref);
     if(version!==refTicket)return;
     alignment=result;view.alignRecords=true;
     await save();
@@ -357,7 +374,9 @@ function drawSequence() {
     if(reference){
       const align=node("button",aligning?"Aligning…":"Align sequences");
       align.disabled=aligning;align.onclick=()=>alignRecords().catch(report);
-      body.append(align,node("small"," Reference · "+owner(reference.candidate)+" / "+reference.label));
+      body.append(align,node("small",reference.dataset==="Library"
+        ? " Reference · Library / "+reference.category+" / "+reference.label
+        : " Reference · "+owner(reference.candidate)+" / "+reference.label));
     }
   }
   if(view.referenceSource && view.referenceSource.reference===detail.id){
@@ -408,7 +427,38 @@ function drawSequence() {
     }
     body.append(list);
   }
-  const info=node("details");info.append(node("summary","Source"),node("p",detail.filename+" · SHA-256 "+detail.hash),node("p","Imported "+detail.imported));body.append(info);
+  const info=node("details");info.append(node("summary","Source"),node("p",detail.filename+" · SHA-256 "+detail.hash),node("p","Imported "+detail.imported));
+  const libraryLink=project?.library_imports?.find(row=>row.component===detail.id);
+  if(libraryLink){
+    const provenance=node("details");provenance.append(node("summary","Library adoption"),
+      node("p",libraryLink.library_name+" · "+libraryLink.category+" · "+libraryLink.library_file),
+      node("p","Library source SHA-256 "+libraryLink.source_hash));
+    if(libraryLink.origin)provenance.append(node("p","Origin / host · "+libraryLink.origin));
+    if(libraryLink.notes)provenance.append(node("p","Notes · "+libraryLink.notes));
+    info.append(provenance);
+  }
+  const designRecord=project?.design_history?.find(row=>row.component===detail.id);
+  if(designRecord){
+    const provenance=node("details"), title=node("summary","Design history · "+designRecord.created);
+    provenance.append(title,node("p","Base · "+designRecord.base_dataset+" / "+
+      (designRecord.base_candidate?designRecord.base_candidate+" / ":"")+designRecord.base_label+
+      " · source SHA-256 "+designRecord.base_hash),node("p","Intent · "+designRecord.intent));
+    const table=node("table"),head=node("tr");
+    for(const label of ["#","Operation","Position","Before → after","Reason / source"])head.append(node("th",label));
+    table.append(head);
+    for(const [index,operation] of (designRecord.operations||[]).entries()){
+      const row=node("tr"),source=operation.source
+        ? operation.source.label+" · SHA-256 "+operation.source.source_hash
+        : operation.reason||"—";
+      for(const value of [String(index+1),operation.type,
+        operation.start===operation.end?String(operation.start):operation.start+"–"+operation.end,
+        (operation.before||"∅")+" → "+(operation.after||"∅"),source])row.append(node("td",value));
+      table.append(row);
+    }
+    provenance.append(table, node("p","Design base is retained for comparison; structure and metrics remain those of the selected base."));
+    info.append(provenance);
+  }
+  body.append(info);
 }
 function drawAlignment(body) {
   const a=alignment, index=a.columns.findIndex(([q])=>q===view.position);
@@ -446,8 +496,11 @@ function drawAlignment(body) {
   if(!a.unique)body.append(node("p","Multiple optimal alignments · one displayed. Residue transfer unavailable."));
   else if(r==null)body.append(node("p","Selected query residue aligns to a gap in the reference."));
   else {
-    const inspect=node("button","Inspect aligned reference");
-    inspect.onclick=()=>select(reference.id,false,r,null,"",{query:detail.id,reference:reference.id}).catch(report);
+    const inspect=node("button",reference.dataset==="Library"?"Open Library part":"Inspect aligned reference");
+    inspect.onclick=()=>{
+      if(reference.dataset==="Library")window.libraryUI?.openPart(reference.id.replace(/^library:/,""),r);
+      else select(reference.id,false,r,null,"",{query:detail.id,reference:reference.id}).catch(report);
+    };
     body.append(node("span","Query "+view.position+" "+detail.seq[view.position-1]+" → reference "+r+" "+reference.seq[r-1]+" "),inspect);
   }
   const methods=node("details");methods.append(node("summary","Alignment method"),node("p",a.method),

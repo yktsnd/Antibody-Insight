@@ -1,0 +1,212 @@
+import hashlib
+from pathlib import Path
+
+import pytest
+
+from antibody_insight import design, example, imports, library, project
+from antibody_insight.desktop import Desktop
+
+
+def test_replay_reports_one_based_substitution_insert_delete_and_reason():
+    result = design.apply("MKW", "AA", [], [
+        {"type": "replace", "start": 2, "end": 2, "value": "F", "reason": "Target hydrophobic contact."},
+        {"type": "insert", "start": 3, "end": 2, "value": "A", "reason": "Add one residue."},
+        {"type": "delete", "start": 1, "end": 1, "value": "", "reason": "Remove initiator."},
+    ])
+    assert result["sequence"] == "FAW"
+    assert [(row["before"], row["after"], row["start"], row["end"]) for row in result["operations"]] == [
+        ("K", "F", 2, 2), ("", "A", 3, 2), ("M", "", 1, 1)]
+    replayed = design.apply("MKW", "AA", [], result["operations"])
+    assert replayed["sequence"] == result["sequence"]
+    assert replayed["operations"] == result["operations"]
+
+
+def test_annotated_dna_substitution_recalculates_translation_and_flags_stops():
+    packet = imports.parse_file(Path("examples/processing-example.gb"))
+    record = packet["records"][0]
+    changed = design.apply(record["sequence"], "DNA", record["features"], [
+        {"type": "replace", "start": 5, "end": 5, "value": "A"},
+    ])
+    cds = next(feature for feature in changed["features"] if feature["type"] == "CDS")
+    assert cds["translation"] == "MHMA"
+    assert cds.get("translation_issue") is None
+    assert changed["length"] == len(record["sequence"])
+
+    stop = design.apply(record["sequence"], "DNA", record["features"], [
+        {"type": "replace", "start": 15, "end": 15, "value": "C"},
+    ])
+    assert "terminal stop codon is absent" in next(
+        feature for feature in stop["features"] if feature["type"] == "CDS")["translation_issue"]
+
+    internal_stop = design.apply(record["sequence"], "DNA", record["features"], [
+        {"type": "replace", "start": 4, "end": 6, "value": "TAA"},
+    ])
+    assert "internal stop codon" in next(
+        feature for feature in internal_stop["features"] if feature["type"] == "CDS")["translation_issue"]
+
+
+def test_annotated_cds_indels_refresh_coordinates_and_detect_frameshifts():
+    record = imports.parse_file(Path("examples/processing-example.gb"))["records"][0]
+    boundary = design.apply(record["sequence"], "DNA", record["features"], [
+        {"type": "insert", "start": 1, "end": 0, "value": "A"},
+    ])
+    cds = next(feature for feature in boundary["features"] if feature["type"] == "CDS")
+    assert cds["parts"] == [[2, 16, 1]]
+    assert cds["translation"] == "MPMA"
+    assert boundary["annotation_warnings"][0]["label"] == "Example precursor"
+
+    frameshift = design.apply(record["sequence"], "DNA", record["features"], [
+        {"type": "insert", "start": 4, "end": 3, "value": "A", "reason": "Synthetic frame check."},
+    ])
+    cds = next(feature for feature in frameshift["features"] if feature["type"] == "CDS")
+    assert cds["parts"] == [[1, 16, 1]]
+    assert cds.get("translation") is None
+    assert "incomplete codon" in cds["translation_issue"]
+    assert frameshift["frameshift_warnings"][0]["operation"] == 1
+
+    in_frame = design.apply(record["sequence"], "DNA", record["features"], [
+        {"type": "insert", "start": 4, "end": 3, "value": "GCT"},
+    ])
+    cds = next(feature for feature in in_frame["features"] if feature["type"] == "CDS")
+    assert cds["parts"] == [[1, 18, 1]]
+    assert cds["translation"].startswith("MAP")
+    assert in_frame["frameshift_warnings"] == []
+
+
+def test_design_preview_checks_annotated_translation_against_explicit_candidate_aa(design_workspace):
+    desktop, path, _, _ = design_workspace
+    summary = project.summary(path)
+    dna = next(row for row in summary["components"] if row["label"] == "Annotated precursor")
+    base = desktop.design_source(desktop._session, dna["id"])
+    preview = desktop.design_preview(desktop._session, base, [
+        {"type": "replace", "start": 5, "end": 5, "value": "A"},
+    ], base["candidate_id"])
+    assert preview["cds"][0]["translation"] == "MHMA"
+    assert preview["cds"][0]["mature"][0]["translation"] == "MA"
+    assert preview["aa_candidate"] == "Example A"
+    assert preview["aa_matches"] == [{"component_id": next(row["id"] for row in summary["components"]
+            if row["label"] == "Peptide" and row["candidate"] == base["candidate_id"]),
+        "component": "Peptide", "product": "Example precursor · Example mature peptide", "length": 2}]
+
+
+def test_length_change_shifts_unaffected_features_and_rejects_coding_overlap():
+    features = [{"type": "misc_feature", "label": "downstream", "location": "[3:6](+)",
+                 "parts": [[4, 6, 1]], "coding": None}]
+    shifted = design.apply("AACCGGTT", "DNA", features, [
+        {"type": "insert", "start": 2, "end": 1, "value": "AAA"},
+    ])
+    assert shifted["sequence"] == "AAAAACCGGTT"
+    assert shifted["features"][0]["parts"] == [[7, 9, 1]]
+    assert shifted["features"][0]["location"] == "[6:9](+)"
+    with pytest.raises(ValueError, match="non-coding annotation"):
+        design.apply("AACCGGTT", "DNA", features, [
+            {"type": "delete", "start": 4, "end": 4},
+        ])
+
+
+def test_design_rejects_stop_marker_and_invalid_range():
+    with pytest.raises(ValueError, match="stop marker"):
+        design.apply("MA", "AA", [], [{"type": "replace", "start": 2, "end": 2, "value": "*"}])
+    with pytest.raises(ValueError, match="outside the sequence"):
+        design.apply("MA", "AA", [], [{"type": "insert", "start": 4, "end": 3, "value": "A"}])
+
+
+@pytest.fixture
+def design_workspace(tmp_path, monkeypatch):
+    monkeypatch.setenv("ANTIBODY_INSIGHT_REFERENCE_HOME", str(tmp_path / "References"))
+    path = tmp_path / "Design.ais"
+    project.create_project(path)
+    example.populate(path)
+    library_path = tmp_path / "Design parts.ail"
+    library.create(library_path)
+    source = tmp_path / "segment.fasta"
+    source.write_text(">test segment\nG\n", encoding="ascii")
+    packet = imports.parse_file(source, "AA")
+    part_id = library.add_packet(library_path, packet, 0, {
+        "label": "Glycine segment", "category": "Linker", "origin": "Synthetic test input",
+    })
+    desktop = Desktop()
+    desktop._path = path
+    desktop._library_path = library_path
+    return desktop, path, library_path, part_id
+
+
+def test_project_design_commit_retains_base_changes_intent_and_sequence(design_workspace):
+    desktop, path, _, _ = design_workspace
+    before = project.summary(path)
+    source_component = next(row for row in before["components"] if row["kind"] == "AA")
+    candidate = next(row for row in before["candidates"] if row["id"] == source_component["candidate"])
+    base = desktop.design_source(desktop._session, source_component["id"])
+    edits = [{"type": "replace", "start": 2, "end": 2, "value": "S", "reason": "Synthetic replay."}]
+    assert desktop.design_preview(desktop._session, base, edits)["sequence"] == "MS"
+    response = desktop.design_commit(desktop._session, base, edits, "Synthetic design verification.",
+                                     candidate["id"], "Designed peptide")
+    component = project.component_detail(path, response["component_id"])
+    assert component["seq"] == "MS"
+    history = next(row for row in response["project"]["design_history"] if row["component"] == component["id"])
+    assert history["base_dataset"] == "Project"
+    assert history["base_hash"] == base["hash"]
+    assert history["intent"] == "Synthetic design verification."
+    assert history["operations"][0]["before"] == "A"
+    assert "base_sequence" not in history
+    assert history["validation"]["frameshift_warnings"] == []
+    snapshot = desktop.inspect_design_base(desktop._session, component["id"])
+    assert snapshot["seq"] == base["seq"]
+    assert desktop.align_design_base(desktop._session, component["id"], component["id"])["matches"] == 1
+    with project.connection(path) as db:
+        source = db.execute("SELECT bytes FROM source WHERE hash=?", (component["hash"],)).fetchone()[0]
+    assert b">Designed%20peptide" in source
+    assert hashlib.sha256(source).hexdigest() == component["hash"]
+
+
+def test_library_part_can_be_inserted_and_design_revalidates_source(design_workspace):
+    desktop, path, library_path, part_id = design_workspace
+    summary = project.summary(path)
+    aa = next(row for row in summary["components"] if row["kind"] == "AA")
+    candidate = next(row for row in summary["candidates"] if row["id"] == aa["candidate"])
+    base = desktop.design_source(desktop._session, aa["id"])
+    part = library.detail(library_path, part_id)
+    operation = {"type": "insert", "start": 2, "end": 1, "value": part["seq"],
+                 "reason": "Synthetic library assembly.", "source": {"id": part_id,
+                 "label": part["label"], "category": part["category"], "source_hash": part["source_hash"]}}
+    preview = desktop.design_preview(desktop._session, base, [operation])
+    assert preview["sequence"] == "MGA"
+    response = desktop.design_commit(desktop._session, base, [operation], "Synthetic linker test.",
+                                     candidate["id"], "Designed linker peptide")
+    record = next(row for row in response["project"]["design_history"]
+                  if row["component"] == response["component_id"])
+    assert record["library_insertions"][0]["source_hash"] == part["source_hash"]
+    replace = {"type": "replace", "start": 2, "end": 2, "value": part["seq"],
+               "reason": "Synthetic Library replacement.", "source": operation["source"]}
+    replaced = desktop.design_preview(desktop._session, base, [replace])
+    assert replaced["sequence"] == "MG"
+    replaced_commit = desktop.design_commit(desktop._session, base, [replace], "Synthetic replacement test.",
+                                            candidate["id"], "Designed replaced peptide")
+    replaced_record = next(row for row in replaced_commit["project"]["design_history"]
+                           if row["component"] == replaced_commit["component_id"])
+    assert replaced_record["library_replacements"][0]["source_hash"] == part["source_hash"]
+
+    stale = dict(base, seq="MAA")
+    with pytest.raises(ValueError, match="source changed"):
+        desktop.design_commit(desktop._session, stale, [operation], "Stale test.",
+                              candidate["id"], "Rejected stale design")
+
+
+def test_preview_reports_exact_project_duplicates_without_blocking(design_workspace):
+    desktop, path, _, _ = design_workspace
+    summary = project.summary(path)
+    source = next(row for row in summary["components"] if row["kind"] == "AA")
+    candidate = next(row for row in summary["candidates"] if row["id"] == source["candidate"])
+    raw = b">Existing synthetic duplicate\nMS\n"
+    import hashlib
+    packet = {"mode": "sequence", "sha": hashlib.sha256(raw).hexdigest(), "raw": raw,
+              "filename": "existing.fasta", "records": [imports.record(
+                  candidate["label"], "Existing synthetic duplicate", "AA", "MS")]}
+    project.commit(path, packet, [{"candidate": candidate["label"], "component": "Existing synthetic duplicate"}])
+    base = desktop.design_source(desktop._session, source["id"])
+    preview = desktop.design_preview(desktop._session, base, [
+        {"type": "replace", "start": 2, "end": 2, "value": "S"},
+    ], candidate["id"])
+    assert preview["sequence"] == "MS"
+    assert preview["duplicate_count"] == 1
+    assert preview["duplicates"][0]["label"] == "Existing synthetic duplicate"

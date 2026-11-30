@@ -45,7 +45,8 @@ def verify(archive,public,out):
             "numbering_replay":[public,out/"numbering.json"],"regions_replay":[out/"regions.json"],
             "properties_replay":[public,out/"properties.json"],
             "workspace_replay":[out/"workspace.json"],
-            "panes_replay":[out/"priority-three"]
+            "panes_replay":[out/"priority-three"],
+            "library_replay":[out/"priority-four"]
         }
         for script,args in cases.items():
             print(script,flush=True)

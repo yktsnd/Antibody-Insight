@@ -9,7 +9,7 @@ from uuid import uuid4
 
 import webview
 
-from . import imports, project, references, structures
+from . import design as design_data, imports, library as library_data, project, references, structures
 
 BASE = Path(__file__).resolve().parent
 EXAMPLES = BASE.parent / "examples"
@@ -46,6 +46,17 @@ class Desktop:
         self._comparison = None
         self._comparison_version = 0
         self._reference_dir = references.library_dir()
+        self._library_path = None
+        self._library_pending = {}
+        self._library_error = ""
+        self._library_preference = self._reference_dir.parent / "library.json"
+        try:
+            if self._library_preference.is_file():
+                saved_path = json.loads(self._library_preference.read_text(encoding="utf-8")).get("path")
+                if isinstance(saved_path, str) and Path(saved_path).is_file():
+                    self._library_path = library_data.open_library(saved_path)
+        except (OSError, ValueError, json.JSONDecodeError) as error:
+            self._library_error = f"The last Library could not be opened: {error}"
         self._reference_comparison = None
         self._reference_version = 0
         self._windows = {}
@@ -102,6 +113,389 @@ class Desktop:
             self._window_views = {"main": self._read_view()}
             self._view_revision += 1
             return self.current()
+
+    def open_library(self, mode):
+        if getattr(self._window_context, "window_id", "main") != "main":
+            raise ValueError("Open Library datasets from the main workspace.")
+        if mode not in {"new", "open"}:
+            raise ValueError("Unknown Library action.")
+        suffixes = ("Antibody Insight Library (*.ail)",)
+        path = self._choose(mode == "new", suffixes,
+                            "Reusable parts.ail" if mode == "new" else "")
+        if path is None:
+            return None
+        if path.suffix.lower() != ".ail":
+            raise ValueError("Choose an Antibody Insight Library (.ail) file.")
+        if mode == "new":
+            library_data.create(path)
+        else:
+            library_data.open_library(path)
+        self._library_path = path.resolve()
+        self._library_error = ""
+        self._library_pending.clear()
+        self._library_preference.parent.mkdir(parents=True, exist_ok=True)
+        self._library_preference.write_text(json.dumps({"path": str(self._library_path)}, ensure_ascii=False),
+                                            encoding="utf-8")
+        return dict(library_data.summary(self._library_path), open=True)
+
+    def library_summary(self, query="", category=None):
+        if self._library_path is None:
+            return dict(open=False, title="No Library open", count=0, parts=[], categories=[],
+                        issue=self._library_error)
+        return dict(library_data.summary(self._library_path, query, category), open=True)
+
+    def library_part(self, part_id):
+        if self._library_path is None:
+            raise ValueError("Open a Library dataset first.")
+        detail = library_data.detail(self._library_path, part_id)
+        detail["size"] = len(detail["seq"])
+        detail.pop("source_bytes", None)
+        return detail
+
+    def library_preview(self, fasta_kind="AA"):
+        if self._library_path is None:
+            raise ValueError("Create or open a Library dataset first.")
+        if fasta_kind not in {"AA", "DNA"}:
+            raise ValueError("Choose Protein (AA) or DNA for FASTA records.")
+        path = self._choose(False, ("Sequence sources (*.fa;*.faa;*.fna;*.fasta;*.gb;*.gbk;*.genbank;*.dna;*.csv;*.tsv;*.xlsx)",))
+        if path is None:
+            return None
+        packet = imports.parse_file(path, fasta_kind)
+        if packet["mode"] != "sequence":
+            raise ValueError("Register a sequence file; this record contains another data type.")
+        token = uuid4().hex
+        self._library_pending[token] = packet
+        records = [dict(candidate=row["candidate"], component=row["component"], kind=row["kind"],
+                        size=len(row["sequence"]), features=len(row["features"]), topology=row["topology"],
+                        preview=row["sequence"][:48] + ("…" if len(row["sequence"]) > 48 else ""))
+                   for row in packet["records"]]
+        return dict(token=token, filename=packet["filename"], sha=packet["sha"], records=records)
+
+    def library_add_preview(self, token, index, metadata):
+        if self._library_path is None:
+            raise ValueError("Open a Library dataset first.")
+        packet = self._library_pending.get(token)
+        if packet is None:
+            raise ValueError("Review the source file again before registering it.")
+        part_id = library_data.add_packet(self._library_path, packet, index, metadata)
+        self._library_pending.pop(token, None)
+        return part_id
+
+    def library_register_component(self, session, component, metadata):
+        with self._lock:
+            self._check(session)
+            if self._library_path is None:
+                raise ValueError("Create or open a Library dataset first.")
+            detail = project.component_detail(self._path, component)
+            with project.connection(self._path) as db:
+                row = db.execute("SELECT bytes FROM source WHERE hash=?", (detail["hash"],)).fetchone()
+                if row is None:
+                    raise ValueError("The original component source is unavailable.")
+                raw = bytes(row["bytes"])
+            return library_data.add_component(self._library_path, detail, raw, detail["filename"], metadata)
+
+    def library_update(self, part_id, metadata):
+        if self._library_path is None:
+            raise ValueError("Open a Library dataset first.")
+        detail = library_data.update(self._library_path, part_id, metadata)
+        detail["size"] = len(detail["seq"])
+        detail.pop("source_bytes", None)
+        return detail
+
+    def library_remove(self, part_id):
+        if self._library_path is None:
+            raise ValueError("Open a Library dataset first.")
+        return library_data.remove(self._library_path, part_id)
+
+    def inspect_library_part(self, session, part_id):
+        with self._lock:
+            self._check(session)
+            if self._library_path is None:
+                raise ValueError("Open the Library that contains this comparison part.")
+            detail = library_data.detail(self._library_path, part_id)
+            detail.update(id="library:" + part_id, candidate=None, dataset="Library", size=len(detail["seq"]),
+                          filename=detail["source_filename"], hash=detail["source_hash"],
+                          imported=detail["source_imported"], structures=[])
+            detail.pop("source_bytes", None)
+            return detail
+
+    def align_library(self, session, query, part_id):
+        from .alignment import align_pair
+        with self._lock:
+            self._check(session)
+            if self._library_path is None:
+                raise ValueError("Open the Library that contains this comparison part.")
+            query_detail = project.component_detail(self._path, query)
+            part = library_data.detail(self._library_path, part_id)
+            if query_detail["kind"] != part["kind"]:
+                raise ValueError("Choose two sequences of the same molecule type.")
+            path = self._path
+        return align_pair(query_detail["seq"], part["seq"], query_detail["kind"])
+
+    def library_use(self, session, part_id, candidate_id, component_label):
+        with self._lock:
+            self._check(session)
+            if self._library_path is None:
+                raise ValueError("Open a Library dataset first.")
+            part = library_data.detail(self._library_path, part_id)
+            with project.connection(self._path) as db:
+                candidate = db.execute("SELECT id,label FROM candidate WHERE id=?", (candidate_id,)).fetchone()
+            if candidate is None:
+                raise ValueError("Choose a current Project candidate.")
+            if not isinstance(component_label, str) or not component_label.strip():
+                raise ValueError("Enter a Project component name.")
+            packet = dict(mode="sequence", sha=part["source_hash"], raw=part["source_bytes"],
+                          filename=part["source_filename"], records=[dict(
+                              candidate=candidate["label"], component=component_label.strip(),
+                              kind=part["kind"], sequence=part["seq"], features=part["features"],
+                              topology=part["topology"])])
+            try:
+                project.commit(self._path, packet, [{"candidate": candidate["label"],
+                                                     "component": component_label.strip()}])
+            except sqlite3.IntegrityError as error:
+                raise ValueError("That component name already exists for the chosen candidate. No rows were saved.") from error
+            with project.connection(self._path) as db:
+                created = db.execute("""SELECT c.id FROM component c JOIN candidate a ON a.id=c.candidate
+                                         WHERE a.id=? AND c.label=?""",
+                                     (candidate["id"], component_label.strip())).fetchone()
+                if created is None:
+                    raise ValueError("The Library part was saved, but its Project component could not be reloaded.")
+                component_id = created["id"]
+                meta = db.execute("SELECT value FROM meta WHERE key='library_imports'").fetchone()
+                links = json.loads(meta[0]) if meta else []
+                links.append(dict(component=component_id, library_part=part_id,
+                                  library_file=self._library_path.name, library_name=part["label"],
+                                  category=part["category"], source_hash=part["source_hash"],
+                                  origin=part["origin"], notes=part["notes"], imported=project.now()))
+                db.execute("INSERT OR REPLACE INTO meta VALUES('library_imports',?)",
+                           (json.dumps(links, ensure_ascii=False, allow_nan=False),))
+            self._comparison = None
+            self._reference_comparison = None
+            self._comparison_version += 1
+            self._reference_version += 1
+            result = self.current()
+        self._broadcast_project_change(session)
+        return dict(project=result, component_id=component_id)
+
+    def library_export_fasta(self, part_id):
+        from urllib.parse import quote
+        if self._library_path is None:
+            raise ValueError("Open a Library dataset first.")
+        part = library_data.detail(self._library_path, part_id)
+        ext = ".faa" if part["kind"] == "AA" else ".fna"
+        dest = self._choose(True, ("FASTA (*.fa;*.faa;*.fna;*.fasta)",), part["label"] + ext)
+        if dest is None:
+            return False
+        header = (f">library_part={part_id} label={quote(part['label'], safe='')} "
+                  f"category={quote(part['category'], safe='')} source_sha256={part['source_hash']}")
+        data = (header + "\n" + "\n".join(part["seq"][i:i+80] for i in range(0,len(part["seq"]),80)) + "\n").encode("utf-8")
+        if dest.suffix.lower() not in {".fa", ".faa", ".fna", ".fasta"} or dest.resolve() == self._library_path.resolve():
+            raise ValueError("Choose a FASTA filename separate from the Library dataset.")
+        self._write_local_file(dest, data)
+        return True
+
+    def design_source(self, session, source_id):
+        with self._lock:
+            self._check(session)
+            if not isinstance(source_id, str):
+                raise ValueError("Choose a Project component or Library part.")
+            if source_id.startswith("library:"):
+                if self._library_path is None:
+                    raise ValueError("Open the Library that contains this part.")
+                part = library_data.detail(self._library_path, source_id[8:])
+                return dict(id=source_id, dataset="Library", candidate_label="", label=part["label"],
+                            category=part["category"], kind=part["kind"], seq=part["seq"],
+                            features=part["features"], topology=part["topology"],
+                            filename=part["source_filename"], hash=part["source_hash"])
+            detail = project.component_detail(self._path, source_id)
+            with project.connection(self._path) as db:
+                candidate = db.execute("SELECT label FROM candidate WHERE id=?", (detail["candidate"],)).fetchone()
+            return dict(id=source_id, dataset="Project", candidate_id=detail["candidate"],
+                        candidate_label=candidate[0] if candidate else "", label=detail["label"],
+                        kind=detail["kind"], seq=detail["seq"], features=detail["features"],
+                        topology=detail["topology"], filename=detail["filename"], hash=detail["hash"],
+                        structures=detail["structures"])
+
+    def _design_quality(self, result, base, candidate_id):
+        with project.connection(self._path) as db:
+            duplicate_count = 0
+            duplicates = []
+            if result["operations"]:
+                criteria = (base["kind"], result["sequence"])
+                duplicate_count = db.execute("SELECT COUNT(*) FROM component WHERE kind=? AND seq=?", criteria).fetchone()[0]
+                duplicates = [dict(id=row["id"], label=row["label"], candidate=row["candidate_label"])
+                    for row in db.execute("SELECT component.id,component.label,candidate.label AS candidate_label "
+                                          "FROM component JOIN candidate ON candidate.id=component.candidate "
+                                          "WHERE component.kind=? AND component.seq=? ORDER BY candidate.label,component.label LIMIT 20",
+                                          criteria)]
+            candidate = db.execute("SELECT label FROM candidate WHERE id=?", (candidate_id,)).fetchone() if candidate_id else None
+            proteins = list(db.execute("SELECT id,label,seq FROM component WHERE candidate=? AND kind='AA' ORDER BY label,id",
+                                       (candidate_id,))) if candidate else []
+
+        products = []
+        for cds in result.get("cds", []):
+            translation = cds.get("translation")
+            if isinstance(translation, str):
+                products.append((cds["label"] + " · full CDS", translation))
+            for mature in cds.get("mature", []):
+                if isinstance(mature.get("translation"), str):
+                    products.append((cds["label"] + " · " + mature["label"], mature["translation"]))
+        matches = []
+        for protein in proteins:
+            for product, translated in products:
+                if protein["seq"] == translated:
+                    matches.append(dict(component_id=protein["id"], component=protein["label"],
+                                        product=product, length=len(translated)))
+        return {"duplicates": duplicates, "duplicate_count": duplicate_count,
+                "duplicates_truncated": duplicate_count > len(duplicates),
+                "aa_candidate": candidate["label"] if candidate else None,
+                "aa_component_count": len(proteins), "aa_matches": matches}
+
+    def design_preview(self, session, base, operations, candidate_id=None):
+        with self._lock:
+            self._check(session)
+            if not isinstance(base, dict) or not isinstance(base.get("seq"), str):
+                raise ValueError("Choose a valid Design source.")
+            result = design_data.apply(base["seq"], base.get("kind"), base.get("features", []), operations)
+            result.update(self._design_quality(result, base, candidate_id))
+            return result
+
+    def design_commit(self, session, base, operations, intent, candidate_id, component_label):
+        from urllib.parse import quote
+        import hashlib
+
+        with self._lock:
+            self._check(session)
+            if not isinstance(base, dict) or base.get("dataset") not in {"Project", "Library"}:
+                raise ValueError("Choose a Project or Library sequence as the Design base.")
+            # Re-read the selected source at commit time so saved output cannot
+            # silently target a different Project component or Library record.
+            if base["dataset"] == "Project":
+                actual = project.component_detail(self._path, base.get("id"))
+                if actual["hash"] != base.get("hash") or actual["seq"] != base.get("seq"):
+                    raise ValueError("The Project source changed. Reopen it as the Design base.")
+            else:
+                if self._library_path is None or not str(base.get("id", "")).startswith("library:"):
+                    raise ValueError("Open the original Library before adopting this Design.")
+                actual = library_data.detail(self._library_path, base["id"][8:])
+                if actual["source_hash"] != base.get("hash") or actual["seq"] != base.get("seq"):
+                    raise ValueError("The Library source changed. Reopen it as the Design base.")
+            result = design_data.apply(base["seq"], base["kind"], base.get("features", []), operations)
+            if not result["operations"]:
+                raise ValueError("Apply at least one sequence change before adding a Design to the Project.")
+            for operation in result["operations"]:
+                source = operation.get("source")
+                if source is None:
+                    continue
+                if self._library_path is None:
+                    raise ValueError("Open the Library that supplied every inserted part before saving this Design.")
+                inserted = library_data.detail(self._library_path, source["id"])
+                if inserted["source_hash"] != source["source_hash"] or inserted["seq"] != operation["after"]:
+                    raise ValueError("An inserted Library part changed. Reopen the original part before saving this Design.")
+            intent = design_data._text(intent, "intent", 20_000)
+            label = design_data._text(component_label, "component name", 200)
+            if not intent:
+                raise ValueError("Record the intent for this Design before adding it to the Project.")
+            if not label:
+                raise ValueError("Enter a name for the designed component.")
+            with project.connection(self._path) as db:
+                candidate = db.execute("SELECT id,label FROM candidate WHERE id=?", (candidate_id,)).fetchone()
+            if candidate is None:
+                raise ValueError("Choose a current Project candidate.")
+            fasta_header = (f">{quote(label, safe='')} type={base['kind']} base={quote(base['label'], safe='')} "
+                            f"base_source_sha256={base['hash']} operations={len(result['operations'])}")
+            raw = (fasta_header + "\n" + "\n".join(result["sequence"][i:i+80]
+                    for i in range(0, len(result["sequence"]), 80)) + "\n").encode("ascii")
+            packet = dict(mode="sequence", sha=hashlib.sha256(raw).hexdigest(), raw=raw,
+                          filename=label + ".fasta", records=[dict(candidate=candidate["label"],
+                          component=label, kind=base["kind"], sequence=result["sequence"],
+                          features=result["features"], topology=base.get("topology"))])
+            validation = self._design_quality(result, base, candidate_id)
+            validation["frameshift_warnings"] = result["frameshift_warnings"]
+            validation["annotation_warnings"] = result["annotation_warnings"]
+            validation["cds"] = result["cds"]
+            history = design_data.history_record(None, base, result, intent, label,
+                                                  candidate["label"], project.now(), validation=validation)
+            try:
+                project.commit(self._path, packet, [{"candidate": candidate["label"],
+                                                     "component": label}], design_record=history)
+            except sqlite3.IntegrityError as error:
+                raise ValueError("That component name already exists for the chosen candidate. No rows were saved.") from error
+            with project.connection(self._path) as db:
+                created = db.execute("SELECT id FROM component WHERE candidate=? AND label=?",
+                                     (candidate["id"], label)).fetchone()
+            if created is None:
+                raise ValueError("The Design was saved, but its Project component could not be reloaded.")
+            result.update(validation)
+            self._comparison = None
+            self._reference_comparison = None
+            self._comparison_version += 1
+            self._reference_version += 1
+            response = dict(project=self.current(), component_id=created["id"], design=result)
+        self._broadcast_project_change(session)
+        return response
+
+    def inspect_design_base(self, session, component):
+        with self._lock:
+            self._check(session)
+            with project.connection(self._path) as db:
+                row = db.execute("SELECT value FROM meta WHERE key='design_history'").fetchone()
+            history = json.loads(row[0]) if row else []
+            record = next((item for item in history if item.get("component") == component), None)
+            if record is None or not isinstance(record.get("base_sequence"), str):
+                raise ValueError("The saved Design base is unavailable.")
+            return dict(id="design:" + component, dataset="Design base", candidate=None,
+                        candidate_label=record.get("base_candidate", ""), label=record["base_label"],
+                        kind=record["kind"], seq=record["base_sequence"], features=[], structures=[],
+                        filename=record.get("base_label", "saved base sequence"), hash=record["base_hash"],
+                        imported=record.get("created", ""))
+
+    def align_design_base(self, session, query, component):
+        from .alignment import align_pair
+        with self._lock:
+            self._check(session)
+            query_detail = project.component_detail(self._path, query)
+            row = self.inspect_design_base(session, component)
+            if query_detail["kind"] != row["kind"]:
+                raise ValueError("Choose two sequences of the same molecule type.")
+        return align_pair(query_detail["seq"], row["seq"], row["kind"])
+
+    def export_design_fasta(self, session, base, operations, intent, component_label):
+        from urllib.parse import quote
+
+        with self._lock:
+            self._check(session)
+            if not isinstance(base, dict) or base.get("dataset") not in {"Project", "Library"}:
+                raise ValueError("Choose a Project or Library sequence as the Design base.")
+            result = design_data.apply(base["seq"], base["kind"], base.get("features", []), operations)
+            label = design_data._text(component_label, "component name", 200)
+            intent = design_data._text(intent, "intent", 20_000)
+            if not label:
+                raise ValueError("Enter a name for the designed sequence.")
+            ext = ".faa" if base["kind"] == "AA" else ".fna"
+            dest = self._choose(True, ("FASTA (*.fa;*.faa;*.fna;*.fasta)",), label + ext)
+            if dest is None:
+                return False
+            header = (f">{quote(label, safe='')} type={base['kind']} base={quote(base['label'], safe='')} "
+                      f"base_source_sha256={base['hash']} operations={len(result['operations'])} "
+                      f"intent={quote(intent, safe='')}")
+            data = (header + "\n" + "\n".join(result["sequence"][i:i+80]
+                    for i in range(0, len(result["sequence"]), 80)) + "\n").encode("ascii")
+            if dest.suffix.lower() not in {".fa", ".faa", ".fna", ".fasta"} or dest.resolve() == self._path.resolve():
+                raise ValueError("Choose a FASTA filename separate from the Project.")
+            self._write_local_file(dest, data)
+            return True
+
+    @staticmethod
+    def _write_local_file(dest, data):
+        import tempfile
+        with tempfile.NamedTemporaryFile(dir=dest.parent, delete=False) as file:
+            temp = Path(file.name)
+        try:
+            temp.write_bytes(data)
+            os.replace(temp, dest)
+        finally:
+            temp.unlink(missing_ok=True)
 
     def _read_view(self):
         if self._path is None:

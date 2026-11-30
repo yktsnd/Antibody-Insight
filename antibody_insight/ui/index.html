@@ -3,11 +3,16 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; worker-src blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>Antibody Insight</title><link rel="stylesheet" href="screen.css"><link rel="stylesheet" href="workspace.css">
 <script defer src="vendor/plotly.js-basic-dist-min/plotly-basic.min.js"></script>
-<script defer src="workbench.js"></script><script defer src="numbering.js"></script><script defer src="regions.js"></script><script defer src="properties.js"></script><script defer src="workspace.js"></script><script defer src="maps.js"></script></head>
-<body><header><b class="brand">Antibody Insight</b><span id="projectTitle">No project open</span>
-<nav aria-label="Project"><button id="newProject">New</button><button id="openProject">Open</button><button id="example">Open example</button>
+<script defer src="workbench.js"></script><script defer src="library_ui.js"></script><script defer src="design_ui.js"></script><script defer src="numbering.js"></script><script defer src="regions.js"></script><script defer src="properties.js"></script><script defer src="workspace.js"></script><script defer src="maps.js"></script></head>
+<body><header><b class="brand">Antibody Insight</b>
+<nav class="workspace-tabs" aria-label="Workspace"><button id="projectTab" aria-pressed="true">Project</button><button id="libraryTab" aria-pressed="false">Library</button><button id="designTab" aria-pressed="false">Design <small>EXT</small></button></nav><span id="projectTitle">No project open</span>
+<nav id="projectActions" aria-label="Project"><button id="newProject">New</button><button id="openProject">Open</button><button id="example">Open example</button>
 <button id="import" disabled>Import…</button><button id="export" disabled>Export FASTA…</button><button id="bookmarks" disabled>Bookmarks…</button><button id="note" disabled>Project note</button>
-<button id="layoutMenu" aria-haspopup="dialog">View</button><button id="themeToggle" aria-label="Dark mode" aria-pressed="false" title="Dark mode">☾</button></nav></header>
+<button id="layoutMenu" aria-haspopup="dialog">View</button><button id="themeToggle" aria-label="Dark mode" aria-pressed="false" title="Dark mode">☾</button></nav>
+<nav id="libraryActions" aria-label="Library" hidden><button id="newLibrary">New library…</button><button id="openLibrary">Open library…</button>
+<button id="libraryImport" disabled>Register from file…</button><button id="librarySaveComponent" disabled>Register selected part…</button>
+<button id="libraryExport" disabled>Export FASTA…</button></nav>
+<nav id="designActions" aria-label="Design" hidden><button id="newDesign">New design…</button><button id="designExport" disabled>Export FASTA…</button><button id="designAdd" disabled>Add to Project…</button></nav></header>
 <main id="workspace">
 <section id="antibodies" aria-labelledby="antibodiesTitle"><div class="pane-heading"><h1 id="antibodiesTitle">Antibodies <small id="count"></small></h1>
 <input id="filter" type="search" aria-label="Filter candidates" placeholder="Filter candidates"><button id="columnsMenu" aria-haspopup="dialog" disabled>Columns</button></div>
@@ -38,6 +43,47 @@
 <button class="splitter split-column" id="splitColumns" role="separator" aria-label="Width of left panes" aria-orientation="vertical"></button>
 <button class="splitter split-row" id="splitLeft" role="separator" aria-label="Height of upper panes" aria-orientation="horizontal"></button>
 <button class="splitter split-row" id="splitRight" role="separator" aria-label="Height of upper panes" aria-orientation="horizontal"></button>
+</main>
+<main id="designWorkspace" hidden>
+<section id="designEditor">
+<div class="pane-heading"><h1>Design Workbench <small>EXTENSION</small></h1></div>
+<div class="strip design-source"><label>Base sequence <select id="designBase"><option value="">Choose a Project or Library sequence</option></select></label><button id="loadDesignBase" disabled>Open as base</button></div>
+<p id="designEmpty" class="design-empty">Select an explicit Project or Library sequence to start a local design draft.</p>
+<div id="designForm" hidden>
+<div class="design-base-summary"><strong id="designBaseTitle"></strong><small id="designBaseSource"></small><button id="designBaseStructure" hidden>View base structure · WT only</button></div>
+<div class="design-target"><label>Use in candidate <select id="designCandidate"><option value="">Choose a Project candidate</option></select></label><label>Component name <input id="designName" maxlength="200"></label></div>
+<label class="design-intent">Design intent <textarea id="designIntent" rows="2" maxlength="20000" placeholder="Why is this sequence being changed?"></textarea></label>
+<fieldset class="design-operation"><legend>Sequence change</legend>
+<div class="design-edit-controls"><label>Operation <select id="designOperation"><option value="replace">Replace range</option><option value="insert">Insert before position</option><option value="delete">Delete range</option></select></label><label>Start <input id="designStart" type="number" min="1" value="1"></label><label>End <input id="designEnd" type="number" min="1" value="1"></label></div>
+<label id="designValueLabel">Replacement sequence <input id="designValue" autocomplete="off" spellcheck="false"></label>
+<label>Change reason <input id="designReason" maxlength="1000" placeholder="Optional, specific to this edit"></label>
+<div class="strip"><button id="applyDesignEdit">Apply change</button><button id="undoDesignEdit" disabled>Undo last</button><button id="resetDesignEdits" disabled>Reset changes</button></div>
+</fieldset>
+<fieldset class="design-operation"><legend>Use a Library part</legend><div class="strip"><label>Library part <select id="designLibraryPart"><option value="">Choose a same-type part</option></select></label><label>Before position <input id="designLibraryPosition" type="number" min="1" value="1"></label><button id="insertLibraryPart" disabled>Insert part</button><button id="replaceLibraryPart" disabled>Replace selected range</button></div><small>Replace uses the Start and End range above. Type, source name and SHA-256 are retained in the change ledger.</small></fieldset>
+<h2>Change ledger</h2><div id="designLedger"></div>
+</div>
+</section>
+<section id="designReview">
+<div class="pane-heading"><h1>Before / after</h1><button id="compareDesignBase" disabled>Open in Sequences</button></div>
+<div id="designQC" class="design-qc"></div>
+<div id="designWarnings" class="design-warnings" role="status" aria-live="polite" hidden></div>
+<div class="design-sequence-pair"><div><h2>Base</h2><pre id="designBaseSequence"></pre></div><div><h2>Design</h2><pre id="designFinalSequence"></pre></div></div>
+<details id="designTranslations" hidden><summary>Annotated translations</summary><div id="designTranslationRows"></div></details>
+<p id="designReferenceNotice" class="design-notice" hidden>Structure display uses the selected base only. No mutant structure or structure metrics are generated.</p>
+</section>
+</main>
+<main id="libraryWorkspace" hidden>
+<section id="libraryCatalog" aria-labelledby="libraryTitle">
+<div class="pane-heading"><h1 id="libraryTitle">Reusable Parts <small id="libraryCount"></small></h1><input id="libraryFilter" type="search" aria-label="Search library parts" placeholder="Search parts"></div>
+<div class="strip"><select id="libraryCategoryFilter" aria-label="Filter by category"><option value="">All categories</option></select><button id="clearLibraryFilter">Clear</button></div><div id="libraryParts" role="list" aria-label="Library parts"></div>
+</section>
+<section id="libraryDetail" aria-labelledby="libraryPartTitle">
+<div class="pane-heading"><h1 id="libraryPartTitle">No part selected</h1><small id="libraryPartKind"></small></div>
+<div class="strip library-actions"><label>Compare with <select id="libraryCompareComponent" disabled><option value="">Choose a Project sequence</option></select></label><button id="libraryCompare" disabled>Compare in Sequences</button><label>Use in candidate <select id="libraryTargetCandidate" disabled><option value="">Choose a Project candidate</option></select></label><input id="libraryComponentLabel" aria-label="Project component name" placeholder="Component name" maxlength="120"><button id="libraryUse" disabled>Use in Project</button><button id="libraryDelete" disabled>Delete</button></div>
+<dl id="libraryFacts" class="library-facts"></dl><div id="libraryAnnotations" class="library-annotations" hidden><h2>Source annotations · <span id="libraryAnnotationCount">0</span></h2><div id="libraryAnnotationRows"></div></div><pre id="librarySequence" class="library-sequence" aria-label="Part sequence"></pre>
+<div class="library-notes"><h2>Source and notes</h2><p id="librarySource"></p><div class="library-editor"><label>Part name <input id="libraryEditName" maxlength="120"></label><label>Category <input id="libraryEditCategory" maxlength="80"></label></div><textarea id="libraryNotes" rows="4" aria-label="Library part notes" placeholder="Notes (optional)"></textarea><div class="strip"><label>Origin / host <input id="libraryOrigin" maxlength="200" placeholder="Optional; do not infer"></label><button id="saveLibraryMetadata" disabled>Save details</button></div></div>
+<p id="libraryEmpty" class="library-empty">Create or open a local Library dataset to register reusable sequences and construct parts.</p>
+</section>
 </main><footer><span id="activeContext" hidden></span><span role="status" id="status">Open a project or explore the synthetic example.</span></footer>
 <dialog id="layoutDialog" class="compact-dialog"><form method="dialog"><button aria-label="Close" class="close">×</button></form><h2>View</h2><div id="paneVisibility"></div><button id="resetLayout">Reset layout</button></dialog>
 <dialog id="columnsDialog" class="compact-dialog"><form method="dialog"><button aria-label="Close" class="close">×</button></form><h2>Metric columns</h2><div id="metricColumns"></div><button id="resetColumns">Automatic columns</button></dialog>
@@ -56,4 +102,10 @@
 <button id="setRepresentative">Use for candidate metrics</button><div id="structureRows"></div></dialog>
 <dialog id="bookmarkDialog"><form method="dialog"><button aria-label="Close" class="close">×</button></form><h2>Bookmarks</h2><div class="strip"><select id="bookmarkList" aria-label="Saved bookmark"></select><button id="openBookmark">Restore</button></div>
 <label>Bookmark name <input id="bookmarkName" maxlength="100"></label><button id="addBookmark">Save observation</button><p id="bookmarkStatus" role="status"></p></dialog>
+<dialog id="libraryImportDialog"><form method="dialog"><button aria-label="Close" class="close">×</button></form><h2>Register a sequence file</h2><label>FASTA sequence type <select id="libraryFastaKind"><option value="AA">Protein (AA)</option><option value="DNA">DNA</option></select></label><p>Annotated DNA records retain the source feature locations. FASTA type is explicit because FASTA headers do not establish molecule type.</p><button id="chooseLibraryFile">Choose file…</button></dialog>
+<dialog id="libraryRegisterDialog"><form method="dialog"><button aria-label="Close" class="close">×</button></form><h2>Register reusable part</h2>
+<p id="libraryRegisterSource"></p><label>Source record <select id="libraryRecord" aria-label="Source record"></select></label>
+<label>Part name <input id="libraryNewName" maxlength="120" required></label><label>Category <input id="libraryNewCategory" maxlength="80" placeholder="Free-form, e.g. Signal peptide" required></label>
+<label>Origin / host <input id="libraryNewOrigin" maxlength="200" placeholder="Optional; do not infer"></label><label>Notes <textarea id="libraryNewNotes" rows="3"></textarea></label>
+<p id="libraryRegisterPreview"></p><button id="confirmLibraryPart">Save to Library</button></dialog>
 </body></html>
