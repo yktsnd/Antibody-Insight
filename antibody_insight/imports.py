@@ -293,7 +293,7 @@ def associate_mature_regions(features):
         if len(owners) != 1:
             continue
         cds, (start,end) = owners[0]
-        if not cds.get("coding"):
+        if not cds.get("coding") or not isinstance(cds.get("translation"), str):
             continue
         frame = cds["coding"]["frame_offset"]
         start, end = start-frame, end+1-frame
