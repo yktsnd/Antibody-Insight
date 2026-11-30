@@ -212,3 +212,7 @@ IMGTとKabatを切り替えても1IGTの元配列53、著者番号D 52Aの対応
 150残基ずつの合成蛋白で3・12・32行を5回ずつ比較した。計算と座標・一致率の集計を合わせた中央値は23.4・97.2・368.4 ms。GUI描画時間・実案件・最長範囲は別途検証する。[負荷記録](docs/evidence/region-performance.json)
 
 最終Windows ZIPを展開し、UI資産の一致と16本の実GUI再走を確認した。領域比較・Excel再読・CDR3挿入・方式切替を再走一覧に含めた。別の新規仮想環境では65件の回帰試験、ビルド、案件とカメラ復元、代表構造の照合を確認した。同一Windows端末での測定である。[ZIP照合](docs/evidence/windows/bundle.json)・[クリーン環境の結果](docs/evidence/windows/clean-regions-build.json)・[領域比較の配布実測](docs/evidence/windows/regions.json)・[番号付けの配布実測](docs/evidence/windows/numbering.json)
+
+## 配列の基本量と構造での疎水性観察
+
+Q3・Q20・Q21・Q22・Q24・Q29・Q35、R-21・R-23〜25・R-29、AC-07・AC-08・AC-21、V-04・V-07・V-09。登録してある配列の全長または指定範囲から、既知塩基中のGCと組成、未修飾の単一蛋白鎖の平均分子量・pI・pH 7の推定電荷・還元状態の吸光係数を見られるようにする。局所GCと残基疎水性を元座標に沿って表示し、そこから対応する構造を選択する。観測済みの鎖に限りKyte–Doolittle値で構造を着色し、選択残基と出所を保持する。正常例は手計算可能なDNA、短い蛋白鎖、公開1IGT。負例は曖昧文字・欠測・曖昧な鎖対応・発現体の共有。表面着色は露出量やSAPの計算と区別する。
