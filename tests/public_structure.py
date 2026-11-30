@@ -51,6 +51,11 @@ def verify(directory, output, executable=None):
             expect(page.locator("#coordinate")).to_have_text("Chain B · 52A · sequence 53")
             assert page.locator('[data-base="53"]').inner_text()=="N"
             page.screenshot(path=str(output.parent/"public-structure.png"))
+            page.set_viewport_size({"width":820,"height":600})
+            expect(page.locator("#axisContext")).to_have_text("Y Length (aa)")
+            expect(page.locator("#coordinate")).to_have_text("Chain B · 52A · sequence 53")
+            assert page.locator("#coordinate").evaluate("el=>el.scrollWidth<=el.clientWidth")
+            page.screenshot(path=str(output.parent/"public-structure-narrow.png"))
         metadata["desktop_replay"]=run(path,output.parent,False,executable,exercise)
     output.write_text(json.dumps(metadata,indent=2),encoding="utf-8")
 

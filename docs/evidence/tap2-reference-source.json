@@ -1,0 +1,46 @@
+{
+  "paper": {
+    "citation": "Raybould MIJ, Turnbull OM, Suter A, Guloglu B, Deane CM. Contextualising the developability risk of antibodies with lambda light chains using enhanced therapeutic antibody profiling. Communications Biology 7, 62 (2024).",
+    "doi": "10.1038/s42003-023-05744-8",
+    "article_url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10774428/",
+    "license": "CC BY 4.0",
+    "license_url": "https://creativecommons.org/licenses/by/4.0/"
+  },
+  "source_artifact": {
+    "filename": "42003_2023_5744_MOESM4_ESM.xlsx",
+    "url": "https://pmc-oa-opendata.s3.amazonaws.com/PMC10774428.1/42003_2023_5744_MOESM4_ESM.xlsx",
+    "retrieval_route": "NCBI PMC Open Access cloud distribution",
+    "worksheet": "Fig1+Fig3+Fig4+Table1_CSTs_ABB2",
+    "identifier_column": "CST",
+    "source_sha256": "8f6d0250e348e976fceaf04f5337f75094fa5fb7f80d74e5de121b3efb209c35",
+    "data_rows": 664,
+    "unique_identifiers": 664,
+    "missing_values_per_metric": 0
+  },
+  "population": {
+    "description": "Non-redundant human-use clinical-stage therapeutic Fv domains with complete variable regions that reached at least Phase II, curated from Thera-SAbDab on 2023-01-25.",
+    "kappa_members": 576,
+    "lambda_members": 88,
+    "distribution": "Pooled kappa and lambda cohort; not approved-only or marketed-only."
+  },
+  "transformation": {
+    "tool": "tools/build_tap_reference.py",
+    "output": "examples/references/tap2-clinical-stage.aipref.json",
+    "package_sha256": "26b7a0bfaf10d93103336250be6e49952f20c1e50ca369d2a104ff455387b004",
+    "checks": [
+      "Source workbook SHA-256 must match before conversion.",
+      "Worksheet and required source columns must be present.",
+      "Exactly 664 non-empty, unique CST identifiers are required.",
+      "Every member must have a finite numeric value for each of the five selected metrics; no values are imputed.",
+      "Re-running the converter against the cited source workbook reproduces the committed package SHA-256."
+    ],
+    "metrics": [
+      {"source_column": "Total CDR Length", "unit": "aa", "value_type": "Computed", "conditions": "TAP 2; IMGT-defined CDRs; complete Fv sequence"},
+      {"source_column": "PSH", "unit": "score", "value_type": "Structure computed", "conditions": "TAP 2; ABodyBuilder2 Fv model; CDR-vicinity surface hydrophobicity"},
+      {"source_column": "PPC", "unit": "score", "value_type": "Structure computed", "conditions": "TAP 2; ABodyBuilder2 Fv model; CDR-vicinity positive-charge patches"},
+      {"source_column": "PNC", "unit": "score", "value_type": "Structure computed", "conditions": "TAP 2; ABodyBuilder2 Fv model; CDR-vicinity negative-charge patches"},
+      {"source_column": "SFvCSP", "unit": "score", "value_type": "Structure computed", "conditions": "TAP 2; ABodyBuilder2 Fv model; structural Fv charge symmetry"}
+    ]
+  },
+  "scientific_boundary": "The package provides published TAP2 reference results. It does not reproduce TAP/SAP calculations, establish assay provenance for a project observation, or imply clinical approval or market authorization."
+}

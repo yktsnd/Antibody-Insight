@@ -19,12 +19,15 @@
 <div id="sequenceModes"><button id="numberingToggle" aria-expanded="false" hidden>Antibody domains</button><button id="mapToggle" aria-expanded="false" hidden>Map</button><button id="regionsToggle" aria-expanded="false" hidden>Compare regions</button><button id="propertiesToggle" aria-expanded="false" hidden>Properties</button><output id="numberedPosition"></output></div>
 <div id="mapPanel" hidden></div>
 <div id="numberingPanel" hidden></div><div id="regionsPanel" hidden></div><div id="propertiesPanel" hidden><div class="strip"><select id="propertiesScope" aria-label="Property range"><option value="whole">Whole record</option><option value="visible">Visible range</option></select><output id="propertiesRange"></output></div><div id="propertiesResult"></div></div><div id="sequenceBody"></div></section>
-<section id="plots" aria-labelledby="plotsTitle"><div class="pane-heading"><h1 id="plotsTitle">Plots</h1><button id="exportPlot" disabled>Save plot PNG…</button></div><div id="plotAxes"><label>Y <select id="metric" aria-label="Plot metric"></select></label><label id="xlabel">X <select id="xMetric" aria-label="Horizontal axis"></select></label></div>
+<section id="plots" aria-labelledby="plotsTitle"><div class="pane-heading"><h1 id="plotsTitle">Plots</h1><button id="exportPlot" disabled>Save plot PNG…</button></div><div id="plotAxes"><label><span id="metricAxisLabel">Y</span> <select id="metric" aria-label="Plot metric"></select></label><label id="xlabel">X <select id="xMetric" aria-label="Horizontal axis"></select></label></div>
 <div id="measurementControls" hidden>
 <select id="measureView" aria-label="Measurement display"><option value="SD">Mean ± SD</option><option value="SEM">Mean ± SEM</option><option value="individual">Individual readings</option></select>
 <button id="plotBars" aria-pressed="false" hidden>Bars</button>
 <button id="measurementDetails" aria-label="Source records" title="Source records">Records…</button><button id="exportComparison" hidden>Export comparison…</button></div>
-<div id="plot"></div><div id="plotInfo" class="caption"></div></section>
+<div id="referenceControls" hidden><label>Reference <select id="referenceDistribution" aria-label="Reference distribution"><option value="">None</option></select></label>
+<label id="referenceMismatchWrap" hidden><input id="includeConditionMismatch" type="checkbox"> Include candidates with different conditions</label>
+<button id="referenceDetails" disabled>Source…</button><button id="exportReference" disabled>Export…</button><button id="addReference">Import reference…</button><small id="referenceStatus" role="status" hidden></small></div>
+<p id="axisContext" aria-label="Displayed plot axes" hidden></p><div id="plot"></div><div id="plotInfo" class="caption"></div></section>
 <section id="structures" aria-labelledby="structuresTitle"><div class="pane-heading"><h1 id="structuresTitle">Structures <small id="coordinate"></small></h1><button class="save-image" id="exportStructure" disabled>Save structure PNG…</button></div><div id="referenceScope" hidden></div>
 <div class="strip"><select id="model" aria-label="Coordinate file"></select><select id="style" aria-label="Structure representation"><option>Stick</option><option>Cartoon</option><option>Sphere</option><option>Surface</option></select><select id="structureColor" aria-label="Structure coloring" disabled><option value="default">Default colors</option><option value="hydropathy">Hydropathy</option></select><button id="fit">Fit</button><button id="focusResidue" disabled>Focus residue</button><button id="structureMetrics" disabled>Structure values…</button></div>
 <div id="overlayControls" class="strip" hidden><select id="movingModel" aria-label="Overlay structure"></select><button id="toggleOverlay" aria-pressed="true">Show overlay</button>
@@ -39,7 +42,7 @@
 <dialog id="layoutDialog" class="compact-dialog"><form method="dialog"><button aria-label="Close" class="close">×</button></form><h2>View</h2><div id="paneVisibility"></div><button id="resetLayout">Reset layout</button></dialog>
 <dialog id="columnsDialog" class="compact-dialog"><form method="dialog"><button aria-label="Close" class="close">×</button></form><h2>Metric columns</h2><div id="metricColumns"></div><button id="resetColumns">Automatic columns</button></dialog>
 <dialog id="importDialog"><form method="dialog"><button aria-label="Close" class="close">×</button></form><h2>Import data</h2>
-<label>File content <select id="inputKind"><option value="AA">Protein FASTA, annotated DNA or template</option><option value="DNA">DNA FASTA</option><option value="Structure">PDB / mmCIF for selected component</option></select></label>
+<label>File content <select id="inputKind"><option value="AA">Protein FASTA, annotated DNA or template</option><option value="DNA">DNA FASTA</option><option value="Structure">PDB / mmCIF for selected component</option><option value="Reference">Reference distributions</option></select></label>
 <button id="chooseFile">Choose file…</button>
 <details id="manualEntry"><summary>Enter or paste measurements</summary>
 <div id="measurementFields"></div><button id="reviewEntry">Review measurement</button>
@@ -48,6 +51,7 @@
 <div id="preview"></div><div id="importError" role="alert"></div><button id="confirm" hidden>Save reviewed records</button></dialog>
 <dialog id="noteDialog"><form method="dialog"><button aria-label="Close" class="close">×</button></form><h2>Project note</h2><textarea id="noteText" rows="10"></textarea><button id="saveNote">Save note</button></dialog>
 <dialog id="recordsDialog"><form method="dialog"><button aria-label="Close" class="close">×</button></form><h2>Measurement records</h2><div id="recordRows"></div></dialog>
+<dialog id="referenceDialog"><form method="dialog"><button aria-label="Close" class="close">×</button></form><h2 id="referenceTitle">Reference distribution</h2><div id="referenceMetadata"></div><h3>Published members</h3><div id="referenceMembers"></div><h3>Candidate values</h3><div id="referenceCandidates"></div></dialog>
 <dialog id="structureDialog"><form method="dialog"><button aria-label="Close" class="close">×</button></form><h2>Structure values</h2><p id="structureTarget"></p><p id="representativeStatus"></p>
 <button id="setRepresentative">Use for candidate metrics</button><div id="structureRows"></div></dialog>
 <dialog id="bookmarkDialog"><form method="dialog"><button aria-label="Close" class="close">×</button></form><h2>Bookmarks</h2><div class="strip"><select id="bookmarkList" aria-label="Saved bookmark"></select><button id="openBookmark">Restore</button></div>

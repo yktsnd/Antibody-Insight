@@ -120,6 +120,8 @@ section {
 }
 .pane-heading h1{flex:1 1 auto;min-width:0;margin:0;font-size:14px;align-items:center}
 .pane-heading h1 small{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#structuresTitle{flex-wrap:wrap;gap:3px 7px}
+#structuresTitle #coordinate{white-space:normal;overflow:visible;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
 .pane-heading button{flex:0 0 auto}
 .pane-focus{min-width:26px;font-size:14px;line-height:1;padding:4px}
 .splitter {
@@ -220,12 +222,24 @@ small,.caption,.strip label,dialog label,#seqScale:not([hidden]),#numberedPositi
 .map-info select{width:fit-content}
 .map-intervals{display:flex;flex-wrap:wrap;gap:4px}
 #measurementControls{display:flex;flex-wrap:wrap;gap:4px 5px;margin:5px 0}
+#referenceControls{display:flex;align-items:center;flex-wrap:wrap;gap:4px 5px;margin:4px 0}
+#referenceControls label{display:flex;align-items:center;gap:4px;min-width:0;color:var(--secondary);font-size:12px}
+#referenceControls select{width:min(250px,45vw);max-width:100%;min-width:105px}
+#referenceMismatchWrap input{width:auto;margin:0}
+#referenceMetadata{overflow-wrap:anywhere}
+#referenceMembers,#referenceCandidates{max-height:34vh;overflow:auto}
+#referenceDialog{width:min(900px,94vw)}
+#referenceDialog table{border-collapse:collapse;width:100%}
+#referenceDialog th,#referenceDialog td{padding:4px 7px;text-align:left;border-bottom:1px solid var(--line);white-space:nowrap}
+#referenceDialog h3{margin:14px 0 5px;font-size:14px}
 #plotAxes{display:flex;gap:5px}
 #plotAxes label{display:flex;align-items:center;gap:4px;flex:1;min-width:0;color:var(--secondary);font-size:12px}
 #plotAxes select{flex:1;min-width:0;width:100%}
 #measurementControls select,#xMetric{margin:0}
 #plotBars[aria-pressed=true]{background:var(--active);border-color:var(--accent)}
 #plot{min-width:0;min-height:135px;margin-top:3px;overflow:hidden}
+#axisContext{display:flex;flex-wrap:wrap;gap:2px 13px;margin:3px 0;color:var(--secondary);font-size:12px;overflow-wrap:anywhere}
+#axisContext b{color:var(--text-main)}
 #plotInfo{margin-top:4px}
 #structureViewport{position:relative;min-height:125px;gap:4px}
 #molecule,#overlayMolecule{background:var(--molecule-bg);margin-top:0;border-radius:4px;min-width:0}

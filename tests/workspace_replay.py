@@ -48,13 +48,18 @@ def verify(output, executable=None):
             expect(table.locator(".provenance")).to_have_text(["EXP"])
             page.get_by_role("button", name="Plot Example recovery", exact=False).click()
             page.get_by_role("button", name="Bars", exact=True).click()
-            page.wait_for_function("()=>by('plot').data?.[0]?.type==='bar'")
-            page.wait_for_function("()=>by('plot').data?.[0]?.y.join(',')==='0,12.5'")
+            page.wait_for_function("()=>document.getElementById('plot').data?.[0]?.type==='bar'")
+            page.wait_for_function("()=>document.getElementById('plot').data?.[0]?.y.join(',')==='0,12.5'")
             page.get_by_role("button", name="Bars", exact=True).click()
-            page.wait_for_function("()=>by('plot').data?.[0]?.type==='scatter'")
+            page.wait_for_function("()=>document.getElementById('plot').data?.[0]?.type==='scatter'")
             assert page.evaluate("""() => {
-              const point=by('plot').data[0];
-              return point.marker.color.every((color,i)=>candidateColor(point.customdata[i][0])===color);
+              const point=document.getElementById('plot').data[0];
+              return point.marker.color.every((color,i)=>{
+                const key=point.customdata[i][0];
+                const row=[...document.querySelectorAll('#tree .candidate')].find(item=>item.dataset.key===key);
+                const hex=color.slice(1), rgb=`rgb(${parseInt(hex.slice(0,2),16)}, ${parseInt(hex.slice(2,4),16)}, ${parseInt(hex.slice(4,6),16)})`;
+                return row && getComputedStyle(row.querySelector('.candidate-swatch')).backgroundColor===rgb;
+              });
             }""")
             page.get_by_role("button", name="Inspect candidate Example A", exact=True).click()
             expect(page.locator("#identity")).to_contain_text("Peptide")
@@ -108,7 +113,7 @@ def verify(output, executable=None):
             page.get_by_role("checkbox", name="Plots", exact=True).uncheck()
             page.locator("#layoutDialog .close").click()
             expect(page.locator("#plots")).to_be_hidden()
-            page.wait_for_function("()=>!saving")
+            page.wait_for_function("async()=>{const data=await window.pywebview.api.current();return data.state.presentation?.hidden?.includes('plots')}")
 
         def reopen(page, _pid):
             expect(page.locator("#mapPosition")).to_have_text("11 / 12 nt", timeout=20000)
@@ -123,9 +128,11 @@ def verify(output, executable=None):
             page.locator("#layoutDialog .close").click()
             expect(page.locator("#plots")).to_be_visible()
             page.set_viewport_size({"width": 820, "height": 600})
-            page.wait_for_function("()=>by('workspace').scrollWidth===by('workspace').clientWidth")
-            page.wait_for_function("()=>by('plot')._fullLayout?.width <= by('plot').clientWidth + 1")
+            page.wait_for_function("()=>{const box=document.getElementById('workspace');return box.scrollWidth===box.clientWidth}")
+            page.wait_for_function("()=>{const box=document.getElementById('plot');return box._fullLayout?.width <= box.clientWidth + 1}")
             observations["narrow_plot_width"]=page.locator("#plot").evaluate("box=>box._fullLayout.width")
+            expect(page.locator("#axisContext")).to_have_text("Y Example recovery (%)")
+            assert page.locator("#axisContext").evaluate("el=>el.getBoundingClientRect().bottom < document.getElementById('plots').getBoundingClientRect().bottom")
             page.screenshot(path=str(output.with_name("workspace-narrow.png")))
 
         result = dict(
