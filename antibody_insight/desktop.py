@@ -8,7 +8,7 @@ from uuid import uuid4
 
 import webview
 
-from . import imports, project, structures
+from . import imports, project, references, structures
 
 BASE = Path(__file__).resolve().parent
 EXAMPLES = BASE.parent / "examples"
@@ -26,6 +26,9 @@ class Desktop:
         self._region_comparisons = {}
         self._comparison = None
         self._comparison_version = 0
+        self._reference_dir = references.library_dir()
+        self._reference_comparison = None
+        self._reference_version = 0
 
     def _check(self, session):
         if self._path is None or session != self._session:
@@ -42,7 +45,10 @@ class Desktop:
         with self._lock:
             if self._path is None:
                 return None
-            return dict(project.summary(self._path), session=self._session)
+            reference_catalogue = references.catalogue_status(EXAMPLES / "references", self._reference_dir)
+            return dict(project.summary(self._path), session=self._session,
+                        reference_distributions=reference_catalogue["items"],
+                        reference_issues=reference_catalogue["issues"])
 
     def open_project(self, mode):
         if mode not in {"open","new","example"}:
@@ -61,6 +67,8 @@ class Desktop:
             self._session = uuid4().hex
             self._path, self._pending, self._inspected, self._alignment = file, None, None, None
             self._comparison = None
+            self._reference_comparison = None
+            self._reference_version += 1
             self._region_comparisons.clear()
             return self.current()
 
@@ -281,20 +289,27 @@ class Desktop:
             self._check(session)
             project.set_representative(self._path,component,key)
             self._comparison = None
+            self._reference_comparison = None
             self._comparison_version += 1
+            self._reference_version += 1
             return self.current()
 
     def preview(self, session, kind, component=None, structure=None):
         with self._lock:
             self._check(session)
             self._pending = None
-        if kind == "Structure":
+        if kind == "Reference":
+            path = self._choose(False, ("Antibody Insight reference (*.aipref.json;*.json)",))
+        elif kind == "Structure":
             path = self._choose(False, ("Coordinates (*.pdb;*.cif;*.mmcif)",))
         else:
             path = self._choose(False, ("Sequence or table (*.fa;*.faa;*.fna;*.fasta;*.dna;*.gb;*.gbk;*.genbank;*.csv;*.tsv;*.xlsx)",))
         if path is None:
             return None
-        if kind == "Structure":
+        if kind == "Reference":
+            packet = references.parse_file(path)
+            output = references.preview(packet)
+        elif kind == "Structure":
             packet = structures.preview(path, self.inspect(session, component))
             packet["mode"] = "structure"
             output = dict(chains=list(packet["mappings"]), source_chains=packet["chains"])
@@ -337,7 +352,9 @@ class Desktop:
                 raise ValueError("Preview the source again.")
             packet = self._pending[1]
             try:
-                if packet["mode"] == "structure":
+                if packet["mode"] == "reference":
+                    references.save(packet, self._reference_dir)
+                elif packet["mode"] == "structure":
                     structures.save(self._path,packet,options.get("chain"),options["origin"])
                 elif packet["mode"] == "structure_metrics":
                     project.commit_structure_metrics(self._path,packet,packet["structure"])
@@ -350,7 +367,9 @@ class Desktop:
                 raise ValueError("A component label or imported observation already exists. No rows were saved.") from error
             self._pending = None
             self._comparison = None
+            self._reference_comparison = None
             self._comparison_version += 1
+            self._reference_version += 1
             return self.current()
 
     def compare_metrics(self,session,x_axis,y_axis):
@@ -380,6 +399,37 @@ class Desktop:
             return False
         data=workbook(result)
         return self._write_export(session,dest,data,{".xlsx"})
+
+    def compare_reference(self, session, key, axis, include_condition_mismatch=False):
+        with self._lock:
+            self._check(session)
+            self._reference_version += 1
+            version = self._reference_version
+            path = self._path
+        result = references.compare(path, key, axis, include_condition_mismatch,
+                                    EXAMPLES / "references", self._reference_dir)
+        with self._lock:
+            self._check(session)
+            token = uuid4().hex
+            if version == self._reference_version:
+                self._reference_comparison = token, result
+            return dict(token=token, **{key:value for key,value in result.items() if key!="members"})
+
+    def reference_details(self, session, token):
+        with self._lock:
+            self._check(session)
+            if not self._reference_comparison or self._reference_comparison[0] != token:
+                raise ValueError("Refresh the reference comparison before opening its details.")
+            return self._reference_comparison[1]
+
+    def export_reference_comparison(self, session, token):
+        with self._lock:
+            self._check(session)
+            if not self._reference_comparison or self._reference_comparison[0] != token:
+                raise ValueError("Refresh the reference comparison before exporting.")
+            result = self._reference_comparison[1]
+        dest = self._choose(True, ("Excel workbook (*.xlsx)",), "Reference distribution comparison.xlsx")
+        return dest is not None and self._write_export(session, dest, references.workbook(result), {".xlsx"})
 
     def export_plot(self,session,image):
         return self._write_image(session,image,"Plot.png")

@@ -51,6 +51,12 @@ In the example, import the measurement series above. In **Plots**, choose **Demo
 
 Click a point to inspect its candidate. **Save plot PNG** writes a 1,920 × 1,200 image with axis context and the selection. **Export comparison** saves an Excel workbook with the correlation, candidate values, exclusions and imported source records, including sample IDs, event times, filenames and SHA-256 fingerprints.
 
+## Compare a reference distribution
+
+In **Plots**, select a compatible metric and choose a reference distribution. The built-in TAP 2 package contains five published values for 664 clinical-stage Fv domains that reached at least Phase II. It is a pooled clinical-stage cohort, not an approved-only set; the published PSH, PPC, PNC and SFvCSP values use the paper's ABodyBuilder2 workflow and are not recalculated by this app. Metric, unit, value type and region must match. Candidates with different method conditions are excluded until you explicitly enable **Include candidates with different conditions**.
+
+Use **Source** to inspect the population, conditions, citation, checksum and license. **Export** saves the full reference member table, every candidate value and each inclusion or exclusion reason to Excel. **Save plot PNG** includes the cohort, method, source citation, license and candidate labels when the plot remains legible; the workbook always contains the complete candidate mapping. Use **Import reference** for a local `.aipref.json` file. Reference versions stay in `%LOCALAPPDATA%\AntibodyInsight\References`, separate from `.ais` projects; projects remember the selected version by SHA-256. The app does not fetch or update references over the network. See [reference package and data notes](examples/references/README.md).
+
 ## Compare variable domains
 
 Open a registered protein and choose **Antibody domains**. The app numbers antibody variable domains locally using Immunum. Switch between **IMGT** and **Kabat** while tracking the same original residue. Use **Go to region** to jump to the first supported residue of a CDR or framework. The orange selection and author residue in a linked structure follow the original sequence position.

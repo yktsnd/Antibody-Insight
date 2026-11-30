@@ -253,6 +253,16 @@ function updateStructureContext(data){
   }
   box.append(line);
 }
+function displayAxes(y,x,count){
+  const box=by("axisContext");
+  box.hidden=!count;
+  if(!count){box.replaceChildren();return;}
+  const labels=[["Y",y],...(x==="Candidate"?[]:[["X",x]])];
+  box.replaceChildren(...labels.map(([role,text])=>{
+    const line=node("span");line.append(node("b",role)," ",text);
+    return line;
+  }));
+}
 new ResizeObserver(()=>{
   const plot=by("plot");
   if(plot._fullLayout && plot.clientWidth && plot.clientHeight)Plotly.Plots.resize(plot).catch(report);
