@@ -61,7 +61,10 @@ def verify(public,output,executable=None):
             for index,candidate in enumerate(("1IGT","1MCP","Anti-digoxin")):
                 selected=page.locator(f'#tree .part[data-key="{keys[candidate]}"]')
                 selected.click()
-                if index==0:page.locator("#numberingToggle").click()
+                if index==0:
+                    page.locator("#numberingToggle").click()
+                    page.locator(".domain-bands").get_by_role("button",name="CDR2",exact=True).click()
+                    expect(page.locator("#numberedPosition")).to_contain_text("CDR2")
                 add=page.get_by_role("button",name="Add to comparison")
                 expect(add).to_be_enabled(timeout=20000)
                 add.click()

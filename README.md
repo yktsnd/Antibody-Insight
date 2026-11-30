@@ -21,6 +21,14 @@ python -m venv .venv
 3. Select a sequence position or click an atom in a mapped structure. The structure header gives the source chain, residue number and insertion code. Choose a component of the same alphabet under **Compare** to view the original record positions side by side. Choose **Align sequences** for a global pairwise alignment. Identity counts identical letters among columns that contain two letters. Gap columns are counted separately. The display reports its scoring parameters. At a uniquely aligned residue, **Inspect aligned reference** opens the reference at its own position. Gaps and tied optimal alignments have no cross-record navigation.
 4. Choose **Export FASTA** to write the selected component. Its stable ID, candidate key, component label and alphabet accompany its registered sequence. **Project note** stores one free-text note in the project.
 
+## Arrange the workspace
+
+Drag the dividers between panes to make room for a comparison. The dividers also respond to arrow keys when focused. Use a pane’s maximize button to work in one pane, then use its restore button to return. **View** shows or hides panes and resets the layout. The theme button switches between light and dark. Project files remember the pane sizes, visibility, theme and metric columns.
+
+In **Antibodies**, select a candidate name to inspect that candidate or use its disclosure arrow to expand its components. **Columns** chooses the measurement and calculated series to show. Click a column heading to open its series in **Plots**, or use the arrow alongside it to sort. The column tooltip shows the unit, source and conditions. A dash marks unavailable values. Zero remains a number. If several records or replicate sets produce multiple candidate values, inspect **Source records** in **Plots** for details. Choose **Bars** when the current plot has one value per included candidate.
+
+In **Sequences**, **Find motif** searches the active record for exact letters. Press Enter to move between matches and use the up arrow to go back. On circular DNA, matches can cross the origin. Open **Map** to select a base or jump to an annotated interval. **Antibody domains** shows selectable CDR and framework bands derived from the current numbering scheme.
+
 Choose **Whole record** for an overview of a long sequence. Each bar occupies its recorded interval. Choose a bar to inspect its position, or set **Position** directly. Drag **Zoom** to follow the selected coordinate from the full record down to a single letter. In a translated region, the coding track gives all three source bases, including bases in different exons. The project remembers the zoom for each component.
 
 ## Import local research data

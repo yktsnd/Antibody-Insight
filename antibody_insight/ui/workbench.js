@@ -55,6 +55,7 @@ function setProject(data) {
   by("import").disabled = by("note").disabled = by("bookmarks").disabled = !data;
   by("export").disabled = true;
   by("filter").value = ""; by("count").textContent = data ? String(data.candidates.length) : "";
+  prepareWorkspace();
   prepareMetric(); drawTree(); drawSequence(); clearModel(); drawPlot();
   if (data && selectedComponent()) return select(view.component, true);
   msg(data ? "Choose a component or import local data." : "Open a project or explore the synthetic example.");
@@ -67,6 +68,7 @@ async function openProject(mode) {
 function drawTree() {
   const tree = by("tree");
   const open = new Set([...tree.querySelectorAll("details[open]")].map(r => r.dataset.key));
+  const scroll=tree.scrollLeft;
   tree.replaceChildren();
   if (!project) return;
   const needle = by("filter").value.toLowerCase();
@@ -75,32 +77,41 @@ function drawTree() {
     if (!groups.has(component.candidate)) groups.set(component.candidate,[]);
     groups.get(component.candidate).push(component);
   }
-  const means=new Map();
-  for(const summary of selectedSummaries()){
-    if(!means.has(summary.candidate))means.set(summary.candidate,[]);
-    means.get(summary.candidate).push(summary);
-  }
-  for (const c of project.candidates) {
+  const keys=metricColumns(), values=matrixValues(keys);
+  tree.style.setProperty("--columns",keys.length?`minmax(133px,1.3fr) repeat(${keys.length},minmax(88px,1fr))`:"minmax(133px,1fr)");
+  tree.style.setProperty("--matrix-min",133+88*keys.length+"px");
+  const header=node("div");header.className="matrix-head";
+  header.append(node("span","Candidate"),...keys.map(matrixColumn));
+  tree.append(header);
+  for (const c of matrixSort(project.candidates,values)) {
     const parts = groups.get(c.id) || [];
     if (![c.label,...parts.map(x=>x.label)].some(s => s.toLowerCase().includes(needle))) continue;
     const group = node("details"), head = node("summary");
     group.className = "candidate"; group.dataset.key = c.id;
     group.open = open.has(c.id) || parts.some(p=>p.id===view.component) || project.candidates.length <= 5;
-    head.textContent = c.label; group.append(head);
-    for (const summary of means.get(c.id)||[]){
-      const label=node("small"," · "+(summary.value??"Missing")+" "+summary.unit);
-      const basis=summary.origin?summary.origin+" mean":summary.sample;
-      label.title=[summary.metric,basis,summary.replicate_set,summary.conditions].filter(Boolean).join(" · ");
-      head.append(label);
-    }
+    group.dataset.selected=String(selectedComponent()?.candidate===c.id);
+    const identity=node("span");identity.className="candidate-identity";
+    const selectCandidate=node("button",c.label);selectCandidate.title=c.label;
+    selectCandidate.setAttribute("aria-label","Inspect candidate "+c.label);
+    selectCandidate.disabled=!parts.length;
+    selectCandidate.onclick=event=>{
+      event.preventDefault();
+      const target=parts.find(p=>p.id===view.component)||parts[0];
+      if(target&&target.id!==view.component)select(target.id).catch(report);
+    };
+    identity.append(candidateSwatch(c.id),selectCandidate);head.append(identity);
+    head.append(...keys.map(key=>matrixCell(values.get(key).get(c.id))));
+    group.append(head);
     for (const part of parts) {
       const btn = node("button",part.label); btn.className="part"; btn.dataset.key=part.id;
       btn.setAttribute("aria-current",String(part.id===view.component));
-      btn.append(node("small",part.size+" "+(part.kind==="DNA"?"nt":"aa")));
+      const badge=node("small",part.kind);badge.className="alphabet-badge";btn.prepend(badge);
+      const size=node("small",part.size+" "+(part.kind==="DNA"?"nt":"aa"));size.className="component-size";btn.append(size);
       btn.onclick = () => select(part.id).catch(report); group.append(btn);
     }
     tree.append(group);
   }
+  tree.scrollLeft=scroll;
 }
 async function select(id, restore=false, position=1, feature=null, compareWith="", referenceSource=null) {
   const item = project.components.find(c=>c.id===id);
@@ -127,7 +138,7 @@ async function select(id, restore=false, position=1, feature=null, compareWith="
   by("model").replaceChildren(...files.map(r=>opt([r.filename,r.origin,r.chain?"Chain "+r.chain:"Unmapped"].join(" · "),r.id)));
   by("model").value=view.model; by("style").value=view.style;
   by("export").disabled=false;
-  drawSequence(); msg(owner(item.candidate)+" / "+item.label);
+  drawSequence(); msg("");
   await Promise.all([readReference(),readModel(),save()]);
 }
 async function readReference() {
@@ -210,6 +221,9 @@ function drawSequence() {
   updateNumbering();
   updateRegions();
   updateProperties();
+  updateActiveContext();
+  updateSequenceSearch();
+  updatePlasmidMap();
   by("identity").textContent=detail ? owner(detail.candidate)+" / "+detail.label : "";
   by("pos").disabled=by("reference").disabled=by("prev").disabled=by("next").disabled=!detail;
   by("seqScale").hidden=!detail||Boolean(alignment)||view.regionsOpen||(detail.kind==="AA"&&view.numberingOpen);
@@ -239,6 +253,7 @@ function drawSequence() {
     for(let i=offset;i<Math.min(offset+24,end);i++){
       const base=node("button",s[i] || "–");base.className="base";
       if(!isReference)base.dataset.base=i+1;
+      if(!isReference && motifIncludes(i+1))base.classList.add("motif-hit");
       if(other && s[i]!==other[i]) base.classList.add("diff");
       base.setAttribute("aria-pressed",String(i+1===pos));
       base.title=(isReference?"Reference":"Selected")+" position "+(i+1);
@@ -325,6 +340,7 @@ function drawAlignment(body) {
     for(let i=start;i<stop;i++){
       const pair=a.columns[i], p=pair[n], q=pair[0], r=pair[1];
       const btn=node("button",p===null?"–":record.seq[p-1]);btn.className="base";
+      if(!n && q!==null && motifIncludes(q))btn.classList.add("motif-hit");
       if(q===null || r===null || detail.seq[q-1]!==reference.seq[r-1])btn.classList.add("diff");
       btn.disabled=q===null;btn.setAttribute("aria-pressed",String(q===view.position));
       btn.title="Column "+(i+1)+" · query "+(q??"gap")+" · reference "+(r??"gap");
@@ -444,6 +460,7 @@ function clearModel() {
   ++modelTicket; coordinates=null;
   clearStructureSurfaces();
   syncStructureColor();
+  updateStructureContext(null);
   ++overlayTicket;overlayFit=movingModel=fixedModel=null;
   resetParallel();
   by("overlayControls").hidden=true;by("focusResidue").disabled=true;
@@ -455,7 +472,6 @@ function clearModel() {
   by("referenceScope").textContent=showingReference?"Reference coordinates for "+owner(query.candidate)+" / "+query.label:"";
   if(viewer){viewer.setViewChangeCallback(null);viewer.clear();viewer.render();}
   by("coordinate").textContent="";by("model").replaceChildren();by("fit").disabled=by("style").disabled=true;
-  if(!viewer) by("molecule").replaceChildren(node("span","No coordinates selected."));
 }
 function library() {
   if(!structureScript) structureScript=new Promise((resolve,reject)=>{
@@ -468,6 +484,7 @@ async function readModel(){
   const key=view.model, token=++modelTicket;coordinates=null;
   clearStructureSurfaces();
   syncStructureColor();
+  updateStructureContext(null);
   ++overlayTicket;overlayFit=movingModel=fixedModel=null;
   resetParallel();
   by("overlayControls").hidden=true;by("focusResidue").disabled=true;
@@ -481,7 +498,7 @@ async function readModel(){
     api().coordinates(project.session,view.component,key),library(),api().model_catalog(project.session)]);
   if(token!==modelTicket)return;
   const holder=by("molecule");
-  if(!viewer){holder.replaceChildren();viewer=$3Dmol.createViewer(holder,{backgroundColor:"#f4f8f7"});}
+  if(!viewer){holder.replaceChildren();viewer=$3Dmol.createViewer(holder,{backgroundColor:themeColor("--molecule-bg")});}
   const model=viewer.addModel(data.display_pdb,"pdb");coordinates=data;fixedModel=model;
   if(data.mapping.length){
     model.setClickable({chain:data.chain,hetflag:false},true,atom=>{
@@ -580,7 +597,7 @@ function mountOverlay(){
   movingViewer=viewer;
   if(state.layout==="parallel" && state.shown!==false){
     by("overlayMolecule").hidden=false;
-    parallelViewer??=$3Dmol.createViewer(by("overlayMolecule"),{backgroundColor:"#f4f8f7"});
+    parallelViewer??=$3Dmol.createViewer(by("overlayMolecule"),{backgroundColor:themeColor("--molecule-bg")});
     parallelViewer.resize();
     parallelViewer.setView(viewer.getView());
     parallelViewer.setViewChangeCallback(camera=>syncStructureCamera(parallelViewer,viewer,camera));
@@ -608,9 +625,10 @@ function highlight(){
   if(!viewer || !fixedModel || !coordinates)return;
   const data=coordinates, mode=by("style").value.toLowerCase();
   const overlayShown=Boolean(movingModel && view.overlays?.[view.model]?.shown!==false);
+  updateStructureContext(data);
   const hydropathy=syncStructureColor();
   const fixedColor=hydropathy?{colorfunc:structureHydropathy(data)}:
-    overlayShown?{color:"#398172"}:{colorscheme:"Jmol"};
+    overlayShown?{color:candidateColor(selectedComponent().candidate)}:{colorscheme:"Jmol"};
   const surface=mode==="surface";
   const surfaceSpecs=[{holder:viewer,model:fixedModel,data,style:fixedColor}];
   fixedModel.setStyle({},overlayShown||surface?{}:{[mode]:fixedColor});
@@ -624,7 +642,10 @@ function highlight(){
     const moving=overlayFit.moving, shown=view.overlays?.[view.model]?.shown!==false;
     const position=overlayFit.correspondence.find(([a])=>a===view.position)?.[1];
     const match=moving.mapping[position-1];
-    const movingColor=hydropathy?{colorfunc:structureHydropathy(moving)}:{color:"#4772b3"};
+    const [targetComponent]=JSON.parse(view.overlays[view.model].target);
+    const targetCandidate=project.components.find(p=>p.id===targetComponent)?.candidate;
+    const movingColor=hydropathy?{colorfunc:structureHydropathy(moving)}:
+      {color:targetCandidate&&targetCandidate!==selectedComponent().candidate?candidateColor(targetCandidate):"#4772b3"};
     if(shown)surfaceSpecs.push({holder:movingViewer,model:movingModel,data:moving,style:movingColor});
     movingModel.setStyle({},{});
     if(!surface)movingModel.setStyle({chain:moving.chain,hetflag:false},{[mode]:{...movingColor,opacity:movingViewer===viewer ? .55 : 1}});
@@ -695,7 +716,7 @@ function prepareAxes(){
   const options=[...y.options].filter(o=>metricGroups.some(([key])=>key===o.value)&&o.value!==view.metric);
   x.replaceChildren(opt("X · Candidate",""),...options.map(o=>opt("X · "+o.text,o.value)));
   if(!metricGroups.some(([key])=>key===view.metric)||!options.some(o=>o.value===view.xMetric))view.xMetric="";
-  x.value=view.xMetric;x.hidden=!options.length;
+  x.value=view.xMetric;by("xlabel").hidden=!options.length||!metricGroups.some(([key])=>key===view.metric);
   refreshComparison().catch(report);
 }
 async function refreshComparison(){
@@ -821,18 +842,28 @@ function drawPlot(){
   const trace={type:"scatter",mode:"markers",x:points.map(p=>p.key),y:points.map(p=>p.y),
     customdata:points.map(p=>[p.key,p.component||"",safeLabel(p.name),safeLabel(p.label)]),
     marker:{size:points.map(p=>(p.component?p.component===item?.id:p.key===selected)?12:8),
-      color:points.map(p=>(p.component?p.component===item?.id:p.key===selected)?"#c96a19":"#26776f")},
+      color:points.map(p=>candidateColor(p.key)),
+      line:{width:points.map(p=>(p.component?p.component===item?.id:p.key===selected)?2:0),color:themeColor("--text-main")}},
     hovertemplate:"%{customdata[2]} · %{customdata[3]}<br>%{y}<extra></extra>"};
+  const barsAvailable=Boolean(metric&&!view.xMetric&&points.length&&points.length===plotted.size);
+  by("plotBars").hidden=!barsAvailable;
+  const barMode=barsAvailable&&view.plotBars===true;
+  by("plotBars").setAttribute("aria-pressed",String(barMode));
+  if(barMode){
+    trace.type="bar";delete trace.mode;delete trace.marker.size;
+  }
   if(metric && !view.xMetric && display!=="individual")trace.error_y={type:"data",array:points.map(p=>p.error),visible:true};
-  const layout={margin:{l:52,r:12,t:12,b:45},xaxis:{type:"category",categoryorder:"array",categoryarray:labels,tickmode:"array",tickvals:labels,ticktext:labels.map(k=>safeLabel(owner(k))),automargin:true},
-    yaxis:{title:{text:safeLabel(axis)},automargin:true},showlegend:false,dragmode:false,paper_bgcolor:"white",plot_bgcolor:"#f5f8f6"};
+  const grid=themeColor("--line");
+  const layout={autosize:true,margin:{l:52,r:12,t:8,b:40},xaxis:{type:"category",categoryorder:"array",categoryarray:labels,tickmode:"array",tickvals:labels,ticktext:labels.map(k=>safeLabel(owner(k))),automargin:true,gridcolor:grid},
+    yaxis:{title:{text:safeLabel(axis)},automargin:true,gridcolor:grid,zerolinecolor:grid},showlegend:false,dragmode:false,
+    font:{color:themeColor("--text-main")},paper_bgcolor:themeColor("--surface"),plot_bgcolor:themeColor("--subtle")};
   const valueLabel=metric?.[1][0].kind==="Structure computed"?" structure values":display==="individual"?" observations":" means";
   by("plotInfo").textContent=metric?points.length+valueLabel+" · "+missing+" candidates without a plotted value":"";
   if(metric && view.xMetric){
     const [name,unit]=JSON.parse(view.xMetric);
     trace.x=points.map(p=>p.x);
     trace.hovertemplate="%{customdata[2]}<br>X %{x} · Y %{y}<br>%{customdata[3]}<extra></extra>";
-    layout.xaxis={title:{text:safeLabel(name+" ("+unit+")")},automargin:true};
+    layout.xaxis={title:{text:safeLabel(name+" ("+unit+")")},automargin:true,gridcolor:grid,zerolinecolor:grid};
     by("plotInfo").textContent=comparison?"Pearson r "+(comparison.r==null?"undefined":comparison.r.toFixed(3))+
       " · "+comparison.n+" paired candidates · "+(comparison.pairs.length-comparison.n)+" excluded":"Comparing candidates…";
   }
@@ -947,10 +978,11 @@ function renderPreview(result){
 }
 action("newProject",()=>openProject("new"));action("openProject",()=>openProject("open"));action("example",()=>openProject("example"));
 action("filter",drawTree,"input");action("metric",()=>{view.metric=by("metric").value;prepareAxes();drawTree();drawPlot();return save();},"change");
-action("xMetric",()=>{view.xMetric=by("xMetric").value;const result=refreshComparison();drawPlot();return Promise.all([result,save()]);},"change");
+action("xMetric",()=>{view.xMetric=by("xMetric").value;const result=refreshComparison();drawTree();drawPlot();return Promise.all([result,save()]);},"change");
 action("exportComparison",async()=>{if(comparison && await api().export_comparison(project.session,comparison.token))msg("Comparison workbook exported.");});
 action("exportPlot",savePlot);
 action("measureView",()=>{view.measureView=by("measureView").value;drawPlot();return save();},"change");
+action("plotBars",()=>{view.plotBars=!view.plotBars;drawPlot();return save();});
 action("measurementDetails",showMeasurementRecords);
 action("pos",()=>at(Number(by("pos").value)),"change");action("prev",()=>at(Math.max(1,view.position-sequenceWindow().width)));action("next",()=>at(Math.min(detail.seq.length,view.position+sequenceWindow().width)));
 action("wholeRecord",()=>setWindow(detail.seq.length));
@@ -992,7 +1024,7 @@ action("setRepresentative",async()=>{
   const change=await api().select_representative(session,view.component,view.model);
   if(project.session!==session)return;
   project=change;
-  prepareMetric();drawTree();drawPlot();
+  prepareMetric();drawTree();drawPlot();updateStructureContext(coordinates);
   await showStructureValues();
 });
 action("style",()=>{view.style=by("style").value;highlight();return save();},"change");action("fit",()=>{viewer.zoomTo();viewer.render();});

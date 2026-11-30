@@ -66,7 +66,7 @@ def validate(directory, gui_output=None, executable=None):
             from playwright.sync_api import expect
             def exercise(page, _pid):
                 for nucleotide, protein, length, junction, positions, _, trailing in EXAMPLES:
-                    page.get_by_role("button",name=nucleotide,exact=False).click()
+                    page.locator("#tree .part").filter(has_text=nucleotide).click()
                     expect(page.locator("#translationPosition")).to_have_attribute("max",str(length))
                     page.locator("#translationPosition").fill(str(junction))
                     page.locator("#translationPosition").press("Enter")
@@ -105,7 +105,7 @@ def validate(directory, gui_output=None, executable=None):
                         page.locator("#pos").fill(str(trailing))
                         page.locator("#pos").press("Enter")
                         expect(page.locator("#codonIdentity")).to_contain_text("outside")
-                page.get_by_role("button",name="M27660.1",exact=False).click()
+                page.locator("#tree .part").filter(has_text="M27660.1").click()
                 page.locator("#pos").fill("341")
                 page.locator("#pos").press("Enter")
                 expect(page.locator("#codonIdentity")).to_contain_text("258, 341, 342")
