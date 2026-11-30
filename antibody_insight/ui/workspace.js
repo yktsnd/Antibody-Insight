@@ -1,0 +1,309 @@
+"use strict";
+
+const paneNames={antibodies:"Antibodies",sequences:"Sequences",plots:"Plots",structures:"Structures"};
+const paneColumns=[["antibodies","plots"],["sequences","structures"]];
+const palette=["#137b73","#bd630b","#3769d4","#be4855","#8656bc","#326b98","#72713b","#b65284"];
+let paletteProject, candidateColors, focusedPane, localPresentation={};
+
+function candidateColor(id){
+  if(paletteProject!==project || !candidateColors){
+    paletteProject=project;
+    candidateColors=new Map((project?.candidates||[]).map((c,i)=>[c.id,palette[i%palette.length]]));
+  }
+  return candidateColors.get(id)||palette[0];
+}
+function candidateSwatch(id){
+  const swatch=node("span");swatch.className="candidate-swatch";
+  swatch.style.backgroundColor=candidateColor(id);
+  swatch.setAttribute("aria-hidden","true");
+  return swatch;
+}
+function presentation(){
+  return project?(view.presentation??={}):localPresentation;
+}
+function prepareWorkspace(){
+  focusedPane=null;
+  applyLayout();
+  applyTheme();
+  by("columnsMenu").disabled=!project;
+}
+function applyTheme(){
+  const dark=presentation().theme==="dark";
+  document.documentElement.dataset.theme=dark?"dark":"light";
+  by("themeToggle").setAttribute("aria-pressed",String(dark));
+  for(const scene of [viewer,parallelViewer]){
+    if(scene){scene.setBackgroundColor(themeColor("--molecule-bg"));scene.render();}
+  }
+}
+function themeColor(token){
+  return getComputedStyle(document.documentElement).getPropertyValue(token).trim();
+}
+function paneButton(id){
+  const button=by(id).querySelector(".pane-focus");
+  const active=focusedPane===id;
+  button.textContent=active?"↙":"⛶";
+  button.title=(active?"Restore ":"Maximize ")+paneNames[id];
+  button.setAttribute("aria-label",button.title);
+  button.setAttribute("aria-pressed",String(active));
+}
+function clampSplit(value){return Math.max(22,Math.min(78,Math.round(value)));}
+function applyLayout(){
+  const prefs=presentation(), grid=by("workspace");
+  const hidden=new Set(prefs.hidden||[]);
+  const columns=paneColumns.map(col=>col.filter(id=>!hidden.has(id))).filter(col=>col.length);
+  if(focusedPane && hidden.has(focusedPane))focusedPane=null;
+  for(const id of Object.keys(paneNames)){
+    by(id).hidden=hidden.has(id)||Boolean(focusedPane&&id!==focusedPane);
+    paneButton(id);
+  }
+  const widths=clampSplit(prefs.width??39), heights=clampSplit(prefs.height??44);
+  const rowSplit=!focusedPane&&columns.some(col=>col.length===2);
+  const columnSplit=!focusedPane&&columns.length===2;
+  grid.style.gridTemplateColumns=columnSplit?`minmax(0,${widths}fr) 7px minmax(0,${100-widths}fr)`:"minmax(0,1fr)";
+  grid.style.gridTemplateRows=rowSplit?`minmax(0,${heights}fr) 7px minmax(0,${100-heights}fr)`:"minmax(0,1fr)";
+  if(focusedPane){
+    by(focusedPane).style.gridArea="1 / 1";
+  }else{
+    columns.forEach((items,c)=>items.forEach((id,r)=>{
+      by(id).style.gridArea=`${r===0?1:3} / ${c===0?1:3} / ${items.length===1?-1:r===0?2:4}`;
+    }));
+  }
+  by("splitColumns").hidden=!columnSplit;
+  by("splitLeft").hidden=!rowSplit||columns[0]?.length!==2;
+  by("splitRight").hidden=!rowSplit||columns[1]?.length!==2;
+  for(const [id,value] of [["splitColumns",widths],["splitLeft",heights],["splitRight",heights]]){
+    by(id).setAttribute("aria-valuemin","22");
+    by(id).setAttribute("aria-valuemax","78");
+    by(id).setAttribute("aria-valuenow",value);
+  }
+}
+function drawPaneVisibility(){
+  const hidden=presentation().hidden||[], parent=by("paneVisibility");
+  parent.replaceChildren();
+  for(const [id,label] of Object.entries(paneNames)){
+    const row=node("label"), check=node("input");check.type="checkbox";
+    check.checked=!hidden.includes(id);
+    check.disabled=check.checked&&hidden.length===Object.keys(paneNames).length-1;
+    check.onchange=()=>{
+      presentation().hidden=check.checked?hidden.filter(k=>k!==id):[...hidden,id];
+      focusedPane=null;applyLayout();drawPaneVisibility();
+      parent.querySelectorAll("input")[[...Object.keys(paneNames)].indexOf(id)].focus();
+      save().catch(report);
+    };
+    row.append(check,label);parent.append(row);
+  }
+}
+function bindSplitter(id,field){
+  const control=by(id), horizontal=field==="width";
+  control.onpointerdown=event=>{
+    if(event.button!==0)return;
+    control.setPointerCapture(event.pointerId);
+  };
+  control.onpointermove=event=>{
+    if(!control.hasPointerCapture(event.pointerId))return;
+    const rect=by("workspace").getBoundingClientRect();
+    presentation()[field]=clampSplit(100*(horizontal?(event.clientX-rect.left)/rect.width:(event.clientY-rect.top)/rect.height));
+    applyLayout();
+  };
+  control.onlostpointercapture=()=>save().catch(report);
+  control.onkeydown=event=>{
+    const change=horizontal?{"ArrowLeft":-3,"ArrowRight":3}:{"ArrowUp":-3,"ArrowDown":3};
+    if(!change[event.key])return;
+    event.preventDefault();
+    presentation()[field]=clampSplit(Number(control.getAttribute("aria-valuenow"))+change[event.key]);
+    applyLayout();save().catch(report);
+  };
+}
+for(const id of Object.keys(paneNames)){
+  const button=node("button");button.className="pane-focus";
+  by(id).querySelector(".pane-heading").append(button);
+  button.onclick=()=>{focusedPane=focusedPane===id?null:id;applyLayout();};
+}
+bindSplitter("splitColumns","width");
+bindSplitter("splitLeft","height");
+bindSplitter("splitRight","height");
+action("layoutMenu",()=>{drawPaneVisibility();by("layoutDialog").showModal();});
+action("resetLayout",()=>{
+  for(const key of ["width","height","hidden"])delete presentation()[key];
+  focusedPane=null;applyLayout();drawPaneVisibility();return save();
+});
+action("themeToggle",()=>{
+  presentation().theme=presentation().theme==="dark"?"light":"dark";
+  applyTheme();drawPlot();if(detail)drawSequence();return save();
+});
+
+function metricColumns(){
+  const known=metricGroups.map(([key])=>key);
+  if(Array.isArray(view.tableColumns))return view.tableColumns.filter(key=>known.includes(key));
+  return [...new Set([view.metric,view.xMetric,...known])].filter(key=>known.includes(key)).slice(0,2);
+}
+function kindBadge(row){
+  if(row.kind.startsWith("Reference"))return ["REF",row.kind];
+  if(row.kind==="Measured")return ["EXP","Experimental"];
+  if(row.kind==="Structure computed")return ["EXT","External calculation · assigned representative structure"];
+  return ["CALC","Imported calculation"];
+}
+function columnLabel(row){
+  const [badge]=kindBadge(row);
+  return [row.metric,row.unit,badge,row.conditions||"Conditions unknown",row.source,row.region].filter(Boolean).join(" · ");
+}
+function drawColumnOptions(){
+  const box=by("metricColumns"), selected=metricColumns();
+  box.replaceChildren();
+  for(const [key,[row]] of metricGroups){
+    const label=node("label"), check=node("input");check.type="checkbox";check.checked=selected.includes(key);
+    check.onchange=()=>{
+      view.tableColumns=check.checked?[...selected,key]:selected.filter(k=>k!==key);
+      drawTree();drawColumnOptions();
+      box.querySelectorAll("input")[metricGroups.findIndex(([k])=>key===k)].focus();
+      save().catch(report);
+    };
+    label.append(check,columnLabel(row));box.append(label);
+  }
+  if(!metricGroups.length)box.append(node("p","No registered metrics"));
+}
+action("columnsMenu",()=>{drawColumnOptions();by("columnsDialog").showModal();});
+action("resetColumns",()=>{delete view.tableColumns;drawColumnOptions();drawTree();return save();});
+
+function matrixColumn(key){
+  const row=metricGroups.find(([k])=>key===k)[1][0];
+  const header=node("div"), plot=node("button");
+  header.className="metric-column";
+  const badge=node("small",kindBadge(row)[0]);badge.className="provenance";
+  badge.dataset.kind=badge.textContent;badge.title=kindBadge(row)[1];
+  plot.append(node("span",row.metric),badge);
+  plot.title=columnLabel(row);
+  plot.setAttribute("aria-label","Plot "+columnLabel(row));
+  plot.onclick=()=>{
+    if(by("plots").hidden){
+      presentation().hidden=(presentation().hidden||[]).filter(id=>id!=="plots");
+      focusedPane=null;applyLayout();
+    }
+    by("metric").value=key;by("metric").dispatchEvent(new Event("change"));
+  };
+  const sort=node("button",view.tableSort?.key===key?(view.tableSort.desc?"↓":"↑"):"↕");
+  sort.className="metric-sort";sort.title="Sort by "+columnLabel(row);
+  sort.setAttribute("aria-label",sort.title);
+  sort.onclick=()=>{
+    view.tableSort={key,desc:view.tableSort?.key===key?!view.tableSort.desc:true};
+    drawTree();by("tree").querySelectorAll(".metric-sort")[metricColumns().indexOf(key)]?.focus();
+    save().catch(report);
+  };
+  header.append(plot,sort);
+  return header;
+}
+
+function matrixValues(keys){
+  const columns=new Map(keys.map(key=>[key,new Map()]));
+  for(const row of [...project.summaries,...project.observations.filter(r=>r.statistic==="Individual"&&!r.replicate_set)]){
+    const column=columns.get(seriesKey(row));
+    if(!column)continue;
+    const list=column.get(row.candidate)||[];
+    list.push(row);column.set(row.candidate,list);
+  }
+  return columns;
+}
+function matrixCell(rows){
+  const cell=node("span");cell.className="candidate-value";
+  if(!rows?.length){cell.textContent="—";cell.title="No registered value";return cell;}
+  const valid=rows.filter(row=>row.value!=null);
+  if(!valid.length){cell.textContent="—";cell.title="Missing value";return cell;}
+  if(valid.length>1){
+    cell.textContent=String(valid.length)+" values";cell.title="Multiple records or replicate sets. Inspect Source records in Plots.";
+    return cell;
+  }
+  const row=valid[0], basis=row.origin?row.origin+" mean":row.sample;
+  cell.textContent=row.value+" "+row.unit;
+  const error=row.sd??row.sem;
+  if(error!=null)cell.append(node("small"," ±"+error+" "+(row.sd!=null?"SD":"SEM")));
+  cell.title=[columnLabel(row),basis,row.replicate_set,row.n!=null?"n="+row.n:""].filter(Boolean).join(" · ");
+  return cell;
+}
+function matrixSort(candidates,columns){
+  const column=columns.get(view.tableSort?.key);
+  if(!column)return candidates;
+  const values=new Map([...column].flatMap(([id,rows])=>{
+    const valid=rows.filter(row=>row.value!=null);
+    return valid.length===1?[[id,valid[0].value]]:[];
+  }));
+  return [...candidates].sort((a,b)=>{
+    const one=values.get(a.id), two=values.get(b.id);
+    if(one==null || two==null)return Number(one==null)-Number(two==null);
+    return (one-two)*(view.tableSort.desc?-1:1);
+  });
+}
+function updateActiveContext(){
+  const context=by("activeContext"), item=selectedComponent();
+  context.hidden=!detail||!item;
+  if(context.hidden)return;
+  context.replaceChildren(candidateSwatch(item.candidate),node("span",owner(item.candidate)+" / "+item.label),
+    node("span",detail.seq[view.position-1]+" "+view.position));
+}
+function updateStructureContext(data){
+  const box=by("structureContext");
+  by("structureEmpty").hidden=Boolean(data);
+  box.hidden=!data;
+  if(!data)return;
+  const candidate=selectedComponent().candidate;
+  const representative=project.representatives?.[candidate]===view.model;
+  box.replaceChildren();
+  const line=node("div");line.append(candidateSwatch(candidate),node("span",data.filename+" · "+data.origin));
+  if(representative){
+    const badge=node("strong","Rep");badge.title="Representative structure";line.append(badge);
+  }
+  box.append(line);
+}
+new ResizeObserver(()=>{
+  const plot=by("plot");
+  if(plot._fullLayout && plot.clientWidth && plot.clientHeight)Plotly.Plots.resize(plot).catch(report);
+}).observe(by("plot"));
+
+let motifKey, motifResult;
+function updateSequenceSearch(){
+  by("sequenceSearch").hidden=!detail;
+  const key=project?.session+"|"+view?.component;
+  if(motifKey!==key){
+    motifKey=key;by("motif").value="";
+    motifResult=null;by("matchCount").textContent="";
+  }
+  by("previousMatch").disabled=!motifResult?.positions.length;
+}
+function motifIncludes(position){
+  if(!motifResult?.positions.length)return false;
+  const first=motifResult.positions[motifResult.index];
+  const offset=(position-first+detail.seq.length)%detail.seq.length;
+  return offset<motifResult.length;
+}
+function moveMotif(step){
+  if(!detail)return;
+  const field=by("motif"), query=field.value.trim().toUpperCase();
+  if(!query||!/^[A-Z]+$/.test(query)){
+    field.setCustomValidity("Enter the exact letters to find.");
+    field.reportValidity();return;
+  }
+  if(motifResult?.query!==query){
+    const sequence=detail.seq, positions=[];
+    if(query.length<=sequence.length){
+      const search=detail.topology==="circular"?sequence+sequence.slice(0,query.length-1):sequence;
+      for(let i=search.indexOf(query);i>=0&&i<sequence.length;i=search.indexOf(query,i+1))positions.push(i+1);
+    }
+    const after=positions.findIndex(position=>position>=view.position);
+    motifResult={query,positions,index:after<0?0:after,length:query.length};
+  }else if(motifResult.positions.length){
+    motifResult.index=(motifResult.index+step+motifResult.positions.length)%motifResult.positions.length;
+  }
+  const {index,positions}=motifResult;
+  by("matchCount").textContent=positions.length?(index+1)+"/"+positions.length:"0 matches";
+  if(!positions.length){drawSequence();return;}
+  if(sequenceWindow().width>96){
+    view.windowSpans??={};view.windowSpans[detail.id]=Math.min(96,detail.seq.length);
+  }
+  at(positions[index]);
+}
+by("sequenceSearch").onsubmit=event=>{event.preventDefault();moveMotif(1);};
+by("motif").oninput=()=>{
+  by("motif").setCustomValidity("");motifResult=null;by("matchCount").textContent="";
+  by("previousMatch").disabled=true;
+  by("sequenceBody").querySelectorAll(".motif-hit").forEach(cell=>cell.classList.remove("motif-hit"));
+};
+action("previousMatch",()=>moveMotif(-1));

@@ -31,6 +31,8 @@ def verify(archive,public,out):
         for path in (ROOT/"antibody_insight/ui").rglob("*"):
             if path.is_file():
                 assert digest(assets/path.relative_to(ROOT/"antibody_insight/ui"))==digest(path)
+        readme=binary.parent/"_internal/README.md"
+        assert readme.read_text(encoding="utf-8") == (ROOT/"README.md").read_text(encoding="utf-8")
         cases={
             "desktop_replay":[out], "measurement_replay":[out/"measurements.json"],
             "alignment_replay":[out/"aligned-reference.json"], "file_replay":[out/"native-files.json"],
@@ -41,14 +43,15 @@ def verify(archive,public,out):
             "comparison_replay":[out/"comparison.json"],"comparison_load":[out/"comparison-load.json"],
             "overlay_replay":[public,out/"overlay.json"],"representative_replay":[out/"representative.json"],
             "numbering_replay":[public,out/"numbering.json"],"regions_replay":[out/"regions.json"],
-            "properties_replay":[public,out/"properties.json"]
+            "properties_replay":[public,out/"properties.json"],
+            "workspace_replay":[out/"workspace.json"]
         }
         for script,args in cases.items():
             print(script,flush=True)
             subprocess.run([sys.executable,ROOT/"tests"/(script+".py"),*args,"--executable",binary],
                            check=True,stdout=subprocess.DEVNULL)
         receipt=dict(archive=archive.name,bytes=archive.stat().st_size,sha256=digest(archive),
-                     executable_sha256=digest(binary),ui_matches_source=True,
+                     executable_sha256=digest(binary),ui_matches_source=True,readme_matches_source=True,
                      verification=list(cases),environment="Local Windows x64, installed WebView2")
         (out/"bundle.json").write_text(json.dumps(receipt,indent=2),encoding="utf-8")
 

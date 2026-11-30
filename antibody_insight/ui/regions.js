@@ -174,6 +174,6 @@ function drawRegionComparison(panel,choices,kind){
 
 action("regionsToggle",()=>{
   view.regionsOpen=!view.regionsOpen;
-  if(view.regionsOpen)view.numberingOpen=view.propertiesOpen=false;
+  if(view.regionsOpen)view.numberingOpen=view.propertiesOpen=view.mapOpen=false;
   drawSequence();return save();
 });

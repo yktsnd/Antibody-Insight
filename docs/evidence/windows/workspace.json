@@ -1,0 +1,29 @@
+{
+  "operation": {
+    "pass": true,
+    "webview": "158.0.4370.45",
+    "errors": []
+  },
+  "restored": {
+    "pass": true,
+    "webview": "158.0.4370.45",
+    "errors": []
+  },
+  "column_values": [
+    "0 %",
+    "12.5 %",
+    null
+  ],
+  "source_badges": [
+    "EXP",
+    "REF"
+  ],
+  "motif": "Circular match at 11,12,1,2,3",
+  "structure_residue": "A 10A",
+  "narrow_viewport": [
+    820,
+    600
+  ],
+  "left_width_percent": 49,
+  "narrow_plot_width": 293.156
+}

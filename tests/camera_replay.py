@@ -194,16 +194,19 @@ def run(path, out, executable=None):
         # Switch back and forth; compare all eight values for both structures.
         groups.nth(0).locator(".part").filter(has_text="Peptide").click()
         expect(page.locator("#identity")).to_contain_text("Example A / Peptide")
+        expect(page.locator("#coordinate")).to_contain_text("Chain A")
         restored_after_switch = camera(page)
         assert same_camera(restored_after_switch, expected_a), (expected_a, restored_after_switch)
         result["camera_a"]["after_candidate_round_trip"] = restored_after_switch
         groups.nth(1).locator(".part").filter(has_text="Peptide").click()
         expect(page.locator("#identity")).to_contain_text("Example B / Peptide")
+        expect(page.locator("#coordinate")).to_contain_text("Chain A")
         restored_b = camera(page)
         assert same_camera(restored_b, zoomed_b), (zoomed_b, restored_b)
         result["camera_b"]["after_candidate_round_trip"] = restored_b
         groups.nth(0).locator(".part").filter(has_text="Peptide").click()
         expect(page.locator("#identity")).to_contain_text("Example A / Peptide")
+        expect(page.locator("#coordinate")).to_contain_text("Chain A")
         restored_a_again = camera(page)
         assert same_camera(restored_a_again, expected_a), (expected_a, restored_a_again)
 
@@ -218,6 +221,7 @@ def run(path, out, executable=None):
         }
         groups.nth(0).locator(".part").filter(has_text="Peptide").click()
         expect(page.locator("#identity")).to_contain_text("Example A / Peptide")
+        expect(page.locator("#coordinate")).to_contain_text("Chain A")
         after_no_coordinates = camera(page)
         assert same_camera(after_no_coordinates, expected_a), (expected_a, after_no_coordinates)
         result["camera_a"]["after_coordinate_free_round_trip"] = after_no_coordinates
