@@ -1,0 +1,303 @@
+"""Explicit, reproducible sequence design operations for the Design extension."""
+
+from copy import deepcopy
+
+from Bio.Seq import Seq
+from Bio.SeqFeature import CompoundLocation, FeatureLocation
+
+from .imports import LIMIT, associate_mature_regions, peptide_offsets, sequence as normalize_sequence
+
+
+MAX_OPERATIONS = 1000
+MAX_TEXT = 20_000
+
+
+def _text(value, field, limit=MAX_TEXT):
+    if not isinstance(value, str):
+        raise ValueError(f"Design {field} must be text.")
+    value = value.strip()
+    if len(value) > limit:
+        raise ValueError(f"Design {field} exceeds {limit} characters.")
+    return value
+
+
+def _parts(feature):
+    parts = feature.get("parts")
+    if not isinstance(parts, list):
+        return None
+    result = []
+    for part in parts:
+        if not isinstance(part, (list, tuple)) or len(part) != 3:
+            return None
+        low, high, strand = part
+        if not isinstance(low, int) or not isinstance(high, int) or low < 1 or high < low:
+            return None
+        if strand not in (-1, 1, None):
+            return None
+        result.append([low, high, strand])
+    return result
+
+
+def _location(parts, feature):
+    locations = [FeatureLocation(low - 1, high, strand=strand) for low, high, strand in parts]
+    operator = "order" if feature.get("ordered") is False else "join"
+    return str(locations[0] if len(locations) == 1 else CompoundLocation(locations, operator=operator))
+
+
+def _cds_boundary_warnings(features, position):
+    warnings = []
+    for feature in features:
+        if feature.get("type") != "CDS":
+            continue
+        parts = _parts(feature) or []
+        if any(position in (low, high + 1) for low, high, _ in parts):
+            warnings.append({"label": feature.get("label", "CDS"),
+                "message": "This insertion is at the CDS boundary and remains outside the current annotation."})
+    return warnings
+
+
+def _shift_features(features, start, end, inserted):
+    """Shift annotations and preserve an edited feature only when its geometry is unambiguous."""
+    delta = inserted - (end - start + 1)
+    if not delta:
+        return []
+    touched = []
+    for feature in features:
+        parts = _parts(feature)
+        if not parts:
+            if features:
+                raise ValueError("A length-changing edit cannot preserve an annotation with unknown coordinates.")
+            continue
+        if any(mark in feature.get("location", "") for mark in ("<", ">")):
+            raise ValueError("This source has an uncertain feature boundary. A length-changing edit cannot preserve it safely.")
+        if end < start:  # insertion before `start`; include it only inside a part
+            inside = [i for i, (low, high, _) in enumerate(parts) if low < start <= high]
+            if len(inside) > 1:
+                raise ValueError("This insertion falls across multiple joined annotation parts.")
+            if inside:
+                index = inside[0]
+                parts[index][1] += delta
+                touched.append(feature)
+            for index, part in enumerate(parts):
+                if part[0] >= start and index not in inside:
+                    part[0] += delta
+                    part[1] += delta
+        else:
+            overlaps = [i for i, (low, high, _) in enumerate(parts) if low <= end and high >= start]
+            if len(overlaps) > 1:
+                raise ValueError("This length-changing edit crosses joined annotation parts.")
+            if overlaps:
+                if feature.get("type") not in {"CDS", "gene"}:
+                    raise ValueError("This length-changing edit overlaps a non-coding annotation; its biological meaning needs review first.")
+                index = overlaps[0]
+                part = parts[index]
+                if start < part[0] or end > part[1]:
+                    raise ValueError("This length-changing edit crosses an annotation boundary.")
+                if part[1] + delta < part[0]:
+                    raise ValueError("This edit would remove an entire annotated segment.")
+                part[1] += delta
+                touched.append(feature)
+            for index, part in enumerate(parts):
+                if part[0] > end and index not in overlaps:
+                    part[0] += delta
+                    part[1] += delta
+        feature["parts"] = parts
+        feature["location"] = _location(parts, feature)
+    return touched
+
+
+def _refresh_cds(features, dna):
+    def unavailable(feature, message):
+        # Do not leave an imported translation visible after its coordinates or
+        # coding rules no longer permit an exact recomputation.
+        feature.pop("translation", None)
+        feature["translation_issue"] = message
+
+    for feature in features:
+        coding = feature.get("coding")
+        if feature.get("type") != "CDS" or not isinstance(coding, dict):
+            continue
+        parts = _parts(feature)
+        if not parts or any(strand not in (-1, 1) for _, _, strand in parts):
+            unavailable(feature, "CDS orientation or coordinates are unavailable after editing.")
+            continue
+        nucleotide = "".join(
+            str(Seq(dna[low - 1:high]).reverse_complement() if strand == -1 else dna[low - 1:high])
+            for low, high, strand in parts
+        )
+        offset = coding.get("frame_offset", 0)
+        table = coding.get("table", 1)
+        if not isinstance(offset, int) or offset not in (0, 1, 2) or not isinstance(table, int) or not 1 <= table <= 33:
+            unavailable(feature, "The CDS translation table or frame is unavailable.")
+            continue
+        translated_nt = nucleotide[offset:]
+        if len(translated_nt) % 3:
+            unavailable(feature, "The edited CDS has an incomplete codon; verify its reading frame.")
+            continue
+        try:
+            amino_acids = str(Seq(translated_nt).translate(table=table))
+        except (ValueError, KeyError, TypeError) as error:
+            unavailable(feature, f"The edited CDS could not be translated: {error}")
+            continue
+        terminal_stop = coding.get("terminal_stop", True)
+        issue = None
+        if terminal_stop:
+            if amino_acids.endswith("*"):
+                amino_acids = amino_acids[:-1]
+            else:
+                issue = "The annotated terminal stop codon is absent after editing."
+        if "*" in amino_acids:
+            issue = "The edited CDS contains an internal stop codon."
+        feature["translation"] = amino_acids
+        if issue:
+            feature["translation_issue"] = issue
+        else:
+            feature.pop("translation_issue", None)
+    for peptide in features:
+        qualifiers = peptide.get("qualifiers")
+        if peptide.get("type") != "mat_peptide" or not isinstance(qualifiers, dict) or "translation" not in qualifiers:
+            continue
+        peptide_parts = _parts(peptide)
+        owners = []
+        for coding_feature in features:
+            coding = coding_feature.get("coding")
+            if coding_feature.get("type") == "CDS" and isinstance(coding, dict):
+                offsets = peptide_offsets(_parts(coding_feature) or [], peptide_parts or [])
+                if offsets is not None:
+                    owners.append((coding_feature, offsets))
+        if len(owners) != 1:
+            continue
+        coding_feature, (start, end) = owners[0]
+        frame = coding_feature["coding"].get("frame_offset", 0)
+        start, end = start - frame, end + 1 - frame
+        translation = coding_feature.get("translation", "")
+        if start >= 0 and start % 3 == 0 and end % 3 == 0 and end // 3 <= len(translation):
+            qualifiers["translation"] = [translation[start // 3:end // 3]]
+        else:
+            qualifiers.pop("translation", None)
+            peptide["translation_issue"] = "Mature peptide translation is unavailable after this edit."
+    associate_mature_regions(features)
+
+
+def apply(base, kind, features, operations):
+    """Replay one-based edits and retain verifiable source annotation geometry."""
+    kind = kind.strip().upper() if isinstance(kind, str) else ""
+    if kind not in {"AA", "DNA"}:
+        raise ValueError("Design source must be AA or DNA.")
+    current = normalize_sequence(base, kind)
+    if not isinstance(features, list):
+        raise ValueError("Design annotations must be a list.")
+    annotations = deepcopy(features)
+    if not isinstance(operations, list) or len(operations) > MAX_OPERATIONS:
+        raise ValueError(f"Design accepts at most {MAX_OPERATIONS} operations.")
+    ledger = []
+    frameshift_warnings = []
+    annotation_warnings = []
+    for index, raw in enumerate(operations, 1):
+        if not isinstance(raw, dict):
+            raise ValueError(f"Design operation {index} is invalid.")
+        operation = raw.get("type")
+        start, end = raw.get("start"), raw.get("end")
+        reason = _text(raw.get("reason", ""), "change reason", 1000)
+        value = raw.get("value", "")
+        if not isinstance(start, int) or start < 1:
+            raise ValueError(f"Design operation {index} needs a one-based position.")
+        if operation == "insert":
+            if start > len(current) + 1:
+                raise ValueError(f"Design insertion {index} is outside the sequence.")
+            insertion = normalize_sequence(value, kind)
+            if not insertion:
+                raise ValueError(f"Design insertion {index} needs sequence letters.")
+            if kind == "AA" and "*" in insertion:
+                raise ValueError("A protein design cannot insert a stop marker. Review the corresponding DNA CDS instead.")
+            before = ""
+            after = insertion
+            annotation_warnings.extend({"operation": index, **warning}
+                                      for warning in _cds_boundary_warnings(annotations, start))
+            delta = len(insertion)
+            touched = _shift_features(annotations, start, start - 1, len(insertion))
+            if kind == "DNA" and delta % 3:
+                frameshift_warnings.extend({"operation": index, "label": feature.get("label", "CDS"),
+                    "delta": delta, "message": "This insertion changes an annotated CDS frame by a non-multiple of three."}
+                    for feature in touched if feature.get("type") == "CDS")
+            current = current[:start - 1] + insertion + current[start - 1:]
+            recorded_end = start - 1
+        elif operation in {"replace", "delete"}:
+            if not isinstance(end, int) or end < start or end > len(current):
+                raise ValueError(f"Design operation {index} has an invalid one-based range.")
+            before = current[start - 1:end]
+            if operation == "delete":
+                after = ""
+            else:
+                after = normalize_sequence(value, kind)
+                if not after:
+                    raise ValueError(f"Design replacement {index} needs sequence letters; use Delete range to remove residues.")
+                if kind == "AA" and "*" in after and "*" not in before:
+                    raise ValueError("A protein design cannot introduce a stop marker. Review the corresponding DNA CDS instead.")
+            if before == after:
+                raise ValueError(f"Design operation {index} does not change the sequence.")
+            if len(before) != len(after):
+                delta = len(after) - len(before)
+                touched = _shift_features(annotations, start, end, len(after))
+                if kind == "DNA" and delta % 3:
+                    frameshift_warnings.extend({"operation": index, "label": feature.get("label", "CDS"),
+                        "delta": delta, "message": "This edit changes an annotated CDS frame by a non-multiple of three."}
+                        for feature in touched if feature.get("type") == "CDS")
+            current = current[:start - 1] + after + current[end:]
+            recorded_end = end
+        else:
+            raise ValueError(f"Design operation {index} must be Replace, Insert or Delete.")
+        if len(current.encode("ascii")) > LIMIT:
+            raise ValueError("Designed sequence exceeds the 24 MiB input limit.")
+        entry = {"type": operation, "start": start, "end": recorded_end,
+                 "before": before, "after": after, "value": after, "reason": reason}
+        source = raw.get("source")
+        if source is not None:
+            if not isinstance(source, dict) or not all(isinstance(source.get(key), str) for key in ("id", "label", "source_hash")):
+                raise ValueError("A Library insertion needs its source ID, name and SHA-256.")
+            entry["source"] = {key: source[key] for key in ("id", "label", "category", "source_hash") if key in source}
+        ledger.append(entry)
+    if kind == "DNA":
+        _refresh_cds(annotations, current)
+    current = normalize_sequence(current, kind)
+    cds_rows = []
+    for feature in annotations:
+        coding = feature.get("coding")
+        if feature.get("type") != "CDS" or not coding:
+            continue
+        translation = feature.get("translation")
+        mature = []
+        if isinstance(translation, str):
+            for region in feature.get("mature_regions", []):
+                start, end = region.get("start"), region.get("end")
+                index = region.get("feature_index")
+                if not isinstance(start, int) or not isinstance(end, int) or not isinstance(index, int):
+                    continue
+                if index < 0 or index >= len(annotations) or start < 1 or end < start or end > len(translation):
+                    continue
+                mature.append({"label": annotations[index].get("label", "Mature peptide"),
+                               "start": start, "end": end, "translation": translation[start - 1:end]})
+        cds_rows.append({"label": feature.get("label", "CDS"), "translation": translation,
+                         "issue": feature.get("translation_issue"), "mature": mature})
+    return {"sequence": current, "features": annotations, "operations": ledger,
+            "length": len(current), "gc_percent": (100 * (current.count("G") + current.count("C")) / len(current)
+                                                       if kind == "DNA" and current else None),
+            "cds": cds_rows,
+            "frameshift_warnings": frameshift_warnings,
+            "annotation_warnings": annotation_warnings}
+
+
+def history_record(component, base, result, intent, name, candidate, created, validation=None):
+    return {"component": component, "label": name, "candidate": candidate,
+            "base_dataset": base["dataset"], "base_id": base["id"],
+            "base_label": base["label"], "base_candidate": base.get("candidate_label", ""),
+            "base_hash": base["hash"], "base_sequence": base["seq"], "kind": base["kind"],
+            "intent": intent, "operations": result["operations"], "created": created,
+            "library_sources": [row["source"] for row in result["operations"] if row.get("source")],
+            "library_insertions": [row["source"] for row in result["operations"]
+                                   if row.get("type") == "insert" and row.get("source")],
+            "library_replacements": [row["source"] for row in result["operations"]
+                                     if row.get("type") == "replace" and row.get("source")],
+            "validation": validation or {"cds": result.get("cds", []),
+                                         "frameshift_warnings": result.get("frameshift_warnings", []),
+                                         "annotation_warnings": result.get("annotation_warnings", [])}}

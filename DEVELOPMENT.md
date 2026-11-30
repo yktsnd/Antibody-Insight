@@ -8,6 +8,22 @@ Q5・Q17・Q27〜30・Q38・Q43、R-07〜08・R-13・R-17・R-25・R-27・R-32�
 
 対象はQ5・Q9・Q17・Q19・Q33・Q34、R-08〜09、AC-17〜18、V-09・V-11・V-17。操作はSequences、Structures等のペインをOSネイティブの独立ウィンドウにも開き、ウィンドウ間で同じ案件の候補・残基・表示構造・カメラを連動させ、個別に閉じて再開する。元の4ペインを残した複製表示とする。入力は合成受入案件の登録配列・構造・候補と保存済み観察状態。出力は対象ペインだけを表示する独立ウィンドウ、同期した選択・カメラ、再開可能なウィンドウ配置である。正常例はSequence側で候補と残基を選び、Structures側で構造・カメラを動かして双方の表示を照合する。境界例は狭幅、構造なし、複数ペイン同時表示、ウィンドウの×とDock、プロジェクト切替、アプリ再起動後の復元、ウィンドウ間の連続入力である。ローカル画面間の状態同期を単一のブリッジ経由で扱い、表示状態の通知ループと古い構造結果の混入を防ぐ。
 
+## 優先順位4：Libraryからの比較・再利用とDesign
+
+対象はQ2・Q6・Q15・Q26・Q27、R-12〜14・R-36、AC-05・AC-11・AC-16〜17、V-07・V-09・V-12・V-13・V-15。操作はProjectとは独立した`.ail` Libraryを作成・開閉し、配列を含む構成要素を自由な種類名で登録・検索・編集し、現行SequenceビューでProjectの選択要素と比較すること。選択要素をDesignへ採用するときは、採用先候補を明示し、Library元データと出典を再現可能に保存する。通常例は合成入力由来SPのAA比較、DNAプラスミドの配列・注釈保持、Libraryの項目をProject候補へ明示的に追加して再開する操作。境界例は空Library、不正配列、同名・同配列、AA/DNA異種比較、最適アラインメントが複数、採用先未選択、同一コンポーネント名、原本ファイルなしである。結果は端末内の独立SQLite Library、由来ファイルのバイト列とSHA-256、既存ビューの配列比較、採用履歴である。配列変更は元との差・意図・取消・出力を確認できるようにし、根拠未確定の最適化値や切断位置を作らない。Designは別ライセンス候補だが認証方式は未決定のため、機能境界を保ち、ライセンス実装の事実は作らない。
+
+## 2026-11-30 Design操作の実装判断
+
+Q6・Q15・Q26、R-12・R-14・R-36、AC-11・AC-16・AC-17、V-07・V-09・V-12・V-13・V-15を対象にする。入力は利用者が明示選択したAA/DNA配列・注釈・Library要素。出力は塩基/残基単位の差、更新済みCDS翻訳、変更理由・意図・原本の識別、Project登録またはFASTA。正常例は一残基置換をプレビュー・再計算・保存して元配列と比較する。境界例は範囲外・同一内容の置換・注釈境界にかかる長さ変更・不完全コドン・終止・内部停止・フレーム変化・重複配列・変更された原本・全編集の取消。操作は適用・Undo・Reset・Export・明示候補への登録とし、Library挿入のID・配列・SHA-256を保存時に照合する。根拠が未確定の配列最適化値・切断位置・ライセンス価格は決定しない。
+
+## 2026-12-01 Designの再現・QC修正
+
+`design_preview`が再計算可能な置換文字列を履歴応答から落としていたため、表示後の再計算、FASTA出力、Project登録が同じ操作列を再生できなかった。操作値を履歴に保持し、置換・挿入・欠失の前後配列と位置を出力する。CDS内の長さ変更は座標が一意に変換できるときに限り注釈を移し、非3の倍数、部分コドン、終止欠落、内部停止を表示する。CDS境界への挿入は既存注釈の外に残ることを明示し、不完全な再翻訳では古い翻訳値を残さない。注釈付きDNAは選択した出力候補のAA配列と完全一致する場合だけ一致を表示し、対応関係を推定しない。Design結果とProject完全一致重複を保存前に示し、検証記録を設計履歴に保持する。Library要素は同型の範囲置換・挿入に使え、原本ID・配列・SHAを再照合する。
+
+2026-12-01の合成GUI再走はWebView2 158.0.4370.45、820×600でソース版・配布版とも成功した。FASTAのAA部品2件とGenBankの注釈付きDNAを`.ail`へ登録し、注釈2件の位置・種類・qualifier、原本ハッシュ、再開を確認した。SPの配列比較は既存Sequencesビューを使い、Projectへ複写しないことを照合した。選択候補への明示採用と原本バイト・由来を確認し、DNAの1塩基置換でCDS `MHMA`・成熟領域`MA`を再翻訳、フレーム・内部停止警告、FASTA `ATGCATATGGCTTAA`を照合した。DesignではLibrary部品の範囲置換・Undo・挿入、FASTA `MGA`、候補への登録、元配列との比較、プロセス再起動後の復元まで実行し、JavaScript例外は0件。出力した11画面のうち、Library注釈、Sequences比較、DNA Design、差分、再起動後の画面を目視した。[ソース再走](docs/evidence/windows/priority-four/library-replay.json)・[配布版再走](docs/evidence/windows/priority-four/package/library-replay.json)・[注釈表示](docs/evidence/windows/priority-four/library-annotated-dna.png)・[配布版注釈](docs/evidence/windows/priority-four/package/library-annotated-dna.png)・[Design差分](docs/evidence/windows/priority-four/design-before-after.png)・[再起動後](docs/evidence/windows/priority-four/package/design-after-restart.png)
+
+回帰試験は106件全件通過。追加のLibrary、Design、desktop連携22件も通過し、Python AST 59ファイル、関連JavaScript構文、`git diff --check`を確認した。Windows配布フォルダは1,107ファイル・86,592,567 bytes、ZIPは35,959,912 bytes。ZIP内資産照合と配布EXEでの同じGUI再走も通過した。PyInstallerは`pycparser.lextab`と`pycparser.yacctab`の非必須hidden import警告を出したが、ビルドと操作再走は成功した。ここでのGUIと配列はすべて合成例である。SnapGene `.dna`からLibraryへの注釈・環状トポロジーを含むGUI再走、別端末での配布、研究者本人による実案件評価は未実施のため、優先順位4と製品全体を完了扱いにしない。Temp作業物の削除は自動審査で `blocked by policy` と拒否され、別手段で削除していない。
+
 ## 製品画面のデザイン反映
 
 目標は、一覧で差を見つけ、同じ候補の配列位置と構造、値の出典を手元で照合し、その観察位置に戻れる画面である。デザイン案の非対称4ペイン、短いヘッダ、候補識別色、CDR帯、値の種別、構造内の表示情報を実案件のデータに接続する。候補名だけの一覧では値の差を見つけにくいため、数値列の表示選択、並べ替え、列からプロットへの連動を設ける。特定の比較で面積が足りない場合には、ペインの境界・拡大・表示設定で作業中の観察を保つ。入力は保存済み案件の候補・登録構成要素・明示された測定条件と観測値。出力は同じ対象を示す一覧、図、配列帯、構造表示および復元できるレイアウト。
@@ -46,7 +62,7 @@ Q1・Q3・Q5・Q7・Q27・Q28・Q33・Q35、R-13・R-17・R-27・R-32・R-34、A
 
 残るのは実案件の候補値と測定条件による研究者評価、TAP/SAPの計算アルゴリズム自体の独立再現、承認済みだけの別コホート、Libraryとの比較・再利用である。公開参照表を読み込めたことをTAPの科学計算を再現したこととは扱わない。
 
-判定根拠は開発指示、製品要求 v1.1、聞き取り原文 Q1–Q43。要求の採否は本人の後の訂正を優先する。
+判定根拠は[開発指示](docs/requirements/Antibody_Insight_Agent_Launch_Prompt.md)、[製品要求 v1.1](docs/requirements/Antibody_Insight_Product_Requirements_with_Interview.md)、[聞き取り原文 Q1–Q43](docs/requirements/Antibody_Insight_Interview_Record.md)。要求の採否は本人の後の訂正を優先する。
 
 ## 2026-11-26 の検証
 
@@ -72,15 +88,15 @@ Q1・Q3・Q5・Q7・Q27・Q28・Q33・Q35、R-13・R-17・R-27・R-32・R-34、A
 | R-03 | 想定利用者・データ規模（Q1–Q4, Q28, Q35） | 実装中 | catalog-performance.json | 5・20・300件で一覧取得を測定。実データと描画負荷を追加する。 |
 | R-04 | 受領データの把握（Q1, Q2） | 実装中 | imports.py・test_project.py | 合成.dna、定型Excel、逆鎖CDSを検査。実ファイルの注釈対応とSP切断の照合が必要。 |
 | R-05 | 研究課題に応じた探索（Q2, Q4, Q30） | 実装中 | workbench.js | 候補別に個別測定点を選択。SAP等を使う課題は未検証。 |
-| R-06 | 配列設計結果の確認と納品（Q2, Q6, Q8, Q15） | 実装中 | project.py・desktop.json | 元配列単位の差とFASTA出力を検査。成熟鎖・納品対象の照合が残る。 |
+| R-06 | 配列設計結果の確認と納品（Q2, Q6, Q8, Q15） | 実装中 | design.py・desktop.py・tests/test_design.py・tests/library_replay.py | AA/DNAの置換・挿入・欠失、明示候補、意図、色付き差分履歴、注釈CDS再計算、停止/読み枠警告、重複検出、FASTA、元配列比較を実装。最新DNA GUI・配布版の再走と、配列設計オプションの科学的条件は未確認。 |
 | R-07 | 画面構成（Q5, Q17–Q20, Q39, Q43） | 実装中 | workspace.json・priority-one/workspace-narrow.png・priority-one/public-structure-narrow.png | 配布EXEの820×600で非対称4ペイン、軸・単位、実1IGT構造の著者52Aを確認。Library・Design・AIとの横断が残る。 |
 | R-08 | 選択連動（Q5, Q17, Q19, Q20, Q33, Q35） | 実装中 | workspace.json・independent.ja.md・priority-three/pane-replay.json | 候補色、測定列と図、モチーフと元配列・構造、DNA地図と塩基、分離窓間の候補・残基・カメラを照合。複数範囲連動が残る。 |
 | R-09 | ウィンドウ管理と観察状態（Q9, Q17, Q34） | 実装中 | desktop.json・workspace.json・priority-three/pane-replay.json | 残基、比較、カメラ、ペイン状態と分離窓を復元。×・Dock・再起動を照合。Undo/Redo、OS実寸リサイズと複数モニターが残る。 |
 | R-10 | プロジェクト（Q2, Q9, Q10, Q25, Q34） | 実装中 | project.py・desktop.json | 同案件のノートと選択を再起動後に確認。全対象を含む案件での完全復元が残る。 |
 | R-11 | 分子構成の汎用性（Q2, Q18, Q19, Q22, Q37） | 実装中 | project.py | 候補ごとの任意数の構成配列を保持。コンストラクト、試料、ADC修飾、複合体の明示モデルが必要。 |
-| R-12 | 構成要素の再利用（Q2, Q26, Q27） | 未確認 | — | Libraryへの登録と横断再利用を実装・検証する。 |
+| R-12 | 構成要素の再利用（Q2, Q26, Q27） | 実装中 | library.py・tests/test_library.py・priority-four/package/library-replay.json | 独立`.ail`、自由区分・検索、原本バイト/ハッシュ保持、Projectとの比較/再利用、GenBank注釈の表示、Designへの同型挿入をソース版と配布版GUIで確認。SnapGene `.dna`のLibrary登録と環状トポロジーは未確認。 |
 | R-13 | 公開参照データと横断比較（Q1, Q7, Q27, Q33, Q35） | 実装中 | references.py・tap2-reference-source.json・reference-replay.json | 公開TAP2の664件×5指標を出典・版・条件・CC BY 4.0付きで登録し、端末内のハッシュ固定ライブラリから案件値へ重ねる。旧版保持・案件非複製・実GUI再開を照合。Libraryとの再利用比較、他の公開データ群、研究者案件での確認が残る。 |
-| R-14 | 設計履歴（Q2, Q6, Q15, Q25） | 未確認 | — | 設計意図と複数の出典構成要素を保存する。 |
+| R-14 | 設計履歴（Q2, Q6, Q15, Q25） | 実装中 | design.py・project.py・tests/test_design.py・priority-four/package/library-replay.json | 元配列・SHA・意図・順序付き変更・Library出典・検証結果を保存し、同一Sequencesビュー比較とプロセス再起動後の復元をソース版と配布版GUIで確認。実案件は未確認。系譜グラフは追加しない。 |
 | R-15 | 一覧表（Q5, Q18, Q28, Q31, Q36–Q38） | 実装中 | workspace.json | 指標列の表示設定、数値順、欠測の末尾配置、列から図の切替を確認。独自列と範囲操作が残る。 |
 | R-16 | 抗体と構成要素の階層表示（Q18, Q37） | 実装中 | workspace.json・measurements.json | 候補ごとに1行を保ち、候補値は親行、配列の種類と長さは子行に表示。子行の鎖別指標が残る。 |
 | R-17 | 指標の分類と由来（Q3, Q28, Q33, Q38, Q42） | 実装中 | workspace.json・imports.py・project.py | 種別を実験・参照・外部構造計算・取込計算として見分ける。単位・条件・ソースを列詳細に保持。粒度の拡張が残る。 |
@@ -102,7 +118,7 @@ Q1・Q3・Q5・Q7・Q27・Q28・Q33・Q35、R-13・R-17・R-27・R-32・R-34、A
 | R-33 | インポート（Q1, Q7, Q14, Q28, Q32） | 実装中 | public-snapgene.json・native-files.json | 公開.dnaとExcelを同じ案件に取り込み、注釈と配列長を照合。委託先の実受領案件を検証する。 |
 | R-34 | エクスポート・スナップショット（Q2, Q8, Q32） | 実装中 | native-files.json・test_mature_coordinates.py・reference-replay.json | 登録・成熟FASTA、表示中のグラフPNG、比較Excelを読み戻した。参照分布PNGは折返し出典・候補名・単位付き軸、Excelは全構成員と候補の包含理由を保持。構造PNGと案件内Bookmarkも確認。配列図と複数ペインをまとめる出力が残る。 |
 | R-35 | 基本版と拡張版（Q6, Q11, Q13, Q14, Q39–Q41） | 未確認 | GOAL.md | 基本版の検証・出力を保ち、拡張境界は仕様と照合する。 |
-| R-36 | Design（Q6, Q15, Q26） | 未確認 | — | 設計編集、変更意図、確認・取消を実装する。 |
+| R-36 | Design（Q6, Q15, Q26） | 実装中 | design.py・desktop.py・ui/design_ui.js・tests/test_design.py | 汎用編集、色付き変更表、意図/Undo/Reset、Library組立、明示候補登録、注釈CDS翻訳と成熟ペプチドの完全一致、フレーム/停止/境界/重複警告を実装。ライセンス、codon optimization条件、変異体一括生成、SP切断/鎖再構成/CDR graft/プラスミド設計の個別操作は未確定・未実装。 |
 | R-37 | Advanced Analytics（Q11, Q20, Q29） | 未確認 | — | 対象範囲・参照条件を明示した再計算を検証する。 |
 | R-38 | AI Integration（Q13, Q14, Q39–Q41） | 未確認 | — | ローカルLLM・MCP・確認付き取込と既存操作を検証する。 |
 | R-39 | 利用形態（Q12, Q16, Q17, Q35） | 実装中 | desktop.py・windows/desktop.json | Windows版を構築し同一端末で起動。クリーン端末での配布検証が残る。 |
@@ -122,13 +138,13 @@ Q1・Q3・Q5・Q7・Q27・Q28・Q33・Q35、R-13・R-17・R-27・R-32・R-34、A
 | AC-08 | 凝集率差の原因候補を探索 | 実装中 | comparison.json・properties.json | 散布図から元試料・条件を照合でき、公開1IGTで残基疎水性と表面を照合した。同じ実案件でSAP・凝集率・配列を往復する検証が残る。 |
 | AC-09 | 複数の測定値を登録 | 実装中 | test_measurements.py・measurements.json | 合成案件の2候補を保ち、入力平均と反復値からの平均・標本SD・SEM・n、欠測、誤差のない入力を確認。実案件・研究者による判定は保留。 |
 | AC-10 | 上市抗体等と比較 | 検証合格（公開参照＋合成候補） | reference-replay.json・tap2-reference-plot.png・tap2-condition-override.png | CC BY 4.0の臨床段階Fv公開集団を実画面に表示。単位・指標を照合し、別条件候補は初期除外、明示操作後のみ追加。全664構成員・出典詳細・Excel・PNGと候補選択を確認。これは上市限定集団ではなく、合成候補での操作検証。実研究値での科学的評価と研究者判断は保留。 |
-| AC-11 | Library内のSPを比較・再利用 | 未確認 | — | LibraryのSP比較とDesignでの利用を検査する。 |
+| AC-11 | Library内のSPを比較・再利用 | 実装中 | tests/library_replay.py・priority-four/package/library-replay.json・priority-four/library-sequence-comparison.png | LibraryのSPを既存Sequencesビューで100%同一として比較し、Projectへ複写しない状態、選択候補への明示採用、Design挿入とSHA由来を合成ソース/配布GUIで確認。研究者案件は未確認。 |
 | AC-12 | IgG、VHH、多重特異性抗体、ADCを登録 | 実装中 | workspace.png | 親子行を確認。4形式の登録とADC分布を照合する。 |
 | AC-13 | 同一抗体の複数構造を比較 | 実装中 | representative.json・overlay.json | 同一候補で表示切替・再起動後も代表値を保持。明示変更でのみ値が変わる。実研究案件の受入が残る。 |
 | AC-14 | PCA等で未測定候補を観察 | 未確認 | — | 未測定候補を含む検証集合で座標を照合する。 |
 | AC-15 | 外部計算結果を取り込む | 実装中 | imports.py | 候補および構造別の外部スカラーを取り込み。残基単位の結果が残る。 |
-| AC-16 | 改変配列の納品 | 実装中 | native-files.json・public-cds.json | 成熟領域の登録とWindows保存画面からのFASTAを照合。公開部分鎖は端を補作しない。実納品案件が残る。 |
-| AC-17 | プロジェクトを閉じて再開 | 実装中 | desktop.json・reference-replay.json・priority-three/pane-replay.json | ノート・配列位置・構造表示・参照状態と分離窓、選択位置、カメラを再起動後に復元。プロジェクト全データを含む完全復元は未完了。 |
+| AC-16 | 改変配列の納品 | 実装中 | design.py・desktop.py・tests/test_design.py・priority-four/package/library-replay.json | 注釈DNA置換後のCDS `MHMA`・成熟配列`MA`、フレーム/停止警告、塩基差、FASTA`ATGCATATGGCTTAA`とAA Library組立`MGA`をソース版・配布版GUIで照合。実研究者の検収は未確認。 |
+| AC-17 | プロジェクトを閉じて再開 | 実装中 | tests/library_replay.py・project.py・priority-four/package/library-replay.json・priority-four/package/design-after-restart.png | Libraryパス、選択Project、Design変更・意図・元配列比較を配布版プロセス再起動後にも照合。全製品状態は未確認。 |
 | AC-18 | ペインを非表示・最大化・別ウィンドウ化 | 実装中 | workspace.json・priority-three/pane-replay.json・priority-three/native-x-close.json | ペインの分離、複数窓間連動、Dock、再表示、タイトルバー×閉じを照合。OS実寸リサイズ、最大化・復帰等の全操作は未完了。 |
 | AC-19 | 数百候補・大規模参照データを使用 | 実装中 | catalog-performance.json | 300件一覧で配列や構造の転送を除外。参照DB・GUI応答が残る。 |
 | AC-20 | 重い計算中に連続して抗体を選び直す | 実装中 | comparison-load.json | 300候補・3,900行の比較応答前に2回選択し、最後の候補と点が一致。他の重い計算で再走する。 |

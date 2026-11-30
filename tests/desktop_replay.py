@@ -15,7 +15,7 @@ ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
 from antibody_insight import example, project
 
-def run(path, out, restart, executable=None, exercise=None):
+def run(path, out, restart, executable=None, exercise=None, window_size=None):
     with socket.socket() as sock:
         sock.bind(("127.0.0.1",0))
         port=sock.getsockname()[1]
@@ -36,6 +36,12 @@ def run(path, out, restart, executable=None, exercise=None):
             browser=pw.chromium.connect_over_cdp(f"http://127.0.0.1:{port}")
             context=browser.contexts[0]
             page=context.pages[0] if context.pages else context.wait_for_event("page")
+            if window_size:
+                cdp=context.new_cdp_session(page)
+                target=cdp.send("Browser.getWindowForTarget")
+                cdp.send("Browser.setWindowBounds",{"windowId":target["windowId"],
+                    "bounds":{"left":30,"top":30,"width":window_size[0],"height":window_size[1],"windowState":"normal"}})
+                page.wait_for_timeout(250)
             errors=[]
             page.on("pageerror",lambda err:errors.append(str(err)))
             if exercise is None:
@@ -99,8 +105,20 @@ def run(path, out, restart, executable=None, exercise=None):
             assert not errors,errors
             return {"pass":True,"webview":browser.version,"errors":errors}
     finally:
-        child.terminate()
-        child.wait(timeout=15)
+        if os.name == "nt":
+            # pywebview starts WebView2 as a child process. Terminating only the
+            # Python/EXE launcher can leave its remote-debugging listener alive;
+            # a later replay may then attach to the previous window by accident.
+            subprocess.run(["taskkill", "/PID", str(child.pid), "/T", "/F"],
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                           check=False, timeout=15)
+        else:
+            child.terminate()
+        try:
+            child.wait(timeout=15)
+        except subprocess.TimeoutExpired:
+            child.kill()
+            child.wait(timeout=5)
 
 if __name__=="__main__":
     parser=argparse.ArgumentParser()
