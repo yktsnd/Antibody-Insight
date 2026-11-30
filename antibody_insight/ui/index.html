@@ -1,33 +1,43 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; worker-src blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
-<title>Antibody Insight</title><link rel="stylesheet" href="screen.css">
+<title>Antibody Insight</title><link rel="stylesheet" href="screen.css"><link rel="stylesheet" href="workspace.css">
 <script defer src="vendor/plotly.js-basic-dist-min/plotly-basic.min.js"></script>
-<script defer src="workbench.js"></script><script defer src="numbering.js"></script><script defer src="regions.js"></script><script defer src="properties.js"></script></head>
+<script defer src="workbench.js"></script><script defer src="numbering.js"></script><script defer src="regions.js"></script><script defer src="properties.js"></script><script defer src="workspace.js"></script><script defer src="maps.js"></script></head>
 <body><header><b class="brand">Antibody Insight</b><span id="projectTitle">No project open</span>
 <nav aria-label="Project"><button id="newProject">New</button><button id="openProject">Open</button><button id="example">Open example</button>
-<button id="import" disabled>Import…</button><button id="export" disabled>Export FASTA…</button><button id="bookmarks" disabled>Bookmarks…</button><button id="note" disabled>Project note</button></nav></header>
-<main>
-<section id="antibodies"><h1>Antibodies <small id="count"></small></h1><input id="filter" type="search" aria-label="Filter candidates" placeholder="Filter candidates">
+<button id="import" disabled>Import…</button><button id="export" disabled>Export FASTA…</button><button id="bookmarks" disabled>Bookmarks…</button><button id="note" disabled>Project note</button>
+<button id="layoutMenu" aria-haspopup="dialog">View</button><button id="themeToggle" aria-label="Dark mode" aria-pressed="false" title="Dark mode">☾</button></nav></header>
+<main id="workspace">
+<section id="antibodies" aria-labelledby="antibodiesTitle"><div class="pane-heading"><h1 id="antibodiesTitle">Antibodies <small id="count"></small></h1>
+<input id="filter" type="search" aria-label="Filter candidates" placeholder="Filter candidates"><button id="columnsMenu" aria-haspopup="dialog" disabled>Columns</button></div>
 <div id="tree"></div></section>
-<section id="sequences"><h1>Sequences <small id="identity"></small></h1><div class="strip"><label>Position <input id="pos" type="number" min="1" value="1"></label>
-<label>Compare <select id="reference"><option>None</option></select></label><button id="prev" aria-label="Previous sequence window">←</button><button id="next" aria-label="Next sequence window">→</button></div>
+<section id="sequences" aria-labelledby="sequencesTitle"><div class="pane-heading"><h1 id="sequencesTitle">Sequences <small id="identity"></small></h1></div><div class="strip pane-tools"><label>Position <input id="pos" type="number" min="1" value="1"></label>
+<label>Compare <select id="reference"><option>None</option></select></label><button id="prev" aria-label="Previous sequence window">←</button><button id="next" aria-label="Next sequence window">→</button>
+<form id="sequenceSearch" class="sequence-search" hidden><input id="motif" type="search" aria-label="Find within sequence" placeholder="Find motif" required><button aria-label="Next motif match" title="Next motif match">↵</button><button id="previousMatch" type="button" aria-label="Previous motif match" title="Previous motif match">↑</button><output id="matchCount" role="status"></output></form></div>
 <div id="seqScale" hidden><button id="wholeRecord">Whole record</button><label>Zoom <input id="sequenceZoom" type="range" min="0" max="1000" step="1" value="0"></label><output id="visibleRange"></output></div>
-<div id="sequenceModes"><button id="numberingToggle" aria-expanded="false" hidden>Antibody domains</button><button id="regionsToggle" aria-expanded="false" hidden>Compare regions</button><button id="propertiesToggle" aria-expanded="false" hidden>Properties</button><output id="numberedPosition"></output></div>
+<div id="sequenceModes"><button id="numberingToggle" aria-expanded="false" hidden>Antibody domains</button><button id="mapToggle" aria-expanded="false" hidden>Map</button><button id="regionsToggle" aria-expanded="false" hidden>Compare regions</button><button id="propertiesToggle" aria-expanded="false" hidden>Properties</button><output id="numberedPosition"></output></div>
+<div id="mapPanel" hidden></div>
 <div id="numberingPanel" hidden></div><div id="regionsPanel" hidden></div><div id="propertiesPanel" hidden><div class="strip"><select id="propertiesScope" aria-label="Property range"><option value="whole">Whole record</option><option value="visible">Visible range</option></select><output id="propertiesRange"></output></div><div id="propertiesResult"></div></div><div id="sequenceBody"></div></section>
-<section id="plots"><h1>Plots <button id="exportPlot" disabled>Save plot PNG…</button></h1><select id="metric" aria-label="Plot metric"></select>
-<div id="measurementControls" hidden><select id="xMetric" aria-label="Horizontal axis"></select>
+<section id="plots" aria-labelledby="plotsTitle"><div class="pane-heading"><h1 id="plotsTitle">Plots</h1><button id="exportPlot" disabled>Save plot PNG…</button></div><div id="plotAxes"><label>Y <select id="metric" aria-label="Plot metric"></select></label><label id="xlabel">X <select id="xMetric" aria-label="Horizontal axis"></select></label></div>
+<div id="measurementControls" hidden>
 <select id="measureView" aria-label="Measurement display"><option value="SD">Mean ± SD</option><option value="SEM">Mean ± SEM</option><option value="individual">Individual readings</option></select>
-<button id="measurementDetails">Source records…</button><button id="exportComparison" hidden>Export comparison…</button></div>
+<button id="plotBars" aria-pressed="false" hidden>Bars</button>
+<button id="measurementDetails" aria-label="Source records" title="Source records">Records…</button><button id="exportComparison" hidden>Export comparison…</button></div>
 <div id="plot"></div><div id="plotInfo" class="caption"></div></section>
-<section id="structures"><h1>Structures <small id="coordinate"></small><button class="save-image" id="exportStructure" disabled>Save structure PNG…</button></h1><div id="referenceScope" hidden></div>
+<section id="structures" aria-labelledby="structuresTitle"><div class="pane-heading"><h1 id="structuresTitle">Structures <small id="coordinate"></small></h1><button class="save-image" id="exportStructure" disabled>Save structure PNG…</button></div><div id="referenceScope" hidden></div>
 <div class="strip"><select id="model" aria-label="Coordinate file"></select><select id="style" aria-label="Structure representation"><option>Stick</option><option>Cartoon</option><option>Sphere</option><option>Surface</option></select><select id="structureColor" aria-label="Structure coloring" disabled><option value="default">Default colors</option><option value="hydropathy">Hydropathy</option></select><button id="fit">Fit</button><button id="focusResidue" disabled>Focus residue</button><button id="structureMetrics" disabled>Structure values…</button></div>
 <div id="overlayControls" class="strip" hidden><select id="movingModel" aria-label="Overlay structure"></select><button id="toggleOverlay" aria-pressed="true">Show overlay</button>
 <select id="structureLayout" aria-label="Comparison layout" hidden><option value="overlay">Overlay</option><option value="parallel">Side by side</option></select>
 <form id="overlayRange" hidden><label>Fit range <input type="number" id="fitFirst" min="1" aria-label="First position" placeholder="First">–<input type="number" id="fitLast" min="1" aria-label="Last position" placeholder="Last"></label><button>Apply</button></form>
 <small id="fitSummary" role="status"></small></div>
-<div id="structureViewport"><div id="molecule"><span>Select a component to inspect coordinates.</span></div><div id="overlayMolecule" hidden></div></div><output class="caption" id="surfaceScope" hidden></output><output class="caption" id="structurePalette" hidden></output></section>
-</main><footer role="status" id="status">Open a project or explore the synthetic example.</footer>
+<div id="structureViewport"><div id="molecule"></div><div id="overlayMolecule" hidden></div><div id="structureContext" hidden></div><span id="structureEmpty">No structure selected</span></div><output class="caption" id="surfaceScope" hidden></output><output class="caption" id="structurePalette" hidden></output></section>
+<button class="splitter split-column" id="splitColumns" role="separator" aria-label="Width of left panes" aria-orientation="vertical"></button>
+<button class="splitter split-row" id="splitLeft" role="separator" aria-label="Height of upper panes" aria-orientation="horizontal"></button>
+<button class="splitter split-row" id="splitRight" role="separator" aria-label="Height of upper panes" aria-orientation="horizontal"></button>
+</main><footer><span id="activeContext" hidden></span><span role="status" id="status">Open a project or explore the synthetic example.</span></footer>
+<dialog id="layoutDialog" class="compact-dialog"><form method="dialog"><button aria-label="Close" class="close">×</button></form><h2>View</h2><div id="paneVisibility"></div><button id="resetLayout">Reset layout</button></dialog>
+<dialog id="columnsDialog" class="compact-dialog"><form method="dialog"><button aria-label="Close" class="close">×</button></form><h2>Metric columns</h2><div id="metricColumns"></div><button id="resetColumns">Automatic columns</button></dialog>
 <dialog id="importDialog"><form method="dialog"><button aria-label="Close" class="close">×</button></form><h2>Import data</h2>
 <label>File content <select id="inputKind"><option value="AA">Protein FASTA, annotated DNA or template</option><option value="DNA">DNA FASTA</option><option value="Structure">PDB / mmCIF for selected component</option></select></label>
 <button id="chooseFile">Choose file…</button>

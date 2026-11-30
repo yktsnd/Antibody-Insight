@@ -166,7 +166,7 @@ function updateStructureSurfaces(enabled,specs,hydropathy){
 
 action("propertiesToggle",()=>{
   view.propertiesOpen=!view.propertiesOpen;
-  if(view.propertiesOpen)view.numberingOpen=view.regionsOpen=false;
+  if(view.propertiesOpen)view.numberingOpen=view.regionsOpen=view.mapOpen=false;
   drawSequence();return save();
 });
 action("propertiesScope",()=>{

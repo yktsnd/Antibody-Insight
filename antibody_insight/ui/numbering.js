@@ -78,7 +78,10 @@ function updateNumbering() {
       add.disabled=!numbered.domains[index].complete ||
         (view[cohort]||[]).some(c=>c.component===current && c.domain===index);
     }
-    domains.onchange=updateButtons;
+    domains.onchange=()=>{
+      updateButtons();
+      drawDomainBands(bands,numbered.domains[Number(domains.value)]);
+    };
     updateButtons();
     add.onclick=()=>{
       view[cohort]??=[];
@@ -91,8 +94,32 @@ function updateNumbering() {
     };
     controls.append(domains,region,jump,add);
   }
-  panel.append(controls,node("small",numbered.method));
+  panel.append(controls);
+  const bands=node("div");bands.className="domain-bands";bands.hidden=!numbered.domains.length;
+  if(numbered.domains.length)drawDomainBands(bands,numbered.domains[Number(domains.value)]);
+  panel.append(bands);
   drawNumberedComparison(panel,view[cohort]||[],scheme,schemeLabel);
+  const method=node("details");method.append(node("summary","Numbering method"),node("p",numbered.method));
+  panel.append(method);
+}
+
+function drawDomainBands(box,domain){
+  box.replaceChildren();
+  const spans=[];
+  for(const residue of domain.residues){
+    if(spans.at(-1)?.region===residue.region)spans.at(-1).residues.push(residue);
+    else spans.push({region:residue.region,residues:[residue]});
+  }
+  for(const {region,residues} of spans){
+    const first=residues[0].position,last=residues.at(-1).position;
+    const button=node("button",region);button.className="numbered-band";
+    if(region.startsWith("CDR"))button.classList.add("cdr");
+    button.style.flex=residues.length+" 1 0";
+    button.title=region+" · sequence "+first+"–"+last;
+    button.setAttribute("aria-pressed",String(residues.some(r=>r.position===view.position)));
+    button.onclick=()=>{view.numberingRegion=region;at(first);};
+    box.append(button);
+  }
 }
 
 function drawNumberedComparison(panel,choices,scheme,schemeLabel) {
@@ -145,9 +172,11 @@ function drawNumberedComparison(panel,choices,scheme,schemeLabel) {
       const button=node("button",r.aa);
       button.className="base";
       button.dataset.imgt=r.label;
+      button.dataset.region=column.region;
       button.dataset.component=component;
       button.title=schemeLabel+" "+r.label+" · sequence "+r.position;
       button.setAttribute("aria-pressed",String(component===detail.id && r.position===view.position));
+      if(column.residues[0]&&column.residues[0].aa!==r.aa)button.classList.add("diff");
       button.onclick=()=>{if(component===detail.id)at(r.position);else select(component,false,r.position).catch(report);};
       cell.append(button);row.append(cell);
     }
@@ -182,6 +211,6 @@ function drawNumberedComparison(panel,choices,scheme,schemeLabel) {
 
 action("numberingToggle",()=>{
   view.numberingOpen=!view.numberingOpen;
-  if(view.numberingOpen)view.regionsOpen=view.propertiesOpen=false;
+  if(view.numberingOpen)view.regionsOpen=view.propertiesOpen=view.mapOpen=false;
   drawSequence();return save();
 });
