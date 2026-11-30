@@ -209,6 +209,7 @@ function drawSequence() {
   const body=by("sequenceBody"); body.replaceChildren();
   updateNumbering();
   updateRegions();
+  updateProperties();
   by("identity").textContent=detail ? owner(detail.candidate)+" / "+detail.label : "";
   by("pos").disabled=by("reference").disabled=by("prev").disabled=by("next").disabled=!detail;
   by("seqScale").hidden=!detail||Boolean(alignment)||view.regionsOpen||(detail.kind==="AA"&&view.numberingOpen);
@@ -441,6 +442,8 @@ function drawCoding(body, features) {
 }
 function clearModel() {
   ++modelTicket; coordinates=null;
+  clearStructureSurfaces();
+  syncStructureColor();
   ++overlayTicket;overlayFit=movingModel=fixedModel=null;
   resetParallel();
   by("overlayControls").hidden=true;by("focusResidue").disabled=true;
@@ -463,6 +466,8 @@ function library() {
 }
 async function readModel(){
   const key=view.model, token=++modelTicket;coordinates=null;
+  clearStructureSurfaces();
+  syncStructureColor();
   ++overlayTicket;overlayFit=movingModel=fixedModel=null;
   resetParallel();
   by("overlayControls").hidden=true;by("focusResidue").disabled=true;
@@ -603,8 +608,13 @@ function highlight(){
   if(!viewer || !fixedModel || !coordinates)return;
   const data=coordinates, mode=by("style").value.toLowerCase();
   const overlayShown=Boolean(movingModel && view.overlays?.[view.model]?.shown!==false);
-  fixedModel.setStyle({},overlayShown?{}:{[mode]:{colorscheme:"Jmol"}});
-  if(overlayShown)fixedModel.setStyle({chain:data.chain,hetflag:false},{[mode]:{color:"#398172"}});
+  const hydropathy=syncStructureColor();
+  const fixedColor=hydropathy?{colorfunc:structureHydropathy(data)}:
+    overlayShown?{color:"#398172"}:{colorscheme:"Jmol"};
+  const surface=mode==="surface";
+  const surfaceSpecs=[{holder:viewer,model:fixedModel,data,style:fixedColor}];
+  fixedModel.setStyle({},overlayShown||surface?{}:{[mode]:fixedColor});
+  if(overlayShown && !surface)fixedModel.setStyle({chain:data.chain,hetflag:false},{[mode]:fixedColor});
   const r=data.mapping[view.position-1];
   if(r) fixedModel.setStyle(atomSelection(data,view.position),{stick:{color:"#d77217"},sphere:{scale:.3,color:"#d77217"}});
   by("focusResidue").disabled=!r;
@@ -614,22 +624,28 @@ function highlight(){
     const moving=overlayFit.moving, shown=view.overlays?.[view.model]?.shown!==false;
     const position=overlayFit.correspondence.find(([a])=>a===view.position)?.[1];
     const match=moving.mapping[position-1];
+    const movingColor=hydropathy?{colorfunc:structureHydropathy(moving)}:{color:"#4772b3"};
+    if(shown)surfaceSpecs.push({holder:movingViewer,model:movingModel,data:moving,style:movingColor});
     movingModel.setStyle({},{});
-    movingModel.setStyle({chain:moving.chain,hetflag:false},{[mode]:{color:"#4772b3",opacity:movingViewer===viewer ? .55 : 1}});
+    if(!surface)movingModel.setStyle({chain:moving.chain,hetflag:false},{[mode]:{...movingColor,opacity:movingViewer===viewer ? .55 : 1}});
     if(match)movingModel.setStyle(atomSelection(moving,position),{stick:{color:"#235ac5"},sphere:{scale:.33,color:"#235ac5"}});
     if(shown)movingModel.show();else movingModel.hide();
     by("toggleOverlay").setAttribute("aria-pressed",String(shown));
     by("fitSummary").textContent=overlayFit.pairs.length+"/"+overlayFit.fit_positions+" paired positions with Cα · RMSD "+overlayFit.rmsd.toFixed(3)+" Å · "+
       (match?"Overlay "+moving.chain+" "+match[0]+match[1]:"No overlay coordinates at this position");
   }
+  updateStructureSurfaces(surface,surfaceSpecs,hydropathy);
   viewer.render();
   if(!by("overlayMolecule").hidden && parallelViewer)parallelViewer.render();
 }
 async function saveStructureImage(){
   if(!coordinates)return;
+  if([...surfaceJobs.values()].some(job=>!job.ready))throw new Error("Wait for the surface to finish, or change representation.");
   const session=project.session,version=modelTicket;
   const caption=[owner(detail.candidate)+" / "+detail.label,coordinates.filename+" · "+coordinates.origin,
     by("coordinate").textContent,by("referenceScope").textContent].filter(Boolean);
+  if(!by("surfaceScope").hidden)caption.push(by("surfaceScope").textContent);
+  if(!by("structurePalette").hidden)caption.push(by("structurePalette").textContent);
   if(overlayFit && by("toggleOverlay").getAttribute("aria-pressed")==="true"){
     const bounds=overlayFit.bounds?overlayFit.bounds.join("–"):"all paired positions";
     caption.push("Overlay "+overlayFit.moving.filename+" · fit range "+bounds,by("fitSummary").textContent);

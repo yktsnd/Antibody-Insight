@@ -17,14 +17,24 @@ function updateProperties(){
   by("propertiesRange").textContent=start+"–"+end+(detail.kind==="DNA"?" nt":" aa");
   const key=[project.session,detail.id,start,end,position].join("|");
   if(activePropertyRequest?.key===key)return;
-  const request={key};
+  const rangeKey=[project.session,detail.id,start,end].join("|");
+  const previous=activePropertyRequest;
+  const request={key,rangeKey};
   activePropertyRequest=request;
-  if(!result.querySelector(".property-values"))result.textContent="Calculating properties…";
+  if(previous?.rangeKey!==rangeKey || !result.querySelector(".property-values")){
+    result.textContent="Calculating properties…";
+  }else{
+    result.querySelector("#propertyReadout").textContent="Position "+position+"…";
+    result.querySelectorAll("[data-source-position]").forEach(cell=>{
+      cell.setAttribute("aria-pressed",String(Number(cell.dataset.sourcePosition)===position));
+    });
+  }
   result.setAttribute("aria-busy","true");
   api().sequence_properties(project.session,detail.id,start,end,position).then(data=>{
     if(activePropertyRequest!==request)return;
+    const methodOpen=result.querySelector(".property-method")?.open;
     result.replaceChildren();
-    drawProperties(result,data,position);
+    drawProperties(result,data,position,methodOpen);
   }).catch(error=>{
     if(activePropertyRequest===request)result.textContent=error.message||String(error);
   }).finally(()=>{
@@ -32,7 +42,7 @@ function updateProperties(){
   });
 }
 
-function drawProperties(panel,data,position){
+function drawProperties(panel,data,position,methodOpen){
   const dna=data.kind==="DNA", stats=data.summary;
   const list=node("dl");list.className="property-values";
   const quantity=(value,precision,unit="")=>value==null?"—":value.toFixed(precision)+unit;
@@ -71,7 +81,7 @@ function drawProperties(panel,data,position){
     cell.onclick=()=>at(item.position);
     track.append(cell);
   }
-  const method=node("details");method.className="property-method";
+  const method=node("details");method.className="property-method";method.open=Boolean(methodOpen);
   method.append(node("summary","Composition and method"),
     node("p",Object.entries(stats.counts).map(([letter,n])=>letter+" "+n).join(" · ")),
     node("p",data.method+" · "+(dna
@@ -93,7 +103,7 @@ function hydropathyColor(value){
 function structureHydropathy(data){
   const mapped=new Set(data.mapping.filter(Boolean).map(([number,insertion])=>number+"|"+insertion));
   return atom=>hydropathyColor(atom.chain===data.chain && !atom.hetflag &&
-    mapped.has(atom.resi+"|"+(atom.icode||"").trim()) ? kdScale[atom.resn.trim().toUpperCase()] : null);
+    mapped.has(atom.resi+"|"+(atom.icode||"").trim()) ? kdScale[atom.resn?.trim().toUpperCase()] : null);
 }
 
 function syncStructureColor(){
@@ -125,7 +135,7 @@ function clearStructureSurfaces(){
 function updateStructureSurfaces(enabled,specs,hydropathy){
   const status=by("surfaceScope");
   for(const [model,job] of surfaceJobs){
-    if(enabled && job.hydropathy===hydropathy && specs.some(spec=>spec.model===model))continue;
+    if(enabled && job.hydropathy===hydropathy && job.comparing===(specs.length>1) && specs.some(spec=>spec.model===model))continue;
     surfaceJobs.delete(model);
     job.holder.removeSurface(job.id);
   }
@@ -141,7 +151,7 @@ function updateStructureSurfaces(enabled,specs,hydropathy){
     if(surfaceJobs.has(model))continue;
     const select=data.mapping.length?{model,chain:data.chain,hetflag:false}:{model};
     const pending=holder.addSurface($3Dmol.SurfaceType.VDW,{...style,opacity:.76},select,select);
-    const job={holder,id:pending.surfid,hydropathy,ready:false};
+    const job={holder,id:pending.surfid,hydropathy,comparing:specs.length>1,ready:false};
     surfaceJobs.set(model,job);
     pending.then(()=>{
       if(surfaceJobs.get(model)!==job)return;

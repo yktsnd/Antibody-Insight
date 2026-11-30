@@ -63,6 +63,12 @@ To attach externally calculated values, select their coordinate file, import a s
 
 Use **Bookmarks** to name and restore an observation, including the selected residue, comparison, plots and camera. Restoring a bookmark keeps the current project note and representative structure.
 
+## Inspect sequence properties
+
+Open **Properties** in **Sequences**. Choose **Whole record** or **Visible range** and use the sequence zoom to set that range. The panel shows nucleotide composition, GC and average single-strand mass, or protein composition, average mass, pI, charge at pH 7, reduced ε₂₈₀ and mean hydropathy. **Composition and method** gives the model and handling of unknown letters.
+
+Click a base or residue in the property track to move to its registered position. The 21-base GC window wraps on circular records. For a mapped protein, choose **Surface** and **Hydropathy** in **Structures** to view the van der Waals surface colored by the Kyte–Doolittle value of each mapped residue. Gray marks unassigned atoms. The selected residue stays highlighted. Hydropathy, solvent accessibility, and spatial aggregation propensity are distinct quantities.
+
 ## Build and verify
 
 ```powershell

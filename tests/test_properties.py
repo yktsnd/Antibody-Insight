@@ -1,0 +1,44 @@
+import pytest
+
+from antibody_insight.properties import inspect, sequence_summary
+
+
+def test_ambiguous_dna_and_circular_gc_use_distinct_denominators():
+    detail = {"seq": "G" * 10 + "N" + "A" * 14, "kind": "DNA", "topology": "circular"}
+    result = inspect(detail, 1, 11, 1)
+    assert result["summary"] == {
+        "length": 11, "known": 10, "gc": 10, "counts": {"G": 10, "N": 1},
+        "mass": None, "circular": False,
+    }
+    assert result["track"][0] == {
+        "position": 1, "letter": "G", "value": 50, "count": 21, "known": 20, "gc": 10,
+    }
+    detail["topology"] = "linear"
+    local = inspect(detail, 1, 11, 1)["track"][0]
+    assert (local["value"], local["known"], local["count"]) == (100, 10, 11)
+    assert inspect({"seq": "NN", "kind": "DNA", "topology": "circular"}, 1, 2, 1)["track"][0]["value"] is None
+
+
+def test_mass_and_ionization_match_known_small_molecules():
+    # 5′-dAMP and linear M-A using the free amino-acid masses minus one water.
+    assert sequence_summary("A", "DNA")["mass"] == pytest.approx(331.2218)
+    assert sequence_summary("ACGT", "DNA")["mass"] - sequence_summary("ACGT", "DNA", True)["mass"] == pytest.approx(18.0153)
+    summary = sequence_summary("MA", "AA")
+    assert summary["mass"] == pytest.approx(149.2113 + 89.0932 - 18.0153)
+    # The M N-terminus has pKa 7.00 and the free C-terminus has pKa 3.55.
+    assert summary["pi"] == pytest.approx((7.00 + 3.55) / 2, abs=.001)
+    assert summary["charge7"] == pytest.approx(.5 - 1 / (1 + 10 ** (3.55 - 7)))
+    assert summary["extinction"] == 0
+    assert sequence_summary("AWYCC", "AA")["extinction"] == 5500 + 1490
+
+
+def test_residue_track_retains_unknowns_and_original_positions():
+    detail = {"seq": "AXW", "kind": "AA"}
+    result = inspect(detail, 2, 2, 2)
+    assert result["summary"]["counts"] == {"X": 1}
+    assert result["summary"]["mass"] is None
+    assert result["summary"]["charge7"] is None
+    assert [(cell["position"], cell["value"]) for cell in result["track"]] == [(1, 1.8), (2, None), (3, -.9)]
+    for invalid in ((0, 1, 1), (2, 1, 1), (1, 4, 1), (1, 1, 4), (True, 1, 1)):
+        with pytest.raises(ValueError):
+            inspect(detail, *invalid)
