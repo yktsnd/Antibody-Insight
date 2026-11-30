@@ -182,6 +182,6 @@ function drawNumberedComparison(panel,choices,scheme,schemeLabel) {
 
 action("numberingToggle",()=>{
   view.numberingOpen=!view.numberingOpen;
-  if(view.numberingOpen)view.regionsOpen=false;
+  if(view.numberingOpen)view.regionsOpen=view.propertiesOpen=false;
   drawSequence();return save();
 });
