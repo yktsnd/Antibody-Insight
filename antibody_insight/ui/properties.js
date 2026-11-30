@@ -1,0 +1,179 @@
+"use strict";
+
+let activePropertyRequest;
+let kdScale, kdRequest;
+const surfaceJobs=new Map();
+
+function updateProperties(){
+  const open=Boolean(detail&&view.propertiesOpen);
+  by("propertiesToggle").hidden=!detail;
+  by("propertiesToggle").setAttribute("aria-expanded",String(open));
+  by("propertiesPanel").hidden=!open;
+  if(!open){activePropertyRequest=null;return;}
+  const window=sequenceWindow(), visible=view.propertiesScope==="visible";
+  const start=visible?window.start+1:1, end=visible?window.end:detail.seq.length;
+  const position=view.position, result=by("propertiesResult");
+  by("propertiesScope").value=visible?"visible":"whole";
+  by("propertiesRange").textContent=start+"–"+end+(detail.kind==="DNA"?" nt":" aa");
+  const key=[project.session,detail.id,start,end,position].join("|");
+  if(activePropertyRequest?.key===key)return;
+  const rangeKey=[project.session,detail.id,start,end].join("|");
+  const previous=activePropertyRequest;
+  const request={key,rangeKey};
+  activePropertyRequest=request;
+  if(previous?.rangeKey!==rangeKey || !result.querySelector(".property-values")){
+    result.textContent="Calculating properties…";
+  }else{
+    result.querySelector("#propertyReadout").textContent="Position "+position+"…";
+    result.querySelectorAll("[data-source-position]").forEach(cell=>{
+      cell.setAttribute("aria-pressed",String(Number(cell.dataset.sourcePosition)===position));
+    });
+  }
+  result.setAttribute("aria-busy","true");
+  api().sequence_properties(project.session,detail.id,start,end,position).then(data=>{
+    if(activePropertyRequest!==request)return;
+    const methodOpen=result.querySelector(".property-method")?.open;
+    result.replaceChildren();
+    drawProperties(result,data,position,methodOpen);
+  }).catch(error=>{
+    if(activePropertyRequest===request)result.textContent=error.message||String(error);
+  }).finally(()=>{
+    if(activePropertyRequest===request)result.removeAttribute("aria-busy");
+  });
+}
+
+function drawProperties(panel,data,position,methodOpen){
+  const dna=data.kind==="DNA", stats=data.summary;
+  const list=node("dl");list.className="property-values";
+  const quantity=(value,precision,unit="")=>value==null?"—":value.toFixed(precision)+unit;
+  const fraction=stats.known?100*stats.gc/stats.known:null;
+  const entries=dna?[
+    ["GC",quantity(fraction,1,"%")],["Known bases",stats.known+"/"+stats.length],
+    ["Average ssDNA mass",quantity(stats.mass,2," Da")]
+  ]:[
+    ["Average mass",quantity(stats.mass,2," Da")],["pI",quantity(stats.pi,2)],
+    ["Charge at pH 7",quantity(stats.charge7,2," e")],
+    ["ε₂₈₀ (reduced)",quantity(stats.extinction,0," M⁻¹ cm⁻¹")],
+    ["Mean hydropathy",quantity(stats.mean_hydropathy,2)],
+    ["Known residues",stats.known+"/"+stats.length]
+  ];
+  for(const [label,value] of entries){
+    const cell=node("div");cell.append(node("dt",label),node("dd",value));list.append(cell);
+  }
+  const focus=data.track.find(item=>item.position===position);
+  const title=dna?"Local GC (21 nt)":"Residue hydropathy · Kyte–Doolittle";
+  const focusValue=dna?quantity(focus.value,1,"%")+" · "+focus.gc+"/"+focus.known+" known bases":
+    quantity(focus.value,1);
+  const readout=node("output",title+" · "+position+" "+focus.letter+" · "+focusValue);
+  readout.id="propertyReadout";
+  const track=node("div");track.className="property-track";track.setAttribute("aria-label",title);
+  for(const item of data.track){
+    const cell=node("button",item.letter);cell.type="button";
+    cell.dataset.sourcePosition=item.position;
+    cell.setAttribute("aria-pressed",String(item.position===position));
+    const value=quantity(item.value,1,dna?"%":"");
+    cell.title=item.position+" "+item.letter+" · "+value+
+      (dna?" · "+item.gc+"/"+item.known+" known bases ("+item.count+" nt)":"");
+    cell.setAttribute("aria-label",cell.title);
+    if(item.value==null)cell.classList.add("missing-property");
+    else if(dna)cell.style.backgroundColor="rgba(0,115,100,"+(.08+.46*item.value/100)+")";
+    else cell.style.backgroundColor=hydropathyColor(item.value);
+    cell.onclick=()=>at(item.position);
+    track.append(cell);
+  }
+  const method=node("details");method.className="property-method";method.open=Boolean(methodOpen);
+  method.append(node("summary","Composition and method"),
+    node("p",Object.entries(stats.counts).map(([letter,n])=>letter+" "+n).join(" · ")),
+    node("p",data.method+" · "+(dna
+      ? "GC uses A, C, G and T as its denominator. Average mass models one "+(stats.circular?"circular strand.":"linear 5′-phosphorylated strand.")+
+        " The GC window "+(data.track_circular?"wraps at the origin with each base counted once.":"is shortened at the ends.")
+      : "Average mass, pI and charge model one unmodified chain with free termini. ε₂₈₀ assumes reduced cysteines. Hydropathy uses the Kyte–Doolittle scale.")),
+    node("p","A dash marks an unavailable value. The position track follows the registered record."));
+  panel.append(list,readout,track,method);
+}
+
+function hydropathyColor(value){
+  const neutral=[224,230,231];
+  if(value==null)return "#aebbbb";
+  const endpoint=value>0?[220,158,98]:[92,165,208];
+  const fraction=Math.abs(value)/4.5;
+  return "#"+neutral.map((channel,i)=>Math.round(channel+(endpoint[i]-channel)*fraction).toString(16).padStart(2,"0")).join("");
+}
+
+function structureHydropathy(data){
+  const mapped=new Set(data.mapping.filter(Boolean).map(([number,insertion])=>number+"|"+insertion));
+  return atom=>hydropathyColor(atom.chain===data.chain && !atom.hetflag &&
+    mapped.has(atom.resi+"|"+(atom.icode||"").trim()) ? kdScale[atom.resn?.trim().toUpperCase()] : null);
+}
+
+function syncStructureColor(){
+  const option=by("structureColor"), legend=by("structurePalette");
+  option.disabled=!coordinates;
+  option.value=view?.structureColor==="hydropathy"?"hydropathy":"default";
+  legend.hidden=!coordinates || option.value!=="hydropathy";
+  if(legend.hidden)return false;
+  if(!kdScale && !kdRequest){
+    kdRequest=api().hydropathy_scale(project.session).then(scale=>{
+      kdScale=scale;
+      highlight();
+    }).catch(error=>{
+      if(view?.structureColor==="hydropathy"){legend.textContent="Hydropathy unavailable";report(error);}
+    }).finally(()=>{kdRequest=null;});
+  }
+  legend.textContent=kdScale?"Kyte–Doolittle   −4.5 Hydrophilic · +4.5 Hydrophobic · Gray unassigned":"Loading hydropathy…";
+  return Boolean(kdScale);
+}
+
+function clearStructureSurfaces(){
+  for(const [model,job] of surfaceJobs){
+    surfaceJobs.delete(model);
+    job.holder.removeSurface(job.id);
+  }
+  by("surfaceScope").hidden=true;
+}
+
+function updateStructureSurfaces(enabled,specs,hydropathy){
+  const status=by("surfaceScope");
+  for(const [model,job] of surfaceJobs){
+    if(enabled && job.hydropathy===hydropathy && job.comparing===(specs.length>1) && specs.some(spec=>spec.model===model))continue;
+    surfaceJobs.delete(model);
+    job.holder.removeSurface(job.id);
+  }
+  status.hidden=!enabled;
+  if(!enabled)return;
+  const describe=()=>specs.map(({data})=>data.mapping.length?"chain "+(data.chain.trim()||"(blank)"):"all displayed atoms").join(" / ");
+  const refresh=()=>{
+    const jobs=[...surfaceJobs.values()];
+    status.textContent=jobs.some(job=>job.failed)?"Surface could not be generated":jobs.some(job=>!job.ready)?"Calculating van der Waals surface…":
+      "Van der Waals surface · "+describe();
+  };
+  for(const {holder,model,data,style} of specs){
+    if(surfaceJobs.has(model))continue;
+    const select=data.mapping.length?{model,chain:data.chain,hetflag:false}:{model};
+    const pending=holder.addSurface($3Dmol.SurfaceType.VDW,{...style,opacity:.76},select,select);
+    const job={holder,id:pending.surfid,hydropathy,comparing:specs.length>1,ready:false};
+    surfaceJobs.set(model,job);
+    pending.then(()=>{
+      if(surfaceJobs.get(model)!==job)return;
+      job.ready=true;refresh();
+    }).catch(error=>{
+      if(surfaceJobs.get(model)!==job)return;
+      job.failed=true;refresh();report(error);
+    });
+  }
+  refresh();
+}
+
+action("propertiesToggle",()=>{
+  view.propertiesOpen=!view.propertiesOpen;
+  if(view.propertiesOpen)view.numberingOpen=view.regionsOpen=false;
+  drawSequence();return save();
+});
+action("propertiesScope",()=>{
+  view.propertiesScope=by("propertiesScope").value;
+  updateProperties();return save();
+},"change");
+action("structureColor",()=>{
+  view.structureColor=by("structureColor").value;
+  highlight();return save();
+},"change");

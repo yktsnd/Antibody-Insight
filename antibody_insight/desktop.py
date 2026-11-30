@@ -78,6 +78,24 @@ class Desktop:
                 self._inspected = project.component_detail(self._path,component)
             return imports.coding_context(self._inspected,feature,position,residue)
 
+    def sequence_properties(self,session,component,start,end,position):
+        from .properties import inspect
+        with self._lock:
+            self._check(session)
+            detail=self._inspected
+            if not detail or detail["id"]!=component:
+                detail=project.component_detail(self._path,component)
+        value=inspect(detail,start,end,position)
+        with self._lock:
+            self._check(session)
+        return value
+
+    def hydropathy_scale(self,session):
+        from .properties import residue_hydropathy
+        with self._lock:
+            self._check(session)
+        return residue_hydropathy()
+
     def protein_targets(self, session, dna_id, feature_index):
         with self._lock:
             self._check(session)

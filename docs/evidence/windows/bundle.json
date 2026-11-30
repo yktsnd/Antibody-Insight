@@ -1,8 +1,8 @@
 {
   "archive": "AntibodyInsight-Windows-x64.zip",
-  "bytes": 32597974,
-  "sha256": "c4b79cfb7c854217289f6d67d98aead4c5f7de04e3dc0a7d438a3ef81041481c",
-  "executable_sha256": "ccf9a2fa8d7dc19251c575c00f91c5df35803cc99eefd15e00e681662fa4c77b",
+  "bytes": 35843939,
+  "sha256": "abbf5ce75884b0e5918846b0048743126efc09cc938beb13047c1e6b107ddea0",
+  "executable_sha256": "aebd12ac7351393c70ff8bc9e5b85f97bd39890ff8459aa5b47b74d04a53fabb",
   "ui_matches_source": true,
   "verification": [
     "desktop_replay",
@@ -20,7 +20,8 @@
     "overlay_replay",
     "representative_replay",
     "numbering_replay",
-    "regions_replay"
+    "regions_replay",
+    "properties_replay"
   ],
   "environment": "Local Windows x64, installed WebView2"
 }
