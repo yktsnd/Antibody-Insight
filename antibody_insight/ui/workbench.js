@@ -1,6 +1,7 @@
 "use strict";
 const by = id => document.getElementById(id);
 const api = () => window.pywebview.api;
+let detachedPaneId=null, nativeWindowId="main";
 const node = (tag, text) => {
   const el = document.createElement(tag);
   if (text != null) el.textContent = text;
@@ -18,6 +19,7 @@ let referenceComparison=null, referenceTicket=0;
 let plotTicket=0, renderedPlot=null;
 let fixedModel, movingModel, overlayFit, overlayTicket=0;
 let parallelViewer, movingViewer, syncingCamera=false;
+let applyingSharedView=false, lastSharedRevision=0, sharedViewQueue=Promise.resolve();
 const seriesKey=r=>JSON.stringify([r.metric,r.unit,r.kind,r.conditions,r.source,...(r.region?[r.region]:[])]);
 const msg = text => { by("status").textContent = text; };
 const report = error => {
@@ -29,7 +31,7 @@ function action(id, fn, event="click") {
   by(id).addEventListener(event, e => Promise.resolve().then(() => fn(e)).catch(report));
 }
 function save() {
-  if (!project) return Promise.resolve();
+  if (!project || applyingSharedView) return Promise.resolve();
   queuedView = {session:project.session, snapshot:structuredClone(view)};
   if (!saving) {
     saving = true;
@@ -47,10 +49,11 @@ function save() {
 }
 function selectedComponent() {return project?.components.find(r => r.id === view.component);}
 function owner(id) {return project.candidates.find(c => c.id === id)?.label || "";}
-function setProject(data) {
+async function setProject(data) {
   ticket++; refTicket++; modelTicket++; referenceTicket++;
   comparison=null;referenceComparison=null;
   project = data; detail = reference = coordinates = alignment = null;
+  if(Number.isInteger(data?.view_revision))lastSharedRevision=Math.max(lastSharedRevision,data.view_revision);
   aligning=false;
   view = {component:null, position:1, reference:"", metric:"", model:"", style:"Stick", cameras:{}, note:"",
     referenceDistribution:"",includeConditionMismatch:false,...data?.state};
@@ -60,14 +63,95 @@ function setProject(data) {
   by("filter").value = ""; by("count").textContent = data ? String(data.candidates.length) : "";
   prepareWorkspace();
   prepareMetric(); drawTree(); drawSequence(); clearModel(); drawPlot();
-  if (data && selectedComponent()) return select(view.component, true);
-  msg(data ? "Choose a component or import local data." : "Open a project or explore the synthetic example.");
+  if (data && selectedComponent()) await select(view.component, true);
+  else msg(data ? "Choose a component or import local data." : "Open a project or explore the synthetic example.");
+  if (data && nativeWindowId === "main") {
+    await api().sync_pane_windows(project.session, view.presentation?.poppedPanes || []);
+  }
 }
 async function openProject(mode) {
   await pendingSave;
   const data = await api().open_project(mode);
   if (data) await setProject(data);
 }
+
+function equalStateValue(one, two) {
+  return JSON.stringify(one) === JSON.stringify(two);
+}
+async function applySharedView(event) {
+  const message = event.detail;
+  if (!message || !project || message.session !== project.session || !message.state) return;
+  await pendingSave;
+  if(message.revision <= lastSharedRevision)return;
+  lastSharedRevision = message.revision;
+  const previous = structuredClone(view);
+  for(const key of Object.keys(view))if(!(key in message.state))delete view[key];
+  Object.assign(view, structuredClone(message.state));
+  const presentationChanged=!equalStateValue(view.presentation,previous.presentation);
+  const themeChanged=view.presentation?.theme!==previous.presentation?.theme;
+  if(presentationChanged)applyLayout();
+  if(themeChanged)applyTheme();
+  applyingSharedView = true;
+  try {
+    if (view.component !== previous.component && selectedComponent()) {
+      await select(view.component, true);
+      return;
+    }
+    const referenceChanged = view.reference !== previous.reference;
+    const modelChanged = view.model !== previous.model;
+    const positionChanged = view.position !== previous.position;
+    const cameraChanged = !equalStateValue(view.cameras, previous.cameras);
+    const plotChanged = ["metric", "xMetric", "measureView", "plotBars", "referenceDistribution",
+      "includeConditionMismatch"].some(key => view[key] !== previous[key]);
+    const sequenceChanged = ["alignRecords", "alignmentWindow", "cdsFeature", "codingLink", "windowSpans",
+      "numberingOpen", "numberingScheme", "numberingRegion", "regionsOpen", "regions", "propertiesOpen",
+      "propertiesScope", "structureColor", "mapOpen", "mapFeatures"].some(key => !equalStateValue(view[key], previous[key]));
+
+    if (referenceChanged) {
+      by("reference").value = view.reference || "";
+      await readReference();
+    }
+    if (modelChanged) {
+      by("model").value = view.model || "";
+      await readModel();
+    } else if (cameraChanged && viewer && coordinates && view.cameras[view.model]) {
+      const camera = view.cameras[view.model];
+      if (camera.some((value, index) => Math.abs(value - viewer.getView()[index]) > 1e-6)) {
+        viewer.setView(camera);
+        viewer.render();
+      }
+    }
+    by("metric").value = view.metric || "";
+    by("xMetric").value = view.xMetric || "";
+    if (view.measureView) by("measureView").value = view.measureView;
+    if (positionChanged) {
+      by("pos").value = String(view.position);
+      drawSequence();
+      highlight();
+      updateActiveContext();
+    } else if (sequenceChanged) {
+      drawSequence();
+    }
+    if (plotChanged) {
+      by("includeConditionMismatch").checked = Boolean(view.includeConditionMismatch);
+      await drawPlot();
+    }
+    drawTree();
+    updateStructureContext(coordinates);
+  } finally {
+    try {
+      if(project?.session===message.session)await api().acknowledge_view(message.session,structuredClone(view));
+    } finally {
+      applyingSharedView = false;
+    }
+  }
+}
+window.addEventListener("ai-shared-view",event=>{
+  sharedViewQueue=sharedViewQueue.then(()=>applySharedView(event)).catch(report);
+});
+window.addEventListener("ai-project-changed",event=>{
+  if (project && event.detail?.session === project.session) api().current().then(setProject).catch(report);
+});
 function drawTree() {
   const tree = by("tree");
   const open = new Set([...tree.querySelectorAll("details[open]")].map(r => r.dataset.key));
@@ -1264,4 +1348,11 @@ action("confirm",async()=>{
 action("export",async()=>{if(detail && await api().export_fasta(project.session,[detail.id]))msg("Selected component exported as FASTA.");});
 new ResizeObserver(()=>{if(viewer)viewer.resize();}).observe(by("molecule"));
 new ResizeObserver(()=>{if(parallelViewer&&!by("overlayMolecule").hidden)parallelViewer.resize();}).observe(by("overlayMolecule"));
-window.addEventListener("pywebviewready",()=>api().current().then(setProject).catch(report));
+window.addEventListener("pywebviewready",async()=>{
+  try{
+    const data=await api().attach_window();
+    detachedPaneId=data?.window_pane||null;
+    nativeWindowId=data?.window_id||"main";
+    await setProject(data);
+  }catch(error){report(error);}
+});

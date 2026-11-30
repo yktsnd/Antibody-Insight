@@ -1,0 +1,21 @@
+{
+  "scope": "native title-bar close for an independent pane",
+  "application": "Antibody Insight packaged Windows executable",
+  "webview2": "158.0.4370.45",
+  "project_data": "synthetic example only",
+  "before": [
+    "Antibody Insight",
+    "Sequences · Antibody Insight"
+  ],
+  "operation": "Closed the Sequences window with its Windows title-bar X",
+  "after": [
+    "Antibody Insight"
+  ],
+  "main_workspace_button": "Open Sequences in a window",
+  "saved_view": {
+    "presentation.poppedPanes": []
+  },
+  "result": {
+    "pass": true
+  }
+}

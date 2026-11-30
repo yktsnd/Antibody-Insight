@@ -2,8 +2,9 @@
 import json
 import os
 import sqlite3
+from copy import deepcopy
 from pathlib import Path
-from threading import Lock, RLock
+from threading import Lock, RLock, local
 from uuid import uuid4
 
 import webview
@@ -12,6 +13,24 @@ from . import imports, project, references, structures
 
 BASE = Path(__file__).resolve().parent
 EXAMPLES = BASE.parent / "examples"
+PANE_LABELS = {"antibodies": "Antibodies", "sequences": "Sequences",
+               "plots": "Plots", "structures": "Structures"}
+
+
+def merge_view_changes(base, updated, current):
+    """Apply only changes made since a window last saw the shared view."""
+    if not isinstance(base, dict) or not isinstance(updated, dict):
+        return deepcopy(updated) if updated != base else deepcopy(current)
+    result = deepcopy(current) if isinstance(current, dict) else {}
+    for key in base.keys() | updated.keys():
+        if key not in updated:
+            if key in result and result[key] == base.get(key):
+                result.pop(key)
+        elif key not in base:
+            result[key] = deepcopy(updated[key])
+        elif updated[key] != base[key]:
+            result[key] = merge_view_changes(base[key], updated[key], result.get(key))
+    return result
 
 
 class Desktop:
@@ -29,13 +48,21 @@ class Desktop:
         self._reference_dir = references.library_dir()
         self._reference_comparison = None
         self._reference_version = 0
+        self._windows = {}
+        self._window_panes = {"main": None}
+        self._pane_windows = {}
+        self._window_views = {}
+        self._window_context = local()
+        self._view_revision = 0
 
     def _check(self, session):
         if self._path is None or session != self._session:
             raise ValueError("Open the project again.")
 
     def _choose(self, save, types, name=""):
-        result = webview.windows[0].create_file_dialog(
+        window_id = getattr(self._window_context, "window_id", "main")
+        window = self._windows.get(window_id) or self._windows.get("main") or webview.windows[0]
+        result = window.create_file_dialog(
             webview.FileDialog.SAVE if save else webview.FileDialog.OPEN, file_types=types, save_filename=name)
         if not result:
             return None
@@ -48,7 +75,8 @@ class Desktop:
             reference_catalogue = references.catalogue_status(EXAMPLES / "references", self._reference_dir)
             return dict(project.summary(self._path), session=self._session,
                         reference_distributions=reference_catalogue["items"],
-                        reference_issues=reference_catalogue["issues"])
+                        reference_issues=reference_catalogue["issues"],
+                        view_revision=self._view_revision)
 
     def open_project(self, mode):
         if mode not in {"open","new","example"}:
@@ -63,6 +91,7 @@ class Desktop:
                 from .example import populate
                 populate(file)
         project.summary(file)
+        self._close_pane_windows()
         with self._lock:
             self._session = uuid4().hex
             self._path, self._pending, self._inspected, self._alignment = file, None, None, None
@@ -70,7 +99,208 @@ class Desktop:
             self._reference_comparison = None
             self._reference_version += 1
             self._region_comparisons.clear()
+            self._window_views = {"main": self._read_view()}
+            self._view_revision += 1
             return self.current()
+
+    def _read_view(self):
+        if self._path is None:
+            return {}
+        with project.connection(self._path) as db:
+            row = db.execute("SELECT value FROM meta WHERE key='view'").fetchone()
+        return json.loads(row[0]) if row else {}
+
+    def _write_view(self, state):
+        with project.connection(self._path) as db:
+            db.execute("INSERT OR REPLACE INTO meta VALUES('view',?)",
+                       (json.dumps(state, allow_nan=False),))
+
+    def _broadcast_view(self, session, state):
+        with self._lock:
+            self._view_revision += 1
+            revision = self._view_revision
+            recipients = list(self._windows.items())
+        message = json.dumps({"session": session, "revision": revision, "state": state},
+                             ensure_ascii=True, allow_nan=False)
+        script = "window.dispatchEvent(new CustomEvent('ai-shared-view', {detail:" + message + "}));"
+        for _, window in recipients:
+            try:
+                window.evaluate_js(script)
+            except Exception:
+                # A window may be closing while another pane is being updated.
+                pass
+
+    def _broadcast_project_change(self, session):
+        source_id = getattr(self._window_context, "window_id", "main")
+        with self._lock:
+            recipients = [(key, window) for key, window in self._windows.items() if key != source_id]
+        message = json.dumps({"session": session}, ensure_ascii=True)
+        script = "window.dispatchEvent(new CustomEvent('ai-project-changed', {detail:" + message + "}));"
+        for _, window in recipients:
+            try:
+                window.evaluate_js(script)
+            except Exception:
+                pass
+
+    def _set_open_pane(self, session, pane, opened):
+        with self._lock:
+            self._check(session)
+            state = self._read_view()
+            presentation = state.setdefault("presentation", {})
+            stored = presentation.get("poppedPanes", [])
+            panes = [item for item in stored if isinstance(item, str) and item in PANE_LABELS] if isinstance(stored, list) else []
+            if opened and pane not in panes:
+                panes.append(pane)
+            elif not opened:
+                panes = [item for item in panes if item != pane]
+            presentation["poppedPanes"] = panes
+            self._write_view(state)
+        self._broadcast_view(session, state)
+        return state
+
+    def _create_pane_window(self, pane):
+        if pane not in PANE_LABELS or pane in self._pane_windows:
+            return self._pane_windows.get(pane)
+        window_id = uuid4().hex
+        # Pass a filesystem path so pywebview serves the asset tree through its
+        # loopback-only local server. File URLs do not participate in the
+        # shared server used by windows created after startup on WebView2.
+        url = str(BASE / "ui" / "index.html")
+        server = webview.http.global_server
+        if server is None or not server.is_running:
+            raise RuntimeError("The local application server is not available.")
+        window = webview.create_window(
+            PANE_LABELS[pane] + " · Antibody Insight", url,
+            js_api=WindowAPI(self, window_id), width=1050, height=760, min_size=(650, 480), server=server)
+        if window is None:
+            raise RuntimeError("The pane window could not be opened.")
+        self._windows[window_id] = window
+        self._window_panes[window_id] = pane
+        self._pane_windows[pane] = window_id
+        window.events.closed += lambda: self._pane_closed(window_id)
+        return window_id
+
+    def _close_pane_windows(self):
+        with self._lock:
+            windows = [self._windows.pop(window_id) for window_id in list(self._window_panes)
+                       if window_id != "main" and window_id in self._windows]
+            for window_id, pane in list(self._window_panes.items()):
+                if window_id == "main":
+                    continue
+                self._window_panes.pop(window_id, None)
+                self._window_views.pop(window_id, None)
+                if self._pane_windows.get(pane) == window_id:
+                    self._pane_windows.pop(pane, None)
+        for window in windows:
+            try:
+                window.destroy()
+            except Exception:
+                pass
+
+    def _pane_closed(self, window_id):
+        with self._lock:
+            pane = self._window_panes.pop(window_id, None)
+            self._windows.pop(window_id, None)
+            self._window_views.pop(window_id, None)
+            if pane is None or self._pane_windows.get(pane) != window_id:
+                return
+            self._pane_windows.pop(pane, None)
+            if self._path is None:
+                return
+            state = self._read_view()
+            presentation = state.get("presentation", {})
+            panes = presentation.get("poppedPanes", [])
+            if pane not in panes:
+                return
+            presentation["poppedPanes"] = [item for item in panes if item != pane]
+            self._write_view(state)
+            session = self._session
+        self._broadcast_view(session, state)
+
+    def _main_closed(self):
+        self._close_pane_windows()
+
+    def attach_window(self):
+        window_id = getattr(self._window_context, "window_id", "main")
+        expected = self._window_panes.get(window_id)
+        if window_id not in self._windows:
+            raise ValueError("This Antibody Insight window is no longer available.")
+        with self._lock:
+            self._window_views[window_id] = self._read_view()
+        result = self.current()
+        if result is not None:
+            result["window_id"] = window_id
+            result["window_pane"] = expected
+        return result
+
+    def acknowledge_view(self, session, state):
+        window_id = getattr(self._window_context, "window_id", "main")
+        with self._lock:
+            self._check(session)
+            if window_id not in self._windows or not isinstance(state, dict):
+                raise ValueError("This Antibody Insight window is no longer available.")
+            self._window_views[window_id] = deepcopy(state)
+        return True
+
+    def open_pane_window(self, session, pane):
+        window_id = getattr(self._window_context, "window_id", "main")
+        if window_id != "main" or pane not in PANE_LABELS:
+            raise ValueError("Open panes from the main workspace.")
+        with self._lock:
+            self._check(session)
+            existing = self._pane_windows.get(pane)
+            if existing:
+                self._windows[existing].show()
+                self._windows[existing].restore()
+                return True
+            self._create_pane_window(pane)
+        self._set_open_pane(session, pane, True)
+        return True
+
+    def close_pane_window(self, session, pane=None):
+        window_id = getattr(self._window_context, "window_id", "main")
+        with self._lock:
+            self._check(session)
+            if window_id == "main":
+                if pane not in PANE_LABELS:
+                    raise ValueError("Choose a pane window to close.")
+                target_id = self._pane_windows.get(pane)
+            else:
+                target_id = window_id
+                actual = self._window_panes.get(window_id)
+                if pane is not None and pane != actual:
+                    raise ValueError("This window shows a different pane.")
+                pane = actual
+            window = self._windows.get(target_id) if target_id else None
+        if not window or pane is None:
+            return False
+        self._set_open_pane(session, pane, False)
+        window.destroy()
+        return True
+
+    def sync_pane_windows(self, session, panes):
+        window_id = getattr(self._window_context, "window_id", "main")
+        if (window_id != "main" or not isinstance(panes, list) or len(panes) > len(PANE_LABELS)
+                or any(not isinstance(p, str) or p not in PANE_LABELS for p in panes)):
+            raise ValueError("Invalid pane window layout.")
+        with self._lock:
+            self._check(session)
+            desired = set(panes)
+            remove = [(pane, self._pane_windows[pane]) for pane in self._pane_windows if pane not in desired]
+        for pane, target_id in remove:
+            with self._lock:
+                window = self._windows.pop(target_id, None)
+                self._window_panes.pop(target_id, None)
+                self._window_views.pop(target_id, None)
+                if self._pane_windows.get(pane) == target_id:
+                    self._pane_windows.pop(pane, None)
+            if window:
+                window.destroy()
+        for pane in panes:
+            with self._lock:
+                if pane not in self._pane_windows:
+                    self._create_pane_window(pane)
+        return True
 
     def inspect(self, session, key):
         with self._lock:
@@ -292,7 +522,9 @@ class Desktop:
             self._reference_comparison = None
             self._comparison_version += 1
             self._reference_version += 1
-            return self.current()
+            result = self.current()
+        self._broadcast_project_change(session)
+        return result
 
     def preview(self, session, kind, component=None, structure=None):
         with self._lock:
@@ -370,7 +602,9 @@ class Desktop:
             self._reference_comparison = None
             self._comparison_version += 1
             self._reference_version += 1
-            return self.current()
+            result = self.current()
+        self._broadcast_project_change(session)
+        return result
 
     def compare_metrics(self,session,x_axis,y_axis):
         from .comparison import compare
@@ -451,11 +685,23 @@ class Desktop:
         return dest is not None and self._write_export(session,dest,data,{".png"})
 
     def save_view(self, session, state):
+        if not isinstance(state, dict):
+            raise ValueError("Invalid workspace view.")
+        window_id = getattr(self._window_context, "window_id", "main")
         with self._lock:
             self._check(session)
-            with project.connection(self._path) as db:
-                db.execute("INSERT OR REPLACE INTO meta VALUES('view',?)",(json.dumps(state,allow_nan=False),))
+            current = self._read_view()
+            baseline = self._window_views.get(window_id, current)
+            merged = merge_view_changes(baseline, state, current)
+            changed = merged != current
+            if changed:
+                self._write_view(merged)
+            self._window_views[window_id] = deepcopy(state)
+            notify = changed or state != merged
+        if notify:
+            self._broadcast_view(session, merged)
             return True
+        return True
 
     def bookmarks(self,session):
         with self._lock:
@@ -472,7 +718,9 @@ class Desktop:
         with self._lock:
             self._check(session)
             project.restore_bookmark(self._path,name)
-            return self.current()
+            result = self.current()
+        self._broadcast_view(session,result["state"])
+        return result
 
     def export_fasta(self, session, keys):
         with self._lock:
@@ -508,7 +756,41 @@ class Desktop:
         return True
 
 
+class WindowAPI:
+    """Expose the shared desktop bridge with the calling native window context."""
+
+    def __init__(self, desktop, window_id):
+        self._desktop = desktop
+        self._window_id = window_id
+        self._methods = tuple(name for name in dir(desktop)
+                              if not name.startswith("_") and callable(getattr(desktop, name)))
+
+    def __dir__(self):
+        return list(self._methods)
+
+    def __getattr__(self, name):
+        if name not in self._methods:
+            raise AttributeError(name)
+
+        def dispatch(*args):
+            previous = getattr(self._desktop._window_context, "window_id", None)
+            self._desktop._window_context.window_id = self._window_id
+            try:
+                return getattr(self._desktop, name)(*args)
+            finally:
+                if previous is None:
+                    del self._desktop._window_context.window_id
+                else:
+                    self._desktop._window_context.window_id = previous
+
+        dispatch.__name__ = name
+        return dispatch
+
+
 def launch(initial=None):
-    window = webview.create_window("Antibody Insight",(BASE/"ui/index.html").as_uri(),
-                                   js_api=Desktop(initial),width=1250,height=830,min_size=(800,580))
+    desktop = Desktop(initial)
+    window = webview.create_window("Antibody Insight",str(BASE/"ui/index.html"),
+                                   js_api=WindowAPI(desktop, "main"),width=1250,height=830,min_size=(800,580))
+    desktop._windows["main"] = window
+    window.events.closed += desktop._main_closed
     webview.start(gui="edgechromium" if os.name == "nt" else None, private_mode=True)
