@@ -22,6 +22,7 @@ function presentation(){
   return project?(view.presentation??={}):localPresentation;
 }
 function prepareWorkspace(){
+  document.body.classList.toggle("detached-window",Boolean(detachedPaneId));
   focusedPane=null;
   applyLayout();
   applyTheme();
@@ -46,6 +47,16 @@ function paneButton(id){
   button.setAttribute("aria-label",button.title);
   button.setAttribute("aria-pressed",String(active));
 }
+function paneWindowButton(id){
+  const button=by(id).querySelector(".pane-window");
+  const opened=(presentation().poppedPanes||[]).includes(id);
+  const isWindow=detachedPaneId===id;
+  button.textContent=isWindow?"↙":opened?"↙":"↗";
+  button.title=isWindow?"Return to workspace":opened?"Close separate "+paneNames[id]+" window":"Open "+paneNames[id]+" in a window";
+  button.setAttribute("aria-label",button.title);
+  button.setAttribute("aria-pressed",String(opened||isWindow));
+  button.disabled=!project;
+}
 function clampSplit(value){return Math.max(22,Math.min(78,Math.round(value)));}
 function applyLayout(){
   const prefs=presentation(), grid=by("workspace");
@@ -53,15 +64,18 @@ function applyLayout(){
   const columns=paneColumns.map(col=>col.filter(id=>!hidden.has(id))).filter(col=>col.length);
   if(focusedPane && hidden.has(focusedPane))focusedPane=null;
   for(const id of Object.keys(paneNames)){
-    by(id).hidden=hidden.has(id)||Boolean(focusedPane&&id!==focusedPane);
+    by(id).hidden=detachedPaneId?id!==detachedPaneId:hidden.has(id)||Boolean(focusedPane&&id!==focusedPane);
     paneButton(id);
+    paneWindowButton(id);
   }
   const widths=clampSplit(prefs.width??39), heights=clampSplit(prefs.height??44);
-  const rowSplit=!focusedPane&&columns.some(col=>col.length===2);
-  const columnSplit=!focusedPane&&columns.length===2;
+  const rowSplit=!detachedPaneId&&!focusedPane&&columns.some(col=>col.length===2);
+  const columnSplit=!detachedPaneId&&!focusedPane&&columns.length===2;
   grid.style.gridTemplateColumns=columnSplit?`minmax(0,${widths}fr) 7px minmax(0,${100-widths}fr)`:"minmax(0,1fr)";
   grid.style.gridTemplateRows=rowSplit?`minmax(0,${heights}fr) 7px minmax(0,${100-heights}fr)`:"minmax(0,1fr)";
-  if(focusedPane){
+  if(detachedPaneId){
+    by(detachedPaneId).style.gridArea="1 / 1";
+  }else if(focusedPane){
     by(focusedPane).style.gridArea="1 / 1";
   }else{
     columns.forEach((items,c)=>items.forEach((id,r)=>{
@@ -118,6 +132,17 @@ for(const id of Object.keys(paneNames)){
   const button=node("button");button.className="pane-focus";
   by(id).querySelector(".pane-heading").append(button);
   button.onclick=()=>{focusedPane=focusedPane===id?null:id;applyLayout();};
+  const windowButton=node("button");windowButton.className="pane-window";
+  by(id).querySelector(".pane-heading").append(windowButton);
+  windowButton.onclick=()=>{
+    if(detachedPaneId){
+      api().close_pane_window(project.session,id).catch(report);
+    }else if((presentation().poppedPanes||[]).includes(id)){
+      api().close_pane_window(project.session,id).catch(report);
+    }else{
+      api().open_pane_window(project.session,id).catch(report);
+    }
+  };
 }
 bindSplitter("splitColumns","width");
 bindSplitter("splitLeft","height");

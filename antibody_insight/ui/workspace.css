@@ -123,7 +123,9 @@ section {
 #structuresTitle{flex-wrap:wrap;gap:3px 7px}
 #structuresTitle #coordinate{white-space:normal;overflow:visible;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
 .pane-heading button{flex:0 0 auto}
-.pane-focus{min-width:26px;font-size:14px;line-height:1;padding:4px}
+.pane-focus,.pane-window{min-width:26px;font-size:14px;line-height:1;padding:4px}
+.pane-window{color:var(--secondary)}
+.pane-window[aria-pressed=true]{color:var(--accent);border-color:var(--accent)}
 .splitter {
   align-self:stretch;
   justify-self:stretch;
@@ -274,6 +276,15 @@ footer {
 #activeContext span:nth-child(2),#status{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #activeContext span:last-child{flex:none;font-family:Consolas,monospace}
 dialog{background:var(--surface)}
+body.detached-window header,body.detached-window footer{display:none!important}
+body.detached-window #workspace{
+  width:100vw;height:100vh;min-height:0;flex:1;gap:0;padding:0;
+  grid-template-columns:minmax(0,1fr)!important;
+  grid-template-rows:minmax(0,1fr)!important;
+}
+body.detached-window #workspace>section{grid-area:1 / 1!important;border-radius:0}
+body.detached-window .pane-focus{display:none}
+body.detached-window .splitter{display:none!important}
 @media(max-width:900px){
   .pane-heading{gap:4px}
   #exportPlot,#exportStructure{padding-inline:5px}
