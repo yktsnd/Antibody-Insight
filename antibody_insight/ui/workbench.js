@@ -11,7 +11,8 @@ const opt = (label, value) => new Option(label, value);
 const safeLabel = text => String(text).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
 let project, view, detail, reference, coordinates, viewer, structureScript, packet;
 let alignment=null, aligning=false;
-let ticket = 0, modelTicket = 0, refTicket = 0, pendingSave = Promise.resolve();
+let sequenceRangeDrag=null, suppressRangeClick=false;
+let ticket = 0, modelTicket = 0, refTicket = 0, statusRevision=0, pendingSave = Promise.resolve();
 let queuedView = null, saving = false;
 let metricGroups = [], plotDraw = Promise.resolve();
 let comparison=null, comparisonTicket=0;
@@ -21,7 +22,7 @@ let fixedModel, movingModel, overlayFit, overlayTicket=0;
 let parallelViewer, movingViewer, syncingCamera=false;
 let applyingSharedView=false, lastSharedRevision=0, sharedViewQueue=Promise.resolve();
 const seriesKey=r=>JSON.stringify([r.metric,r.unit,r.kind,r.conditions,r.source,...(r.region?[r.region]:[])]);
-const msg = text => { by("status").textContent = text; };
+const msg = text => { statusRevision++; by("status").textContent = text; };
 const report = error => {
   const message = error?.message || String(error);
   msg(message);
@@ -104,6 +105,7 @@ async function applySharedView(event) {
     const referenceChanged = view.reference !== previous.reference;
     const modelChanged = view.model !== previous.model;
     const positionChanged = view.position !== previous.position;
+    const rangeChanged = !equalStateValue(view.sequenceRange, previous.sequenceRange);
     const cameraChanged = !equalStateValue(view.cameras, previous.cameras);
     const plotChanged = ["metric", "xMetric", "measureView", "plotBars", "referenceDistribution",
       "includeConditionMismatch"].some(key => view[key] !== previous[key]);
@@ -128,7 +130,7 @@ async function applySharedView(event) {
     by("metric").value = view.metric || "";
     by("xMetric").value = view.xMetric || "";
     if (view.measureView) by("measureView").value = view.measureView;
-    if (positionChanged) {
+    if (positionChanged || rangeChanged) {
       by("pos").value = String(view.position);
       drawSequence();
       highlight();
@@ -207,10 +209,12 @@ function drawTree() {
 async function select(id, restore=false, position=1, feature=null, compareWith="", referenceSource=null) {
   const item = project.components.find(c=>c.id===id);
   if (!item) return;
+  const messageAtStart=statusRevision;
   const token = ++ticket; refTicket++; modelTicket++;
   const previous = view.component;
   view.component = id;
   if (!restore && previous !== id) {
+    view.sequenceRange = null;
     view.position=position;view.model="";view.reference=compareWith;view.cdsFeature=feature;
     view.alignRecords=Boolean(compareWith);view.alignmentWindow=null;view.referenceSource=referenceSource;
   }
@@ -234,7 +238,8 @@ async function select(id, restore=false, position=1, feature=null, compareWith="
   by("model").replaceChildren(...files.map(r=>opt([r.filename,r.origin,r.chain?"Chain "+r.chain:"Unmapped"].join(" · "),r.id)));
   by("model").value=view.model; by("style").value=view.style;
   by("export").disabled=false;
-  drawSequence(); msg("");
+  drawSequence();
+  if(statusRevision===messageAtStart)msg("");
   await Promise.all([readReference(),readModel(),save()]);
 }
 async function readReference() {
@@ -270,7 +275,85 @@ async function alignRecords() {
 }
 function at(position) {
   if (!detail || !Number.isInteger(position) || position<1 || position>detail.seq.length) return;
-  view.position=position;view.alignmentWindow=null;drawSequence();highlight();save().catch(report);
+  view.position=position;view.sequenceRange=null;view.alignmentWindow=null;drawSequence();highlight();save().catch(report);
+}
+function activeSequenceRange() {
+  const range=view?.sequenceRange;
+  if(!detail || range?.component!==detail.id) return null;
+  const first=Number(range.start),last=Number(range.end);
+  if(!Number.isInteger(first)||!Number.isInteger(last)) return null;
+  const low=Math.max(1,Math.min(detail.seq.length,Math.min(first,last)));
+  const high=Math.max(1,Math.min(detail.seq.length,Math.max(first,last)));
+  return {start:low,end:high};
+}
+function beginSequenceRange(event,position) {
+  if(event.pointerType!=="mouse"||event.button!==0||!detail) return;
+  sequenceRangeDrag={pointerId:event.pointerId,component:detail.id,anchor:position,end:position};
+}
+function paintSequenceRangePreview() {
+  const drag=sequenceRangeDrag;
+  if(!drag) return;
+  const low=Math.min(drag.anchor,drag.end),high=Math.max(drag.anchor,drag.end);
+  for(const base of by("sequenceBody").querySelectorAll(".base[data-base]")){
+    const position=Number(base.dataset.base);
+    base.classList.toggle("range-preview",position>=low&&position<=high);
+  }
+}
+function clearSequenceRangePreview() {
+  by("sequenceBody").querySelectorAll(".base.range-preview").forEach(base=>base.classList.remove("range-preview"));
+}
+function setSequenceRange(first,last) {
+  if(!detail) return;
+  const start=Math.max(1,Math.min(detail.seq.length,Math.min(first,last)));
+  const end=Math.max(1,Math.min(detail.seq.length,Math.max(first,last)));
+  if(start===end){at(end);return;}
+  view.sequenceRange={component:detail.id,start,end};
+  view.position=last;
+  view.alignmentWindow=null;
+  drawSequence();highlight();save().catch(report);
+}
+document.addEventListener("pointermove",event=>{
+  const drag=sequenceRangeDrag;
+  if(!drag||event.pointerId!==drag.pointerId||drag.component!==detail?.id)return;
+  const base=document.elementFromPoint(event.clientX,event.clientY)?.closest?.(".base[data-base]");
+  if(!base||!by("sequenceBody").contains(base))return;
+  const position=Number(base.dataset.base);
+  if(Number.isInteger(position)&&position>=1&&position<=detail.seq.length){
+    drag.end=position;paintSequenceRangePreview();event.preventDefault();
+  }
+});
+document.addEventListener("pointerup",event=>{
+  const drag=sequenceRangeDrag;
+  if(!drag||event.pointerId!==drag.pointerId)return;
+  sequenceRangeDrag=null;clearSequenceRangePreview();
+  if(drag.component!==detail?.id||drag.anchor===drag.end)return;
+  suppressRangeClick=true;
+  requestAnimationFrame(()=>{suppressRangeClick=false;});
+  setSequenceRange(drag.anchor,drag.end);
+});
+document.addEventListener("pointercancel",event=>{
+  if(!sequenceRangeDrag||event.pointerId!==sequenceRangeDrag.pointerId)return;
+  sequenceRangeDrag=null;clearSequenceRangePreview();
+});
+document.addEventListener("click",event=>{
+  if(!suppressRangeClick||!event.detail)return;
+  if(!event.target.closest?.(".base[data-base]"))return;
+  event.preventDefault();event.stopImmediatePropagation();suppressRangeClick=false;
+},true);
+function atomPositionsSelection(data,positions) {
+  const residues=new Map();
+  for(const position of positions){
+    const key=data.mapping[position-1];
+    if(key)residues.set(JSON.stringify([key[0],key[1]||""]),
+      {chain:data.chain,resi:key[0],icode:key[1]||" ",hetflag:false});
+  }
+  const selectors=[...residues.values()];
+  if(!selectors.length)return null;
+  return selectors.length===1?selectors[0]:{or:selectors};
+}
+function atomRangeSelection(data,range) {
+  const positions=Array.from({length:range.end-range.start+1},(_,index)=>range.start+index);
+  return atomPositionsSelection(data,positions);
 }
 function sequenceWindow(){
   const length=detail.seq.length;
@@ -332,7 +415,7 @@ function drawSequence() {
   by("pos").disabled=by("reference").disabled=by("prev").disabled=by("next").disabled=!detail;
   by("seqScale").hidden=!detail||Boolean(alignment)||view.regionsOpen||(detail.kind==="AA"&&view.numberingOpen);
   if(!detail) {body.append(node("p","Select a component to inspect its sequence."));return;}
-  const seq=detail.seq, pos=view.position;
+  const seq=detail.seq, pos=view.position, range=activeSequenceRange();
   const {start,end,width}=sequenceWindow();
   by("sequenceZoom").value=seq.length===1?1000:Math.round(1000*(1-Math.log(width)/Math.log(seq.length)));
   const rangeText=(start+1)+"–"+end+(detail.kind==="DNA"?" nt":" aa");
@@ -359,9 +442,12 @@ function drawSequence() {
       if(!isReference)base.dataset.base=i+1;
       if(!isReference && motifIncludes(i+1))base.classList.add("motif-hit");
       if(other && s[i]!==other[i]) base.classList.add("diff");
+      const inRange=!isReference&&range&&i+1>=range.start&&i+1<=range.end;
+      base.dataset.rangeSelected=String(Boolean(inRange));
       base.setAttribute("aria-pressed",String(i+1===pos));
-      base.title=(isReference?"Reference":"Selected")+" position "+(i+1);
-      base.onclick=()=>at(i+1);line.append(base);
+      base.title=(isReference?"Reference":"Selected")+" position "+(i+1)+(inRange?" · selected range":"");
+      if(!isReference){base.onpointerdown=event=>beginSequenceRange(event,i+1);base.onclick=()=>at(i+1);}
+      line.append(base);
     }
     body.append(line);
   };
@@ -462,6 +548,7 @@ function drawSequence() {
 }
 function drawAlignment(body) {
   const a=alignment, index=a.columns.findIndex(([q])=>q===view.position);
+  const range=activeSequenceRange();
   const width=24;
   const start=Math.max(0,Math.min(a.columns.length-1,view.alignmentWindow??(Math.floor(Math.max(0,index)/width)*width)));
   const stop=Math.min(a.columns.length,start+width);
@@ -479,9 +566,11 @@ function drawAlignment(body) {
       const btn=node("button",p===null?"–":record.seq[p-1]);btn.className="base";
       if(!n && q!==null && motifIncludes(q))btn.classList.add("motif-hit");
       if(q===null || r===null || detail.seq[q-1]!==reference.seq[r-1])btn.classList.add("diff");
+      const inRange=!n&&q!==null&&range&&q>=range.start&&q<=range.end;
+      btn.dataset.rangeSelected=String(Boolean(inRange));
       btn.disabled=q===null;btn.setAttribute("aria-pressed",String(q===view.position));
       btn.title="Column "+(i+1)+" · query "+(q??"gap")+" · reference "+(r??"gap");
-      if(q!==null)btn.onclick=()=>at(q);
+      if(q!==null){btn.onpointerdown=event=>beginSequenceRange(event,q);btn.onclick=()=>at(q);}
       line.append(btn);
     }
     body.append(line);
@@ -764,6 +853,7 @@ function atomSelection(data,position){
 function highlight(){
   if(!viewer || !fixedModel || !coordinates)return;
   const data=coordinates, mode=by("style").value.toLowerCase();
+  const selectedRange=detail.kind==="AA"?activeSequenceRange():null;
   const overlayShown=Boolean(movingModel && view.overlays?.[view.model]?.shown!==false);
   updateStructureContext(data);
   const hydropathy=syncStructureColor();
@@ -773,11 +863,19 @@ function highlight(){
   const surfaceSpecs=[{holder:viewer,model:fixedModel,data,style:fixedColor}];
   fixedModel.setStyle({},overlayShown||surface?{}:{[mode]:fixedColor});
   if(overlayShown && !surface)fixedModel.setStyle({chain:data.chain,hetflag:false},{[mode]:fixedColor});
+  if(selectedRange){
+    const selection=atomRangeSelection(data,selectedRange);
+    if(selection)fixedModel.setStyle(selection,{stick:{color:"#40a89c"},sphere:{scale:.2,color:"#40a89c"}});
+  }
   const r=data.mapping[view.position-1];
   if(r) fixedModel.setStyle(atomSelection(data,view.position),{stick:{color:"#d77217"},sphere:{scale:.3,color:"#d77217"}});
   by("focusResidue").disabled=!r;
-  by("coordinate").textContent=r ? "Chain "+data.chain+" · "+r[0]+r[1]+" · sequence "+view.position :
-    data.mapping.length ? "Chain "+data.chain+" · sequence "+view.position+" · no observed coordinates" : "Sequence correspondence unavailable";
+  const mappedRange=selectedRange?Array.from({length:selectedRange.end-selectedRange.start+1},(_,i)=>data.mapping[selectedRange.start+i-1]).filter(Boolean).length:null;
+  const rangeLabel=selectedRange?" · Range "+selectedRange.start+"–"+selectedRange.end+" · "+mappedRange+"/"+
+    (selectedRange.end-selectedRange.start+1)+" positions with coordinates":"";
+  by("coordinate").textContent=(r ? "Chain "+data.chain+" · "+r[0]+r[1]+" · sequence "+view.position :
+    data.mapping.length ? "Chain "+data.chain+" · sequence "+view.position+" · no observed coordinates" : "Sequence correspondence unavailable");
+  by("coordinate").textContent+=rangeLabel;
   if(movingModel){
     const moving=overlayFit.moving, shown=view.overlays?.[view.model]?.shown!==false;
     const position=overlayFit.correspondence.find(([a])=>a===view.position)?.[1];
@@ -789,6 +887,12 @@ function highlight(){
     if(shown)surfaceSpecs.push({holder:movingViewer,model:movingModel,data:moving,style:movingColor});
     movingModel.setStyle({},{});
     if(!surface)movingModel.setStyle({chain:moving.chain,hetflag:false},{[mode]:{...movingColor,opacity:movingViewer===viewer ? .55 : 1}});
+    if(selectedRange){
+      const movingPositions=overlayFit.correspondence.filter(([position])=>position>=selectedRange.start&&position<=selectedRange.end)
+        .map(([,position])=>position);
+      const rangeSelection=atomPositionsSelection(moving,movingPositions);
+      if(rangeSelection)movingModel.setStyle(rangeSelection,{stick:{color:"#40a89c"},sphere:{scale:.2,color:"#40a89c"}});
+    }
     if(match)movingModel.setStyle(atomSelection(moving,position),{stick:{color:"#235ac5"},sphere:{scale:.33,color:"#235ac5"}});
     if(shown)movingModel.show();else movingModel.hide();
     by("toggleOverlay").setAttribute("aria-pressed",String(shown));

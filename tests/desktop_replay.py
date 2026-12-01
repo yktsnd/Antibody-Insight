@@ -22,10 +22,16 @@ def run(path, out, restart, executable=None, exercise=None, window_size=None):
     code=("import sys,webview; from antibody_insight.desktop import launch; "
           "webview.settings['REMOTE_DEBUGGING_PORT']=int(sys.argv[1]); launch(sys.argv[2])")
     env=os.environ.copy()
+    webview_storage=tempfile.TemporaryDirectory(prefix="antibody-insight-webview-replay-")
+    env["ANTIBODY_INSIGHT_WEBVIEW_STORAGE_PATH"]=webview_storage.name
     if executable:
         env["WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS"]=f"--remote-debugging-port={port}"
     command=[str(executable.resolve()),str(path)] if executable else [sys.executable,"-c",code,str(port),str(path)]
-    child=subprocess.Popen(command,cwd=path.parent if executable else ROOT,env=env)
+    try:
+        child=subprocess.Popen(command,cwd=path.parent if executable else ROOT,env=env)
+    except BaseException:
+        webview_storage.cleanup()
+        raise
     try:
         with sync_playwright() as pw:
             deadline=time.monotonic()+40
@@ -105,20 +111,28 @@ def run(path, out, restart, executable=None, exercise=None, window_size=None):
             assert not errors,errors
             return {"pass":True,"webview":browser.version,"errors":errors}
     finally:
-        if os.name == "nt":
-            # pywebview starts WebView2 as a child process. Terminating only the
-            # Python/EXE launcher can leave its remote-debugging listener alive;
-            # a later replay may then attach to the previous window by accident.
-            subprocess.run(["taskkill", "/PID", str(child.pid), "/T", "/F"],
-                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                           check=False, timeout=15)
-        else:
-            child.terminate()
         try:
-            child.wait(timeout=15)
-        except subprocess.TimeoutExpired:
-            child.kill()
-            child.wait(timeout=5)
+            if os.name == "nt":
+                # Stop the full WebView2 process tree before cleaning its isolated profile.
+                subprocess.run(["taskkill", "/PID", str(child.pid), "/T", "/F"],
+                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                               check=False, timeout=15)
+            else:
+                child.terminate()
+            try:
+                child.wait(timeout=15)
+            except subprocess.TimeoutExpired:
+                child.kill()
+                child.wait(timeout=5)
+        finally:
+            for attempt in range(12):
+                try:
+                    webview_storage.cleanup()
+                    break
+                except PermissionError:
+                    if attempt == 11:
+                        raise
+                    time.sleep(.25)
 
 if __name__=="__main__":
     parser=argparse.ArgumentParser()

@@ -2,6 +2,8 @@
 import json
 import os
 import sqlite3
+import tempfile
+import time
 from copy import deepcopy
 from pathlib import Path
 from threading import Lock, RLock, local
@@ -509,11 +511,12 @@ class Desktop:
             db.execute("INSERT OR REPLACE INTO meta VALUES('view',?)",
                        (json.dumps(state, allow_nan=False),))
 
-    def _broadcast_view(self, session, state):
+    def _broadcast_view(self, session, state, source_id=None):
         with self._lock:
             self._view_revision += 1
             revision = self._view_revision
-            recipients = list(self._windows.items())
+            recipients = [(window_id, window) for window_id, window in self._windows.items()
+                          if window_id != source_id]
         message = json.dumps({"session": session, "revision": revision, "state": state},
                              ensure_ascii=True, allow_nan=False)
         script = "window.dispatchEvent(new CustomEvent('ai-shared-view', {detail:" + message + "}));"
@@ -537,6 +540,7 @@ class Desktop:
                 pass
 
     def _set_open_pane(self, session, pane, opened):
+        source_id = getattr(self._window_context, "window_id", "main")
         with self._lock:
             self._check(session)
             state = self._read_view()
@@ -549,7 +553,7 @@ class Desktop:
                 panes = [item for item in panes if item != pane]
             presentation["poppedPanes"] = panes
             self._write_view(state)
-        self._broadcast_view(session, state)
+        self._broadcast_view(session, state, source_id)
         return state
 
     def _create_pane_window(self, pane):
@@ -609,7 +613,7 @@ class Desktop:
             presentation["poppedPanes"] = [item for item in panes if item != pane]
             self._write_view(state)
             session = self._session
-        self._broadcast_view(session, state)
+        self._broadcast_view(session, state, window_id)
 
     def _main_closed(self):
         self._close_pane_windows()
@@ -1093,7 +1097,7 @@ class Desktop:
             self._window_views[window_id] = deepcopy(state)
             notify = changed or state != merged
         if notify:
-            self._broadcast_view(session, merged)
+            self._broadcast_view(session, merged, window_id)
             return True
         return True
 
@@ -1109,11 +1113,12 @@ class Desktop:
             return project.bookmark_names(self._path)
 
     def open_bookmark(self,session,name):
+        source_id = getattr(self._window_context, "window_id", "main")
         with self._lock:
             self._check(session)
             project.restore_bookmark(self._path,name)
             result = self.current()
-        self._broadcast_view(session,result["state"])
+        self._broadcast_view(session,result["state"],source_id)
         return result
 
     def export_fasta(self, session, keys):
@@ -1187,4 +1192,21 @@ def launch(initial=None):
                                    js_api=WindowAPI(desktop, "main"),width=1250,height=830,min_size=(800,580))
     desktop._windows["main"] = window
     window.events.closed += desktop._main_closed
-    webview.start(gui="edgechromium" if os.name == "nt" else None, private_mode=True)
+    storage_path = os.environ.get("ANTIBODY_INSIGHT_WEBVIEW_STORAGE_PATH")
+    temporary_storage = None
+    if not storage_path:
+        temporary_storage = tempfile.TemporaryDirectory(prefix="antibody-insight-webview-")
+        storage_path = temporary_storage.name
+    try:
+        webview.start(gui="edgechromium" if os.name == "nt" else None, private_mode=True,
+                      storage_path=storage_path)
+    finally:
+        if temporary_storage is not None:
+            for attempt in range(12):
+                try:
+                    temporary_storage.cleanup()
+                    break
+                except PermissionError:
+                    if attempt == 11:
+                        raise
+                    time.sleep(0.25)

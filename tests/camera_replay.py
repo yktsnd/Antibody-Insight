@@ -77,11 +77,17 @@ def launch(path, executable=None):
     code = ("import sys,webview; from antibody_insight.desktop import launch; "
             "webview.settings['REMOTE_DEBUGGING_PORT']=int(sys.argv[1]); launch(sys.argv[2])")
     env = os.environ.copy()
+    webview_storage = tempfile.TemporaryDirectory(prefix="antibody-insight-webview-replay-")
+    env["ANTIBODY_INSIGHT_WEBVIEW_STORAGE_PATH"] = webview_storage.name
     if executable:
         env["WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS"] = f"--remote-debugging-port={port}"
     command = ([str(executable.resolve()), str(path)] if executable else
                [sys.executable, "-c", code, str(port), str(path)])
-    child = subprocess.Popen(command, cwd=path.parent if executable else ROOT, env=env)
+    try:
+        child = subprocess.Popen(command, cwd=path.parent if executable else ROOT, env=env)
+    except BaseException:
+        webview_storage.cleanup()
+        raise
     try:
         with sync_playwright() as pw:
             deadline = time.monotonic() + 40
@@ -94,10 +100,29 @@ def launch(path, executable=None):
             browser = pw.chromium.connect_over_cdp(f"http://127.0.0.1:{port}")
             context = browser.contexts[0]
             page = context.pages[0] if context.pages else context.wait_for_event("page")
-            yield page, browser
+            yield page, browser, child.pid
     finally:
-        child.terminate()
-        child.wait(timeout=15)
+        try:
+            if os.name == "nt":
+                subprocess.run(["taskkill", "/PID", str(child.pid), "/T", "/F"],
+                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                               check=False, timeout=15)
+            else:
+                child.terminate()
+            try:
+                child.wait(timeout=15)
+            except subprocess.TimeoutExpired:
+                child.kill()
+                child.wait(timeout=5)
+        finally:
+            for attempt in range(12):
+                try:
+                    webview_storage.cleanup()
+                    break
+                except PermissionError:
+                    if attempt == 11:
+                        raise
+                    time.sleep(.25)
 
 
 def run(path, out, executable=None):
@@ -105,7 +130,7 @@ def run(path, out, executable=None):
     result = {"requirements": ["Q9", "R-09", "AC-17"],
               "scope": "structure camera persistence only",
               "boundary_cases": {}}
-    with launch(path, executable) as (page, browser):
+    with launch(path, executable) as (page, browser, _pid):
         page.on("pageerror", lambda error: errors.append(str(error)))
         expect(page.locator("#identity")).to_contain_text("Example A / Peptide", timeout=20000)
         expect(page.locator("#coordinate")).to_contain_text("Chain A")
@@ -228,7 +253,7 @@ def run(path, out, executable=None):
         assert not errors, errors
 
     # Reopen exactly the same synthetic project in a new WebView2 process.
-    with launch(path, executable) as (page, browser):
+    with launch(path, executable) as (page, browser, _pid):
         page.on("pageerror", lambda error: errors.append(str(error)))
         expect(page.locator("#identity")).to_contain_text("Example A / Peptide", timeout=20000)
         expect(page.locator("#coordinate")).to_contain_text("Chain A")
