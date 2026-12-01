@@ -221,12 +221,53 @@ def verify(output, executable=None):
             page.locator("#plotMatrixSelection").click()
             expect(page.locator("#plotInfo")).to_have_text("Pearson r 1.000 · 2 paired candidates · 0 excluded")
             expect(page.locator("#plot .point")).to_have_count(2)
+            if a_row.get_attribute("open") is None:
+                a_row.locator("summary").click(position={"x": 5, "y": 15})
+            a_row.locator(".part").filter(has_text="Peptide").click()
+            expect(page.locator("#identity")).to_have_text("Example A / Peptide")
+            expect(page.locator("#coordinate")).to_contain_text("Chain A")
+            page.locator("#pos").fill("2")
+            page.locator("#pos").press("Enter")
+            expect(page.locator("#pos")).to_have_value("2")
+            page.locator("#style").select_option("Cartoon")
+            canvas = page.locator("#molecule canvas").bounding_box()
+            assert canvas
+            page.mouse.move(canvas["x"] + canvas["width"] / 2, canvas["y"] + canvas["height"] / 2)
+            before_camera = page.evaluate("viewer.getView()")
+            page.mouse.wheel(0, -120)
+            page.wait_for_function("prior=>viewer.getView().some((value,index)=>Math.abs(value-prior[index])>1e-6)", arg=before_camera)
+            observations["bookmark_camera"] = page.evaluate("viewer.getView()")
+            page.locator("#note").click()
+            page.locator("#noteText").fill("Full-state resume synthetic note")
+            page.locator("#saveNote").click()
+            expect(page.locator("#noteDialog")).not_to_be_visible()
+            page.locator("#bookmarks").click()
+            page.locator("#bookmarkName").fill("Range comparison with structure")
+            page.locator("#addBookmark").click()
+            expect(page.locator("#bookmarkStatus")).to_have_text("Observation saved.")
+            page.locator("#bookmarkDialog .close").click()
             # A point still selects the same candidate in Sequences and Structures.
             point = page.locator("#plot .point").first.bounding_box()
             page.mouse.click(point["x"]+point["width"]/2, point["y"]+point["height"]/2)
             expect(page.locator("#identity")).to_contain_text("Example B")
             expect(page.locator("#coordinate")).to_have_text("No coordinates registered")
             expect(page.locator("#plotInfo")).to_have_text("Pearson r 1.000 · 2 paired candidates · 0 excluded")
+            page.locator("#bookmarks").click()
+            page.locator("#bookmarkList").select_option(label="Range comparison with structure")
+            page.locator("#openBookmark").click()
+            expect(page.locator("#identity")).to_have_text("Example A / Peptide")
+            expect(page.locator("#coordinate")).to_contain_text("Chain A")
+            expect(page.locator("#style")).to_have_value("Cartoon")
+            restored_camera = page.evaluate("viewer.getView()")
+            assert len(restored_camera) == len(observations["bookmark_camera"]) and all(
+                abs(a - b) <= 1e-6 for a, b in zip(restored_camera, observations["bookmark_camera"])
+            ), {"expected": observations["bookmark_camera"], "actual": restored_camera}
+            expect(page.locator("#plotInfo")).to_have_text("Pearson r 1.000 · 2 paired candidates · 0 excluded")
+            page.locator("#note").click()
+            expect(page.locator("#noteText")).to_have_value("Full-state resume synthetic note")
+            page.locator("#noteDialog .close").click()
+            observations["bookmark_restored"] = {"component": "Example A / Peptide", "position": 2,
+                "camera_restored": True, "plot_range_restored": True, "project_note_preserved": True}
             saved = page.evaluate("async()=>{const data=await window.pywebview.api.current();return data.state}")
             assert saved["plotSelection"]["candidateIds"] == saved["matrixSelection"]["candidateIds"]
             assert len(saved["plotSelection"]["candidateIds"]) == 2
@@ -236,8 +277,10 @@ def verify(output, executable=None):
             expect(page.locator("#plots")).to_be_hidden()
 
         def reopen(page, _pid):
-            expect(page.locator("#identity")).to_have_text("Example B / Reporter", timeout=20000)
-            expect(page.locator("#coordinate")).to_have_text("No coordinates registered")
+            expect(page.locator("#identity")).to_have_text("Example A / Peptide", timeout=20000)
+            expect(page.locator("#coordinate")).to_contain_text("Chain A")
+            expect(page.locator("#pos")).to_have_value("2")
+            expect(page.locator("#style")).to_have_value("Cartoon")
             expect(page.locator("html")).to_have_attribute("data-theme", "dark")
             expect(page.locator("#plots")).to_be_hidden()
             expect(page.locator("#splitColumns")).to_have_attribute("aria-valuenow", str(observations["left_width_percent"]))
@@ -245,6 +288,20 @@ def verify(output, executable=None):
             expect(page.locator("#tree .metric-sort")).to_have_text(["↓", "↕"])
             expect(page.locator('#tree .candidate-value[aria-pressed="true"]')).to_have_count(4)
             expect(page.locator("#matrixSelectionStatus")).to_have_text("2 candidates · 2 metrics selected")
+            restored_camera = page.evaluate("viewer.getView()")
+            assert len(restored_camera) == len(observations["bookmark_camera"]) and all(
+                abs(a - b) <= 1e-6 for a, b in zip(restored_camera, observations["bookmark_camera"])
+            ), {"expected": observations["bookmark_camera"], "actual": restored_camera}
+            page.locator("#bookmarks").click()
+            expect(page.locator("#bookmarkList")).to_have_value("Range comparison with structure")
+            page.locator("#bookmarkDialog .close").click()
+            page.locator("#note").click()
+            expect(page.locator("#noteText")).to_have_value("Full-state resume synthetic note")
+            page.locator("#noteDialog .close").click()
+            observations["restart_state"] = {"component": "Example A / Peptide", "position": 2,
+                "style": "Cartoon", "theme": "dark", "plot_hidden": True,
+                "matrix_candidates": 2, "plot_candidates": 2, "camera_restored": True,
+                "bookmark_restored": True, "project_note_restored": True}
             page.get_by_role("button", name="View", exact=True).click()
             page.get_by_role("checkbox", name="Plots", exact=True).check()
             page.get_by_role("button", name="Reset layout").click()

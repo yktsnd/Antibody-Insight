@@ -1,0 +1,95 @@
+{
+  "operation": {
+    "pass": true,
+    "webview": "158.0.4370.45",
+    "errors": [],
+    "observations": {}
+  },
+  "restored": {
+    "pass": true,
+    "webview": "158.0.4370.45",
+    "errors": [],
+    "observations": {}
+  },
+  "column_values": [
+    "0 %",
+    "12.5 %",
+    null
+  ],
+  "source_badges": [
+    "EXP",
+    "REF"
+  ],
+  "motif": "Circular match at 11,12,1,2,3",
+  "structure_residue": "A 10A",
+  "narrow_viewport": [
+    820,
+    600
+  ],
+  "left_width_percent": 49,
+  "single_metric_range": {
+    "candidates": [
+      "Example A",
+      "Example B",
+      "Example C"
+    ],
+    "plotted": [
+      "Example A",
+      "Example B"
+    ],
+    "selection_method": "pointer drag",
+    "drag_target": "Example C",
+    "zero_preserved": true,
+    "missing_candidate_excluded": true
+  },
+  "two_metric_range": {
+    "candidate_order": [
+      "Example B",
+      "Example A"
+    ],
+    "metrics": [
+      "X input",
+      "Y output"
+    ],
+    "paired_candidates": 2,
+    "pearson_r": 1.0,
+    "sorted_table_order_respected": true,
+    "ambiguous_candidate_excluded": true
+  },
+  "all_candidates_restored": {
+    "candidates_in_table": 3,
+    "paired_candidates": 2,
+    "ambiguous_candidates_excluded": 1,
+    "selection_cleared": true
+  },
+  "bookmark_camera": [
+    -3.08375,
+    -1.5825,
+    -0.0,
+    115.61785396856763,
+    0,
+    0,
+    0,
+    1
+  ],
+  "bookmark_restored": {
+    "component": "Example A / Peptide",
+    "position": 2,
+    "camera_restored": true,
+    "plot_range_restored": true,
+    "project_note_preserved": true
+  },
+  "restart_state": {
+    "component": "Example A / Peptide",
+    "position": 2,
+    "style": "Cartoon",
+    "theme": "dark",
+    "plot_hidden": true,
+    "matrix_candidates": 2,
+    "plot_candidates": 2,
+    "camera_restored": true,
+    "bookmark_restored": true,
+    "project_note_restored": true
+  },
+  "narrow_plot_width": 278.156
+}
