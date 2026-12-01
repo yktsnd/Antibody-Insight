@@ -13,6 +13,7 @@
   --active:#e3f2ef;
   --pick:#126960;
   --pick-text:#fff;
+  --range-fill:#dcece9;
   --diff:#fff0b6;
   --diff-mark:#985408;
   --cdr:#f8e2ee;
@@ -44,6 +45,7 @@
   --active:#153a3c;
   --pick:#7dd7ca;
   --pick-text:#0d2528;
+  --range-fill:#254640;
   --diff:#594521;
   --diff-mark:#ffd675;
   --cdr:#462139;
@@ -218,6 +220,8 @@ small,.caption,.strip label,dialog label,#seqScale:not([hidden]),#numberedPositi
 .sequence-search input{width:14ch}
 .sequence-search output{min-width:3ch;color:var(--secondary);font-variant-numeric:tabular-nums}
 .base.motif-hit{box-shadow:inset 0 -2px var(--accent)}
+.base[data-range-selected="true"]:not([aria-pressed="true"]),.base.range-preview:not([aria-pressed="true"]){background:var(--range-fill);box-shadow:inset 0 0 0 1px var(--accent)}
+.base[data-range-selected="true"][aria-pressed="true"]{background:var(--pick);color:var(--pick-text);outline:2px solid var(--ink);outline-offset:-1px}
 #mapPanel{display:flex;align-items:center;gap:8px;min-width:0;padding:5px;margin-bottom:5px;background:var(--subtle)}
 #plasmidCircle{width:145px;height:145px;flex:none;cursor:crosshair}
 .map-info{display:grid;gap:5px;flex:1;min-width:0;font-variant-numeric:tabular-nums}

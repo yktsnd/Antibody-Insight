@@ -1,0 +1,12 @@
+{
+  "pass": true,
+  "bundle_file_count": 1107,
+  "zip_member_count": 1107,
+  "unexpected_members": [],
+  "missing": [],
+  "extra": [],
+  "content_hash_mismatches": [],
+  "executable_sha256": "f82ebdeb6147e72390b4f16a9c7b61b3b1c6ef2206880e7aec531169e6380394",
+  "archive_sha256": "d847cb16622ab1dcc121f6b48f9dc5c3f9ace31c8385cf1f6caf0bdc55b8c586",
+  "archive_bytes": 35963073
+}

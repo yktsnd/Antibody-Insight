@@ -12,10 +12,10 @@ function updateProperties(){
   if(!open){activePropertyRequest=null;return;}
   const window=sequenceWindow(), visible=view.propertiesScope==="visible";
   const start=visible?window.start+1:1, end=visible?window.end:detail.seq.length;
-  const position=view.position, result=by("propertiesResult");
+  const position=view.position, range=activeSequenceRange(), result=by("propertiesResult");
   by("propertiesScope").value=visible?"visible":"whole";
   by("propertiesRange").textContent=start+"–"+end+(detail.kind==="DNA"?" nt":" aa");
-  const key=[project.session,detail.id,start,end,position].join("|");
+  const key=[project.session,detail.id,start,end,position,range?.start??"",range?.end??""].join("|");
   if(activePropertyRequest?.key===key)return;
   const rangeKey=[project.session,detail.id,start,end].join("|");
   const previous=activePropertyRequest;
@@ -34,7 +34,7 @@ function updateProperties(){
     if(activePropertyRequest!==request)return;
     const methodOpen=result.querySelector(".property-method")?.open;
     result.replaceChildren();
-    drawProperties(result,data,position,methodOpen);
+    drawProperties(result,data,position,methodOpen,range);
   }).catch(error=>{
     if(activePropertyRequest===request)result.textContent=error.message||String(error);
   }).finally(()=>{
@@ -42,7 +42,7 @@ function updateProperties(){
   });
 }
 
-function drawProperties(panel,data,position,methodOpen){
+function drawProperties(panel,data,position,methodOpen,range){
   const dna=data.kind==="DNA", stats=data.summary;
   const list=node("dl");list.className="property-values";
   const quantity=(value,precision,unit="")=>value==null?"—":value.toFixed(precision)+unit;
@@ -70,10 +70,13 @@ function drawProperties(panel,data,position,methodOpen){
   for(const item of data.track){
     const cell=node("button",item.letter);cell.type="button";
     cell.dataset.sourcePosition=item.position;
+    const inRange=Boolean(range&&item.position>=range.start&&item.position<=range.end);
+    cell.dataset.rangeSelected=String(inRange);
     cell.setAttribute("aria-pressed",String(item.position===position));
     const value=quantity(item.value,1,dna?"%":"");
     cell.title=item.position+" "+item.letter+" · "+value+
-      (dna?" · "+item.gc+"/"+item.known+" known bases ("+item.count+" nt)":"");
+      (dna?" · "+item.gc+"/"+item.known+" known bases ("+item.count+" nt)":"")+
+      (inRange?" · selected range":"");
     cell.setAttribute("aria-label",cell.title);
     if(item.value==null)cell.classList.add("missing-property");
     else if(dna)cell.style.backgroundColor="rgba(0,115,100,"+(.08+.46*item.value/100)+")";

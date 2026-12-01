@@ -1,0 +1,32 @@
+{
+  "damaged_reference_reported_without_blocking_project": true,
+  "initial_plot_ready_ms": 816.2,
+  "condition_mismatch_default_filter_ms": 81.6,
+  "explicit_override_plot_update_ms": 111.1,
+  "reference_count": 664,
+  "displayed_candidate_values": [
+    80,
+    90
+  ],
+  "selected_from_plot": "Example C",
+  "mismatched_conditions_excluded_by_default": true,
+  "condition_override_explicit": true,
+  "detail_member_rows": 664,
+  "registered_from_native_picker": true,
+  "workbook": "TAP2 reference comparison.xlsx",
+  "png": "TAP2 reference comparison.png",
+  "result": {
+    "pass": true,
+    "webview": "158.0.4370.45",
+    "errors": []
+  },
+  "resumed": {
+    "pass": true,
+    "webview": "158.0.4370.45",
+    "errors": []
+  },
+  "project_has_reference_payload": false,
+  "reference_package_sha256": "26b7a0bfaf10d93103336250be6e49952f20c1e50ca369d2a104ff455387b004",
+  "selected_distribution": "total-cdr-length",
+  "synthetic_fixture": true
+}

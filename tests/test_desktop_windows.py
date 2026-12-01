@@ -59,6 +59,37 @@ def test_window_api_scopes_each_call_to_its_native_window():
     assert not hasattr(desktop._window_context, "window_id")
 
 
+def test_view_change_is_broadcast_to_other_windows_without_echoing_to_source(tmp_path):
+    class Window:
+        def __init__(self):
+            self.messages = []
+
+        def evaluate_js(self, script):
+            self.messages.append(script)
+
+    database = tmp_path / "View sync.ais"
+    project.create_project(database)
+    desktop = Desktop(database)
+    main = Window()
+    detached = Window()
+    desktop._windows = {"main": main, "detached": detached}
+    desktop._window_views = {"main": {}, "detached": {}}
+
+    desktop._window_context.window_id = "main"
+    desktop.save_view(desktop._session, {"component": "component-main"})
+
+    assert main.messages == []
+    assert len(detached.messages) == 1
+    assert '"component": "component-main"' in detached.messages[0]
+
+    desktop._window_context.window_id = "detached"
+    desktop.save_view(desktop._session, {"component": "component-detached"})
+
+    assert len(main.messages) == 1
+    assert len(detached.messages) == 1
+    assert '"component": "component-detached"' in main.messages[0]
+
+
 def test_detached_window_uses_the_running_loopback_asset_server(monkeypatch):
     class Event:
         def __iadd__(self, handler):

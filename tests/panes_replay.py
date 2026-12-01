@@ -1,61 +1,28 @@
 """Windows WebView2 replay for native pane windows and linked observations.
 
-Change contract: operation = open independent pane windows, select from a
-candidate list, sequence, and plot, synchronize structure cameras, close and
-reopen; input = the synthetic two-candidate project with synthetic coordinates;
-output = pane screenshots and a replay receipt. Normal case = linked candidate,
-residue, and camera updates across three windows. Boundary cases = an 820x600
-WebView viewport, docking, and process restart.
+Change contract: operation = open independent pane windows, select candidates,
+drag sequence ranges in both directions, inspect mapped structure residues,
+synchronize cameras, close and reopen; input = the synthetic two-candidate
+project with synthetic coordinates; output = pane screenshots and a replay
+receipt. Normal case = range, active residue, and camera updates across three
+windows. Boundary cases = reversed range, single-residue selection, a component
+without coordinates, an 820x600 viewport, docking, and process restart.
 """
 import argparse
-from contextlib import contextmanager
+import ctypes
 import json
-import os
-import socket
-import subprocess
 import sys
 import time
+from ctypes import wintypes
 from pathlib import Path
 
-from playwright.sync_api import Error as PlaywrightError, expect, sync_playwright
+from playwright.sync_api import Error as PlaywrightError, expect
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "tests"))
 from antibody_insight import example, project
-from camera_replay import create_case
-
-
-@contextmanager
-def launch(path, executable=None):
-    with socket.socket() as sock:
-        sock.bind(("127.0.0.1", 0))
-        port = sock.getsockname()[1]
-    code = ("import sys,webview; from antibody_insight.desktop import launch; "
-            "webview.settings['REMOTE_DEBUGGING_PORT']=int(sys.argv[1]); launch(sys.argv[2])")
-    env = os.environ.copy()
-    if executable:
-        env["WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS"] = f"--remote-debugging-port={port}"
-    command = ([str(executable.resolve()), str(path)] if executable else
-               [sys.executable, "-c", code, str(port), str(path)])
-    child = subprocess.Popen(command, cwd=path.parent if executable else ROOT, env=env)
-    try:
-        with sync_playwright() as pw:
-            deadline = time.monotonic() + 40
-            while time.monotonic() < deadline and child.poll() is None:
-                try:
-                    with socket.create_connection(("127.0.0.1", port), timeout=.4):
-                        break
-                except OSError:
-                    time.sleep(.2)
-            browser = pw.chromium.connect_over_cdp(f"http://127.0.0.1:{port}")
-            contexts = browser.contexts
-            context = contexts[0]
-            page = context.pages[0] if context.pages else context.wait_for_event("page")
-            yield page, browser, child.pid
-    finally:
-        child.terminate()
-        child.wait(timeout=15)
+from camera_replay import create_case, launch as launch_webview
 
 
 def all_pages(browser):
@@ -91,10 +58,54 @@ def wait_closed(page, timeout=10):
     raise AssertionError(f"Native pane window did not close: {details!r}")
 
 
+def close_native_window(title):
+    user32 = ctypes.WinDLL("user32", use_last_error=True)
+    user32.FindWindowW.argtypes = [wintypes.LPCWSTR, wintypes.LPCWSTR]
+    user32.FindWindowW.restype = wintypes.HWND
+    user32.PostMessageW.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
+    user32.PostMessageW.restype = wintypes.BOOL
+    hwnd = user32.FindWindowW(None, title)
+    assert hwnd, f"Native window not found: {title}"
+    assert user32.PostMessageW(hwnd, 0x0010, 0, 0), f"WM_CLOSE was not accepted: {title}"
+
+
+def resize_native_window(title, width, height):
+    user32 = ctypes.WinDLL("user32", use_last_error=True)
+    user32.FindWindowW.argtypes = [wintypes.LPCWSTR, wintypes.LPCWSTR]
+    user32.FindWindowW.restype = wintypes.HWND
+    user32.GetWindowRect.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.RECT)]
+    user32.GetWindowRect.restype = wintypes.BOOL
+    user32.SetWindowPos.argtypes = [wintypes.HWND, wintypes.HWND, ctypes.c_int, ctypes.c_int,
+                                    ctypes.c_int, ctypes.c_int, wintypes.UINT]
+    user32.SetWindowPos.restype = wintypes.BOOL
+    hwnd = user32.FindWindowW(None, title)
+    assert hwnd, f"Native window not found: {title}"
+    before = wintypes.RECT()
+    assert user32.GetWindowRect(hwnd, ctypes.byref(before))
+    assert user32.SetWindowPos(hwnd, None, before.left, before.top, width, height, 0x0004 | 0x0010)
+    after = wintypes.RECT()
+    assert user32.GetWindowRect(hwnd, ctypes.byref(after))
+    return {"x": after.left, "y": after.top,
+            "width": after.right - after.left, "height": after.bottom - after.top}
+
+
 def camera(page):
     values = page.evaluate("viewer.getView()")
     assert len(values) == 8 and all(isinstance(value, (int, float)) for value in values), values
     return [float(value) for value in values]
+
+
+def drag_sequence_range(page, start, end):
+    first = page.locator(f'#sequenceBody .base[data-base="{start}"]')
+    last = page.locator(f'#sequenceBody .base[data-base="{end}"]')
+    first_box, last_box = first.bounding_box(), last.bounding_box()
+    assert first_box and last_box, (start, end)
+    page.mouse.move(first_box["x"] + first_box["width"] / 2,
+                    first_box["y"] + first_box["height"] / 2)
+    page.mouse.down()
+    page.mouse.move(last_box["x"] + last_box["width"] / 2,
+                    last_box["y"] + last_box["height"] / 2, steps=5)
+    page.mouse.up()
 
 
 def same_camera(one, two, tolerance=1e-5):
@@ -124,15 +135,39 @@ def wait_for_camera(page, expected, timeout=8):
 
 
 def run(path, out, executable=None):
-    result = {"requirements": ["Q5", "Q9", "Q17", "Q19", "Q33", "Q34", "R-08", "R-09", "AC-17", "AC-18", "V-11"],
-              "scope": "native pane windows, linked selection, and camera synchronization",
+    result = {"requirements": ["Q5", "Q17", "Q19", "Q20", "Q33", "Q35", "R-08", "R-09", "AC-17", "AC-18", "V-11", "V-17"],
+              "scope": "native pane windows, sequence range linkage, mapped structure highlighting, and camera synchronization",
               "boundary_cases": {}, "errors": []}
-    with launch(path, executable) as (main, browser, pid):
+    with launch_webview(path, executable) as (main, browser, pid):
         def collect_errors(page):
             page.on("pageerror", lambda error: result["errors"].append(str(error)))
         collect_errors(main)
         expect(main.locator("#coordinate")).to_contain_text("Chain A", timeout=20000)
         result["webview2"] = browser.version
+
+        # Hide and restore a pane from the visible View control.
+        main.get_by_role("button", name="View", exact=True).click()
+        plots_visibility = main.locator("#paneVisibility label").filter(has_text="Plots").locator("input")
+        plots_visibility.uncheck()
+        expect(main.locator("#plots")).to_be_hidden()
+        deadline = time.monotonic() + 8
+        while time.monotonic() < deadline:
+            hidden = project.summary(path)["state"].get("presentation", {}).get("hidden", [])
+            if "plots" in hidden:
+                break
+            time.sleep(.1)
+        assert "plots" in hidden, hidden
+        main.locator("#paneVisibility label").filter(has_text="Plots").locator("input").check()
+        expect(main.locator("#plots")).to_be_visible()
+        deadline = time.monotonic() + 8
+        while time.monotonic() < deadline:
+            restored_hidden = project.summary(path)["state"].get("presentation", {}).get("hidden", [])
+            if "plots" not in restored_hidden:
+                break
+            time.sleep(.1)
+        assert "plots" not in restored_hidden, restored_hidden
+        main.locator("#layoutDialog .close").click()
+        result["boundary_cases"]["pane_hidden_and_restored"] = True
 
         main.locator("#sequences .pane-window").click()
         try:
@@ -188,14 +223,62 @@ def run(path, out, executable=None):
         result["boundary_cases"]["component_without_coordinates"] = {
             "selected": plot_selection,
             "structure_state": "No structure selected",
+            "sequence_range_cleared": sequences.evaluate("view.sequenceRange") is None,
         }
+        assert result["boundary_cases"]["component_without_coordinates"]["sequence_range_cleared"]
 
         # Return to B and compare actual 3Dmol camera vectors in both native windows.
         main.locator("#tree .candidate").nth(1).locator(".part").filter(has_text="Peptide").click()
+        expect(main.locator("#identity")).to_contain_text("Example B / Peptide")
         expect(structures.locator("#coordinate")).to_contain_text("Chain A")
-        sequences.locator("#sequenceBody .base").nth(1).click()
+        drag_sequence_range(sequences, 1, 2)
         expect(main.locator("#pos")).to_have_value("2")
         expect(structures.locator("#pos")).to_have_value("2")
+        expect(main.locator('#sequenceBody .base[data-base="1"]')).to_have_attribute("data-range-selected", "true")
+        expect(main.locator('#sequenceBody .base[data-base="2"]')).to_have_attribute("data-range-selected", "true")
+        expect(structures.locator("#coordinate")).to_contain_text("Range 1–2 · 2/2 positions with coordinates")
+        expect(main.locator("#coordinate")).to_contain_text("Range 1–2 · 2/2 positions with coordinates")
+        sequences.locator("#propertiesToggle").click()
+        expect(sequences.locator('.property-track button[data-source-position="1"]')).to_have_attribute("data-range-selected", "true")
+        expect(sequences.locator('.property-track button[data-source-position="2"]')).to_have_attribute("data-range-selected", "true")
+        result["position_dependent_track_range"] = {
+            "positions": [1, 2],
+            "metric": "Residue hydropathy · Kyte–Doolittle",
+            "selection_highlighted": True,
+        }
+        sequences.locator("#propertiesToggle").click()
+        mapped_selection = structures.evaluate("""() => {
+          const mapping=coordinates.mapping.slice(0,2);
+          const selectors=mapping.filter(Boolean).map(([resi,icode])=>
+            ({chain:coordinates.chain,resi,icode:icode||" ",hetflag:false}));
+          const atoms=fixedModel.selectedAtoms({or:selectors});
+          return {mapping,atomCount:atoms.length,
+            residues:[...new Set(atoms.map(atom=>String(atom.resi)+(atom.icode||"").trim()))]};
+        }""")
+        assert len(mapped_selection["mapping"]) == 2 and all(mapped_selection["mapping"]), mapped_selection
+        assert mapped_selection["atomCount"] > 0 and len(mapped_selection["residues"]) == 2, mapped_selection
+        drag_sequence_range(sequences, 2, 1)
+        expect(main.locator("#pos")).to_have_value("1")
+        reversed_range = sequences.evaluate("view.sequenceRange")
+        assert reversed_range["component"] == main.evaluate("view.component")
+        assert (reversed_range["start"], reversed_range["end"]) == (1, 2), reversed_range
+        expect(structures.locator("#coordinate")).to_contain_text("Range 1–2 · 2/2 positions with coordinates")
+        sequences.locator('#sequenceBody .base[data-base="2"]').click()
+        expect(main.locator("#pos")).to_have_value("2")
+        assert sequences.evaluate("view.sequenceRange") is None
+        drag_sequence_range(sequences, 1, 2)
+        expect(main.locator("#pos")).to_have_value("2")
+        range_state = sequences.evaluate("view.sequenceRange")
+        assert range_state["start"] == 1 and range_state["end"] == 2, range_state
+        expect(structures.locator("#coordinate")).to_contain_text("Range 1–2 · 2/2 positions with coordinates")
+        result["sequence_range_selection"] = {
+            "directional_drags": [[1, 2], [2, 1]],
+            "normalized_range": {"start": range_state["start"], "end": range_state["end"]},
+            "single_position_click_clears_range": True,
+            "structure_positions_with_coordinates": "2/2",
+            "verified_coordinate_mapping": mapped_selection,
+            "synchronized_position": 2,
+        }
         before = camera(structures)
         drag_camera(structures, 110, 62)
         after_detached_drag = camera(structures)
@@ -212,14 +295,17 @@ def run(path, out, executable=None):
             "after_main_drag": after_main_drag,
         }
 
-        # Constrain the WebView viewport to the narrow acceptance size.
-        structures.set_viewport_size({"width": 820, "height": 600})
+        # Resize the actual native OS window; then record its client WebView viewport.
+        native_size = resize_native_window("Structures · Antibody Insight", 820, 600)
+        structures.wait_for_timeout(300)
         expect(structures.locator("#structuresTitle")).to_be_visible()
-        result["boundary_cases"]["webview_viewport"] = structures.evaluate(
-            "({width:innerWidth,height:innerHeight})")
-        structures.screenshot(path=str(out / "detached-structures-820x600.png"))
+        viewport = structures.evaluate("({width:innerWidth,height:innerHeight})")
+        result["boundary_cases"]["native_window_resize"] = native_size
+        result["boundary_cases"]["webview_viewport"] = viewport
+        structures.screenshot(path=str(out / "detached-structures-native-820x600.png"))
         sequences.screenshot(path=str(out / "detached-sequences.png"))
-        assert result["boundary_cases"]["webview_viewport"] == {"width": 820, "height": 600}
+        assert native_size["width"] == 820 and native_size["height"] == 600, native_size
+        assert 0 < viewport["width"] <= 820 and 0 < viewport["height"] <= 600, viewport
 
         # Docking from the detached window removes only that pane from the saved window set.
         plots.locator("#plots .pane-window").click()
@@ -236,12 +322,13 @@ def run(path, out, executable=None):
         result["saved_before_restart"] = {
             "popped_panes": sorted(saved),
             "position": project.summary(path)["state"].get("position"),
+            "sequence_range": project.summary(path)["state"].get("sequenceRange"),
             "camera": project.summary(path)["state"].get("cameras", {}).get(main.locator("#model").input_value()),
         }
         assert not result["errors"], result["errors"]
 
     # Project reopen restores independent panes, selected residue, and both camera views.
-    with launch(path, executable) as (main, browser, pid):
+    with launch_webview(path, executable) as (main, browser, pid):
         collect = lambda page: page.on("pageerror", lambda error: result["errors"].append(str(error)))
         collect(main)
         expect(main.locator("#coordinate")).to_contain_text("Chain A", timeout=20000)
@@ -252,10 +339,14 @@ def run(path, out, executable=None):
         expect(sequences.locator("#pos")).to_have_value("2")
         expect(structures.locator("#identity")).to_contain_text("Example B / Peptide")
         expect(main.locator("#identity")).to_contain_text("Example B / Peptide")
+        expect(main.locator('#sequenceBody .base[data-base="1"]')).to_have_attribute("data-range-selected", "true")
+        expect(sequences.locator('#sequenceBody .base[data-base="2"]')).to_have_attribute("data-range-selected", "true")
+        expect(structures.locator("#coordinate")).to_contain_text("Range 1–2 · 2/2 positions with coordinates")
         restored = camera(structures)
         result["reopened"] = {
             "popped_panes": sorted(project.summary(path)["state"].get("presentation", {}).get("poppedPanes", [])),
             "position": int(main.locator("#pos").input_value()),
+            "sequence_range": project.summary(path)["state"].get("sequenceRange"),
             "camera_matches_main": same_camera(restored, camera(main)),
             "camera": restored,
         }
@@ -264,9 +355,10 @@ def run(path, out, executable=None):
         structures.screenshot(path=str(out / "structures-after-reopen.png"))
 
         # Dock from a detached pane; its original main-workspace pane remains available.
-        sequences.locator("#sequences .pane-window").click()
+        close_native_window("Sequences · Antibody Insight")
         wait_closed(sequences)
         expect(main.locator("#sequences .pane-window")).to_have_attribute("aria-pressed", "false")
+        result["boundary_cases"]["native_x_close"] = True
         result["dock_returns_to_workspace"] = not any(
             page.evaluate("nativeWindowId !== 'main' && detachedPaneId === 'sequences'")
             for page in all_pages(browser))

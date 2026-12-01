@@ -50,6 +50,9 @@ def verify(output,executable=None):
             page.evaluate("""() => {
               const bridge=window.pywebview.api, original=bridge.compare_metrics;
               window.loadTimes={};
+              window.sharedViewEvents=[];
+              window.addEventListener("ai-shared-view",event=>sharedViewEvents.push({
+                revision:event.detail.revision,component:event.detail.state.component}));
               bridge.compare_metrics=async(...args)=>{
                 const start=performance.now(), result=original(...args);
                 for(const [index,label] of ["Bench 001","Bench 002"].entries()){
@@ -69,10 +72,29 @@ def verify(output,executable=None):
             page.locator("#xMetric").select_option(index=1)
             expect(page.locator("#plotInfo")).to_have_text("Pearson r 1.000 · 300 paired candidates · 0 excluded",timeout=45000)
             expect(page.locator("#identity")).to_have_text("Bench 002 / Test chain",timeout=20000)
+            selected_row=page.locator("#tree .candidate[data-selected=true]")
+            expect(selected_row).to_have_count(1,timeout=12000)
+            expect(selected_row.locator("summary")).to_contain_text("Bench 002")
             expect(page.locator("#tree .part[aria-current=true]")).to_have_count(1)
+            selected_rows=selected_row.locator("summary button").all_text_contents()
+            saved_view=page.evaluate("async()=>{const data=await window.pywebview.api.current();return data.state}")
+            assert selected_rows==["Bench 002"], {
+                "identity": page.locator("#identity").inner_text(),
+                "saved_view": saved_view,
+                "shared_view_events": page.evaluate("()=>window.sharedViewEvents"),
+                "selected_rows": selected_rows,
+                "component_selection": page.locator("#tree .part[aria-current=true]").all_text_contents(),
+                "visible_candidates": page.locator("#tree .candidate").evaluate_all(
+                    "rows=>rows.map(row=>({name:row.querySelector('summary button')?.textContent,"
+                    "selected:row.dataset.selected,parts:[...row.querySelectorAll('.part')].map(part=>({"
+                    "name:part.textContent,current:part.getAttribute('aria-current')}))}))"
+                ),
+            }
             expect(page.locator("#plot .point")).to_have_count(300)
             timings.update(page.evaluate("window.loadTimes"))
             assert timings["Bench 001"]<timings["Bench 002"]<timings["comparison_response"],timings
+            assert saved_view["component"]==page.locator("#tree .part[aria-current=true]").get_attribute("data-key")
+            assert page.evaluate("()=>window.sharedViewEvents.length")==0
             selected=page.locator("#plot").evaluate("el=>el.data[0].customdata.filter((p,i)=>el.data[0].marker.size[i]===12).map(p=>p[2])")
             assert selected==["Bench 002"],selected
         result=run(db,output.parent,False,executable,exercise)

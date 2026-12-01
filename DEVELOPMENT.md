@@ -1,5 +1,29 @@
 # 開発記録
 
+## 2026-12-01 一時領域整理後の再開と配列範囲選択
+
+依頼者がExplorerでTemp内のEBWebViewプロファイル519件を完全削除し、検索0件、C:空き3.81 GBと報告した。再開時実測は4,047,273,984 bytes空き、古い`tmp########/EBWebView`は0件。配布ビルドと実GUI試験後は2,957,103,104 bytes、今回の回帰確認後は2,925,559,712 bytes空きで、古い形式の残留は引き続き0件。以前の異常終了試験が残した専用プロファイルは1件・1,370,280 bytesのままなので削除していない。最新の配布版正常終了試験は終了コード0で、新しい一時プロファイルが削除された。[配布版の終了試験](docs/evidence/windows/priority-two/package/current/webview-profile-cleanup-20261201.json)
+
+Q5・Q17・Q19・Q20・Q33・Q35、R-08〜09、AC-17〜18、V-11・V-17。配列上の範囲を実マウスで選び、同じ構成要素の配列・構造・位置依存Propertiesと分離ウィンドウへ連動し、案件を閉じて再開した後も選択を復元する。入力は`tests/panes_replay.py`の合成2候補・対応座標、出力は包含端を明示する配列範囲、選択位置、構造上の対応残基、保存状態である。正常例は位置1→2のドラッグ、境界例は逆向き2→1、単一残基クリックでの解除、座標のない構成要素で偽の対応を表示しないことである。変更前にR-08のマウス範囲選択が未実装と確認した。`docs/design/DESIGN_SPEC.ja.md`と`docs/SCIENTIFIC_UX.md`に従いActive positionと範囲を別状態として、保存・配列/構造/Property trackの描画へ実装した。ソース版・配布版とも実GUI再走に成功。範囲1–2は座標著者残基10、10Aの計8原子に対応し、双方向ドラッグ、Properties hydropathy track、分離窓同期、座標なし、案件再開を照合した。[ソース再走](docs/evidence/windows/priority-three/source/current/pane-replay.json)・[配布版再走](docs/evidence/windows/priority-three/package/range-replay-20261201/pane-replay.json)・[配布Structures画面](docs/evidence/windows/priority-three/package/range-replay-20261201/detached-structures-native-820x600.png)。合成座標であり、研究者本人の科学的評価は別途必要。
+
+優先順位2は、現行配布版で4ペインの暗色・明色・狭幅・最大化/復帰、300候補・3,900測定行の選択応答、664件の参照分布の条件扱い・Excel/PNG出力と再開、正常終了、ZIP内1,107ファイルのハッシュ一致を確認した。比較応答の単回測定は約102 msで、性能保証値ではない。[4ペイン再走](docs/evidence/windows/priority-two/package/current/workspace-package-20261201/workspace-replay.json)・[参照GUI再走](docs/evidence/windows/priority-two/package/current/reference-package-20261201/reference-replay.json)・[300候補比較](docs/evidence/windows/priority-two/package/current/comparison-load-20261201.json)・[ZIP照合](docs/evidence/windows/priority-two/package/current/bundle-integrity-20261201.json)。全体回帰は107件通過。実研究者の評価と製品全体の科学的受入条件は未完了。
+
+## 2026-12-01 優先順位2の選択応答再走
+
+Q35、R-08・R-41・R-42・R-44、AC-19・AC-20、V-16・V-17。300候補・3,900測定行の実GUI比較中に表示候補を連続選択し、最終候補・一覧ハイライト・300点図・相関結果の一致を確認する。入力は合成値、出力はWebView2の操作時刻と選択状態。正常例は比較中に2候補を選び最後の候補だけが残ること。境界例は比較前に候補を絞り込むこと、候補変更より古い応答が遅れて戻ること。再開時に選択表示が消える不具合を再現し、保存した状態通知を送信元自身にも配信すると、その送信中に行った新しい選択が古い状態で上書きされることを確認した。save_viewによる連動通知は他のウィンドウに送り、送信元の画面状態はローカル操作に保つ。GUI再走の同条件を合否判定とし、連続変更後の一覧・配列・図・再開値を照合する。
+
+Q12・Q35、R-43、AC-22、V-11。WebView2のプロファイルは試験ごとの一時領域に隔離し、正常終了と強制終了の後に削除できることを確認する。入力は合成案件、出力はWebView2プロセスと一時フォルダー。正常例はGUI再走後にEBWebViewデータが残らないこと。境界例はテスト中の子プロセス終了、起動失敗、複数ネイティブウィンドウである。再開時にTemp直下の516個・約3.86 GBのEBWebView付きtmpディレクトリを確認した。pywebviewの非公開モードが生成する一時プロファイルはGUIテストが起動プロセスを強制終了すると親ディレクトリの削除処理を通らず蓄積する。テスト親が専用保存先を渡し、全WebView終了後にそのフォルダーを片づける。通常アプリは終了時に非公開プロファイルを片づける。
+
+Q8・Q35、R-34、AC-24、V-17。参照分布から候補を選び、PNG・Excelを保存する操作では、成果物の作成と成功表示の両方を確認する。入力は参照664件と合成候補、出力は選択中の候補・出力ファイル・画面状態。正常例は選択後に図とExcelを保存し、成功状態が表示されること。境界例は保存開始前の遅延選択処理が保存完了後に表示を消すことである。Excelが保存済みでも完了表示が空になる競合を再現したため、非同期選択処理による状態消去は、開始後に表示された新しい操作結果を上書きしない。
+
+ソース版で同じ変更後のGUIを再走した。300候補・3,900測定行の比較は Bench 001→Bench 002 の連続選択で一覧・配列識別・300点図・相関・保存状態がBench 002に一致し、送信元への共有通知は0件だった。単回のローカル測定は選択31.2/45.2 ms、比較応答154.3 ms。[比較再走](docs/evidence/windows/priority-two/source/comparison-load.json)。参照比較は664構成員、条件不一致の既定除外と明示上書き、図からExample C選択、Excel・PNG出力、再起動後の再開を確認した。操作成功表示も保持された。[参照GUI再走](docs/evidence/windows/priority-two/source/reference-clean/reference-replay.json)と[出力フォルダー](docs/evidence/windows/priority-two/source/reference-clean/)。候補値は合成例であり、単回の計時を性能保証とは扱わない。
+
+4ペインはソース版で暗色・明色・狭幅を再撮影し、参照図も目視した。[4ペイン画面](docs/evidence/windows/priority-two/source/workspace-dark-plasmid.png)・[明色](docs/evidence/windows/priority-two/source/workspace-light.png)・[狭幅](docs/evidence/windows/priority-two/source/workspace-narrow.png)。回帰試験は107件通過し、`git diff --check`も通過した。
+
+この記録時点のC:空きは191,582,208 bytes（約183 MiB）で、検証用ビルドは保留した。後日、依頼者がTemp内EBWebViewの519件を手動削除し、空き3.81 GBを報告したため、配布ビルド・実GUI再走・ZIP照合を再開して成功した（本日の冒頭記録）。
+
+一時プロファイル試験の初回は終了コード1と残留を再現し、WebView2終了直後のファイルロックを仮説として最大3秒のPermissionError再試行を加えた。診断試験時の一時プロファイルは一部Tempに残り、当時の調査では古い`tmp########/EBWebView`が516件・約3.86 GBだった。対象確認後の削除は自動審査で`blocked by policy`となり、こちらからは削除していない。その後、依頼者がExplorerで519件を削除して検索0件と報告し、再開後の実測でも古い形式の残留は0件。現行配布版の正常終了は終了コード0で、新しい専用プロファイルが削除された。[現在の実測](docs/evidence/windows/priority-two/package/current/webview-profile-cleanup-20261201.json)。Tempに残る1件・1,370,280 bytesの専用プロファイルは以前の異常終了試験由来であり、削除していない。優先順位2の画面・出力・保存・再開の定義済みGUI確認は合格。実研究者評価と全製品の科学的受入条件は未完了。
+
 ## 4ペインの判読性と参照分布
 
 Q5・Q17・Q27〜30・Q38・Q43、R-07〜08・R-13・R-17・R-25・R-27・R-32・R-34・R-41、AC-06・AC-08〜10・AC-24、V-09〜11・V-17。先に4ペインで対象と単位が読める状態を確認し、次に一つの指標を参照分布と比較する。入力は元座標のある登録構造・配列、案件内の候補指標、出典・版・対象集団・条件と構成員を記述したローカル参照ファイル。出力は選択した指標名と単位、参照の件数と候補印、元行・出所・保存したハッシュである。正常例は同じ条件の既知値、ゼロ、構造の挿入番号と820×600での表示。境界例は単位・条件・対象領域が異なる参照、未記録の値、候補の複数観測、同じ版名の更新、旧案件と再開。参照各点を案件候補や測定値として加算しない。利用者の順序指定に従い、この操作の受入を確かめてから独立ウィンドウと拡張画面に着手する。
@@ -40,7 +64,7 @@ Q20・Q21・Q23・Q36、R-19〜21・R-24、AC-03・AC-05、V-02・V-09。プラ�
 
 最終Windows ZIPを展開し、ソースのUI資産と英語ガイドの一致、18本の実GUI再走を確認した。新規仮想環境では68件の回帰試験、ビルド、案件・カメラ・代表構造の復元を確認した。300候補・3,900観測行で比較応答262.8 msまでに2回の候補切替が入り、最後に選んだ候補が図に残った。同一端末で別の試験を並行した1回の実測である。[GUIの実測](docs/evidence/windows/workspace.json)・[公開抗体の画面](docs/evidence/windows/workspace-numbered.png)・[小さい画面](docs/evidence/windows/workspace-narrow.png)・[候補切替の実測](docs/evidence/windows/comparison-load.json)・[ZIP照合](docs/evidence/windows/bundle.json)・[クリーンビルド](docs/evidence/windows/clean-workspace-build.json)
 
-820×600の実画面では軸名・単位と構造著者番号52Aを読み取れた。配列・地図などの長い内容はペイン内でスクロールする。参照分布の受入後に、優先順位3の独立ウィンドウを実装・検証した。Libraryとの再利用、Design、Advanced Analytics、AI Integrationは引き続き未検証である。
+当時は820×600の表示で軸名・単位と構造著者番号52Aを読み取れ、参照分布と独立ウィンドウを検証した。Library・Designは2026-12-01に合成GUIでソース版・配布版を再走した（後段の記録と優先順位4の証拠を参照）。Advanced Analytics、AI Integration、実案件での研究者評価は引き続き未確認である。
 
 ## 2026-11-30 優先順位3：ネイティブ分離ペインと連動
 
@@ -48,7 +72,7 @@ Q5・Q9・Q17・Q19・Q33・Q34、R-08〜09、AC-17〜18、V-09・V-11・V-17を
 
 Windows 11・WebView2 158.0.4370.45の配布EXEとWindows ZIP展開版で再生した。ZIP版のSequences・Structures・workspaceの画面を目視し、タイトルとペイン内容、820×600のWebViewビューポートで切れや重なりがないことを確認した。これはOSウィンドウ自体を820×600にリサイズした計測ではない。さらに配布EXEを手動起動し、ネイティブタイトルバーの×でSequencesを閉じ、メイン画面への復帰とSQLiteに保存された`poppedPanes=[]`を照合した。プロジェクト切替時の分離画面状態破棄も単体試験に加えた。[ディレクトリ版再生](docs/evidence/windows/priority-three/pane-replay.json)・[ZIP版再生](docs/evidence/windows/priority-three/bundle/pane-replay.json)・[×閉じの実測](docs/evidence/windows/priority-three/native-x-close.json)・[Structures画面](docs/evidence/windows/priority-three/bundle/detached-structures-820x600.png)・[Sequences画面](docs/evidence/windows/priority-three/bundle/detached-sequences.png)。回帰試験84件、Windows EXE/ZIPビルドが合格した。
 
-実OSウィンドウのドラッグによるリサイズ、複数モニターやDPI差、長時間の3D負荷は未計測である。R-08の複数範囲連動、R-09のUndo/Redoを含む製品全体の受入、AC-17/18の全条件は未完了として残す。
+この2026-11-30再走時点ではOSウィンドウ自体のリサイズ、マウス範囲選択、複数モニター・DPI差、長時間の3D負荷を未計測としていた。翌日の再走で配列AA範囲の順方向・逆方向選択、位置依存Properties、厳密な残基対応、分離窓同期、再開、および配布版のOSウィンドウ820×600リサイズを確認した（冒頭の2026-12-01記録）。R-08ではDNA/コドンと一覧セル・範囲等の連動、R-09ではBookmarkとUndo/Redo、複数モニター・DPI差と長時間の3D負荷が残る。AC-17/18は合成案件での部分検証であり、製品全体の受入は未完了。
 
 ## 2026-11-30 公開参照分布の実装・実測
 
@@ -90,8 +114,8 @@ Q1・Q3・Q5・Q7・Q27・Q28・Q33・Q35、R-13・R-17・R-27・R-32・R-34、A
 | R-05 | 研究課題に応じた探索（Q2, Q4, Q30） | 実装中 | workbench.js | 候補別に個別測定点を選択。SAP等を使う課題は未検証。 |
 | R-06 | 配列設計結果の確認と納品（Q2, Q6, Q8, Q15） | 実装中 | design.py・desktop.py・tests/test_design.py・tests/library_replay.py | AA/DNAの置換・挿入・欠失、明示候補、意図、色付き差分履歴、注釈CDS再計算、停止/読み枠警告、重複検出、FASTA、元配列比較を実装。最新DNA GUI・配布版の再走と、配列設計オプションの科学的条件は未確認。 |
 | R-07 | 画面構成（Q5, Q17–Q20, Q39, Q43） | 実装中 | workspace.json・priority-one/workspace-narrow.png・priority-one/public-structure-narrow.png | 配布EXEの820×600で非対称4ペイン、軸・単位、実1IGT構造の著者52Aを確認。Library・Design・AIとの横断が残る。 |
-| R-08 | 選択連動（Q5, Q17, Q19, Q20, Q33, Q35） | 実装中 | workspace.json・independent.ja.md・priority-three/pane-replay.json | 候補色、測定列と図、モチーフと元配列・構造、DNA地図と塩基、分離窓間の候補・残基・カメラを照合。複数範囲連動が残る。 |
-| R-09 | ウィンドウ管理と観察状態（Q9, Q17, Q34） | 実装中 | desktop.json・workspace.json・priority-three/pane-replay.json | 残基、比較、カメラ、ペイン状態と分離窓を復元。×・Dock・再起動を照合。Undo/Redo、OS実寸リサイズと複数モニターが残る。 |
+| R-08 | 選択連動（Q5, Q17, Q19, Q20, Q33, Q35） | 実装中 | workspace.json・independent.ja.md・priority-three/package/range-replay-20261201/pane-replay.json | 候補色、測定列と図、モチーフ、DNA地図と塩基、分離窓間の候補・残基・カメラを照合。AA配列のドラッグ範囲は構造・Properties track・分離窓へ連動し、位置1–2を著者残基10/10Aの8原子へ対応付けた。DNA/コドン、一覧セル・範囲、他の選択経路を含む全連動は未完了。 |
+| R-09 | ウィンドウ管理と観察状態（Q9, Q17, Q34） | 実装中 | desktop.json・workspace.json・priority-three/package/range-replay-20261201/pane-replay.json | ペインのサイズ変更、最大化/復帰、非表示/再表示、×、Dock、別窓、選択範囲・カメラの保存と再開を合成GUIで照合。Bookmark、Undo/Redoと全状態での受入は未完了。 |
 | R-10 | プロジェクト（Q2, Q9, Q10, Q25, Q34） | 実装中 | project.py・desktop.json | 同案件のノートと選択を再起動後に確認。全対象を含む案件での完全復元が残る。 |
 | R-11 | 分子構成の汎用性（Q2, Q18, Q19, Q22, Q37） | 実装中 | project.py | 候補ごとの任意数の構成配列を保持。コンストラクト、試料、ADC修飾、複合体の明示モデルが必要。 |
 | R-12 | 構成要素の再利用（Q2, Q26, Q27） | 実装中 | library.py・tests/test_library.py・priority-four/package/library-replay.json | 独立`.ail`、自由区分・検索、原本バイト/ハッシュ保持、Projectとの比較/再利用、GenBank注釈の表示、Designへの同型挿入をソース版と配布版GUIで確認。SnapGene `.dna`のLibrary登録と環状トポロジーは未確認。 |
@@ -144,8 +168,8 @@ Q1・Q3・Q5・Q7・Q27・Q28・Q33・Q35、R-13・R-17・R-27・R-32・R-34、A
 | AC-14 | PCA等で未測定候補を観察 | 未確認 | — | 未測定候補を含む検証集合で座標を照合する。 |
 | AC-15 | 外部計算結果を取り込む | 実装中 | imports.py | 候補および構造別の外部スカラーを取り込み。残基単位の結果が残る。 |
 | AC-16 | 改変配列の納品 | 実装中 | design.py・desktop.py・tests/test_design.py・priority-four/package/library-replay.json | 注釈DNA置換後のCDS `MHMA`・成熟配列`MA`、フレーム/停止警告、塩基差、FASTA`ATGCATATGGCTTAA`とAA Library組立`MGA`をソース版・配布版GUIで照合。実研究者の検収は未確認。 |
-| AC-17 | プロジェクトを閉じて再開 | 実装中 | tests/library_replay.py・project.py・priority-four/package/library-replay.json・priority-four/package/design-after-restart.png | Libraryパス、選択Project、Design変更・意図・元配列比較を配布版プロセス再起動後にも照合。全製品状態は未確認。 |
-| AC-18 | ペインを非表示・最大化・別ウィンドウ化 | 実装中 | workspace.json・priority-three/pane-replay.json・priority-three/native-x-close.json | ペインの分離、複数窓間連動、Dock、再表示、タイトルバー×閉じを照合。OS実寸リサイズ、最大化・復帰等の全操作は未完了。 |
+| AC-17 | プロジェクトを閉じて再開 | 実装中 | tests/library_replay.py・project.py・priority-four/package/library-replay.json・priority-four/package/design-after-restart.png・priority-three/package/range-replay-20261201/pane-replay.json | Libraryパス、選択Project、Design変更・意図・元配列比較に加え、選択範囲・残基・分離窓・カメラをソース/配布GUIの再起動後に照合。全製品状態、実案件の再開は未確認。 |
+| AC-18 | ペインを非表示・最大化・別ウィンドウ化 | 実装中 | priority-two/package/current/workspace-package-20261201/workspace-replay.json・priority-three/package/range-replay-20261201/pane-replay.json | 合成GUIでペインの非表示/再表示、最大化/復帰、境界サイズ変更、別窓、選択・カメラ同期、Dock、タイトルバー×、ネイティブ窓820×600への変更を確認。実案件での全操作の評価は未確認。 |
 | AC-19 | 数百候補・大規模参照データを使用 | 実装中 | catalog-performance.json | 300件一覧で配列や構造の転送を除外。参照DB・GUI応答が残る。 |
 | AC-20 | 重い計算中に連続して抗体を選び直す | 実装中 | comparison-load.json | 300候補・3,900行の比較応答前に2回選択し、最後の候補と点が一致。他の重い計算で再走する。 |
 | AC-21 | 同義置換・構造変更・実験値変更 | 未確認 | — | 3種類の変更で影響範囲を独立判定してキャッシュを確認する。 |
@@ -164,13 +188,13 @@ Q1・Q3・Q5・Q7・Q27・Q28・Q33・Q35、R-13・R-17・R-27・R-32・R-34、A
 | V-08 | PCA・クラスタリングの特徴量選定、集約・正規化、欠測処理 | 未確認 | — | 特徴量・距離・正規化・欠測の判断を検証する。 |
 | V-09 | 塩基、翻訳残基、成熟配列、番号付け、構造座標の対応 | 実装中 | public-cds.json・public-structure.json・native-files.json | 塩基→翻訳→成熟鎖と、公開IMGT 58→登録53→著者D 52Aを確認。実案件で両経路が同一鎖を指すことを検証する。 |
 | V-10 | ADC、糖鎖、複合体、修飾、複数構造の必要なデータ表現範囲 | 未確認 | structures.py | 1モデルの正確な鎖を対象とする。ADC・糖鎖・修飾や部分構造は要検証。 |
-| V-11 | pywebview＋Mol*等の性能・配布・別ウィンドウ動作、既存コードとの適合 | 実装中 | SCIENTIFIC_UX.md・desktop.json・priority-three/pane-replay.json | WebView2＋3Dmolの描画、配布EXE/ZIPでの独立窓・同期・再起動を確認。長時間負荷、DPI・複数モニターとOS実寸リサイズが残る。 |
+| V-11 | pywebview＋Mol*等の性能・配布・別ウィンドウ動作、既存コードとの適合 | 実装中 | SCIENTIFIC_UX.md・desktop.json・priority-three/package/range-replay-20261201/pane-replay.json | WebView2＋3Dmol、配布EXEでの独立窓・選択/カメラ同期・再起動、820×600のネイティブ窓サイズ変更を確認。長時間負荷、DPI/複数モニター、他環境の配布検証が残る。 |
 | V-12 | SQLite・ファイル保存、参照データの更新・固定、バックアップ | 実装中 | project.py・references.py・test_project.py・test_references.py | SQLite取込と再起動を確認。参照は案件外の端末内ライブラリでハッシュ固定し、更新後も旧版を解決。破損参照を警告して案件起動を維持。バックアップ復元が残る。 |
 | V-13 | 基本版とDesign/Advancedの指標・編集境界、価格と認証 | 未確認 | GOAL.md | 仕様境界に従う。価格・認証方式は依頼者未決定。 |
 | V-14 | ローカルLLM接続、MCP、操作権限、承認と外部通信 | 未確認 | — | ローカル接続、対象・操作権限、確認要件を検証する。 |
 | V-15 | OS、インストール、配布・更新方式、企業ポリシー | 実装中 | build.ps1・windows/desktop.json | 同一Windows端末の配布物で再走。クリーン環境・企業ポリシーは未確認。 |
 | V-16 | 実データでの性能測定と受入基準 | 実装中 | catalog-performance.json | 合成3規模のSQLite実測。実データ・GUI・受入値を照合する。 |
-| V-17 | 着色同期、表示・プロット集合の操作、参照と選択状態のUI | 実装中 | workspace.json・reference-replay.json・independent.ja.md | 参照ヒストグラムと候補色・点選択、条件不一致の既定除外と明示追加、ハッシュ選択の保存・再開を実GUIで照合。範囲集合と他の連動経路が残る。 |
+| V-17 | 着色同期、表示・プロット集合の操作、参照と選択状態のUI | 実装中 | workspace.json・reference-replay.json・independent.ja.md・priority-three/package/range-replay-20261201/pane-replay.json | 参照ヒストグラムと候補色・点選択、条件不一致の既定除外と明示追加、状態の保存/再開に加え、AA範囲・アクティブ位置・構造対応を実GUIで照合。表の範囲選択、DNA/コドン、全選択経路は未完了。 |
 | V-18 | 参考製品の正式な特定、英語UI・テーマ等のデザイン詳細 | 実装中 | SCIENTIFIC_UX.md | Jalview・IGVの一次資料を参照。外観の参照製品の正式名称とテーマは未確定。 |
 
 ## 2026-11-27 座標連動の検証
