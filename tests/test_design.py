@@ -109,6 +109,8 @@ def test_design_rejects_stop_marker_and_invalid_range():
         design.apply("MA", "AA", [], [{"type": "replace", "start": 2, "end": 2, "value": "*"}])
     with pytest.raises(ValueError, match="outside the sequence"):
         design.apply("MA", "AA", [], [{"type": "insert", "start": 4, "end": 3, "value": "A"}])
+    with pytest.raises(ValueError, match="valid range within the current sequence"):
+        design.apply("MA", "AA", [], [{"type": "replace", "start": 3, "end": 3, "value": "A"}])
 
 
 @pytest.fixture

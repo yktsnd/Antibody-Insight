@@ -40,7 +40,8 @@
       draft.candidate = by("designCandidate").value;
     }
     view.designDraft = draft ? {
-      base: draft.base, operations: draft.operations, intent: by("designIntent").value,
+      base: draft.base, operations: draft.operations, redoOperations: draft.redoOperations || [],
+      intent: by("designIntent").value,
       name: by("designName").value, candidate: by("designCandidate").value,
       committedComponent: draft.committedComponent || null,
     } : null;
@@ -178,6 +179,7 @@
       by("designReason").disabled = draft.committedComponent != null;
       by("applyDesignEdit").disabled = draft.committedComponent != null;
       by("undoDesignEdit").disabled = draft.committedComponent != null || !draft.operations.length;
+      by("redoDesignEdit").disabled = draft.committedComponent != null || !draft.redoOperations?.length;
       by("resetDesignEdits").disabled = draft.committedComponent != null || !draft.operations.length;
       by("designLibraryPart").disabled = draft.committedComponent != null || !libraryParts.some(part => part.kind === draft.base.kind);
       by("designLibraryPosition").disabled = draft.committedComponent != null;
@@ -193,6 +195,7 @@
       by("designBaseSource").textContent = "";
       by("designCandidate").disabled = !project?.candidates.length;
       by("designCandidate").value = "";
+      by("redoDesignEdit").disabled = true;
       by("designExport").disabled = true;
       by("designAdd").disabled = true;
       by("compareDesignBase").disabled = true;
@@ -211,18 +214,20 @@
     render();
   }
 
-  async function setOperations(operations) {
+  async function setOperations(operations, redoOperations=[]) {
     const ticket = ++previewTicket;
     const calculated = await api().design_preview(project.session, draft.base, operations,
       by("designCandidate").value || null);
     if (ticket !== previewTicket) return;
     draft.operations = calculated.operations;
+    draft.redoOperations = redoOperations;
     result = calculated;
     draft.committedComponent = null;
     draft.intent = by("designIntent").value;
     draft.name = by("designName").value;
     draft.candidate = by("designCandidate").value;
-    view.designDraft = {base: draft.base, operations: draft.operations, intent: by("designIntent").value,
+    view.designDraft = {base: draft.base, operations: draft.operations, redoOperations: draft.redoOperations,
+      intent: by("designIntent").value,
       name: by("designName").value, candidate: by("designCandidate").value};
     await save();
     render();
@@ -234,10 +239,10 @@
       const sourceId = by("designBase").value;
       if (!sourceId) return;
       const base = await api().design_source(project.session, sourceId);
-      draft = {base, operations: [], intent: "", name: base.label + " design", candidate: ""};
+      draft = {base, operations: [], redoOperations: [], intent: "", name: base.label + " design", candidate: ""};
       sources();
       result = await api().design_preview(project.session, base, []);
-      view.designDraft = {base, operations: [], intent: "", name: draft.name, candidate: ""};
+      view.designDraft = {base, operations: [], redoOperations: [], intent: "", name: draft.name, candidate: ""};
       await save();
       render();
     } catch (error) { report(error); }
@@ -300,7 +305,19 @@
 
   async function removeLast() {
     if (!draft?.operations.length || draft.committedComponent) return;
-    try { await setOperations(draft.operations.slice(0, -1)); }
+    try {
+      await setOperations(draft.operations.slice(0, -1),
+        [...(draft.redoOperations || []), draft.operations[draft.operations.length - 1]]);
+    }
+    catch (error) { report(error); }
+  }
+
+  async function redoLast() {
+    if (!draft?.redoOperations?.length || draft.committedComponent) return;
+    try {
+      const operation = draft.redoOperations[draft.redoOperations.length - 1];
+      await setOperations([...draft.operations, operation], draft.redoOperations.slice(0, -1));
+    }
     catch (error) { report(error); }
   }
 
@@ -334,7 +351,7 @@
       const response = await api().design_commit(project.session, draft.base, draft.operations,
         by("designIntent").value, by("designCandidate").value, by("designName").value);
       draft.committedComponent = response.component_id;
-      view.designDraft = {base: draft.base, operations: draft.operations,
+      view.designDraft = {base: draft.base, operations: draft.operations, redoOperations: draft.redoOperations || [],
         intent: by("designIntent").value, name: by("designName").value,
         candidate: by("designCandidate").value, committedComponent: response.component_id};
       await save();
@@ -366,7 +383,8 @@
     candidates(); sources();
     const saved = data?.state?.designDraft;
     if (saved?.base && typeof saved.base.seq === "string") {
-      draft = {...saved, operations: Array.isArray(saved.operations) ? saved.operations : []};
+      draft = {...saved, operations: Array.isArray(saved.operations) ? saved.operations : [],
+        redoOperations: Array.isArray(saved.redoOperations) ? saved.redoOperations : []};
       sources();
       preview().catch(report);
     } else if (!draft?.committedComponent) {
@@ -392,6 +410,7 @@
   by("applyDesignEdit").addEventListener("click", applyEdit);
   by("designOperation").addEventListener("change", operationChanged);
   by("undoDesignEdit").addEventListener("click", removeLast);
+  by("redoDesignEdit").addEventListener("click", redoLast);
   by("resetDesignEdits").addEventListener("click", resetEdits);
   by("insertLibraryPart").addEventListener("click", insertLibraryPart);
   by("replaceLibraryPart").addEventListener("click", replaceWithLibraryPart);

@@ -1,5 +1,11 @@
 # 開発記録
 
+## 2026-12-01 Design編集のRedoと再開
+
+Q6・Q15・Q34、R-09・R-36、AC-16・AC-17、V-09・V-12。Designで利用者が明示した配列編集をUndo/Redoし、再計算結果・変更台帳・プロジェクト内の未確定Draftを同期して保存する。入力は配列原本、注釈、変更操作列、利用者が指定した編集理由・Library出典。出力はUndo/Redo後の配列と翻訳QC、対応する操作台帳、保存可能なDraft状態である。正常例はAA置換とCDS付きDNA編集をUndoして原本へ戻し、Redoで同じ配列・翻訳・変更台帳を復元すること。境界例はUndo後の新編集でRedo分岐を破棄する、無効編集で履歴を変えない、Projectへ登録した配列をUndo/Redoから変更しない、DraftとRedo履歴を終了・再起動後に復元することである。観察Bookmarkは編集履歴へ含めない。
+
+`design_ui.js`にRedo履歴をDraftへ保存し、Undo後に最後の操作を再適用する機能を実装した。無効範囲の利用者向けエラーも修正した。`pytest -q` 109件、Node構文検査、Pythonコンパイル、差分空白検査を通過。2026-12-01にソース版とWindows配布版の実GUI再走を完了し、AA/DNAのUndo/Redo、編集分岐破棄、無効編集後のRedo維持、確定済み配列の不変、プロセス再起動後のDraft/Redo復元を照合した。再起動後の`A→F`を実画面で適用し、JavaScriptエラー0件。証拠: [ソース版](docs/evidence/windows/priority-three/undo-redo-20261201/source/library-replay.json)、[配布版](docs/evidence/windows/priority-three/undo-redo-20261201/package/library-replay.json)、[配布版再開後](docs/evidence/windows/priority-three/undo-redo-20261201/package/redo-after-restart.png)。合成配列での設計操作の証拠であり、Bookmark、R-09全体、実研究者受入は未検証。
+
 ## 2026-12-01 DNA範囲からコドン・構造への正確な移動
 
 Q1・Q2・Q5・Q15・Q17・Q19・Q20・Q33・Q35、R-08、AC-03・AC-17、V-09・V-11・V-17。DNA上の選択塩基をCDS注釈・フレーム・鎖方向でコドンと翻訳残基に写し、同一候補内に完全一致するAA構成要素がある場合だけその範囲へ移動する。正常例は逆鎖の分割CDSでコドン2の一部を選び、対応タンパク質と構造へ移ること。境界例はイントロンをまたぐ連続DNA範囲、開始フレームより前、終止コドンのみ、未検証CDS、完全一致AAがない場合、成熟ペプチドの位置オフセットである。入力は出典検証済みCDSと既存の完全一致検索、出力は選択DNA区間、区間内の翻訳コドン/残基、元配列へ戻れる観察状態である。出典のない切断、配列、構造対応は推定しない。
@@ -127,7 +133,7 @@ Q1・Q3・Q5・Q7・Q27・Q28・Q33・Q35、R-13・R-17・R-27・R-32・R-34、A
 | R-06 | 配列設計結果の確認と納品（Q2, Q6, Q8, Q15） | 実装中 | design.py・desktop.py・tests/test_design.py・tests/library_replay.py | AA/DNAの置換・挿入・欠失、明示候補、意図、色付き差分履歴、注釈CDS再計算、停止/読み枠警告、重複検出、FASTA、元配列比較を実装。最新DNA GUI・配布版の再走と、配列設計オプションの科学的条件は未確認。 |
 | R-07 | 画面構成（Q5, Q17–Q20, Q39, Q43） | 実装中 | workspace.json・priority-one/workspace-narrow.png・priority-one/public-structure-narrow.png | 配布EXEの820×600で非対称4ペイン、軸・単位、実1IGT構造の著者52Aを確認。Library・Design・AIとの横断が残る。 |
 | R-08 | 選択連動（Q5, Q17, Q19, Q20, Q33, Q35） | 実装中 | workspace.json・independent.ja.md・priority-three/package/range-replay-20261201/pane-replay.json | 候補色、測定列と図、モチーフ、DNA地図と塩基、分離窓間の候補・残基・カメラを照合。AA配列のドラッグ範囲は構造・Properties track・分離窓へ連動し、位置1–2を著者残基10/10Aの8原子へ対応付けた。DNA/コドン、一覧セル・範囲、他の選択経路を含む全連動は未完了。 |
-| R-09 | ウィンドウ管理と観察状態（Q9, Q17, Q34） | 実装中 | desktop.json・workspace.json・priority-three/package/range-replay-20261201/pane-replay.json | ペインのサイズ変更、最大化/復帰、非表示/再表示、×、Dock、別窓、選択範囲・カメラの保存と再開を合成GUIで照合。Bookmark、Undo/Redoと全状態での受入は未完了。 |
+| R-09 | ウィンドウ管理と観察状態（Q9, Q17, Q34） | 実装中 | desktop.json・workspace.json・priority-three/package/range-replay-20261201/pane-replay.json・priority-three/undo-redo-20261201/package/library-replay.json | ペインのサイズ変更、最大化/復帰、非表示/再表示、×、Dock、別窓、選択範囲・カメラの保存と再開に加え、Design配列編集のUndo/Redo・Draft履歴再開を合成GUIで照合。Bookmark、全状態での受入は未完了。 |
 | R-10 | プロジェクト（Q2, Q9, Q10, Q25, Q34） | 実装中 | project.py・desktop.json | 同案件のノートと選択を再起動後に確認。全対象を含む案件での完全復元が残る。 |
 | R-11 | 分子構成の汎用性（Q2, Q18, Q19, Q22, Q37） | 実装中 | project.py | 候補ごとの任意数の構成配列を保持。コンストラクト、試料、ADC修飾、複合体の明示モデルが必要。 |
 | R-12 | 構成要素の再利用（Q2, Q26, Q27） | 実装中 | library.py・tests/test_library.py・priority-four/package/library-replay.json | 独立`.ail`、自由区分・検索、原本バイト/ハッシュ保持、Projectとの比較/再利用、GenBank注釈の表示、Designへの同型挿入をソース版と配布版GUIで確認。SnapGene `.dna`のLibrary登録と環状トポロジーは未確認。 |
@@ -154,7 +160,7 @@ Q1・Q3・Q5・Q7・Q27・Q28・Q33・Q35、R-13・R-17・R-27・R-32・R-34、A
 | R-33 | インポート（Q1, Q7, Q14, Q28, Q32） | 実装中 | public-snapgene.json・native-files.json | 公開.dnaとExcelを同じ案件に取り込み、注釈と配列長を照合。委託先の実受領案件を検証する。 |
 | R-34 | エクスポート・スナップショット（Q2, Q8, Q32） | 実装中 | native-files.json・test_mature_coordinates.py・reference-replay.json | 登録・成熟FASTA、表示中のグラフPNG、比較Excelを読み戻した。参照分布PNGは折返し出典・候補名・単位付き軸、Excelは全構成員と候補の包含理由を保持。構造PNGと案件内Bookmarkも確認。配列図と複数ペインをまとめる出力が残る。 |
 | R-35 | 基本版と拡張版（Q6, Q11, Q13, Q14, Q39–Q41） | 未確認 | GOAL.md | 基本版の検証・出力を保ち、拡張境界は仕様と照合する。 |
-| R-36 | Design（Q6, Q15, Q26） | 実装中 | design.py・desktop.py・ui/design_ui.js・tests/test_design.py | 汎用編集、色付き変更表、意図/Undo/Reset、Library組立、明示候補登録、注釈CDS翻訳と成熟ペプチドの完全一致、フレーム/停止/境界/重複警告を実装。ライセンス、codon optimization条件、変異体一括生成、SP切断/鎖再構成/CDR graft/プラスミド設計の個別操作は未確定・未実装。 |
+| R-36 | Design（Q6, Q15, Q26） | 実装中 | design.py・desktop.py・ui/design_ui.js・tests/test_design.py・priority-three/undo-redo-20261201/package/library-replay.json | 汎用編集、色付き変更表、意図/Undo/Redo/Reset、Library組立、明示候補登録、注釈CDS翻訳と成熟ペプチドの完全一致、フレーム/停止/境界/重複警告を実装。ライセンス、codon optimization条件、変異体一括生成、SP切断/鎖再構成/CDR graft/プラスミド設計の個別操作は未確定・未実装。 |
 | R-37 | Advanced Analytics（Q11, Q20, Q29） | 未確認 | — | 対象範囲・参照条件を明示した再計算を検証する。 |
 | R-38 | AI Integration（Q13, Q14, Q39–Q41） | 未確認 | — | ローカルLLM・MCP・確認付き取込と既存操作を検証する。 |
 | R-39 | 利用形態（Q12, Q16, Q17, Q35） | 実装中 | desktop.py・windows/desktop.json | Windows版を構築し同一端末で起動。クリーン端末での配布検証が残る。 |
@@ -180,7 +186,7 @@ Q1・Q3・Q5・Q7・Q27・Q28・Q33・Q35、R-13・R-17・R-27・R-32・R-34、A
 | AC-14 | PCA等で未測定候補を観察 | 未確認 | — | 未測定候補を含む検証集合で座標を照合する。 |
 | AC-15 | 外部計算結果を取り込む | 実装中 | imports.py | 候補および構造別の外部スカラーを取り込み。残基単位の結果が残る。 |
 | AC-16 | 改変配列の納品 | 実装中 | design.py・desktop.py・tests/test_design.py・priority-four/package/library-replay.json | 注釈DNA置換後のCDS `MHMA`・成熟配列`MA`、フレーム/停止警告、塩基差、FASTA`ATGCATATGGCTTAA`とAA Library組立`MGA`をソース版・配布版GUIで照合。実研究者の検収は未確認。 |
-| AC-17 | プロジェクトを閉じて再開 | 実装中 | tests/library_replay.py・project.py・priority-four/package/library-replay.json・priority-four/package/design-after-restart.png・priority-three/package/range-replay-20261201/pane-replay.json | Libraryパス、選択Project、Design変更・意図・元配列比較に加え、選択範囲・残基・分離窓・カメラをソース/配布GUIの再起動後に照合。全製品状態、実案件の再開は未確認。 |
+| AC-17 | プロジェクトを閉じて再開 | 実装中 | tests/library_replay.py・project.py・priority-four/package/library-replay.json・priority-four/package/design-after-restart.png・priority-three/package/range-replay-20261201/pane-replay.json・priority-three/undo-redo-20261201/package/library-replay.json | Libraryパス、選択Project、Design変更・意図・元配列比較と未確定Redo履歴に加え、選択範囲・残基・分離窓・カメラをソース/配布GUIの再起動後に照合。全製品状態、実案件の再開は未確認。 |
 | AC-18 | ペインを非表示・最大化・別ウィンドウ化 | 実装中 | priority-two/package/current/workspace-package-20261201/workspace-replay.json・priority-three/package/range-replay-20261201/pane-replay.json | 合成GUIでペインの非表示/再表示、最大化/復帰、境界サイズ変更、別窓、選択・カメラ同期、Dock、タイトルバー×、ネイティブ窓820×600への変更を確認。実案件での全操作の評価は未確認。 |
 | AC-19 | 数百候補・大規模参照データを使用 | 実装中 | catalog-performance.json | 300件一覧で配列や構造の転送を除外。参照DB・GUI応答が残る。 |
 | AC-20 | 重い計算中に連続して抗体を選び直す | 実装中 | comparison-load.json | 300候補・3,900行の比較応答前に2回選択し、最後の候補と点が一致。他の重い計算で再走する。 |

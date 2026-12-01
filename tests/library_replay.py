@@ -34,7 +34,7 @@ def verify(output, executable=None):
         before = project.summary(project_path)
         component = next(row for row in before["components"] if row["kind"] == "AA")
         candidate = next(row for row in before["candidates"] if row["id"] == component["candidate"])
-        receipt = {"requirements": ["Q2", "Q6", "Q15", "Q26", "Q27", "R-12", "R-14", "R-36",
+        receipt = {"requirements": ["Q2", "Q6", "Q15", "Q26", "Q27", "Q34", "R-09", "R-12", "R-14", "R-36",
                                      "AC-11", "AC-16", "AC-17", "V-07", "V-09", "V-12"],
                    "fixture": "synthetic sequences and observations only", "errors": []}
         old_home = os.environ.get("ANTIBODY_INSIGHT_REFERENCE_HOME")
@@ -222,6 +222,16 @@ def verify(output, executable=None):
             page.locator("#applyDesignEdit").click()
             expect(page.locator("#designTranslationRows")).to_contain_text("MHMA")
             expect(page.locator("#designWarnings")).to_contain_text("Example mature peptide")
+            page.locator("#undoDesignEdit").click()
+            expect(page.locator("#designTranslationRows")).to_contain_text("MPMA")
+            assert page.locator("#designFinalSequence").evaluate("e=>e.textContent.replace(/[\\s\\d]/g,'')") == "ATGCCTATGGCTTAA"
+            expect(page.locator("#redoDesignEdit")).to_be_enabled()
+            page.locator("#redoDesignEdit").click()
+            expect(page.locator("#designTranslationRows")).to_contain_text("MHMA")
+            assert page.locator("#designFinalSequence").evaluate("e=>e.textContent.replace(/[\\s\\d]/g,'')") == "ATGCATATGGCTTAA"
+            expect(page.locator("#redoDesignEdit")).to_be_disabled()
+            receipt["dna_undo_redo"] = {"base_translation": "MPMA", "designed_translation": "MHMA",
+                "undo_restored_base": True, "redo_replayed_same_change": True}
             page.screenshot(path=str(output / "design-dna-translation.png"))
             page.locator("#designExport").click()
             choose_file(pid, design_dna_fasta)
@@ -260,10 +270,27 @@ def verify(output, executable=None):
             expect(page.locator(".design-diff-after")).to_have_text("G")
             page.locator("#undoDesignEdit").click()
             expect(page.locator("#designFinalSequence")).to_contain_text("MA")
+            expect(page.locator("#redoDesignEdit")).to_be_enabled()
+            page.locator("#designStart").fill("99")
+            page.locator("#designEnd").fill("99")
+            page.locator("#designValue").fill("F")
+            page.locator("#applyDesignEdit").click()
+            expect(page.locator("#status")).to_contain_text("valid range within the current sequence")
+            expect(page.locator("#designFinalSequence")).to_contain_text("MA")
+            expect(page.locator("#redoDesignEdit")).to_be_enabled()
+            page.locator("#redoDesignEdit").click()
+            expect(page.locator("#designFinalSequence")).to_contain_text("MG")
+            expect(page.locator("#redoDesignEdit")).to_be_disabled()
+            page.locator("#undoDesignEdit").click()
+            expect(page.locator("#designFinalSequence")).to_contain_text("MA")
+            expect(page.locator("#redoDesignEdit")).to_be_enabled()
             page.locator("#designLibraryPosition").fill("2")
             page.locator("#insertLibraryPart").click()
             expect(page.locator("#designFinalSequence")).to_contain_text("MGA")
             expect(page.locator("#designLedger")).to_contain_text("SHA-256")
+            expect(page.locator("#redoDesignEdit")).to_be_disabled()
+            receipt["aa_undo_redo"] = {"undo_restored_base": True, "redo_restored_library_replacement": True,
+                "invalid_edit_preserved_redo": True, "new_edit_cleared_old_redo": True}
             page.screenshot(path=str(output / "design-before-after.png"))
             page.locator("#designExport").click()
             choose_file(pid, design_fasta)
@@ -290,6 +317,7 @@ def verify(output, executable=None):
             receipt.update(result)
             assert not receipt["errors"], receipt["errors"]
             def resume(page, pid):
+                page.on("pageerror", lambda error: receipt["errors"].append(str(error)))
                 expect(page.locator("#identity")).to_contain_text("Example A / SP design test")
                 expect(page.locator("#sequenceBody")).to_contain_text("100.0% letter identity")
                 page.locator("#designTab").click()
@@ -297,11 +325,56 @@ def verify(output, executable=None):
                 expect(page.locator("#designName")).to_have_value("SP design test")
                 expect(page.locator("#designFinalSequence")).to_contain_text("MGA")
                 expect(page.locator("#designAdd")).to_be_disabled()
+                expect(page.locator("#undoDesignEdit")).to_be_disabled()
+                expect(page.locator("#redoDesignEdit")).to_be_disabled()
                 page.screenshot(path=str(output / "design-after-restart.png"))
                 receipt["process_restart"] = "Project selection, Library path, Design changes and base comparison restored"
+
+                page.locator("#newDesign").click()
+                page.locator("#designBase").select_option(component["id"])
+                page.locator("#loadDesignBase").click()
+                expect(page.locator("#designForm")).to_be_visible()
+                page.locator("#designName").fill("Undo Redo persistence test")
+                page.locator("#designIntent").fill("Synthetic verification of saved redo history.")
+                page.locator("#designCandidate").select_option(candidate["id"])
+                page.locator("#designOperation").select_option("replace")
+                page.locator("#designStart").fill("2")
+                page.locator("#designEnd").fill("2")
+                page.locator("#designValue").fill("F")
+                page.locator("#designReason").fill("Synthetic R-09 replay.")
+                page.locator("#applyDesignEdit").click()
+                expect(page.locator("#designFinalSequence")).to_contain_text("MF")
+                page.locator("#undoDesignEdit").click()
+                expect(page.locator("#designFinalSequence")).to_contain_text("MA")
+                expect(page.locator("#undoDesignEdit")).to_be_disabled()
+                expect(page.locator("#redoDesignEdit")).to_be_enabled()
+                page.evaluate("save()")
+                assert page.evaluate("[view.designDraft.operations.length,view.designDraft.redoOperations.length]") == [0,1]
+                page.screenshot(path=str(output / "redo-draft-before-restart.png"))
+
+            def resume_redo(page, pid):
+                page.on("pageerror", lambda error: receipt["errors"].append(str(error)))
+                page.locator("#designTab").click()
+                expect(page.locator("#designName")).to_have_value("Undo Redo persistence test")
+                expect(page.locator("#designFinalSequence")).to_contain_text("MA")
+                expect(page.locator("#undoDesignEdit")).to_be_disabled()
+                expect(page.locator("#redoDesignEdit")).to_be_enabled()
+                assert page.evaluate("[view.designDraft.operations.length,view.designDraft.redoOperations.length]") == [0,1]
+                page.locator("#redoDesignEdit").click()
+                expect(page.locator("#designFinalSequence")).to_contain_text("MF")
+                expect(page.locator("#undoDesignEdit")).to_be_enabled()
+                expect(page.locator("#redoDesignEdit")).to_be_disabled()
+                assert page.evaluate("view.designDraft.operations[0].before+'→'+view.designDraft.operations[0].after") == "A→F"
+                page.screenshot(path=str(output / "redo-after-restart.png"))
+                receipt["redo_persisted"] = {"draft_restored": True, "redo_replayed_after_restart": True,
+                    "operation": "A→F", "errors": []}
+
             resumed = run(project_path, output, False, executable, resume, window_size=(820, 600))
             receipt["restart_webview"] = resumed["webview"]
             assert not resumed["errors"], resumed["errors"]
+            redo_resumed = run(project_path, output, False, executable, resume_redo, window_size=(820, 600))
+            receipt["redo_restart_webview"] = redo_resumed["webview"]
+            assert not redo_resumed["errors"], redo_resumed["errors"]
             receipt["pass"] = True
             (output / "library-replay.json").write_text(json.dumps(receipt, indent=2), encoding="utf-8")
             return receipt
