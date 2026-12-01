@@ -224,7 +224,7 @@ def apply(base, kind, features, operations):
             recorded_end = start - 1
         elif operation in {"replace", "delete"}:
             if not isinstance(end, int) or end < start or end > len(current):
-                raise ValueError(f"Design operation {index} has an invalid one-based range.")
+                raise ValueError("Select a valid range within the current sequence.")
             before = current[start - 1:end]
             if operation == "delete":
                 after = ""

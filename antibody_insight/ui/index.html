@@ -57,7 +57,7 @@
 <div class="design-edit-controls"><label>Operation <select id="designOperation"><option value="replace">Replace range</option><option value="insert">Insert before position</option><option value="delete">Delete range</option></select></label><label>Start <input id="designStart" type="number" min="1" value="1"></label><label>End <input id="designEnd" type="number" min="1" value="1"></label></div>
 <label id="designValueLabel">Replacement sequence <input id="designValue" autocomplete="off" spellcheck="false"></label>
 <label>Change reason <input id="designReason" maxlength="1000" placeholder="Optional, specific to this edit"></label>
-<div class="strip"><button id="applyDesignEdit">Apply change</button><button id="undoDesignEdit" disabled>Undo last</button><button id="resetDesignEdits" disabled>Reset changes</button></div>
+<div class="strip"><button id="applyDesignEdit">Apply change</button><button id="undoDesignEdit" disabled>Undo last</button><button id="redoDesignEdit" disabled>Redo last</button><button id="resetDesignEdits" disabled>Reset changes</button></div>
 </fieldset>
 <fieldset class="design-operation"><legend>Use a Library part</legend><div class="strip"><label>Library part <select id="designLibraryPart"><option value="">Choose a same-type part</option></select></label><label>Before position <input id="designLibraryPosition" type="number" min="1" value="1"></label><button id="insertLibraryPart" disabled>Insert part</button><button id="replaceLibraryPart" disabled>Replace selected range</button></div><small>Replace uses the Start and End range above. Type, source name and SHA-256 are retained in the change ledger.</small></fieldset>
 <h2>Change ledger</h2><div id="designLedger"></div>
