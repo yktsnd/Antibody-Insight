@@ -1,5 +1,17 @@
 # 開発記録
 
+## 2026-12-01 DNA範囲からコドン・構造への正確な移動
+
+Q1・Q2・Q5・Q15・Q17・Q19・Q20・Q33・Q35、R-08、AC-03・AC-17、V-09・V-11・V-17。DNA上の選択塩基をCDS注釈・フレーム・鎖方向でコドンと翻訳残基に写し、同一候補内に完全一致するAA構成要素がある場合だけその範囲へ移動する。正常例は逆鎖の分割CDSでコドン2の一部を選び、対応タンパク質と構造へ移ること。境界例はイントロンをまたぐ連続DNA範囲、開始フレームより前、終止コドンのみ、未検証CDS、完全一致AAがない場合、成熟ペプチドの位置オフセットである。入力は出典検証済みCDSと既存の完全一致検索、出力は選択DNA区間、区間内の翻訳コドン/残基、元配列へ戻れる観察状態である。出典のない切断、配列、構造対応は推定しない。
+
+実装前に既存の`codon_positions`・`residue_at`が個々の塩基とコドンを対応付ける一方、マウスで選んだDNA範囲の翻訳残基を集合で返す処理はなく、DNA選択をAA構造へ移す直接操作もないことを確認した。注釈済み座標と完全一致するAAだけを接続先とし、範囲に含まれるイントロン・非CDS塩基は翻訳位置に含めず、数を明示する。
+
+`coding_range_context`を追加し、元DNA上の包含範囲をCDSの注釈順・鎖方向・フレームに沿ってコドンへ写す。12 bpの合成環状配列では範囲1–12に開始・第2コドン・終止コドンが含まれ、翻訳残基1–2、分割CDS外3塩基を表示した。範囲8–9は逆鎖の第2コドン[9,8,4]の一部[9,8]として表示し、1塩基の不足を破線で区別する。対応する同一候補内の完全一致Peptide 1–2へ移ると、構造座標は著者残基10と10Aの8原子を選び、構造範囲を1–2と表示した。「Go to source DNA selection」で元の塩基範囲と選択位置へ戻る。
+
+ソース版とWindows配布版のWebView2 158.0.4370.45で実GUI操作・保存・アプリ再起動後のDNA範囲8–9/位置9の復元を確認し、JavaScript例外は0件。[ソース再走](docs/evidence/windows/priority-three/source/dna-range-restart-replay-20261201/desktop.json)・[配布版再走](docs/evidence/windows/priority-three/package/dna-range-restart-replay-20261201/desktop.json)・[DNA範囲の画面](docs/evidence/windows/priority-three/package/dna-range-restart-replay-20261201/dna-range-codons.png)・[構造対応の画面](docs/evidence/windows/priority-three/package/dna-range-restart-replay-20261201/dna-range-mapped-structure.png)。Windows ZIPは1,107項目、35,966,760 bytes、全項目の展開検査に成功し、SHA-256は`fe552ebfd8f29943cba62c457c15d0207fec9de6550285b9ff0f3862d08ba518`。[配布物検査](docs/evidence/windows/priority-three/package/dna-range-restart-replay-20261201/bundle-integrity.json)。全回帰は109件通過、`node --check`、`py_compile`、`git diff --check`も成功。
+
+この証拠は合成入力でのDNA→翻訳配列→構造の一つの連動経路を閉じたもの。R-08の他経路（全候補・プロット・番号付け・分離ペインを含む）、全受入条件、実研究者による実データ評価は未完了であり、製品全体の完了とは扱わない。
+
 ## 2026-12-01 一時領域整理後の再開と配列範囲選択
 
 依頼者がExplorerでTemp内のEBWebViewプロファイル519件を完全削除し、検索0件、C:空き3.81 GBと報告した。再開時実測は4,047,273,984 bytes空き、古い`tmp########/EBWebView`は0件。配布ビルドと実GUI試験後は2,957,103,104 bytes、今回の回帰確認後は2,925,559,712 bytes空きで、古い形式の残留は引き続き0件。以前の異常終了試験が残した専用プロファイルは1件・1,370,280 bytesのままなので削除していない。最新の配布版正常終了試験は終了コード0で、新しい一時プロファイルが削除された。[配布版の終了試験](docs/evidence/windows/priority-two/package/current/webview-profile-cleanup-20261201.json)

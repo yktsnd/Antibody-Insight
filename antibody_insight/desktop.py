@@ -714,6 +714,13 @@ class Desktop:
                 self._inspected = project.component_detail(self._path,component)
             return imports.coding_context(self._inspected,feature,position,residue)
 
+    def codon_range(self, session, component, feature, start, end, active_position=None):
+        with self._lock:
+            self._check(session)
+            if self._inspected is None or self._inspected["id"] != component:
+                self._inspected = project.component_detail(self._path,component)
+            return imports.coding_range_context(self._inspected,feature,start,end,active_position)
+
     def sequence_properties(self,session,component,start,end,position):
         from .properties import inspect
         with self._lock:

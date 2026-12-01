@@ -1,0 +1,69 @@
+[
+  {
+    "pass": true,
+    "webview": "158.0.4370.45",
+    "errors": [],
+    "observations": {
+      "dna_range_to_structure": {
+        "source_dna_range": [
+          1,
+          12
+        ],
+        "outside_translated_codon_bases": 3,
+        "translated_protein_range": [
+          1,
+          2
+        ],
+        "coordinate_mapping": {
+          "mapping": [
+            [
+              10,
+              ""
+            ],
+            [
+              10,
+              "A"
+            ]
+          ],
+          "atom_count": 8,
+          "residues": [
+            "10",
+            "10A"
+          ]
+        }
+      },
+      "source_range_restored": true,
+      "partial_split_codon_round_trip": {
+        "source_bases": [
+          8,
+          9
+        ],
+        "translation_residue": 2,
+        "single_residue_range_collapses_to_position": true,
+        "restored": true
+      },
+      "dna_range_saved_for_restart": {
+        "source_bases": [
+          8,
+          9
+        ],
+        "active_position": 9
+      }
+    }
+  },
+  {
+    "pass": true,
+    "webview": "158.0.4370.45",
+    "errors": [],
+    "observations": {
+      "dna_range_reopened": {
+        "source_bases": [
+          8,
+          9
+        ],
+        "active_position": 9,
+        "restored": true
+      }
+    }
+  }
+]

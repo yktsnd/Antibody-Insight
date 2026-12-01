@@ -194,6 +194,60 @@ def coding_context(component, feature_index, position, residue=None):
     return dict(selected=selected, rows=rows, last=last)
 
 
+def coding_range_context(component, feature_index, start, end, active_position=None):
+    """Map an inclusive source-DNA range to only its annotated coding codons."""
+    features = component.get("features", [])
+    if type(feature_index) is not int or not 0 <= feature_index < len(features):
+        raise ValueError("Select a CDS annotation.")
+    feature = features[feature_index]
+    if component.get("kind") != "DNA" or not feature.get("coding"):
+        raise ValueError("No verified codon correspondence for this annotation.")
+    sequence_length = len(component.get("seq", ""))
+    if (type(start) is not int or type(end) is not int or start < 1 or end < start
+            or end > sequence_length):
+        raise ValueError("Select a valid DNA range.")
+
+    frame = feature["coding"]["frame_offset"]
+    last = last_codon(feature)
+    selected_codons = set()
+    offset_before_part = 0
+    for part_start, part_end, strand in feature["parts"]:
+        low = max(start, part_start)
+        high = min(end, part_end)
+        if low <= high:
+            if strand == 1:
+                first_offset = offset_before_part + low - part_start
+                last_offset = offset_before_part + high - part_start
+            else:
+                first_offset = offset_before_part + part_end - high
+                last_offset = offset_before_part + part_end - low
+            first_residue = (first_offset - frame) // 3 + 1
+            last_residue = (last_offset - frame) // 3 + 1
+            selected_codons.update(range(max(1, first_residue), min(last, last_residue) + 1))
+        offset_before_part += part_end - part_start + 1
+
+    rows = []
+    mapped_bases = set()
+    translated_residues = []
+    for index in sorted(selected_codons):
+        bases = codon_positions(feature, index)
+        selected_bases = [position for position in bases if start <= position <= end]
+        mapped_bases.update(selected_bases)
+        amino_acid = feature["translation"][index - 1] if index <= len(feature["translation"]) else "*"
+        if amino_acid != "*":
+            translated_residues.append(index)
+        codon = "".join(component["seq"][position - 1] for position in bases)
+        if feature["parts"][0][2] == -1:
+            codon = complement(codon)
+        rows.append(dict(index=index, aa=amino_acid, codon=codon, bases=bases,
+                         selected_bases=selected_bases))
+
+    active = residue_at(feature, active_position) if type(active_position) is int else None
+    return dict(start=start, end=end, rows=rows, residues=translated_residues,
+                active_residue=active,
+                outside_translated_codon_bases=end - start + 1 - len(mapped_bases))
+
+
 def read_feature(f, item):
     label = next((f.qualifiers[k][0] for k in ("label", "gene", "product") if f.qualifiers.get(k)), f.type)
     feat = dict(label=label, type=f.type, location=str(f.location), parts=[], translation=None, coding=None)
