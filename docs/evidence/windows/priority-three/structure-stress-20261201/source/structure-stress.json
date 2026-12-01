@@ -1,0 +1,2105 @@
+{
+  "requirements": [
+    "Q35",
+    "R-42",
+    "AC-23",
+    "V-11",
+    "V-16"
+  ],
+  "scope": "synthetic long-duration structure switching and zoom diagnostic",
+  "acceptance_threshold": "Not specified in PRD; measurements are reported without inventing one.",
+  "synthetic_fixture": {
+    "residues_per_model": 400,
+    "fixtures": [
+      {
+        "filename": "synthetic-400-A.pdb",
+        "sha256": "d0f2417c250844497ad394364694ad42eaf9ff969f95891ea7de291d68e414d2",
+        "bytes": 162135,
+        "atoms": 2000,
+        "mapped_residues": 400,
+        "source": "synthetic; no experimental measurements"
+      },
+      {
+        "filename": "synthetic-400-B.pdb",
+        "sha256": "649e27538e52c49114755edf0ef6dd27481aaf33cec64743cd968ac450f04b02",
+        "bytes": 162135,
+        "atoms": 2000,
+        "mapped_residues": 400,
+        "source": "synthetic; no experimental measurements"
+      }
+    ]
+  },
+  "cycles": 50,
+  "system": {
+    "platform": "Windows-11-10.0.26200-SP0",
+    "python": "3.12.10 (tags/v3.12.10:0cc8128, Apr  8 2025, 12:21:36) [MSC v.1943 64 bit (AMD64)]"
+  },
+  "boundary_cases": {
+    "coordinate_free_component": {
+      "status": "No coordinates registered",
+      "visible_models": 0
+    },
+    "return_to_large_component": {
+      "used_js_heap_bytes": 37704842,
+      "js_heap_limit_bytes": 4178837504,
+      "canvas_count": 1,
+      "canvas_size": [
+        1444,
+        570
+      ],
+      "model_count": 1,
+      "scene_children": 1,
+      "renderer_memory": {
+        "geometries": 2,
+        "textures": 0
+      },
+      "renderer_program_count": null,
+      "webgl_context_available": true,
+      "webgl_context_lost": false,
+      "context_loss_events": 0,
+      "active_model_id": "7177de9d5a534cbfa71b9de8c565e07e",
+      "mapped_residues": 400,
+      "camera_view": [
+        -0.27181249999999907,
+        -0.07028750000000013,
+        -0.2814575000000004,
+        -11.148914378223594,
+        0,
+        0,
+        0,
+        1
+      ]
+    }
+  },
+  "webview2_runtime": "158.0.4370.45",
+  "application_pid": 18060,
+  "structure_ids": [
+    "7177de9d5a534cbfa71b9de8c565e07e",
+    "22c029ff9f8e4df3964a543d18f40938"
+  ],
+  "startup_sample": {
+    "used_js_heap_bytes": 25587418,
+    "js_heap_limit_bytes": 4178837504,
+    "canvas_count": 1,
+    "canvas_size": [
+      1444,
+      570
+    ],
+    "model_count": 1,
+    "scene_children": 1,
+    "renderer_memory": {
+      "geometries": 2,
+      "textures": 0
+    },
+    "renderer_program_count": null,
+    "webgl_context_available": true,
+    "webgl_context_lost": false,
+    "context_loss_events": null,
+    "active_model_id": "7177de9d5a534cbfa71b9de8c565e07e",
+    "mapped_residues": 400,
+    "camera_view": [
+      -0.27181249999999907,
+      -0.07028750000000013,
+      -0.2814575000000004,
+      -11.148914378223566,
+      0,
+      0,
+      0,
+      1
+    ]
+  },
+  "startup_canvas_listeners": {
+    "available": true,
+    "total": 7,
+    "by_type": {
+      "webglcontextlost": 1,
+      "mousedown": 1,
+      "touchstart": 1,
+      "wheel": 1,
+      "mousemove": 1,
+      "touchmove": 1,
+      "contextmenu": 1
+    }
+  },
+  "samples": [
+    {
+      "cycle": 0,
+      "javascript": {
+        "used_js_heap_bytes": 75781533,
+        "js_heap_limit_bytes": 4178837504,
+        "canvas_count": 1,
+        "canvas_size": [
+          1444,
+          570
+        ],
+        "model_count": 1,
+        "scene_children": 1,
+        "renderer_memory": {
+          "geometries": 2,
+          "textures": 0
+        },
+        "renderer_program_count": null,
+        "webgl_context_available": true,
+        "webgl_context_lost": false,
+        "context_loss_events": 0,
+        "active_model_id": "22c029ff9f8e4df3964a543d18f40938",
+        "mapped_residues": 400,
+        "camera_view": [
+          -0.4251624999999974,
+          -0.2591150000000005,
+          -7.9558350000000075,
+          -13.366674020906089,
+          0,
+          0,
+          0,
+          1
+        ]
+      },
+      "process": {
+        "process_count": 8,
+        "processes": [
+          {
+            "pid": 18060,
+            "parent_pid": 8496,
+            "name": "python.exe",
+            "working_set_bytes": 3596288,
+            "private_bytes": 860160
+          },
+          {
+            "pid": 13032,
+            "parent_pid": 18060,
+            "name": "python.exe",
+            "working_set_bytes": 98185216,
+            "private_bytes": 325615616
+          },
+          {
+            "pid": 4356,
+            "parent_pid": 13032,
+            "name": "msedgewebview2.exe",
+            "working_set_bytes": 94359552,
+            "private_bytes": 32030720
+          },
+          {
+            "pid": 24536,
+            "parent_pid": 4356,
+            "name": "msedgewebview2.exe",
+            "working_set_bytes": 8339456,
+            "private_bytes": 2625536
+          },
+          {
+            "pid": 6756,
+            "parent_pid": 4356,
+            "name": "msedgewebview2.exe",
+            "working_set_bytes": 161165312,
+            "private_bytes": 140091392
+          },
+          {
+            "pid": 16068,
+            "parent_pid": 4356,
+            "name": "msedgewebview2.exe",
+            "working_set_bytes": 37965824,
+            "private_bytes": 16097280
+          },
+          {
+            "pid": 16004,
+            "parent_pid": 4356,
+            "name": "msedgewebview2.exe",
+            "working_set_bytes": 17829888,
+            "private_bytes": 8228864
+          },
+          {
+            "pid": 20240,
+            "parent_pid": 4356,
+            "name": "msedgewebview2.exe",
+            "working_set_bytes": 189579264,
+            "private_bytes": 163209216
+          }
+        ],
+        "working_set_bytes": 611020800,
+        "private_bytes": 688758784,
+        "gpu_counters": [
+          {
+            "pid": 6756,
+            "counter": "\\\\laptop-054d73ig\\gpu process memory(pid_6756_luid_0x00000000_0x0000e2e6_phys_0)\\dedicated usage",
+            "bytes": 0
+          },
+          {
+            "pid": 6756,
+            "counter": "\\\\laptop-054d73ig\\gpu process memory(pid_6756_luid_0x00000000_0x0000e2e6_phys_0)\\shared usage",
+            "bytes": 93462528
+          }
+        ],
+        "gpu_error": null,
+        "scope": "launched process and descendants reported by Win32_Process"
+      },
+      "canvas_listeners": {
+        "available": true,
+        "total": 7,
+        "by_type": {
+          "webglcontextlost": 1,
+          "mousedown": 1,
+          "touchstart": 1,
+          "wheel": 1,
+          "mousemove": 1,
+          "touchmove": 1,
+          "contextmenu": 1
+        }
+      },
+      "private_bytes": 688758784,
+      "working_set_bytes": 611020800
+    },
+    {
+      "cycle": 5,
+      "javascript": {
+        "used_js_heap_bytes": 88435209,
+        "js_heap_limit_bytes": 4178837504,
+        "canvas_count": 1,
+        "canvas_size": [
+          1444,
+          570
+        ],
+        "model_count": 1,
+        "scene_children": 1,
+        "renderer_memory": {
+          "geometries": 2,
+          "textures": 0
+        },
+        "renderer_program_count": null,
+        "webgl_context_available": true,
+        "webgl_context_lost": false,
+        "context_loss_events": 0,
+        "active_model_id": "22c029ff9f8e4df3964a543d18f40938",
+        "mapped_residues": 400,
+        "camera_view": [
+          -0.4251624999999974,
+          -0.2591150000000005,
+          -7.9558350000000075,
+          19.306660783275134,
+          0,
+          0,
+          0,
+          1
+        ]
+      },
+      "process": {
+        "process_count": 8,
+        "processes": [
+          {
+            "pid": 18060,
+            "parent_pid": 8496,
+            "name": "python.exe",
+            "working_set_bytes": 3440640,
+            "private_bytes": 860160
+          },
+          {
+            "pid": 13032,
+            "parent_pid": 18060,
+            "name": "python.exe",
+            "working_set_bytes": 97775616,
+            "private_bytes": 330932224
+          },
+          {
+            "pid": 4356,
+            "parent_pid": 13032,
+            "name": "msedgewebview2.exe",
+            "working_set_bytes": 105930752,
+            "private_bytes": 35852288
+          },
+          {
+            "pid": 24536,
+            "parent_pid": 4356,
+            "name": "msedgewebview2.exe",
+            "working_set_bytes": 8228864,
+            "private_bytes": 2625536
+          },
+          {
+            "pid": 6756,
+            "parent_pid": 4356,
+            "name": "msedgewebview2.exe",
+            "working_set_bytes": 410419200,
+            "private_bytes": 428720128
+          },
+          {
+            "pid": 16068,
+            "parent_pid": 4356,
+            "name": "msedgewebview2.exe",
+            "working_set_bytes": 38371328,
+            "private_bytes": 16134144
+          },
+          {
+            "pid": 16004,
+            "parent_pid": 4356,
+            "name": "msedgewebview2.exe",
+            "working_set_bytes": 17747968,
+            "private_bytes": 8228864
+          },
+          {
+            "pid": 20240,
+            "parent_pid": 4356,
+            "name": "msedgewebview2.exe",
+            "working_set_bytes": 225800192,
+            "private_bytes": 204439552
+          }
+        ],
+        "working_set_bytes": 907714560,
+        "private_bytes": 1027792896,
+        "gpu_counters": [
+          {
+            "pid": 6756,
+            "counter": "\\\\laptop-054d73ig\\gpu process memory(pid_6756_luid_0x00000000_0x0000e2e6_phys_0)\\dedicated usage",
+            "bytes": 0
+          },
+          {
+            "pid": 6756,
+            "counter": "\\\\laptop-054d73ig\\gpu process memory(pid_6756_luid_0x00000000_0x0000e2e6_phys_0)\\shared usage",
+            "bytes": 94150656
+          }
+        ],
+        "gpu_error": null,
+        "scope": "launched process and descendants reported by Win32_Process"
+      },
+      "canvas_listeners": {
+        "available": true,
+        "total": 7,
+        "by_type": {
+          "webglcontextlost": 1,
+          "mousedown": 1,
+          "touchstart": 1,
+          "wheel": 1,
+          "mousemove": 1,
+          "touchmove": 1,
+          "contextmenu": 1
+        }
+      },
+      "private_bytes": 1027792896,
+      "working_set_bytes": 907714560
+    },
+    {
+      "cycle": 10,
+      "javascript": {
+        "used_js_heap_bytes": 51285641,
+        "js_heap_limit_bytes": 4178837504,
+        "canvas_count": 1,
+        "canvas_size": [
+          1444,
+          570
+        ],
+        "model_count": 1,
+        "scene_children": 1,
+        "renderer_memory": {
+          "geometries": 2,
+          "textures": 0
+        },
+        "renderer_program_count": null,
+        "webgl_context_available": true,
+        "webgl_context_lost": false,
+        "context_loss_events": 0,
+        "active_model_id": "22c029ff9f8e4df3964a543d18f40938",
+        "mapped_residues": 400,
+        "camera_view": [
+          -0.4251624999999974,
+          -0.2591150000000005,
+          -7.9558350000000075,
+          -13.366674020906089,
+          0,
+          0,
+          0,
+          1
+        ]
+      },
+      "process": {
+        "process_count": 8,
+        "processes": [
+          {
+            "pid": 18060,
+            "parent_pid": 8496,
+            "name": "python.exe",
+            "working_set_bytes": 3444736,
+            "private_bytes": 860160
+          },
+          {
+            "pid": 13032,
+            "parent_pid": 18060,
+            "name": "python.exe",
+            "working_set_bytes": 97529856,
+            "private_bytes": 334565376
+          },
+          {
+            "pid": 4356,
+            "parent_pid": 13032,
+            "name": "msedgewebview2.exe",
+            "working_set_bytes": 105648128,
+            "private_bytes": 36151296
+          },
+          {
+            "pid": 24536,
+            "parent_pid": 4356,
+            "name": "msedgewebview2.exe",
+            "working_set_bytes": 8097792,
+            "private_bytes": 2625536
+          },
+          {
+            "pid": 6756,
+            "parent_pid": 4356,
+            "name": "msedgewebview2.exe",
+            "working_set_bytes": 421998592,
+            "private_bytes": 418910208
+          },
+          {
+            "pid": 16068,
+            "parent_pid": 4356,
+            "name": "msedgewebview2.exe",
+            "working_set_bytes": 38305792,
+            "private_bytes": 16134144
+          },
+          {
+            "pid": 16004,
+            "parent_pid": 4356,
+            "name": "msedgewebview2.exe",
+            "working_set_bytes": 17559552,
+            "private_bytes": 8228864
+          },
+          {
+            "pid": 20240,
+            "parent_pid": 4356,
+            "name": "msedgewebview2.exe",
+            "working_set_bytes": 231723008,
+            "private_bytes": 194400256
+          }
+        ],
+        "working_set_bytes": 924307456,
+        "private_bytes": 1011875840,
+        "gpu_counters": [
+          {
+            "pid": 6756,
+            "counter": "\\\\laptop-054d73ig\\gpu process memory(pid_6756_luid_0x00000000_0x0000e2e6_phys_0)\\dedicated usage",
+            "bytes": 0
+          },
+          {
+            "pid": 6756,
+            "counter": "\\\\laptop-054d73ig\\gpu process memory(pid_6756_luid_0x00000000_0x0000e2e6_phys_0)\\shared usage",
+            "bytes": 94154752
+          }
+        ],
+        "gpu_error": null,
+        "scope": "launched process and descendants reported by Win32_Process"
+      },
+      "canvas_listeners": {
+        "available": true,
+        "total": 7,
+        "by_type": {
+          "webglcontextlost": 1,
+          "mousedown": 1,
+          "touchstart": 1,
+          "wheel": 1,
+          "mousemove": 1,
+          "touchmove": 1,
+          "contextmenu": 1
+        }
+      },
+      "private_bytes": 1011875840,
+      "working_set_bytes": 924307456
+    },
+    {
+      "cycle": 15,
+      "javascript": {
+        "used_js_heap_bytes": 58533537,
+        "js_heap_limit_bytes": 4178837504,
+        "canvas_count": 1,
+        "canvas_size": [
+          1444,
+          570
+        ],
+        "model_count": 1,
+        "scene_children": 1,
+        "renderer_memory": {
+          "geometries": 2,
+          "textures": 0
+        },
+        "renderer_program_count": null,
+        "webgl_context_available": true,
+        "webgl_context_lost": false,
+        "context_loss_events": 0,
+        "active_model_id": "22c029ff9f8e4df3964a543d18f40938",
+        "mapped_residues": 400,
+        "camera_view": [
+          -0.4251624999999974,
+          -0.2591150000000005,
+          -7.9558350000000075,
+          19.306660783275134,
+          0,
+          0,
+          0,
+          1
+        ]
+      },
+      "process": {
+        "process_count": 8,
+        "processes": [
+          {
+            "pid": 18060,
+            "parent_pid": 8496,
+            "name": "python.exe",
+            "working_set_bytes": 3444736,
+            "private_bytes": 860160
+          },
+          {
+            "pid": 13032,
+            "parent_pid": 18060,
+            "name": "python.exe",
+            "working_set_bytes": 98181120,
+            "private_bytes": 335708160
+          },
+          {
+            "pid": 4356,
+            "parent_pid": 13032,
+            "name": "msedgewebview2.exe",
+            "working_set_bytes": 104960000,
+            "private_bytes": 36167680
+          },
+          {
+            "pid": 24536,
+            "parent_pid": 4356,
+            "name": "msedgewebview2.exe",
+            "working_set_bytes": 8097792,
+            "private_bytes": 2625536
+          },
+          {
+            "pid": 6756,
+            "parent_pid": 4356,
+            "name": "msedgewebview2.exe",
+            "working_set_bytes": 439517184,
+            "private_bytes": 435965952
+          },
+          {
+            "pid": 16068,
+            "parent_pid": 4356,
+            "name": "msedgewebview2.exe",
+            "working_set_bytes": 37556224,
+            "private_bytes": 16134144
+          },
+          {
+            "pid": 16004,
+            "parent_pid": 4356,
+            "name": "msedgewebview2.exe",
+            "working_set_bytes": 17473536,
+            "private_bytes": 8228864
+          },
+          {
+            "pid": 20240,
+            "parent_pid": 4356,
+            "name": "msedgewebview2.exe",
+            "working_set_bytes": 249929728,
+            "private_bytes": 218411008
+          }
+        ],
+        "working_set_bytes": 959160320,
+        "private_bytes": 1054101504,
+        "gpu_counters": [
+          {
+            "pid": 6756,
+            "counter": "\\\\laptop-054d73ig\\gpu process memory(pid_6756_luid_0x00000000_0x0000e2e6_phys_0)\\dedicated usage",
+            "bytes": 0
+          },
+          {
+            "pid": 6756,
+            "counter": "\\\\laptop-054d73ig\\gpu process memory(pid_6756_luid_0x00000000_0x0000e2e6_phys_0)\\shared usage",
+            "bytes": 94158848
+          }
+        ],
+        "gpu_error": null,
+        "scope": "launched process and descendants reported by Win32_Process"
+      },
+      "canvas_listeners": {
+        "available": true,
+        "total": 7,
+        "by_type": {
+          "webglcontextlost": 1,
+          "mousedown": 1,
+          "touchstart": 1,
+          "wheel": 1,
+          "mousemove": 1,
+          "touchmove": 1,
+          "contextmenu": 1
+        }
+      },
+      "private_bytes": 1054101504,
+      "working_set_bytes": 959160320
+    },
+    {
+      "cycle": 20,
+      "javascript": {
+        "used_js_heap_bytes": 62018645,
+        "js_heap_limit_bytes": 4178837504,
+        "canvas_count": 1,
+        "canvas_size": [
+          1444,
+          570
+        ],
+        "model_count": 1,
+        "scene_children": 1,
+        "renderer_memory": {
+          "geometries": 2,
+          "textures": 0
+        },
+        "renderer_program_count": null,
+        "webgl_context_available": true,
+        "webgl_context_lost": false,
+        "context_loss_events": 0,
+        "active_model_id": "22c029ff9f8e4df3964a543d18f40938",
+        "mapped_residues": 400,
+        "camera_view": [
+          -0.4251624999999974,
+          -0.2591150000000005,
+          -7.9558350000000075,
+          -13.366674020906089,
+          0,
+          0,
+          0,
+          1
+        ]
+      },
+      "process": {
+        "process_count": 8,
+        "processes": [
+          {
+            "pid": 18060,
+            "parent_pid": 8496,
+            "name": "python.exe",
+            "working_set_bytes": 3444736,
+            "private_bytes": 860160
+          },
+          {
+            "pid": 13032,
+            "parent_pid": 18060,
+            "name": "python.exe",
+            "working_set_bytes": 98701312,
+            "private_bytes": 336072704
+          },
+          {
+            "pid": 4356,
+            "parent_pid": 13032,
+            "name": "msedgewebview2.exe",
+            "working_set_bytes": 105099264,
+            "private_bytes": 36122624
+          },
+          {
+            "pid": 24536,
+            "parent_pid": 4356,
+            "name": "msedgewebview2.exe",
+            "working_set_bytes": 8097792,
+            "private_bytes": 2625536
+          },
+          {
+            "pid": 6756,
+            "parent_pid": 4356,
+            "name": "msedgewebview2.exe",
+            "working_set_bytes": 443236352,
+            "private_bytes": 439676928
+          },
+          {
+            "pid": 16068,
+            "parent_pid": 4356,
+            "name": "msedgewebview2.exe",
+            "working_set_bytes": 37150720,
+            "private_bytes": 16134144
+          },
+          {
+            "pid": 16004,
+            "parent_pid": 4356,
+            "name": "msedgewebview2.exe",
+            "working_set_bytes": 17461248,
+            "private_bytes": 8228864
+          },
+          {
+            "pid": 20240,
+            "parent_pid": 4356,
+            "name": "msedgewebview2.exe",
+            "working_set_bytes": 262455296,
+            "private_bytes": 233332736
+          }
+        ],
+        "working_set_bytes": 975646720,
+        "private_bytes": 1073053696,
+        "gpu_counters": [
+          {
+            "pid": 6756,
+            "counter": "\\\\laptop-054d73ig\\gpu process memory(pid_6756_luid_0x00000000_0x0000e2e6_phys_0)\\dedicated usage",
+            "bytes": 0
+          },
+          {
+            "pid": 6756,
+            "counter": "\\\\laptop-054d73ig\\gpu process memory(pid_6756_luid_0x00000000_0x0000e2e6_phys_0)\\shared usage",
+            "bytes": 94158848
+          }
+        ],
+        "gpu_error": null,
+        "scope": "launched process and descendants reported by Win32_Process"
+      },
+      "canvas_listeners": {
+        "available": true,
+        "total": 7,
+        "by_type": {
+          "webglcontextlost": 1,
+          "mousedown": 1,
+          "touchstart": 1,
+          "wheel": 1,
+          "mousemove": 1,
+          "touchmove": 1,
+          "contextmenu": 1
+        }
+      },
+      "private_bytes": 1073053696,
+      "working_set_bytes": 975646720
+    },
+    {
+      "cycle": 25,
+      "javascript": {
+        "used_js_heap_bytes": 87702817,
+        "js_heap_limit_bytes": 4178837504,
+        "canvas_count": 1,
+        "canvas_size": [
+          1444,
+          570
+        ],
+        "model_count": 1,
+        "scene_children": 1,
+        "renderer_memory": {
+          "geometries": 2,
+          "textures": 0
+        },
+        "renderer_program_count": null,
+        "webgl_context_available": true,
+        "webgl_context_lost": false,
+        "context_loss_events": 0,
+        "active_model_id": "22c029ff9f8e4df3964a543d18f40938",
+        "mapped_residues": 400,
+        "camera_view": [
+          -0.4251624999999974,
+          -0.2591150000000005,
+          -7.9558350000000075,
+          19.306660783275134,
+          0,
+          0,
+          0,
+          1
+        ]
+      },
+      "process": {
+        "process_count": 8,
+        "processes": [
+          {
+            "pid": 18060,
+            "parent_pid": 8496,
+            "name": "python.exe",
+            "working_set_bytes": 3493888,
+            "private_bytes": 802816
+          },
+          {
+            "pid": 13032,
+            "parent_pid": 18060,
+            "name": "python.exe",
+            "working_set_bytes": 98168832,
+            "private_bytes": 335683584
+          },
+          {
+            "pid": 4356,
+            "parent_pid": 13032,
+            "name": "msedgewebview2.exe",
+            "working_set_bytes": 105504768,
+            "private_bytes": 36229120
+          },
+          {
+            "pid": 24536,
+            "parent_pid": 4356,
+            "name": "msedgewebview2.exe",
+            "working_set_bytes": 8097792,
+            "private_bytes": 2625536
+          },
+          {
+            "pid": 6756,
+            "parent_pid": 4356,
+            "name": "msedgewebview2.exe",
+            "working_set_bytes": 420048896,
+            "private_bytes": 416235520
+          },
+          {
+            "pid": 16068,
+            "parent_pid": 4356,
+            "name": "msedgewebview2.exe",
+            "working_set_bytes": 37150720,
+            "private_bytes": 16134144
+          },
+          {
+            "pid": 16004,
+            "parent_pid": 4356,
+            "name": "msedgewebview2.exe",
+            "working_set_bytes": 17461248,
+            "private_bytes": 8228864
+          },
+          {
+            "pid": 20240,
+            "parent_pid": 4356,
+            "name": "msedgewebview2.exe",
+            "working_set_bytes": 248623104,
+            "private_bytes": 224776192
+          }
+        ],
+        "working_set_bytes": 938549248,
+        "private_bytes": 1040715776,
+        "gpu_counters": [
+          {
+            "pid": 6756,
+            "counter": "\\\\laptop-054d73ig\\gpu process memory(pid_6756_luid_0x00000000_0x0000e2e6_phys_0)\\dedicated usage",
+            "bytes": 0
+          },
+          {
+            "pid": 6756,
+            "counter": "\\\\laptop-054d73ig\\gpu process memory(pid_6756_luid_0x00000000_0x0000e2e6_phys_0)\\shared usage",
+            "bytes": 94220288
+          }
+        ],
+        "gpu_error": null,
+        "scope": "launched process and descendants reported by Win32_Process"
+      },
+      "canvas_listeners": {
+        "available": true,
+        "total": 7,
+        "by_type": {
+          "webglcontextlost": 1,
+          "mousedown": 1,
+          "touchstart": 1,
+          "wheel": 1,
+          "mousemove": 1,
+          "touchmove": 1,
+          "contextmenu": 1
+        }
+      },
+      "private_bytes": 1040715776,
+      "working_set_bytes": 938549248
+    },
+    {
+      "cycle": 30,
+      "javascript": {
+        "used_js_heap_bytes": 91377081,
+        "js_heap_limit_bytes": 4178837504,
+        "canvas_count": 1,
+        "canvas_size": [
+          1444,
+          570
+        ],
+        "model_count": 1,
+        "scene_children": 1,
+        "renderer_memory": {
+          "geometries": 2,
+          "textures": 0
+        },
+        "renderer_program_count": null,
+        "webgl_context_available": true,
+        "webgl_context_lost": false,
+        "context_loss_events": 0,
+        "active_model_id": "22c029ff9f8e4df3964a543d18f40938",
+        "mapped_residues": 400,
+        "camera_view": [
+          -0.4251624999999974,
+          -0.2591150000000005,
+          -7.9558350000000075,
+          -13.366674020906089,
+          0,
+          0,
+          0,
+          1
+        ]
+      },
+      "process": {
+        "process_count": 8,
+        "processes": [
+          {
+            "pid": 18060,
+            "parent_pid": 8496,
+            "name": "python.exe",
+            "working_set_bytes": 3493888,
+            "private_bytes": 802816
+          },
+          {
+            "pid": 13032,
+            "parent_pid": 18060,
+            "name": "python.exe",
+            "working_set_bytes": 98709504,
+            "private_bytes": 335663104
+          },
+          {
+            "pid": 4356,
+            "parent_pid": 13032,
+            "name": "msedgewebview2.exe",
+            "working_set_bytes": 106471424,
+            "private_bytes": 36290560
+          },
+          {
+            "pid": 24536,
+            "parent_pid": 4356,
+            "name": "msedgewebview2.exe",
+            "working_set_bytes": 18006016,
+            "private_bytes": 3600384
+          },
+          {
+            "pid": 6756,
+            "parent_pid": 4356,
+            "name": "msedgewebview2.exe",
+            "working_set_bytes": 417984512,
+            "private_bytes": 414093312
+          },
+          {
+            "pid": 16068,
+            "parent_pid": 4356,
+            "name": "msedgewebview2.exe",
+            "working_set_bytes": 37277696,
+            "private_bytes": 16105472
+          },
+          {
+            "pid": 16004,
+            "parent_pid": 4356,
+            "name": "msedgewebview2.exe",
+            "working_set_bytes": 17461248,
+            "private_bytes": 8228864
+          },
+          {
+            "pid": 20240,
+            "parent_pid": 4356,
+            "name": "msedgewebview2.exe",
+            "working_set_bytes": 273932288,
+            "private_bytes": 252788736
+          }
+        ],
+        "working_set_bytes": 973336576,
+        "private_bytes": 1067573248,
+        "gpu_counters": [
+          {
+            "pid": 6756,
+            "counter": "\\\\laptop-054d73ig\\gpu process memory(pid_6756_luid_0x00000000_0x0000e2e6_phys_0)\\dedicated usage",
+            "bytes": 0
+          },
+          {
+            "pid": 6756,
+            "counter": "\\\\laptop-054d73ig\\gpu process memory(pid_6756_luid_0x00000000_0x0000e2e6_phys_0)\\shared usage",
+            "bytes": 94126080
+          }
+        ],
+        "gpu_error": null,
+        "scope": "launched process and descendants reported by Win32_Process"
+      },
+      "canvas_listeners": {
+        "available": true,
+        "total": 7,
+        "by_type": {
+          "webglcontextlost": 1,
+          "mousedown": 1,
+          "touchstart": 1,
+          "wheel": 1,
+          "mousemove": 1,
+          "touchmove": 1,
+          "contextmenu": 1
+        }
+      },
+      "private_bytes": 1067573248,
+      "working_set_bytes": 973336576
+    },
+    {
+      "cycle": 35,
+      "javascript": {
+        "used_js_heap_bytes": 72747453,
+        "js_heap_limit_bytes": 4178837504,
+        "canvas_count": 1,
+        "canvas_size": [
+          1444,
+          570
+        ],
+        "model_count": 1,
+        "scene_children": 1,
+        "renderer_memory": {
+          "geometries": 2,
+          "textures": 0
+        },
+        "renderer_program_count": null,
+        "webgl_context_available": true,
+        "webgl_context_lost": false,
+        "context_loss_events": 0,
+        "active_model_id": "22c029ff9f8e4df3964a543d18f40938",
+        "mapped_residues": 400,
+        "camera_view": [
+          -0.4251624999999974,
+          -0.2591150000000005,
+          -7.9558350000000075,
+          19.306660783275134,
+          0,
+          0,
+          0,
+          1
+        ]
+      },
+      "process": {
+        "process_count": 8,
+        "processes": [
+          {
+            "pid": 18060,
+            "parent_pid": 8496,
+            "name": "python.exe",
+            "working_set_bytes": 3493888,
+            "private_bytes": 802816
+          },
+          {
+            "pid": 13032,
+            "parent_pid": 18060,
+            "name": "python.exe",
+            "working_set_bytes": 98476032,
+            "private_bytes": 335486976
+          },
+          {
+            "pid": 4356,
+            "parent_pid": 13032,
+            "name": "msedgewebview2.exe",
+            "working_set_bytes": 106512384,
+            "private_bytes": 36331520
+          },
+          {
+            "pid": 24536,
+            "parent_pid": 4356,
+            "name": "msedgewebview2.exe",
+            "working_set_bytes": 18022400,
+            "private_bytes": 3592192
+          },
+          {
+            "pid": 6756,
+            "parent_pid": 4356,
+            "name": "msedgewebview2.exe",
+            "working_set_bytes": 417816576,
+            "private_bytes": 413921280
+          },
+          {
+            "pid": 16068,
+            "parent_pid": 4356,
+            "name": "msedgewebview2.exe",
+            "working_set_bytes": 37654528,
+            "private_bytes": 16003072
+          },
+          {
+            "pid": 16004,
+            "parent_pid": 4356,
+            "name": "msedgewebview2.exe",
+            "working_set_bytes": 17461248,
+            "private_bytes": 8228864
+          },
+          {
+            "pid": 20240,
+            "parent_pid": 4356,
+            "name": "msedgewebview2.exe",
+            "working_set_bytes": 278003712,
+            "private_bytes": 252977152
+          }
+        ],
+        "working_set_bytes": 977440768,
+        "private_bytes": 1067343872,
+        "gpu_counters": [
+          {
+            "pid": 6756,
+            "counter": "\\\\laptop-054d73ig\\gpu process memory(pid_6756_luid_0x00000000_0x0000e2e6_phys_0)\\dedicated usage",
+            "bytes": 0
+          },
+          {
+            "pid": 6756,
+            "counter": "\\\\laptop-054d73ig\\gpu process memory(pid_6756_luid_0x00000000_0x0000e2e6_phys_0)\\shared usage",
+            "bytes": 94126080
+          }
+        ],
+        "gpu_error": null,
+        "scope": "launched process and descendants reported by Win32_Process"
+      },
+      "canvas_listeners": {
+        "available": true,
+        "total": 7,
+        "by_type": {
+          "webglcontextlost": 1,
+          "mousedown": 1,
+          "touchstart": 1,
+          "wheel": 1,
+          "mousemove": 1,
+          "touchmove": 1,
+          "contextmenu": 1
+        }
+      },
+      "private_bytes": 1067343872,
+      "working_set_bytes": 977440768
+    },
+    {
+      "cycle": 40,
+      "javascript": {
+        "used_js_heap_bytes": 124960050,
+        "js_heap_limit_bytes": 4178837504,
+        "canvas_count": 1,
+        "canvas_size": [
+          1444,
+          570
+        ],
+        "model_count": 1,
+        "scene_children": 1,
+        "renderer_memory": {
+          "geometries": 2,
+          "textures": 0
+        },
+        "renderer_program_count": null,
+        "webgl_context_available": true,
+        "webgl_context_lost": false,
+        "context_loss_events": 0,
+        "active_model_id": "22c029ff9f8e4df3964a543d18f40938",
+        "mapped_residues": 400,
+        "camera_view": [
+          -0.4251624999999974,
+          -0.2591150000000005,
+          -7.9558350000000075,
+          -13.366674020906089,
+          0,
+          0,
+          0,
+          1
+        ]
+      },
+      "process": {
+        "process_count": 8,
+        "processes": [
+          {
+            "pid": 18060,
+            "parent_pid": 8496,
+            "name": "python.exe",
+            "working_set_bytes": 3493888,
+            "private_bytes": 802816
+          },
+          {
+            "pid": 13032,
+            "parent_pid": 18060,
+            "name": "python.exe",
+            "working_set_bytes": 99123200,
+            "private_bytes": 336052224
+          },
+          {
+            "pid": 4356,
+            "parent_pid": 13032,
+            "name": "msedgewebview2.exe",
+            "working_set_bytes": 106459136,
+            "private_bytes": 36274176
+          },
+          {
+            "pid": 24536,
+            "parent_pid": 4356,
+            "name": "msedgewebview2.exe",
+            "working_set_bytes": 18014208,
+            "private_bytes": 3592192
+          },
+          {
+            "pid": 6756,
+            "parent_pid": 4356,
+            "name": "msedgewebview2.exe",
+            "working_set_bytes": 435195904,
+            "private_bytes": 431329280
+          },
+          {
+            "pid": 16068,
+            "parent_pid": 4356,
+            "name": "msedgewebview2.exe",
+            "working_set_bytes": 37662720,
+            "private_bytes": 16003072
+          },
+          {
+            "pid": 16004,
+            "parent_pid": 4356,
+            "name": "msedgewebview2.exe",
+            "working_set_bytes": 17461248,
+            "private_bytes": 8228864
+          },
+          {
+            "pid": 20240,
+            "parent_pid": 4356,
+            "name": "msedgewebview2.exe",
+            "working_set_bytes": 287498240,
+            "private_bytes": 256077824
+          }
+        ],
+        "working_set_bytes": 1004908544,
+        "private_bytes": 1088360448,
+        "gpu_counters": [
+          {
+            "pid": 6756,
+            "counter": "\\\\laptop-054d73ig\\gpu process memory(pid_6756_luid_0x00000000_0x0000e2e6_phys_0)\\dedicated usage",
+            "bytes": 0
+          },
+          {
+            "pid": 6756,
+            "counter": "\\\\laptop-054d73ig\\gpu process memory(pid_6756_luid_0x00000000_0x0000e2e6_phys_0)\\shared usage",
+            "bytes": 94183424
+          }
+        ],
+        "gpu_error": null,
+        "scope": "launched process and descendants reported by Win32_Process"
+      },
+      "canvas_listeners": {
+        "available": true,
+        "total": 7,
+        "by_type": {
+          "webglcontextlost": 1,
+          "mousedown": 1,
+          "touchstart": 1,
+          "wheel": 1,
+          "mousemove": 1,
+          "touchmove": 1,
+          "contextmenu": 1
+        }
+      },
+      "private_bytes": 1088360448,
+      "working_set_bytes": 1004908544
+    },
+    {
+      "cycle": 45,
+      "javascript": {
+        "used_js_heap_bytes": 178704505,
+        "js_heap_limit_bytes": 4178837504,
+        "canvas_count": 1,
+        "canvas_size": [
+          1444,
+          570
+        ],
+        "model_count": 1,
+        "scene_children": 1,
+        "renderer_memory": {
+          "geometries": 2,
+          "textures": 0
+        },
+        "renderer_program_count": null,
+        "webgl_context_available": true,
+        "webgl_context_lost": false,
+        "context_loss_events": 0,
+        "active_model_id": "22c029ff9f8e4df3964a543d18f40938",
+        "mapped_residues": 400,
+        "camera_view": [
+          -0.4251624999999974,
+          -0.2591150000000005,
+          -7.9558350000000075,
+          19.306660783275134,
+          0,
+          0,
+          0,
+          1
+        ]
+      },
+      "process": {
+        "process_count": 8,
+        "processes": [
+          {
+            "pid": 18060,
+            "parent_pid": 8496,
+            "name": "python.exe",
+            "working_set_bytes": 3493888,
+            "private_bytes": 802816
+          },
+          {
+            "pid": 13032,
+            "parent_pid": 18060,
+            "name": "python.exe",
+            "working_set_bytes": 98398208,
+            "private_bytes": 335597568
+          },
+          {
+            "pid": 4356,
+            "parent_pid": 13032,
+            "name": "msedgewebview2.exe",
+            "working_set_bytes": 106496000,
+            "private_bytes": 36278272
+          },
+          {
+            "pid": 24536,
+            "parent_pid": 4356,
+            "name": "msedgewebview2.exe",
+            "working_set_bytes": 18014208,
+            "private_bytes": 3592192
+          },
+          {
+            "pid": 6756,
+            "parent_pid": 4356,
+            "name": "msedgewebview2.exe",
+            "working_set_bytes": 433741824,
+            "private_bytes": 429756416
+          },
+          {
+            "pid": 16068,
+            "parent_pid": 4356,
+            "name": "msedgewebview2.exe",
+            "working_set_bytes": 37662720,
+            "private_bytes": 16003072
+          },
+          {
+            "pid": 16004,
+            "parent_pid": 4356,
+            "name": "msedgewebview2.exe",
+            "working_set_bytes": 17461248,
+            "private_bytes": 8228864
+          },
+          {
+            "pid": 20240,
+            "parent_pid": 4356,
+            "name": "msedgewebview2.exe",
+            "working_set_bytes": 310312960,
+            "private_bytes": 324636672
+          }
+        ],
+        "working_set_bytes": 1025581056,
+        "private_bytes": 1154895872,
+        "gpu_counters": [
+          {
+            "pid": 6756,
+            "counter": "\\\\laptop-054d73ig\\gpu process memory(pid_6756_luid_0x00000000_0x0000e2e6_phys_0)\\dedicated usage",
+            "bytes": 0
+          },
+          {
+            "pid": 6756,
+            "counter": "\\\\laptop-054d73ig\\gpu process memory(pid_6756_luid_0x00000000_0x0000e2e6_phys_0)\\shared usage",
+            "bytes": 94150656
+          }
+        ],
+        "gpu_error": null,
+        "scope": "launched process and descendants reported by Win32_Process"
+      },
+      "canvas_listeners": {
+        "available": true,
+        "total": 7,
+        "by_type": {
+          "webglcontextlost": 1,
+          "mousedown": 1,
+          "touchstart": 1,
+          "wheel": 1,
+          "mousemove": 1,
+          "touchmove": 1,
+          "contextmenu": 1
+        }
+      },
+      "private_bytes": 1154895872,
+      "working_set_bytes": 1025581056
+    },
+    {
+      "cycle": 50,
+      "javascript": {
+        "used_js_heap_bytes": 147169481,
+        "js_heap_limit_bytes": 4178837504,
+        "canvas_count": 1,
+        "canvas_size": [
+          1444,
+          570
+        ],
+        "model_count": 1,
+        "scene_children": 1,
+        "renderer_memory": {
+          "geometries": 2,
+          "textures": 0
+        },
+        "renderer_program_count": null,
+        "webgl_context_available": true,
+        "webgl_context_lost": false,
+        "context_loss_events": 0,
+        "active_model_id": "22c029ff9f8e4df3964a543d18f40938",
+        "mapped_residues": 400,
+        "camera_view": [
+          -0.4251624999999974,
+          -0.2591150000000005,
+          -7.9558350000000075,
+          -13.366674020906089,
+          0,
+          0,
+          0,
+          1
+        ]
+      },
+      "process": {
+        "process_count": 8,
+        "processes": [
+          {
+            "pid": 18060,
+            "parent_pid": 8496,
+            "name": "python.exe",
+            "working_set_bytes": 3493888,
+            "private_bytes": 802816
+          },
+          {
+            "pid": 13032,
+            "parent_pid": 18060,
+            "name": "python.exe",
+            "working_set_bytes": 99262464,
+            "private_bytes": 336318464
+          },
+          {
+            "pid": 4356,
+            "parent_pid": 13032,
+            "name": "msedgewebview2.exe",
+            "working_set_bytes": 106565632,
+            "private_bytes": 36347904
+          },
+          {
+            "pid": 24536,
+            "parent_pid": 4356,
+            "name": "msedgewebview2.exe",
+            "working_set_bytes": 18014208,
+            "private_bytes": 3592192
+          },
+          {
+            "pid": 6756,
+            "parent_pid": 4356,
+            "name": "msedgewebview2.exe",
+            "working_set_bytes": 447643648,
+            "private_bytes": 443670528
+          },
+          {
+            "pid": 16068,
+            "parent_pid": 4356,
+            "name": "msedgewebview2.exe",
+            "working_set_bytes": 37662720,
+            "private_bytes": 16003072
+          },
+          {
+            "pid": 16004,
+            "parent_pid": 4356,
+            "name": "msedgewebview2.exe",
+            "working_set_bytes": 17461248,
+            "private_bytes": 8228864
+          },
+          {
+            "pid": 20240,
+            "parent_pid": 4356,
+            "name": "msedgewebview2.exe",
+            "working_set_bytes": 319135744,
+            "private_bytes": 322826240
+          }
+        ],
+        "working_set_bytes": 1049239552,
+        "private_bytes": 1167790080,
+        "gpu_counters": [
+          {
+            "pid": 6756,
+            "counter": "\\\\laptop-054d73ig\\gpu process memory(pid_6756_luid_0x00000000_0x0000e2e6_phys_0)\\dedicated usage",
+            "bytes": 0
+          },
+          {
+            "pid": 6756,
+            "counter": "\\\\laptop-054d73ig\\gpu process memory(pid_6756_luid_0x00000000_0x0000e2e6_phys_0)\\shared usage",
+            "bytes": 94138368
+          }
+        ],
+        "gpu_error": null,
+        "scope": "launched process and descendants reported by Win32_Process"
+      },
+      "canvas_listeners": {
+        "available": true,
+        "total": 7,
+        "by_type": {
+          "webglcontextlost": 1,
+          "mousedown": 1,
+          "touchstart": 1,
+          "wheel": 1,
+          "mousemove": 1,
+          "touchmove": 1,
+          "contextmenu": 1
+        }
+      },
+      "private_bytes": 1167790080,
+      "working_set_bytes": 1049239552
+    }
+  ],
+  "switch_ms": [
+    170.76549981720746,
+    83.5601999424398,
+    82.98319997265935,
+    95.84349999204278,
+    87.24869997240603,
+    86.53509989380836,
+    112.70390008576214,
+    103.17070013843477,
+    84.00629996322095,
+    83.7187001015991,
+    87.06020005047321,
+    81.17830008268356,
+    115.08010001853108,
+    92.04969997517765,
+    81.72050002031028,
+    120.62960001640022,
+    74.6810999698937,
+    109.43299997597933,
+    92.92399999685585,
+    115.2443999890238,
+    80.55130019783974,
+    79.23180004581809,
+    89.15729983709753,
+    86.0663999337703,
+    77.05130008980632,
+    95.1288000214845,
+    86.36810001917183,
+    103.24550000950694,
+    110.8001999091357,
+    79.24630003981292,
+    67.48110009357333,
+    98.80489995703101,
+    87.32250006869435,
+    75.45779994688928,
+    89.45470000617206,
+    68.80629993975163,
+    76.12040010280907,
+    109.59729994647205,
+    83.71250005438924,
+    62.783199828118086,
+    63.44059994444251,
+    73.72320001013577,
+    68.97919997572899,
+    85.87049995549023,
+    79.67000012286007,
+    82.15079992078245,
+    81.05119992978871,
+    88.02810008637607,
+    71.38979993760586,
+    84.60539998486638,
+    80.63049986958504,
+    77.03190017491579,
+    108.33840002305806,
+    89.50200001709163,
+    88.47830002196133,
+    96.88190021552145,
+    82.76810008101165,
+    96.5879000723362,
+    82.1110000833869,
+    83.91069993376732,
+    107.19130001962185,
+    76.62760000675917,
+    82.589500118047,
+    94.31240009143949,
+    83.49800016731024,
+    83.71390006504953,
+    88.37320003658533,
+    72.53400003537536,
+    78.24299996718764,
+    85.0422999355942,
+    83.71250005438924,
+    82.04969996586442,
+    66.27499987371266,
+    55.61759998090565,
+    75.7434000261128,
+    63.764499966055155,
+    63.80919995717704,
+    88.28809997066855,
+    79.5306998770684,
+    99.10780005156994,
+    100.64600012265146,
+    82.87769998423755,
+    68.01040004938841,
+    81.61720004864037,
+    68.04020004346967,
+    65.76079991646111,
+    89.48329999111593,
+    67.28240009397268,
+    76.82959991507232,
+    144.10699997097254,
+    71.83260004967451,
+    84.58420005626976,
+    91.10300010070205,
+    85.73390007950366,
+    112.03290009871125,
+    91.39530011452734,
+    108.64949994720519,
+    95.85669985972345,
+    76.66760007850826,
+    118.7185999006033
+  ],
+  "zoom_ms": [
+    39.82819989323616,
+    50.450699869543314,
+    36.167999962344766,
+    31.85159992426634,
+    47.57710010744631,
+    34.45930010639131,
+    31.75219986587763,
+    38.73329982161522,
+    29.213599860668182,
+    48.461199970915914,
+    34.14380014874041,
+    24.367100093513727,
+    33.68780016899109,
+    45.91049998998642,
+    41.13580007106066,
+    28.560700127854943,
+    43.42149989679456,
+    45.02009996213019,
+    52.737300051376224,
+    34.34640006162226,
+    34.668799955397844,
+    39.00759993121028,
+    32.954900059849024,
+    27.22569997422397,
+    41.463900124654174,
+    31.096799997612834,
+    37.3842001426965,
+    37.99129999242723,
+    27.915799990296364,
+    39.24739989452064,
+    39.393800077959895,
+    25.29580006375909,
+    30.911900103092194,
+    33.50329981185496,
+    31.749000074341893,
+    35.09050002321601,
+    30.077399918809533,
+    20.095499930903316,
+    41.04560008272529,
+    41.74549994058907,
+    31.334999948740005,
+    32.57460007444024,
+    35.43719998560846,
+    32.647599931806326,
+    26.519300183281302,
+    138.55049991980195,
+    43.3548002038151,
+    29.85729998908937,
+    26.59170003607869,
+    37.93990006670356,
+    41.59409995190799,
+    33.92460010945797,
+    30.228199902921915,
+    30.26599995791912,
+    32.99550013616681,
+    40.56719993241131,
+    28.890500077977777,
+    32.799899810925126,
+    29.73300009034574,
+    34.80140003375709,
+    38.05630002170801,
+    35.516400123015046,
+    38.22049987502396,
+    35.28539999388158,
+    32.53560001030564,
+    39.56770012155175,
+    29.501999961212277,
+    32.9152001067996,
+    26.169400196522474,
+    36.529599921777844,
+    30.114199966192245,
+    37.58580004796386,
+    36.148699931800365,
+    37.73799980990589,
+    25.60240007005632,
+    25.740399956703186,
+    28.3783997874707,
+    47.71959991194308,
+    36.087100161239505,
+    35.848700208589435,
+    27.99080009572208,
+    33.636200008913875,
+    41.85389983467758,
+    39.71030004322529,
+    28.3614001236856,
+    35.48730001784861,
+    34.084499813616276,
+    39.66440004296601,
+    29.40979995764792,
+    64.649400068447,
+    38.59869996085763,
+    37.089499877765775,
+    48.91550005413592,
+    45.71780003607273,
+    38.907499983906746,
+    41.03450011461973,
+    30.306599801406264,
+    46.53920000419021,
+    46.611799858510494,
+    36.41330008395016
+  ],
+  "zoom_pair_calibration": {
+    "7177de9d5a534cbfa71b9de8c565e07e": {
+      "before": [
+        -0.27181249999999907,
+        -0.07028750000000013,
+        -0.2814575000000004,
+        -11.148914378223566,
+        0,
+        0,
+        0,
+        1
+      ],
+      "after_in": [
+        -0.27181249999999907,
+        -0.07028750000000013,
+        -0.2814575000000004,
+        -51.436142972779464,
+        0,
+        0,
+        0,
+        1
+      ],
+      "after_out": [
+        -0.27181249999999907,
+        -0.07028750000000013,
+        -0.2814575000000004,
+        -11.148914378223594,
+        0,
+        0,
+        0,
+        1
+      ],
+      "restored": true
+    },
+    "22c029ff9f8e4df3964a543d18f40938": {
+      "before": [
+        -0.4251624999999974,
+        -0.2591150000000005,
+        -7.9558350000000075,
+        -13.36667402090606,
+        0,
+        0,
+        0,
+        1
+      ],
+      "after_in": [
+        -0.4251624999999974,
+        -0.2591150000000005,
+        -7.9558350000000075,
+        -54.20834252613258,
+        0,
+        0,
+        0,
+        1
+      ],
+      "after_out": [
+        -0.4251624999999974,
+        -0.2591150000000005,
+        -7.9558350000000075,
+        -13.366674020906089,
+        0,
+        0,
+        0,
+        1
+      ],
+      "restored": true
+    }
+  },
+  "camera_before_stress": {
+    "7177de9d5a534cbfa71b9de8c565e07e": [
+      -0.27181249999999907,
+      -0.07028750000000013,
+      -0.2814575000000004,
+      -11.148914378223594,
+      0,
+      0,
+      0,
+      1
+    ],
+    "22c029ff9f8e4df3964a543d18f40938": [
+      -0.4251624999999974,
+      -0.2591150000000005,
+      -7.9558350000000075,
+      -13.366674020906089,
+      0,
+      0,
+      0,
+      1
+    ]
+  },
+  "camera_after_stress": {
+    "7177de9d5a534cbfa71b9de8c565e07e": [
+      -0.27181249999999907,
+      -0.07028750000000013,
+      -0.2814575000000004,
+      -11.148914378223594,
+      0,
+      0,
+      0,
+      1
+    ],
+    "22c029ff9f8e4df3964a543d18f40938": [
+      -0.4251624999999974,
+      -0.2591150000000005,
+      -7.9558350000000075,
+      -13.366674020906089,
+      0,
+      0,
+      0,
+      1
+    ]
+  },
+  "camera_zoom_round_trip": {
+    "7177de9d5a534cbfa71b9de8c565e07e": {
+      "before": [
+        -0.27181249999999907,
+        -0.07028750000000013,
+        -0.2814575000000004,
+        -11.148914378223594,
+        0,
+        0,
+        0,
+        1
+      ],
+      "after": [
+        -0.27181249999999907,
+        -0.07028750000000013,
+        -0.2814575000000004,
+        -11.148914378223594,
+        0,
+        0,
+        0,
+        1
+      ],
+      "max_abs_delta": 0.0,
+      "restored": true
+    },
+    "22c029ff9f8e4df3964a543d18f40938": {
+      "before": [
+        -0.4251624999999974,
+        -0.2591150000000005,
+        -7.9558350000000075,
+        -13.366674020906089,
+        0,
+        0,
+        0,
+        1
+      ],
+      "after": [
+        -0.4251624999999974,
+        -0.2591150000000005,
+        -7.9558350000000075,
+        -13.366674020906089,
+        0,
+        0,
+        0,
+        1
+      ],
+      "max_abs_delta": 0.0,
+      "restored": true
+    }
+  },
+  "used_js_heap_before_forced_gc_bytes": 147196681,
+  "forced_gc_available": true,
+  "after_forced_gc": {
+    "used_js_heap_bytes": 18588036,
+    "js_heap_limit_bytes": 4178837504,
+    "canvas_count": 1,
+    "canvas_size": [
+      1444,
+      570
+    ],
+    "model_count": 1,
+    "scene_children": 1,
+    "renderer_memory": {
+      "geometries": 2,
+      "textures": 0
+    },
+    "renderer_program_count": null,
+    "webgl_context_available": true,
+    "webgl_context_lost": false,
+    "context_loss_events": 0,
+    "active_model_id": "22c029ff9f8e4df3964a543d18f40938",
+    "mapped_residues": 400,
+    "camera_view": [
+      -0.4251624999999974,
+      -0.2591150000000005,
+      -7.9558350000000075,
+      -13.366674020906089,
+      0,
+      0,
+      0,
+      1
+    ]
+  },
+  "process_after_forced_gc": {
+    "process_count": 8,
+    "processes": [
+      {
+        "pid": 18060,
+        "parent_pid": 8496,
+        "name": "python.exe",
+        "working_set_bytes": 3493888,
+        "private_bytes": 802816
+      },
+      {
+        "pid": 13032,
+        "parent_pid": 18060,
+        "name": "python.exe",
+        "working_set_bytes": 99262464,
+        "private_bytes": 336318464
+      },
+      {
+        "pid": 4356,
+        "parent_pid": 13032,
+        "name": "msedgewebview2.exe",
+        "working_set_bytes": 106569728,
+        "private_bytes": 36368384
+      },
+      {
+        "pid": 24536,
+        "parent_pid": 4356,
+        "name": "msedgewebview2.exe",
+        "working_set_bytes": 18014208,
+        "private_bytes": 3592192
+      },
+      {
+        "pid": 6756,
+        "parent_pid": 4356,
+        "name": "msedgewebview2.exe",
+        "working_set_bytes": 398229504,
+        "private_bytes": 394113024
+      },
+      {
+        "pid": 16068,
+        "parent_pid": 4356,
+        "name": "msedgewebview2.exe",
+        "working_set_bytes": 37662720,
+        "private_bytes": 16003072
+      },
+      {
+        "pid": 16004,
+        "parent_pid": 4356,
+        "name": "msedgewebview2.exe",
+        "working_set_bytes": 17461248,
+        "private_bytes": 8228864
+      },
+      {
+        "pid": 20240,
+        "parent_pid": 4356,
+        "name": "msedgewebview2.exe",
+        "working_set_bytes": 120451072,
+        "private_bytes": 73953280
+      }
+    ],
+    "working_set_bytes": 801144832,
+    "private_bytes": 869380096,
+    "gpu_counters": [
+      {
+        "pid": 6756,
+        "counter": "\\\\laptop-054d73ig\\gpu process memory(pid_6756_luid_0x00000000_0x0000e2e6_phys_0)\\dedicated usage",
+        "bytes": 0
+      },
+      {
+        "pid": 6756,
+        "counter": "\\\\laptop-054d73ig\\gpu process memory(pid_6756_luid_0x00000000_0x0000e2e6_phys_0)\\shared usage",
+        "bytes": 94138368
+      }
+    ],
+    "gpu_error": null,
+    "scope": "launched process and descendants reported by Win32_Process"
+  },
+  "steady_state_after_stress": {
+    "used_js_heap_bytes": 18608920,
+    "js_heap_limit_bytes": 4178837504,
+    "canvas_count": 1,
+    "canvas_size": [
+      1444,
+      570
+    ],
+    "model_count": 1,
+    "scene_children": 1,
+    "renderer_memory": {
+      "geometries": 2,
+      "textures": 0
+    },
+    "renderer_program_count": null,
+    "webgl_context_available": true,
+    "webgl_context_lost": false,
+    "context_loss_events": 0,
+    "active_model_id": "22c029ff9f8e4df3964a543d18f40938",
+    "mapped_residues": 400,
+    "camera_view": [
+      -0.4251624999999974,
+      -0.2591150000000005,
+      -7.9558350000000075,
+      -13.366674020906089,
+      0,
+      0,
+      0,
+      1
+    ]
+  },
+  "after_fit": {
+    "used_js_heap_bytes": 18756112,
+    "js_heap_limit_bytes": 4178837504,
+    "canvas_count": 1,
+    "canvas_size": [
+      1444,
+      570
+    ],
+    "model_count": 1,
+    "scene_children": 1,
+    "renderer_memory": {
+      "geometries": 2,
+      "textures": 0
+    },
+    "renderer_program_count": null,
+    "webgl_context_available": true,
+    "webgl_context_lost": false,
+    "context_loss_events": 0,
+    "active_model_id": "22c029ff9f8e4df3964a543d18f40938",
+    "mapped_residues": 400,
+    "camera_view": [
+      -0.4251624999999974,
+      -0.2591150000000005,
+      -7.9558350000000075,
+      -13.36667402090606,
+      0,
+      0,
+      0,
+      1
+    ]
+  },
+  "page_errors": [],
+  "context_loss_events": 0,
+  "interaction_summary": {
+    "successful_switches": 100,
+    "successful_zooms": 100,
+    "switch_median_ms": 83.81470001768321,
+    "switch_p95_ms": 115.08010001853108,
+    "switch_max_ms": 170.76549981720746,
+    "zoom_median_ms": 35.36129998974502,
+    "zoom_p95_ms": 48.461199970915914,
+    "zoom_max_ms": 138.55049991980195,
+    "first_10_switch_median_ms": 86.8918999331072,
+    "last_10_switch_median_ms": 91.2491501076147,
+    "first_10_zoom_median_ms": 37.45064989197999,
+    "last_10_zoom_median_ms": 39.97100004926324
+  },
+  "resource_trends": {
+    "private_bytes_slope_per_cycle": 5734593.629090909,
+    "working_set_bytes_slope_per_cycle": 5342934.109090909,
+    "post_cycle_15_private_bytes_slope_per_cycle": 3208894.1714285715,
+    "post_cycle_15_working_set_bytes_slope_per_cycle": 2579543.7714285715,
+    "post_cycle_15_private_bytes_range": 127074304,
+    "post_cycle_15_working_set_bytes_range": 110690304,
+    "private_bytes_first": 688758784,
+    "private_bytes_last": 1167790080,
+    "private_bytes_high_water": 1167790080,
+    "working_set_bytes_first": 611020800,
+    "working_set_bytes_last": 1049239552,
+    "working_set_bytes_high_water": 1049239552,
+    "gpu_counter_valid_sample_count": 11,
+    "gpu_counter_invalid_sample_count": 0,
+    "gpu_counter_total_first_bytes": 93462528,
+    "gpu_counter_total_last_bytes": 94138368,
+    "gpu_counter_total_high_water_bytes": 94220288,
+    "gpu_counter_samples_available": true,
+    "javascript_heap_samples_available": true,
+    "canvas_listener_counts_available": true,
+    "canvas_listener_count_values": [
+      7,
+      7,
+      7,
+      7,
+      7,
+      7,
+      7,
+      7,
+      7,
+      7,
+      7
+    ],
+    "canvas_listener_counts_stable": true,
+    "forced_gc_heap_before_bytes": 147196681,
+    "forced_gc_heap_after_bytes": 18588036,
+    "limits": "Short synthetic run; process-tree scope and Windows counters may omit GPU broker allocations. No numeric acceptance threshold is specified."
+  }
+}
