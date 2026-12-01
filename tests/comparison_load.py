@@ -76,7 +76,7 @@ def verify(output,executable=None):
             expect(selected_row).to_have_count(1,timeout=12000)
             expect(selected_row.locator("summary")).to_contain_text("Bench 002")
             expect(page.locator("#tree .part[aria-current=true]")).to_have_count(1)
-            selected_rows=selected_row.locator("summary button").all_text_contents()
+            selected_rows=selected_row.locator(".candidate-identity button").all_text_contents()
             saved_view=page.evaluate("async()=>{const data=await window.pywebview.api.current();return data.state}")
             assert selected_rows==["Bench 002"], {
                 "identity": page.locator("#identity").inner_text(),
@@ -85,7 +85,7 @@ def verify(output,executable=None):
                 "selected_rows": selected_rows,
                 "component_selection": page.locator("#tree .part[aria-current=true]").all_text_contents(),
                 "visible_candidates": page.locator("#tree .candidate").evaluate_all(
-                    "rows=>rows.map(row=>({name:row.querySelector('summary button')?.textContent,"
+                    "rows=>rows.map(row=>({name:row.querySelector('.candidate-identity button')?.textContent,"
                     "selected:row.dataset.selected,parts:[...row.querySelectorAll('.part')].map(part=>({"
                     "name:part.textContent,current:part.getAttribute('aria-current')}))}))"
                 ),

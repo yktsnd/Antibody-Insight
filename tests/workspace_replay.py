@@ -26,6 +26,19 @@ def verify(output, executable=None):
             encoding="utf-8",
         )
         project.commit(path, imports.parse_file(measurements))
+        paired = root / "Paired metrics.csv"
+        paired.write_text(
+            "candidate,metric,value,unit,kind,sample,conditions,source,event_time\n"
+            "Example A,X input,1,AU,Computed,,synthetic buffer,Fixture X,\n"
+            "Example B,X input,2,AU,Computed,,synthetic buffer,Fixture X,\n"
+            "Example C,X input,3,AU,Computed,,synthetic buffer,Fixture X,\n"
+            "Example C,X input,5,AU,Computed,,synthetic buffer,Fixture X,\n"
+            "Example A,Y output,2,mg,Measured,Sample A,synthetic buffer,Fixture Y,\n"
+            "Example B,Y output,4,mg,Measured,Sample B,synthetic buffer,Fixture Y,\n"
+            "Example C,Y output,6,mg,Measured,Sample C,synthetic buffer,Fixture Y,\n",
+            encoding="utf-8",
+        )
+        project.commit(path, imports.parse_file(paired))
         observations = {}
 
         def exercise(page, _pid):
@@ -39,9 +52,9 @@ def verify(output, executable=None):
             expect(c.locator("summary .candidate-value").first).to_have_text("—")
             expect(table.locator(".provenance")).to_have_text(["EXP", "REF"])
             page.get_by_role("button", name="Sort by Example recovery", exact=False).click()
-            expect(table.locator("summary button")).to_have_text(["Example B", "Example A", "Example C"])
+            expect(table.locator(".candidate-identity button")).to_have_text(["Example B", "Example A", "Example C"])
             page.get_by_role("button", name="Sort by Example recovery", exact=False).click()
-            expect(table.locator("summary button")).to_have_text(["Example A", "Example B", "Example C"])
+            expect(table.locator(".candidate-identity button")).to_have_text(["Example A", "Example B", "Example C"])
             page.get_by_role("button", name="Columns", exact=True).click()
             page.get_by_role("checkbox", name="Reference signal", exact=False).uncheck()
             page.locator("#columnsDialog .close").click()
@@ -115,23 +128,136 @@ def verify(output, executable=None):
             expect(page.locator("#plots")).to_be_hidden()
             page.wait_for_function("async()=>{const data=await window.pywebview.api.current();return data.state.presentation?.hidden?.includes('plots')}")
 
+            def columns_only(names):
+                page.get_by_role("button", name="Columns", exact=True).click()
+                labels = page.locator("#metricColumns label")
+                texts = labels.all_text_contents()
+                for index, text in enumerate(texts):
+                    keep = any(name in text for name in names)
+                    checkbox = page.locator("#metricColumns label").nth(index).locator("input")
+                    if checkbox.is_checked() != keep:
+                        if keep:
+                            checkbox.check()
+                        else:
+                            checkbox.uncheck()
+                page.locator("#columnsDialog .close").click()
+
+            def drag_cells(start, end):
+                start.scroll_into_view_if_needed()
+                end.scroll_into_view_if_needed()
+                start_box = start.bounding_box()
+                end_box = end.bounding_box()
+                assert start_box and end_box
+                target_id = end.get_attribute("data-candidate")
+                hit_id = page.evaluate("point=>document.elementFromPoint(point.x,point.y)?.closest('.candidate-value')?.dataset.candidate",
+                    {"x": end_box["x"] + end_box["width"] / 2, "y": end_box["y"] + end_box["height"] / 2})
+                assert hit_id == target_id, {"target": target_id, "hit": hit_id, "box": end_box}
+                page.mouse.move(start_box["x"] + start_box["width"] / 2,
+                                start_box["y"] + start_box["height"] / 2)
+                page.mouse.down()
+                page.mouse.move(end_box["x"] + end_box["width"] / 2,
+                                end_box["y"] + end_box["height"] / 2, steps=12)
+                page.mouse.up()
+                selected = page.evaluate("view.matrixSelection")
+                assert selected["focus"]["candidate"] == target_id, {
+                    "target": target_id, "selection": selected,
+                    "start": start_box, "end": end_box,
+                    "viewport": page.evaluate("({width:innerWidth,height:innerHeight,dpr:devicePixelRatio})"),
+                }
+
+            def extend_range(start, end):
+                start.click()
+                end.click(modifiers=["Shift"])
+
+            columns_only(["Example recovery"])
+            for row in table.locator(".candidate").all():
+                if row.get_attribute("open") is not None:
+                    row.locator("summary").click(position={"x": 5, "y": 15})
+            expect(table.locator(".candidate[open]")).to_have_count(0)
+            a_row = table.locator(".candidate").filter(has=page.get_by_role("button", name="Inspect candidate Example A", exact=True))
+            c_row = table.locator(".candidate").filter(has=page.get_by_role("button", name="Inspect candidate Example C", exact=True))
+            drag_cells(a_row.locator(".candidate-value"), c_row.locator(".candidate-value"))
+            range_state = page.evaluate("view.matrixSelection")
+            assert len(range_state["candidateIds"]) == 3, range_state
+            expect(page.locator("#matrixSelectionStatus")).to_have_text("3 candidates · 1 metric selected")
+            expect(table.locator('.candidate-value[aria-pressed="true"]')).to_have_count(3)
+            page.locator("#plotMatrixSelection").click()
+            expect(page.locator("#plotInfo")).to_have_text("2 observations · 1 candidate without a plotted value")
+            assert page.locator("#plot").evaluate("el=>el.data[0].y.includes(0)")
+            plotted = page.locator("#plot").evaluate("el=>el.data[0].customdata.map(row=>row[2])")
+            assert plotted == ["Example A", "Example B"], plotted
+            page.screenshot(path=str(output.with_name("single-metric-selection.png")))
+            observations["single_metric_range"] = {"candidates": ["Example A", "Example B", "Example C"],
+                "plotted": plotted, "selection_method": "pointer drag", "drag_target": "Example C",
+                "zero_preserved": True, "missing_candidate_excluded": True}
+
+            columns_only(["X input", "Y output"])
+            expect(c_row.locator(".candidate-value").first).to_have_text("2 values")
+            page.get_by_role("button", name="Sort by X input", exact=False).click()
+            expect(table.locator(".candidate-identity button")).to_have_text(["Example B", "Example A", "Example C"])
+            b_row = table.locator(".candidate").filter(has=page.get_by_role("button", name="Inspect candidate Example B", exact=True))
+            x_cell, y_cell = b_row.locator(".candidate-value").nth(0), a_row.locator(".candidate-value").nth(1)
+            extend_range(x_cell, y_cell)
+            expect(page.locator("#matrixSelectionStatus")).to_have_text("2 candidates · 2 metrics selected")
+            expect(table.locator('.candidate-value[aria-pressed="true"]')).to_have_count(4)
+            page.locator("#plotMatrixSelection").click()
+            expect(page.locator("#axisContext")).to_have_text("Y Y output (mg)X X input (AU)")
+            expect(page.locator("#plotInfo")).to_have_text("Pearson r 1.000 · 2 paired candidates · 0 excluded")
+            expect(page.locator("#plot .point")).to_have_count(2)
+            assert page.locator("#plot").evaluate("el=>el.data[0].x.join(',')==='2,1'&&el.data[0].y.join(',')==='4,2'")
+            page.screenshot(path=str(output.with_name("two-metric-selection.png")))
+            observations["two_metric_range"] = {"candidate_order": ["Example B", "Example A"],
+                "metrics": ["X input", "Y output"], "paired_candidates": 2, "pearson_r": 1.0,
+                "sorted_table_order_respected": True, "ambiguous_candidate_excluded": True}
+            page.locator("#clearPlotMatrixSelection").click()
+            expect(page.locator("#plotInfo")).to_have_text("Pearson r 1.000 · 2 paired candidates · 1 excluded")
+            expect(page.locator("#plot .point")).to_have_count(2)
+            expect(table.locator('.candidate-value[aria-pressed="true"]')).to_have_count(0)
+            assert page.evaluate("async()=>{const data=await window.pywebview.api.current();return data.state.plotSelection===null&&data.state.matrixSelection===null}")
+            page.screenshot(path=str(output.with_name("all-candidates-with-ambiguous-pair.png")))
+            observations["all_candidates_restored"] = {"candidates_in_table": 3, "paired_candidates": 2,
+                "ambiguous_candidates_excluded": 1, "selection_cleared": True}
+            extend_range(x_cell, y_cell)
+            page.locator("#plotMatrixSelection").click()
+            expect(page.locator("#plotInfo")).to_have_text("Pearson r 1.000 · 2 paired candidates · 0 excluded")
+            expect(page.locator("#plot .point")).to_have_count(2)
+            # A point still selects the same candidate in Sequences and Structures.
+            point = page.locator("#plot .point").first.bounding_box()
+            page.mouse.click(point["x"]+point["width"]/2, point["y"]+point["height"]/2)
+            expect(page.locator("#identity")).to_contain_text("Example B")
+            expect(page.locator("#coordinate")).to_have_text("No coordinates registered")
+            expect(page.locator("#plotInfo")).to_have_text("Pearson r 1.000 · 2 paired candidates · 0 excluded")
+            saved = page.evaluate("async()=>{const data=await window.pywebview.api.current();return data.state}")
+            assert saved["plotSelection"]["candidateIds"] == saved["matrixSelection"]["candidateIds"]
+            assert len(saved["plotSelection"]["candidateIds"]) == 2
+            page.get_by_role("button", name="View", exact=True).click()
+            page.get_by_role("checkbox", name="Plots", exact=True).uncheck()
+            page.locator("#layoutDialog .close").click()
+            expect(page.locator("#plots")).to_be_hidden()
+
         def reopen(page, _pid):
-            expect(page.locator("#mapPosition")).to_have_text("11 / 12 nt", timeout=20000)
+            expect(page.locator("#identity")).to_have_text("Example B / Reporter", timeout=20000)
+            expect(page.locator("#coordinate")).to_have_text("No coordinates registered")
             expect(page.locator("html")).to_have_attribute("data-theme", "dark")
             expect(page.locator("#plots")).to_be_hidden()
             expect(page.locator("#splitColumns")).to_have_attribute("aria-valuenow", str(observations["left_width_percent"]))
-            expect(page.locator("#tree .provenance")).to_have_text(["EXP"])
-            expect(page.locator("#tree .metric-sort")).to_have_text("↑")
+            expect(page.locator("#tree .provenance")).to_have_text(["CALC", "EXP"])
+            expect(page.locator("#tree .metric-sort")).to_have_text(["↓", "↕"])
+            expect(page.locator('#tree .candidate-value[aria-pressed="true"]')).to_have_count(4)
+            expect(page.locator("#matrixSelectionStatus")).to_have_text("2 candidates · 2 metrics selected")
             page.get_by_role("button", name="View", exact=True).click()
             page.get_by_role("checkbox", name="Plots", exact=True).check()
             page.get_by_role("button", name="Reset layout").click()
             page.locator("#layoutDialog .close").click()
             expect(page.locator("#plots")).to_be_visible()
+            expect(page.locator("#plotInfo")).to_have_text("Pearson r 1.000 · 2 paired candidates · 0 excluded")
+            expect(page.locator("#plot .point")).to_have_count(2)
+            page.screenshot(path=str(output.with_name("matrix-selection-restored.png")))
             page.set_viewport_size({"width": 820, "height": 600})
             page.wait_for_function("()=>{const box=document.getElementById('workspace');return box.scrollWidth===box.clientWidth}")
             page.wait_for_function("()=>{const box=document.getElementById('plot');return box._fullLayout?.width <= box.clientWidth + 1}")
             observations["narrow_plot_width"]=page.locator("#plot").evaluate("box=>box._fullLayout.width")
-            expect(page.locator("#axisContext")).to_have_text("Y Example recovery (%)")
+            expect(page.locator("#axisContext")).to_have_text("Y Y output (mg)X X input (AU)")
             assert page.locator("#axisContext").evaluate("el=>el.getBoundingClientRect().bottom < document.getElementById('plots').getBoundingClientRect().bottom")
             page.screenshot(path=str(output.with_name("workspace-narrow.png")))
 

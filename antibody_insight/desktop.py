@@ -1011,14 +1011,14 @@ class Desktop:
         self._broadcast_project_change(session)
         return result
 
-    def compare_metrics(self,session,x_axis,y_axis):
+    def compare_metrics(self,session,x_axis,y_axis,candidate_ids=None):
         from .comparison import compare
         with self._lock:
             self._check(session)
             path=self._path
             self._comparison_version+=1
             version=self._comparison_version
-        result=compare(path,x_axis,y_axis)
+        result=compare(path,x_axis,y_axis,candidate_ids)
         with self._lock:
             self._check(session)
             token=uuid4().hex
