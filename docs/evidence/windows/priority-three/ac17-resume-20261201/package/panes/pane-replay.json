@@ -1,0 +1,172 @@
+{
+  "requirements": [
+    "Q5",
+    "Q17",
+    "Q19",
+    "Q20",
+    "Q33",
+    "Q35",
+    "R-08",
+    "R-09",
+    "AC-17",
+    "AC-18",
+    "V-11",
+    "V-17"
+  ],
+  "scope": "native pane windows, sequence range linkage, mapped structure highlighting, and camera synchronization",
+  "boundary_cases": {
+    "pane_hidden_and_restored": true,
+    "component_without_coordinates": {
+      "selected": "Example A / Reporter",
+      "structure_state": "No structure selected",
+      "sequence_range_cleared": true
+    },
+    "native_window_resize": {
+      "x": 78,
+      "y": 78,
+      "width": 820,
+      "height": 600
+    },
+    "webview_viewport": {
+      "width": 804,
+      "height": 561
+    },
+    "dock_saved": true,
+    "native_x_close": true
+  },
+  "errors": [],
+  "webview2": "158.0.4370.45",
+  "independent_native_windows": [
+    {
+      "pane": "sequences",
+      "title": "Sequences \u00b7 Antibody Insight"
+    },
+    {
+      "pane": "structures",
+      "title": "Structures \u00b7 Antibody Insight"
+    }
+  ],
+  "linked_candidate_and_position": true,
+  "plot_originated_candidate_selection": {
+    "identity": "Example A / Reporter"
+  },
+  "position_dependent_track_range": {
+    "positions": [
+      1,
+      2
+    ],
+    "metric": "Residue hydropathy \u00b7 Kyte\u2013Doolittle",
+    "selection_highlighted": true
+  },
+  "sequence_range_selection": {
+    "directional_drags": [
+      [
+        1,
+        2
+      ],
+      [
+        2,
+        1
+      ]
+    ],
+    "normalized_range": {
+      "start": 1,
+      "end": 2
+    },
+    "single_position_click_clears_range": true,
+    "structure_positions_with_coordinates": "2/2",
+    "verified_coordinate_mapping": {
+      "mapping": [
+        [
+          10,
+          ""
+        ],
+        [
+          10,
+          "A"
+        ]
+      ],
+      "atomCount": 8,
+      "residues": [
+        "10",
+        "10A"
+      ]
+    },
+    "synchronized_position": 2
+  },
+  "camera_sync": {
+    "all_eight_view_values_match": true,
+    "detached_drag_reached_main": true,
+    "main_drag_reached_detached": true,
+    "after_detached_drag": [
+      -3.08375,
+      -1.5825,
+      -0.0,
+      121.64359090191145,
+      -0.308805630508587,
+      -0.3285124478019708,
+      0.0,
+      -0.8925909781111119
+    ],
+    "after_main_drag": [
+      -3.08375,
+      -1.5825,
+      0.0,
+      121.64359090191145,
+      0.6527074910872777,
+      -0.039690597213466794,
+      0.25395642691037157,
+      0.7126736425618015
+    ]
+  },
+  "saved_before_restart": {
+    "popped_panes": [
+      "sequences",
+      "structures"
+    ],
+    "position": 2,
+    "sequence_range": {
+      "component": "d663bab757ff4b04a432bcaa8fb4131b",
+      "start": 1,
+      "end": 2
+    },
+    "camera": [
+      -3.08375,
+      -1.5825,
+      0,
+      121.64359090191145,
+      0.6527074910872777,
+      -0.039690597213466794,
+      0.25395642691037157,
+      0.7126736425618015
+    ]
+  },
+  "reopened": {
+    "popped_panes": [
+      "sequences",
+      "structures"
+    ],
+    "position": 2,
+    "sequence_range": {
+      "component": "d663bab757ff4b04a432bcaa8fb4131b",
+      "start": 1,
+      "end": 2
+    },
+    "camera_matches_main": true,
+    "camera": [
+      -3.08375,
+      -1.5825,
+      0.0,
+      121.64359090191145,
+      0.6527074910872777,
+      -0.039690597213466794,
+      0.25395642691037157,
+      0.7126736425618015
+    ]
+  },
+  "dock_returns_to_workspace": true,
+  "result": {
+    "pass": true,
+    "errors": []
+  }
+}
