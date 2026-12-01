@@ -50,15 +50,31 @@ def pearson(points):
         return None
 
 
-def compare(path,x_axis,y_axis):
+def compare(path,x_axis,y_axis,candidate_ids=None):
     if x_axis==y_axis:
         raise ValueError("Choose two different metric series.")
+    if candidate_ids is not None and (
+            not isinstance(candidate_ids,list) or not candidate_ids
+            or any(not isinstance(value,str) or not value for value in candidate_ids)
+            or len(set(candidate_ids))!=len(candidate_ids)):
+        raise ValueError("Choose one or more unique candidates for this comparison.")
     with project.connection(path) as db:
         db.execute("BEGIN")
         rows,summaries=project.measurements(db)
-        candidates=list(db.execute("SELECT id,label FROM candidate ORDER BY rowid"))
+        all_candidates=list(db.execute("SELECT id,label FROM candidate ORDER BY rowid"))
+    if candidate_ids is None:
+        candidates=all_candidates
+    else:
+        by_id={row["id"]:row for row in all_candidates}
+        if any(candidate not in by_id for candidate in candidate_ids):
+            raise ValueError("The selected candidates are no longer in this Project.")
+        candidates=[by_id[candidate] for candidate in candidate_ids]
     x,x_rows=series_values(rows,summaries,x_axis)
     y,y_rows=series_values(rows,summaries,y_axis)
+    if candidate_ids is not None:
+        selected=set(candidate_ids)
+        x_rows=[row for row in x_rows if row["candidate"] in selected]
+        y_rows=[row for row in y_rows if row["candidate"] in selected]
     pairs=[]
     for candidate,label in candidates:
         pair=dict(candidate=candidate,label=label)

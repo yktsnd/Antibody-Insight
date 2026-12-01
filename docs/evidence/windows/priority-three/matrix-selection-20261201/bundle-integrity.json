@@ -1,0 +1,12 @@
+{
+  "archive": "dist/AntibodyInsight-Windows-x64.zip",
+  "archive_sha256": "3A662E4D73EBC8B7EBA63A088480D0C212BEE82A41A1776D0170E62CBC8C673F",
+  "archive_bytes": 35969473,
+  "entry_count": 1107,
+  "uncompressed_bytes": 86616827,
+  "matches_distribution_directory": true,
+  "all_entries_decompressed_and_sha256_matched": true,
+  "executable_sha256": "F8A980AB4D1DCAE3518B23D259349784B084117533D2B9582D15BC3283F2B384",
+  "executable_bytes": 8242002,
+  "webview2": "158.0.4370.45"
+}

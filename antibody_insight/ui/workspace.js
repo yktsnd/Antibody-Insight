@@ -4,6 +4,7 @@ const paneNames={antibodies:"Antibodies",sequences:"Sequences",plots:"Plots",str
 const paneColumns=[["antibodies","plots"],["sequences","structures"]];
 const palette=["#137b73","#bd630b","#3769d4","#be4855","#8656bc","#326b98","#72713b","#b65284"];
 let paletteProject, candidateColors, focusedPane, localPresentation={};
+let matrixDrag=null,matrixPreview=null,suppressMatrixClick=false;
 
 function candidateColor(id){
   if(paletteProject!==project || !candidateColors){
@@ -152,6 +153,8 @@ action("resetLayout",()=>{
   for(const key of ["width","height","hidden"])delete presentation()[key];
   focusedPane=null;applyLayout();drawPaneVisibility();return save();
 });
+by("plotMatrixSelection").addEventListener("click",()=>plotMatrixSelection().catch(report));
+by("clearPlotMatrixSelection").addEventListener("click",()=>clearPlotMatrixSelection().catch(report));
 action("themeToggle",()=>{
   presentation().theme=presentation().theme==="dark"?"light":"dark";
   applyTheme();drawPlot();if(detail)drawSequence();return save();
@@ -161,6 +164,122 @@ function metricColumns(){
   const known=metricGroups.map(([key])=>key);
   if(Array.isArray(view.tableColumns))return view.tableColumns.filter(key=>known.includes(key));
   return [...new Set([view.metric,view.xMetric,...known])].filter(key=>known.includes(key)).slice(0,2);
+}
+function matrixRange(anchor,focus){
+  const rows=[...by("tree").querySelectorAll(".candidate")];
+  const candidates=rows.map(row=>row.dataset.key);
+  const metrics=[...by("tree").querySelectorAll(".metric-column")].map(column=>column.dataset.metric);
+  const aRow=candidates.indexOf(anchor?.candidate),bRow=candidates.indexOf(focus?.candidate);
+  const aColumn=metrics.indexOf(anchor?.metric),bColumn=metrics.indexOf(focus?.metric);
+  if(aRow<0||bRow<0||aColumn<0||bColumn<0)return null;
+  return {candidateIds:candidates.slice(Math.min(aRow,bRow),Math.max(aRow,bRow)+1),
+    metricKeys:metrics.slice(Math.min(aColumn,bColumn),Math.max(aColumn,bColumn)+1),
+    anchor:{...anchor},focus:{...focus}};
+}
+function matrixRangeAt(event){
+  const target=document.elementFromPoint(event.clientX,event.clientY)?.closest(".candidate-value");
+  return target&&by("tree").contains(target)?target:null;
+}
+function matrixContains(selection,candidate,key){
+  return Boolean(selection?.candidateIds?.includes(candidate)&&selection?.metricKeys?.includes(key));
+}
+function paintMatrixSelection(selection=matrixPreview||view?.matrixSelection){
+  for(const cell of by("tree").querySelectorAll(".candidate-value")){
+    cell.setAttribute("aria-pressed",String(matrixContains(selection,cell.dataset.candidate,cell.dataset.metric)));
+  }
+  updateMatrixSelectionTools(selection);
+}
+function updateMatrixSelectionTools(selection=matrixPreview||view?.matrixSelection){
+  // Keep the candidate rows stationary while pointer capture is in progress.
+  if(matrixDrag)return;
+  const tools=by("matrixSelectionTools"),active=view?.plotSelection;
+  const hasRange=Boolean(selection?.candidateIds?.length&&selection?.metricKeys?.length);
+  const hasFilter=Boolean(active?.candidateIds?.length);
+  tools.hidden=!hasRange&&!hasFilter;
+  by("plotMatrixSelection").hidden=!hasRange;
+  by("plotMatrixSelection").disabled=!hasRange||selection.metricKeys.length>2;
+  by("clearPlotMatrixSelection").hidden=!hasFilter;
+  const label=hasRange?`${selection.candidateIds.length} ${selection.candidateIds.length===1?"candidate":"candidates"} · `+
+    `${selection.metricKeys.length} ${selection.metricKeys.length===1?"metric":"metrics"} selected`:
+    hasFilter?`${active.candidateIds.length} ${active.candidateIds.length===1?"candidate":"candidates"} in plot`:
+    "Select one or two metric columns.";
+  by("matrixSelectionStatus").textContent=hasRange&&selection.metricKeys.length>2?
+    `${label} · Select one or two metric columns.`:label;
+}
+function setMatrixSelection(anchor,focus,persist=true){
+  const selection=matrixRange(anchor,focus);
+  if(!selection)return;
+  view.matrixSelection=selection;
+  matrixPreview=null;
+  paintMatrixSelection(selection);
+  if(persist)save().catch(report);
+}
+function matrixCellPointerDown(event,cell){
+  if(event.button!==0)return;
+  event.preventDefault();event.stopPropagation();cell.focus({preventScroll:true});
+  const focus={candidate:cell.dataset.candidate,metric:cell.dataset.metric};
+  const anchor=event.shiftKey&&view.matrixSelection?.anchor?view.matrixSelection.anchor:focus;
+  matrixDrag={pointerId:event.pointerId,anchor,focus,cell};
+  cell.setPointerCapture(event.pointerId);
+  matrixPreview=matrixRange(anchor,focus);paintMatrixSelection(matrixPreview);
+}
+function matrixCellPointerMove(event){
+  if(!matrixDrag||event.pointerId!==matrixDrag.pointerId)return;
+  const target=matrixRangeAt(event);if(!target)return;
+  const focus={candidate:target.dataset.candidate,metric:target.dataset.metric};
+  if(focus.candidate===matrixDrag.focus.candidate&&focus.metric===matrixDrag.focus.metric)return;
+  matrixDrag.focus=focus;matrixPreview=matrixRange(matrixDrag.anchor,focus);paintMatrixSelection(matrixPreview);
+}
+function matrixCellPointerUp(event){
+  if(!matrixDrag||event.pointerId!==matrixDrag.pointerId)return;
+  const target=matrixRangeAt(event);
+  if(target)matrixDrag.focus={candidate:target.dataset.candidate,metric:target.dataset.metric};
+  const selection=matrixRange(matrixDrag.anchor,matrixDrag.focus),cell=matrixDrag.cell;
+  if(cell.hasPointerCapture(event.pointerId))cell.releasePointerCapture(event.pointerId);
+  matrixDrag=null;matrixPreview=null;
+  if(selection){view.matrixSelection=selection;paintMatrixSelection(selection);save().catch(report);}
+  suppressMatrixClick=true;setTimeout(()=>{suppressMatrixClick=false;},0);
+}
+function matrixCellKeydown(event,cell){
+  const move={ArrowLeft:[0,-1],ArrowRight:[0,1],ArrowUp:[-1,0],ArrowDown:[1,0]}[event.key];
+  if(!move)return;
+  event.preventDefault();event.stopPropagation();
+  const rows=[...by("tree").querySelectorAll(".candidate")],rowIndex=rows.findIndex(row=>row.dataset.key===cell.dataset.candidate);
+  const cells=[...(rows[rowIndex]?.querySelectorAll(".candidate-value")||[])],columnIndex=cells.indexOf(cell);
+  const next=rows[Math.max(0,Math.min(rows.length-1,rowIndex+move[0]))]?.querySelectorAll(".candidate-value")[Math.max(0,Math.min(cells.length-1,columnIndex+move[1]))];
+  if(!next)return;
+  const focus={candidate:next.dataset.candidate,metric:next.dataset.metric};
+  const anchor=event.shiftKey&&view.matrixSelection?.anchor?view.matrixSelection.anchor:
+    {candidate:cell.dataset.candidate,metric:cell.dataset.metric};
+  setMatrixSelection(anchor,focus);next.focus({preventScroll:true});
+}
+async function plotMatrixSelection(){
+  const selection=view?.matrixSelection;
+  if(!selection?.candidateIds?.length||!selection.metricKeys?.length||selection.metricKeys.length>2)return;
+  const available=new Set(metricGroups.map(([key])=>key));
+  const ids=selection.candidateIds.filter(id=>project.candidates.some(candidate=>candidate.id===id));
+  const keys=selection.metricKeys.filter(key=>available.has(key));
+  if(!ids.length||!keys.length)return;
+  view.plotSelection={candidateIds:ids,metricKeys:keys};
+  view.xMetric=keys.length===2?keys[0]:"";view.metric=keys[keys.length-1];
+  by("metric").value=view.metric;
+  view.referenceDistribution="";view.includeConditionMismatch=false;
+  const hidden=presentation().hidden||[];
+  presentation().hidden=hidden.filter(id=>id!=="plots");focusedPane=null;applyLayout();
+  const refresh=prepareAxes();
+  const current=selectedComponent();
+  const target=current&&ids.includes(current.candidate)?current:
+    project.components.find(component=>component.candidate===ids[0]);
+  if(target&&target.id!==view.component)await select(target.id);
+  drawTree();drawPlot();await refresh;await save();
+  msg(`Plots updated for ${ids.length} selected candidates.`);
+}
+async function clearPlotMatrixSelection(){
+  if(!view)return;
+  view.plotSelection=null;view.matrixSelection=null;
+  const comparison=view.xMetric?refreshComparison():Promise.resolve();
+  drawTree();drawPlot();await comparison;drawPlot();await save();
+  msg("Plots show all candidates.");
 }
 function kindBadge(row){
   if(row.kind.startsWith("Reference"))return ["REF",row.kind];
@@ -194,6 +313,7 @@ function matrixColumn(key){
   const row=metricGroups.find(([k])=>key===k)[1][0];
   const header=node("div"), plot=node("button");
   header.className="metric-column";
+  header.dataset.metric=key;
   const badge=node("small",kindBadge(row)[0]);badge.className="provenance";
   badge.dataset.kind=badge.textContent;badge.title=kindBadge(row)[1];
   plot.append(node("span",row.metric),badge);
@@ -228,20 +348,37 @@ function matrixValues(keys){
   }
   return columns;
 }
-function matrixCell(rows){
-  const cell=node("span");cell.className="candidate-value";
-  if(!rows?.length){cell.textContent="—";cell.title="No registered value";return cell;}
-  const valid=rows.filter(row=>row.value!=null);
-  if(!valid.length){cell.textContent="—";cell.title="Missing value";return cell;}
-  if(valid.length>1){
-    cell.textContent=String(valid.length)+" values";cell.title="Multiple records or replicate sets. Inspect Source records in Plots.";
-    return cell;
+function matrixCell(rows,candidate,key,label){
+  const cell=node("button");cell.type="button";cell.className="candidate-value";
+  cell.dataset.candidate=candidate;cell.dataset.metric=key;cell.setAttribute("aria-pressed","false");
+  if(!rows?.length){cell.textContent="—";cell.title="No registered value";}
+  else {
+    const valid=rows.filter(row=>row.value!=null);
+    if(!valid.length){cell.textContent="—";cell.title="Missing value";}
+    else if(valid.length>1){
+      cell.textContent=String(valid.length)+" values";cell.title="Multiple records or replicate sets. Inspect Source records in Plots.";
+    }else{
+      const row=valid[0], basis=row.origin?row.origin+" mean":row.sample;
+      cell.textContent=row.value+" "+row.unit;
+      const error=row.sd??row.sem;
+      if(error!=null)cell.append(node("small"," ±"+error+" "+(row.sd!=null?"SD":"SEM")));
+      cell.title=[columnLabel(row),basis,row.replicate_set,row.n!=null?"n="+row.n:""].filter(Boolean).join(" · ");
+    }
   }
-  const row=valid[0], basis=row.origin?row.origin+" mean":row.sample;
-  cell.textContent=row.value+" "+row.unit;
-  const error=row.sd??row.sem;
-  if(error!=null)cell.append(node("small"," ±"+error+" "+(row.sd!=null?"SD":"SEM")));
-  cell.title=[columnLabel(row),basis,row.replicate_set,row.n!=null?"n="+row.n:""].filter(Boolean).join(" · ");
+  const metric=metricGroups.find(([series])=>series===key)?.[1]?.[0]?.metric||"Metric";
+  cell.setAttribute("aria-label",`${label}; ${metric}; ${cell.textContent||"No value"}`);
+  cell.onpointerdown=event=>matrixCellPointerDown(event,cell);
+  cell.onpointermove=matrixCellPointerMove;
+  cell.onpointerup=matrixCellPointerUp;
+  cell.onpointercancel=()=>{matrixDrag=null;matrixPreview=null;paintMatrixSelection();};
+  cell.onclick=event=>{
+    event.preventDefault();event.stopPropagation();
+    if(event.detail!==0||suppressMatrixClick)return;
+    const focus={candidate,metric:key};
+    const anchor=event.shiftKey&&view.matrixSelection?.anchor?view.matrixSelection.anchor:focus;
+    setMatrixSelection(anchor,focus);
+  };
+  cell.onkeydown=event=>matrixCellKeydown(event,cell);
   return cell;
 }
 function matrixSort(candidates,columns){

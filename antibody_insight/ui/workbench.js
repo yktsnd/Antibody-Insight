@@ -193,7 +193,7 @@ function drawTree() {
       if(target&&target.id!==view.component)select(target.id).catch(report);
     };
     identity.append(candidateSwatch(c.id),selectCandidate);head.append(identity);
-    head.append(...keys.map(key=>matrixCell(values.get(key).get(c.id))));
+    head.append(...keys.map(key=>matrixCell(values.get(key).get(c.id),c.id,key,c.label)));
     group.append(head);
     for (const part of parts) {
       const btn = node("button",part.label); btn.className="part"; btn.dataset.key=part.id;
@@ -205,6 +205,7 @@ function drawTree() {
     tree.append(group);
   }
   tree.scrollLeft=scroll;
+  paintMatrixSelection();
 }
 async function select(id, restore=false, position=1, feature=null, compareWith="", referenceSource=null) {
   const item = project.components.find(c=>c.id===id);
@@ -1021,7 +1022,7 @@ function prepareMetric(){
   select.append(opt("Component length · amino acids","AA"),opt("Component length · nucleotides","DNA"));
   if(![...select.options].some(o=>o.value===view.metric))view.metric=select.options[0].value;
   select.value=view.metric;
-  prepareAxes();
+  prepareAxes().catch(report);
 }
 function prepareAxes(){
   const x=by("xMetric"), y=by("metric");
@@ -1030,8 +1031,7 @@ function prepareAxes(){
   if(!metricGroups.some(([key])=>key===view.metric)||!options.some(o=>o.value===view.xMetric))view.xMetric="";
   x.value=view.xMetric;by("xlabel").hidden=!options.length||!metricGroups.some(([key])=>key===view.metric);
   prepareReferenceOptions();
-  refreshComparison().catch(report);
-  refreshReference().catch(report);
+  return Promise.all([refreshComparison(),refreshReference()]);
 }
 function prepareReferenceOptions(){
   const select=by("referenceDistribution"), metric=metricGroups.find(([key])=>key===view.metric)?.[1]?.[0];
@@ -1058,7 +1058,8 @@ async function refreshComparison(){
   const version=++comparisonTicket;
   comparison=null;
   if(!view.xMetric)return;
-  const result=await api().compare_metrics(project.session,JSON.parse(view.xMetric),JSON.parse(view.metric));
+  const candidateIds=Array.isArray(view.plotSelection?.candidateIds)?view.plotSelection.candidateIds:null;
+  const result=await api().compare_metrics(project.session,JSON.parse(view.xMetric),JSON.parse(view.metric),candidateIds);
   if(version!==comparisonTicket)return;
   comparison=result;drawPlot();
 }
@@ -1269,6 +1270,19 @@ function drawPlot(){
     points=(project?.components||[]).filter(c=>c.kind===kind).map(c=>({key:c.candidate,component:c.id,name:owner(c.candidate),y:c.size,label:c.label}));
     axis=kind==="DNA"?"Length (nt)":"Length (aa)";
   }
+  if(Array.isArray(view.plotSelection?.candidateIds)){
+    const selectedCandidates=new Set(view.plotSelection.candidateIds);
+    points=points.filter(point=>selectedCandidates.has(point.key));
+    if(!referenceMode&&metric&&!view.xMetric){
+      missing=view.plotSelection.candidateIds.filter(id=>!points.some(point=>point.key===id)).length;
+    }
+    if(referenceMode&&referenceComparison?.reference?.key===view.referenceDistribution){
+      const data=referenceComparison.reference;
+      by("plotInfo").textContent=data.n+" numeric / "+data.members_total+" reference members · "+data.missing+
+        " missing · "+points.length+" selected candidate values shown"+
+        (referenceComparison.conditions_match?" · conditions match":view.includeConditionMismatch?" · differing conditions included":" · differing conditions excluded");
+    }
+  }
   if(!referenceMode){
     const plotted=new Set(points.map(p=>p.key));
     const labels=(project?.candidates||[]).filter(c=>plotted.has(c.id)).map(c=>c.id);
@@ -1287,7 +1301,8 @@ function drawPlot(){
     layout={...layout,xaxis:{...layout.xaxis,type:"category",categoryorder:"array",categoryarray:labels,
       tickmode:"array",tickvals:labels,ticktext:labels.map(k=>safeLabel(owner(k)))}};
     const valueLabel=metric?.[1][0].kind==="Structure computed"?" structure values":display==="individual"?" observations":" means";
-    by("plotInfo").textContent=metric?points.length+valueLabel+" · "+missing+" candidates without a plotted value":"";
+    by("plotInfo").textContent=metric?points.length+valueLabel+" · "+missing+
+      (missing===1?" candidate":" candidates")+" without a plotted value":"";
     if(metric&&view.xMetric){
       const [name,unit]=JSON.parse(view.xMetric);
       xTitle=name+" ("+unit+")";
@@ -1470,7 +1485,7 @@ function renderPreview(result){
   by("confirm").hidden=false;
 }
 action("newProject",()=>openProject("new"));action("openProject",()=>openProject("open"));action("example",()=>openProject("example"));
-action("filter",drawTree,"input");action("metric",()=>{view.metric=by("metric").value;prepareAxes();drawTree();drawPlot();return save();},"change");
+action("filter",drawTree,"input");action("metric",()=>{view.metric=by("metric").value;const axes=prepareAxes();drawTree();drawPlot();return Promise.all([axes,save()]);},"change");
 action("xMetric",()=>{view.xMetric=by("xMetric").value;const result=refreshComparison();drawTree();drawPlot();return Promise.all([result,save()]);},"change");
 action("exportComparison",async()=>{if(comparison && await api().export_comparison(project.session,comparison.token))msg("Comparison workbook exported.");});
 action("exportPlot",savePlot);

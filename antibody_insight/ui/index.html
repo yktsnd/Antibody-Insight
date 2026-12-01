@@ -16,6 +16,7 @@
 <main id="workspace">
 <section id="antibodies" aria-labelledby="antibodiesTitle"><div class="pane-heading"><h1 id="antibodiesTitle">Antibodies <small id="count"></small></h1>
 <input id="filter" type="search" aria-label="Filter candidates" placeholder="Filter candidates"><button id="columnsMenu" aria-haspopup="dialog" disabled>Columns</button></div>
+<div id="matrixSelectionTools" class="matrix-selection-tools" hidden><output id="matrixSelectionStatus" aria-live="polite"></output><button id="plotMatrixSelection" disabled>Plot selection</button><button id="clearPlotMatrixSelection" hidden>All candidates</button></div>
 <div id="tree"></div></section>
 <section id="sequences" aria-labelledby="sequencesTitle"><div class="pane-heading"><h1 id="sequencesTitle">Sequences <small id="identity"></small></h1></div><div class="strip pane-tools"><label>Position <input id="pos" type="number" min="1" value="1"></label>
 <label>Compare <select id="reference"><option>None</option></select></label><button id="prev" aria-label="Previous sequence window">←</button><button id="next" aria-label="Next sequence window">→</button>

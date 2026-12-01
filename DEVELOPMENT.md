@@ -1,5 +1,11 @@
 # 開発記録
 
+## 2026-12-01 抗体表の値範囲から定量比較へ
+
+変更前の対象と操作を記録する。Q5-1・Q17・Q19・Q20・Q35、R-08、AC-03・AC-17・AC-18、V-09・V-11・V-17。抗体表の指標列・値セル・複数セル範囲を選び、選択した比較対象だけをPlotsに反映する。入力は並べ替え/絞り込み後に画面上で見える候補IDと、明示的に表示した出典付き測定系列。出力は表で選択した候補・指標、Plots上の同一候補の数値と、選択/絞込状態の保存値である。正常例は1列の候補範囲をプロットし、2指標×複数候補の範囲では候補単位で対を作って比較すること。境界例はゼロ値と欠測、重複・複数値、ソート済み順序、表のテキスト絞込、未登録値を含む範囲であり、欠測をゼロや推定値に置き換えず曖昧なペアを相関へ混ぜない。
+
+実装では、抗体表の値セルをマウスドラッグ・Shift+クリック・矢印キーで選択し、1指標なら候補別値、2指標なら候補IDで対にした値をPlotsへ送る。フィルタ解除で全候補を再表示し、測定値が欠測または複数で一意に決まらない候補は表に残したまま統計から除外する。初回ドラッグ中に選択バーが表示されて行位置をずらすGUI不具合を再走で発見し、ポインター操作が終わるまで表示状態を固定して修正した。保存後のプロセス再起動、ソート順、ゼロ保持、欠測/複数値の除外、820×600でのPlots幅278 px、WebView例外0件を合成プロジェクトで照合。`pytest -q` 110件、Node構文、Pythonコンパイル、`git diff --check`を通過し、Windows配布物も再構築してGUI再走した。Windows ZIPは1,107項目・86,616,827 bytes、展開全項目が配布フォルダとSHA-256一致。ZIP SHA-256は`3a662e4d73ebc8b7eba63a088480d0c212bee82a41a1776d0170e62cbc8c673f`。[配布物検査](docs/evidence/windows/priority-three/matrix-selection-20261201/bundle-integrity.json)。証拠: [ソースGUI再走](docs/evidence/windows/priority-three/matrix-selection-20261201/source/workspace-replay.json)、[配布GUI再走](docs/evidence/windows/priority-three/matrix-selection-20261201/package/workspace-replay.json)、[1指標範囲](docs/evidence/windows/priority-three/matrix-selection-20261201/package/single-metric-selection.png)、[2指標比較](docs/evidence/windows/priority-three/matrix-selection-20261201/package/two-metric-selection.png)、[全候補と曖昧値除外](docs/evidence/windows/priority-three/matrix-selection-20261201/package/all-candidates-with-ambiguous-pair.png)。合成値のGUI/計算証拠であり、実研究者による受入とR-08の他選択経路は引き続き未検証。
+
 ## 2026-12-01 Design編集のRedoと再開
 
 Q6・Q15・Q34、R-09・R-36、AC-16・AC-17、V-09・V-12。Designで利用者が明示した配列編集をUndo/Redoし、再計算結果・変更台帳・プロジェクト内の未確定Draftを同期して保存する。入力は配列原本、注釈、変更操作列、利用者が指定した編集理由・Library出典。出力はUndo/Redo後の配列と翻訳QC、対応する操作台帳、保存可能なDraft状態である。正常例はAA置換とCDS付きDNA編集をUndoして原本へ戻し、Redoで同じ配列・翻訳・変更台帳を復元すること。境界例はUndo後の新編集でRedo分岐を破棄する、無効編集で履歴を変えない、Projectへ登録した配列をUndo/Redoから変更しない、DraftとRedo履歴を終了・再起動後に復元することである。観察Bookmarkは編集履歴へ含めない。
@@ -90,7 +96,7 @@ Q5・Q9・Q17・Q19・Q33・Q34、R-08〜09、AC-17〜18、V-09・V-11・V-17を
 
 Windows 11・WebView2 158.0.4370.45の配布EXEとWindows ZIP展開版で再生した。ZIP版のSequences・Structures・workspaceの画面を目視し、タイトルとペイン内容、820×600のWebViewビューポートで切れや重なりがないことを確認した。これはOSウィンドウ自体を820×600にリサイズした計測ではない。さらに配布EXEを手動起動し、ネイティブタイトルバーの×でSequencesを閉じ、メイン画面への復帰とSQLiteに保存された`poppedPanes=[]`を照合した。プロジェクト切替時の分離画面状態破棄も単体試験に加えた。[ディレクトリ版再生](docs/evidence/windows/priority-three/pane-replay.json)・[ZIP版再生](docs/evidence/windows/priority-three/bundle/pane-replay.json)・[×閉じの実測](docs/evidence/windows/priority-three/native-x-close.json)・[Structures画面](docs/evidence/windows/priority-three/bundle/detached-structures-820x600.png)・[Sequences画面](docs/evidence/windows/priority-three/bundle/detached-sequences.png)。回帰試験84件、Windows EXE/ZIPビルドが合格した。
 
-この2026-11-30再走時点ではOSウィンドウ自体のリサイズ、マウス範囲選択、複数モニター・DPI差、長時間の3D負荷を未計測としていた。翌日の再走で配列AA範囲の順方向・逆方向選択、位置依存Properties、厳密な残基対応、分離窓同期、再開、および配布版のOSウィンドウ820×600リサイズを確認した（冒頭の2026-12-01記録）。R-08ではDNA/コドンと一覧セル・範囲等の連動、R-09ではBookmarkとUndo/Redo、複数モニター・DPI差と長時間の3D負荷が残る。AC-17/18は合成案件での部分検証であり、製品全体の受入は未完了。
+この2026-11-30再走時点ではOSウィンドウ自体のリサイズ、マウス範囲選択、複数モニター・DPI差、長時間の3D負荷を未計測としていた。翌日の再走で配列AA範囲の順方向・逆方向選択、位置依存Properties、厳密な残基対応、分離窓同期、再開、および配布版のOSウィンドウ820×600リサイズを確認した（冒頭の2026-12-01記録）。R-08では抗体表セル/範囲からの定量絞込とその他の選択経路、R-09では全状態を含む再開検証、複数モニター・DPI差と長時間の3D負荷が残る。Bookmarkは構造・選択範囲・カメラ・プロジェクトノート保持の実GUI再起動を確認済み（`docs/evidence/overlay.json`）。AC-17/18は合成案件での部分検証であり、製品全体の受入は未完了。
 
 ## 2026-11-30 公開参照分布の実装・実測
 
@@ -132,7 +138,7 @@ Q1・Q3・Q5・Q7・Q27・Q28・Q33・Q35、R-13・R-17・R-27・R-32・R-34、A
 | R-05 | 研究課題に応じた探索（Q2, Q4, Q30） | 実装中 | workbench.js | 候補別に個別測定点を選択。SAP等を使う課題は未検証。 |
 | R-06 | 配列設計結果の確認と納品（Q2, Q6, Q8, Q15） | 実装中 | design.py・desktop.py・tests/test_design.py・tests/library_replay.py | AA/DNAの置換・挿入・欠失、明示候補、意図、色付き差分履歴、注釈CDS再計算、停止/読み枠警告、重複検出、FASTA、元配列比較を実装。最新DNA GUI・配布版の再走と、配列設計オプションの科学的条件は未確認。 |
 | R-07 | 画面構成（Q5, Q17–Q20, Q39, Q43） | 実装中 | workspace.json・priority-one/workspace-narrow.png・priority-one/public-structure-narrow.png | 配布EXEの820×600で非対称4ペイン、軸・単位、実1IGT構造の著者52Aを確認。Library・Design・AIとの横断が残る。 |
-| R-08 | 選択連動（Q5, Q17, Q19, Q20, Q33, Q35） | 実装中 | workspace.json・independent.ja.md・priority-three/package/range-replay-20261201/pane-replay.json | 候補色、測定列と図、モチーフ、DNA地図と塩基、分離窓間の候補・残基・カメラを照合。AA配列のドラッグ範囲は構造・Properties track・分離窓へ連動し、位置1–2を著者残基10/10Aの8原子へ対応付けた。DNA/コドン、一覧セル・範囲、他の選択経路を含む全連動は未完了。 |
+| R-08 | 選択連動（Q5, Q17, Q19, Q20, Q33, Q35） | 実装中 | priority-three/matrix-selection-20261201/source・package/workspace-replay.json・package/range-replay-20261201/pane-replay.json・dna-range-restart-replay-20261201/desktop.json | AA配列範囲→構造/Properties/Dock、DNA→コドン/残基/構造に加え、抗体表の1・2指標セル範囲→候補比較プロットと再開を合成GUIで照合。0値保持、欠測・複数値候補の除外、ソート順、全候補復帰を確認。番号付けやその他の選択経路を含む全連動・実研究者受入は未完了。 |
 | R-09 | ウィンドウ管理と観察状態（Q9, Q17, Q34） | 実装中 | desktop.json・workspace.json・priority-three/package/range-replay-20261201/pane-replay.json・priority-three/undo-redo-20261201/package/library-replay.json | ペインのサイズ変更、最大化/復帰、非表示/再表示、×、Dock、別窓、選択範囲・カメラの保存と再開に加え、Design配列編集のUndo/Redo・Draft履歴再開を合成GUIで照合。Bookmark、全状態での受入は未完了。 |
 | R-10 | プロジェクト（Q2, Q9, Q10, Q25, Q34） | 実装中 | project.py・desktop.json | 同案件のノートと選択を再起動後に確認。全対象を含む案件での完全復元が残る。 |
 | R-11 | 分子構成の汎用性（Q2, Q18, Q19, Q22, Q37） | 実装中 | project.py | 候補ごとの任意数の構成配列を保持。コンストラクト、試料、ADC修飾、複合体の明示モデルが必要。 |
