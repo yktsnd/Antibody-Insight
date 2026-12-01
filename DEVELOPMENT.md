@@ -1,5 +1,17 @@
 # 開発記録
 
+## 2026-12-01 優先順位2 公開実データGUI再走結果
+
+対象はQ1・Q5・Q17・Q19・Q20・Q35、R-08・R-09・R-10、AC-17・AC-24・AC-25、V-09・V-11・V-17。Windows 11のWebView2 158.0.4370.45で、ソース起動と既存配布版の両方を実際に操作し、Plotsで公開論文由来の2H2（0.025 µg/mL）・3C1（0.508 µg/mL）の疑似ウイルス中和IC₅₀、同一単位・測定条件・出典、選択色と候補名を確認した。3C1重鎖のIMGT 58（Y、配列53）と2H2（R、配列53）を比較し、3C1はPDB 7DCCのChain A author residue 53へ対応すること、配列1は座標未観測として表示することを照合した。元論文のFig. 1dを測定出典として開き、同じ値・候補・IMGT選択・残基座標を保存後に再起動して再確認した。
+
+入力はZhang et al., *Nature Communications* 12:264 (2021), Fig. 1dとRCSB PDB 7DK4・7DCCの登録配列・座標。取得したmmCIFのSHA-256は7DK4 `764a3dc4687020a933a1d0f359986234f1211bc601b63c4dfeed85ad3a23638a`、7DCC `c6ec0d3b5d7fd99869843cc690dd58a713f80fb7341f9867d14c2ebcece2e568`。測定条件はSARS-CoV-2 spike MLV pseudovirus、HEK 293T-hACE2、luciferase at 48 h。反復数・誤差・個別ウェル値は原文からこのIC₅₀の属性として確定できないため補わず、両値を個別読取値として扱った。成果物はPlot PNG 1920×1200、構造PNG 1598×794、PDB登録配列と一致する3C1重鎖FASTA 222 aa。ソース版・配布版とも画面操作・書き出し・再起動後の再開に成功し、WebView例外0件。[再走スクリプト](tests/public_measurement_structure_replay.py)、[証拠JSON](docs/evidence/windows/priority-two/public-measurement-20261201/workflow.json)、[測定と配列差・構造残基](docs/evidence/windows/priority-two/public-measurement-20261201/source/sequence-difference-structure-residue.png)、[未観測残基](docs/evidence/windows/priority-two/public-measurement-20261201/source/unobserved-3c1-residue.png)、[再開後](docs/evidence/windows/priority-two/public-measurement-20261201/source/workspace-after-restart.png)。
+
+この再走は公開中和データを用いた一つの研究ワークフローの証拠であり、研究者本人の受入、開発性・発現・凝集の実験条件を要するAC-06・AC-07・AC-08、または全要求に対する製品合格とは扱わない。AC-23長時間メモリ安定性は依頼者の指定どおり未確認範囲として残す。大規模負荷試験は実施していない。
+
+## 2026-12-01 優先順位2 公開測定値から配列・構造・Plotへの実データ再走（変更前）
+
+対象はQ1・Q5・Q17・Q19・Q20・Q35、R-08・R-09・R-10、AC-17・AC-24・AC-25、V-09・V-11・V-17。公開査読論文に同一条件で掲載されたマウス抗体2H2・3C1のSARS-CoV-2疑似ウイルス中和IC₅₀（各0.025、0.508 µg/mL）をPlotsで選び、実験構造由来のFab配列の可変領域差、同じ残基の構造座標、元のPlotsへ往復する。入力はZhang et al. (2021) Fig. 1dの出典付き測定値、RCSB PDB 7DK4（2H2）・7DCC（3C1）のmmCIF、各構造に登録された重鎖・軽鎖配列。測定条件は論文記載のMLV SARS-CoV-2 spike pseudovirus、HEK 293T-hACE2、luciferase 48 hとし、独立測定値・n・誤差を補作しない。正常例はPlot上の候補選択から同じ候補の重鎖を開き、IMGT番号付きの配列差を選択し、登録配列位置・author chain/residue・測定値を確認して保存・再開すること。境界例はPDBで座標未観測の残基が構造座標なしと表示されること、定常領域を含む全長抗体鎖の多重最適アラインメントが座標転送を無効にすること。座標・配列を切り詰めたり対応を推定せず、製品のIMGT可変領域比較を用いる。AC-06/07/08の各実験シナリオそのものを満たすとは判定しない。AC-23の長時間負荷試験は追加しない。変更前に、同一論文が両IC₅₀と同一疑似ウイルス条件を記載し、対応する実験Fab構造がPDB登録済みであることを一次資料で確認した。全長重鎖の通常ペアワイズ比較は多重最適となるため、変数領域を特定せずに使わない。
+
 ## 2026-12-01 AC-23の構造切替・ズーム長時間負荷
 
 変更前に対象と操作を記録する。Q35、R-42、AC-23、V-11・V-16。構造ペインで大きめの座標モデルを切り替え、実際のホイール操作で拡大縮小を反復し、切替時間・JavaScriptヒープ（WebViewが公開する場合）・アプリ/WebViewプロセス群のPrivate BytesとWorking Set・取得可能なGPUメモリカウンター・WebGLコンテキスト状態を記録する。入力は実験値を含まない、明示的な合成配列と合成PDB座標2件。出力は操作ごとの時間と一定間隔の資源サンプル、画面キャプチャ、例外/コンテキスト喪失件数である。正常例は2構造を連続切替しながらズームし、モデル数・描画キャンバス数を増殖させず、操作可能な状態を維持すること。境界例は未観察の構造への初回切替、座標のない構成要素、欠損または非対応のGPU/JavaScriptメモリカウンター、WebGLコンテキスト喪失である。性能・メモリについて要求書に数値閾値はないため、測定条件と推移を報告し、短い合成再走だけで長期的な研究者利用を合格と断定しない。現行実装にはモデル/表面のクリアと切替チケットがあるが、長時間のソース版・配布版 GUI 実測は未実施。
