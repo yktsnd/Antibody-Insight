@@ -103,3 +103,51 @@ def test_non_exact_or_invalid_cds_has_no_codon_mapping(filename):
     assert feature["coding"] is None
     assert imports.codon_positions(feature, 1) == []
     assert imports.residue_at(feature, 1) is None
+
+
+def test_source_range_maps_reverse_joined_codon_without_inventing_intron_positions():
+    path = Path(__file__).resolve().parents[1] / "examples" / "coordinate-example.gb"
+    record = imports.annotated(path.read_bytes(), ".gb", path.stem)[0]
+    component = {"kind": "DNA", "seq": record["sequence"], "features": record["features"]}
+
+    partial_codon = imports.coding_range_context(component, 0, 8, 9, 9)
+    assert partial_codon == {
+        "start": 8,
+        "end": 9,
+        "rows": [{"index": 2, "aa": "A", "codon": "GCT", "bases": [9, 8, 4],
+                  "selected_bases": [9, 8]}],
+        "residues": [2],
+        "active_residue": 2,
+        "outside_translated_codon_bases": 0,
+    }
+
+    whole_plasmid = imports.coding_range_context(component, 0, 1, 12, 12)
+    assert [(row["index"], row["aa"], row["selected_bases"]) for row in whole_plasmid["rows"]] == [
+        (1, "M", [12, 11, 10]),
+        (2, "A", [9, 8, 4]),
+        (3, "*", [3, 2, 1]),
+    ]
+    assert whole_plasmid["residues"] == [1, 2]
+    assert whole_plasmid["active_residue"] == 1
+    assert whole_plasmid["outside_translated_codon_bases"] == 3
+
+
+def test_source_range_reports_frame_prefix_and_rejects_unverified_or_invalid_ranges():
+    record, feature = cds_feature("cds_codon_start_2.gb")
+    component = {"kind": "DNA", "seq": record["sequence"], "features": record["features"]}
+    feature_index = record["features"].index(feature)
+    mapped = imports.coding_range_context(component, feature_index, 1, 4, 1)
+    assert mapped["rows"][0]["index"] == 1
+    assert mapped["rows"][0]["bases"] == [2, 3, 4]
+    assert mapped["rows"][0]["selected_bases"] == [2, 3, 4]
+    assert mapped["active_residue"] is None
+    assert mapped["outside_translated_codon_bases"] == 1
+
+    bad_record, bad_feature = cds_feature("cds_translation_mismatch.gb")
+    bad_component = {"kind": "DNA", "seq": bad_record["sequence"], "features": bad_record["features"]}
+    with pytest.raises(ValueError, match="No verified codon correspondence"):
+        imports.coding_range_context(bad_component, bad_record["features"].index(bad_feature), 1, 3)
+    with pytest.raises(ValueError, match="valid DNA range"):
+        imports.coding_range_context(component, feature_index, 0, 4)
+    with pytest.raises(ValueError, match="valid DNA range"):
+        imports.coding_range_context(component, feature_index, 4, 3)

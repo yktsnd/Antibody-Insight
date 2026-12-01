@@ -108,6 +108,8 @@ section {
   border-radius:6px;
 }
 #structures,#plots{overflow:auto}
+#sequences{overflow:hidden}
+#sequenceBody{flex:1;min-height:0;overflow:auto}
 .pane-heading {
   display:flex;
   align-items:center;
@@ -222,6 +224,8 @@ small,.caption,.strip label,dialog label,#seqScale:not([hidden]),#numberedPositi
 .base.motif-hit{box-shadow:inset 0 -2px var(--accent)}
 .base[data-range-selected="true"]:not([aria-pressed="true"]),.base.range-preview:not([aria-pressed="true"]){background:var(--range-fill);box-shadow:inset 0 0 0 1px var(--accent)}
 .base[data-range-selected="true"][aria-pressed="true"]{background:var(--pick);color:var(--pick-text);outline:2px solid var(--ink);outline-offset:-1px}
+.codons button[data-range-selected="true"]:not([aria-pressed="true"]){background:var(--range-fill);box-shadow:inset 0 0 0 1px var(--accent)}
+.codons button[data-range-selected="true"][data-range-complete="false"]{border-style:dashed}
 #mapPanel{display:flex;align-items:center;gap:8px;min-width:0;padding:5px;margin-bottom:5px;background:var(--subtle)}
 #plasmidCircle{width:145px;height:145px;flex:none;cursor:crosshair}
 .map-info{display:grid;gap:5px;flex:1;min-width:0;font-variant-numeric:tabular-nums}

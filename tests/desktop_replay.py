@@ -15,7 +15,34 @@ ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
 from antibody_insight import example, project
 
+
+def drag_sequence_range(page,start,end):
+    first=page.locator(f'#sequenceBody .base[data-base="{start}"]')
+    last=page.locator(f'#sequenceBody .base[data-base="{end}"]')
+    first.scroll_into_view_if_needed()
+    last.scroll_into_view_if_needed()
+    first_box,last_box=first.bounding_box(),last.bounding_box()
+    assert first_box and last_box,(start,end)
+    page.mouse.move(first_box["x"]+first_box["width"]/2,first_box["y"]+first_box["height"]/2)
+    page.mouse.down()
+    page.mouse.move(last_box["x"]+last_box["width"]/2,last_box["y"]+last_box["height"]/2,steps=5)
+    page.mouse.up()
+
+
+def assert_visible_sequence_range(page,positions):
+    body=page.locator("#sequenceBody").bounding_box()
+    section=page.locator("#sequences").bounding_box()
+    heading=page.locator("#sequences .pane-heading").bounding_box()
+    assert body and section and heading
+    assert section["y"]<=heading["y"] and heading["y"]+heading["height"]<=section["y"]+section["height"]
+    for position in positions:
+        base=page.locator(f'#sequenceBody .base[data-base="{position}"]')
+        box=base.bounding_box()
+        assert box and body["y"]-1<=box["y"] and box["y"]+box["height"]<=body["y"]+body["height"]+1,(position,body,box)
+
+
 def run(path, out, restart, executable=None, exercise=None, window_size=None):
+    replay_details={}
     with socket.socket() as sock:
         sock.bind(("127.0.0.1",0))
         port=sock.getsockname()[1]
@@ -50,12 +77,21 @@ def run(path, out, restart, executable=None, exercise=None, window_size=None):
                 page.wait_for_timeout(250)
             errors=[]
             page.on("pageerror",lambda err:errors.append(str(err)))
-            if exercise is None:
+            if exercise is None and not restart:
                 expect(page.locator("#coordinate")).to_contain_text("Chain A",timeout=20000)
             if exercise is not None:
                 exercise(page,child.pid)
             elif restart:
-                assert "10A" in page.locator("#coordinate").inner_text()
+                expect(page.locator("#identity")).to_contain_text("Example plasmid")
+                expect(page.locator("#pos")).to_have_value("9")
+                expect(page.locator("#translationRange")).to_contain_text("DNA 8–9 · translated residues 2–2")
+                assert page.evaluate("view.sequenceRange") == {
+                    "component": page.evaluate("view.component"),"start":8,"end":9,
+                }
+                for position in (8,9):
+                    expect(page.locator(f'#sequenceBody .base[data-base="{position}"]')).to_have_attribute(
+                        "data-range-selected","true")
+                replay_details["dna_range_reopened"]={"source_bases":[8,9],"active_position":9,"restored":True}
                 page.locator("#note").click()
                 assert page.locator("#noteText").input_value()=="Retain original sample A."
             else:
@@ -73,6 +109,55 @@ def run(path, out, restart, executable=None, exercise=None, window_size=None):
                 expect(page.locator("#coordinate")).to_contain_text("10A · sequence 2")
                 page.get_by_role("button",name="Go to source codon").click()
                 expect(page.locator("#pos")).to_have_value("9")
+                drag_sequence_range(page,12,1)
+                expect(page.locator("#translationRange")).to_contain_text("DNA 1–12 · translated residues 1–2")
+                expect(page.locator("#translationRange")).to_have_attribute("data-outside-bases","3")
+                assert_visible_sequence_range(page,(1,12))
+                assert page.locator("#sequenceBody").evaluate("element=>element.scrollTop>0")
+                for index in (1,2,3):
+                    expect(page.locator(f'.codons button[data-codon="{index}"]')).to_have_attribute(
+                        "data-range-selected","true")
+                page.screenshot(path=str(out/"dna-range-codons.png"))
+                page.get_by_role("button",name="Inspect Peptide · residues 1–2",exact=True).click()
+                expect(page.locator("#identity")).to_contain_text("Peptide")
+                expect(page.locator('#sequenceBody .base[data-base="1"]')).to_have_attribute("data-range-selected","true")
+                expect(page.locator('#sequenceBody .base[data-base="2"]')).to_have_attribute("data-range-selected","true")
+                expect(page.locator("#coordinate")).to_contain_text("Range 1–2 · 2/2 positions with coordinates")
+                mapped=page.evaluate("""() => {
+                  const selectors=coordinates.mapping.slice(0,2).map(([resi,icode])=>
+                    ({chain:coordinates.chain,resi,icode:icode||" ",hetflag:false}));
+                  const atoms=fixedModel.selectedAtoms({or:selectors});
+                  return {mapping:coordinates.mapping.slice(0,2),atom_count:atoms.length,
+                    residues:[...new Set(atoms.map(atom=>String(atom.resi)+(atom.icode||"").trim()))]};
+                }""")
+                assert mapped["residues"]==["10","10A"] and mapped["atom_count"]==8,mapped
+                replay_details["dna_range_to_structure"]={
+                    "source_dna_range":[1,12],"outside_translated_codon_bases":3,
+                    "translated_protein_range":[1,2],"coordinate_mapping":mapped,
+                }
+                page.screenshot(path=str(out/"dna-range-mapped-structure.png"))
+                page.get_by_role("button",name="Go to source DNA selection",exact=True).click()
+                expect(page.locator("#identity")).to_contain_text("Example plasmid")
+                expect(page.locator("#pos")).to_have_value("1")
+                expect(page.locator('#sequenceBody .base[data-base="1"]')).to_have_attribute("data-range-selected","true")
+                expect(page.locator('#sequenceBody .base[data-base="12"]')).to_have_attribute("data-range-selected","true")
+                replay_details["source_range_restored"]=True
+                drag_sequence_range(page,8,9)
+                expect(page.locator("#translationRange")).to_contain_text("DNA 8–9 · translated residues 2–2")
+                expect(page.locator("#translationRange")).to_have_attribute("data-outside-bases","0")
+                expect(page.locator('.codons button[data-codon="2"]')).to_have_attribute("data-range-complete","false")
+                expect(page.locator('.codons button[data-codon="1"]')).to_have_attribute("data-range-selected","false")
+                page.get_by_role("button",name="Inspect Peptide · residues 2–2",exact=True).click()
+                expect(page.locator("#pos")).to_have_value("2")
+                assert page.evaluate("view.sequenceRange") is None
+                page.get_by_role("button",name="Go to source DNA selection",exact=True).click()
+                expect(page.locator('#sequenceBody .base[data-base="8"]')).to_have_attribute("data-range-selected","true")
+                expect(page.locator('#sequenceBody .base[data-base="9"]')).to_have_attribute("data-range-selected","true")
+                expect(page.locator("#pos")).to_have_value("9")
+                replay_details["partial_split_codon_round_trip"]={
+                    "source_bases":[8,9],"translation_residue":2,"single_residue_range_collapses_to_position":True,
+                    "restored":True,
+                }
                 page.locator('[data-base="6"]').click()
                 expect(page.locator("#codonIdentity")).to_contain_text("outside")
                 assert page.get_by_role("button",name="Inspect Peptide").count()==0
@@ -108,8 +193,13 @@ def run(path, out, restart, executable=None, exercise=None, window_size=None):
                 page.locator("#saveNote").click()
                 page.locator("#noteDialog").wait_for(state="hidden")
                 page.locator("#plot .point").first.wait_for()
+                page.get_by_role("button",name="Example plasmid",exact=False).click()
+                drag_sequence_range(page,8,9)
+                expect(page.locator("#translationRange")).to_contain_text("DNA 8–9 · translated residues 2–2")
+                assert page.evaluate("save()") is None
+                replay_details["dna_range_saved_for_restart"]={"source_bases":[8,9],"active_position":9}
             assert not errors,errors
-            return {"pass":True,"webview":browser.version,"errors":errors}
+            return {"pass":True,"webview":browser.version,"errors":errors,"observations":replay_details}
     finally:
         try:
             if os.name == "nt":
