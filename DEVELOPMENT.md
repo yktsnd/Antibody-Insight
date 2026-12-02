@@ -10,7 +10,7 @@
 
 注釈一覧には全Featureを表示し、抽出可能にするのはDNA上の正確な連続1区間で鎖が`+1/-1`と確定している場合に限定した。抽出後のFeature座標は部品内の1–Nへ正規化し、元のFeature名・種類・座標・鎖はLibrary metadataへ保持する。逆鎖は逆相補配列にし、元ファイル全バイトとSHA-256を維持する。未マップ位置・曖昧な鎖・複合FeatureはUIで無効化し、APIでも拒否する。
 
-合成GenBankの`sig_peptide` 1–6 (+) から`ATGGCT`を抽出して`.ail`へ登録し、元のSHA-256 `c4d3600e5f624a8b71309a91be9ef023a24903999ebdd5bfd0334427a5053572`と原本バイトを照合した。Sequencesでは注釈DNAとの比較を実行。DesignではProject配列1–6 ntを置換し、15 ntの`ATGGCTATGGCTTAA`、CDS翻訳`MAMA`、成熟配列`MA`を照合した後、同一配列のFASTA出力とProject登録を行い、Library置換元SHAが設計履歴へ残ることを確認した。Project由来の成熟Feature登録もdesktop API試験で確認し、位置4–9の逆鎖は`GGGTTT`へ逆相補される。位置なし/複合の境界も拒否を確認した。合成値は機能の検証用で、実在SPの生物活性や分泌効果を示さない。
+合成GenBankの`sig_peptide` 1–6 (+) から`ATGGCT`を抽出して`.ail`へ登録し、元のSHA-256 `c4d3600e5f624a8b71309a91be9ef023a24903999ebdd5bfd0334427a5053572`と原本バイトを照合した。Projectに登録した別のSP-only配列`ATGCCT`とLibrary領域`ATGGCT`をSequencesで全長比較し、6列中5一致（83.3%）、4番目のC→Gを確認した。Designでは`sig_peptide` 1–6と`mat_peptide` 7–12を明示した合成前駆体を対象にSP領域を置換し、15 ntの`ATGGCTATGGCTTAA`、CDS翻訳`MAMA`、成熟配列`MA`と両Feature座標の保持を照合した。FASTA出力・Project登録を行い、Library置換元SHAが設計履歴へ残ることを確認した。Project由来の成熟Feature登録もdesktop API試験で確認し、位置4–9の逆鎖は`GGGTTT`へ逆相補される。位置なし/複合の境界も拒否を確認した。合成値は機能の検証用で、実在SPの生物活性や分泌効果を示さない。
 
 ソース版・再ビルドWindows配布版ともWebView2 158.0.4370.45でLibrary登録、Sequences比較、Design、FASTA、Project保存を完走し、JavaScript例外0件。`.ail`再開後も登録領域と元出典を照合した。登録ダイアログの詰まりを実画面で見つけ、2列の入力配置へ修正して両版で再確認した。全回帰は116件通過、`build.ps1`成功。証拠: [ソース版再走](docs/evidence/windows/priority-four/annotated-region-library-20261202/source/library-replay.json)、[配布版再走](docs/evidence/windows/priority-four/annotated-region-library-20261202/package/library-replay.json)、[登録画面](docs/evidence/windows/priority-four/annotated-region-library-20261202/package/library-region-registration.png)、[Project比較](docs/evidence/windows/priority-four/annotated-region-library-20261202/package/library-region-comparison.png)、[Design保存後](docs/evidence/windows/priority-four/annotated-region-library-20261202/package/design-signal-region-committed.png)。
 
@@ -290,13 +290,13 @@ Q1・Q3・Q5・Q7・Q27・Q28・Q33・Q35、R-13・R-17・R-27・R-32・R-34、A
 | AC-02 | 3種類の抗体のGOI/CDR/FRを比較 | 実装中 | numbering.json・numbering.png | 公開鎖のIMGT・Kabat比較と、3候補のCDS・手動範囲の整列を実測。実受領案件でGOIとCDR/FRを一連で確認する。 |
 | AC-03 | プラスミド全体から個々のコドンまで拡大 | 実装中 | public-cds.json・circular.json・workspace.json | 公開直線DNA、合成3,000 nt環状記録、環状地図の点選択を照合。実受領プラスミドでの評価が残る。 |
 | AC-04 | 同義コドン最適化配列を比較 | 実装中 | desktop.json | 同義DNAの差を実画面表示。成熟AAとの明示対応とCAI/tAIを検証する。 |
-| AC-05 | SP変更体を比較 | 未確認 | — | SPの変更・切断・由来の根拠を確認する。 |
+| AC-05 | SP変更体を比較 | 一部検証 | tests/library_replay.py・priority-four/annotated-region-library-20261202/source・package/library-replay.json・package/library-region-comparison.png・package/design-signal-region-committed.png | 合成SP-only Project配列と注釈付きLibrary領域の差（6列中5一致、83.3%）、明示注釈のSP置換後のCDS/成熟翻訳・Feature座標・出典を実画面で確認。実受領SPの同定/切断由来、実験指標との連動は未検証。 |
 | AC-06 | CDR変異を確認して野生型構造を観察 | 実装中 | aligned-reference.json・public-structure.json | 挿入欠失後の置換を参照鎖の著者番号へ往復。同点時は帰属を停止。実際のCDRと番号体系を含む照合が残る。 |
 | AC-07 | 発現量の異なる候補を探索 | 未確認 | — | 発現量とコドン・RNA計算条件を関連付ける。 |
 | AC-08 | 凝集率差の原因候補を探索 | 実装中 | comparison.json・properties.json | 散布図から元試料・条件を照合でき、公開1IGTで残基疎水性と表面を照合した。同じ実案件でSAP・凝集率・配列を往復する検証が残る。 |
 | AC-09 | 複数の測定値を登録 | 実装中 | test_measurements.py・measurements.json | 合成案件の2候補を保ち、入力平均と反復値からの平均・標本SD・SEM・n、欠測、誤差のない入力を確認。実案件・研究者による判定は保留。 |
 | AC-10 | 上市抗体等と比較 | 検証合格（公開参照＋合成候補） | reference-replay.json・tap2-reference-plot.png・tap2-condition-override.png | CC BY 4.0の臨床段階Fv公開集団を実画面に表示。単位・指標を照合し、別条件候補は初期除外、明示操作後のみ追加。全664構成員・出典詳細・Excel・PNGと候補選択を確認。これは上市限定集団ではなく、合成候補での操作検証。実研究値での科学的評価と研究者判断は保留。 |
-| AC-11 | Library内のSPを比較・再利用 | 実装中 | tests/library_replay.py・priority-four/undo-redo-20261201/package/library-replay.json・priority-four/snapgene-library-20261202/source・package/library-replay.json・priority-four/annotated-region-library-20261202/source・package/library-replay.json | 注釈付き合成DNAから`sig_peptide`領域を抽出し、Sequences比較、Library保存/再開、Design置換、FASTA、Project登録をソース/配布GUIで確認。実研究者が使うSP形式・生物学的妥当性は未確認。 |
+| AC-11 | Library内のSPを比較・再利用 | 実装中 | tests/library_replay.py・priority-four/undo-redo-20261201/package/library-replay.json・priority-four/snapgene-library-20261202/source・package/library-replay.json・priority-four/annotated-region-library-20261202/source・package/library-replay.json | 注釈付き合成DNAから`sig_peptide`をLibraryへ抽出し、SP-only Project配列との83.3%比較、保存/再開、明示SP領域のDesign置換、FASTA、Project登録をソース/配布GUIで確認。実受領SPと分泌効果は未確認。 |
 | AC-12 | IgG、VHH、多重特異性抗体、ADCを登録 | 実装中 | workspace.png | 親子行を確認。4形式の登録とADC分布を照合する。 |
 | AC-13 | 同一抗体の複数構造を比較 | 実装中 | representative.json・overlay.json | 同一候補で表示切替・再起動後も代表値を保持。明示変更でのみ値が変わる。実研究案件の受入が残る。 |
 | AC-14 | PCA等で未測定候補を観察 | 未確認 | — | 未測定候補を含む検証集合で座標を照合する。 |
