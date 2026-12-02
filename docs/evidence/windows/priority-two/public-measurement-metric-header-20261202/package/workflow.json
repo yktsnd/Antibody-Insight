@@ -1,0 +1,457 @@
+{
+  "study": "Zhang et al., Nature Communications 12:264 (2021), Fig. 1d; DOI 10.1038/s41467-020-20465-w",
+  "public_sources": {
+    "7DK4": {
+      "url": "https://files.rcsb.org/download/7DK4.cif",
+      "sha256": "764a3dc4687020a933a1d0f359986234f1211bc601b63c4dfeed85ad3a23638a",
+      "bytes": 3482871
+    },
+    "7DCC": {
+      "url": "https://files.rcsb.org/download/7DCC.cif",
+      "sha256": "c6ec0d3b5d7fd99869843cc690dd58a713f80fb7341f9867d14c2ebcece2e568",
+      "bytes": 3556227
+    }
+  },
+  "assay": {
+    "metric": "Pseudovirus neutralization IC50",
+    "unit": "µg/mL",
+    "conditions": "SARS-CoV-2 spike MLV pseudovirus; HEK 293T-hACE2; luciferase at 48 h",
+    "replicate_count": null,
+    "error": null
+  },
+  "runs": {
+    "source": {
+      "pdb_entries": {
+        "7DK4": {
+          "url": "https://files.rcsb.org/download/7DK4.cif",
+          "sha256": "764a3dc4687020a933a1d0f359986234f1211bc601b63c4dfeed85ad3a23638a",
+          "bytes": 3482871,
+          "path": "7DK4.cif"
+        },
+        "7DCC": {
+          "url": "https://files.rcsb.org/download/7DCC.cif",
+          "sha256": "c6ec0d3b5d7fd99869843cc690dd58a713f80fb7341f9867d14c2ebcece2e568",
+          "bytes": 3556227,
+          "path": "7DCC.cif"
+        }
+      },
+      "sequence_source_sha256": "6ecf2b2840b86abbbc1173b55f9a5201b0129d6efe6e9eb380ae4cb7c0f99e11",
+      "measurement_source_sha256": "102fed04a552993e064690a4170b489254a27330ce4152ed59ac9bb6243fcd27",
+      "measurement_file": "published-neutralization.csv",
+      "values": [
+        {
+          "candidate": "2H2",
+          "metric": "Pseudovirus neutralization IC50",
+          "value": 0.025,
+          "unit": "µg/mL",
+          "conditions": "SARS-CoV-2 spike MLV pseudovirus; HEK 293T-hACE2; luciferase at 48 h",
+          "source": "Zhang et al., Nature Communications 12:264 (2021), Fig. 1d; DOI 10.1038/s41467-020-20465-w",
+          "sample": "Purified MAb 2H2",
+          "replicate_count": null
+        },
+        {
+          "candidate": "3C1",
+          "metric": "Pseudovirus neutralization IC50",
+          "value": 0.508,
+          "unit": "µg/mL",
+          "conditions": "SARS-CoV-2 spike MLV pseudovirus; HEK 293T-hACE2; luciferase at 48 h",
+          "source": "Zhang et al., Nature Communications 12:264 (2021), Fig. 1d; DOI 10.1038/s41467-020-20465-w",
+          "sample": "Purified MAb 3C1",
+          "replicate_count": null
+        }
+      ],
+      "pdb_chains": [
+        {
+          "candidate": "2H2",
+          "component": "Heavy chain",
+          "pdb": "7DK4",
+          "entity": "1",
+          "author_chain": "a",
+          "sequence_length": 214,
+          "observed_positions": 214,
+          "unobserved_positions": [],
+          "coordinate_sha256": "764a3dc4687020a933a1d0f359986234f1211bc601b63c4dfeed85ad3a23638a",
+          "structure_id": "dbb9cef416e647f1b8dbc7653c0f3a92"
+        },
+        {
+          "candidate": "2H2",
+          "component": "Light chain",
+          "pdb": "7DK4",
+          "entity": "2",
+          "author_chain": "b",
+          "sequence_length": 218,
+          "observed_positions": 218,
+          "unobserved_positions": [],
+          "coordinate_sha256": "764a3dc4687020a933a1d0f359986234f1211bc601b63c4dfeed85ad3a23638a",
+          "structure_id": "1e446411b3ec4a6380290ebc192e35ac"
+        },
+        {
+          "candidate": "3C1",
+          "component": "Heavy chain",
+          "pdb": "7DCC",
+          "entity": "1",
+          "author_chain": "A",
+          "sequence_length": 222,
+          "observed_positions": 221,
+          "unobserved_positions": [
+            1
+          ],
+          "coordinate_sha256": "c6ec0d3b5d7fd99869843cc690dd58a713f80fb7341f9867d14c2ebcece2e568",
+          "structure_id": "795469bdf60d4622893fa59e137bfb60"
+        },
+        {
+          "candidate": "3C1",
+          "component": "Light chain",
+          "pdb": "7DCC",
+          "entity": "3",
+          "author_chain": "F",
+          "sequence_length": 214,
+          "observed_positions": 213,
+          "unobserved_positions": [
+            214
+          ],
+          "coordinate_sha256": "c6ec0d3b5d7fd99869843cc690dd58a713f80fb7341f9867d14c2ebcece2e568",
+          "structure_id": "bcb50b7b007f4b00ac585cba9e0041fc"
+        }
+      ],
+      "imgt_58": [
+        {
+          "candidate": "2H2",
+          "aa": "R",
+          "sequence_position": 53
+        },
+        {
+          "candidate": "3C1",
+          "aa": "Y",
+          "sequence_position": 53
+        }
+      ],
+      "selected_coordinate": {
+        "candidate": "3C1",
+        "component": "Heavy chain",
+        "imgt": "58",
+        "aa": "Y",
+        "sequence_position": 53,
+        "author_chain": "A",
+        "author_residue": [
+          53,
+          ""
+        ]
+      },
+      "unobserved_boundary": {
+        "component": "557a1f46d60f464e9f19185a99da54fc",
+        "chain": "A",
+        "sequence_position": 1,
+        "observed": false,
+        "atom_site_position_present": false
+      },
+      "component_ids": {
+        "2H2 / Heavy chain": "05b19b8b361f4afe99f280cf1efd7685",
+        "2H2 / Light chain": "ce7bb7bf40df44748ac895d19d6e2716",
+        "3C1 / Heavy chain": "557a1f46d60f464e9f19185a99da54fc",
+        "3C1 / Light chain": "7f94240354614f4a9e193d6a7bbe269f"
+      },
+      "candidate_ids": {
+        "2H2": "e4c5e44e03134e84964f1197af6fc5ea",
+        "3C1": "519e3523ec274ed5a62d42a354edd69b"
+      },
+      "interactive_checks": {
+        "plot_points": 2,
+        "selected_candidate": "3C1",
+        "selected_component": "Heavy chain",
+        "selected_metric": "Pseudovirus neutralization IC50",
+        "selected_value": 0.508,
+        "selected_imgt_position": "IMGT 58",
+        "selected_sequence_residue": "Y53",
+        "selected_coordinate": "Chain A · 53 · sequence 53",
+        "unobserved_sequence_position_1_reported_without_coordinates": true,
+        "source_records_visible": true
+      },
+      "exports": {
+        "plot": {
+          "file": "pseudovirus-ic50.png",
+          "bytes": 127517,
+          "sha256": "48ba54cef01df2fc5120d2dbfe8f9ca1beccf1fb9e684d83bcdd6845cf8d702f",
+          "pixels": [
+            1920,
+            1200
+          ]
+        },
+        "structure": {
+          "file": "3c1-imgt-58-structure.png",
+          "bytes": 526953,
+          "sha256": "a6fea5f501b8b28d00d944554bf0a39d0ca0a5bcec9d934f872bcefa4a1de9bf",
+          "pixels": [
+            1598,
+            794
+          ]
+        },
+        "fasta": {
+          "file": "3c1-heavy-chain.fasta",
+          "sequence_length": 222,
+          "sha256": "7f4dcfe464e8141d10011da01dc66a7e99f7518e4923e11134eed1f0176b976f",
+          "matches_deposited_chain": true
+        }
+      },
+      "project_values_after_restart": [
+        [
+          "2H2",
+          "Pseudovirus neutralization IC50",
+          0.025,
+          "µg/mL",
+          "SARS-CoV-2 spike MLV pseudovirus; HEK 293T-hACE2; luciferase at 48 h",
+          "Zhang et al., Nature Communications 12:264 (2021), Fig. 1d; DOI 10.1038/s41467-020-20465-w"
+        ],
+        [
+          "3C1",
+          "Pseudovirus neutralization IC50",
+          0.508,
+          "µg/mL",
+          "SARS-CoV-2 spike MLV pseudovirus; HEK 293T-hACE2; luciferase at 48 h",
+          "Zhang et al., Nature Communications 12:264 (2021), Fig. 1d; DOI 10.1038/s41467-020-20465-w"
+        ]
+      ],
+      "saved_observations": 2,
+      "component_count": 4,
+      "source_gui": {
+        "pass": true,
+        "webview": "158.0.4370.45",
+        "errors": [],
+        "observations": {}
+      },
+      "restart_gui": {
+        "pass": true,
+        "webview": "158.0.4370.45",
+        "errors": [],
+        "observations": {}
+      },
+      "executable_sha256": null
+    },
+    "package": {
+      "pdb_entries": {
+        "7DK4": {
+          "url": "https://files.rcsb.org/download/7DK4.cif",
+          "sha256": "764a3dc4687020a933a1d0f359986234f1211bc601b63c4dfeed85ad3a23638a",
+          "bytes": 3482871,
+          "path": "7DK4.cif"
+        },
+        "7DCC": {
+          "url": "https://files.rcsb.org/download/7DCC.cif",
+          "sha256": "c6ec0d3b5d7fd99869843cc690dd58a713f80fb7341f9867d14c2ebcece2e568",
+          "bytes": 3556227,
+          "path": "7DCC.cif"
+        }
+      },
+      "sequence_source_sha256": "6ecf2b2840b86abbbc1173b55f9a5201b0129d6efe6e9eb380ae4cb7c0f99e11",
+      "measurement_source_sha256": "102fed04a552993e064690a4170b489254a27330ce4152ed59ac9bb6243fcd27",
+      "measurement_file": "published-neutralization.csv",
+      "values": [
+        {
+          "candidate": "2H2",
+          "metric": "Pseudovirus neutralization IC50",
+          "value": 0.025,
+          "unit": "µg/mL",
+          "conditions": "SARS-CoV-2 spike MLV pseudovirus; HEK 293T-hACE2; luciferase at 48 h",
+          "source": "Zhang et al., Nature Communications 12:264 (2021), Fig. 1d; DOI 10.1038/s41467-020-20465-w",
+          "sample": "Purified MAb 2H2",
+          "replicate_count": null
+        },
+        {
+          "candidate": "3C1",
+          "metric": "Pseudovirus neutralization IC50",
+          "value": 0.508,
+          "unit": "µg/mL",
+          "conditions": "SARS-CoV-2 spike MLV pseudovirus; HEK 293T-hACE2; luciferase at 48 h",
+          "source": "Zhang et al., Nature Communications 12:264 (2021), Fig. 1d; DOI 10.1038/s41467-020-20465-w",
+          "sample": "Purified MAb 3C1",
+          "replicate_count": null
+        }
+      ],
+      "pdb_chains": [
+        {
+          "candidate": "2H2",
+          "component": "Heavy chain",
+          "pdb": "7DK4",
+          "entity": "1",
+          "author_chain": "a",
+          "sequence_length": 214,
+          "observed_positions": 214,
+          "unobserved_positions": [],
+          "coordinate_sha256": "764a3dc4687020a933a1d0f359986234f1211bc601b63c4dfeed85ad3a23638a",
+          "structure_id": "c3707cc5dfa5404aac5aaf730ee91673"
+        },
+        {
+          "candidate": "2H2",
+          "component": "Light chain",
+          "pdb": "7DK4",
+          "entity": "2",
+          "author_chain": "b",
+          "sequence_length": 218,
+          "observed_positions": 218,
+          "unobserved_positions": [],
+          "coordinate_sha256": "764a3dc4687020a933a1d0f359986234f1211bc601b63c4dfeed85ad3a23638a",
+          "structure_id": "bcbc94f5df324e5fac67bfa5f0de45a2"
+        },
+        {
+          "candidate": "3C1",
+          "component": "Heavy chain",
+          "pdb": "7DCC",
+          "entity": "1",
+          "author_chain": "A",
+          "sequence_length": 222,
+          "observed_positions": 221,
+          "unobserved_positions": [
+            1
+          ],
+          "coordinate_sha256": "c6ec0d3b5d7fd99869843cc690dd58a713f80fb7341f9867d14c2ebcece2e568",
+          "structure_id": "4a5b9eb4bbda47b5b68a7093b3be9eca"
+        },
+        {
+          "candidate": "3C1",
+          "component": "Light chain",
+          "pdb": "7DCC",
+          "entity": "3",
+          "author_chain": "F",
+          "sequence_length": 214,
+          "observed_positions": 213,
+          "unobserved_positions": [
+            214
+          ],
+          "coordinate_sha256": "c6ec0d3b5d7fd99869843cc690dd58a713f80fb7341f9867d14c2ebcece2e568",
+          "structure_id": "89e0092a53c842d4ba3b2a1ce9409930"
+        }
+      ],
+      "imgt_58": [
+        {
+          "candidate": "2H2",
+          "aa": "R",
+          "sequence_position": 53
+        },
+        {
+          "candidate": "3C1",
+          "aa": "Y",
+          "sequence_position": 53
+        }
+      ],
+      "selected_coordinate": {
+        "candidate": "3C1",
+        "component": "Heavy chain",
+        "imgt": "58",
+        "aa": "Y",
+        "sequence_position": 53,
+        "author_chain": "A",
+        "author_residue": [
+          53,
+          ""
+        ]
+      },
+      "unobserved_boundary": {
+        "component": "8dba717e3f67408b97f9cec1bebd4b55",
+        "chain": "A",
+        "sequence_position": 1,
+        "observed": false,
+        "atom_site_position_present": false
+      },
+      "component_ids": {
+        "2H2 / Heavy chain": "92a9d68d704e4938b0fb25fb2d999ef8",
+        "2H2 / Light chain": "dce089f1caaa451d85ede73aa0a1a149",
+        "3C1 / Heavy chain": "8dba717e3f67408b97f9cec1bebd4b55",
+        "3C1 / Light chain": "47d094b2497740708fc2a8c006ac3909"
+      },
+      "candidate_ids": {
+        "2H2": "7f0912091f7e419e9ed4c9abe83e943d",
+        "3C1": "3ee0ba6724b7476a8d503211657f05e0"
+      },
+      "interactive_checks": {
+        "plot_points": 2,
+        "selected_candidate": "3C1",
+        "selected_component": "Heavy chain",
+        "selected_metric": "Pseudovirus neutralization IC50",
+        "selected_value": 0.508,
+        "selected_imgt_position": "IMGT 58",
+        "selected_sequence_residue": "Y53",
+        "selected_coordinate": "Chain A · 53 · sequence 53",
+        "unobserved_sequence_position_1_reported_without_coordinates": true,
+        "source_records_visible": true
+      },
+      "exports": {
+        "plot": {
+          "file": "pseudovirus-ic50.png",
+          "bytes": 127517,
+          "sha256": "48ba54cef01df2fc5120d2dbfe8f9ca1beccf1fb9e684d83bcdd6845cf8d702f",
+          "pixels": [
+            1920,
+            1200
+          ]
+        },
+        "structure": {
+          "file": "3c1-imgt-58-structure.png",
+          "bytes": 526953,
+          "sha256": "a6fea5f501b8b28d00d944554bf0a39d0ca0a5bcec9d934f872bcefa4a1de9bf",
+          "pixels": [
+            1598,
+            794
+          ]
+        },
+        "fasta": {
+          "file": "3c1-heavy-chain.fasta",
+          "sequence_length": 222,
+          "sha256": "b451f01d966c356f055d1a76493593793f43bf588560d3580be5de413e7aee34",
+          "matches_deposited_chain": true
+        }
+      },
+      "project_values_after_restart": [
+        [
+          "2H2",
+          "Pseudovirus neutralization IC50",
+          0.025,
+          "µg/mL",
+          "SARS-CoV-2 spike MLV pseudovirus; HEK 293T-hACE2; luciferase at 48 h",
+          "Zhang et al., Nature Communications 12:264 (2021), Fig. 1d; DOI 10.1038/s41467-020-20465-w"
+        ],
+        [
+          "3C1",
+          "Pseudovirus neutralization IC50",
+          0.508,
+          "µg/mL",
+          "SARS-CoV-2 spike MLV pseudovirus; HEK 293T-hACE2; luciferase at 48 h",
+          "Zhang et al., Nature Communications 12:264 (2021), Fig. 1d; DOI 10.1038/s41467-020-20465-w"
+        ]
+      ],
+      "saved_observations": 2,
+      "component_count": 4,
+      "source_gui": {
+        "pass": true,
+        "webview": "158.0.4370.45",
+        "errors": [],
+        "observations": {}
+      },
+      "restart_gui": {
+        "pass": true,
+        "webview": "158.0.4370.45",
+        "errors": [],
+        "observations": {}
+      },
+      "executable_sha256": "1847ec429ba67d867990cee85b311bbdeb3ee5666bbb39b84076022e530823d1"
+    }
+  },
+  "acceptance_boundary": {
+    "verified": [
+      "R-08 candidate/sequence/structure selection",
+      "R-09 local project resume",
+      "AC-17 selected target and values resume",
+      "AC-24 plot/structure/FASTA outputs",
+      "AC-25 basic project workflow",
+      "V-09 PDB residue correspondence",
+      "V-11 source/package GUI",
+      "V-17 selected candidate and value synchronization"
+    ],
+    "not_claimed": [
+      "AC-06 variant-to-wild-type structural interpretation",
+      "AC-07 expression workflow",
+      "AC-08 aggregation/SAP workflow",
+      "AC-23 long-duration memory stability",
+      "researcher acceptance of this neutralization example"
+    ]
+  }
+}

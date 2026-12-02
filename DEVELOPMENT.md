@@ -12,6 +12,14 @@
 
 これは2つの公開指標系列での識別・狭幅確認であり、全種類の指標名・由来・全画面幅を網羅しない。単位や系列条件の記録はデータ行と全情報ツールチップで引き続き確認できる。
 
+## 2026-12-02 優先度2 グリッド変更後の公開実データ往復確認
+
+対象はQ1・Q5・Q17・Q19・Q20・Q35、R-07〜R-09・R-15・R-17、AC-17・AC-24・AC-25、V-09・V-11・V-17。公開2H2/3C1中和測定値と7DK4/7DCC mmCIFを使い、グリッド列ヘッダの変更が既存の測定→配列→構造→出力→再開を損ねないことを確認する。単一の`Pseudovirus neutralization IC50`系列では測定名の下に`µg/mL`、由来を`EXP`と表示する。原文で確定しない反復数・誤差は空欄のまま。
+
+ソース起動と新Windows配布版の両方で、2H2=0.025、3C1=0.508 µg/mL、条件・論文出典、選択候補、IMGT 58 Y53、7DCC Chain A author 53を照合した。配列位置1は座標未観測として扱い、構造座標を割り当てない。PNG（Plot 1920×1200、Structure 1598×794）とPDB登録鎖に一致する222 aa FASTAを出力し、案件の保存・再開後にも2値を再確認した。双方WebView2 158.0.4370.45、通常/再開GUIエラー0件。公開座標の出典URL・サイズ・SHA-256を記録し、ログの一時ファイルパスはファイル名だけに正規化した。[ソース実測](docs/evidence/windows/priority-two/public-measurement-metric-header-20261202/source/workflow.json)・[配布実測](docs/evidence/windows/priority-two/public-measurement-metric-header-20261202/package/workflow.json)・[配布版の4ペイン](docs/evidence/windows/priority-two/public-measurement-metric-header-20261202/package/package/workspace-before-restart.png)・[配布版の再開後](docs/evidence/windows/priority-two/public-measurement-metric-header-20261202/package/package/workspace-after-restart.png)。回帰試験119件も通過した。
+
+これは公開中和測定の1経路の確認であり、AC-06・AC-07・AC-08の研究シナリオは検証していない。
+
 ## 2026-12-02 AC-05 SP Feature qualifierの保持（変更前）
 
 対象はQ2・Q19・Q26、R-04・R-12・R-23・R-33、AC-05・AC-11、V-02・V-12。`imports.read_feature`は`mat_peptide`の一部qualifierだけを保持し、`sig_peptide`等の`product`・`note`・`experiment`・`inference`を取り込み後のLibrary詳細から失っていた。入力は既存GenBank/SnapGeneパーサーが返すFeatureとそのqualifier配列。正常例は注釈付きSP領域の配列・座標・任意qualifierを保ったままLibrary登録・再開し、詳細画面で原文を確認すること。境界はqualifier欠落、複数値、位置欠落で、欠落値は補作せず、抽出可能性は既存の単一区間・既知鎖の規則に従う。切断位置・実験結果は推定しない。
