@@ -3,9 +3,10 @@
 Contract: Q2/Q6/Q15/Q26/Q27, R-12/R-14/R-36, AC-11/16/17 and V-07/09/12.
 Normal paths compare and reuse a synthetic Library part, recompute annotated
 DNA translation, detect a stop and frameshift, and export a residue variant.
-All sequences and project values in this replay are synthetic test fixtures.
+The optional SnapGene path uses public parser fixtures; no research inputs are used.
 """
 import argparse
+import hashlib
 import json
 import os
 import tempfile
@@ -15,11 +16,28 @@ from playwright.sync_api import expect
 
 from desktop_replay import ROOT, run
 from file_replay import choose_file
-from antibody_insight import example, library, project
+from antibody_insight import example, imports, library, project
 
 
-def verify(output, executable=None):
+SNAPGENE_FIXTURE_HASHES = {
+    "sample-d.dna": "9f2b69c06c2a49f23bd41d02672fbd4ee037ce8b575e754be79bac9834130fa3",
+    "looped_feature.dna": "4812fccc232c3d3b7874e70b92e2bf252d9cb2052d98e7f90348b73c03877e11",
+}
+
+
+def verify(output, executable=None, snapgene_directory=None):
     output.mkdir(parents=True, exist_ok=True)
+    snapgene_inputs = None
+    if snapgene_directory is not None:
+        snapgene_directory = Path(snapgene_directory).resolve()
+        snapgene_inputs = {}
+        for filename, expected_hash in SNAPGENE_FIXTURE_HASHES.items():
+            path = snapgene_directory / filename
+            packet = imports.parse_file(path)
+            if packet["sha"] != expected_hash:
+                raise ValueError(f"Unexpected public SnapGene fixture bytes: {filename}")
+            snapgene_inputs[filename] = (path, packet)
+
     with tempfile.TemporaryDirectory(prefix="antibody-library-replay-") as temporary:
         root = Path(temporary)
         library_path = root / "Reusable parts.ail"
@@ -34,9 +52,23 @@ def verify(output, executable=None):
         before = project.summary(project_path)
         component = next(row for row in before["components"] if row["kind"] == "AA")
         candidate = next(row for row in before["candidates"] if row["id"] == component["candidate"])
+        snapgene_project_path = None
+        snapgene_library_path = None
+        snapgene_candidate = None
+        if snapgene_inputs is not None:
+            snapgene_project_path = root / "SnapGene Library workflow.ais"
+            snapgene_library_path = root / "SnapGene components.ail"
+            project.create_project(snapgene_project_path)
+            example.populate(snapgene_project_path)
+            snapgene_before = project.summary(snapgene_project_path)
+            snapgene_component = next(row for row in snapgene_before["components"] if row["kind"] == "AA")
+            snapgene_candidate = next(row for row in snapgene_before["candidates"]
+                                      if row["id"] == snapgene_component["candidate"])
         receipt = {"requirements": ["Q2", "Q6", "Q15", "Q26", "Q27", "Q34", "R-09", "R-12", "R-14", "R-36",
                                      "AC-11", "AC-16", "AC-17", "V-07", "V-09", "V-12"],
-                   "fixture": "synthetic sequences and observations only", "errors": []}
+                   "fixture": ("synthetic baseline plus public SnapGene parser fixtures"
+                               if snapgene_inputs is not None else "synthetic sequences and observations only"),
+                   "errors": []}
         old_home = os.environ.get("ANTIBODY_INSIGHT_REFERENCE_HOME")
         os.environ["ANTIBODY_INSIGHT_REFERENCE_HOME"] = str(root / "references")
 
@@ -239,6 +271,7 @@ def verify(output, executable=None):
             assert design_dna_fasta.read_text(encoding="ascii").splitlines()[-1] == "ATGCATATGGCTTAA"
             page.locator("#designAdd").click()
             expect(page.locator("#identity")).to_contain_text("Example A / Annotated precursor variant")
+            expect(page.locator("#status")).to_contain_text("Design added to the chosen candidate")
             dna_history = project.summary(project_path)["design_history"][-1]
             assert dna_history["validation"]["aa_matches"][0]["component"] == "Peptide"
             receipt["dna_design"] = {"base": "ATGCCTATGGCTTAA", "designed": "ATGCATATGGCTTAA",
@@ -246,6 +279,8 @@ def verify(output, executable=None):
                 "internal_stop_warning": True, "fasta_export": True}
 
             page.locator("#designTab").click()
+            expect(page.locator("#designTab")).to_have_attribute("aria-pressed", "true")
+            expect(page.locator("#designWorkspace")).to_be_visible()
             page.locator("#newDesign").click()
             page.locator("#designBase").select_option("library:" + library_part_id)
             expect(page.locator("#loadDesignBase")).to_be_enabled()
@@ -312,6 +347,182 @@ def verify(output, executable=None):
                                   "target_candidate": "Example A", "history_and_intent_retained": True,
                                   "library_insertion_hash_retained": True, "fasta_export": "MGA"}
 
+        def exercise_snapgene(page, pid):
+            page.on("pageerror", lambda error: receipt["errors"].append(str(error)))
+            sample_path, sample_packet = snapgene_inputs["sample-d.dna"]
+            circular_path, circular_packet = snapgene_inputs["looped_feature.dna"]
+            sample_record = sample_packet["records"][0]
+            circular_record = circular_packet["records"][0]
+
+            page.locator("#libraryTab").click()
+            page.locator("#newLibrary").click()
+            choose_file(pid, snapgene_library_path)
+            expect(page.locator("#libraryWorkspace")).to_have_class("has-library")
+
+            page.locator("#projectTab").click()
+            expect(page.locator("#projectTab")).to_have_attribute("aria-pressed", "true")
+            expect(page.locator("#projectActions")).to_be_visible()
+            expect(page.locator("#import")).to_be_visible()
+            page.locator("#import").click()
+            page.locator("#inputKind").select_option("DNA")
+            page.locator("#chooseFile").click()
+            choose_file(pid, sample_path)
+            expect(page.locator("#preview")).to_contain_text("sample-d.dna")
+            page.locator("#preview details summary").click()
+            expect(page.locator("#preview")).to_contain_text("FeatureB")
+            expect(page.locator("#preview")).to_contain_text("FeatureA")
+            page.locator("#confirm").click()
+            expect(page.locator("#importDialog")).not_to_be_visible()
+            project_after_import = project.summary(snapgene_project_path)
+            project_component = next(row for row in project_after_import["components"]
+                                     if row["label"] == "sample-d" and row["kind"] == "DNA")
+            project_sample = project.component_detail(snapgene_project_path, project_component["id"])
+            assert project_sample["seq"] == sample_record["sequence"]
+            assert project_sample["features"] == sample_record["features"]
+            assert project_sample["topology"] == "linear"
+            assert project_sample["hash"] == sample_packet["sha"]
+
+            page.locator("#libraryTab").click()
+            page.locator("#libraryImport").click()
+            page.locator("#libraryFastaKind").select_option("DNA")
+            page.locator("#chooseLibraryFile").click()
+            choose_file(pid, sample_path)
+            expect(page.locator("#libraryRegisterPreview")).to_contain_text("DNA · 1000 nt · 4 source annotations · linear")
+            page.locator("#libraryNewName").fill("SnapGene sample-D")
+            page.locator("#libraryNewCategory").fill("Annotated DNA")
+            page.locator("#libraryNewOrigin").fill("Biopython public test fixture")
+            page.locator("#libraryNewNotes").fill("Parser fixture only; no biological interpretation.")
+            page.locator("#confirmLibraryPart").click()
+            expect(page.locator("#libraryPartTitle")).to_have_text("SnapGene sample-D")
+            expect(page.locator("#libraryAnnotationCount")).to_have_text("4")
+            expect(page.locator("#libraryAnnotationRows")).to_contain_text("FeatureB")
+            expect(page.locator("#libraryAnnotationRows")).to_contain_text("500–700")
+            expect(page.locator("#libraryAnnotationRows")).to_contain_text("FeatureA")
+            expect(page.locator("#libraryAnnotationRows")).to_contain_text("50–150")
+            page.screenshot(path=str(output / "snapgene-library-annotated-dna.png"))
+
+            library_parts = {row["label"]: row["id"] for row in library.summary(snapgene_library_path)["parts"]}
+            sample_part_id = library_parts["SnapGene sample-D"]
+            sample_part = library.detail(snapgene_library_path, sample_part_id)
+            assert sample_part["seq"] == sample_record["sequence"]
+            assert sample_part["features"] == sample_record["features"]
+            assert sample_part["topology"] == "linear"
+            assert sample_part["source_bytes"] == sample_path.read_bytes()
+            assert sample_part["source_hash"] == sample_packet["sha"]
+
+            page.locator("#libraryImport").click()
+            page.locator("#libraryFastaKind").select_option("DNA")
+            page.locator("#chooseLibraryFile").click()
+            choose_file(pid, circular_path)
+            expect(page.locator("#libraryRegisterPreview")).to_contain_text("DNA · 10 nt · 1 source annotations · circular")
+            page.locator("#libraryNewName").fill("Circular origin fixture")
+            page.locator("#libraryNewCategory").fill("Circular test sequence")
+            page.locator("#libraryNewOrigin").fill("Biopython public test fixture")
+            page.locator("#libraryNewNotes").fill("Origin-spanning parser boundary only.")
+            page.locator("#confirmLibraryPart").click()
+            expect(page.locator("#libraryPartTitle")).to_have_text("Circular origin fixture")
+            expect(page.locator("#libraryPartKind")).to_contain_text("Circular test sequence")
+            expect(page.locator("#libraryFacts")).to_contain_text("circular")
+            expect(page.locator("#libraryAnnotationRows")).to_contain_text("3–10, 1–2")
+            circular_part_id = next(row["id"] for row in library.summary(snapgene_library_path)["parts"]
+                                    if row["label"] == "Circular origin fixture")
+            circular_part = library.detail(snapgene_library_path, circular_part_id)
+            assert circular_part["seq"] == circular_record["sequence"]
+            assert circular_part["features"] == circular_record["features"]
+            assert circular_part["topology"] == "circular"
+            assert circular_part["source_bytes"] == circular_path.read_bytes()
+            assert circular_part["source_hash"] == circular_packet["sha"]
+
+            page.locator("#openLibrary").click()
+            choose_file(pid, snapgene_library_path)
+            expect(page.locator("#libraryParts .library-row")).to_have_count(2)
+            page.locator("#libraryParts .library-row").filter(has_text="Circular origin fixture").click()
+            expect(page.locator("#libraryFacts")).to_contain_text("circular")
+            expect(page.locator("#libraryAnnotationRows")).to_contain_text("3–10, 1–2")
+            page.screenshot(path=str(output / "snapgene-library-circular-boundary.png"))
+
+            page.locator("#libraryParts .library-row").filter(has_text="SnapGene sample-D").click()
+            page.locator("#libraryCompareComponent").select_option(project_component["id"])
+            expect(page.locator("#libraryCompare")).to_be_enabled()
+            page.locator("#libraryCompare").click()
+            expect(page.locator("#sequenceBody")).to_contain_text("100.0% letter identity")
+            expect(page.locator("#reference")).to_contain_text("Library / Annotated DNA · SnapGene sample-D")
+            page.screenshot(path=str(output / "snapgene-library-project-comparison.png"))
+
+            page.locator("#libraryTab").click()
+            page.locator("#libraryParts .library-row").filter(has_text="SnapGene sample-D").click()
+            page.locator("#libraryTargetCandidate").select_option(snapgene_candidate["id"])
+            page.locator("#libraryComponentLabel").fill("SnapGene DNA from Library")
+            component_count_before_reuse = len(project.summary(snapgene_project_path)["components"])
+            page.locator("#libraryUse").click()
+            expect(page.locator("#identity")).to_contain_text("Example A / SnapGene DNA from Library")
+            reused_project = project.summary(snapgene_project_path)
+            assert len(reused_project["components"]) == component_count_before_reuse + 1
+            reused_component_id = reused_project["state"]["component"]
+            reused_component = project.component_detail(snapgene_project_path, reused_component_id)
+            assert reused_component["seq"] == sample_record["sequence"]
+            assert reused_component["features"] == sample_record["features"]
+            assert reused_component["topology"] == "linear"
+            assert reused_component["hash"] == sample_packet["sha"]
+            with project.connection(snapgene_project_path) as db:
+                retained = bytes(db.execute("SELECT bytes FROM source WHERE hash=?",
+                                            (sample_packet["sha"],)).fetchone()[0])
+            assert retained == sample_path.read_bytes()
+            assert reused_project["library_imports"][-1]["source_hash"] == sample_packet["sha"]
+            page.screenshot(path=str(output / "snapgene-library-reuse.png"))
+
+            original_base = sample_record["sequence"][199]
+            edited_base = next(base for base in "ACGT" if base != original_base)
+            designed_sequence = sample_record["sequence"][:199] + edited_base + sample_record["sequence"][200:]
+            design_fasta = Path(temporary) / "SnapGene designed sequence.fna"
+            page.locator("#designTab").click()
+            page.locator("#newDesign").click()
+            page.locator("#designBase").select_option("library:" + sample_part_id)
+            page.locator("#loadDesignBase").click()
+            expect(page.locator("#designForm")).to_be_visible()
+            page.locator("#designName").fill("SnapGene sample-D variant")
+            page.locator("#designIntent").fill("Replay-only one-base change outside source annotations.")
+            page.locator("#designCandidate").select_option(snapgene_candidate["id"])
+            page.locator("#designOperation").select_option("replace")
+            page.locator("#designStart").fill("200")
+            page.locator("#designEnd").fill("200")
+            page.locator("#designValue").fill(edited_base)
+            page.locator("#designReason").fill("Replay-only substitution outside source annotations.")
+            page.locator("#applyDesignEdit").click()
+            expect(page.locator("#designLedger")).to_contain_text(f"{original_base} → {edited_base}")
+            expect(page.locator(".design-diff-before")).to_have_text(original_base)
+            expect(page.locator(".design-diff-after")).to_have_text(edited_base)
+            actual_design = page.locator("#designFinalSequence").evaluate("e=>e.textContent.replace(/[\\s\\d]/g,'')")
+            assert actual_design == designed_sequence
+            page.screenshot(path=str(output / "snapgene-design-difference.png"))
+            page.locator("#designExport").click()
+            choose_file(pid, design_fasta)
+            expect(page.locator("#status")).to_contain_text("exported")
+            exported_sequence = "".join(line.strip() for line in design_fasta.read_text(encoding="ascii").splitlines()
+                                         if not line.startswith(">"))
+            assert exported_sequence == designed_sequence
+            receipt["snapgene_workflow"] = {
+                "source": {"filename": sample_path.name, "bytes": len(sample_packet["raw"]),
+                           "sha256": sample_packet["sha"], "length": len(sample_record["sequence"]),
+                           "topology": sample_record["topology"], "feature_count": len(sample_record["features"])},
+                "project_import": {"sequence_features_topology_source_hash_match": True},
+                "library_registration": {"annotations_retained": True, "source_bytes_retained": True,
+                                          "source_hash": sample_part["source_hash"], "reopened": True},
+                "comparison": {"viewer": "existing Sequences alignment", "identity": "100%"},
+                "reuse": {"explicit_candidate": snapgene_candidate["label"], "features_retained": True,
+                          "source_hash_linked": True},
+                "design": {"base_dataset": "Library", "position": 200, "before": original_base,
+                           "after": edited_base, "feature_count_retained": len(sample_part["features"])},
+                "delivery": {"format": "FASTA", "length": len(exported_sequence),
+                             "sequence_sha256": hashlib.sha256(exported_sequence.encode("ascii")).hexdigest(),
+                             "matches_designed_sequence": True},
+                "circular_boundary": {"filename": circular_path.name, "sha256": circular_packet["sha"],
+                                      "topology": circular_part["topology"],
+                                      "feature_parts": circular_part["features"][0]["parts"],
+                                      "source_bytes_retained": True},
+            }
+            assert not receipt["errors"], receipt["errors"]
+
         try:
             result = run(project_path, output, False, executable, exercise, window_size=(820, 600))
             receipt.update(result)
@@ -375,6 +586,12 @@ def verify(output, executable=None):
             redo_resumed = run(project_path, output, False, executable, resume_redo, window_size=(820, 600))
             receipt["redo_restart_webview"] = redo_resumed["webview"]
             assert not redo_resumed["errors"], redo_resumed["errors"]
+            if snapgene_inputs is not None:
+                snapgene_result = run(snapgene_project_path, output, False, executable, exercise_snapgene,
+                                      window_size=(820, 600))
+                receipt["snapgene_source_replay"] = snapgene_result
+                assert not snapgene_result["errors"], snapgene_result["errors"]
+                assert "snapgene_workflow" in receipt
             receipt["pass"] = True
             (output / "library-replay.json").write_text(json.dumps(receipt, indent=2), encoding="utf-8")
             return receipt
@@ -389,6 +606,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
     parser.add_argument("--executable", type=Path)
+    parser.add_argument("--snapgene-directory", type=Path)
     arguments = parser.parse_args()
-    result = verify(arguments.output, arguments.executable)
+    result = verify(arguments.output, arguments.executable, arguments.snapgene_directory)
     print(json.dumps(result, indent=2))
