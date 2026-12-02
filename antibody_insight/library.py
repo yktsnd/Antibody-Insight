@@ -16,6 +16,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from uuid import uuid4
 
+from Bio.Seq import Seq
+
 from .imports import LIMIT, sequence
 
 
@@ -154,6 +156,79 @@ def _kind_and_sequence(detail):
     if not isinstance(raw_sequence, str):
         raise ValueError("Library sequence is required.")
     return kind, sequence(raw_sequence, kind)
+
+
+def feature_options(detail):
+    """Summarize annotations that can safely be registered as sequence parts."""
+    if not isinstance(detail, dict) or str(detail.get("kind", "")).upper() != "DNA":
+        return []
+    raw_sequence = detail.get("seq", detail.get("sequence", ""))
+    if not isinstance(raw_sequence, str):
+        return []
+    size = len(raw_sequence)
+    options = []
+    for index, feature in enumerate(_features(detail.get("features", []))):
+        if not isinstance(feature, dict):
+            options.append({"index": index, "label": "Feature", "type": "annotation",
+                            "location": "Coordinates unavailable", "parts": [], "size": None,
+                            "strand": None, "extractable": False})
+            continue
+        parts = feature.get("parts")
+        valid = (isinstance(parts, list) and len(parts) == 1 and
+                 isinstance(parts[0], (list, tuple)) and len(parts[0]) == 3)
+        start = end = strand = None
+        if valid:
+            start, end, strand = parts[0]
+            valid = (type(start) is int and type(end) is int and type(strand) is int and
+                     1 <= start <= end <= size and strand in (-1, 1))
+        options.append({
+            "index": index,
+            "label": str(feature.get("label") or feature.get("type") or "Feature"),
+            "type": str(feature.get("type") or "annotation"),
+            "location": str(feature.get("location") or "Coordinates unavailable"),
+            "parts": parts if isinstance(parts, list) else [],
+            "size": end - start + 1 if valid else None,
+            "strand": strand if valid else None,
+            "extractable": bool(valid),
+        })
+    return options
+
+
+def _feature_part(detail, feature_index):
+    if type(feature_index) is not int:
+        raise ValueError("Select an annotated DNA feature to register.")
+    options = feature_options(detail)
+    if not 0 <= feature_index < len(options):
+        raise ValueError("The selected annotation is unavailable.")
+    option = options[feature_index]
+    if not option["extractable"]:
+        raise ValueError("Only one exact interval on a defined DNA strand can be extracted.")
+    kind, source_sequence = _kind_and_sequence(detail)
+    feature = _features(detail.get("features", []))[feature_index]
+    start, end, strand = feature["parts"][0]
+    selected = source_sequence[start - 1:end]
+    if strand == -1:
+        selected = str(Seq(selected).reverse_complement())
+    part = dict(detail)
+    part["seq"] = selected
+    part["sequence"] = selected
+    part["kind"] = kind
+    part["topology"] = None
+    source_feature = {
+        "label": option["label"], "type": option["type"],
+        "location": option["location"], "parts": [[start, end, strand]],
+    }
+    normalized = dict(feature)
+    normalized["parts"] = [[1, len(selected), 1]]
+    normalized["location"] = f"[0:{len(selected)}]"
+    if "snapgene_direction" in normalized:
+        normalized["snapgene_direction"] = "forward"
+    part["features"] = [normalized]
+    base_label = detail.get("label", detail.get("component", "DNA"))
+    part["label"] = f"{base_label} / {option['label']}"
+    part["component"] = part["label"]
+    part["source_feature"] = source_feature
+    return part, source_feature
 
 
 def _source(raw, filename):
@@ -323,16 +398,20 @@ def _insert(path, detail_value, raw, filename, metadata):
     return part_id
 
 
-def add_component(path, detail_value, raw, filename, metadata=None):
+def add_component(path, detail_value, raw, filename, metadata=None, feature_index=None):
     """Add a parsed component and its exact source bytes to a Library."""
     supplied_hash = detail_value.get("hash") if isinstance(detail_value, dict) else None
     digest = hashlib.sha256(bytes(raw)).hexdigest() if isinstance(raw, (bytes, bytearray, memoryview)) else None
     if supplied_hash is not None and supplied_hash != digest:
         raise ValueError("Library source hash does not match the supplied bytes.")
+    if feature_index is not None:
+        detail_value, source_feature = _feature_part(detail_value, feature_index)
+        metadata = _metadata(metadata)
+        metadata["source_feature"] = source_feature
     return _insert(path, detail_value, raw, filename, metadata)
 
 
-def add_packet(path, packet, index, metadata=None):
+def add_packet(path, packet, index, metadata=None, feature_index=None):
     """Add one sequence record from an ``imports.parse_file`` packet."""
     if not isinstance(packet, dict) or packet.get("mode") != "sequence":
         raise ValueError("A sequence import packet is required.")
@@ -341,7 +420,8 @@ def add_packet(path, packet, index, metadata=None):
         raise ValueError("The Library sequence record is unavailable.")
     if packet.get("sha") != hashlib.sha256(packet.get("raw", b"")).hexdigest():
         raise ValueError("Library packet source hash does not match its bytes.")
-    return add_component(path, records[index], packet.get("raw"), packet.get("filename", ""), metadata)
+    return add_component(path, records[index], packet.get("raw"), packet.get("filename", ""), metadata,
+                         feature_index)
 
 
 def update(path, part_id, metadata):

@@ -135,6 +135,45 @@ def test_direct_source_hash_and_format_validation(case, tmp_path):
     with pytest.raises(ValueError, match="hash"):
         library.add_component(path, {"label": "bad", "kind": "AA", "seq": "MA", "hash": "0" * 64}, packet["raw"], "parts.csv", {"category": "Other"})
 
+
+def test_annotated_feature_extraction_keeps_source_and_maps_reverse_strand(tmp_path):
+    path = tmp_path / "Feature extraction.ail"
+    library.create(path)
+    raw = b"synthetic annotated source bytes"
+    record = {
+        "candidate": "Synthetic record", "component": "Construct", "kind": "DNA",
+        "sequence": "ATGAAACCC", "topology": "circular",
+        "features": [
+            {"label": "Forward region", "type": "sig_peptide", "location": "[3:9](+)",
+             "parts": [[4, 9, 1]]},
+            {"label": "Reverse region", "type": "misc_feature", "location": "[3:9](-)",
+             "parts": [[4, 9, -1]]},
+            {"label": "Unmapped region", "type": "misc_feature", "location": "unknown", "parts": []},
+            {"label": "Compound region", "type": "misc_feature", "location": "join", "parts": [[1, 2, 1], [8, 9, 1]]},
+        ],
+    }
+    packet = {"mode": "sequence", "records": [record], "filename": "synthetic.gb",
+              "raw": raw, "sha": hashlib.sha256(raw).hexdigest()}
+    options = library.feature_options(record)
+    assert [item["extractable"] for item in options] == [True, True, False, False]
+
+    forward_id = library.add_packet(path, packet, 0, {"label": "Forward signal", "category": "Signal Peptide"}, 0)
+    forward = library.detail(path, forward_id)
+    assert forward["seq"] == "AAACCC"
+    assert forward["features"][0]["parts"] == [[1, 6, 1]]
+    assert forward["topology"] is None
+    assert forward["source_bytes"] == raw
+    assert forward["source_hash"] == packet["sha"]
+    assert forward["metadata"]["source_feature"]["parts"] == [[4, 9, 1]]
+
+    reverse_id = library.add_packet(path, packet, 0, {"label": "Reverse segment", "category": "DNA"}, 1)
+    reverse = library.detail(path, reverse_id)
+    assert reverse["seq"] == "GGGTTT"
+    assert reverse["features"][0]["parts"] == [[1, 6, 1]]
+    assert reverse["metadata"]["source_feature"]["parts"] == [[4, 9, -1]]
+    with pytest.raises(ValueError, match="one exact interval"):
+        library.add_packet(path, packet, 0, {"label": "Compound", "category": "DNA"}, 3)
+
     bad = tmp_path / "wrong.ail"
     library.create(bad)
     with sqlite3.connect(bad) as db:

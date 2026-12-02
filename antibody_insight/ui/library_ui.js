@@ -86,12 +86,46 @@
     const index = Number(by("libraryRecord").value || 0);
     const record = pendingRegistration.records[index];
     if (!record) return;
-    by("libraryNewName").value = record.component || "";
+    const featureValue = by("libraryFeature").value;
+    const feature = featureValue === "" ? null : (record.annotations || []).find((item, ordinal) =>
+      (Number.isInteger(item.index) ? item.index : ordinal) === Number(featureValue));
+    const part = feature?.parts?.[0];
+    const size = feature && part ? part[1] - part[0] + 1 : record.size;
+    by("libraryNewName").value = feature
+      ? (record.component || record.candidate || "") + " / " + feature.label : record.component || "";
     const kind = record.kind;
-    by("libraryRegisterPreview").textContent = kind + " · " + record.size + (kind === "DNA" ? " nt" : " aa") +
+    by("libraryRegisterPreview").textContent = kind + " · " + size + (kind === "DNA" ? " nt" : " aa") +
       " · " + (record.features || 0) + " source annotations" +
       (record.topology ? " · " + record.topology : "") +
-      (record.preview ? " · " + record.preview : "");
+      (feature ? " · " + feature.label + " (" + feature.type + ") · " + part[0] + "–" + part[1] +
+        (part[2] === -1 ? " (−)" : " (+)") : " · Whole record") +
+      (record.preview && !feature ? " · " + record.preview : "");
+  }
+
+  function updateFeatureOptions(reset = false) {
+    if (!pendingRegistration) return;
+    const record = pendingRegistration.records[Number(by("libraryRecord").value || 0)];
+    const select = by("libraryFeature"), previous = reset ? "" : select.value;
+    select.replaceChildren(opt("Whole record", ""));
+    for (const [ordinal, feature] of (record?.annotations || []).entries()) {
+      const parts = feature.parts, part = Array.isArray(parts) && parts.length === 1 ? parts[0] : null;
+      const supported = record.kind === "DNA" && Array.isArray(part) && part.length === 3 &&
+        Number.isInteger(part[0]) && Number.isInteger(part[1]) && Number.isInteger(part[2]) &&
+        part[0] >= 1 && part[0] <= part[1] && part[1] <= record.size && [1, -1].includes(part[2]);
+      const location = part ? part[0] + "–" + part[1] + (part[2] === -1 ? " (−)" : " (+)")
+        : feature.location || "coordinates unavailable";
+      const label = supported
+        ? feature.label + " · " + feature.type + " · " + (part[1] - part[0] + 1) + " nt · " + location
+        : "Unavailable · " + (feature.label || feature.type || "Feature") + " · " + location;
+      const featureIndex = Number.isInteger(feature.index) ? feature.index : ordinal;
+      const option = opt(label, String(featureIndex));
+      option.disabled = !supported;
+      select.append(option);
+    }
+    if ([...select.options].some(option => option.value === previous && !option.disabled)) select.value = previous;
+    else select.value = "";
+    select.disabled = select.options.length === 1;
+    updateRegisterPreview();
   }
 
   function renderList() {
@@ -251,7 +285,6 @@
       fact("Topology", part.topology), fact("Origin / host", part.origin));
     renderAnnotations(part.features);
     by("librarySequence").textContent = formatSequence(part.seq);
-    by("librarySource").textContent = part.source_filename + " · SHA-256 " + part.source_hash + " · imported " + part.imported;
     by("libraryEditName").value = part.label;
     by("libraryEditCategory").value = part.category;
     by("libraryOrigin").value = part.origin || "";
@@ -261,6 +294,11 @@
     renderList();
     updateProjectChoices();
     updateActions();
+    const sourceFeature = part.metadata?.source_feature;
+    const sourceLocation = sourceFeature?.parts?.map(([start, end, strand]) =>
+      start + "–" + end + (strand === -1 ? " (−)" : strand === 1 ? " (+)" : "")).join(", ");
+    by("librarySource").textContent = part.source_filename + " · SHA-256 " + part.source_hash + " · imported " + part.imported +
+      (sourceFeature ? " · Extracted " + sourceFeature.label + " (" + sourceFeature.type + ") from " + sourceLocation : "");
     return part;
   }
 
@@ -276,7 +314,8 @@
     by("libraryNewOrigin").value = "";
     by("libraryNewNotes").value = "";
     by("libraryRecord").value = "0";
-    updateRegisterPreview();
+    by("libraryFeature").value = "";
+    updateFeatureOptions(true);
     by("libraryRegisterDialog").showModal();
   }
 
@@ -294,7 +333,8 @@
     if (!part) return;
     const detail = await api().inspect(project.session, part.id);
     openRegistration("project", [{candidate: owner(part.candidate), component: part.label, kind: part.kind,
-      size: part.size, features: detail.features?.length || 0, topology: detail.topology, hash: detail.hash}], detail);
+      size: part.size, features: detail.features?.length || 0, topology: detail.topology, hash: detail.hash,
+      annotations: (detail.features || []).map((feature, index) => ({...feature, index}))}], detail);
   }
 
   async function saveRegistration() {
@@ -305,11 +345,14 @@
     save.disabled = true;
     try {
       let id;
+      const featureValue = by("libraryFeature").value;
+      const featureIndex = featureValue === "" ? null : Number(featureValue);
       if (pendingRegistration.source === "file") {
         id = await api().library_add_preview(pendingRegistration.token.token,
-          Number(by("libraryRecord").value), metadata);
+          Number(by("libraryRecord").value), metadata, featureIndex);
       } else {
-        id = await api().library_register_component(project.session, pendingRegistration.token.id, metadata);
+        id = await api().library_register_component(project.session, pendingRegistration.token.id, metadata,
+          featureIndex);
       }
       pendingRegistration = null;
       by("libraryRegisterDialog").close();
@@ -421,7 +464,8 @@
   });
   by("chooseLibraryFile").addEventListener("click", chooseImportFile);
   by("librarySaveComponent").addEventListener("click", () => registerProjectPart().catch(report));
-  by("libraryRecord").addEventListener("change", updateRegisterPreview);
+  by("libraryRecord").addEventListener("change", updateFeatureOptions);
+  by("libraryFeature").addEventListener("change", updateRegisterPreview);
   by("confirmLibraryPart").addEventListener("click", saveRegistration);
   by("libraryFilter").addEventListener("input", () => refresh().catch(report));
   by("libraryCategoryFilter").addEventListener("change", () => refresh().catch(report));

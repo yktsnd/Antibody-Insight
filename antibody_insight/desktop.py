@@ -170,21 +170,22 @@ class Desktop:
         self._library_pending[token] = packet
         records = [dict(candidate=row["candidate"], component=row["component"], kind=row["kind"],
                         size=len(row["sequence"]), features=len(row["features"]), topology=row["topology"],
-                        preview=row["sequence"][:48] + ("…" if len(row["sequence"]) > 48 else ""))
+                        preview=row["sequence"][:48] + ("…" if len(row["sequence"]) > 48 else ""),
+                        annotations=library_data.feature_options(row))
                    for row in packet["records"]]
         return dict(token=token, filename=packet["filename"], sha=packet["sha"], records=records)
 
-    def library_add_preview(self, token, index, metadata):
+    def library_add_preview(self, token, index, metadata, feature_index=None):
         if self._library_path is None:
             raise ValueError("Open a Library dataset first.")
         packet = self._library_pending.get(token)
         if packet is None:
             raise ValueError("Review the source file again before registering it.")
-        part_id = library_data.add_packet(self._library_path, packet, index, metadata)
+        part_id = library_data.add_packet(self._library_path, packet, index, metadata, feature_index)
         self._library_pending.pop(token, None)
         return part_id
 
-    def library_register_component(self, session, component, metadata):
+    def library_register_component(self, session, component, metadata, feature_index=None):
         with self._lock:
             self._check(session)
             if self._library_path is None:
@@ -195,7 +196,8 @@ class Desktop:
                 if row is None:
                     raise ValueError("The original component source is unavailable.")
                 raw = bytes(row["bytes"])
-            return library_data.add_component(self._library_path, detail, raw, detail["filename"], metadata)
+            return library_data.add_component(self._library_path, detail, raw, detail["filename"], metadata,
+                                              feature_index)
 
     def library_update(self, part_id, metadata):
         if self._library_path is None:
