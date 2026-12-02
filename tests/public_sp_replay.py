@@ -52,12 +52,51 @@ def verify(output, executable=None):
             page.locator("#metric").select_option(value)
 
         first_view = {}
+        metric_layout = {}
 
         def exercise(page, _pid):
             expect(page.locator("#metric option")).to_have_count(4)
             select_metric(page, PERTUZUMAB)
             expect(page.locator("#plotInfo")).to_contain_text("4 summary values")
             expect(page.locator("#plot .point")).to_have_count(4)
+            headers = page.locator(".metric-column")
+            expect(headers).to_have_count(2)
+            contexts = [text.strip() for text in headers.locator(".metric-context").all_text_contents()]
+            assert any("Pertuzumab" in text for text in contexts), contexts
+            assert any("Trastuzumab" in text for text in contexts), contexts
+            full_contexts = [header.locator("button").first.get_attribute("title") for header in headers.all()]
+            assert any(PERTUZUMAB in text for text in full_contexts), full_contexts
+            assert any(TRASTUZUMAB in text for text in full_contexts), full_contexts
+            expect(headers.locator(".provenance")).to_have_text(["REF", "REF"])
+            assert any(text.strip().endswith("%") for text in page.locator("#tree .candidate-value").all_text_contents())
+            pertuzumab_header = headers.filter(has_text="Pertuzumab").first
+            select_metric(page, TRASTUZUMAB)
+            pertuzumab_header.locator("button").first.click()
+            assert page.locator("#metric option:checked").inner_text().startswith(PERTUZUMAB)
+            sort = pertuzumab_header.locator(".metric-sort")
+            sort.click()
+            expect(sort).to_have_text("↓")
+            assert VK1 in page.locator("#tree .candidate").first.inner_text()
+            page.screenshot(path=str(output.with_name("antibody-metric-context.png")))
+            workspace = page.locator("#workspace").bounding_box()
+            splitter = page.locator("#splitColumns")
+            split_rect = splitter.bounding_box()
+            page.mouse.move(split_rect["x"] + split_rect["width"] / 2, split_rect["y"] + 20)
+            page.mouse.down()
+            page.mouse.move(workspace["x"] + 300, split_rect["y"] + 20, steps=5)
+            page.mouse.up()
+            metric_layout["narrow_width_percent"] = int(splitter.get_attribute("aria-valuenow"))
+            metric_layout["narrow_matrix_scrolls"] = page.locator("#tree").evaluate(
+                "el => el.scrollWidth > el.clientWidth"
+            )
+            assert metric_layout["narrow_matrix_scrolls"]
+            page.screenshot(path=str(output.with_name("antibody-metric-context-narrow.png")))
+            split_rect = splitter.bounding_box()
+            page.mouse.move(split_rect["x"] + split_rect["width"] / 2, split_rect["y"] + 20)
+            page.mouse.down()
+            page.mouse.move(workspace["x"] + workspace["width"] * 0.39, split_rect["y"] + 20, steps=5)
+            page.mouse.up()
+            expect(splitter).to_have_attribute("aria-valuenow", "39")
             values = page.locator("#plot").evaluate("el => el.data[0].y.map(Number)")
             assert sorted(values) == [55, 56, 100, 112], values
             names = page.locator("#plot").evaluate("el => el.data[0].customdata.map(row => row[2])")
@@ -77,6 +116,7 @@ def verify(output, executable=None):
 
             group = page.locator("#tree .candidate").filter(has_text=P18R).first
             group.get_by_role("button", name="Inspect candidate " + P18R, exact=True).click()
+            expect(page.locator("#tree .candidate[data-selected=true]")).to_contain_text(P18R)
             expect(page.locator("#identity")).to_contain_text("P18R SP")
             page.locator("#reference").select_option(label=VK1 + " / SP · Vκ1 family representative (IMGT)")
             expect(page.locator("#sequenceBody .base.diff")).to_have_count(2)
@@ -159,6 +199,7 @@ def verify(output, executable=None):
             project_reopened=True,
             restored_view={"component": first_view["component"], "position": 18, "metric": "Trastuzumab Vκ1|VH3"},
         )
+        result["observations"].update(metric_layout)
         output.write_text(json.dumps(result, indent=2, ensure_ascii=False), encoding="utf-8")
 
 

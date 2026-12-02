@@ -163,7 +163,10 @@ section {
 .metric-column{display:flex;align-items:center;min-width:0;border-left:1px solid var(--line)}
 .metric-column button{background:transparent;border:0;min-width:0}
 .metric-column button:first-child{display:grid;flex:1;justify-items:start;text-align:left;line-height:1.2;padding:4px 5px}
-.metric-column button span{width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.metric-column button .metric-title{display:block;width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.metric-column button .metric-context-line{display:flex;align-items:center;gap:4px;width:100%;min-width:0;white-space:nowrap}
+.metric-column button .metric-context{display:block;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;color:var(--secondary);font-size:10px;line-height:1.2;font-weight:400}
+.metric-column button .provenance{flex:none}
 .metric-column .metric-sort{padding:3px 5px;color:var(--secondary)}
 .provenance{display:inline-block;border-radius:3px;padding:0 3px;font-weight:650;font-size:10px;background:var(--ref);color:var(--ref-fg)}
 .provenance[data-kind=EXP]{background:var(--exp);color:var(--exp-fg)}
