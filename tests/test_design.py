@@ -73,6 +73,43 @@ def test_annotated_cds_indels_refresh_coordinates_and_detect_frameshifts():
     assert in_frame["frameshift_warnings"] == []
 
 
+def test_in_frame_deletion_within_mature_peptide_refreshes_cds_and_region():
+    record = imports.parse_file(Path("examples/processing-example.gb"))["records"][0]
+    deleted = design.apply(record["sequence"], "DNA", record["features"], [
+        {"type": "delete", "start": 10, "end": 12, "reason": "Synthetic mature-region deletion."},
+    ])
+    cds = next(feature for feature in deleted["features"] if feature["type"] == "CDS")
+    peptide = next(feature for feature in deleted["features"] if feature["type"] == "mat_peptide")
+    assert deleted["sequence"] == record["sequence"][:9] + record["sequence"][12:]
+    assert deleted["length"] == 12
+    assert cds["parts"] == [[1, 12, 1]]
+    assert cds["translation"] == "MPM"
+    assert peptide["parts"] == [[7, 9, 1]]
+    assert deleted["cds"][0]["mature"] == [{"label": "Example mature peptide", "start": 3,
+                                               "end": 3, "translation": "M"}]
+    assert deleted["frameshift_warnings"] == []
+
+    frameshift = design.apply(record["sequence"], "DNA", record["features"], [
+        {"type": "delete", "start": 10, "end": 10, "reason": "Synthetic frame boundary."},
+    ])
+    assert frameshift["features"][0]["parts"] == [[1, 14, 1]]
+    assert frameshift["features"][0].get("translation") is None
+    assert "incomplete codon" in frameshift["features"][0]["translation_issue"]
+    assert frameshift["frameshift_warnings"][0]["label"] == "Example precursor"
+
+
+def test_length_change_in_mature_annotation_without_unique_cds_owner_is_rejected():
+    features = [
+        {"type": "CDS", "label": "Unrelated CDS", "parts": [[1, 6, 1]],
+         "coding": {"frame_offset": 0, "table": 1}},
+        {"type": "mat_peptide", "label": "Unowned peptide", "parts": [[9, 12, 1]]},
+    ]
+    with pytest.raises(ValueError, match="non-coding annotation"):
+        design.apply("ATGCCCTGGTAA", "DNA", features, [
+            {"type": "delete", "start": 10, "end": 10},
+        ])
+
+
 def test_design_preview_checks_annotated_translation_against_explicit_candidate_aa(design_workspace):
     desktop, path, _, _ = design_workspace
     summary = project.summary(path)
