@@ -491,3 +491,17 @@ Windows ZIPを新規フォルダに展開し、17本の実GUI再走とUI資産�
 実画面でPertuzumabの100/112/56/55%、Trastuzumabの100/240/70/170%が別々の指標系列に表示され、候補選択で配列が開くことを確認した。P18RとVκ1配列の差は残基18に一致し、プロット点をマウス選択するとP18S候補へ移る。記録詳細では8値が`Reported`、n/SD/SEMは空欄である。案件を閉じて開き直した後もP18S・位置18・Trastuzumab指標が復元され、70/100/170/240%の4点を再表示した。製品名と変異名が一覧・横軸で読めるよう候補名を短くし、由来は配列コンポーネントへ分けた。ソース/配布版ともWebView2 158.0.4370.45、GUIエラー0件である。[ソース実測](docs/evidence/windows/ac05-public-sp-20261202/source/public-sp-replay.json)・[配布実測](docs/evidence/windows/ac05-public-sp-20261202/package/public-sp-replay.json)・[ソース再開画面](docs/evidence/windows/ac05-public-sp-20261202/source/public-sp-reopened.png)・[配布再開画面](docs/evidence/windows/ac05-public-sp-20261202/package/public-sp-reopened.png)・[配布版プロット](docs/evidence/windows/ac05-public-sp-20261202/package/pertuzumab-sp-plot.png)・[位置18比較](docs/evidence/windows/ac05-public-sp-20261202/package/p18r-sequence-difference.png)・[Reported値の詳細](docs/evidence/windows/ac05-public-sp-20261202/package/reported-value-records.png)。全119回帰試験と`build.ps1`が成功した。
 
 論文はCC BY 4.0であるため、例示データの出典・帰属を同梱文書に記載した。AC-05は一部検証のままにする。実データでの完全なGOI対応と、原文・入力データで利用できる実測切断位置の照合が残る。論文記載で切断位置が欠けていること自体は補完しない。[一次資料](https://www.frontiersin.org/journals/immunology/articles/10.3389/fimmu.2020.604318/full)
+
+## 2026-12-02 AC-06 実データ再走（変更前）
+
+根拠は聞き取りQ2-2の「変異体の予測精度はでないから、きほんは野生型のどこをいじっているのか構造的に確認する」、Q5・Q19、R-08・R-09、AC-06、V-09・V-11・V-17。一次論文のC098/C099成熟ペアと登録Fab構造を使い、variant CDR差の選択→一意な参照配列位置→参照Fab構造→variantへの復帰を実GUIで確認する。入力は論文Fig. 6のC099重鎖F27I等とRCSB 7N3G/7N3Hの登録Fab重鎖・軽鎖配列/mmCIF、出力は配列上の差、IMGTと生配列位置、PDB author残基、参照/variant双方の座標対応、構造ファイル名、選択状態と再開記録。正常例はC099のF27IをC098へ一意に対応させ、7N3G Chain HのF27を表示してC099/7N3Hへ戻ること。境界例は構造座標のない登録配列位置が「座標なし」とされること。論文上のクローン成熟・考察を単独変異実験や構造因果の証拠に置き換えない。データと画面を用意する前に、PDB実配列の差分、IMGT位置、鎖/著者残基番号、観測残基を独立照合する。
+
+### 実施結果
+
+公開配列例[CSV](examples/public-maturation-pair.csv)と[出典・読込手順・解釈境界](examples/public-maturation-pair.md)、再走用GUIスクリプト[public_maturation_reference_replay.py](tests/public_maturation_reference_replay.py)を追加し、READMEから利用手順を参照できるようにした。配列はRCSB PDB 7N3G/7N3HのFab重鎖・軽鎖エンティティから抽出し、実験構造の出典とCC0 1.0区分を記録した。配布ZIPには英語のCSV/説明ファイルを含め、mmCIFは同梱しない。利用者が取得・指定してローカルに読み込む。
+
+PDB登録重鎖230 aaはC099→C098で一意に230列対応し、ギャップなし・7差分だった。論文記載のF27I_HCは、C099 I・配列27→C098 F・配列27に一致する。C099はIMGT 28 / CDR1 / 配列27であり、7N3H author Chain H residue 27と7N3G author Chain H residue 27へそれぞれ独立に対応した。PDBの登録配列→author residue scheme→観測atom位置を各鎖で照合し、C099重鎖の登録配列位置1と230を座標なしにした。参照からvariantへの転送に曖昧な最適アラインメントはない。
+
+Windows実GUIでC099/7N3Hの変異位置を選び、C098/7N3G参照へ移動し、参照候補名・参照リンク・PDB・Chain H・位置27を確認してC099へ戻した。参照状態で保存・再起動した後もC098/7N3Gと「C099を参照する」表示が戻り、variantへの復帰も成功した。ソース版/配布版それぞれの通常・再開GUIはWebView2 158.0.4370.45、例外0件。画面を目視し、両版で選択対象・7N3G/7N3Hの識別が一致することを確認した。[全実測JSON](docs/evidence/windows/priority-two/ac06-c098-c099-20261202/workflow.json)・[配布版の差分と参照構造](docs/evidence/windows/priority-two/ac06-c098-c099-20261202/package/aligned-f27i.png)・[配布版の参照構造と同定](docs/evidence/windows/priority-two/ac06-c098-c099-20261202/package/germline-reference-cdr1-7n3g.png)・[再開後の参照状態](docs/evidence/windows/priority-two/ac06-c098-c099-20261202/package/reopened-c098-reference-7n3g.png)。全119回帰試験が通過し、`build.ps1`で作ったZIPは35,981,844 bytes、SHA-256 `1268b5b6ba79c10a41467f6c940a25b10f177efb3851f143af4e3f7641a5d02b`。ZIP内の同梱例も検査した。
+
+このC098/C099例では、AC-06の選択残基対応と参照/variantの識別を確認した。ただし自然に成熟したクローン群であり、単独F27Iの構築変異体ではないため、変異の因果効果や予測構造の正しさは主張しない。測定値・実験条件を追加していない。AC-07/08、AC-05の残課題を含む製品全体の合格とは扱わない。

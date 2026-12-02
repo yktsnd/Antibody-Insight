@@ -1,0 +1,327 @@
+{
+  "study": "Muecksch et al., Immunity 54 (2021), 1853–1868; DOI 10.1016/j.immuni.2021.07.008",
+  "source_data_license": "CC0 1.0 for PDB archive data",
+  "sources": {
+    "article": "https://doi.org/10.1016/j.immuni.2021.07.008",
+    "PDB": {
+      "C098": {
+        "entry": "7N3G",
+        "url": "https://files.rcsb.org/download/7N3G.cif",
+        "filename": "7N3G.cif",
+        "bytes": 1043187,
+        "sha256": "e537a0db948654957ecc23e13029bdb0b5de1b71ff8c89d2d48b88b331e175c8",
+        "method": "X-RAY DIFFRACTION",
+        "resolution_A": 1.42,
+        "chains": {
+          "Heavy chain": {
+            "entity": "1",
+            "description": "C098 Fab Heavy Chain",
+            "author_chain": "H",
+            "sequence_length": 230,
+            "observed_positions": 217,
+            "unobserved_positions": [
+              162,
+              163,
+              164,
+              221,
+              222,
+              223,
+              224,
+              225,
+              226,
+              227,
+              228,
+              229,
+              230
+            ],
+            "sequence_sha256": "a814846b93884e5a3ae08ea5f7c96cbfaee3f895c5a37b948974a14df1cbc9ba",
+            "residue_27": {
+              "sequence_position": 27,
+              "author_residue": [
+                27,
+                ""
+              ],
+              "amino_acid": "F"
+            },
+            "structure_id": "7024373604c2416ebf2dd77cea074e52"
+          },
+          "Light chain": {
+            "entity": "2",
+            "description": "C098 Fab Light Chain",
+            "author_chain": "L",
+            "sequence_length": 215,
+            "observed_positions": 214,
+            "unobserved_positions": [
+              215
+            ],
+            "sequence_sha256": "ebb8f22a16a5e5f378773265438de2853a6b472ec29dd19302d315c4f32727b0",
+            "residue_27": {
+              "sequence_position": 27,
+              "author_residue": [
+                27,
+                ""
+              ],
+              "amino_acid": "Q"
+            },
+            "structure_id": "300a1ed87b38472dbd713a7c6deb292e"
+          }
+        }
+      },
+      "C099": {
+        "entry": "7N3H",
+        "url": "https://files.rcsb.org/download/7N3H.cif",
+        "filename": "7N3H.cif",
+        "bytes": 1058674,
+        "sha256": "8e749bc47edcc4b33d0f8eca60f4f3ae297c83f5816aba1919ddd2fcaa9f801f",
+        "method": "X-RAY DIFFRACTION",
+        "resolution_A": 1.26,
+        "chains": {
+          "Heavy chain": {
+            "entity": "1",
+            "description": "C099 Fab Heavy Chain",
+            "author_chain": "H",
+            "sequence_length": 230,
+            "observed_positions": 214,
+            "unobserved_positions": [
+              1,
+              134,
+              135,
+              136,
+              137,
+              220,
+              221,
+              222,
+              223,
+              224,
+              225,
+              226,
+              227,
+              228,
+              229,
+              230
+            ],
+            "sequence_sha256": "53a69922082b98f94d93426c88c654152024a453387e1fbc090524b81fcb851f",
+            "residue_27": {
+              "sequence_position": 27,
+              "author_residue": [
+                27,
+                ""
+              ],
+              "amino_acid": "I"
+            },
+            "structure_id": "7ca18e36692d438d83c9185487302c75"
+          },
+          "Light chain": {
+            "entity": "2",
+            "description": "C099 Fab Light Chain",
+            "author_chain": "L",
+            "sequence_length": 215,
+            "observed_positions": 213,
+            "unobserved_positions": [
+              214,
+              215
+            ],
+            "sequence_sha256": "c7214985ab516ea5806c5b3287653a31cebaa8352fa73b745f6acc16d7ca5d23",
+            "residue_27": {
+              "sequence_position": 27,
+              "author_residue": [
+                27,
+                ""
+              ],
+              "amino_acid": "Q"
+            },
+            "structure_id": "4f17b3f5d21c4d74a49951d243156fe7"
+          }
+        }
+      }
+    },
+    "example_file": {
+      "path": "examples/public-maturation-pair.csv",
+      "sha256": "aa40ceaa182de619072e82099d4298b49068387934bdb448dfa613a0aaf8cf0e"
+    }
+  },
+  "derived": {
+    "heavy_chain_alignment": {
+      "unique": true,
+      "method": "Biopython 1.88 · global · match +2 · mismatch −1 · gap open −5 · extend −1",
+      "paired_columns": 230,
+      "gaps": 0,
+      "identity": 0.9695652173913043,
+      "differences": [
+        {
+          "variant_sequence_position": 27,
+          "variant_aa": "I",
+          "reference_sequence_position": 27,
+          "reference_aa": "F",
+          "imgt": "28",
+          "imgt_region": "CDR1"
+        },
+        {
+          "variant_sequence_position": 51,
+          "variant_aa": "M",
+          "reference_sequence_position": 51,
+          "reference_aa": "I",
+          "imgt": "56",
+          "imgt_region": "CDR2"
+        },
+        {
+          "variant_sequence_position": 53,
+          "variant_aa": "A",
+          "reference_sequence_position": 53,
+          "reference_aa": "S",
+          "imgt": "58",
+          "imgt_region": "CDR2"
+        },
+        {
+          "variant_sequence_position": 58,
+          "variant_aa": "F",
+          "reference_sequence_position": 58,
+          "reference_aa": "Y",
+          "imgt": "66",
+          "imgt_region": "FR3"
+        },
+        {
+          "variant_sequence_position": 73,
+          "variant_aa": "D",
+          "reference_sequence_position": 73,
+          "reference_aa": "N",
+          "imgt": "82",
+          "imgt_region": "FR3"
+        },
+        {
+          "variant_sequence_position": 79,
+          "variant_aa": "F",
+          "reference_sequence_position": 79,
+          "reference_aa": "Y",
+          "imgt": "88",
+          "imgt_region": "FR3"
+        },
+        {
+          "variant_sequence_position": 92,
+          "variant_aa": "I",
+          "reference_sequence_position": 92,
+          "reference_aa": "V",
+          "imgt": "101",
+          "imgt_region": "FR3"
+        }
+      ]
+    },
+    "selected_mutation": {
+      "paper_notation": "F27I_HC",
+      "reference": {
+        "candidate": "C098",
+        "sequence_position": 27,
+        "amino_acid": "F",
+        "pdb": "7N3G",
+        "author_chain": "H",
+        "author_residue": 27
+      },
+      "variant": {
+        "candidate": "C099",
+        "sequence_position": 27,
+        "amino_acid": "I",
+        "pdb": "7N3H",
+        "author_chain": "H",
+        "author_residue": 27
+      },
+      "product_numbering": {
+        "scheme": "IMGT",
+        "position": "28",
+        "region": "CDR1",
+        "sequence_position": 27
+      }
+    }
+  },
+  "runs": {
+    "source": {
+      "source_gui": {
+        "pass": true,
+        "webview": "158.0.4370.45",
+        "errors": [],
+        "observations": {}
+      },
+      "restart_gui": {
+        "pass": true,
+        "webview": "158.0.4370.45",
+        "errors": [],
+        "observations": {}
+      },
+      "interactive_checks": {
+        "variant": "C099",
+        "reference": "C098",
+        "mutation": "F27I_HC",
+        "product_numbering": "IMGT 28 · CDR1 · sequence 27",
+        "reference_structure": "7N3G Chain H",
+        "reference_author_residue": 27,
+        "variant_structure_before_reference": "7N3H Chain H",
+        "unobserved_variant_positions_have_no_coordinates": [
+          1,
+          230
+        ],
+        "reference_context_visible": true,
+        "structure_canvas_rendered": true
+      },
+      "screenshots": [
+        "variant-cdr1-7n3h.png",
+        "aligned-f27i.png",
+        "germline-reference-cdr1-7n3g.png",
+        "returned-to-c099-7n3h.png",
+        "reopened-c098-reference-7n3g.png",
+        "reopened-return-to-c099.png"
+      ]
+    },
+    "package": {
+      "source_gui": {
+        "pass": true,
+        "webview": "158.0.4370.45",
+        "errors": [],
+        "observations": {}
+      },
+      "restart_gui": {
+        "pass": true,
+        "webview": "158.0.4370.45",
+        "errors": [],
+        "observations": {}
+      },
+      "interactive_checks": {
+        "variant": "C099",
+        "reference": "C098",
+        "mutation": "F27I_HC",
+        "product_numbering": "IMGT 28 · CDR1 · sequence 27",
+        "reference_structure": "7N3G Chain H",
+        "reference_author_residue": 27,
+        "variant_structure_before_reference": "7N3H Chain H",
+        "unobserved_variant_positions_have_no_coordinates": [
+          1,
+          230
+        ],
+        "reference_context_visible": true,
+        "structure_canvas_rendered": true
+      },
+      "screenshots": [
+        "variant-cdr1-7n3h.png",
+        "aligned-f27i.png",
+        "germline-reference-cdr1-7n3g.png",
+        "returned-to-c099-7n3h.png",
+        "reopened-c098-reference-7n3g.png",
+        "reopened-return-to-c099.png"
+      ]
+    }
+  },
+  "acceptance_boundary": {
+    "verified": [
+      "AC-06: C099 CDRH1 difference maps to C098 reference residue and its deposited structure",
+      "R-08: candidate, sequence alignment and structure selection remain linked",
+      "R-09: reference selection and return link survive project reopen",
+      "V-09: deposited sequence to author residue mapping and IMGT mapping",
+      "V-11: source and packaged Windows GUI replay",
+      "V-17: reference and variant identities stay distinct in the visible UI"
+    ],
+    "not_claimed": [
+      "C099 is a clonally related naturally matured antibody, not an engineered single F27I mutant",
+      "the sequence/structure comparison does not establish a mutation's causal effect",
+      "no assay value or missing experimental condition is supplied by this example",
+      "the software is not complete across all R, AC or V requirements"
+    ]
+  }
+}
