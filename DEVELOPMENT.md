@@ -12,11 +12,11 @@
 
 Biopython 1.88の公開SnapGeneテスト入力（[配布元のテスト一覧](https://sources.debian.org/src/python-biopython/1.88%2Bdfsg-2/Tests/SnapGene)）について、SHA-256を固定してProject/Library用の新規データセットを分離し、既存Design草案の復元状態が混ざらない実画面再走にした。ソース起動とWindows配布版（WebView2 158.0.4370.45）の双方で成功し、GUI例外は0件。
 
-`sample-d.dna`は1,000 nt・線状・4注釈としてProjectとLibraryに登録され、同じSequencesビューで100.0% identity、明示したExample AへのLibrary再利用、注釈・配列・トポロジー・元ファイルバイト・SHA-256の保持を確認した。Libraryを閉じて同じ`.ail`を開き直しても2件の登録内容を保持した。Library配列を基に200番目のGをAへ置換し、前後差分と1件の変更を画面表示、出力FASTAが全1,000塩基で設計配列と一致することを確認した。この入力にはCDS注釈がなく、翻訳・読み枠検証は不可と画面に明示されるため、翻訳妥当性は主張しない。既存の合成CDSシナリオではAC-16の翻訳警告とFASTA出力を別途再走した。
+`sample-d.dna`は1,000 nt・線状・4注釈としてProjectとLibraryに登録され、同じSequencesビューで100.0% identityを確認した。Project取込時に候補キーを「Biopython SnapGene fixture」と明示し、Library再利用とDesignも同じ候補に結び付けた。配列・トポロジー・注釈・元ファイルバイト・SHA-256の保持を確認し、同じ`.ail`を開き直しても2件の登録内容を保持した。Library配列を基に200番目のGをAへ置換し、前後差分と1件の変更を画面表示、出力FASTAが全1,000塩基で設計配列と一致することを確認した。この入力にはCDS注釈がなく、翻訳・読み枠検証は不可と画面に明示されるため、翻訳妥当性は主張しない。既存の合成CDSシナリオではAC-16の翻訳警告とFASTA出力を別途再走した。
 
 境界入力`looped_feature.dna`は10 nt・環状のまま保存され、原点をまたぐ注釈位置 `[3–10, 1–2]` をLibrary再開後も保持した。入力ファイルのSHA-256、プロジェクト・再利用後の状態、出力配列のSHA-256は各[ソース再走](docs/evidence/windows/priority-four/snapgene-library-20261202/source/library-replay.json)と[配布版再走](docs/evidence/windows/priority-four/snapgene-library-20261202/package/library-replay.json)に記録した。ソース版の画面証拠は[注釈付きDNA登録](docs/evidence/windows/priority-four/snapgene-library-20261202/source/snapgene-library-annotated-dna.png)、[環状境界](docs/evidence/windows/priority-four/snapgene-library-20261202/source/snapgene-library-circular-boundary.png)、[配列比較](docs/evidence/windows/priority-four/snapgene-library-20261202/source/snapgene-library-project-comparison.png)、[Library再利用](docs/evidence/windows/priority-four/snapgene-library-20261202/source/snapgene-library-reuse.png)、[Design差分](docs/evidence/windows/priority-four/snapgene-library-20261202/source/snapgene-design-difference.png)。配布版にも同名の画面証拠を保存した。
 
-回帰試験は`pytest -q` 112件通過、再走スクリプトはPython構文検査と`git diff --check`を通過した。タブ切替直後の1回の配布版再走でImportボタンがまだ非表示となったため、テスト側でProjectタブと操作ボタンの表示を待つよう修正し、その後のソース・配布版再走は通過した。差分欄を自動スクロールする画面撮影を試した一度は、続くファイル保存操作中にテストプロセスがStackOverflowで終了したため、その追加スクロール操作を再走から外した。再発はなく、同じ配布版の後続再走は通過したが、この一度の終了の原因は特定できていない。
+回帰試験は`pytest -q` 112件通過、再走スクリプトはPython構文検査と`git diff --check`を通過した。配布版の再走ではアプリの初回Project読込完了前にタブ操作が先行した失敗が2回あり、テスト側でWebView読込・初期候補表示・タブ状態を待つよう修正した後、同じ入力のソース/配布版GUI再走は通過した。差分欄を自動スクロールする画面撮影を試した一度は、続くファイル保存操作中にテストプロセスがStackOverflowで終了したため、その追加スクロール操作を再走から外した。再発はなく、同じ配布版の後続再走は通過したが、この一度の終了の原因は特定できていない。
 
 この証拠が裏付けるのは公開パーサ入力と既存機能の対象経路であり、全構成要素・全候補でのR-12、全受入条件、製品全体の合格ではない。研究者本人の受入、複数モニター/DPI、AC-23長時間安定性は依頼者の指定どおり未確認として残す。生物活性や設計効果の実験的妥当性も、このパーサ試験では評価しない。
 

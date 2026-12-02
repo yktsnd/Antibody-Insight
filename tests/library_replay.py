@@ -54,16 +54,11 @@ def verify(output, executable=None, snapgene_directory=None):
         candidate = next(row for row in before["candidates"] if row["id"] == component["candidate"])
         snapgene_project_path = None
         snapgene_library_path = None
-        snapgene_candidate = None
         if snapgene_inputs is not None:
             snapgene_project_path = root / "SnapGene Library workflow.ais"
             snapgene_library_path = root / "SnapGene components.ail"
             project.create_project(snapgene_project_path)
             example.populate(snapgene_project_path)
-            snapgene_before = project.summary(snapgene_project_path)
-            snapgene_component = next(row for row in snapgene_before["components"] if row["kind"] == "AA")
-            snapgene_candidate = next(row for row in snapgene_before["candidates"]
-                                      if row["id"] == snapgene_component["candidate"])
         receipt = {"requirements": ["Q2", "Q6", "Q15", "Q26", "Q27", "Q34", "R-09", "R-12", "R-14", "R-36",
                                      "AC-11", "AC-16", "AC-17", "V-07", "V-09", "V-12"],
                    "fixture": ("synthetic baseline plus public SnapGene parser fixtures"
@@ -349,6 +344,8 @@ def verify(output, executable=None, snapgene_directory=None):
 
         def exercise_snapgene(page, pid):
             page.on("pageerror", lambda error: receipt["errors"].append(str(error)))
+            page.wait_for_load_state("load")
+            expect(page.locator("#identity")).to_contain_text("Example A / Peptide")
             sample_path, sample_packet = snapgene_inputs["sample-d.dna"]
             circular_path, circular_packet = snapgene_inputs["looped_feature.dna"]
             sample_record = sample_packet["records"][0]
@@ -371,11 +368,15 @@ def verify(output, executable=None, snapgene_directory=None):
             page.locator("#preview details summary").click()
             expect(page.locator("#preview")).to_contain_text("FeatureB")
             expect(page.locator("#preview")).to_contain_text("FeatureA")
+            page.locator('#preview input[data-field="candidate"]').fill("Biopython SnapGene fixture")
             page.locator("#confirm").click()
             expect(page.locator("#importDialog")).not_to_be_visible()
             project_after_import = project.summary(snapgene_project_path)
             project_component = next(row for row in project_after_import["components"]
                                      if row["label"] == "sample-d" and row["kind"] == "DNA")
+            sample_candidate = next(row for row in project_after_import["candidates"]
+                                    if row["id"] == project_component["candidate"])
+            assert sample_candidate["label"] == "Biopython SnapGene fixture"
             project_sample = project.component_detail(snapgene_project_path, project_component["id"])
             assert project_sample["seq"] == sample_record["sequence"]
             assert project_sample["features"] == sample_record["features"]
@@ -451,11 +452,11 @@ def verify(output, executable=None, snapgene_directory=None):
 
             page.locator("#libraryTab").click()
             page.locator("#libraryParts .library-row").filter(has_text="SnapGene sample-D").click()
-            page.locator("#libraryTargetCandidate").select_option(snapgene_candidate["id"])
+            page.locator("#libraryTargetCandidate").select_option(sample_candidate["id"])
             page.locator("#libraryComponentLabel").fill("SnapGene DNA from Library")
             component_count_before_reuse = len(project.summary(snapgene_project_path)["components"])
             page.locator("#libraryUse").click()
-            expect(page.locator("#identity")).to_contain_text("Example A / SnapGene DNA from Library")
+            expect(page.locator("#identity")).to_contain_text("Biopython SnapGene fixture / SnapGene DNA from Library")
             reused_project = project.summary(snapgene_project_path)
             assert len(reused_project["components"]) == component_count_before_reuse + 1
             reused_component_id = reused_project["state"]["component"]
@@ -482,7 +483,7 @@ def verify(output, executable=None, snapgene_directory=None):
             expect(page.locator("#designForm")).to_be_visible()
             page.locator("#designName").fill("SnapGene sample-D variant")
             page.locator("#designIntent").fill("Replay-only one-base change outside source annotations.")
-            page.locator("#designCandidate").select_option(snapgene_candidate["id"])
+            page.locator("#designCandidate").select_option(sample_candidate["id"])
             page.locator("#designOperation").select_option("replace")
             page.locator("#designStart").fill("200")
             page.locator("#designEnd").fill("200")
@@ -509,7 +510,7 @@ def verify(output, executable=None, snapgene_directory=None):
                 "library_registration": {"annotations_retained": True, "source_bytes_retained": True,
                                           "source_hash": sample_part["source_hash"], "reopened": True},
                 "comparison": {"viewer": "existing Sequences alignment", "identity": "100%"},
-                "reuse": {"explicit_candidate": snapgene_candidate["label"], "features_retained": True,
+                "reuse": {"explicit_candidate": sample_candidate["label"], "features_retained": True,
                           "source_hash_linked": True},
                 "design": {"base_dataset": "Library", "position": 200, "before": original_base,
                            "after": edited_base, "feature_count_retained": len(sample_part["features"])},
