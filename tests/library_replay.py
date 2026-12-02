@@ -472,9 +472,9 @@ def verify(output, executable=None, snapgene_directory=None):
             assert reused_project["library_imports"][-1]["source_hash"] == sample_packet["sha"]
             page.screenshot(path=str(output / "snapgene-library-reuse.png"))
 
-            original_base = sample_record["sequence"][199]
-            edited_base = next(base for base in "ACGT" if base != original_base)
-            designed_sequence = sample_record["sequence"][:199] + edited_base + sample_record["sequence"][200:]
+            insertion_position = 201
+            inserted_base = "A"
+            designed_sequence = sample_record["sequence"][:200] + inserted_base + sample_record["sequence"][200:]
             design_fasta = Path(temporary) / "SnapGene designed sequence.fna"
             page.locator("#designTab").click()
             page.locator("#newDesign").click()
@@ -482,17 +482,16 @@ def verify(output, executable=None, snapgene_directory=None):
             page.locator("#loadDesignBase").click()
             expect(page.locator("#designForm")).to_be_visible()
             page.locator("#designName").fill("SnapGene sample-D variant")
-            page.locator("#designIntent").fill("Replay-only one-base change outside source annotations.")
+            page.locator("#designIntent").fill("Replay-only insertion between positions 200 and 201; no biological interpretation.")
             page.locator("#designCandidate").select_option(sample_candidate["id"])
-            page.locator("#designOperation").select_option("replace")
-            page.locator("#designStart").fill("200")
-            page.locator("#designEnd").fill("200")
-            page.locator("#designValue").fill(edited_base)
-            page.locator("#designReason").fill("Replay-only substitution outside source annotations.")
+            page.locator("#designOperation").select_option("insert")
+            page.locator("#designStart").fill(str(insertion_position))
+            page.locator("#designValue").fill(inserted_base)
+            page.locator("#designReason").fill("Replay-only one-base insertion before original position 201.")
             page.locator("#applyDesignEdit").click()
-            expect(page.locator("#designLedger")).to_contain_text(f"{original_base} → {edited_base}")
-            expect(page.locator(".design-diff-before")).to_have_text(original_base)
-            expect(page.locator(".design-diff-after")).to_have_text(edited_base)
+            expect(page.locator("#designLedger")).to_contain_text(f"∅ → {inserted_base}")
+            expect(page.locator(".design-diff-before")).to_have_text("∅")
+            expect(page.locator(".design-diff-after")).to_have_text(inserted_base)
             actual_design = page.locator("#designFinalSequence").evaluate("e=>e.textContent.replace(/[\\s\\d]/g,'')")
             assert actual_design == designed_sequence
             page.screenshot(path=str(output / "snapgene-design-difference.png"))
@@ -502,6 +501,28 @@ def verify(output, executable=None, snapgene_directory=None):
             exported_sequence = "".join(line.strip() for line in design_fasta.read_text(encoding="ascii").splitlines()
                                          if not line.startswith(">"))
             assert exported_sequence == designed_sequence
+            page.locator("#designAdd").click()
+            expect(page.locator("#identity")).to_contain_text(
+                "Biopython SnapGene fixture / SnapGene sample-D variant")
+            expect(page.locator("#status")).to_contain_text("Design added to the chosen candidate")
+            committed = project.summary(snapgene_project_path)
+            designed_component_id = committed["state"]["component"]
+            designed_component = project.component_detail(snapgene_project_path, designed_component_id)
+            assert designed_component["seq"] == designed_sequence
+            designed_features = {row["label"]: row for row in designed_component["features"]}
+            assert designed_features["FeatureA"]["parts"] == [[50, 150, 1]]
+            assert designed_features["FeatureB"]["parts"] == [[501, 701, None]]
+            assert designed_features["FeatureC"]["parts"] == [[702, 721, None]]
+            assert designed_features["SampleFeatureD"]["parts"] == [[722, 741, None]]
+            design_history = next(row for row in committed["design_history"]
+                                  if row["component"] == designed_component_id)
+            assert design_history["base_dataset"] == "Library"
+            assert design_history["base_hash"] == sample_packet["sha"]
+            assert design_history["intent"] == (
+                "Replay-only insertion between positions 200 and 201; no biological interpretation.")
+            assert design_history["candidate"] == sample_candidate["label"]
+            assert design_history["operations"][0]["start"] == insertion_position
+            page.screenshot(path=str(output / "snapgene-design-added-to-project.png"))
             receipt["snapgene_workflow"] = {
                 "source": {"filename": sample_path.name, "bytes": len(sample_packet["raw"]),
                            "sha256": sample_packet["sha"], "length": len(sample_record["sequence"]),
@@ -512,8 +533,10 @@ def verify(output, executable=None, snapgene_directory=None):
                 "comparison": {"viewer": "existing Sequences alignment", "identity": "100%"},
                 "reuse": {"explicit_candidate": sample_candidate["label"], "features_retained": True,
                           "source_hash_linked": True},
-                "design": {"base_dataset": "Library", "position": 200, "before": original_base,
-                           "after": edited_base, "feature_count_retained": len(sample_part["features"])},
+                "design": {"base_dataset": "Library", "operation": "insert", "position": insertion_position,
+                           "inserted": inserted_base, "feature_coordinates_shifted_and_retained": True,
+                           "committed_to_candidate": sample_candidate["label"],
+                           "intent_and_base_hash_retained": True},
                 "delivery": {"format": "FASTA", "length": len(exported_sequence),
                              "sequence_sha256": hashlib.sha256(exported_sequence.encode("ascii")).hexdigest(),
                              "matches_designed_sequence": True},
