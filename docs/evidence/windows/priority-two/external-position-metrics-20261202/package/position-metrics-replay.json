@@ -1,0 +1,47 @@
+{
+  "gui": {
+    "pass": true,
+    "webview": "158.0.4370.45",
+    "errors": [],
+    "observations": {}
+  },
+  "restored": {
+    "pass": true,
+    "webview": "158.0.4370.45",
+    "errors": [],
+    "observations": {}
+  },
+  "example_mass_da": 220.29,
+  "gc_control_known": 24,
+  "gc_control_fraction": "10/24",
+  "public_structure": "1IGT",
+  "sequence_position": 53,
+  "author_residue": "D 52A",
+  "residue": "ASN",
+  "kyte_doolittle": -3.5,
+  "surface": "VDW, mapped chain, nonempty geometry and assigned atom colors",
+  "surface_evidence": {
+    "vertices": 175602,
+    "color": "#79b3d5"
+  },
+  "overlay_surface": true,
+  "parallel_surface": true,
+  "http_requests_during_exercise": 1,
+  "external_network_requests_during_exercise": 0,
+  "imported_position_track": {
+    "metric": "GUI replay track",
+    "target_component": "242c613d4f904a549b7cf1978727949b",
+    "positions": [
+      52,
+      53,
+      54
+    ],
+    "selected_position": 53,
+    "mapped_author_residue": "D 52A",
+    "missing_position": 52,
+    "selected_value": 1.25,
+    "source_hash": "737d4366656c30a609ebf162d0ba04e9942c4540cf27870c83742f78a43da47f",
+    "source_bytes_match": true,
+    "restored_selection_after_restart": true
+  }
+}

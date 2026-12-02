@@ -2,6 +2,7 @@
 import argparse
 import json
 import os
+import secrets
 import socket
 import subprocess
 import sys
@@ -43,9 +44,16 @@ def assert_visible_sequence_range(page,positions):
 
 def run(path, out, restart, executable=None, exercise=None, window_size=None):
     replay_details={}
-    with socket.socket() as sock:
-        sock.bind(("127.0.0.1",0))
-        port=sock.getsockname()[1]
+    for _ in range(40):
+        port=49152+secrets.randbelow(16384)
+        try:
+            with socket.socket() as sock:
+                sock.bind(("127.0.0.1",port))
+            break
+        except OSError:
+            continue
+    else:
+        raise OSError("Could not reserve a loopback replay port in the dynamic range.")
     code=("import sys,webview; from antibody_insight.desktop import launch; "
           "webview.settings['REMOTE_DEBUGGING_PORT']=int(sys.argv[1]); launch(sys.argv[2])")
     env=os.environ.copy()

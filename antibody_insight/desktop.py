@@ -822,6 +822,18 @@ class Desktop:
             self._check(session)
         return residue_hydropathy()
 
+    def position_metrics(self,session,component,first,last,selected=""):
+        if (type(first) is not int or type(last) is not int or first<1 or last<first
+                or last-first>10000 or not isinstance(selected,str)):
+            raise ValueError("Choose a valid sequence range for the external position track.")
+        with self._lock:
+            self._check(session)
+            detail=project.component_detail(self._path,component)
+            if last>len(detail["seq"]):
+                raise ValueError("The selected track range is outside the registered sequence.")
+            with project.connection(self._path) as db:
+                return project.position_metrics(db,component,first,last,selected)
+
     def protein_targets(self, session, dna_id, feature_index):
         with self._lock:
             self._check(session)
@@ -1033,6 +1045,8 @@ class Desktop:
             packet = structures.preview(path, self.inspect(session, component))
             packet["mode"] = "structure"
             output = dict(chains=list(packet["mappings"]), source_chains=packet["chains"])
+        elif kind == "Position metrics":
+            packet,output=self._position_metric_preview(session,component,imports.parse_file(path))
         else:
             packet = imports.parse_file(path, kind)
             if packet["mode"] == "sequence":
@@ -1058,6 +1072,44 @@ class Desktop:
         packet = imports.measurement_input(content)
         return self._preview_result(session,packet,dict(records=packet["records"]))
 
+    def preview_position_metrics(self,session,component,content):
+        with self._lock:
+            self._check(session)
+            self._pending=None
+        packet=imports.position_metrics_input(content)
+        packet,output=self._position_metric_preview(session,component,packet)
+        return self._preview_result(session,packet,output)
+
+    def _position_metric_preview(self,session,component,packet):
+        if not component:
+            raise ValueError("Select a registered sequence before importing a position track.")
+        detail=self.inspect(session,component)
+        if packet["mode"]!="position_metrics":
+            raise ValueError("Use the position-track template headings for this file.")
+        for row in packet["records"]:
+            if row["position"]>len(detail["seq"]):
+                raise ValueError(f"Row {row['row_no']}: position is outside the selected sequence.")
+            if detail["seq"][row["position"]-1]!=row["symbol"]:
+                raise ValueError(f"Row {row['row_no']}: sequence symbol does not match the selected component.")
+        packet["component"]=component
+        groups={}
+        for row in packet["records"]:
+            key=(row["metric"],row["unit"],row["conditions"],row["source"])
+            group=groups.setdefault(key,{"metric":row["metric"],"unit":row["unit"],"conditions":row["conditions"],
+                "source":row["source"],"first":row["position"],"last":row["position"],"rows":0,"missing":0})
+            group["first"]=min(group["first"],row["position"])
+            group["last"]=max(group["last"],row["position"])
+            group["rows"]+=1
+            group["missing"]+=row["value"] is None
+        with project.connection(self._path) as db:
+            candidate=db.execute("SELECT label FROM candidate WHERE id=?",(detail["candidate"],)).fetchone()
+        if candidate is None:
+            raise ValueError("The selected sequence candidate is unavailable.")
+        output={"target":{"candidate":candidate["label"],"component":detail["label"],
+                           "kind":detail["kind"],"length":len(detail["seq"])},"tracks":list(groups.values()),
+                "records":packet["records"][:40],"record_count":len(packet["records"])}
+        return packet,output
+
     def _preview_result(self,session,packet,output):
         with self._lock:
             self._check(session)
@@ -1078,6 +1130,8 @@ class Desktop:
                     structures.save(self._path,packet,options.get("chain"),options["origin"])
                 elif packet["mode"] == "structure_metrics":
                     project.commit_structure_metrics(self._path,packet,packet["structure"])
+                elif packet["mode"] == "position_metrics":
+                    project.commit_position_metrics(self._path,packet,packet["component"])
                 else:
                     bindings = options.get("bindings")
                     if bindings is not None and len(bindings) != len(packet["records"]):

@@ -22,6 +22,10 @@
 .property-track [aria-pressed=true]{outline:2px solid #294f69;outline-offset:1px}
 .property-track [data-range-selected=true]:not([aria-pressed=true]){box-shadow:inset 0 0 0 1px var(--accent)}
 .property-track .missing-property{background:#e5e9ea;border-style:dashed}
+.position-track-legend{display:flex;align-items:center;gap:6px;margin:2px 3px 5px;font-size:11px;color:#50676c;flex-wrap:wrap}
+.position-track-scale{display:inline-block;width:68px;height:9px;border:1px solid #a1b5b6;border-radius:2px;background:linear-gradient(to right,#76aec3,#d88f4e)}
+#positionMetricSelectWrap{display:flex;align-items:center;gap:5px}
+#positionMetricSelectWrap select{width:min(360px,45vw);max-width:min(360px,45vw)}
 .property-method{margin-top:6px}
 .property-method p{margin:5px 0}
 #structurePalette::before{content:"";display:inline-block;width:38px;height:8px;margin-right:6px;border:1px solid #a1b5b6;background:linear-gradient(to right,#5ca5d0,#e0e6e7,#dc9e62)}

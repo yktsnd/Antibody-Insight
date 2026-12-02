@@ -15,7 +15,7 @@ function updateProperties(){
   const position=view.position, range=activeSequenceRange(), result=by("propertiesResult");
   by("propertiesScope").value=visible?"visible":"whole";
   by("propertiesRange").textContent=start+"–"+end+(detail.kind==="DNA"?" nt":" aa");
-  const key=[project.session,detail.id,start,end,position,range?.start??"",range?.end??""].join("|");
+  const key=[project.session,detail.id,start,end,position,range?.start??"",range?.end??"",view.positionMetric||""].join("|");
   if(activePropertyRequest?.key===key)return;
   const rangeKey=[project.session,detail.id,start,end].join("|");
   const previous=activePropertyRequest;
@@ -30,11 +30,16 @@ function updateProperties(){
     });
   }
   result.setAttribute("aria-busy","true");
-  api().sequence_properties(project.session,detail.id,start,end,position).then(data=>{
+  const metricStart=Math.max(1,position-12),metricEnd=Math.min(detail.seq.length,position+12);
+  Promise.all([
+    api().sequence_properties(project.session,detail.id,start,end,position),
+    api().position_metrics(project.session,detail.id,metricStart,metricEnd,view.positionMetric||"")
+  ]).then(([data,external])=>{
     if(activePropertyRequest!==request)return;
     const methodOpen=result.querySelector(".property-method")?.open;
+    drawPositionMetricControls(external.tracks||[]);
     result.replaceChildren();
-    drawProperties(result,data,position,methodOpen,range);
+    drawProperties(result,data,position,methodOpen,range,external);
   }).catch(error=>{
     if(activePropertyRequest===request)result.textContent=error.message||String(error);
   }).finally(()=>{
@@ -42,7 +47,21 @@ function updateProperties(){
   });
 }
 
-function drawProperties(panel,data,position,methodOpen,range){
+function drawPositionMetricControls(tracks){
+  const controls=by("positionMetricControls"),wrap=by("positionMetricSelectWrap"),select=by("positionMetric");
+  controls.hidden=!project||!detail||!view.propertiesOpen;
+  const available=tracks.some(track=>track.key===view.positionMetric);
+  if(view.positionMetric&&!available)view.positionMetric="";
+  wrap.hidden=!tracks.length;
+  select.replaceChildren(node("option","Built-in property track"));select.lastChild.value="";
+  for(const track of tracks){
+    const option=node("option",[track.metric,track.unit].filter(Boolean).join(" · "));
+    option.value=track.key;option.title=[track.conditions,track.source].filter(Boolean).join(" · ");select.append(option);
+  }
+  select.value=view.positionMetric||"";
+}
+
+function drawProperties(panel,data,position,methodOpen,range,external){
   const dna=data.kind==="DNA", stats=data.summary;
   const list=node("dl");list.className="property-values";
   const quantity=(value,precision,unit="")=>value==null?"—":value.toFixed(precision)+unit;
@@ -61,28 +80,49 @@ function drawProperties(panel,data,position,methodOpen,range){
     const cell=node("div");cell.append(node("dt",label),node("dd",value));list.append(cell);
   }
   const focus=data.track.find(item=>item.position===position);
-  const title=dna?"Local GC (21 nt)":"Residue hydropathy · Kyte–Doolittle";
-  const focusValue=dna?quantity(focus.value,1,"%")+" · "+focus.gc+"/"+focus.known+" known bases":
-    quantity(focus.value,1);
+  const selected=external?.selected, externalRows=new Map((external?.values||[]).map(item=>[item.position,item]));
+  const title=selected?selected.metric+" · Imported position track":
+    dna?"Local GC (21 nt)":"Residue hydropathy · Kyte–Doolittle";
+  const externalValue=externalRows.get(position)?.value;
+  const focusValue=selected?(externalValue==null?"No value recorded":formatTrackValue(externalValue)+" "+selected.unit):
+    dna?quantity(focus.value,1,"%")+" · "+focus.gc+"/"+focus.known+" known bases":quantity(focus.value,1);
   const readout=node("output",title+" · "+position+" "+focus.letter+" · "+focusValue);
   readout.id="propertyReadout";
   const track=node("div");track.className="property-track";track.setAttribute("aria-label",title);
+  const minimum=selected?.minimum,maximum=selected?.maximum;
   for(const item of data.track){
     const cell=node("button",item.letter);cell.type="button";
     cell.dataset.sourcePosition=item.position;
     const inRange=Boolean(range&&item.position>=range.start&&item.position<=range.end);
     cell.dataset.rangeSelected=String(inRange);
     cell.setAttribute("aria-pressed",String(item.position===position));
-    const value=quantity(item.value,1,dna?"%":"");
+    const externalItem=selected?externalRows.get(item.position):null;
+    const value=selected?(externalItem?.value==null?"No value recorded":formatTrackValue(externalItem.value)+" "+selected.unit):
+      quantity(item.value,1,dna?"%":"");
     cell.title=item.position+" "+item.letter+" · "+value+
       (dna?" · "+item.gc+"/"+item.known+" known bases ("+item.count+" nt)":"")+
+      (selected?" · "+selected.conditions+" · "+selected.source:"")+
       (inRange?" · selected range":"");
     cell.setAttribute("aria-label",cell.title);
-    if(item.value==null)cell.classList.add("missing-property");
+    const shownValue=selected?externalItem?.value:item.value;
+    if(shownValue==null)cell.classList.add("missing-property");
+    else if(selected)cell.style.backgroundColor=positionMetricColor(shownValue,minimum,maximum);
     else if(dna)cell.style.backgroundColor="rgba(0,115,100,"+(.08+.46*item.value/100)+")";
     else cell.style.backgroundColor=hydropathyColor(item.value);
     cell.onclick=()=>at(item.position);
     track.append(cell);
+  }
+  if(selected){
+    const legend=node("div");legend.className="position-track-legend";
+    if(minimum==null||maximum==null){
+      legend.append(node("span","No numeric values recorded"));
+    }else{
+      const scale=node("span");scale.className="position-track-scale";
+      scale.setAttribute("aria-label",formatTrackValue(minimum)+" to "+formatTrackValue(maximum)+" "+selected.unit);
+      legend.append(node("span",formatTrackValue(minimum)+" "+selected.unit),scale,
+        node("span",formatTrackValue(maximum)+" "+selected.unit));
+    }
+    legend.append(node("span","Gray · missing"));panel.append(legend);
   }
   const method=node("details");method.className="property-method";method.open=Boolean(methodOpen);
   method.append(node("summary","Composition and method"),
@@ -92,7 +132,18 @@ function drawProperties(panel,data,position,methodOpen,range){
         " The GC window "+(data.track_circular?"wraps at the origin with each base counted once.":"is shortened at the ends.")
       : "Average mass, pI and charge model one unmodified chain with free termini. ε₂₈₀ assumes reduced cysteines. Hydropathy uses the Kyte–Doolittle scale.")),
     node("p","A dash marks an unavailable value. The position track follows the registered record."));
+  if(selected)method.append(node("p","External track · "+selected.metric+" · "+selected.unit+" · "+selected.conditions+" · "+selected.source+
+    " · "+selected.measured+" numeric values across "+selected.positions+" recorded positions · range "+
+    (minimum==null||maximum==null?"unavailable":formatTrackValue(minimum)+"–"+formatTrackValue(maximum))));
   panel.append(list,readout,track,method);
+}
+
+function formatTrackValue(value){return Number(value).toPrecision(8).replace(/(?:\.0+|(?:(\.\d*?)0+))$/,"$1");}
+
+function positionMetricColor(value,minimum,maximum){
+  if(value==null||minimum==null||maximum==null)return "#aebbbb";
+  const low=[118,174,195],high=[216,143,78],fraction=maximum===minimum?0.5:Math.max(0,Math.min(1,(value-minimum)/(maximum-minimum)));
+  return "#"+low.map((channel,i)=>Math.round(channel+(high[i]-channel)*fraction).toString(16).padStart(2,"0")).join("");
 }
 
 function hydropathyColor(value){
@@ -176,6 +227,11 @@ action("propertiesScope",()=>{
   view.propertiesScope=by("propertiesScope").value;
   updateProperties();return save();
 },"change");
+action("positionMetric",()=>{
+  view.positionMetric=by("positionMetric").value;
+  updateProperties();return save();
+},"change");
+action("importPositionMetrics",()=>openImport("Position metrics"));
 action("structureColor",()=>{
   view.structureColor=by("structureColor").value;
   highlight();return save();

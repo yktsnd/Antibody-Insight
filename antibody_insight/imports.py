@@ -21,6 +21,7 @@ SEQ_COLUMNS = ("candidate", "component", "kind", "sequence")
 OBS_COLUMNS = ("candidate", "metric", "value", "unit", "kind", "sample", "conditions", "source", "event_time")
 MEASUREMENT_COLUMNS = OBS_COLUMNS + ("replicate_set", "statistic", "error_type", "error", "n")
 STRUCTURE_COLUMNS = ("metric","value","unit","region","conditions","source")
+POSITION_METRIC_COLUMNS = ("position","symbol","metric","value","unit","conditions","source")
 
 
 def sequence(value, kind):
@@ -104,14 +105,32 @@ def structural_value(row):
     return dict(row,value=value)
 
 
+def positional_value(row):
+    position=row["position"]
+    if not position.isascii() or not position.isdecimal() or int(position)<1:
+        raise ValueError("Position must be a positive 1-based integer.")
+    symbol=row["symbol"].upper()
+    if len(symbol)!=1 or not symbol.isascii() or not symbol.isalpha():
+        raise ValueError("Supply the expected single DNA base or amino-acid symbol.")
+    if not all(row[k] for k in ("metric","unit","conditions","source")):
+        raise ValueError("Metric, unit, conditions and source are required; use 'Unknown' when unreported.")
+    value=float(row["value"]) if row["value"] else None
+    if value is not None and not math.isfinite(value):
+        raise ValueError("Position metric values must be finite or blank.")
+    return dict(position=int(position),symbol=symbol,metric=row["metric"],value=value,
+                unit=row["unit"],conditions=row["conditions"],source=row["source"])
+
+
 def structured(data, ext):
     iterator = rows(data, ext)
     try:
         header = tuple(next(iterator, []))
-        if header not in (SEQ_COLUMNS, OBS_COLUMNS, MEASUREMENT_COLUMNS, STRUCTURE_COLUMNS):
+        if header not in (SEQ_COLUMNS, OBS_COLUMNS, MEASUREMENT_COLUMNS, STRUCTURE_COLUMNS, POSITION_METRIC_COLUMNS):
             raise ValueError("Column headings must match a supported template.")
-        mode = {SEQ_COLUMNS:"sequence",STRUCTURE_COLUMNS:"structure_metrics"}.get(header,"observation")
+        mode = {SEQ_COLUMNS:"sequence",STRUCTURE_COLUMNS:"structure_metrics",
+                POSITION_METRIC_COLUMNS:"position_metrics"}.get(header,"observation")
         records = []
+        seen_positions=set()
         for number, cells in enumerate(iterator, 2):
             if not any(cells):
                 continue
@@ -123,6 +142,13 @@ def structured(data, ext):
                     item=record(row["candidate"],row["component"],row["kind"],row["sequence"])
                 elif mode=="structure_metrics":
                     item=structural_value(row)
+                elif mode=="position_metrics":
+                    item=positional_value(row)
+                    identity=tuple(item[k] for k in ("position","metric","unit","conditions","source"))
+                    if identity in seen_positions:
+                        raise ValueError("Duplicate position and metric series row.")
+                    seen_positions.add(identity)
+                    item["row_no"]=number
                 else:
                     item=observation(row)
                 records.append(item)
@@ -452,3 +478,16 @@ def measurement_input(content):
     if mode!="observation" or not records:
         raise ValueError("Provide a measurement table with column headings and at least one data row.")
     return dict(mode=mode,records=records,filename=filename,sha=hashlib.sha256(data).hexdigest(),raw=data)
+
+
+def position_metrics_input(content):
+    if not isinstance(content,str):
+        raise ValueError("Provide a tab-separated position track.")
+    data=content.encode("utf-8")
+    if len(data)>LIMIT:
+        raise ValueError("Position track exceeds 24 MiB.")
+    mode,records=structured(data,".tsv")
+    if mode!="position_metrics" or not records:
+        raise ValueError("Provide a position track with the required column headings and at least one data row.")
+    return dict(mode=mode,records=records,filename="Pasted position metrics.tsv",
+                sha=hashlib.sha256(data).hexdigest(),raw=data)
