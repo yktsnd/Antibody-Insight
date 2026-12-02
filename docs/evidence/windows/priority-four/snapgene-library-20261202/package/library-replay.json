@@ -111,15 +111,17 @@
     },
     "design": {
       "base_dataset": "Library",
-      "position": 200,
-      "before": "G",
-      "after": "A",
-      "feature_count_retained": 4
+      "operation": "insert",
+      "position": 201,
+      "inserted": "A",
+      "feature_coordinates_shifted_and_retained": true,
+      "committed_to_candidate": "Biopython SnapGene fixture",
+      "intent_and_base_hash_retained": true
     },
     "delivery": {
       "format": "FASTA",
-      "length": 1000,
-      "sequence_sha256": "9e4b23c5689e4b899812f6b678bed8b3a66c607e8c4410e5028755bb03b5dc74",
+      "length": 1001,
+      "sequence_sha256": "bb452a5049328b609682408469b5e14c84835ae72fa433dd8690a77574984156",
       "matches_designed_sequence": true
     },
     "circular_boundary": {
