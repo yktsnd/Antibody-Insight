@@ -1,5 +1,15 @@
 # 開発記録
 
+## 2026-12-02 優先度3 公開構造・測定値での分離ペイン連動
+
+対象はQ5・Q9・Q17・Q19・Q33・Q34、R-08・R-09、AC-17・AC-18、V-09・V-11・V-17。Zhang et al. (2021) Fig. 1dの2H2/3C1 pseudovirus neutralization IC50とRCSB 7DK4/7DCC mmCIFを用い、ソース版とWindows配布版で同じ手順を再走した。構造入力のURL・サイズ・SHA-256は再走JSONに記録し、公開研究データの条件・単位を保持する。正常例はプロットから候補を切り替え、独立したSequences/Structures窓で残基・座標・カメラを相互選択し、ウィンドウ配置と観察状態を保存・再開・再結合できること。境界例は実構造に未観測の残基を座標へ誤対応させないこと。AC-23長時間安定性、研究者本人の受入、複数モニター・DPIは依頼により対象外。
+
+ソース版・配布版ともJavaScript例外0件で完了。3C1は0.508 µg/mL、IMGT 58 Y（配列53）を7DCC Chain A・配列/著者番号53へ対応させ、配列1は未観測のため構造座標を割り当てないことを確認。2H2は0.025 µg/mL、IMGT 58 R（配列53）を7DK4 Chain a・配列/著者番号53へ対応させた。Plotsで2候補を切り替えた際に両方の独立窓が追従し、構造窓をドラッグした後の8値カメラがメイン窓へ、メイン窓からのドラッグ後も独立窓へ一致した。候補を切り替えて戻すと候補別カメラが復元された。保存・再起動後も候補、0.508 µg/mL、Y53、構造、8値カメラ、左右に並べたウィンドウ位置が保持され、Dock後に4ペインへ戻った。
+
+実画面を含む[全体再走JSON](docs/evidence/windows/priority-three/public-detached-20261202-run6/pane-replay.json)、[ソース版再走](docs/evidence/windows/priority-three/public-detached-20261202-run6/source/pane-replay.json)、[配布版再走](docs/evidence/windows/priority-three/public-detached-20261202-run6/package/pane-replay.json)を保存した。スクリーンショットは[ソース版の配列](docs/evidence/windows/priority-three/public-detached-20261202-run6/source/detached-sequences-3c1-y53.png)、[ソース版の構造](docs/evidence/windows/priority-three/public-detached-20261202-run6/source/detached-structures-3c1-y53.png)、[配布版の配列](docs/evidence/windows/priority-three/public-detached-20261202-run6/package/detached-sequences-3c1-y53.png)、[配布版の構造](docs/evidence/windows/priority-three/public-detached-20261202-run6/package/detached-structures-3c1-y53.png)にある。
+
+この再走は単一の1536×976作業領域であり、複数モニター・DPI挙動を裏付けない。また、公開例の操作・座標対応・保存復元を確認した範囲であり、全選択経路、全受入条件、実研究者の科学的受入、製品全体の合格とは扱わない。
+
 ## 2026-12-02 優先度4 SnapGene配列からLibrary・Designへの操作（変更前）
 
 対象はQ2・Q6・Q15・Q26・Q27、R-12・R-33・R-34・R-36、AC-01・AC-11・AC-16・AC-17、V-07・V-09・V-12。既存コードは`.dna`を共通シーケンス取込器で解析し、Libraryのレコードプレビュー・登録・比較・再利用とDesignの変更・FASTA出力に接続している。SnapGeneの公開入力はProject取込で照合済みだが、Libraryへの実GUI登録、部品注釈・トポロジーのLibrary再開後の保持、登録したDNA部品をDesignして出力する一連のGUI操作は未確認だった。
@@ -214,8 +224,8 @@ Q1・Q3・Q5・Q7・Q27・Q28・Q33・Q35、R-13・R-17・R-27・R-32・R-34、A
 | R-05 | 研究課題に応じた探索（Q2, Q4, Q30） | 実装中 | workbench.js | 候補別に個別測定点を選択。SAP等を使う課題は未検証。 |
 | R-06 | 配列設計結果の確認と納品（Q2, Q6, Q8, Q15） | 実装中 | design.py・desktop.py・tests/test_design.py・tests/library_replay.py | AA/DNAの置換・挿入・欠失、明示候補、意図、色付き差分履歴、注釈CDS再計算、停止/読み枠警告、重複検出、FASTA、元配列比較を実装。最新DNA GUI・配布版の再走と、配列設計オプションの科学的条件は未確認。 |
 | R-07 | 画面構成（Q5, Q17–Q20, Q39, Q43） | 実装中 | workspace.json・priority-one/workspace-narrow.png・priority-one/public-structure-narrow.png | 配布EXEの820×600で非対称4ペイン、軸・単位、実1IGT構造の著者52Aを確認。Library・Design・AIとの横断が残る。 |
-| R-08 | 選択連動（Q5, Q17, Q19, Q20, Q33, Q35） | 実装中 | priority-three/matrix-selection-20261201/source・package/workspace-replay.json・package/range-replay-20261201/pane-replay.json・dna-range-restart-replay-20261201/desktop.json | AA配列範囲→構造/Properties/Dock、DNA→コドン/残基/構造に加え、抗体表の1・2指標セル範囲→候補比較プロットと再開を合成GUIで照合。0値保持、欠測・複数値候補の除外、ソート順、全候補復帰を確認。番号付けやその他の選択経路を含む全連動・実研究者受入は未完了。 |
-| R-09 | ウィンドウ管理と観察状態（Q9, Q17, Q34） | 実装中 | priority-three/ac17-resume-20261201/source・package/workspace-replay.json・source・package/panes/pane-replay.json・undo-redo-20261201/package/library-replay.json | プロジェクトデータ・位置・比較範囲・軸・構造形式/8値カメラ・テーマ・分割幅・表示ペイン・ノートを同一状態で保存/再開し、Bookmark復元とノート非巻戻し、Undo/Redo・Draftを別機能として照合。合成GUI AC-17/18は通過。実案件、DPI/複数画面、長時間3D負荷は未確認。 |
+| R-08 | 選択連動（Q5, Q17, Q19, Q20, Q33, Q35） | 実装中 | priority-three/matrix-selection-20261201/source・package/workspace-replay.json・package/range-replay-20261201/pane-replay.json・dna-range-restart-replay-20261201/desktop.json・public-detached-20261202-run6/source・package/pane-replay.json | AA配列範囲→構造/Properties/Dock、DNA→コドン/残基/構造、抗体表の1・2指標セル範囲→候補比較プロットに加え、公開2H2/3C1の測定値・IMGT 58・7DK4/7DCC構造座標を独立窓間で同期。0値保持、欠測・複数値候補の除外、座標未観測境界を確認。番号付けやその他の選択経路を含む全連動・研究者受入は未完了。 |
+| R-09 | ウィンドウ管理と観察状態（Q9, Q17, Q34） | 実装中 | priority-three/ac17-resume-20261201/source・package/workspace-replay.json・source・package/panes/pane-replay.json・undo-redo-20261201/package/library-replay.json・public-detached-20261202-run6/source・package/pane-replay.json | プロジェクトデータ・位置・比較範囲・軸・構造形式/8値カメラ・テーマ・分割幅・表示ペイン・ノートを同一状態で保存/再開し、Bookmark復元とノート非巻戻し、Undo/Redo・Draftを別機能として照合。合成GUIに加え公開2H2/3C1データで別窓配置、同期、カメラ、再起動後の配置復元、Dockを確認。複数モニター/DPI、長時間3D負荷は対象外。 |
 | R-10 | プロジェクト（Q2, Q9, Q10, Q25, Q34） | 実装中 | project.py・desktop.json | 同案件のノートと選択を再起動後に確認。全対象を含む案件での完全復元が残る。 |
 | R-11 | 分子構成の汎用性（Q2, Q18, Q19, Q22, Q37） | 実装中 | project.py | 候補ごとの任意数の構成配列を保持。コンストラクト、試料、ADC修飾、複合体の明示モデルが必要。 |
 | R-12 | 構成要素の再利用（Q2, Q26, Q27） | 実装中 | library.py・tests/test_library.py・priority-four/snapgene-library-20261202/source・package/library-replay.json | 独立`.ail`、検索、原本バイト/ハッシュ、Project比較・明示再利用、GenBank注釈とDesign組立に加え、SnapGene `.dna`のLibrary登録・線状/環状注釈・トポロジー・再開をソース/配布GUIで確認。対象構成要素と研究案件の全受入は未完了。 |
@@ -268,8 +278,8 @@ Q1・Q3・Q5・Q7・Q27・Q28・Q33・Q35、R-13・R-17・R-27・R-32・R-34、A
 | AC-14 | PCA等で未測定候補を観察 | 未確認 | — | 未測定候補を含む検証集合で座標を照合する。 |
 | AC-15 | 外部計算結果を取り込む | 実装中 | imports.py | 候補および構造別の外部スカラーを取り込み。残基単位の結果が残る。 |
 | AC-16 | 改変配列の納品 | 実装中 | design.py・desktop.py・tests/test_design.py・priority-three/undo-redo-20261201/package/library-replay.json・priority-four/snapgene-library-20261202/source・package/library-replay.json | 注釈DNAのCDS翻訳・成熟配列・フレーム/停止警告とFASTA、AA Library組立`MGA`を照合。別途SnapGene由来の1,000 ntへ1塩基挿入し、下流Feature座標の更新、Design差分、同一候補へのProject追加、全1,001塩基FASTA一致をソース/配布GUIで確認（入力にCDSなし）。実研究者の検収は未確認。 |
-| AC-17 | プロジェクトを閉じて再開 | 実装中 | priority-three/ac17-resume-20261201/source・package/workspace-replay.json・package/panes/pane-replay.json・priority-four/package/library-replay.json・priority-three/undo-redo-20261201/package/library-replay.json | 合成一案件のデータ、位置2、選択比較範囲/軸、Cartoon/実操作カメラ、ダークテーマ、幅/非表示ペイン、ノートを再起動後に照合。Bookmark一覧と復元、ノート維持、分離窓/8値カメラも確認。実案件評価は未確認。 |
-| AC-18 | ペインを非表示・最大化・別ウィンドウ化 | 実装中 | priority-three/ac17-resume-20261201/source/panes・package/panes/pane-replay.json・priority-two/package/current/workspace-package-20261201/workspace-replay.json | 現行ソース/配布GUIで非表示/再表示、最大化/復帰、ネイティブ820×600、独立窓、範囲/候補/カメラ同期、Dock、×と再起動を照合。DPI/複数モニターと実案件受入は未確認。 |
+| AC-17 | プロジェクトを閉じて再開 | 実装中 | priority-three/ac17-resume-20261201/source・package/workspace-replay.json・package/panes/pane-replay.json・priority-four/package/library-replay.json・priority-three/undo-redo-20261201/package/library-replay.json・public-detached-20261202-run6/source・package/pane-replay.json | 合成案件のデータ、位置、比較範囲/軸、構造/カメラ、テーマ、レイアウト、ノートとBookmarkを再起動後に照合。公開2H2/3C1では候補・0.508 µg/mL・IMGT 58 Y53・構造・8値カメラ・独立窓配置を復元。実研究者評価は未確認。 |
+| AC-18 | ペインを非表示・最大化・別ウィンドウ化 | 実装中 | priority-three/ac17-resume-20261201/source/panes・package/panes/pane-replay.json・priority-two/package/current/workspace-package-20261201/workspace-replay.json・public-detached-20261202-run6/source・package/pane-replay.json | 現行ソース/配布GUIで非表示/再表示、最大化/復帰、独立窓、候補/残基/カメラ同期、配置保存・再起動、Dockを照合。公開例は単一モニター。複数モニター/DPIと研究者受入は対象外。 |
 | AC-19 | 数百候補・大規模参照データを使用 | 実装中 | catalog-performance.json | 300件一覧で配列や構造の転送を除外。参照DB・GUI応答が残る。 |
 | AC-20 | 重い計算中に連続して抗体を選び直す | 実装中 | comparison-load.json | 300候補・3,900行の比較応答前に2回選択し、最後の候補と点が一致。他の重い計算で再走する。 |
 | AC-21 | 同義置換・構造変更・実験値変更 | 未確認 | — | 3種類の変更で影響範囲を独立判定してキャッシュを確認する。 |
@@ -286,15 +296,15 @@ Q1・Q3・Q5・Q7・Q27・Q28・Q33・Q35、R-13・R-17・R-27・R-32・R-34、A
 | V-06 | ヒト・マウス標準参照とCHO等の扱い、参照切り替えのライセンス境界 | 未確認 | — | 生物種と宿主の参照条件を別々に検証する。 |
 | V-07 | 配列一致度、CDR境界、Germline、tAI/CAI、局所RNA指標等の計算定義 | 実装中 | alignment.py・test_pairwise.py | 全長整列の採点・一致分母を明示し手計算で照合。公式IMGTとKabat境界・挿入順を1IGT・1MCP・2FB4で照合。Germline、宿主依存指標が残る。 |
 | V-08 | PCA・クラスタリングの特徴量選定、集約・正規化、欠測処理 | 未確認 | — | 特徴量・距離・正規化・欠測の判断を検証する。 |
-| V-09 | 塩基、翻訳残基、成熟配列、番号付け、構造座標の対応 | 実装中 | public-cds.json・public-structure.json・native-files.json | 塩基→翻訳→成熟鎖と、公開IMGT 58→登録53→著者D 52Aを確認。実案件で両経路が同一鎖を指すことを検証する。 |
+| V-09 | 塩基、翻訳残基、成熟配列、番号付け、構造座標の対応 | 実装中 | public-cds.json・public-structure.json・native-files.json・priority-three/public-detached-20261202-run6/source・package/pane-replay.json | 塩基→翻訳→成熟鎖、公開2H2/3C1のIMGT 58→登録配列53→7DK4/7DCC Chain a/A・著者53、座標未観測残基の停止を確認。 |
 | V-10 | ADC、糖鎖、複合体、修飾、複数構造の必要なデータ表現範囲 | 未確認 | structures.py | 1モデルの正確な鎖を対象とする。ADC・糖鎖・修飾や部分構造は要検証。 |
-| V-11 | pywebview＋Mol*等の性能・配布・別ウィンドウ動作、既存コードとの適合 | 実装中 | priority-three/ac17-resume-20261201/source・package/panes/pane-replay.json・bundle-integrity.json | 現行Windows配布EXEで別窓、3Dカメラ同期/復元、820×600、ZIP 1,107項目のSHA一致を確認。DPI/複数モニター、長時間負荷、他環境の配布検証が残る。 |
+| V-11 | pywebview＋Mol*等の性能・配布・別ウィンドウ動作、既存コードとの適合 | 実装中 | priority-three/ac17-resume-20261201/source・package/panes/pane-replay.json・bundle-integrity.json・public-detached-20261202-run6/source・package/pane-replay.json | 現行Windows配布EXEで公開構造の別窓表示、8値カメラ同期/復元、配置保存、再起動、Dockを確認。DPI/複数モニター、長時間負荷、他環境の配布検証が残る。 |
 | V-12 | SQLite・ファイル保存、参照データの更新・固定、バックアップ | 実装中 | project.py・references.py・test_project.py・test_references.py・priority-four/snapgene-library-20261202/source・package/library-replay.json | SQLite取込と再起動、Library`.ail`を開き直した後の2件・原本バイトを確認。参照は案件外の端末内ライブラリでハッシュ固定し、更新後も旧版を解決。破損参照とバックアップ復元が残る。 |
 | V-13 | 基本版とDesign/Advancedの指標・編集境界、価格と認証 | 未確認 | GOAL.md | 仕様境界に従う。価格・認証方式は依頼者未決定。 |
 | V-14 | ローカルLLM接続、MCP、操作権限、承認と外部通信 | 未確認 | — | ローカル接続、対象・操作権限、確認要件を検証する。 |
 | V-15 | OS、インストール、配布・更新方式、企業ポリシー | 実装中 | build.ps1・windows/desktop.json | 同一Windows端末の配布物で再走。クリーン環境・企業ポリシーは未確認。 |
 | V-16 | 実データでの性能測定と受入基準 | 実装中 | catalog-performance.json | 合成3規模のSQLite実測。実データ・GUI・受入値を照合する。 |
-| V-17 | 着色同期、表示・プロット集合の操作、参照と選択状態のUI | 実装中 | priority-three/matrix-selection-20261201/source・package/workspace-replay.json・ac17-resume-20261201/source・package/panes/pane-replay.json・reference-replay.json | 表範囲→1/2指標プロット、ゼロ/欠測/複数値、選択範囲・カメラの保存再開、配列範囲/残基/構造、全候補復帰を実GUIで照合。番号付け等の残る経路と実データ評価は未完了。 |
+| V-17 | 着色同期、表示・プロット集合の操作、参照と選択状態のUI | 実装中 | priority-three/matrix-selection-20261201/source・package/workspace-replay.json・ac17-resume-20261201/source・package/panes/pane-replay.json・reference-replay.json・public-detached-20261202-run6/source・package/pane-replay.json | 表範囲→1/2指標プロット、ゼロ/欠測/複数値、公開2H2/3C1候補と測定値、IMGT 58、構造、カメラ、選択の保存再開を実GUIで照合。番号付け等の残る経路と研究者評価は未完了。 |
 | V-18 | 参考製品の正式な特定、英語UI・テーマ等のデザイン詳細 | 実装中 | SCIENTIFIC_UX.md | Jalview・IGVの一次資料を参照。外観の参照製品の正式名称とテーマは未確定。 |
 
 ## 2026-11-27 座標連動の検証
