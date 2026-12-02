@@ -41,8 +41,12 @@
   },
   "annotated_region_comparison": {
     "viewer": "Sequences alignment",
-    "project_component": "Annotated precursor",
-    "library_sequence": "ATGGCT"
+    "project_component": "Signal region target",
+    "query_sequence": "ATGCCT",
+    "library_sequence": "ATGGCT",
+    "identity": "83.3%",
+    "paired_columns": 6,
+    "observed_substitution": "position 4: C\u2192G"
   },
   "comparison": {
     "viewer": "existing Sequences alignment",
@@ -58,13 +62,19 @@
   },
   "reopen": ".ail reopened with part, category and source intact",
   "annotated_region_design": {
-    "replace": "positions 1\u20136",
+    "base_component": "Signal precursor",
+    "explicit_source_regions": [
+      "sig_peptide 1\u20136 (+)",
+      "mat_peptide 7\u201312 (+)"
+    ],
+    "replace": "signal peptide positions 1\u20136",
     "result": "ATGGCTATGGCTTAA",
     "cds_translation": "MAMA",
     "mature_peptide": "MA",
     "library_hash_in_ledger": true,
     "fasta_export": true,
     "project_commit": true,
+    "feature_coordinates_preserved": true,
     "history_source_hash": "c4d3600e5f624a8b71309a91be9ef023a24903999ebdd5bfd0334427a5053572"
   },
   "dna_undo_redo": {
