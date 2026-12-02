@@ -31,9 +31,13 @@ const report = error => {
 function action(id, fn, event="click") {
   by(id).addEventListener(event, e => Promise.resolve().then(() => fn(e)).catch(report));
 }
-function save() {
-  if (!project || applyingSharedView) return Promise.resolve();
-  queuedView = {session:project.session, snapshot:structuredClone(view)};
+const residueViewFields=["position","sequenceRange","alignmentWindow","codingLink"];
+function save(forceFields=[]) {
+  if (!project || (applyingSharedView && !forceFields.length)) return Promise.resolve();
+  const session=project.session;
+  const queuedFields=queuedView?.session===session?queuedView.forceFields||[]:[];
+  queuedView = {session, snapshot:structuredClone(view),
+    forceFields:[...new Set([...queuedFields,...forceFields])]};
   if (!saving) {
     saving = true;
     pendingSave = (async () => {
@@ -41,7 +45,7 @@ function save() {
         while (queuedView) {
           const write = queuedView;
           queuedView = null;
-          await api().save_view(write.session, write.snapshot);
+          await api().save_view(write.session, write.snapshot, write.forceFields);
         }
       } finally { saving = false; }
     })();
@@ -278,7 +282,7 @@ function at(position) {
   if (!detail || !Number.isInteger(position) || position<1 || position>detail.seq.length) return;
   view.position=position;view.sequenceRange=null;view.alignmentWindow=null;
   if(view.codingLink)view.codingLink.sourceRange=null;
-  drawSequence();highlight();save().catch(report);
+  drawSequence();highlight();save(residueViewFields).catch(report);
 }
 function activeSequenceRange() {
   const range=view?.sequenceRange;
@@ -314,7 +318,7 @@ function setSequenceRange(first,last) {
   view.position=last;
   if(view.codingLink)view.codingLink.sourceRange=null;
   view.alignmentWindow=null;
-  drawSequence();highlight();save().catch(report);
+  drawSequence();highlight();save(residueViewFields).catch(report);
 }
 function revealSequenceSelection(){
   if(!detail)return;
@@ -790,6 +794,10 @@ async function readModel(){
   by("exportStructure").disabled=true;
   if(viewer){viewer.setViewChangeCallback(null);viewer.clear();viewer.render();}
   by("fit").disabled=by("style").disabled=true;
+  if(detachedPaneId && detachedPaneId!=="structures"){
+    by("coordinate").textContent=view.model?"Open the Structures window to inspect coordinates.":"No structure selected";
+    return;
+  }
   if(!key){by("coordinate").textContent="No coordinates registered";return;}
   by("coordinate").textContent="Loading coordinates…";
   const [data,,catalog]=await Promise.all([

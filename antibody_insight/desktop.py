@@ -6,7 +6,7 @@ import tempfile
 import time
 from copy import deepcopy
 from pathlib import Path
-from threading import Lock, RLock, local
+from threading import Lock, RLock, Timer, local
 from uuid import uuid4
 
 import webview
@@ -64,6 +64,7 @@ class Desktop:
         self._windows = {}
         self._window_panes = {"main": None}
         self._pane_windows = {}
+        self._pane_geometry_timers = {}
         self._window_views = {}
         self._window_context = local()
         self._view_revision = 0
@@ -511,6 +512,75 @@ class Desktop:
             db.execute("INSERT OR REPLACE INTO meta VALUES('view',?)",
                        (json.dumps(state, allow_nan=False),))
 
+    @staticmethod
+    def _valid_pane_geometry(rectangle):
+        if not isinstance(rectangle, dict):
+            return None
+        keys = ("x", "y", "width", "height")
+        if any(type(rectangle.get(key)) is not int for key in keys):
+            return None
+        x, y, width, height = (rectangle[key] for key in keys)
+        if (not -32768 <= x <= 32767 or not -32768 <= y <= 32767 or
+                not 650 <= width <= 16384 or not 480 <= height <= 16384):
+            return None
+        return {key: rectangle[key] for key in keys}
+
+    def _read_pane_geometry(self, pane):
+        if self._path is None or pane not in PANE_LABELS:
+            return None
+        with project.connection(self._path) as db:
+            row = db.execute("SELECT value FROM meta WHERE key='pane_geometry'").fetchone()
+        if row is None:
+            return None
+        try:
+            rectangles = json.loads(row[0])
+        except (TypeError, json.JSONDecodeError):
+            return None
+        return self._valid_pane_geometry(rectangles.get(pane) if isinstance(rectangles, dict) else None)
+
+    def _schedule_pane_geometry_save(self, window_id):
+        with self._lock:
+            if (self._path is None or window_id not in self._window_panes or
+                    self._window_panes[window_id] not in PANE_LABELS):
+                return
+            pending = self._pane_geometry_timers.pop(window_id, None)
+            if pending is not None:
+                pending.cancel()
+            timer = Timer(0.35, self._save_pane_geometry, args=(window_id,))
+            timer.daemon = True
+            self._pane_geometry_timers[window_id] = timer
+            timer.start()
+
+    def _save_pane_geometry(self, window_id):
+        with self._lock:
+            pending = self._pane_geometry_timers.pop(window_id, None)
+            if pending is not None:
+                pending.cancel()
+            pane = self._window_panes.get(window_id)
+            window = self._windows.get(window_id)
+            if self._path is None or pane not in PANE_LABELS or window is None:
+                return
+            try:
+                rectangle = self._valid_pane_geometry({
+                    "x": window.x, "y": window.y, "width": window.width, "height": window.height})
+            except Exception:
+                return
+            if rectangle is None:
+                return
+            with project.connection(self._path) as db:
+                row = db.execute("SELECT value FROM meta WHERE key='pane_geometry'").fetchone()
+                try:
+                    rectangles = json.loads(row[0]) if row is not None else {}
+                except (TypeError, json.JSONDecodeError):
+                    rectangles = {}
+                if not isinstance(rectangles, dict):
+                    rectangles = {}
+                if rectangles.get(pane) == rectangle:
+                    return
+                rectangles[pane] = rectangle
+                db.execute("INSERT OR REPLACE INTO meta VALUES('pane_geometry',?)",
+                           (json.dumps(rectangles, allow_nan=False),))
+
     def _broadcast_view(self, session, state, source_id=None):
         with self._lock:
             self._view_revision += 1
@@ -567,18 +637,27 @@ class Desktop:
         server = webview.http.global_server
         if server is None or not server.is_running:
             raise RuntimeError("The local application server is not available.")
+        geometry = self._read_pane_geometry(pane)
+        geometry_options = geometry or {"width": 1050, "height": 760}
         window = webview.create_window(
             PANE_LABELS[pane] + " · Antibody Insight", url,
-            js_api=WindowAPI(self, window_id), width=1050, height=760, min_size=(650, 480), server=server)
+            js_api=WindowAPI(self, window_id), **geometry_options, min_size=(650, 480), server=server)
         if window is None:
             raise RuntimeError("The pane window could not be opened.")
         self._windows[window_id] = window
         self._window_panes[window_id] = pane
         self._pane_windows[pane] = window_id
+        window.events.moved += lambda *_args: self._schedule_pane_geometry_save(window_id)
+        window.events.resized += lambda *_args: self._schedule_pane_geometry_save(window_id)
         window.events.closed += lambda: self._pane_closed(window_id)
         return window_id
 
     def _close_pane_windows(self):
+        with self._lock:
+            window_ids = [window_id for window_id in self._window_panes
+                          if window_id != "main" and window_id in self._windows]
+        for window_id in window_ids:
+            self._save_pane_geometry(window_id)
         with self._lock:
             windows = [self._windows.pop(window_id) for window_id in list(self._window_panes)
                        if window_id != "main" and window_id in self._windows]
@@ -596,6 +675,7 @@ class Desktop:
                 pass
 
     def _pane_closed(self, window_id):
+        self._save_pane_geometry(window_id)
         with self._lock:
             pane = self._window_panes.pop(window_id, None)
             self._windows.pop(window_id, None)
@@ -686,6 +766,7 @@ class Desktop:
             desired = set(panes)
             remove = [(pane, self._pane_windows[pane]) for pane in self._pane_windows if pane not in desired]
         for pane, target_id in remove:
+            self._save_pane_geometry(target_id)
             with self._lock:
                 window = self._windows.pop(target_id, None)
                 self._window_panes.pop(target_id, None)
@@ -1089,15 +1170,30 @@ class Desktop:
         dest=self._choose(True,("PNG image (*.png)",),name)
         return dest is not None and self._write_export(session,dest,data,{".png"})
 
-    def save_view(self, session, state):
+    def save_view(self, session, state, force_fields=None):
         if not isinstance(state, dict):
             raise ValueError("Invalid workspace view.")
+        force_fields = [] if force_fields is None else force_fields
+        allowed_force_fields = {"position", "sequenceRange", "alignmentWindow", "codingLink"}
+        if (not isinstance(force_fields, (list, tuple)) or
+                any(not isinstance(key, str) or key not in allowed_force_fields for key in force_fields)):
+            raise ValueError("Invalid forced workspace fields.")
         window_id = getattr(self._window_context, "window_id", "main")
         with self._lock:
             self._check(session)
             current = self._read_view()
             baseline = self._window_views.get(window_id, current)
             merged = merge_view_changes(baseline, state, current)
+            # A direct residue action may choose a value equal to this window's
+            # stale baseline while the shared project already contains a newer
+            # value. Preserve the user's explicit choice when the component
+            # still matches; never apply a residue to a different candidate.
+            if state.get("component") == current.get("component"):
+                for key in force_fields:
+                    if key in state:
+                        merged[key] = deepcopy(state[key])
+                    else:
+                        merged.pop(key, None)
             changed = merged != current
             if changed:
                 self._write_view(merged)

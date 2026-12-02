@@ -1,3 +1,4 @@
+import time
 from threading import local
 
 from antibody_insight import desktop as desktop_module, project
@@ -90,6 +91,37 @@ def test_view_change_is_broadcast_to_other_windows_without_echoing_to_source(tmp
     assert '"component": "component-detached"' in main.messages[0]
 
 
+def test_explicit_residue_change_overrides_a_stale_window_baseline(tmp_path):
+    class Window:
+        def __init__(self):
+            self.messages = []
+
+        def evaluate_js(self, script):
+            self.messages.append(script)
+
+    database = tmp_path / "Residue view sync.ais"
+    project.create_project(database)
+    desktop = Desktop(database)
+    main = Window()
+    detached = Window()
+    desktop._windows = {"main": main, "detached": detached}
+    current = {"component": "heavy-3c1", "position": 53, "sequenceRange": None,
+               "alignmentWindow": None, "codingLink": None}
+    stale = {**current, "position": 1}
+    desktop._write_view(current)
+    desktop._window_views = {"main": current, "detached": stale}
+
+    desktop._window_context.window_id = "detached"
+    desktop.save_view(desktop._session, stale, ["position", "sequenceRange", "alignmentWindow", "codingLink"])
+
+    saved = project.summary(database)["state"]
+    assert saved["component"] == "heavy-3c1"
+    assert saved["position"] == 1
+    assert len(main.messages) == 1
+    assert '"position": 1' in main.messages[0]
+    assert detached.messages == []
+
+
 def test_detached_window_uses_the_running_loopback_asset_server(monkeypatch):
     class Event:
         def __iadd__(self, handler):
@@ -98,7 +130,7 @@ def test_detached_window_uses_the_running_loopback_asset_server(monkeypatch):
 
     class Window:
         def __init__(self):
-            self.events = type("Events", (), {"closed": Event()})()
+            self.events = type("Events", (), {"closed": Event(), "moved": Event(), "resized": Event()})()
 
     server = type("Server", (), {"is_running": True})()
     window = Window()
@@ -109,9 +141,11 @@ def test_detached_window_uses_the_running_loopback_asset_server(monkeypatch):
         return window
 
     desktop = Desktop.__new__(Desktop)
+    desktop._path = None
     desktop._pane_windows = {}
     desktop._windows = {}
     desktop._window_panes = {"main": None}
+    desktop._pane_geometry_timers = {}
     desktop._window_views = {}
     monkeypatch.setattr(desktop_module.webview.http, "global_server", server)
     monkeypatch.setattr(desktop_module.webview, "create_window", create_window)
@@ -121,6 +155,52 @@ def test_detached_window_uses_the_running_loopback_asset_server(monkeypatch):
     assert window_id in desktop._windows
     assert received["url"] == str(desktop_module.BASE / "ui" / "index.html")
     assert received["server"] is server
+    assert callable(window.events.moved.handler)
+    assert callable(window.events.resized.handler)
+
+
+def test_detached_window_geometry_is_debounced_and_restored(monkeypatch, tmp_path):
+    class Event:
+        def __iadd__(self, handler):
+            self.handler = handler
+            return self
+
+    class Window:
+        def __init__(self, x=0, y=0, width=768, height=976):
+            self.x, self.y, self.width, self.height = x, y, width, height
+            self.events = type("Events", (), {"closed": Event(), "moved": Event(), "resized": Event()})()
+
+    database = tmp_path / "Pane geometry.ais"
+    project.create_project(database)
+    desktop = Desktop(database)
+    pane = Window(768, 0, 768, 976)
+    desktop._windows = {"main": Window(), "sequences-window": pane}
+    desktop._window_panes = {"main": None, "sequences-window": "sequences"}
+    desktop._pane_windows = {"sequences": "sequences-window"}
+    desktop._schedule_pane_geometry_save("sequences-window")
+    desktop._schedule_pane_geometry_save("sequences-window")
+    time.sleep(.5)
+
+    with project.connection(database) as db:
+        stored = db.execute("SELECT value FROM meta WHERE key='pane_geometry'").fetchone()[0]
+    assert '"sequences": {"x": 768, "y": 0, "width": 768, "height": 976}' in stored
+    assert project.summary(database)["state"] == {}
+
+    restored = Window()
+    server = type("Server", (), {"is_running": True})()
+    received = {}
+
+    def create_window(title, url, **kwargs):
+        received.update(title=title, url=url, **kwargs)
+        return restored
+
+    monkeypatch.setattr(desktop_module.webview.http, "global_server", server)
+    monkeypatch.setattr(desktop_module.webview, "create_window", create_window)
+    resumed = Desktop(database)
+    resumed._create_pane_window("sequences")
+
+    assert {key: received[key] for key in ("x", "y", "width", "height")} == {
+        "x": 768, "y": 0, "width": 768, "height": 976}
 
 
 def test_switching_projects_closes_detached_windows(monkeypatch, tmp_path):
