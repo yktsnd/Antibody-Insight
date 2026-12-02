@@ -56,13 +56,24 @@ def _cds_boundary_warnings(features, position):
     return warnings
 
 
+def _has_unique_cds_owner(feature, features):
+    parts = _parts(feature)
+    if not parts:
+        return False
+    owners = [coding_feature for coding_feature in features
+              if coding_feature.get("type") == "CDS" and isinstance(coding_feature.get("coding"), dict)
+              and peptide_offsets(_parts(coding_feature) or [], parts) is not None]
+    return len(owners) == 1
+
+
 def _shift_features(features, start, end, inserted):
     """Shift annotations and preserve an edited feature only when its geometry is unambiguous."""
     delta = inserted - (end - start + 1)
     if not delta:
         return []
+    source_features = deepcopy(features)
     touched = []
-    for feature in features:
+    for feature_index, feature in enumerate(features):
         parts = _parts(feature)
         if not parts:
             if features:
@@ -87,7 +98,10 @@ def _shift_features(features, start, end, inserted):
             if len(overlaps) > 1:
                 raise ValueError("This length-changing edit crosses joined annotation parts.")
             if overlaps:
-                if feature.get("type") not in {"CDS", "gene"}:
+                feature_type = feature.get("type")
+                if feature_type not in {"CDS", "gene"} and not (
+                        feature_type == "mat_peptide" and
+                        _has_unique_cds_owner(source_features[feature_index], source_features)):
                     raise ValueError("This length-changing edit overlaps a non-coding annotation; its biological meaning needs review first.")
                 index = overlaps[0]
                 part = parts[index]
@@ -96,7 +110,8 @@ def _shift_features(features, start, end, inserted):
                 if part[1] + delta < part[0]:
                     raise ValueError("This edit would remove an entire annotated segment.")
                 part[1] += delta
-                touched.append(feature)
+                if feature_type in {"CDS", "gene"}:
+                    touched.append(feature)
             for index, part in enumerate(parts):
                 if part[0] > end and index not in overlaps:
                     part[0] += delta

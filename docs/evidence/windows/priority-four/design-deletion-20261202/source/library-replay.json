@@ -1,0 +1,113 @@
+{
+  "requirements": [
+    "Q2",
+    "Q6",
+    "Q15",
+    "Q26",
+    "Q27",
+    "Q34",
+    "R-09",
+    "R-12",
+    "R-14",
+    "R-36",
+    "AC-11",
+    "AC-16",
+    "AC-17",
+    "V-07",
+    "V-09",
+    "V-12"
+  ],
+  "fixture": "synthetic sequences and observations only",
+  "errors": [],
+  "registration": {
+    "format": ".ail",
+    "molecule": "AA",
+    "size": 2,
+    "category": "Signal Peptide",
+    "source_hash_visible": true
+  },
+  "comparison": {
+    "viewer": "existing Sequences alignment",
+    "identity": "100%",
+    "project_component_count_unchanged": true
+  },
+  "reuse": {
+    "target_candidate": "Example A",
+    "component": "SP from Library",
+    "source_bytes_retained": true,
+    "source_hash_linked": true,
+    "origin_and_notes_retained": true
+  },
+  "reopen": ".ail reopened with part, category and source intact",
+  "dna_undo_redo": {
+    "base_translation": "MPMA",
+    "designed_translation": "MHMA",
+    "undo_restored_base": true,
+    "redo_replayed_same_change": true
+  },
+  "dna_design": {
+    "base": "ATGCCTATGGCTTAA",
+    "designed": "ATGCATATGGCTTAA",
+    "translation": "MHMA",
+    "mature_peptide_match": "MA",
+    "frameshift_warning": true,
+    "internal_stop_warning": true,
+    "fasta_export": true
+  },
+  "aa_undo_redo": {
+    "undo_restored_base": true,
+    "redo_restored_library_replacement": true,
+    "invalid_edit_preserved_redo": true,
+    "new_edit_cleared_old_redo": true
+  },
+  "design": {
+    "operation": "Replace A with Library linker and undo; insert linker before position 2",
+    "before_after": "MA \u2192 MGA",
+    "translation_warning_visible": false,
+    "base_snapshot_comparison": "100%",
+    "target_candidate": "Example A",
+    "history_and_intent_retained": true,
+    "library_insertion_hash_retained": true,
+    "fasta_export": "MGA"
+  },
+  "mature_peptide_deletion": {
+    "input": "ATGCCTATGGCTTAA",
+    "deleted_positions": [
+      10,
+      12
+    ],
+    "deleted_codon": "GCT",
+    "output": "ATGCCTATGTAA",
+    "cds_translation": "MPM",
+    "mature_translation": "M",
+    "cds_parts": [
+      [
+        1,
+        12,
+        1
+      ]
+    ],
+    "mature_parts": [
+      [
+        7,
+        9,
+        1
+      ]
+    ],
+    "fasta_matches": true,
+    "frameshift_warnings": [],
+    "intent_saved": true
+  },
+  "pass": true,
+  "webview": "158.0.4370.45",
+  "observations": {},
+  "process_restart": "Mature-region Design, saved sequence and Library state restored",
+  "restart_webview": "158.0.4370.45",
+  "redo_persisted": {
+    "draft_restored": true,
+    "redo_replayed_after_restart": true,
+    "operation": "A\u2192F",
+    "errors": []
+  },
+  "redo_restart_webview": "158.0.4370.45"
+}

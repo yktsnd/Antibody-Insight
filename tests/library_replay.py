@@ -342,6 +342,62 @@ def verify(output, executable=None, snapgene_directory=None):
                                   "target_candidate": "Example A", "history_and_intent_retained": True,
                                   "library_insertion_hash_retained": True, "fasta_export": "MGA"}
 
+            deletion_fasta = Path(temporary) / "Mature region deletion.fna"
+            page.locator("#designTab").click()
+            page.locator("#newDesign").click()
+            page.locator("#designBase").select_option(precursor["id"])
+            page.locator("#loadDesignBase").click()
+            expect(page.locator("#designForm")).to_be_visible()
+            page.locator("#designName").fill("Annotated mature region deletion")
+            page.locator("#designIntent").fill("Replay-only in-frame deletion within an annotated mature peptide.")
+            page.locator("#designCandidate").select_option(candidate["id"])
+            page.locator("#designOperation").select_option("delete")
+            page.locator("#designStart").fill("10")
+            page.locator("#designEnd").fill("12")
+            page.locator("#designReason").fill("Replay-only deletion of one annotated codon.")
+            page.locator("#applyDesignEdit").click()
+            page.wait_for_function(
+                "() => document.querySelector('#designFinalSequence').textContent.replace(/[\\s\\d]/g,'') === 'ATGCCTATGTAA'",
+                timeout=10000)
+            deleted_preview = page.locator("#designFinalSequence").evaluate("e=>e.textContent.replace(/[\\s\\d]/g,'')")
+            assert deleted_preview == "ATGCCTATGTAA", {
+                "sequence": deleted_preview, "operation": page.locator("#designOperation").input_value(),
+                "start": page.locator("#designStart").input_value(), "end": page.locator("#designEnd").input_value(),
+                "ledger": page.locator("#designLedger").inner_text(),
+                "warnings": page.locator("#designWarnings").inner_text(), "status": page.locator("#status").inner_text(),
+            }
+            expect(page.locator("#designTranslationRows")).to_contain_text("Example precursor · MPM")
+            expect(page.locator("#designTranslationRows")).to_contain_text("Example mature peptide · residues 3–3 · M")
+            expect(page.locator(".design-diff-before")).to_have_text("GCT")
+            expect(page.locator(".design-diff-after")).to_have_text("∅")
+            page.screenshot(path=str(output / "design-mature-region-deletion.png"))
+            page.locator("#designExport").click()
+            choose_file(pid, deletion_fasta)
+            expect(page.locator("#status")).to_contain_text("exported")
+            exported = "".join(line.strip() for line in deletion_fasta.read_text(encoding="ascii").splitlines()
+                                if not line.startswith(">"))
+            assert exported == "ATGCCTATGTAA"
+            page.locator("#designAdd").click()
+            expect(page.locator("#identity")).to_contain_text("Example A / Annotated mature region deletion")
+            committed = project.summary(project_path)
+            deletion_id = committed["state"]["component"]
+            deletion_component = project.component_detail(project_path, deletion_id)
+            assert deletion_component["seq"] == exported
+            deletion_features = {row["type"]: row for row in deletion_component["features"]}
+            assert deletion_features["CDS"]["parts"] == [[1, 12, 1]]
+            assert deletion_features["CDS"]["translation"] == "MPM"
+            assert deletion_features["mat_peptide"]["parts"] == [[7, 9, 1]]
+            deletion_history = next(row for row in committed["design_history"] if row["component"] == deletion_id)
+            assert deletion_history["intent"] == "Replay-only in-frame deletion within an annotated mature peptide."
+            assert deletion_history["validation"]["frameshift_warnings"] == []
+            receipt["mature_peptide_deletion"] = {
+                "input": "ATGCCTATGGCTTAA", "deleted_positions": [10, 12],
+                "deleted_codon": "GCT", "output": exported, "cds_translation": "MPM",
+                "mature_translation": "M", "cds_parts": deletion_features["CDS"]["parts"],
+                "mature_parts": deletion_features["mat_peptide"]["parts"],
+                "fasta_matches": True, "frameshift_warnings": [], "intent_saved": True}
+            assert not receipt["errors"], receipt["errors"]
+
         def exercise_snapgene(page, pid):
             page.on("pageerror", lambda error: receipt["errors"].append(str(error)))
             page.wait_for_load_state("load")
@@ -553,17 +609,18 @@ def verify(output, executable=None, snapgene_directory=None):
             assert not receipt["errors"], receipt["errors"]
             def resume(page, pid):
                 page.on("pageerror", lambda error: receipt["errors"].append(str(error)))
-                expect(page.locator("#identity")).to_contain_text("Example A / SP design test")
+                expect(page.locator("#identity")).to_contain_text("Example A / Annotated mature region deletion")
                 expect(page.locator("#sequenceBody")).to_contain_text("100.0% letter identity")
                 page.locator("#designTab").click()
                 expect(page.locator("#designForm")).to_be_visible()
-                expect(page.locator("#designName")).to_have_value("SP design test")
-                expect(page.locator("#designFinalSequence")).to_contain_text("MGA")
+                expect(page.locator("#designName")).to_have_value("Annotated mature region deletion")
+                assert page.locator("#designFinalSequence").evaluate(
+                    "e=>e.textContent.replace(/[\\s\\d]/g,'')") == "ATGCCTATGTAA"
                 expect(page.locator("#designAdd")).to_be_disabled()
                 expect(page.locator("#undoDesignEdit")).to_be_disabled()
                 expect(page.locator("#redoDesignEdit")).to_be_disabled()
                 page.screenshot(path=str(output / "design-after-restart.png"))
-                receipt["process_restart"] = "Project selection, Library path, Design changes and base comparison restored"
+                receipt["process_restart"] = "Mature-region Design, saved sequence and Library state restored"
 
                 page.locator("#newDesign").click()
                 page.locator("#designBase").select_option(component["id"])
