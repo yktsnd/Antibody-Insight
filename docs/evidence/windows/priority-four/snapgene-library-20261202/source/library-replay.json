@@ -1,0 +1,150 @@
+{
+  "requirements": [
+    "Q2",
+    "Q6",
+    "Q15",
+    "Q26",
+    "Q27",
+    "Q34",
+    "R-09",
+    "R-12",
+    "R-14",
+    "R-36",
+    "AC-11",
+    "AC-16",
+    "AC-17",
+    "V-07",
+    "V-09",
+    "V-12"
+  ],
+  "fixture": "synthetic baseline plus public SnapGene parser fixtures",
+  "errors": [],
+  "registration": {
+    "format": ".ail",
+    "molecule": "AA",
+    "size": 2,
+    "category": "Signal Peptide",
+    "source_hash_visible": true
+  },
+  "comparison": {
+    "viewer": "existing Sequences alignment",
+    "identity": "100%",
+    "project_component_count_unchanged": true
+  },
+  "reuse": {
+    "target_candidate": "Example A",
+    "component": "SP from Library",
+    "source_bytes_retained": true,
+    "source_hash_linked": true,
+    "origin_and_notes_retained": true
+  },
+  "reopen": ".ail reopened with part, category and source intact",
+  "dna_undo_redo": {
+    "base_translation": "MPMA",
+    "designed_translation": "MHMA",
+    "undo_restored_base": true,
+    "redo_replayed_same_change": true
+  },
+  "dna_design": {
+    "base": "ATGCCTATGGCTTAA",
+    "designed": "ATGCATATGGCTTAA",
+    "translation": "MHMA",
+    "mature_peptide_match": "MA",
+    "frameshift_warning": true,
+    "internal_stop_warning": true,
+    "fasta_export": true
+  },
+  "aa_undo_redo": {
+    "undo_restored_base": true,
+    "redo_restored_library_replacement": true,
+    "invalid_edit_preserved_redo": true,
+    "new_edit_cleared_old_redo": true
+  },
+  "design": {
+    "operation": "Replace A with Library linker and undo; insert linker before position 2",
+    "before_after": "MA \u2192 MGA",
+    "translation_warning_visible": false,
+    "base_snapshot_comparison": "100%",
+    "target_candidate": "Example A",
+    "history_and_intent_retained": true,
+    "library_insertion_hash_retained": true,
+    "fasta_export": "MGA"
+  },
+  "pass": true,
+  "webview": "158.0.4370.45",
+  "observations": {},
+  "process_restart": "Project selection, Library path, Design changes and base comparison restored",
+  "restart_webview": "158.0.4370.45",
+  "redo_persisted": {
+    "draft_restored": true,
+    "redo_replayed_after_restart": true,
+    "operation": "A\u2192F",
+    "errors": []
+  },
+  "redo_restart_webview": "158.0.4370.45",
+  "snapgene_workflow": {
+    "source": {
+      "filename": "sample-d.dna",
+      "bytes": 15730,
+      "sha256": "9f2b69c06c2a49f23bd41d02672fbd4ee037ce8b575e754be79bac9834130fa3",
+      "length": 1000,
+      "topology": "linear",
+      "feature_count": 4
+    },
+    "project_import": {
+      "sequence_features_topology_source_hash_match": true
+    },
+    "library_registration": {
+      "annotations_retained": true,
+      "source_bytes_retained": true,
+      "source_hash": "9f2b69c06c2a49f23bd41d02672fbd4ee037ce8b575e754be79bac9834130fa3",
+      "reopened": true
+    },
+    "comparison": {
+      "viewer": "existing Sequences alignment",
+      "identity": "100%"
+    },
+    "reuse": {
+      "explicit_candidate": "Example A",
+      "features_retained": true,
+      "source_hash_linked": true
+    },
+    "design": {
+      "base_dataset": "Library",
+      "position": 200,
+      "before": "G",
+      "after": "A",
+      "feature_count_retained": 4
+    },
+    "delivery": {
+      "format": "FASTA",
+      "length": 1000,
+      "sequence_sha256": "9e4b23c5689e4b899812f6b678bed8b3a66c607e8c4410e5028755bb03b5dc74",
+      "matches_designed_sequence": true
+    },
+    "circular_boundary": {
+      "filename": "looped_feature.dna",
+      "sha256": "4812fccc232c3d3b7874e70b92e2bf252d9cb2052d98e7f90348b73c03877e11",
+      "topology": "circular",
+      "feature_parts": [
+        [
+          3,
+          10,
+          null
+        ],
+        [
+          1,
+          2,
+          null
+        ]
+      ],
+      "source_bytes_retained": true
+    }
+  },
+  "snapgene_source_replay": {
+    "pass": true,
+    "webview": "158.0.4370.45",
+    "errors": [],
+    "observations": {}
+  }
+}

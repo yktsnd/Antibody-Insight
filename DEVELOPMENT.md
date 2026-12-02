@@ -1,5 +1,25 @@
 # 開発記録
 
+## 2026-12-02 優先度4 SnapGene配列からLibrary・Designへの操作（変更前）
+
+対象はQ2・Q6・Q15・Q26・Q27、R-12・R-33・R-34・R-36、AC-01・AC-11・AC-16・AC-17、V-07・V-09・V-12。既存コードは`.dna`を共通シーケンス取込器で解析し、Libraryのレコードプレビュー・登録・比較・再利用とDesignの変更・FASTA出力に接続している。SnapGeneの公開入力はProject取込で照合済みだが、Libraryへの実GUI登録、部品注釈・トポロジーのLibrary再開後の保持、登録したDNA部品をDesignして出力する一連のGUI操作は未確認だった。
+
+入力はBiopython 1.88公開テストの`sample-d.dna`（1,000 nt、線状、4注釈）と`looped_feature.dna`（10 nt、環状、原点をまたぐ1注釈）。通常例は`sample-d.dna`をProjectとLibraryへ登録して同じ配列の100%比較、対象候補への明示再利用、注釈外1塩基のDesign差分、出力FASTAの全配列一致を確認する。境界例は環状レコードのトポロジーと複合注釈位置 `[3–10, 1–2]` を保持すること。出力には各原本のSHA-256、Libraryの配列・注釈・トポロジー・原本バイト、Projectへの採用、設計差分、出力FASTA照合を残す。科学的最適化や生物学的効果は主張しない。
+
+2026-12-02の依頼により、AC-23長時間安定性、研究者本人による受入、複数モニター・DPIはこの完了確認の対象外とする。対象外の項目は記録上で区別し、残りの確定要求と受入条件は引き続き照合する。
+
+### 実施結果
+
+Biopython 1.88の公開SnapGeneテスト入力（[配布元のテスト一覧](https://sources.debian.org/src/python-biopython/1.88%2Bdfsg-2/Tests/SnapGene)）について、SHA-256を固定してProject/Library用の新規データセットを分離し、既存Design草案の復元状態が混ざらない実画面再走にした。ソース起動とWindows配布版（WebView2 158.0.4370.45）の双方で成功し、GUI例外は0件。
+
+`sample-d.dna`は1,000 nt・線状・4注釈としてProjectとLibraryに登録され、同じSequencesビューで100.0% identity、明示したExample AへのLibrary再利用、注釈・配列・トポロジー・元ファイルバイト・SHA-256の保持を確認した。Libraryを閉じて同じ`.ail`を開き直しても2件の登録内容を保持した。Library配列を基に200番目のGをAへ置換し、前後差分と1件の変更を画面表示、出力FASTAが全1,000塩基で設計配列と一致することを確認した。この入力にはCDS注釈がなく、翻訳・読み枠検証は不可と画面に明示されるため、翻訳妥当性は主張しない。既存の合成CDSシナリオではAC-16の翻訳警告とFASTA出力を別途再走した。
+
+境界入力`looped_feature.dna`は10 nt・環状のまま保存され、原点をまたぐ注釈位置 `[3–10, 1–2]` をLibrary再開後も保持した。入力ファイルのSHA-256、プロジェクト・再利用後の状態、出力配列のSHA-256は各[ソース再走](docs/evidence/windows/priority-four/snapgene-library-20261202/source/library-replay.json)と[配布版再走](docs/evidence/windows/priority-four/snapgene-library-20261202/package/library-replay.json)に記録した。ソース版の画面証拠は[注釈付きDNA登録](docs/evidence/windows/priority-four/snapgene-library-20261202/source/snapgene-library-annotated-dna.png)、[環状境界](docs/evidence/windows/priority-four/snapgene-library-20261202/source/snapgene-library-circular-boundary.png)、[配列比較](docs/evidence/windows/priority-four/snapgene-library-20261202/source/snapgene-library-project-comparison.png)、[Library再利用](docs/evidence/windows/priority-four/snapgene-library-20261202/source/snapgene-library-reuse.png)、[Design差分](docs/evidence/windows/priority-four/snapgene-library-20261202/source/snapgene-design-difference.png)。配布版にも同名の画面証拠を保存した。
+
+回帰試験は`pytest -q` 112件通過、再走スクリプトはPython構文検査と`git diff --check`を通過した。タブ切替直後の1回の配布版再走でImportボタンがまだ非表示となったため、テスト側でProjectタブと操作ボタンの表示を待つよう修正し、その後のソース・配布版再走は通過した。差分欄を自動スクロールする画面撮影を試した一度は、続くファイル保存操作中にテストプロセスがStackOverflowで終了したため、その追加スクロール操作を再走から外した。再発はなく、同じ配布版の後続再走は通過したが、この一度の終了の原因は特定できていない。
+
+この証拠が裏付けるのは公開パーサ入力と既存機能の対象経路であり、全構成要素・全候補でのR-12、全受入条件、製品全体の合格ではない。研究者本人の受入、複数モニター/DPI、AC-23長時間安定性は依頼者の指定どおり未確認として残す。生物活性や設計効果の実験的妥当性も、このパーサ試験では評価しない。
+
 ## 2026-12-01 優先順位3 実案件での分離ペイン連動（変更前）
 
 対象はQ5・Q9・Q17・Q19・Q33・Q34、R-08・R-09、AC-17・AC-18、V-09・V-11・V-17。合成2候補ではネイティブSequences/Structures窓、配列残基の同期、3Dカメラ8値の双方向同期、Dock/×、再起動を確認済みだが、実案件の数値・抗体ナンバリング・登録構造を同時に使う検証は未実施。入力はZhang et al. (2021) Fig. 1dの2H2/3C1中和IC₅₀、RCSB 7DK4/7DCC登録配列とmmCIF。操作はSequencesとStructuresを独立OS窓で隣接表示し、Plotsから候補を切り替え、IMGT 58を選択、配列・構造座標を照合し、各ウィンドウから実カメラを動かした後、Dockして保存・再起動する。出力は実ウィンドウ位置/寸法、Plot値・単位、IMGT/配列/author座標、8値カメラ、ウィンドウ再開状態、スクリーンショットとJS例外である。正常例は2H2 IMGT 58 R53 / PDB 7DK4と3C1 IMGT 58 Y53 / PDB 7DCCを往復し、窓間で同じ対象へ同期すること。境界例は3C1配列1の座標未観測、狭いサブウィンドウ、候補切替による構造/カメラ混同、Dockと再起動後の再結合である。測定条件の違いや活性と構造の因果は推定しない。AC-23の長時間負荷試験は対象外。
