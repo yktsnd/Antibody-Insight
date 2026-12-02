@@ -130,6 +130,8 @@ FEATURES             Location/Qualifiers
      sig_peptide     1..6
                      /product="synthetic signal segment"
                      /translation="MA"
+                     /note="Synthetic fixture only; cleavage position not measured."
+                     /note="Second synthetic source qualifier."
 ORIGIN
         1 atggctaaaggttaa
 //
