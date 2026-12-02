@@ -105,8 +105,10 @@
 <label>Bookmark name <input id="bookmarkName" maxlength="100"></label><button id="addBookmark">Save observation</button><p id="bookmarkStatus" role="status"></p></dialog>
 <dialog id="libraryImportDialog"><form method="dialog"><button aria-label="Close" class="close">×</button></form><h2>Register a sequence file</h2><label>FASTA sequence type <select id="libraryFastaKind"><option value="AA">Protein (AA)</option><option value="DNA">DNA</option></select></label><p>Annotated DNA records retain the source feature locations. FASTA type is explicit because FASTA headers do not establish molecule type.</p><button id="chooseLibraryFile">Choose file…</button></dialog>
 <dialog id="libraryRegisterDialog"><form method="dialog"><button aria-label="Close" class="close">×</button></form><h2>Register reusable part</h2>
-<p id="libraryRegisterSource"></p><label>Source record <select id="libraryRecord" aria-label="Source record"></select></label>
+<p id="libraryRegisterSource"></p><div class="library-registration-grid">
+<label>Source record <select id="libraryRecord" aria-label="Source record"></select></label>
+<label>Sequence region <select id="libraryFeature" aria-label="Sequence region"><option value="">Whole record</option></select></label>
 <label>Part name <input id="libraryNewName" maxlength="120" required></label><label>Category <input id="libraryNewCategory" maxlength="80" placeholder="Free-form, e.g. Signal peptide" required></label>
-<label>Origin / host <input id="libraryNewOrigin" maxlength="200" placeholder="Optional; do not infer"></label><label>Notes <textarea id="libraryNewNotes" rows="3"></textarea></label>
-<p id="libraryRegisterPreview"></p><button id="confirmLibraryPart">Save to Library</button></dialog>
+<label>Origin / host <input id="libraryNewOrigin" maxlength="200" placeholder="Optional; do not infer"></label><label class="library-registration-notes">Notes <textarea id="libraryNewNotes" rows="3"></textarea></label></div>
+<p id="libraryRegisterPreview"></p><small>Extraction requires one exact interval on a defined DNA strand. Other annotations remain available on the full record.</small><button id="confirmLibraryPart">Save to Library</button></dialog>
 </body></html>

@@ -65,6 +65,25 @@ def test_library_reference_is_read_only_and_reuse_preserves_provenance(workspace
     assert links[-1]["origin"] == "User supplied"
 
 
+def test_project_annotation_can_be_registered_as_a_library_sequence_region(workspace):
+    desktop, path, library_path, _ = workspace
+    precursor = next(row for row in project.summary(path)["components"] if row["label"] == "Annotated precursor")
+    original = project.component_detail(path, precursor["id"])
+    mature_index = next(index for index, feature in enumerate(original["features"])
+                        if feature["type"] == "mat_peptide")
+
+    part_id = desktop.library_register_component(desktop._session, precursor["id"], {
+        "label": "Mature peptide region", "category": "Annotated region",
+        "notes": "Feature extraction only; synthetic project fixture.",
+    }, mature_index)
+
+    part = library.detail(library_path, part_id)
+    assert part["seq"] == "ATGGCT"
+    assert part["features"][0]["parts"] == [[1, 6, 1]]
+    assert part["source_hash"] == original["hash"]
+    assert part["metadata"]["source_feature"]["parts"] == [[7, 12, 1]]
+
+
 def test_library_comparison_rejects_different_molecule_type(workspace, tmp_path):
     desktop, path, library_path, _ = workspace
     source = tmp_path / "dna.csv"
