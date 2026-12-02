@@ -94,7 +94,7 @@ def build_project(path, source_dir, public_data=None):
     for candidate, (pdb, parts) in PDB_ENTRIES.items():
         cif_path, raw, data = fetch_entry(pdb, source_dir, public_data)
         entries[pdb] = {"url": RCSB + pdb + ".cif", "sha256": hashlib.sha256(raw).hexdigest(),
-                        "bytes": len(raw), "path": str(cif_path)}
+                        "bytes": len(raw), "path": cif_path.name}
         pdbcif[pdb] = (cif_path, raw, data, author_scheme(data))
         for label, description in parts.items():
             entity, _, sequence = entity_data(data, description)
@@ -263,6 +263,10 @@ def run_workflow(path, output_dir, executable, setup):
         two_h2_id, three_c1_id = setup["candidate_ids"]["2H2"], setup["candidate_ids"]["3C1"]
         rows = {"2H2": page.locator(f'#tree .candidate[data-key="{two_h2_id}"]'),
                 "3C1": page.locator(f'#tree .candidate[data-key="{three_c1_id}"]')}
+        metric_header=page.locator(".metric-column").filter(has_text=METRIC)
+        expect(metric_header).to_have_count(1)
+        expect(metric_header.locator(".metric-context")).to_have_text(UNIT)
+        expect(metric_header.locator(".provenance")).to_have_text("EXP")
         expect(rows["2H2"]).to_contain_text("2H2")
         expect(rows["2H2"]).to_contain_text("0.025")
         expect(rows["3C1"]).to_contain_text("3C1")
