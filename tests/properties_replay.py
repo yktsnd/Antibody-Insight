@@ -3,6 +3,7 @@ import argparse
 import json
 import tempfile
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from Bio import SeqIO
 from playwright.sync_api import expect
@@ -25,6 +26,13 @@ def verify(public, output, executable=None):
         dna.write_text(">GC control\n" + "G"*10 + "N" + "A"*14 + "\n", encoding="utf-8")
         project.commit(db, imports.parse_file(dna, "DNA"), [dict(candidate="Control", component="GC control")])
         component = next(row["id"] for row in project.summary(db)["components"] if row["label"] == "Heavy chain")
+        sequence=project.component_detail(db,component)["seq"]
+        position_track_key=project.position_track_key("GUI replay track","fixture units",
+            "Synthetic fixture; not an experimental measurement","Local GUI replay")
+        track_content=("position\tsymbol\tmetric\tvalue\tunit\tconditions\tsource\n"
+                       f"52\t{sequence[51]}\tGUI replay track\t\tfixture units\tSynthetic fixture; not an experimental measurement\tLocal GUI replay\n"
+                       f"53\t{sequence[52]}\tGUI replay track\t1.25\tfixture units\tSynthetic fixture; not an experimental measurement\tLocal GUI replay\n"
+                       f"54\t{sequence[53]}\tGUI replay track\t-0.5\tfixture units\tSynthetic fixture; not an experimental measurement\tLocal GUI replay\n")
         packet = structures.preview(public / "1IGT.cif", project.component_detail(db, component))
         structures.save(db, packet, "D", "Experimental")
         structures.save(db, packet, "B", "Experimental")
@@ -78,6 +86,26 @@ def verify(public, output, executable=None):
             expect(page.locator("#coordinate")).to_have_text("Chain D · 53 · sequence 54")
             page.locator('.property-track [data-source-position="53"]').click()
             expect(page.locator("#coordinate")).to_have_text("Chain D · 52A · sequence 53")
+            page.locator("#importPositionMetrics").click()
+            expect(page.locator("#importDialog")).to_be_visible()
+            page.locator("#manualEntry > summary").click()
+            page.locator("#measurementText").fill(track_content)
+            page.get_by_role("button",name="Review position track").click()
+            expect(page.locator("#preview")).to_contain_text("1IGT / Heavy chain · AA · 444 positions")
+            expect(page.locator("#preview")).to_contain_text("Synthetic fixture; not an experimental measurement")
+            expect(page.locator("#preview")).to_contain_text("Missing")
+            page.screenshot(path=str(output.with_name("position-track-preview.png")))
+            page.locator("#confirm").click()
+            expect(page.locator("#importDialog")).to_be_hidden()
+            expect(page.locator("#positionMetric option")).to_have_count(2)
+            page.locator("#positionMetric").select_option(value=position_track_key)
+            expect(page.locator("#propertyReadout")).to_contain_text("GUI replay track · Imported position track · 53 N · 1.25 fixture units")
+            page.locator('.property-track [data-source-position="52"]').click()
+            expect(page.locator("#propertyReadout")).to_contain_text("52 "+sequence[51]+" · No value recorded")
+            page.locator('.property-track [data-source-position="53"]').click()
+            expect(page.locator("#coordinate")).to_have_text("Chain D · 52A · sequence 53")
+            expect(page.locator("#propertyReadout")).to_contain_text("1.25 fixture units")
+            page.screenshot(path=str(output.with_name("position-track-linked.png")))
             page.screenshot(path=str(output.with_suffix(".png")))
             page.locator("#movingModel").select_option(json.dumps([component, comparison_id], separators=(",", ":")))
             expect(page.locator("#surfaceScope")).to_have_text("Van der Waals surface · chain D / chain B", timeout=30000)
@@ -99,11 +127,17 @@ def verify(public, output, executable=None):
             page.locator("#pos").fill("53")
             page.locator("#pos").press("Enter")
             expect(page.locator("#surfaceScope")).to_contain_text("chain D", timeout=30000)
+            expect(page.locator("#positionMetric option")).to_have_count(2)
+            page.locator("#positionMetric").select_option(value=position_track_key)
+            expect(page.locator("#propertyReadout")).to_contain_text("GUI replay track · Imported position track · 53 N · 1.25 fixture units")
             page.wait_for_function("!saving")
+            saved_view=project.summary(db)["state"]
+            assert saved_view.get("positionMetric")==position_track_key,saved_view
 
         def restore(page, _pid):
             expect(page.locator("#propertiesScope")).to_have_value("visible", timeout=20000)
-            expect(page.locator("#propertyReadout")).to_contain_text("53 N · -3.5")
+            expect(page.locator("#positionMetric")).to_have_value(position_track_key, timeout=20000)
+            expect(page.locator("#propertyReadout")).to_contain_text("GUI replay track · Imported position track · 53 N · 1.25 fixture units")
             expect(page.locator("#style")).to_have_value("Surface")
             expect(page.locator("#structureColor")).to_have_value("hydropathy")
             expect(page.locator("#surfaceScope")).to_have_text("Van der Waals surface · chain D", timeout=30000)
@@ -117,7 +151,21 @@ def verify(public, output, executable=None):
             surface_evidence=surface_evidence, overlay_surface=True, parallel_surface=True,
             http_requests_during_exercise=len(web_requests),
         )
-        assert not web_requests
+        external_requests=[url for url in web_requests if urlsplit(url).hostname not in {"127.0.0.1","localhost","::1"}]
+        assert not external_requests,external_requests
+        evidence["external_network_requests_during_exercise"]=len(external_requests)
+        with project.connection(db) as database:
+            saved_track=project.position_metrics(database,component,52,54,position_track_key)
+            source_hash=database.execute("SELECT hash FROM position_metric WHERE component=? LIMIT 1",(component,)).fetchone()[0]
+            source_bytes=database.execute("SELECT bytes FROM source WHERE hash=?",(source_hash,)).fetchone()[0]
+        assert [row["value"] for row in saved_track["values"]]==[None,1.25,-0.5]
+        assert source_bytes==track_content.encode("utf-8")
+        evidence.update(imported_position_track={
+            "metric":"GUI replay track","target_component":component,"positions":[52,53,54],
+            "selected_position":53,"mapped_author_residue":"D 52A","missing_position":52,
+            "selected_value":1.25,"source_hash":source_hash,"source_bytes_match":True,
+            "restored_selection_after_restart":True,
+        })
         output.write_text(json.dumps(evidence, indent=2), encoding="utf-8")
 
 

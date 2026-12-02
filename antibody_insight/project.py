@@ -1,4 +1,5 @@
 """SQLite project operations. Each modifying action is one local transaction."""
+import hashlib
 import json
 import sqlite3
 import math
@@ -73,6 +74,12 @@ STRUCTURE_METRIC_SCHEMA = """CREATE TABLE IF NOT EXISTS structure_metric(
  value REAL NOT NULL, unit TEXT NOT NULL, region TEXT NOT NULL, conditions TEXT NOT NULL,
  source TEXT NOT NULL, hash TEXT NOT NULL REFERENCES source(hash), filename TEXT NOT NULL,
  imported TEXT NOT NULL, row_no INTEGER NOT NULL, UNIQUE(structure_id,metric,unit,region,conditions,source))"""
+POSITION_METRIC_SCHEMA = """CREATE TABLE IF NOT EXISTS position_metric(
+ id TEXT PRIMARY KEY, component TEXT NOT NULL REFERENCES component, position INTEGER NOT NULL CHECK(position>0),
+ symbol TEXT NOT NULL, metric TEXT NOT NULL, value REAL, unit TEXT NOT NULL, conditions TEXT NOT NULL,
+ source TEXT NOT NULL, hash TEXT NOT NULL REFERENCES source(hash), filename TEXT NOT NULL,
+ imported TEXT NOT NULL, row_no INTEGER NOT NULL,
+ UNIQUE(component,position,metric,unit,conditions,source))"""
 
 
 def has_table(db,name):
@@ -154,6 +161,49 @@ def structure_metrics(db,where,value=None):
         FROM structure_metric m JOIN structure s ON s.id=m.structure_id JOIN component c ON c.id=s.component """
         +where,() if value is None else (value,))
     return [dict(row) for row in rows]
+
+
+def position_track_key(metric,unit,conditions,source):
+    identity=json.dumps([metric,unit,conditions,source],ensure_ascii=False,separators=(",",":"))
+    return hashlib.sha256(identity.encode("utf-8")).hexdigest()
+
+
+def commit_position_metrics(path,packet,component):
+    with connection(path) as db:
+        db.execute("BEGIN")
+        target=db.execute("SELECT seq FROM component WHERE id=?",(component,)).fetchone()
+        if target is None:
+            raise ValueError("Select a registered sequence before importing position metrics.")
+        for row in packet["records"]:
+            if row["position"]>len(target["seq"]) or target["seq"][row["position"]-1]!=row["symbol"]:
+                raise ValueError(f"Row {row['row_no']}: position or sequence symbol does not match the selected component.")
+        db.execute(POSITION_METRIC_SCHEMA)
+        db.execute("INSERT OR IGNORE INTO source VALUES(?,?)",(packet["sha"],packet["raw"]))
+        stamp=now()
+        for row in packet["records"]:
+            db.execute("INSERT INTO position_metric VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                (uid(),component,row["position"],row["symbol"],row["metric"],row["value"],row["unit"],
+                 row["conditions"],row["source"],packet["sha"],packet["filename"],stamp,row["row_no"]))
+
+
+def position_metrics(db,component,first,last,selected=""):
+    if not has_table(db,"position_metric"):
+        return dict(tracks=[],values=[],selected=None)
+    groups=db.execute("""SELECT metric,unit,conditions,source,MIN(value) AS minimum,MAX(value) AS maximum,
+        COUNT(*) AS positions,COUNT(value) AS measured FROM position_metric
+        WHERE component=? GROUP BY metric,unit,conditions,source ORDER BY MIN(rowid)""",(component,)).fetchall()
+    tracks=[]
+    for row in groups:
+        track=dict(row)
+        track["key"]=position_track_key(track["metric"],track["unit"],track["conditions"],track["source"])
+        tracks.append(track)
+    active=next((track for track in tracks if track["key"]==selected),None)
+    if active is None:
+        return dict(tracks=tracks,values=[],selected=None)
+    values=[dict(row) for row in db.execute("""SELECT position,symbol,value,row_no FROM position_metric
+        WHERE component=? AND metric=? AND unit=? AND conditions=? AND source=? AND position BETWEEN ? AND ?
+        ORDER BY position""",(component,active["metric"],active["unit"],active["conditions"],active["source"],first,last))]
+    return dict(tracks=tracks,values=values,selected=active)
 
 
 def measurements(db):

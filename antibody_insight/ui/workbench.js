@@ -115,7 +115,7 @@ async function applySharedView(event) {
       "includeConditionMismatch"].some(key => view[key] !== previous[key]);
     const sequenceChanged = ["alignRecords", "alignmentWindow", "cdsFeature", "codingLink", "windowSpans",
       "numberingOpen", "numberingScheme", "numberingRegion", "regionsOpen", "regions", "propertiesOpen",
-      "propertiesScope", "structureColor", "mapOpen", "mapFeatures"].some(key => !equalStateValue(view[key], previous[key]));
+      "propertiesScope", "positionMetric", "structureColor", "mapOpen", "mapFeatures"].some(key => !equalStateValue(view[key], previous[key]));
 
     if (referenceChanged) {
       by("reference").value = view.reference || "";
@@ -1436,13 +1436,29 @@ async function chooseFile(){
 }
 function openImport(kind=by("inputKind").value){
   resetPreview();by("inputKind").value=kind;entryFields();by("manualEntry").open=false;
+  syncImportEntry(kind);
   by("measurementText").value="";by("importDialog").showModal();
+}
+function syncImportEntry(kind=by("inputKind").value){
+  const positionMetrics=kind==="Position metrics";
+  by("manualEntry").hidden=["Structure","Reference"].includes(kind);
+  by("measurementFields").hidden=positionMetrics;
+  by("reviewEntry").hidden=positionMetrics;
+  by("measurementPasteLabel").textContent=positionMetrics
+    ? "Paste tab-separated columns: position, symbol, metric, value, unit, conditions, source. Positions start at 1."
+    : "Paste a tab-separated table with column headings";
+  by("reviewPaste").textContent=positionMetrics?"Review position track":"Review table";
+  by("measurementText").placeholder=positionMetrics
+    ? "position\tsymbol\tmetric\tvalue\tunit\tconditions\tsource\n1\tA\tSAP\t0.25\tscore\tchain H; pH 7.4\tExternal tool 1.2"
+    : "";
 }
 async function reviewMeasurement(paste){
   resetPreview();
   const content=paste?by("measurementText").value:Object.fromEntries(
     [...by("measurementFields").querySelectorAll("[name]")].map(el=>[el.name,el.value]));
-  const result=await api().preview_measurements(project.session,content);
+  const result=by("inputKind").value==="Position metrics"
+    ? await api().preview_position_metrics(project.session,view.component,content)
+    : await api().preview_measurements(project.session,content);
   by("manualEntry").open=false;
   renderPreview(result);
 }
@@ -1468,6 +1484,29 @@ function renderPreview(result){
     const chains=node("select");chains.id="assignChain";chains.append(opt("Unmapped coordinates",""),...result.chains.map(c=>opt("Confirm exact sequence · chain "+c,c)));
     const origin=node("select");origin.id="origin";for(const s of ["Unknown","Experimental","Predicted","Reference"])origin.append(opt(s,s));
     box.append(node("label","Sequence mapping "),chains,node("label"," Origin "),origin);
+  }else if(result.mode==="position_metrics"){
+    const target=result.target;
+    box.append(node("p",target.candidate+" / "+target.component+" · "+target.kind+" · "+target.length+" positions"));
+    const tracks=node("table"),trackHead=node("tr");
+    for(const label of ["Metric","Unit","Conditions","Source","Positions","Missing","Range"])trackHead.append(node("th",label));
+    tracks.append(trackHead);
+    for(const item of result.tracks){
+      const tr=node("tr");
+      for(const value of [item.metric,item.unit,item.conditions,item.source,item.rows,item.missing,item.first+"–"+item.last])tr.append(node("td",String(value)));
+      tracks.append(tr);
+    }
+    box.append(tracks);
+    const preview=node("table"),head=node("tr");
+    for(const label of ["Row","Position","Symbol","Metric","Value","Unit"])head.append(node("th",label));
+    preview.append(head);
+    for(const row of result.records){
+      const tr=node("tr");
+      for(const value of [row.row_no,row.position,row.symbol,row.metric,row.value??"Missing",row.unit])tr.append(node("td",String(value)));
+      preview.append(tr);
+    }
+    box.append(preview);
+    if(result.record_count>result.records.length)box.append(node("p","Showing "+result.records.length+" of "+result.record_count+" rows. The source file is retained in the project."));
+    by("confirm").hidden=false;return;
   }else{
     const table=node("table"),head=node("tr");
     const seq=result.mode==="sequence";
@@ -1573,6 +1612,7 @@ action("openBookmark",async()=>{
 action("saveNote",async()=>{view.note=by("noteText").value;await save();by("noteDialog").close();msg("Project note saved.");});
 action("import",()=>openImport());action("addReference",()=>openImport("Reference"));
 action("reviewEntry",()=>reviewMeasurement(false));action("reviewPaste",()=>reviewMeasurement(true));
+action("inputKind",()=>{resetPreview();syncImportEntry();},"change");
 action("manualEntry",resetPreview,"input");
 action("chooseFile",chooseFile);
 action("referenceDistribution",async()=>{

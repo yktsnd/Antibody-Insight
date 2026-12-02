@@ -505,3 +505,21 @@ PDB登録重鎖230 aaはC099→C098で一意に230列対応し、ギャップな
 Windows実GUIでC099/7N3Hの変異位置を選び、C098/7N3G参照へ移動し、参照候補名・参照リンク・PDB・Chain H・位置27を確認してC099へ戻した。参照状態で保存・再起動した後もC098/7N3Gと「C099を参照する」表示が戻り、variantへの復帰も成功した。ソース版/配布版それぞれの通常・再開GUIはWebView2 158.0.4370.45、例外0件。画面を目視し、両版で選択対象・7N3G/7N3Hの識別が一致することを確認した。[全実測JSON](docs/evidence/windows/priority-two/ac06-c098-c099-20261202/workflow.json)・[配布版の差分と参照構造](docs/evidence/windows/priority-two/ac06-c098-c099-20261202/package/aligned-f27i.png)・[配布版の参照構造と同定](docs/evidence/windows/priority-two/ac06-c098-c099-20261202/package/germline-reference-cdr1-7n3g.png)・[再開後の参照状態](docs/evidence/windows/priority-two/ac06-c098-c099-20261202/package/reopened-c098-reference-7n3g.png)。全119回帰試験が通過し、`build.ps1`で作ったZIPは35,981,844 bytes、SHA-256 `1268b5b6ba79c10a41467f6c940a25b10f177efb3851f143af4e3f7641a5d02b`。ZIP内の同梱例も検査した。
 
 このC098/C099例では、AC-06の選択残基対応と参照/variantの識別を確認した。ただし自然に成熟したクローン群であり、単独F27Iの構築変異体ではないため、変異の因果効果や予測構造の正しさは主張しない。測定値・実験条件を追加していない。AC-07/08、AC-05の残課題を含む製品全体の合格とは扱わない。
+
+## 2026-12-02 外部位置指標の取込（変更前スコープ）
+
+対象は聞き取りQ2-1・Q3-1・Q4・Q5、R-17・R-23・R-25・R-30・R-32、AC-07・AC-08、V-04・V-07・V-09・V-12・V-17。AC-07/08の公開候補は、測定・配列・構造・計算指標の同一性、取得条件、再配布可否を別々に確認する。入手できない配列や構造、未報告の条件・統計量は再構成しない。
+
+変更対象は、外部ツールが出力した配列座標付き数値トラックを、選択中の登録DNA/タンパク質配列に結びつける取込経路。入力は1-based登録配列位置、指標名、数値、単位、条件、出典を持つTSV/CSVと元ファイル、出力は元ファイルのSHA-256・行番号・取込日時・条件を保持した保存レコード、および配列上の数値トラックと対応残基の構造表示。正常例は単一鎖の連続座標を取り込み、残基選択から同じ配列位置と観測済み構造残基へ往復し、保存後に再開すること。境界例は欠測値をゼロ扱いしないこと、座標範囲外・重複・非有限値・曖昧な鎖対応を拒否または明示すること。外部指標をアプリ内計算値と誤認させず、Kyte–Doolittle疎水性を露出量・SAP・凝集率として表示しない。
+
+### 実装・検証結果
+
+CSV/TSVファイルとTSV貼付の両経路を追加した。入力列は`position, symbol, metric, value, unit, conditions, source`で、配列位置は1始まり。取込前に選択した登録配列の位置・残基記号と1行ずつ照合し、範囲外・記号不一致・重複・非有限値を拒否する。空欄は欠測として保持する。保存時は元バイト列、SHA-256、ファイル名、行番号、取込日時、条件、出典を保持する。Propertiesに選択可能な外部トラックを表示し、数値範囲と単位、欠測色を示す。位置を選ぶと配列の選択と既存の配列–構造対応が連動する。外部指標値自体で構造を着色する機能はまだ接続していない。
+
+単体・回帰試験127件が通過し、Pythonコンパイル、JavaScript構文、`git diff --check`も通過。1IGTの登録重鎖とRCSB mmCIFを用いたWindows GUI再走はソース版・配布版とも通常起動と終了後再開に成功した。両版で位置53のNがChain Dのauthor residue 52A（ASN）へ対応し、外部トラック値1.25・単位`fixture units`を同じ選択位置に表示した。位置52の欠測は数値0とせず`No value recorded`とし、元TSVバイト列とSHA-256の一致を保存DBで照合した。GUIのトラック選択は再起動後に復元した。テスト用の3点の数値は合成フィクスチャであり、実験値・SAP計算値ではない。画面例：[ソース版プレビュー](docs/evidence/windows/priority-two/external-position-metrics-20261202/source/position-track-preview.png)・[ソース版連動画面](docs/evidence/windows/priority-two/external-position-metrics-20261202/source/position-track-linked.png)・[配布版プレビュー](docs/evidence/windows/priority-two/external-position-metrics-20261202/package/position-track-preview.png)・[配布版連動画面](docs/evidence/windows/priority-two/external-position-metrics-20261202/package/position-track-linked.png)。再走結果：[ソース版JSON](docs/evidence/windows/priority-two/external-position-metrics-20261202/source/position-metrics-replay.json)・[配布版JSON](docs/evidence/windows/priority-two/external-position-metrics-20261202/package/position-metrics-replay.json)。WebView2は両版158.0.4370.45、画面例外0件、非ループバック通信0件（ローカルループバック要求を除く）。
+
+WindowsはOS選定ポートにEdge/WebView2の拒否対象6669を返すことがあり、配布版再走が`ERR_UNSAFE_PORT`で失敗した。製品コードではなくGUI再走の起動条件であることを画面とローカルURLから確認し、再走スクリプトはOS任せのポート選択をやめて49152–65535から空きを選ぶよう修正した。修正後のソース・配布再走結果を以下のJSONへ記録する。
+
+`build.ps1`でWindows配布物を再構築した。ZIPは35,987,031 bytes、SHA-256 `957EF785C265A1EB21C5B519891A7AE95D278FE83E7A59080D7C02B5FCDD95D6`。配布版での実GUI再走はこのビルドから起動した実行ファイルを使った。
+
+AC-07/08は未合格のまま記録する。公開例では同一候補について測定値、配列、構造、再利用条件を同時に照合できる適法なデータ一式を確認できておらず、今回の合成トラックは代替証拠にしない。利用者が保有するローカル計算結果を取り込む経路はできたが、発現量または凝集率と位置指標を同一実データで比較し、元のプロットへ戻る研究ワークフローの実測は残る。
