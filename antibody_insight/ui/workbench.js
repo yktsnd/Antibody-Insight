@@ -20,6 +20,7 @@ let referenceComparison=null, referenceTicket=0;
 let plotTicket=0, renderedPlot=null;
 let fixedModel, movingModel, overlayFit, overlayTicket=0;
 let parallelViewer, movingViewer, syncingCamera=false;
+let activeStructurePositionMetric=null, structurePositionMetricRequest=null;
 let applyingSharedView=false, lastSharedRevision=0, sharedViewQueue=Promise.resolve();
 const seriesKey=r=>JSON.stringify([r.metric,r.unit,r.kind,r.conditions,r.source,...(r.region?[r.region]:[])]);
 const msg = text => { statusRevision++; by("status").textContent = text; };
@@ -927,14 +928,64 @@ function atomSelection(data,position){
   const key=data.mapping[position-1];
   return key && {chain:data.chain,resi:key[0],icode:key[1]||" ",hetflag:false};
 }
+function setStructurePositionMetric(component,packet,range){
+  const complete=range?.first===1&&range.last===range.length;
+  activeStructurePositionMetric=packet?.selected&&complete?{
+    component,key:packet.selected.key,selected:packet.selected,values:packet.values||[],complete
+  }:null;
+  if(coordinates&&detail?.id===component)highlight();
+}
+window.setStructurePositionMetric=setStructurePositionMetric;
+function loadStructurePositionMetric(){
+  const component=detail?.id,key=view?.positionMetric;
+  if(!project||!component||detail.kind!=="AA"||!key||detail.seq.length>10001)return Promise.resolve(null);
+  if(activeStructurePositionMetric?.component===component&&activeStructurePositionMetric.key===key&&activeStructurePositionMetric.complete)
+    return Promise.resolve(activeStructurePositionMetric);
+  const requestKey=component+"|"+key;
+  if(structurePositionMetricRequest?.key===requestKey)return structurePositionMetricRequest.promise;
+  const request={key:requestKey};
+  request.promise=api().position_metrics(project.session,component,1,detail.seq.length,key).then(packet=>{
+    if(view?.component!==component||view.positionMetric!==key)return null;
+    setStructurePositionMetric(component,packet,{first:1,last:detail.seq.length,length:detail.seq.length});
+    if(!activeStructurePositionMetric){
+      view.structureColor="default";
+      return save();
+    }
+    return activeStructurePositionMetric;
+  }).catch(error=>{
+    if(view?.component===component&&view.positionMetric===key){
+      view.structureColor="default";
+      report(error);save().catch(report);
+    }
+    return null;
+  }).finally(()=>{
+    if(structurePositionMetricRequest===request)structurePositionMetricRequest=null;
+  });
+  structurePositionMetricRequest=request;
+  return request.promise;
+}
+function structurePositionMetricColor(data,track){
+  const byCoordinate=new Map();
+  data.mapping.forEach((key,index)=>{
+    if(key)byCoordinate.set(key[0]+"|"+(key[1]||""),index+1);
+  });
+  const byPosition=new Map(track.values.map(row=>[row.position,row.value]));
+  return atom=>{
+    if(atom.chain!==data.chain||atom.hetflag)return "#aebbbb";
+    const position=byCoordinate.get(atom.resi+"|"+(atom.icode||"").trim());
+    return positionMetricColor(byPosition.get(position),track.selected.minimum,track.selected.maximum);
+  };
+}
 function highlight(){
   if(!viewer || !fixedModel || !coordinates)return;
   const data=coordinates, mode=by("style").value.toLowerCase();
   const selectedRange=detail.kind==="AA"?activeSequenceRange():null;
   const overlayShown=Boolean(movingModel && view.overlays?.[view.model]?.shown!==false);
   updateStructureContext(data);
-  const hydropathy=syncStructureColor();
+  const colorMode=syncStructureColor(), hydropathy=colorMode==="hydropathy";
+  const positionMetric=colorMode==="positionMetric";
   const fixedColor=hydropathy?{colorfunc:structureHydropathy(data)}:
+    positionMetric?{colorfunc:structurePositionMetricColor(data,activeStructurePositionMetric)}:
     overlayShown?{color:candidateColor(selectedComponent().candidate)}:{colorscheme:"Jmol"};
   const surface=mode==="surface";
   const surfaceSpecs=[{holder:viewer,model:fixedModel,data,style:fixedColor}];
@@ -976,7 +1027,7 @@ function highlight(){
     by("fitSummary").textContent=overlayFit.pairs.length+"/"+overlayFit.fit_positions+" paired positions with Cα · RMSD "+overlayFit.rmsd.toFixed(3)+" Å · "+
       (match?"Overlay "+moving.chain+" "+match[0]+match[1]:"No overlay coordinates at this position");
   }
-  updateStructureSurfaces(surface,surfaceSpecs,hydropathy);
+  updateStructureSurfaces(surface,surfaceSpecs,colorMode);
   viewer.render();
   if(!by("overlayMolecule").hidden && parallelViewer)parallelViewer.render();
 }

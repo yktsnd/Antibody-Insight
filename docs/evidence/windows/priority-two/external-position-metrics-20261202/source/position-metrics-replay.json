@@ -26,11 +26,11 @@
   },
   "overlay_surface": true,
   "parallel_surface": true,
-  "http_requests_during_exercise": 1,
+  "http_requests_during_exercise": 11,
   "external_network_requests_during_exercise": 0,
   "imported_position_track": {
     "metric": "GUI replay track",
-    "target_component": "b1ce48cbef3e4cbcafa655e6d3aaab8c",
+    "target_component": "e65b16098d254de3b8a97ed1fdea76b5",
     "positions": [
       52,
       53,
@@ -43,5 +43,28 @@
     "source_hash": "737d4366656c30a609ebf162d0ba04e9942c4540cf27870c83742f78a43da47f",
     "source_bytes_match": true,
     "restored_selection_after_restart": true
+  },
+  "structure_track_colors": {
+    "mapped": [
+      {
+        "position": 52,
+        "authorResidue": "52",
+        "sequenceColor": "#aebbbb",
+        "surfaceColor": "#aebbbb"
+      },
+      {
+        "position": 53,
+        "authorResidue": "52A",
+        "sequenceColor": "#d88f4e",
+        "surfaceColor": "#d88f4e"
+      },
+      {
+        "position": 54,
+        "authorResidue": "53",
+        "sequenceColor": "#76aec3",
+        "surfaceColor": "#76aec3"
+      }
+    ],
+    "unassigned": "#aebbbb"
   }
 }

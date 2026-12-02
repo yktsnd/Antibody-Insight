@@ -12,6 +12,14 @@ from desktop_replay import run
 from antibody_insight import example, imports, project, structures
 
 
+def wait_for_js(page, predicate, timeout=10):
+    for _ in range(int(timeout * 10)):
+        if page.evaluate("() => "+predicate):
+            return
+        page.wait_for_timeout(100)
+    raise AssertionError("Timed out waiting for browser state: "+predicate)
+
+
 def verify(public, output, executable=None):
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
@@ -39,6 +47,7 @@ def verify(public, output, executable=None):
         comparison_id = project.component_detail(db, component)["structures"][1]["id"]
         web_requests = []
         surface_evidence = {}
+        structure_track_colors = {}
 
         def exercise(page, _pid):
             page.on("request", lambda request: web_requests.append(request.url) if request.url.startswith(("https:", "http:")) else None)
@@ -105,6 +114,36 @@ def verify(public, output, executable=None):
             page.locator('.property-track [data-source-position="53"]').click()
             expect(page.locator("#coordinate")).to_have_text("Chain D · 52A · sequence 53")
             expect(page.locator("#propertyReadout")).to_contain_text("1.25 fixture units")
+            wait_for_js(page,'!document.querySelector(\'#structureColor option[value="positionMetric"]\').hidden')
+            page.locator("#structureColor").select_option("positionMetric")
+            expect(page.locator("#structurePalette")).to_contain_text("GUI replay track · -0.5–1.25 fixture units · Gray missing/unmapped")
+            for _ in range(300):
+                surface_ready=page.evaluate("()=>surfaceJobs.get(fixedModel)?.colorMode==='positionMetric' && surfaceJobs.get(fixedModel)?.ready")
+                if surface_ready:
+                    break
+                page.wait_for_timeout(100)
+            assert surface_ready,page.evaluate("()=>({surface:surfaceJobs.get(fixedModel),mode:view.structureColor})")
+            track_colors=page.evaluate("""()=>{
+              const positions=[52,53,54];
+              const trackColor=structurePositionMetricColor(coordinates,activeStructurePositionMetric);
+              const surfaceColor=viewer.getSurface(surfaceJobs.get(fixedModel).id).style.colorfunc;
+              const mapped=positions.map(position=>{
+                const [resi,icode]=coordinates.mapping[position-1];
+                const atom=fixedModel.selectedAtoms({chain:coordinates.chain,resi,icode:icode||" ",atom:"CA"})[0];
+                return {position,authorResidue:String(resi)+(icode||"").trim(),
+                  sequenceColor:trackColor(atom),surfaceColor:surfaceColor(atom)};
+              });
+              return {mapped,unassigned:trackColor({chain:"A",resi:52,icode:" ",hetflag:false})};
+            }""")
+            assert [(row["position"],row["sequenceColor"],row["surfaceColor"]) for row in track_colors["mapped"]]==[
+                (52,"#aebbbb","#aebbbb"),(53,"#d88f4e","#d88f4e"),(54,"#76aec3","#76aec3")],track_colors
+            assert track_colors["unassigned"]=="#aebbbb",track_colors
+            structure_track_colors.update(track_colors)
+            camera_before_focus=page.evaluate("viewer.getView()")
+            page.locator("#focusResidue").click()
+            camera_after_focus=page.evaluate("viewer.getView()")
+            assert camera_after_focus!=camera_before_focus,{"before":camera_before_focus,"after":camera_after_focus}
+            page.screenshot(path=str(output.with_name("position-track-structure-color.png")))
             page.screenshot(path=str(output.with_name("position-track-linked.png")))
             page.screenshot(path=str(output.with_suffix(".png")))
             page.locator("#movingModel").select_option(json.dumps([component, comparison_id], separators=(",", ":")))
@@ -130,16 +169,47 @@ def verify(public, output, executable=None):
             expect(page.locator("#positionMetric option")).to_have_count(2)
             page.locator("#positionMetric").select_option(value=position_track_key)
             expect(page.locator("#propertyReadout")).to_contain_text("GUI replay track · Imported position track · 53 N · 1.25 fixture units")
-            page.wait_for_function("!saving")
+            page.locator("#structureColor").select_option("positionMetric")
+            wait_for_js(page,"!saving")
+            page.locator("#propertiesToggle").click()
+            expect(page.locator("#propertiesPanel")).to_be_hidden()
+            wait_for_js(page,"!saving")
             saved_view=project.summary(db)["state"]
             assert saved_view.get("positionMetric")==position_track_key,saved_view
+            assert saved_view.get("structureColor")=="positionMetric" and not saved_view.get("propertiesOpen"),saved_view
 
         def restore(page, _pid):
+            expect(page.locator("#propertiesPanel")).to_be_hidden()
+            for _ in range(200):
+                restored_state=page.evaluate("""()=>({color:document.querySelector('#structureColor').value,
+                  view:{component:view?.component,positionMetric:view?.positionMetric,structureColor:view?.structureColor},
+                  detail:detail&&{id:detail.id,kind:detail.kind,length:detail.seq.length},
+                  active:activeStructurePositionMetric&&{component:activeStructurePositionMetric.component,
+                    key:activeStructurePositionMetric.key,count:activeStructurePositionMetric.values.length},
+                  request:Boolean(structurePositionMetricRequest),optionHidden:document.querySelector('#structureColor option[value="positionMetric"]').hidden,
+                  status:document.querySelector('#status').textContent})""")
+                if restored_state["color"]=="positionMetric":
+                    break
+                page.wait_for_timeout(100)
+            if restored_state["color"]!="positionMetric":
+                restored_state["api"]=page.evaluate("""async()=>{
+                  const result=await pywebview.api.position_metrics(project.session,detail.id,1,detail.seq.length,view.positionMetric);
+                  return {selected:result.selected,tracks:result.tracks.map(track=>({key:track.key,metric:track.metric})),values:result.values.length};
+                }""")
+            assert restored_state["color"]=="positionMetric",restored_state
+            expect(page.locator("#structurePalette")).to_contain_text("GUI replay track · -0.5–1.25 fixture units · Gray missing/unmapped",timeout=20000)
+            wait_for_js(page,"surfaceJobs.get(fixedModel)?.colorMode==='positionMetric' && surfaceJobs.get(fixedModel)?.ready",timeout=30)
+            restored_color=page.evaluate("""()=>{
+              const [resi,icode]=coordinates.mapping[52];
+              const atom=fixedModel.selectedAtoms({chain:coordinates.chain,resi,icode:icode||" ",atom:"CA"})[0];
+              return viewer.getSurface(surfaceJobs.get(fixedModel).id).style.colorfunc(atom);
+            }""")
+            assert restored_color=="#d88f4e",restored_color
+            page.locator("#propertiesToggle").click()
             expect(page.locator("#propertiesScope")).to_have_value("visible", timeout=20000)
             expect(page.locator("#positionMetric")).to_have_value(position_track_key, timeout=20000)
             expect(page.locator("#propertyReadout")).to_contain_text("GUI replay track · Imported position track · 53 N · 1.25 fixture units")
             expect(page.locator("#style")).to_have_value("Surface")
-            expect(page.locator("#structureColor")).to_have_value("hydropathy")
             expect(page.locator("#surfaceScope")).to_have_text("Van der Waals surface · chain D", timeout=30000)
 
         evidence = dict(
@@ -166,6 +236,7 @@ def verify(public, output, executable=None):
             "selected_value":1.25,"source_hash":source_hash,"source_bytes_match":True,
             "restored_selection_after_restart":True,
         })
+        evidence["structure_track_colors"]=structure_track_colors
         output.write_text(json.dumps(evidence, indent=2), encoding="utf-8")
 
 
