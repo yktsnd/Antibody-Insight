@@ -30,7 +30,9 @@ function updateProperties(){
     });
   }
   result.setAttribute("aria-busy","true");
-  const metricStart=Math.max(1,position-12),metricEnd=Math.min(detail.seq.length,position+12);
+  const completeMetricTrack=detail.kind==="AA"&&detail.seq.length<=10001;
+  const metricStart=completeMetricTrack?1:Math.max(1,position-12);
+  const metricEnd=completeMetricTrack?detail.seq.length:Math.min(detail.seq.length,position+12);
   Promise.all([
     api().sequence_properties(project.session,detail.id,start,end,position),
     api().position_metrics(project.session,detail.id,metricStart,metricEnd,view.positionMetric||"")
@@ -38,6 +40,7 @@ function updateProperties(){
     if(activePropertyRequest!==request)return;
     const methodOpen=result.querySelector(".property-method")?.open;
     drawPositionMetricControls(external.tracks||[]);
+    globalThis.setStructurePositionMetric(detail.id,external,{first:metricStart,last:metricEnd,length:detail.seq.length});
     result.replaceChildren();
     drawProperties(result,data,position,methodOpen,range,external);
   }).catch(error=>{
@@ -162,10 +165,45 @@ function structureHydropathy(data){
 
 function syncStructureColor(){
   const option=by("structureColor"), legend=by("structurePalette");
+  const positionOption=option.querySelector('option[value="positionMetric"]');
+  const active=Boolean(activeStructurePositionMetric&&detail&&view?.positionMetric&&
+    activeStructurePositionMetric.component===detail.id&&activeStructurePositionMetric.key===view.positionMetric&&
+    activeStructurePositionMetric.complete);
+  const canLoad=detail?.kind==="AA"&&Boolean(view?.positionMetric)&&detail.seq.length<=10001;
+  positionOption.hidden=!active&&view?.structureColor!=="positionMetric";
+  positionOption.disabled=!active||!coordinates;
   option.disabled=!coordinates;
-  option.value=view?.structureColor==="hydropathy"?"hydropathy":"default";
-  legend.hidden=!coordinates || option.value!=="hydropathy";
-  if(legend.hidden)return false;
+  if(view?.structureColor==="positionMetric"&&!detail){
+    option.value="default";legend.hidden=true;
+    return "default";
+  }
+  if(view?.structureColor==="positionMetric"&&!active&&canLoad){
+    loadStructurePositionMetric();
+    option.value="positionMetric";
+    legend.hidden=!coordinates;legend.dataset.colorMode="positionMetric";
+    legend.textContent="Loading imported position track…";
+    return "default";
+  }
+  if(view?.structureColor==="positionMetric"&&!active){
+    view.structureColor="default";
+    positionOption.hidden=true;
+    save().catch(report);
+  }
+  option.value=view?.structureColor==="hydropathy"?"hydropathy":
+    view?.structureColor==="positionMetric"&&active?"positionMetric":"default";
+  legend.hidden=!coordinates||option.value==="default";
+  if(legend.hidden)return "default";
+  if(option.value==="positionMetric"){
+    const track=activeStructurePositionMetric.selected;
+    const range=track.minimum==null||track.maximum==null?"No numeric values":
+      formatTrackValue(track.minimum)+"–"+formatTrackValue(track.maximum)+" "+track.unit;
+    legend.dataset.colorMode="positionMetric";
+    legend.title=[track.conditions,track.source].filter(Boolean).join(" · ");
+    legend.textContent=track.metric+" · "+range+" · Gray missing/unmapped"+
+      (movingModel?" · Overlay uses candidate colors":"");
+    return "positionMetric";
+  }
+  legend.dataset.colorMode="hydropathy";legend.title="Kyte–Doolittle scale";
   if(!kdScale && !kdRequest){
     kdRequest=api().hydropathy_scale(project.session).then(scale=>{
       kdScale=scale;
@@ -175,7 +213,7 @@ function syncStructureColor(){
     }).finally(()=>{kdRequest=null;});
   }
   legend.textContent=kdScale?"Kyte–Doolittle   −4.5 Hydrophilic · +4.5 Hydrophobic · Gray unassigned":"Loading hydropathy…";
-  return Boolean(kdScale);
+  return kdScale?"hydropathy":"default";
 }
 
 function clearStructureSurfaces(){
@@ -186,10 +224,10 @@ function clearStructureSurfaces(){
   by("surfaceScope").hidden=true;
 }
 
-function updateStructureSurfaces(enabled,specs,hydropathy){
+function updateStructureSurfaces(enabled,specs,colorMode){
   const status=by("surfaceScope");
   for(const [model,job] of surfaceJobs){
-    if(enabled && job.hydropathy===hydropathy && job.comparing===(specs.length>1) && specs.some(spec=>spec.model===model))continue;
+    if(enabled && job.colorMode===colorMode && job.comparing===(specs.length>1) && specs.some(spec=>spec.model===model))continue;
     surfaceJobs.delete(model);
     job.holder.removeSurface(job.id);
   }
@@ -205,7 +243,7 @@ function updateStructureSurfaces(enabled,specs,hydropathy){
     if(surfaceJobs.has(model))continue;
     const select=data.mapping.length?{model,chain:data.chain,hetflag:false}:{model};
     const pending=holder.addSurface($3Dmol.SurfaceType.VDW,{...style,opacity:.76},select,select);
-    const job={holder,id:pending.surfid,hydropathy,comparing:specs.length>1,ready:false};
+    const job={holder,id:pending.surfid,colorMode,comparing:specs.length>1,ready:false};
     surfaceJobs.set(model,job);
     pending.then(()=>{
       if(surfaceJobs.get(model)!==job)return;

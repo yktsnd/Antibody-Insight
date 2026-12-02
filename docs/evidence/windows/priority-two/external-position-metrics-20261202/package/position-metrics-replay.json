@@ -30,7 +30,7 @@
   "external_network_requests_during_exercise": 0,
   "imported_position_track": {
     "metric": "GUI replay track",
-    "target_component": "242c613d4f904a549b7cf1978727949b",
+    "target_component": "b994584b5bc74be5b95a484262692ec5",
     "positions": [
       52,
       53,
@@ -43,5 +43,28 @@
     "source_hash": "737d4366656c30a609ebf162d0ba04e9942c4540cf27870c83742f78a43da47f",
     "source_bytes_match": true,
     "restored_selection_after_restart": true
+  },
+  "structure_track_colors": {
+    "mapped": [
+      {
+        "position": 52,
+        "authorResidue": "52",
+        "sequenceColor": "#aebbbb",
+        "surfaceColor": "#aebbbb"
+      },
+      {
+        "position": 53,
+        "authorResidue": "52A",
+        "sequenceColor": "#d88f4e",
+        "surfaceColor": "#d88f4e"
+      },
+      {
+        "position": 54,
+        "authorResidue": "53",
+        "sequenceColor": "#76aec3",
+        "surfaceColor": "#76aec3"
+      }
+    ],
+    "unassigned": "#aebbbb"
   }
 }
