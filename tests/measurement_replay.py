@@ -33,7 +33,7 @@ def verify(output, executable=None):
             page.locator("#confirm").click()
             expect(page.locator("#importDialog")).not_to_be_visible()
             page.locator("#metric").select_option(index=0)
-            expect(page.locator("#plotInfo")).to_contain_text("2 means")
+            expect(page.locator("#plotInfo")).to_contain_text("2 summary values")
             expect(page.locator("#plot .point")).to_have_count(2)
             expect(page.locator("#tree .candidate")).to_have_count(2)
             expect(page.locator("#tree summary").first).to_contain_text("2 AU")

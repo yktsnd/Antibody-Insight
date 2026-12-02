@@ -298,7 +298,7 @@ Q1・Q3・Q5・Q7・Q27・Q28・Q33・Q35、R-13・R-17・R-27・R-32・R-34、A
 | AC-02 | 3種類の抗体のGOI/CDR/FRを比較 | 実装中 | numbering.json・numbering.png | 公開鎖のIMGT・Kabat比較と、3候補のCDS・手動範囲の整列を実測。実受領案件でGOIとCDR/FRを一連で確認する。 |
 | AC-03 | プラスミド全体から個々のコドンまで拡大 | 実装中 | public-cds.json・circular.json・workspace.json | 公開直線DNA、合成3,000 nt環状記録、環状地図の点選択を照合。実受領プラスミドでの評価が残る。 |
 | AC-04 | 同義コドン最適化配列を比較 | 実装中 | desktop.json | 同義DNAの差を実画面表示。成熟AAとの明示対応とCAI/tAIを検証する。 |
-| AC-05 | SP変更体を比較 | 一部検証 | tests/library_replay.py・priority-four/annotated-region-library-20261202/source・package/library-replay.json・package/library-region-comparison.png・package/library-region-registered.png・package/design-signal-region-committed.png | 合成SP-only Project配列と注釈付きLibrary領域の差（6列中5一致、83.3%）、`product`/`translation`/複数`note`の保持・表示、明示SP置換後のCDS/成熟翻訳とFeature座標を実画面で確認。実受領SPの同定/切断由来、実験指標との連動は未検証。 |
+| AC-05 | SP変更体を比較 | 一部検証 | tests/library_replay.py・tests/public_sp_replay.py・priority-four/annotated-region-library-20261202/source・package/library-replay.json・ac05-public-sp-20261202/source・package/public-sp-replay.json | 既存の合成Library領域とQualifier再利用に加え、公開Vκ1/IgE SP、P18R/S、Pertuzumab/Trastuzumabのモデル別相対産生値をソース/配布GUIで確認。配列比較・Plot選択・由来の保持を実測。公開本文にないSP切断位置、完全なGOI配列、実受領データでの受入は未確認。 |
 | AC-06 | CDR変異を確認して野生型構造を観察 | 実装中 | aligned-reference.json・public-structure.json | 挿入欠失後の置換を参照鎖の著者番号へ往復。同点時は帰属を停止。実際のCDRと番号体系を含む照合が残る。 |
 | AC-07 | 発現量の異なる候補を探索 | 未確認 | — | 発現量とコドン・RNA計算条件を関連付ける。 |
 | AC-08 | 凝集率差の原因候補を探索 | 実装中 | comparison.json・properties.json | 散布図から元試料・条件を照合でき、公開1IGTで残基疎水性と表面を照合した。同じ実案件でSAP・凝集率・配列を往復する検証が残る。 |
@@ -454,3 +454,20 @@ Properties の集計範囲は登録全長またはズームで選んだ区間。
 合成5,000塩基・100,000塩基・480残基で、全長集計とトラック生成を各25回測定した。中央値はそれぞれ3.38・60.55・0.96 ms、同じ集計範囲で選択位置だけを動かすと1.55・1.17・0.09 msだった。Python区間のみの測定で、GUI応答と大規模構造描画は別途検証する。[計測結果](docs/evidence/properties-performance.json)
 
 Windows ZIPを新規フォルダに展開し、17本の実GUI再走とUI資産の照合を完了した。1IGT D鎖の表面メッシュで175,602頂点を確認し、D・B鎖の重ね合わせと横並び、配列選択、モデル切替での表面削除、案件再開を確認した。この実操作区間でWebViewのHTTP(S)要求は0件だった。空のディレクトリにステージ済みソースを展開した検証では、新規仮想環境の依存関係、68件の回帰試験、配布ビルド、案件・カメラ・代表構造の再開を確認した。同一Windows端末での確認であり、研究者による実案件評価、SAPと凝集率を結ぶ受入、別端末での配布検証は残る。[操作の実測](docs/evidence/windows/properties.json)・[配布版の画面](docs/evidence/windows/properties.png)・[ZIP照合](docs/evidence/windows/bundle.json)・[クリーンビルド](docs/evidence/windows/clean-properties-build.json)
+# 公開SP変異値を配列とプロットで照合
+
+変更前の根拠はQ2、R-10・R-18・R-19・R-22、AC-05、V-09・V-17。研究者はSP変更体の配列・指標を比べ、利用可能なら切断と由来も見たい。AC-05の正常操作は同じ標的モデルのSPを選び、残基差、報告産生値、由来を往復して確認すること。保存境界は同じ候補・配列位置・モデル別値が再起動後に戻ること。境界は統計量・反復数・誤差・切断位置がソースにないときに補わないこと、異なる正規化基準の標的を一つの比較系列に混ぜないこと。
+
+公開一次資料 Ling et al. 2020, *Frontiers in Immunology*, Fig. 4 / Table 1, DOI 10.3389/fimmu.2020.604318 はVκ1配列とP18R/P18S置換、Pertuzumab Vκ1|VH3の相対産生値 112/56/55%、Trastuzumab Vκ1|VH3の240/70/170%を記す。各モデル内のIgE-SP基準は100%。本文の該当説明はこれらを平均値とは呼ばず、n・SD/SEM・SP切断位置も示していない。
+
+変更前の実装は測定レコードをIndividualかMeanに限定する。Meanは画面で「Reported mean」として表示されるため、論文の統計量不詳値をMeanに変換するのは不正確である。変更では統計量不詳の公表値をそのまま表す「Reported value」を追加する。入力は8件のVκ1/IgE SPアミノ酸配列と8件のモデル内正規化値、出力は同一モデル内の比較プロットとSP配列差。SP由来は本文記載だけを表示し、利用可能な切断位置は未報告として残す。実装・GUI実測・残課題は以下に追記する。
+
+### 実装・検証結果
+
+統計量が示されない公表測定値を測定要約として保存できる`Reported`記録を追加した。数値がない値とMeasured以外の出典は受け付けず、n・SD・SEMは空欄のまま保持する。画面は`Reported value`と表示し、`Mean`や個別反復として扱わない。プロット説明と記録一覧を`Summary`/`Value`に一般化し、従来の入力平均・個別値から計算する平均・SD・SEMの動作は維持する。
+
+英語の公開例[配列](examples/public-sp-variants.csv)・[測定値](examples/public-sp-production.tsv)・[出典と制限](examples/public-sp-variants.md)を追加した。8件はPertuzumab/TrastuzumabのVκ1|VH3モデルごとにIgE-SP=100%を基準とする報告値であり、モデル間の正規化を同一系列に混ぜない。Vκ1はTable 1掲載配列、P18R/Sは記載された位置18の単一置換から再構成した配列である。SP由来は記事本文の記述をコンポーネント名に残し、切断位置・統計量・n・誤差は補作していない。
+
+実画面でPertuzumabの100/112/56/55%、Trastuzumabの100/240/70/170%が別々の指標系列に表示され、候補選択で配列が開くことを確認した。P18RとVκ1配列の差は残基18に一致し、プロット点をマウス選択するとP18S候補へ移る。記録詳細では8値が`Reported`、n/SD/SEMは空欄である。案件を閉じて開き直した後もP18S・位置18・Trastuzumab指標が復元され、70/100/170/240%の4点を再表示した。製品名と変異名が一覧・横軸で読めるよう候補名を短くし、由来は配列コンポーネントへ分けた。ソース/配布版ともWebView2 158.0.4370.45、GUIエラー0件である。[ソース実測](docs/evidence/windows/ac05-public-sp-20261202/source/public-sp-replay.json)・[配布実測](docs/evidence/windows/ac05-public-sp-20261202/package/public-sp-replay.json)・[ソース再開画面](docs/evidence/windows/ac05-public-sp-20261202/source/public-sp-reopened.png)・[配布再開画面](docs/evidence/windows/ac05-public-sp-20261202/package/public-sp-reopened.png)・[配布版プロット](docs/evidence/windows/ac05-public-sp-20261202/package/pertuzumab-sp-plot.png)・[位置18比較](docs/evidence/windows/ac05-public-sp-20261202/package/p18r-sequence-difference.png)・[Reported値の詳細](docs/evidence/windows/ac05-public-sp-20261202/package/reported-value-records.png)。全119回帰試験と`build.ps1`が成功した。
+
+論文はCC BY 4.0であるため、例示データの出典・帰属を同梱文書に記載した。AC-05は一部検証のままにする。実データでの完全なGOI対応と、原文・入力データで利用できる実測切断位置の照合が残る。論文記載で切断位置が欠けていること自体は補完しない。[一次資料](https://www.frontiersin.org/journals/immunology/articles/10.3389/fimmu.2020.604318/full)

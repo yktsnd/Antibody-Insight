@@ -81,6 +81,9 @@ def test_explicit_replicates_reported_means_and_legacy_rows(tmp_path):
             # A supplied SEM is retained; with unknown n, no SD is inferred.
             ("Alpha", "Reported SEM", "12", "mg/mL", "Measured", "lab mean", "day=1", "lab", "",
              "reported-sem", "Mean", "SEM", "1.5", ""),
+            # A published point whose source does not specify its statistic.
+            ("Alpha", "Reported value", "14", "%", "Reference measured", "", "model=A; normalized=100", "DOI: example", "",
+             "", "Reported", "", "", ""),
         ],
     )
     packet = imports.parse_file(extended)
@@ -101,12 +104,12 @@ def test_explicit_replicates_reported_means_and_legacy_rows(tmp_path):
     observations = result["observations"]
     summaries = result["summaries"]
 
-    assert len(observations) == 13
+    assert len(observations) == 14
     assert sum(row["value"] is None for row in observations) == 1
     assert sorted(row["value"] for row in observations if row["value"] is not None) == [
-        0.0, 1.0, 2.0, 2.0, 3.0, 3.0, 4.0, 4.0, 7.0, 10.0, 12.0, 100.0
+        0.0, 1.0, 2.0, 2.0, 3.0, 3.0, 4.0, 4.0, 7.0, 10.0, 12.0, 14.0, 100.0
     ]
-    assert len(summaries) == 6
+    assert len(summaries) == 7
 
     main = find_summary(summaries, "Signal", "signal-r1", "buffer=A")
     assert main["origin"] == "Calculated"
@@ -151,6 +154,14 @@ def test_explicit_replicates_reported_means_and_legacy_rows(tmp_path):
     assert supplied_sem["sd"] is None
     assert supplied_sem["sem"] == pytest.approx(1.5)
 
+    reported_value = find_summary(summaries, "Reported value", "", "model=A; normalized=100")
+    assert reported_value["origin"] == "Reported"
+    assert reported_value["statistic"] == "Reported"
+    assert reported_value["value"] == 14.0
+    assert reported_value["n"] is None
+    assert reported_value["sd"] is None
+    assert reported_value["sem"] is None
+
     assert not any(row["metric"] == "Legacy" for row in summaries)
 
     before = result
@@ -179,5 +190,20 @@ def test_invalid_uncertainty_or_noninteger_sample_count_is_rejected(
         ],
     )
 
+    with pytest.raises(ValueError):
+        imports.parse_file(path)
+
+
+@pytest.mark.parametrize(
+    ("value", "kind"),
+    [("", "Reference measured"), ("3", "Computed")],
+)
+def test_reported_value_requires_a_number_and_measured_origin(tmp_path, value, kind):
+    path = write_csv(
+        tmp_path / "invalid-reported.csv",
+        EXTENDED_HEADER,
+        [("Alpha", "Published", value, "%", kind, "", "model=A", "publication", "",
+          "", "Reported", "", "", "")],
+    )
     with pytest.raises(ValueError):
         imports.parse_file(path)
