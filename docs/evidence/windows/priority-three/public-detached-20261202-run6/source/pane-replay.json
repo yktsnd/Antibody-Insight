@@ -1,0 +1,171 @@
+{
+  "requirements": [
+    "Q5",
+    "Q9",
+    "Q17",
+    "Q19",
+    "Q33",
+    "Q34",
+    "R-08",
+    "R-09",
+    "AC-17",
+    "AC-18",
+    "V-09",
+    "V-11",
+    "V-17"
+  ],
+  "fixture": "public 2H2/3C1 neutralization data and deposited Fab chains",
+  "study": "Zhang et al., Nature Communications 12:264 (2021), Fig. 1d; DOI 10.1038/s41467-020-20465-w",
+  "errors": [],
+  "webview2": "158.0.4370.45",
+  "side_by_side": {
+    "default_rectangles": {
+      "sequences": {
+        "x": 208,
+        "y": 208,
+        "width": 1050,
+        "height": 760
+      },
+      "structures": {
+        "x": 26,
+        "y": 26,
+        "width": 1050,
+        "height": 760
+      }
+    },
+    "arranged": {
+      "work_area": {
+        "x": 0,
+        "y": 0,
+        "width": 1536,
+        "height": 976
+      },
+      "windows": {
+        "sequences": {
+          "x": 0,
+          "y": 0,
+          "width": 768,
+          "height": 976
+        },
+        "structures": {
+          "x": 768,
+          "y": 0,
+          "width": 768,
+          "height": 976
+        }
+      }
+    },
+    "sequence_viewport": {
+      "width": 752,
+      "height": 937
+    },
+    "structure_viewport": {
+      "width": 752,
+      "height": 937
+    }
+  },
+  "3c1_selected_residue": {
+    "candidate": "3C1",
+    "value": 0.508,
+    "unit": "µg/mL",
+    "imgt": 58,
+    "amino_acid": "Y",
+    "sequence_position": 53,
+    "structure_coordinate": "Chain A · 53 · sequence 53"
+  },
+  "boundary_unobserved_residue": true,
+  "plot_to_2h2": {
+    "selection_synchronized": true,
+    "value": 0.025,
+    "unit": "µg/mL",
+    "imgt_58": "R53",
+    "coordinate": "Chain a · 53 · sequence 53"
+  },
+  "detached_sequence_skips_hidden_structure_load": true,
+  "candidate_specific_camera_restored": {
+    "2h2_camera_finite": true,
+    "3c1_camera_matches_after_candidate_round_trip": true
+  },
+  "camera_sync": {
+    "all_eight_values_match": true,
+    "detached_to_main": true,
+    "main_to_detached": true,
+    "after_detached_drag": [
+      -248.3679742007357,
+      -243.70939301734353,
+      -220.71280060569742,
+      -491.0966057879639,
+      -0.21209961907547475,
+      -0.4281159072049153,
+      0.0,
+      -0.8784819415253513
+    ],
+    "after_main_drag": [
+      -248.3679742007357,
+      -243.70939301734353,
+      -220.71280060569742,
+      -491.0966057879639,
+      0.563809610187,
+      0.0855867768693922,
+      0.2541007725173821,
+      0.781169907569385
+    ]
+  },
+  "saved_before_restart": {
+    "popped_panes": [
+      "sequences",
+      "structures"
+    ],
+    "component": "8249f4ee4ae74ad7a26a224adcbd136d",
+    "position": 53,
+    "model": "731bee358ed1487fb4dff7ed6bcd4db5",
+    "camera": [
+      -248.3679742007357,
+      -243.70939301734353,
+      -220.71280060569742,
+      -491.0966057879639,
+      0.563809610187,
+      0.0855867768693922,
+      0.2541007725173821,
+      0.781169907569385
+    ]
+  },
+  "after_restart": {
+    "popped_panes": [
+      "sequences",
+      "structures"
+    ],
+    "candidate": "3C1",
+    "value": 0.508,
+    "unit": "µg/mL",
+    "imgt_58": "Y53",
+    "coordinate": "Chain A · 53 · sequence 53",
+    "camera_matches_main": true,
+    "camera_matches_saved": true,
+    "native_rectangles": {
+      "sequences": {
+        "x": 0,
+        "y": 0,
+        "width": 768,
+        "height": 976
+      },
+      "structures": {
+        "x": 768,
+        "y": 0,
+        "width": 768,
+        "height": 976
+      }
+    },
+    "window_geometry_restored": true
+  },
+  "rejoin": {
+    "both_panes_docked": true,
+    "popped_panes_after_dock": [],
+    "main_workspace_identity": "3C1 / Heavy chain",
+    "main_workspace_coordinate": "Chain A · 53 · sequence 53"
+  },
+  "result": {
+    "pass": true,
+    "errors": []
+  }
+}
