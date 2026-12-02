@@ -172,8 +172,8 @@ def measurements(db):
     attributes = ("candidate","metric","unit","kind","conditions","source","replicate_set")
     for row in rows:
         context = {field:row[field] for field in attributes}
-        if row["statistic"] == "Mean":
-            summaries.append(dict(context, origin="Reported",value=row["value"],n=row["n"],
+        if row["statistic"] in {"Mean", "Reported"}:
+            summaries.append(dict(context, origin="Reported",statistic=row["statistic"],value=row["value"],n=row["n"],
                                   sd=row["error"] if row["error_type"]=="SD" else None,
                                   sem=row["error"] if row["error_type"]=="SEM" else None,
                                   readings=[row["id"]]))
@@ -190,7 +190,7 @@ def measurements(db):
             except OverflowError:
                 scale = max(map(abs,values))
                 sem = (statistics.stdev(v/scale for v in values)/math.sqrt(n))*scale
-        summaries.append(dict(zip(attributes,identity),origin="Calculated",
+        summaries.append(dict(zip(attributes,identity),origin="Calculated",statistic="Mean",
                               value=statistics.mean(values) if n else None, n=n, sd=sd,
                               sem=sem,
                               readings=[r["id"] for r in members]))

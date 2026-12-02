@@ -1141,8 +1141,9 @@ function showMeasurementRecords(){
     return;
   }
   const matching=rows.filter(r=>!selected||r.candidate===selected);
-  table("Means",["Candidate","Replicate set","Origin","Mean","SD","SEM","n"],selectedSummaries()
-    .filter(r=>r.origin&&(!selected||r.candidate===selected)).map(r=>[owner(r.candidate),r.replicate_set,r.origin,r.value,r.sd,r.sem,r.n]));
+  table("Summary values",["Candidate","Record","Replicate set","Origin","Value","SD","SEM","n"],selectedSummaries()
+    .filter(r=>r.origin&&(!selected||r.candidate===selected)).map(r=>[
+      owner(r.candidate),r.statistic==="Reported"?"Reported value":r.statistic,r.replicate_set,r.origin,r.value,r.sd,r.sem,r.n]));
   if(first?.kind==="Structure computed"){
     table("Representative structures",["Candidate","Component","Coordinate file","Chain","Region","Value","Source file"],
       matching.map(r=>[owner(r.candidate),r.coordinate_component,r.coordinate_file,r.chain,r.region,r.value,r.filename]));
@@ -1196,8 +1197,8 @@ function drawPlot(){
   const selectedReference=(project?.reference_distributions||[]).find(r=>r.key===view.referenceDistribution);
   let points=[],axis="",missing=0,traces=[];
   const summaries=selectedSummaries();
-  const hasMeans=summaries.some(r=>r.origin);
-  const display=hasMeans ? (view.measureView||"SD") : "individual";
+  const hasSummaries=summaries.some(r=>r.origin);
+  const display=hasSummaries ? (view.measureView||"SD") : "individual";
   by("measurementControls").hidden=!metric;
   by("referenceControls").hidden=!project;
   by("metricAxisLabel").textContent=referenceMode?"Metric":"Y";
@@ -1206,7 +1207,7 @@ function drawPlot(){
   by("measureView").hidden=Boolean(referenceMode||view.xMetric||metric?.[1][0].kind==="Structure computed");
   by("exportComparison").hidden=referenceMode||!comparison;
   by("measureView").value=display;
-  by("measureView").disabled=!hasMeans;
+  by("measureView").disabled=!hasSummaries;
   const box=by("plot"), session=project?.session, grid=themeColor("--line");
   let xTitle="Candidate";
   let layout={autosize:true,margin:{l:52,r:12,t:8,b:40},
@@ -1267,7 +1268,9 @@ function drawPlot(){
     }else{
       points=summaries.filter(r=>r.value!==null).map(r=>{
         const err=display==="SD"?r.sd:r.sem;
-        const label=[r.origin+" mean",r.replicate_set,"n="+(r.n??"unknown"),display+" "+(err??"unknown")].filter(Boolean).join(" · ");
+        const label=[r.statistic==="Reported"?"Reported value":r.origin+" mean",r.replicate_set,
+          r.n==null?(r.statistic==="Reported"?"":"n=unknown"):"n="+r.n,
+          err==null?(r.statistic==="Reported"?"":display+" unknown"):display+" "+err].filter(Boolean).join(" · ");
         return {key:r.candidate,name:owner(r.candidate),y:r.value,error:err,label};
       });
     }
@@ -1308,7 +1311,7 @@ function drawPlot(){
     if(metric&&!view.xMetric&&display!=="individual")trace.error_y={type:"data",array:points.map(p=>p.error),visible:true};
     layout={...layout,xaxis:{...layout.xaxis,type:"category",categoryorder:"array",categoryarray:labels,
       tickmode:"array",tickvals:labels,ticktext:labels.map(k=>safeLabel(owner(k)))}};
-    const valueLabel=metric?.[1][0].kind==="Structure computed"?" structure values":display==="individual"?" observations":" means";
+    const valueLabel=metric?.[1][0].kind==="Structure computed"?" structure values":display==="individual"?" observations":" summary values";
     by("plotInfo").textContent=metric?points.length+valueLabel+" · "+missing+
       (missing===1?" candidate":" candidates")+" without a plotted value":"";
     if(metric&&view.xMetric){
@@ -1416,9 +1419,12 @@ function entryFields(){
     ["candidate","Candidate",project.candidates.map(c=>c.label)],["metric","Metric"],["value","Value"],
     ["unit","Unit"],["kind","Kind",["Measured","Reference measured"]],["sample","Sample"],["conditions","Conditions"],
     ["source","Source"],["event_time","Event time with UTC offset"],["replicate_set","Replicate set"],
-    ["statistic","Record",["Individual","Mean"]],["error_type","Error definition",["","SD","SEM"]],["error","Error"],["n","Count (n)"]]){
+    ["statistic","Record",["Individual","Mean","Reported"]],["error_type","Error definition",["","SD","SEM"]],["error","Error"],["n","Count (n)"]]){
     const label=node("label",title), control=node(choices?"select":"input");
-    if(choices)for(const x of choices)control.append(opt(x||"Unknown",x));
+    if(choices)for(const x of choices){
+      const caption=key==="statistic"&&x==="Reported"?"Reported value (statistic not stated)":x||"Unknown";
+      control.append(opt(caption,x));
+    }
     if(key==="candidate"&&selected)control.value=owner(selected);
     control.name=key;label.append(control);fields.append(label);
   }

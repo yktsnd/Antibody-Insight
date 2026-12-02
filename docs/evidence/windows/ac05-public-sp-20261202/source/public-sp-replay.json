@@ -1,0 +1,39 @@
+{
+  "pass": true,
+  "webview": "158.0.4370.45",
+  "errors": [],
+  "observations": {},
+  "source_doi": "10.3389/fimmu.2020.604318",
+  "sequence_sha256": "b3e0a53d104b48f5ca265524546f7072a95a43ce587d389f8b9785f200318994",
+  "measurement_sha256": "fd79467fed2fc3b5497e473192ab713e575520c854f51495c32e992b055d93c7",
+  "candidates": 8,
+  "signal_peptide_sequences": 8,
+  "published_values": 8,
+  "persisted_statistics": {
+    "replicate_count": null,
+    "sd": null,
+    "sem": null
+  },
+  "pertuzumab_values": [
+    55,
+    56,
+    100,
+    112
+  ],
+  "trastuzumab_values": [
+    70,
+    100,
+    170,
+    240
+  ],
+  "cleavage_positions": "not reported in source",
+  "plot_to_candidate_and_sequence": true,
+  "p18r_vs_p18s_residue": "18",
+  "published_sp_sequences_verified": true,
+  "project_reopened": true,
+  "restored_view": {
+    "component": "5601ea3a5e8645f2b40257c57b752fd1",
+    "position": 18,
+    "metric": "Trastuzumab Vκ1|VH3"
+  }
+}
