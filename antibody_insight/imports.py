@@ -251,6 +251,11 @@ def coding_range_context(component, feature_index, start, end, active_position=N
 def read_feature(f, item):
     label = next((f.qualifiers[k][0] for k in ("label", "gene", "product") if f.qualifiers.get(k)), f.type)
     feat = dict(label=label, type=f.type, location=str(f.location), parts=[], translation=None, coding=None)
+    if f.qualifiers:
+        feat["qualifiers"] = {
+            str(key): [str(value) for value in values] if isinstance(values, (list, tuple)) else [str(values)]
+            for key, values in f.qualifiers.items()
+        }
     if hasattr(f,"snapgene_direction"):
         feat["snapgene_direction"] = f.snapgene_direction
     if f.location is None:
@@ -268,8 +273,6 @@ def read_feature(f, item):
     feat["parts"] = [[int(p.start)+1, int(p.end), p.strand] for p in f.location.parts]
     if f.type == "mat_peptide":
         feat["ordered"] = getattr(f.location, "operator", "join") == "join"
-        feat["qualifiers"] = {key:f.qualifiers[key] for key in ("product","protein_id","translation","inference","experiment","exception")
-                              if key in f.qualifiers}
     if f.type != "CDS":
         return feat
     intervals = sorted((start,end) for start,end,_ in feat["parts"])

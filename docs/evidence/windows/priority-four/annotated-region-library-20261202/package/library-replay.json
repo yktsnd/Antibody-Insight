@@ -35,9 +35,12 @@
   "annotated_region": {
     "label": "sig_peptide",
     "sequence": "ATGGCT",
+    "source_hash": "0da8d2794c9385b324bb89b17332d00623561ab4cf224ac6a201fb9f72c3e002",
     "source_hash_preserved": true,
     "source_interval": "1\u20136 (+)",
-    "library_annotations": "renumbered 1\u20136 (+)"
+    "library_annotations": "renumbered 1\u20136 (+)",
+    "source_note_visible": true,
+    "qualifier_values_preserved": true
   },
   "annotated_region_comparison": {
     "viewer": "Sequences alignment",
@@ -60,7 +63,7 @@
     "source_hash_linked": true,
     "origin_and_notes_retained": true
   },
-  "reopen": ".ail reopened with part, category and source intact",
+  "reopen": ".ail reopened with part, qualifiers and source intact",
   "annotated_region_design": {
     "base_component": "Signal precursor",
     "explicit_source_regions": [
@@ -75,7 +78,7 @@
     "fasta_export": true,
     "project_commit": true,
     "feature_coordinates_preserved": true,
-    "history_source_hash": "c4d3600e5f624a8b71309a91be9ef023a24903999ebdd5bfd0334427a5053572"
+    "history_source_hash": "0da8d2794c9385b324bb89b17332d00623561ab4cf224ac6a201fb9f72c3e002"
   },
   "dna_undo_redo": {
     "base_translation": "MPMA",

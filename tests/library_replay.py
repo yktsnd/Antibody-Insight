@@ -49,12 +49,15 @@ def verify(output, executable=None, snapgene_directory=None):
         source_path = root / "Signal peptide.fasta"
         source_path.write_text(">SP test fixture\nMA\n>Linker test fixture\nG\n", encoding="utf-8")
         signal_source = root / "Annotated signal fixture.gb"
+        signal_note = "Synthetic fixture only; cleavage position not measured."
+        signal_note_values = [signal_note, "Second synthetic source qualifier."]
         signal_record = SeqRecord(Seq("ATGGCTTTTAA"), id="synthetic-sp", name="synthetic-sp",
                                   description="Synthetic annotation extraction fixture")
         signal_record.annotations["molecule_type"] = "DNA"
         signal_record.annotations["topology"] = "linear"
         signal_record.features = [SeqFeature(FeatureLocation(0, 6, strand=1), type="sig_peptide",
-                                              qualifiers={"label": ["Synthetic signal peptide"]})]
+            qualifiers={"label": ["Synthetic signal peptide"], "product": ["Synthetic signal peptide"],
+                        "translation": ["MA"], "note": signal_note_values})]
         SeqIO.write([signal_record], signal_source, "genbank")
         target_signal_source = root / "Target signal region.gb"
         target_signal = SeqRecord(Seq("ATGCCT"), id="synthetic-target-sp", name="synthetic-target-sp",
@@ -73,7 +76,8 @@ def verify(output, executable=None, snapgene_directory=None):
             SeqFeature(FeatureLocation(0, 15, strand=1), type="CDS",
                        qualifiers={"label": ["Synthetic precursor CDS"], "translation": ["MPMA"]}),
             SeqFeature(FeatureLocation(0, 6, strand=1), type="sig_peptide",
-                       qualifiers={"label": ["Synthetic signal peptide"]}),
+                       qualifiers={"label": ["Synthetic signal peptide"], "translation": ["MP"],
+                                   "note": signal_note_values}),
             SeqFeature(FeatureLocation(6, 12, strand=1), type="mat_peptide",
                        qualifiers={"product": ["Synthetic mature region"]}),
         ]
@@ -207,6 +211,11 @@ def verify(output, executable=None, snapgene_directory=None):
             expect(page.locator("#libraryAnnotationRows")).to_contain_text("1–6 (+)")
             expect(page.locator("#librarySource")).to_contain_text(
                 "Extracted Synthetic signal peptide (sig_peptide) from 1–6 (+)")
+            page.locator("#libraryAnnotationRows details summary").click()
+            expect(page.locator("#libraryAnnotationRows")).to_contain_text("translation")
+            expect(page.locator("#libraryAnnotationRows")).to_contain_text("MA")
+            expect(page.locator("#libraryAnnotationRows")).to_contain_text(signal_note)
+            expect(page.locator("#libraryAnnotationRows")).to_contain_text(signal_note_values[1])
             page.screenshot(path=str(output / "library-region-registered.png"))
             signal_part_id = next(row["id"] for row in library.summary(library_path)["parts"]
                                   if row["label"] == "Signal peptide annotation")
@@ -215,9 +224,13 @@ def verify(output, executable=None, snapgene_directory=None):
             assert signal_part["source_bytes"] == signal_source.read_bytes()
             assert signal_part["source_hash"] == hashlib.sha256(signal_source.read_bytes()).hexdigest()
             assert signal_part["metadata"]["source_feature"]["parts"] == [[1, 6, 1]]
+            assert signal_part["features"][0]["qualifiers"]["translation"] == ["MA"]
+            assert signal_part["features"][0]["qualifiers"]["note"] == signal_note_values
             receipt["annotated_region"] = {"label": "sig_peptide", "sequence": "ATGGCT",
+                "source_hash": signal_part["source_hash"],
                 "source_hash_preserved": True, "source_interval": "1–6 (+)",
-                "library_annotations": "renumbered 1–6 (+)"}
+                "library_annotations": "renumbered 1–6 (+)", "source_note_visible": True,
+                "qualifier_values_preserved": True}
             expect(page.locator("#libraryParts .library-row")).to_have_count(4)
 
             page.locator("#libraryParts .library-row").filter(has_text="Signal peptide annotation").click()
@@ -261,7 +274,9 @@ def verify(output, executable=None, snapgene_directory=None):
             expect(page.locator("#sequenceBody")).to_contain_text("Library adoption")
             updated = project.summary(project_path)
             assert len(updated["components"]) == len(before["components"]) + 1
-            added = project.component_detail(project_path, updated["state"]["component"])
+            added_row = next(row for row in updated["components"] if row["label"] == "SP from Library")
+            assert added_row["candidate"] == candidate["id"]
+            added = project.component_detail(project_path, added_row["id"])
             with project.connection(project_path) as db:
                 raw = bytes(db.execute("SELECT bytes FROM source WHERE hash=?", (added["hash"],)).fetchone()[0])
             assert raw == source_path.read_bytes()
@@ -284,7 +299,9 @@ def verify(output, executable=None, snapgene_directory=None):
             reopened_signal = library.detail(library_path, signal_part_id)
             assert reopened_signal["seq"] == "ATGGCT"
             assert reopened_signal["metadata"]["source_feature"]["parts"] == [[1, 6, 1]]
-            receipt["reopen"] = ".ail reopened with part, category and source intact"
+            assert reopened_signal["features"][0]["qualifiers"]["translation"] == ["MA"]
+            assert reopened_signal["features"][0]["qualifiers"]["note"] == signal_note_values
+            receipt["reopen"] = ".ail reopened with part, qualifiers and source intact"
 
             parts_by_name = {row["label"]: row["id"] for row in library.summary(library_path)["parts"]}
             library_part_id = parts_by_name["SP test fixture"]
@@ -342,6 +359,8 @@ def verify(output, executable=None, snapgene_directory=None):
             committed_features = {feature["type"]: feature for feature in committed_detail["features"]}
             assert committed_features["CDS"]["translation"] == "MAMA"
             assert committed_features["sig_peptide"]["parts"] == [[1, 6, 1]]
+            assert committed_features["sig_peptide"]["qualifiers"]["translation"] == ["MP"]
+            assert committed_features["sig_peptide"]["qualifiers"]["note"] == signal_note_values
             assert committed_features["mat_peptide"]["parts"] == [[7, 12, 1]]
             receipt["annotated_region_design"].update({"fasta_export": True,
                 "project_commit": True, "feature_coordinates_preserved": True,
