@@ -175,8 +175,8 @@ function drawTree() {
     groups.get(component.candidate).push(component);
   }
   const keys=metricColumns(), values=matrixValues(keys);
-  tree.style.setProperty("--columns",keys.length?`minmax(133px,1.3fr) repeat(${keys.length},minmax(88px,1fr))`:"minmax(133px,1fr)");
-  tree.style.setProperty("--matrix-min",133+88*keys.length+"px");
+  tree.style.setProperty("--columns",keys.length?`minmax(133px,1.3fr) repeat(${keys.length},minmax(120px,1fr))`:"minmax(133px,1fr)");
+  tree.style.setProperty("--matrix-min",133+120*keys.length+"px");
   const header=node("div");header.className="matrix-head";
   header.append(node("span","Candidate"),...keys.map(matrixColumn));
   tree.append(header);

@@ -311,12 +311,18 @@ action("resetColumns",()=>{delete view.tableColumns;drawColumnOptions();drawTree
 
 function matrixColumn(key){
   const row=metricGroups.find(([k])=>key===k)[1][0];
+  const [name,...contextParts]=String(row.metric).split(" · ");
+  const context=contextParts.join(" · ")||row.unit||"";
   const header=node("div"), plot=node("button");
   header.className="metric-column";
   header.dataset.metric=key;
   const badge=node("small",kindBadge(row)[0]);badge.className="provenance";
   badge.dataset.kind=badge.textContent;badge.title=kindBadge(row)[1];
-  plot.append(node("span",row.metric),badge);
+  const title=node("span",name);title.className="metric-title";
+  const contextLine=node("span"), contextLabel=node("span",context);
+  contextLine.className="metric-context-line";contextLabel.className="metric-context";
+  if(context)contextLine.append(contextLabel);
+  contextLine.append(badge);plot.append(title,contextLine);
   plot.title=columnLabel(row);
   plot.setAttribute("aria-label","Plot "+columnLabel(row));
   plot.onclick=()=>{

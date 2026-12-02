@@ -1,5 +1,17 @@
 # 開発記録
 
+## 2026-12-02 優先度1 4ペインの指標識別（変更前）
+
+根拠は聞き取りQ18・Q19、R-07・R-15〜R-17、AC-05・AC-09、V-17とする。デザイン仕様2.2は値の由来をREF等の文字バッジと色で示し、列の情報を一覧から読み分ける。AC-05の公開SP案件を4ペインで再開した画面では、異なるPertuzumab/Trastuzumab系列の列名がともに`Relative produc…`へ省略され、列ヘッダだけで対象を区別しづらい。入力は同じ基底名を持つモデル別の指標2列。Antibodiesペインで並べ替え・列クリック・選択を保ったまま、指標名、短い識別文脈、由来バッジを見てPlotsの対象系列と値の単位へ進める。正常例は2列の標的名とREFが見え、既存の%値、候補色、選択同期、配列残基18を維持すること。境界例は文脈を持たない単一指標・長い指標名・狭いペインであり、全文は既存のツールチップ/アクセシブル名に残し、測定条件や統計量を補作しない。初回描画、列クリック、ソート、狭幅、ソース/配布GUIを再走する。
+
+### 実施結果
+
+列幅を通常4ペインに収まる120 px以上とし、指標名の下へ`Relative production`の対象モデル文脈を表示する。文脈がない指標は登録単位を補助行に使い、元の全指標名はツールチップとアクセシブル名に保持した。REFバッジと並べ替え・プロット選択の操作はそのまま使える。
+
+公開SP例で両系列名、REF、%値を一覧で見分け、候補の選択色、残基18、プロットからの候補切替、保存・再開をソース版とWindows配布版で再走した。Antibodies列を24%幅まで狭めた場合は表が横スクロールし、39%へ戻せる。WebView2 158.0.4370.45、画面上のJavaScriptエラー0件。全119回帰試験と`build.ps1`に成功した。[ソース再走JSON](docs/evidence/windows/priority-one/metric-context-20261202/source/public-sp-replay.json)・[配布再走JSON](docs/evidence/windows/priority-one/metric-context-20261202/package/public-sp-replay.json)・[配布版4ペイン](docs/evidence/windows/priority-one/metric-context-20261202/package/antibody-metric-context.png)・[狭幅](docs/evidence/windows/priority-one/metric-context-20261202/package/antibody-metric-context-narrow.png)。
+
+これは2つの公開指標系列での識別・狭幅確認であり、全種類の指標名・由来・全画面幅を網羅しない。単位や系列条件の記録はデータ行と全情報ツールチップで引き続き確認できる。
+
 ## 2026-12-02 AC-05 SP Feature qualifierの保持（変更前）
 
 対象はQ2・Q19・Q26、R-04・R-12・R-23・R-33、AC-05・AC-11、V-02・V-12。`imports.read_feature`は`mat_peptide`の一部qualifierだけを保持し、`sig_peptide`等の`product`・`note`・`experiment`・`inference`を取り込み後のLibrary詳細から失っていた。入力は既存GenBank/SnapGeneパーサーが返すFeatureとそのqualifier配列。正常例は注釈付きSP領域の配列・座標・任意qualifierを保ったままLibrary登録・再開し、詳細画面で原文を確認すること。境界はqualifier欠落、複数値、位置欠落で、欠落値は補作せず、抽出可能性は既存の単一区間・既知鎖の規則に従う。切断位置・実験結果は推定しない。
