@@ -218,7 +218,7 @@ Q1・Q3・Q5・Q7・Q27・Q28・Q33・Q35、R-13・R-17・R-27・R-32・R-34、A
 | R-09 | ウィンドウ管理と観察状態（Q9, Q17, Q34） | 実装中 | priority-three/ac17-resume-20261201/source・package/workspace-replay.json・source・package/panes/pane-replay.json・undo-redo-20261201/package/library-replay.json | プロジェクトデータ・位置・比較範囲・軸・構造形式/8値カメラ・テーマ・分割幅・表示ペイン・ノートを同一状態で保存/再開し、Bookmark復元とノート非巻戻し、Undo/Redo・Draftを別機能として照合。合成GUI AC-17/18は通過。実案件、DPI/複数画面、長時間3D負荷は未確認。 |
 | R-10 | プロジェクト（Q2, Q9, Q10, Q25, Q34） | 実装中 | project.py・desktop.json | 同案件のノートと選択を再起動後に確認。全対象を含む案件での完全復元が残る。 |
 | R-11 | 分子構成の汎用性（Q2, Q18, Q19, Q22, Q37） | 実装中 | project.py | 候補ごとの任意数の構成配列を保持。コンストラクト、試料、ADC修飾、複合体の明示モデルが必要。 |
-| R-12 | 構成要素の再利用（Q2, Q26, Q27） | 実装中 | library.py・tests/test_library.py・priority-four/package/library-replay.json | 独立`.ail`、自由区分・検索、原本バイト/ハッシュ保持、Projectとの比較/再利用、GenBank注釈の表示、Designへの同型挿入をソース版と配布版GUIで確認。SnapGene `.dna`のLibrary登録と環状トポロジーは未確認。 |
+| R-12 | 構成要素の再利用（Q2, Q26, Q27） | 実装中 | library.py・tests/test_library.py・priority-four/snapgene-library-20261202/source・package/library-replay.json | 独立`.ail`、検索、原本バイト/ハッシュ、Project比較・明示再利用、GenBank注釈とDesign組立に加え、SnapGene `.dna`のLibrary登録・線状/環状注釈・トポロジー・再開をソース/配布GUIで確認。対象構成要素と研究案件の全受入は未完了。 |
 | R-13 | 公開参照データと横断比較（Q1, Q7, Q27, Q33, Q35） | 実装中 | references.py・tap2-reference-source.json・reference-replay.json | 公開TAP2の664件×5指標を出典・版・条件・CC BY 4.0付きで登録し、端末内のハッシュ固定ライブラリから案件値へ重ねる。旧版保持・案件非複製・実GUI再開を照合。Libraryとの再利用比較、他の公開データ群、研究者案件での確認が残る。 |
 | R-14 | 設計履歴（Q2, Q6, Q15, Q25） | 実装中 | design.py・project.py・tests/test_design.py・priority-four/package/library-replay.json | 元配列・SHA・意図・順序付き変更・Library出典・検証結果を保存し、同一Sequencesビュー比較とプロセス再起動後の復元をソース版と配布版GUIで確認。実案件は未確認。系譜グラフは追加しない。 |
 | R-15 | 一覧表（Q5, Q18, Q28, Q31, Q36–Q38） | 実装中 | workspace.json | 指標列の表示設定、数値順、欠測の末尾配置、列から図の切替を確認。独自列と範囲操作が残る。 |
@@ -239,10 +239,10 @@ Q1・Q3・Q5・Q7・Q27・Q28・Q33・Q35、R-13・R-17・R-27・R-32・R-34、A
 | R-30 | 外部計算の連携（Q4, Q7, Q32, Q33） | 実装中 | imports.py | 定型表で外部スカラーを登録。構造・残基単位の結果が残る。 |
 | R-31 | 基本的な検証（Q2, Q14, Q15, Q35） | 実装中 | native-files.json・public-cds.json | 重複、注釈成熟領域、推定禁止の境界、翻訳・構造への対応を確認。実納品ファイルの検証が残る。 |
 | R-32 | 再現性と結果の再利用（Q11, Q35, Q38, Q42） | 実装中 | project.py | 元ファイルのSHA-256、種別、取込時刻を保存。条件・版による計算再利用は未検証。 |
-| R-33 | インポート（Q1, Q7, Q14, Q28, Q32） | 実装中 | public-snapgene.json・native-files.json | 公開.dnaとExcelを同じ案件に取り込み、注釈と配列長を照合。委託先の実受領案件を検証する。 |
-| R-34 | エクスポート・スナップショット（Q2, Q8, Q32） | 実装中 | native-files.json・test_mature_coordinates.py・reference-replay.json | 登録・成熟FASTA、表示中のグラフPNG、比較Excelを読み戻した。参照分布PNGは折返し出典・候補名・単位付き軸、Excelは全構成員と候補の包含理由を保持。構造PNGと案件内Bookmarkも確認。配列図と複数ペインをまとめる出力が残る。 |
+| R-33 | インポート（Q1, Q7, Q14, Q28, Q32） | 実装中 | public-snapgene.json・native-files.json・priority-four/snapgene-library-20261202/source・package/library-replay.json | 公開`.dna`とExcelをProjectへ取り込み、今回`.dna`をProject/Library両方で配列・注釈・トポロジー・SHA照合。委託先の実受領案件を検証する。 |
+| R-34 | エクスポート・スナップショット（Q2, Q8, Q32） | 実装中 | native-files.json・test_mature_coordinates.py・reference-replay.json・priority-four/snapgene-library-20261202/source・package/library-replay.json | 登録・成熟FASTA、表示中のグラフPNG、比較Excelを読み戻した。参照分布PNGは折返し出典・候補名・単位付き軸、Excelは全構成員と候補の包含理由を保持。構造PNG、案件内Bookmark、今回のSnapGene由来DNA Designの全1,000塩基FASTA一致も確認。配列図と複数ペインをまとめる出力が残る。 |
 | R-35 | 基本版と拡張版（Q6, Q11, Q13, Q14, Q39–Q41） | 未確認 | GOAL.md | 基本版の検証・出力を保ち、拡張境界は仕様と照合する。 |
-| R-36 | Design（Q6, Q15, Q26） | 実装中 | design.py・desktop.py・ui/design_ui.js・tests/test_design.py・priority-three/undo-redo-20261201/package/library-replay.json | 汎用編集、色付き変更表、意図/Undo/Redo/Reset、Library組立、明示候補登録、注釈CDS翻訳と成熟ペプチドの完全一致、フレーム/停止/境界/重複警告を実装。ライセンス、codon optimization条件、変異体一括生成、SP切断/鎖再構成/CDR graft/プラスミド設計の個別操作は未確定・未実装。 |
+| R-36 | Design（Q6, Q15, Q26） | 実装中 | design.py・desktop.py・ui/design_ui.js・tests/test_design.py・priority-three/undo-redo-20261201/package/library-replay.json・priority-four/snapgene-library-20261202/source・package/library-replay.json | 汎用編集、色付き変更表、意図/Undo/Redo/Reset、Library組立、明示候補登録、注釈CDS翻訳と成熟ペプチドの完全一致、フレーム/停止/境界/重複警告、SnapGene由来Library DNAの差分とFASTA照合を実画面で確認。今回入力にはCDSがなく翻訳は判定していない。ライセンス、codon optimization条件、変異体一括生成、SP切断/鎖再構成/CDR graft/プラスミド設計の個別操作は未確定・未実装。 |
 | R-37 | Advanced Analytics（Q11, Q20, Q29） | 未確認 | — | 対象範囲・参照条件を明示した再計算を検証する。 |
 | R-38 | AI Integration（Q13, Q14, Q39–Q41） | 未確認 | — | ローカルLLM・MCP・確認付き取込と既存操作を検証する。 |
 | R-39 | 利用形態（Q12, Q16, Q17, Q35） | 実装中 | desktop.py・windows/desktop.json | Windows版を構築し同一端末で起動。クリーン端末での配布検証が残る。 |
@@ -252,7 +252,7 @@ Q1・Q3・Q5・Q7・Q27・Q28・Q33・Q35、R-13・R-17・R-27・R-32・R-34、A
 | R-43 | 安全なローカル実行（Q12, Q35, Q40） | 実装中 | index.html・test_project.py | ネイティブファイル選択とローカル保存、原子的な取込を検査。破損DB・外部通信の包括試験が残る。 |
 | R-44 | 性能評価（Q35） | 実装中 | catalog-performance.json | 候補3規模で各10回。全体起動、転送、フレーム・GPU等を別途測る。 |
 | R-45 | デザイン（Q5, Q17, Q23, Q39, Q43） | 実装中 | workspace.png・SCIENTIFIC_UX.md | 英語4ペインの実画面を確認。実研究者の操作評価が残る。 |
-| AC-01 | `.dna` とExcelを受領し取り込む | 実装中 | public-snapgene.json・public-cds.json | 公開注釈付き.dnaとExcel定量表を同じ候補に登録。CDSはGenBankで別途照合。抗体の外部設計案件を通した照合が残る。 |
+| AC-01 | `.dna` とExcelを受領し取り込む | 実装中 | public-snapgene.json・public-cds.json・priority-four/snapgene-library-20261202/source・package/library-replay.json | 公開注釈付き`.dna`をProjectとLibraryに登録し、配列・注釈・トポロジー・元バイトを照合。Excel定量表と同一候補の確認、抗体の外部設計案件を通した照合が残る。 |
 | AC-02 | 3種類の抗体のGOI/CDR/FRを比較 | 実装中 | numbering.json・numbering.png | 公開鎖のIMGT・Kabat比較と、3候補のCDS・手動範囲の整列を実測。実受領案件でGOIとCDR/FRを一連で確認する。 |
 | AC-03 | プラスミド全体から個々のコドンまで拡大 | 実装中 | public-cds.json・circular.json・workspace.json | 公開直線DNA、合成3,000 nt環状記録、環状地図の点選択を照合。実受領プラスミドでの評価が残る。 |
 | AC-04 | 同義コドン最適化配列を比較 | 実装中 | desktop.json | 同義DNAの差を実画面表示。成熟AAとの明示対応とCAI/tAIを検証する。 |
@@ -262,12 +262,12 @@ Q1・Q3・Q5・Q7・Q27・Q28・Q33・Q35、R-13・R-17・R-27・R-32・R-34、A
 | AC-08 | 凝集率差の原因候補を探索 | 実装中 | comparison.json・properties.json | 散布図から元試料・条件を照合でき、公開1IGTで残基疎水性と表面を照合した。同じ実案件でSAP・凝集率・配列を往復する検証が残る。 |
 | AC-09 | 複数の測定値を登録 | 実装中 | test_measurements.py・measurements.json | 合成案件の2候補を保ち、入力平均と反復値からの平均・標本SD・SEM・n、欠測、誤差のない入力を確認。実案件・研究者による判定は保留。 |
 | AC-10 | 上市抗体等と比較 | 検証合格（公開参照＋合成候補） | reference-replay.json・tap2-reference-plot.png・tap2-condition-override.png | CC BY 4.0の臨床段階Fv公開集団を実画面に表示。単位・指標を照合し、別条件候補は初期除外、明示操作後のみ追加。全664構成員・出典詳細・Excel・PNGと候補選択を確認。これは上市限定集団ではなく、合成候補での操作検証。実研究値での科学的評価と研究者判断は保留。 |
-| AC-11 | Library内のSPを比較・再利用 | 実装中 | tests/library_replay.py・priority-four/package/library-replay.json・priority-four/library-sequence-comparison.png | LibraryのSPを既存Sequencesビューで100%同一として比較し、Projectへ複写しない状態、選択候補への明示採用、Design挿入とSHA由来を合成ソース/配布GUIで確認。研究者案件は未確認。 |
+| AC-11 | Library内のSPを比較・再利用 | 実装中 | tests/library_replay.py・priority-four/undo-redo-20261201/package/library-replay.json・priority-four/snapgene-library-20261202/source・package/library-replay.json | LibraryのSPを既存Sequencesビューで比較し、未複写・明示採用・Design挿入を合成ソース/配布GUIで確認。SnapGene由来DNAの同じ比較・Library再開・Project再利用も確認。研究者案件は未確認。 |
 | AC-12 | IgG、VHH、多重特異性抗体、ADCを登録 | 実装中 | workspace.png | 親子行を確認。4形式の登録とADC分布を照合する。 |
 | AC-13 | 同一抗体の複数構造を比較 | 実装中 | representative.json・overlay.json | 同一候補で表示切替・再起動後も代表値を保持。明示変更でのみ値が変わる。実研究案件の受入が残る。 |
 | AC-14 | PCA等で未測定候補を観察 | 未確認 | — | 未測定候補を含む検証集合で座標を照合する。 |
 | AC-15 | 外部計算結果を取り込む | 実装中 | imports.py | 候補および構造別の外部スカラーを取り込み。残基単位の結果が残る。 |
-| AC-16 | 改変配列の納品 | 実装中 | design.py・desktop.py・tests/test_design.py・priority-four/package/library-replay.json | 注釈DNA置換後のCDS `MHMA`・成熟配列`MA`、フレーム/停止警告、塩基差、FASTA`ATGCATATGGCTTAA`とAA Library組立`MGA`をソース版・配布版GUIで照合。実研究者の検収は未確認。 |
+| AC-16 | 改変配列の納品 | 実装中 | design.py・desktop.py・tests/test_design.py・priority-four/undo-redo-20261201/package/library-replay.json・priority-four/snapgene-library-20261202/source・package/library-replay.json | 注釈DNAのCDS翻訳・成熟配列・フレーム/停止警告とFASTA、AA Library組立`MGA`を照合。別途SnapGene由来の1,000 ntを1塩基改変し、Design差分と出力全配列の一致をソース/配布GUIで確認（入力にCDSなし）。実研究者の検収は未確認。 |
 | AC-17 | プロジェクトを閉じて再開 | 実装中 | priority-three/ac17-resume-20261201/source・package/workspace-replay.json・package/panes/pane-replay.json・priority-four/package/library-replay.json・priority-three/undo-redo-20261201/package/library-replay.json | 合成一案件のデータ、位置2、選択比較範囲/軸、Cartoon/実操作カメラ、ダークテーマ、幅/非表示ペイン、ノートを再起動後に照合。Bookmark一覧と復元、ノート維持、分離窓/8値カメラも確認。実案件評価は未確認。 |
 | AC-18 | ペインを非表示・最大化・別ウィンドウ化 | 実装中 | priority-three/ac17-resume-20261201/source/panes・package/panes/pane-replay.json・priority-two/package/current/workspace-package-20261201/workspace-replay.json | 現行ソース/配布GUIで非表示/再表示、最大化/復帰、ネイティブ820×600、独立窓、範囲/候補/カメラ同期、Dock、×と再起動を照合。DPI/複数モニターと実案件受入は未確認。 |
 | AC-19 | 数百候補・大規模参照データを使用 | 実装中 | catalog-performance.json | 300件一覧で配列や構造の転送を除外。参照DB・GUI応答が残る。 |
@@ -279,7 +279,7 @@ Q1・Q3・Q5・Q7・Q27・Q28・Q33・Q35、R-13・R-17・R-27・R-32・R-34、A
 | AC-25 | 基本版だけを利用 | 未確認 | — | 実案件の外部設計検証から納品まで基本版で実施する。 |
 | AC-26 | AI拡張で研究相談・画面操作 | 未確認 | — | ローカルLLM・MCPで許可された既存操作と境界を検証する。 |
 | V-01 | SnapGene Viewer現行版の観察機能・指標との厳密な対応 | 未確認 | — | 無料Viewerと有償機能の一次資料・実操作を突き合わせる。 |
-| V-02 | `.dna` の読み込み・アノテーション互換性、書き込み可否 | 実装中 | public-snapgene.json・test_snapgene_direction.py | 公開3バイナリで注釈、方向、環状原点を照合。旧保存内容の再読を試験。広範な版互換性と書込要否の判断が残る。 |
+| V-02 | `.dna` の読み込み・アノテーション互換性、書き込み可否 | 実装中 | public-snapgene.json・test_snapgene_direction.py・priority-four/snapgene-library-20261202/source・package/library-replay.json | 公開SnapGeneバイナリのProject/Library GUI経路で配列・Feature・線状/環状トポロジー・環状原点またぎ位置・原本ハッシュを照合。広範な版互換性と`.dna`書込要否の判断が残る。 |
 | V-03 | ANARCI、RNAfold、TAP、SAP、参照DB等の商用利用・再配布・組み込み条件 | 実装中 | numbering-pilot.json・THIRD_PARTY.md | 番号付け候補のコードと参照データの一次条件を照合。実際の同梱範囲と他の科学計算条件が残る。 |
 | V-04 | SAP/TAP等の実装と参照値の定義、構造・対象領域の条件 | 一部検証 | tap2-reference-source.json・build_tap_reference.py・THIRD_PARTY.md | 公開TAP2表の元列・完全な664件・IMGT CDR条件・CDR近傍/Fv表面範囲・ABodyBuilder2出典・ライセンスを照合し、SHA-256一致で変換を再現。SAP/TAP計算アルゴリズム自体の独立再実装や構造値の再計算、実験値との対応は未検証。 |
 | V-05 | SP切断、由来推定、G4、RNAi等の予測手法と内部/外部の境界 | 未確認 | — | SP切断等の根拠、対象範囲と外部境界を確認する。 |
@@ -289,7 +289,7 @@ Q1・Q3・Q5・Q7・Q27・Q28・Q33・Q35、R-13・R-17・R-27・R-32・R-34、A
 | V-09 | 塩基、翻訳残基、成熟配列、番号付け、構造座標の対応 | 実装中 | public-cds.json・public-structure.json・native-files.json | 塩基→翻訳→成熟鎖と、公開IMGT 58→登録53→著者D 52Aを確認。実案件で両経路が同一鎖を指すことを検証する。 |
 | V-10 | ADC、糖鎖、複合体、修飾、複数構造の必要なデータ表現範囲 | 未確認 | structures.py | 1モデルの正確な鎖を対象とする。ADC・糖鎖・修飾や部分構造は要検証。 |
 | V-11 | pywebview＋Mol*等の性能・配布・別ウィンドウ動作、既存コードとの適合 | 実装中 | priority-three/ac17-resume-20261201/source・package/panes/pane-replay.json・bundle-integrity.json | 現行Windows配布EXEで別窓、3Dカメラ同期/復元、820×600、ZIP 1,107項目のSHA一致を確認。DPI/複数モニター、長時間負荷、他環境の配布検証が残る。 |
-| V-12 | SQLite・ファイル保存、参照データの更新・固定、バックアップ | 実装中 | project.py・references.py・test_project.py・test_references.py | SQLite取込と再起動を確認。参照は案件外の端末内ライブラリでハッシュ固定し、更新後も旧版を解決。破損参照を警告して案件起動を維持。バックアップ復元が残る。 |
+| V-12 | SQLite・ファイル保存、参照データの更新・固定、バックアップ | 実装中 | project.py・references.py・test_project.py・test_references.py・priority-four/snapgene-library-20261202/source・package/library-replay.json | SQLite取込と再起動、Library`.ail`を開き直した後の2件・原本バイトを確認。参照は案件外の端末内ライブラリでハッシュ固定し、更新後も旧版を解決。破損参照とバックアップ復元が残る。 |
 | V-13 | 基本版とDesign/Advancedの指標・編集境界、価格と認証 | 未確認 | GOAL.md | 仕様境界に従う。価格・認証方式は依頼者未決定。 |
 | V-14 | ローカルLLM接続、MCP、操作権限、承認と外部通信 | 未確認 | — | ローカル接続、対象・操作権限、確認要件を検証する。 |
 | V-15 | OS、インストール、配布・更新方式、企業ポリシー | 実装中 | build.ps1・windows/desktop.json | 同一Windows端末の配布物で再走。クリーン環境・企業ポリシーは未確認。 |
