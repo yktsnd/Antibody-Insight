@@ -968,3 +968,33 @@ Sequences見出しに`Save sequence SVG…`を追加した。現在の整列窓�
 対象は聞き取りQ12・Q35・Q40、要求R-32・R-43、受入AC-22、技術検証V-12。既存の異常終了時のSQLite rollbackへ、通常起動・選択・描画中のWebView要求URL記録と、外部HTTP(S)/WebSocketを遮断しloopbackを許可したGUI再走を加える。入力はローカル合成Projectとソース版/配布版アプリ。出力はHTTP(S)/WebSocket要求host/scheme、再読後の候補位置・Note状態、SQLite integrity checkである。通常例ではloopback以外のhostへ要求せず、外部egress遮断下でもProject表示・位置選択・Plot/Structure・Note保存を維持する。境界例は予期しない非loopback URL、強制終了後の部分入力、再試行であり、Project破損や二重取り込みを起こさない。これはOSネットワーク切断ではなくPlaywrightのWebView要求遮断である。ローカルアプリのWebView要求だけを観測し、Python依存ライブラリやOS全体のネットワーク監査へ主張を広げない。
 
 ソース版・配布版ともWebView2 158.0.4370.45。通常再読の13件はすべて `127.0.0.1` で、予期しない外部hostは0件。Playwrightの外部HTTP(S)/WebSocket遮断を設定し、予約済み`.invalid`への画面遷移要求がWebView内で捕捉され、外へ到達せずabortすることも確認した。遮断下で配列、Plot、構造の選択・描画とNote保存が成功し、再開後の位置2とNoteを照合した。各実行の遮断区間はloopback要求13件と、意図的に遮断した`.invalid`要求1件。別プロセスを実際に終了した取込は終了コード73、部分候補0・部分sourceなし、SQLite `integrity_check=ok`、再試行で候補2件追加。 [集約](docs/evidence/windows/priority-two/ac22-network-20261203/summary.json)、[ソース版](docs/evidence/windows/priority-two/ac22-network-20261203/source/recovery.json)、[配布版](docs/evidence/windows/priority-two/ac22-network-20261203/package/recovery.json)、[画面記録](docs/evidence/windows/priority-two/ac22-network-20261203/source/online-local-workspace.png)・[外部遮断下](docs/evidence/windows/priority-two/ac22-network-20261203/package/offline-local-workspace.png)。PlaywrightによるWebView要求の範囲であり、OS/Pythonプロセス全体の通信、実際のOSネットワーク切断、破損ファイルをGUIから取り込む全境界は未検証。
+
+## 2026-12-04 AC-24 公開GDPa1研究データでの成果物往復（変更前スコープ）
+
+対象は聞き取りQ2・Q8・Q32・Q35、要求R-08・R-34・R-43、受入AC-17・AC-24、技術検証V-09・V-12・V-17。公開GDPa1のローカルCSV/mmCIFを使う既存の9候補GUI再走に、SEC×HIC比較Excelと、候補間で整列した重鎖AA表示範囲SVGの出力・再読検査を加える。既存のPlot PNG、Structure PNG、FASTA出力と別プロセス再開も同じ案件で照合し、測定値→配列差→座標→Plotの対象が出力前後で変わらないことを確かめる。
+
+正常例は測定系列と候補ID、軸値、出典・条件、比較対象配列、選択残基70、構造座標、保存後の再開状態が一致すること。境界例は完全配列対応のないcetuximabを構造へ結ばないこと、HIC打切り値を観測測定値として扱わないこと、報告のない測定条件・誤差・nを出力へ補作しないこと。比較Excelは候補表・元記録を再読してGUI/Projectと照合し、SVGは候補名・配列位置・整列/差異・選択位置・出典をXMLとして検査する。公開CSV/mmCIF、案件、出力ブック、SVG、PNGはTempだけに置き、GitHubへは実装済み手順と値を含まない集計結果のみ記録する。論文図そのものを再構成したとは主張しない。
+
+### 再走中に判明した既存検査文言の差分（変更前範囲）
+
+AC-24再走が終盤のSAP表示確認で停止した。現GUIは`Pearson r (descriptive) not reported (<3 paired candidates)`を表示するが、GDPa1再走は旧文字列`Pearson r not reported (<3 paired candidates)`を完全一致で探している。テストの期待文言だけを現画面の記述統計ラベルへ合わせ、2点・7件除外という実値を維持する。相関計算や製品表示は変更しない。
+
+この公開重鎖ペアは最適整列が複数あるため、R-34の境界としてSVGの位置転送不可警告が消えないことを出力XMLで確認する。これは整列の一意性や残基対応を新たに主張する変更ではなく、現行画面と出力の警告を照合する検査追加だけとする。
+
+### 実GUI再走のPlotly更新待ち（変更前スコープ）
+
+軸切替直後、画面には候補点が描画される前段でPlaywrightがPlotly内部の候補データを即時取得し、再走が停止した。対象はAC-17・AC-24、R-08・R-34、V-09・V-17。候補IDを含む点データが描画されるまで待ってからクリックし、既存の画面・出力値照合を維持する。製品動作・数値は変更しない。正常例は軸再計算後のTrastuzumab点選択、境界例はデータ未準備・参照分布トレース併存であり、取得不能ならタイムアウトを明示する。
+
+### Plot PNGの長い注記が切れる問題（変更前スコープ）
+
+今回の公開データPNGを実寸で目視したところ、先頭の大きな条件・出典注記が画像右端で切れていた。対象はR-34・AC-24、聞き取りQ2・Q8・Q32、技術検証V-09・V-17。通常例は研究条件と出典の注記が画像内に折り返され、軸・候補・選択点を維持すること。境界例は長い出典URLや多数候補である。注記の描画幅だけを調整し、出力PNGをGUIで再保存・目視する。比較ブックの全件値・出典照合と別プロセス再開は既存の同一実データ再走で維持する。測定値・統計・軸設定は変更しない。
+
+### 実測結果
+
+Plot PNGの条件・出典注記の折り返し幅を132文字から90文字へ調整した。公開GDPa1の9候補を用い、ソース版と再ビルドしたWindows配布版を通常GUIから操作し、SEC×HIC比較Excel、重鎖アラインメントSVG、Plot PNG、構造PNG、FASTAを保存した。Excelは9候補ペア・18軸元記録の軸、値、元記録をProjectと照合した。SVGの表示列はライブ整列と一致し、IMGT 58差異を含む一方、複数最適整列の警告と残基転送不可を維持した。Plot PNGの条件・出典が右端で切れず画像内に収まることを目視し、図の軸・候補点・選択点が維持された。
+
+両版とも初回・別プロセス再開後のGUI判定が成功し、JavaScript例外は0件、WebView2は158.0.4370.45だった。再開後も同じ候補・配列成分・配列位置・構造座標、SEC×HIC軸、比較配列と整列状態を確認した。構造鎖の完全対応がない候補は構造へ結ばず、打切りHICは数値比較から除外した。全回帰188件、Python compileall、JavaScript構文、`git diff --check`、Windows配布ビルド、ソース/配布GUI再走が成功した。検査時の比較ファイル、構造画像、FASTA、実行ファイルとZIPのサイズ・ハッシュは[値・配列を含まない集約証拠](docs/evidence/windows/priority-two/ac24-export-roundtrip-20261204/summary.json)に記録した。入力データ、Project、値を含むExcel、配列・画像出力、GUI画面はローカルTempに限り、GitHubへ加えていない。
+
+### 未解決
+
+この証拠は公開データでの出力・保存再開の一経路であり、AC-24の全出力形式・全利用場面や製品全体の合格を示さない。候補固有の実験条件、反復誤差、nは原データで未報告のまま保持し、HICの打切り値も測定値として補作していない。元論文図の再構成、相関の統計的有意性、予測妥当性は主張しない。その他のエクスポート形式と研究報告への再利用性は未確認で、AC-24と製品全体の受入は未完了。

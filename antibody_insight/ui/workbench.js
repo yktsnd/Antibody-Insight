@@ -1686,7 +1686,7 @@ function drawPlot(){
 async function savePlot(){
   const snapshot=renderedPlot;
   if(!snapshot)return;
-  const wrap=(value,width=132)=>{
+  const wrap=(value,width=90)=>{
     const words=String(value).split(/\s+/), lines=[];let line="";
     for(const word of words){
       if(line&&line.length+1+word.length>width){lines.push(line);line=word;}
