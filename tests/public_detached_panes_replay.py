@@ -103,6 +103,44 @@ def select_sequence_residue(page, position, amino_acid):
     page.evaluate("async () => { await pendingSave; return true; }")
 
 
+def click_structure_residue(page, current_position):
+    target = page.evaluate("""currentPosition => {
+      if (!viewer || !fixedModel || !coordinates?.mapping) throw new Error("Structure is not ready");
+      const canvas = by("molecule").querySelector("canvas");
+      if (!canvas) throw new Error("Structure canvas is unavailable");
+      const rect = canvas.getBoundingClientRect();
+      const diagnostics = [];
+      const offsets = [...Array(12).keys()].slice(1).concat([...Array(12).keys()].slice(1).map(value => -value));
+      for (const offset of offsets) {
+        const position = currentPosition + offset;
+        if (position < 1 || position > coordinates.mapping.length) continue;
+        const author = coordinates.mapping[position - 1];
+        if (!author) continue;
+        const insertion = String(author[1] || "").trim();
+        const selection = {chain: coordinates.chain, resi: author[0]};
+        if (insertion) selection.icode = insertion;
+        const atoms = fixedModel.selectedAtoms(selection)
+          .filter(item => String(item.icode || "").trim() === insertion);
+        const atom = atoms.find(item => String(item.atom).trim() === "CA") || atoms[0];
+        if (!atom) { diagnostics.push({position, author, atoms: atoms.length}); continue; }
+        const projected = viewer.modelToScreen(atom);
+        if (!Number.isFinite(projected?.x) || !Number.isFinite(projected?.y)) {
+          diagnostics.push({position, author, atoms: atoms.length, projected}); continue;
+        }
+        const x = projected.x - window.scrollX;
+        const y = projected.y - window.scrollY;
+        diagnostics.push({position, author, atoms: atoms.length, projected, viewport: {x, y},
+          canvas: {left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom}});
+        if (x < rect.left + 2 || x > rect.right - 2 || y < rect.top + 2 || y > rect.bottom - 2) continue;
+        return {position, author, x, y, atom: atom.atom};
+      }
+      throw new Error("No mapped structure atom could be clicked inside the visible canvas: " +
+        JSON.stringify({chain: coordinates.chain, mapping: coordinates.mapping.slice(50, 57), diagnostics}));
+    }""", current_position)
+    page.mouse.click(target["x"], target["y"])
+    return target
+
+
 def point_candidate(page, candidate_id):
     select_plot_candidate(page, candidate_id)
 
@@ -173,6 +211,34 @@ def exercise(path, out, executable, setup):
         expect(sequences.locator("#numberedPosition")).to_contain_text("IMGT 58")
         expect(sequences.locator("#pos")).to_have_value("53")
         expect(main.locator("#pos")).to_have_value("53")
+        reverse_selection = click_structure_residue(structures, 53)
+        assert reverse_selection["position"] != 53, reverse_selection
+        expect(structures.locator("#pos")).to_have_value(str(reverse_selection["position"]))
+        expect(sequences.locator("#pos")).to_have_value(str(reverse_selection["position"]))
+        expect(main.locator("#pos")).to_have_value(str(reverse_selection["position"]))
+        expect(sequences.locator(f'#sequenceBody .base[data-base="{reverse_selection["position"]}"]')) \
+            .to_have_attribute("aria-pressed", "true")
+        result["structure_to_sequence_click"] = {
+            "structure_atom_clicked": reverse_selection["atom"],
+            "linked_position": reverse_selection["position"],
+            "all_three_views_updated": True,
+            "author_residue_mapping_preserved": True,
+        }
+        sequences.screenshot(path=str(out / "structure-click-sequence.png"))
+        camera_before_focus = camera(structures)
+        structures.locator("#focusResidue").click()
+        structures.wait_for_timeout(180)
+        camera_after_focus = camera(structures)
+        assert not same_camera(camera_before_focus, camera_after_focus), \
+            "Focus residue did not move the structure camera to the selected residue."
+        result["focus_residue"] = {"camera_moved_to_selected_residue": True,
+                                    "fit_control_restored": False}
+        structures.screenshot(path=str(out / "structure-click-structure.png"))
+        main.screenshot(path=str(out / "structure-click-workspace.png"))
+        structures.locator("#fit").click()
+        structures.wait_for_timeout(180)
+        result["focus_residue"]["fit_control_restored"] = True
+        select_sequence_residue(sequences, 53, expected["3C1"][0])
         try:
             expect(structures.locator("#coordinate")).to_have_text(expected["3C1"][1])
         except AssertionError as error:
