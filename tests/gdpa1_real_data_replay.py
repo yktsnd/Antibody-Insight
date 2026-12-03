@@ -47,7 +47,10 @@ CASES = {
 MEASUREMENTS = (("Titer", "mg/L"), ("SEC %Monomer", "%"), ("HIC", "min"))
 METHOD_URL = "https://doi.org/10.1080/19420862.2025.2593055"
 MEASUREMENT_CONDITIONS = {
-    "Titer": "",
+    "Titer": ("Valita Titer kit (VAL013) on clarified supernatant, diluted in fresh cell-culture medium; "
+              "5 min incubation followed by fluorescence-polarization measurement. The source describes "
+              "HEK Expi293F production for the 246-IgG dataset, but this CSV does not identify a "
+              "candidate-specific production batch, physical sample, or replicate."),
     "SEC %Monomer": ("10 µg at 0.25 mg/mL; XBridge Premier Protein SEC; 0.36 mL/min; "
                       "200 mM sodium phosphate, pH 7.0; UV 280 nm; after Protein A purification."),
     "HIC": ("2.5 µg at 0.25 mg/mL; Proteomix Butyl-NP5; 1.8 M ammonium sulfate/0.1 M sodium phosphate, "
@@ -169,7 +172,7 @@ def build_project(path, data_dir):
                 if metric == "HIC" and float(row[metric]) >= 4.5:
                     raise AssertionError(f"{candidate} HIC is censored at the 4.5 min gradient endpoint.")
                 writer.writerow({"candidate": candidate, "metric": metric, "value": row[metric], "unit": unit,
-                    "kind": "Reference measured", "sample": row_id, "conditions": MEASUREMENT_CONDITIONS[metric],
+                    "kind": "Reference measured", "sample": "", "conditions": MEASUREMENT_CONDITIONS[metric],
                     "source": f"{DATA_URL}; methods: {METHOD_URL}",
                     "event_time": "", "replicate_set": "", "statistic": "Reported", "error_type": "", "error": "", "n": ""})
     project.commit(path, imports.parse_file(measurement_path))
@@ -217,6 +220,11 @@ def build_project(path, data_dir):
     if len(observations) != expected_measurement_count or any(row["statistic"] != "Reported" or row["n"] is not None
                                     or row["error"] is not None for row in observations):
         raise AssertionError("Summary values must remain Reported with missing n/error unfilled.")
+    titer_rows = [row for row in observations if row["metric"] == "Titer"]
+    if (len(titer_rows) != len(CASES)
+            or any(row["sample"] for row in observations)
+            or any("Valita Titer kit" not in row["conditions"] for row in titer_rows)):
+        raise AssertionError("Measurement context must retain the published Titer method without inventing sample IDs.")
     linked = {}
     from antibody_insight.desktop import Desktop
     desktop = Desktop(path)
@@ -455,8 +463,12 @@ def run_workflow(path, output_dir, executable, setup):
 
         page.locator("#measurementDetails").click()
         expect(page.locator("#recordRows")).to_contain_text("352.37")
-        expect(page.locator("#recordRows")).to_contain_text("GDPa1-230")
+        expect(page.locator("#recordRows")).not_to_contain_text("GDPa1-230")
+        expect(page.locator("#recordRows")).to_contain_text("Valita Titer kit")
         expect(page.locator("#recordRows")).to_contain_text(DATA_URL)
+        expect(page.locator("#recordRows")).to_contain_text(METHOD_URL)
+        titer_record = page.locator("#recordRows table").last.locator("tr").filter(has_text="trastuzumab")
+        expect(titer_record.locator("td").nth(4)).to_have_text("—")
         page.screenshot(path=str(output_dir / "titer-source-record.png"))
         page.locator("#recordsDialog .close").click()
 
@@ -573,7 +585,7 @@ def run_workflow(path, output_dir, executable, setup):
             expect(page.locator("#identity")).to_contain_text(candidate + " / Heavy chain")
             page.locator("#measurementDetails").click()
             records = page.locator("#recordRows")
-            expect(records).to_contain_text(CASES[candidate][0])
+            expect(records).not_to_contain_text(CASES[candidate][0])
             expect(records).to_contain_text(DATA_URL)
             expect(records).to_contain_text(METHOD_URL)
             expect(records).to_contain_text("HIC")
@@ -647,10 +659,6 @@ def run_workflow(path, output_dir, executable, setup):
             expect(page.locator("#codonMetricResult")).to_contain_text("CAI source")
             expect(page.locator("#codonMetricResult")).to_contain_text("tAI source")
             expect(page.locator("#propertiesResult")).not_to_have_attribute("aria-busy", "true", timeout=30000)
-            page.locator("#propertiesPanel").evaluate("""panel => {
-              const values=panel.querySelector('#codonMetricResult .codon-values');
-              panel.scrollTop=Math.max(0,panel.scrollTop+values.getBoundingClientRect().bottom-panel.getBoundingClientRect().bottom+8);
-            }""")
             if page.locator("#sequenceBody").evaluate("element => element.getBoundingClientRect().height") < 35:
                 raise AssertionError("The Properties panel obscured the sequence viewport.")
             page.screenshot(path=str(output_dir / f'{candidate}-heavy-codon-metrics.png'))
@@ -1100,8 +1108,11 @@ def verify(output, data_dir, executable=None):
             results[name] = {"setup": setup, "gui": run_workflow(case, destination, binary, setup),
                              "executable_sha256": hashlib.sha256(Path(binary).read_bytes()).hexdigest() if binary else None}
     evidence = {"objective": "Nine real GDPa1 IgGs: reported SEC×HIC scatter → exact candidate/source → exact sequence-to-experimental-structure chain where available → save, export, and reopen; retain Titer×CAI/CDS checks.",
+                "acceptance_interpretation": {"AC-07": "The v1.1 criterion requires a reported expression value and a codon/RNA metric linked through sequence and structure navigation; it does not require measured mRNA. GDPa1 supplies reported Titer and paired source DNA/protein sequences. This replay covers Titer×CAI/CDS and exact navigation; the companion RNA-MFE replay covers the calculated RNA metric."},
                 "runs": results,
-                "not_claimed": ["AC-07 full acceptance: this sample has no measured RNA values, sample-specific assay conditions, replicate errors, or n; no scientific correlation or predictive validity is established.",
+                "not_claimed": ["GDPa1 contains no measured mRNA abundance or RNA structure; RNAfold MFE is a sequence calculation, not a measurement.",
+                                "The public summary CSV does not assign candidate-specific production batch, physical sample ID, replicate errors, or n; these unknowns remain blank.",
+                                "No scientific correlation, causal effect, or predictive validity is established by this GUI replay.",
                                 "AC-08 full acceptance: HIC retention time is a chromatographic hydrophobicity measurement, not SAP; the 4.5 min censored endpoint was excluded, and no SAP values were fabricated.",
                                 "Cetuximab exact residue-to-structure linkage: both candidate mmCIF chains fail the exact sequence map and remain visibly unlinked.",
                                 "Original assay figure reconstruction: this replay plots released per-antibody summary values." ]}

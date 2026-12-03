@@ -1,0 +1,126 @@
+{
+  "date": "2026-12-04",
+  "status": "AC-07 workflow demonstrated for the defined public-data scenario; this is not product-wide acceptance",
+  "traceability": {
+    "interview_questions": [
+      "Q1",
+      "Q2",
+      "Q3",
+      "Q4",
+      "Q11",
+      "Q20",
+      "Q35",
+      "Q42"
+    ],
+    "requirements": [
+      "R-18",
+      "R-23",
+      "R-27",
+      "R-29",
+      "R-32"
+    ],
+    "acceptance_condition": "AC-07",
+    "technical_verifications": [
+      "V-03",
+      "V-07",
+      "V-09",
+      "V-17"
+    ]
+  },
+  "acceptance_definition": "The v1.1 criterion requires a reported expression value and a codon/RNA metric to link through sequence and structure navigation. It does not require an experimental mRNA measurement.",
+  "dataset": {
+    "name": "GDPa1_v1.2_20250814.csv",
+    "source": "https://github.com/ginkgobioworks/abdev-benchmark/blob/main/data/GDPa1_v1.2_20250814.csv",
+    "source_methods": "https://doi.org/10.1080/19420862.2025.2593055",
+    "sha256": "4fed9d17118d587a46b369e2dd40941f42506e40a7850d8d896de37742a29c37",
+    "candidate_count_in_replay": 9,
+    "source_fields": [
+      "Titer",
+      "hc_protein_sequence",
+      "hc_dna_sequence",
+      "lc_protein_sequence",
+      "lc_dna_sequence"
+    ],
+    "sequence_pair_validation": {
+      "all_csv_heavy_chain_pairs": 246,
+      "all_csv_light_chain_pairs": 246,
+      "unique_start_offset_nt": 9,
+      "source_translation_plus_stop_matches": true,
+      "raw_sequences_in_evidence": false
+    },
+    "license_note": "The source dataset remains local and is not redistributed by this project."
+  },
+  "measurement_context": {
+    "metric": "Source-reported Titer",
+    "unit_in_source_dataset": "mg/L",
+    "source_article_method": "Valita Titer kit on clarified supernatant; the paper describes HEK Expi293F production for the 246-IgG dataset.",
+    "candidate_specific_batch_or_host_mapping": "not provided in the summary CSV",
+    "physical_sample_id": "not provided; left blank",
+    "replicate_error_and_n": "not provided in the summary CSV; left blank"
+  },
+  "verified_workflow": {
+    "reported_titer_paired_with_source_dna_and_protein": true,
+    "titer_x_calculated_codon_metrics_and_exact_source_cds": true,
+    "titer_x_calculated_whole_cds_rna_mfe_gui_replay": "docs/evidence/windows/priority-two/gdpa1-titer-rna-mfe-20261203/summary.json",
+    "plot_selection_to_exact_candidate_dna_cds_and_structure_residue": true,
+    "structure_to_source_codon_return": true,
+    "save_new_process_reopen_restores_candidate_analysis_and_plot": true,
+    "source_and_windows_package_gui_replays": true,
+    "titer_and_calculated_codon_metric_source_package_gui_replay_2026_12_04": true
+  },
+  "scientific_limits": [
+    "RNAfold MFE is calculated from the paired source DNA CDS; it is not measured RNA abundance or RNA structure.",
+    "The descriptive scatter is exploratory; no causality, expression prediction validity, or inferential correlation is claimed.",
+    "Candidate-level production batch, physical sample ID, replicate errors, and n remain unknown where the source summary does not provide them."
+  ],
+  "reassessment": "The prior internal AC-07 gate incorrectly treated measured mRNA as mandatory. The v1.1 wording accepts an experimental value linked to a codon/RNA indicator, so the reported GDPa1 Titer plus calculated whole-CDS CAI/tAI route meets this defined workflow scenario. Measured RNA, causality, prediction validity, and product-wide acceptance are not claimed.",
+  "gui_replay_2026_12_04": {
+    "script": "tests/gdpa1_real_data_replay.py",
+    "source_and_packaged_executable": {
+      "source": {
+        "initial_gui_pass": true,
+        "fresh_process_reopen_pass": true,
+        "page_errors": 0
+      },
+      "windows_package": {
+        "initial_gui_pass": true,
+        "fresh_process_reopen_pass": true,
+        "page_errors": 0,
+        "executable_sha256": "4acbc64ee10ddbb0613bd4de4ca4402c1b0a205b49ad39986ae5ef1e42a43dad"
+      }
+    },
+    "nine_candidate_workflow": {
+      "reported_titer_records_retained_after_reopen": 9,
+      "total_reported_measurement_records_retained_after_reopen": 27,
+      "titer_method_and_both_sources_visible_in_gui": true,
+      "physical_sample_id_left_blank_in_project_and_gui": true,
+      "candidate_row_id_not_written_as_physical_sample_id": true,
+      "unreported_replicate_error_and_n_left_blank": true,
+      "whole_cds_cai_and_tai_recomputed_from_source_dna_for_all_candidates": true,
+      "codon_metric_values_and_cds_identity_restored_after_reopen": true,
+      "titer_cai_scatter_contains_nine_paired_candidates": true,
+      "scatter_interpretation": "descriptive only; no causal or predictive validity claim",
+      "exact_experimental_structure_chains": 11,
+      "exactly_mapped_candidate_count": 8,
+      "unmapped_candidates_remain_unlinked": true,
+      "physical_sample_id_blank_in_all_27_measurement_rows": true
+    },
+    "exports": {
+      "comparison_workbook": "9 candidate pairs and 18 source records; values, units, and provenance matched Project",
+      "fasta": "466-aa heavy-chain sequence matched the source component",
+      "plot_png": "1920x1200, verified",
+      "structure_png": "1598x734, verified"
+    },
+    "visually_inspected_screenshots": [
+      "source/titer-source-record.png",
+      "package/titer-source-record.png"
+    ],
+    "raw_public_dataset_and_sequences_committed": false
+  },
+  "focused_validation": {
+    "final_dual_gui_replay_exit_code": 0,
+    "tests_test_measurements_py": "8 passed",
+    "git_diff_check": "passed",
+    "fixture_build_measurement_audit": "27 source measurements; all physical sample IDs blank; 9 candidates"
+  }
+}
