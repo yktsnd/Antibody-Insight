@@ -114,7 +114,7 @@ def verify_project(path, expected_sequences, sequence_file, measurement_file, ex
                 CONDITIONS, TABLE, "Reported", None, None, measurement_file.name, measurement_hash):
             raise AssertionError("The measurement, reported provenance, or unknown fields changed.")
 
-    required_structures = ({("6MXR", "H"), ("6MXS", "H"), ("6MY4", "L")}
+    required_structures = ({("6MXR", "H"), ("6MXR", "L"), ("6MXS", "H"), ("6MY4", "L")}
                            if require_structures else set())
     structures = {}
     with project.connection(path) as db:
@@ -164,9 +164,19 @@ def select_metric_and_bar_indices(page):
     return option, {row["label"]: index for index, row in enumerate(plotted)}, plotted
 
 
-def import_structure(page, pid, candidate, component_id, path, chain):
+def wait_for_structure(page, candidate, label, pdb, chain, coordinate=None):
+    expect(page.locator("#structureIdentity")).to_contain_text(candidate + " / " + label)
+    expect(page.locator("#fit")).to_be_enabled(timeout=30000)
+    expect(page.locator("#model option:checked")).to_contain_text(
+        f"{pdb}.cif · Experimental · Chain {chain}")
+    if coordinate is not None:
+        expect(page.locator("#coordinate")).to_have_text(coordinate, timeout=30000)
+    expect(page.locator("#molecule canvas")).to_have_count(1, timeout=30000)
+
+
+def import_structure(page, pid, candidate, label, component_id, path, chain, coordinate):
     page.locator(f'#tree .part[data-key="{component_id}"]').click()
-    expect(page.locator("#identity")).to_contain_text(candidate)
+    expect(page.locator("#identity")).to_contain_text(candidate + " / " + label)
     page.locator("#import").click()
     page.locator("#inputKind").select_option("Structure")
     page.locator("#chooseFile").click()
@@ -180,6 +190,50 @@ def import_structure(page, pid, candidate, component_id, path, chain):
     page.locator("#confirm").click()
     expect(page.locator("#importDialog")).not_to_be_visible(timeout=30000)
     expect(page.locator("#model option").filter(has_text=f"Chain {chain}")).to_have_count(1, timeout=30000)
+    wait_for_structure(page, candidate, label, path.name.removesuffix(".cif"), chain)
+
+
+def compare_variant_site(page, query_case, reference_case, candidate_ids, component_ids, bar_indices,
+                         label, position, query_symbol, reference_symbol,
+                         query_coordinate, reference_coordinate, screenshot_path):
+    select_plot_candidate(page, query_case, {"candidate_ids": candidate_ids}, bar_indices)
+    query_component = component_ids[(query_case["label"], label)]
+    reference_component = component_ids[(reference_case["label"], label)]
+    page.locator(f'#tree .part[data-key="{query_component}"]').click()
+    expect(page.locator("#identity")).to_contain_text(query_case["label"] + " / " + label)
+    page.locator("#pos").fill(str(position))
+    page.locator("#pos").press("Enter")
+    wait_for_structure(page, query_case["label"], label, query_case["pdb"],
+                       "H" if label == HEAVY_LABEL else "L", query_coordinate)
+    expect(page.locator(f'#sequenceBody .base[data-base="{position}"]')).to_have_text(query_symbol)
+
+    page.locator("#reference").select_option(reference_component)
+    align = page.get_by_role("button", name="Align sequences", exact=True)
+    expect(align).to_be_visible(timeout=30000)
+    align.click()
+    inspect = page.get_by_role("button", name="Inspect aligned reference", exact=True)
+    expect(inspect).to_be_visible(timeout=30000)
+    differences = page.locator("#sequenceBody .base.diff").evaluate_all(
+        "elements => elements.map(element => ({symbol:element.textContent.trim(),title:element.title}))")
+    expected_symbols = [query_symbol, reference_symbol]
+    expected_mapping = f"query {position} · reference {position}"
+    if ([item["symbol"] for item in differences] != expected_symbols
+            or len(differences) != 2
+            or any(expected_mapping not in item["title"] for item in differences)):
+        raise AssertionError("The displayed aligned difference or its sequence-coordinate mapping changed.")
+    page.screenshot(path=str(screenshot_path))
+
+    inspect.click()
+    wait_for_structure(page, reference_case["label"], label, reference_case["pdb"],
+                       "H" if label == HEAVY_LABEL else "L", reference_coordinate)
+    expect(page.locator("#pos")).to_have_value(str(position))
+    expect(page.locator(f'#sequenceBody .base[data-base="{position}"]')).to_have_text(reference_symbol)
+    page.screenshot(path=str(screenshot_path.with_name(
+        screenshot_path.stem + "-inspected-structure.png")))
+    return {"query": query_case["label"], "reference": reference_case["label"],
+            "component": label, "sequence_position": position,
+            "difference": f"{query_symbol}/{reference_symbol}",
+            "aligned_reference_coordinate": reference_coordinate}
 
 
 def initial_gui(page, pid, paths, output, expected_sequences, measurements, coordinate_hashes):
@@ -228,31 +282,47 @@ def initial_gui(page, pid, paths, output, expected_sequences, measurements, coor
     for pdb, author, label, position, symbol, coordinate in (
             ("6MXR", "H", HEAVY_LABEL, 102, "M", "Chain H · 98 · sequence 102"),
             ("6MXS", "H", HEAVY_LABEL, 102, "F", "Chain H · 98 · sequence 102"),
+            ("6MXR", "L", LIGHT_LABEL, 32, "S", "Chain L · 30B · sequence 32"),
             ("6MY4", "L", LIGHT_LABEL, 32, "R", "Chain L · 30B · sequence 32")):
         case = by_pdb[pdb]
         select_plot_candidate(page, case, setup, bar_indices)
         component_id = component_ids[(case["label"], label)]
-        import_structure(page, pid, case["label"], component_id, paths["public_data"] / f"{pdb}.cif", author)
+        import_structure(page, pid, case["label"], label, component_id,
+                         paths["public_data"] / f"{pdb}.cif", author, coordinate)
         page.locator("#pos").fill(str(position))
         page.locator("#pos").press("Enter")
-        expect(page.locator("#coordinate")).to_have_text(coordinate, timeout=30000)
+        wait_for_structure(page, case["label"], label, pdb, author, coordinate)
         expect(page.locator(f'#sequenceBody .base[data-base="{position}"]')).to_have_text(symbol)
         expect(page.locator("#focusResidue")).to_be_enabled()
         page.locator("#focusResidue").click()
         inspected.append((pdb, author, position, symbol))
 
+    sequence_comparisons = [
+        compare_variant_site(page, by_pdb["6MXR"], by_pdb["6MXS"], candidate_ids,
+                             component_ids, bar_indices, HEAVY_LABEL, 102, "M", "F",
+                             "Chain H · 98 · sequence 102", "Chain H · 98 · sequence 102",
+                             output / "heavy-chain-alignment.png"),
+        compare_variant_site(page, by_pdb["6MXR"], by_pdb["6MY4"], candidate_ids,
+                             component_ids, bar_indices, LIGHT_LABEL, 32, "S", "R",
+                             "Chain L · 30B · sequence 32", "Chain L · 30B · sequence 32",
+                             output / "light-chain-alignment.png"),
+    ]
+
     # Select the final point again to make the persisted target explicit.
-    case = by_pdb["6MY4"]
+    case = by_pdb["6MXR"]
     select_plot_candidate(page, case, setup, bar_indices)
     component_id = component_ids[(case["label"], LIGHT_LABEL)]
     page.locator(f'#tree .part[data-key="{component_id}"]').click()
     page.locator("#pos").fill("32")
     page.locator("#pos").press("Enter")
-    expect(page.locator("#coordinate")).to_have_text("Chain L · 30B · sequence 32", timeout=30000)
+    wait_for_structure(page, case["label"], LIGHT_LABEL, "6MXR", "L",
+                       "Chain L · 30B · sequence 32")
+    expect(page.locator('#sequenceBody .base[data-base="32"]')).to_have_text("S")
     expect(page.locator("#plot .point")).to_have_count(len(CASES))
     expect(page.locator("#metric option:checked")).to_contain_text(METRIC)
     expect(page.locator(f'#tree .candidate[data-key="{candidate_ids[case["label"]]}"]'))\
         .to_have_attribute("data-selected", "true")
+    page.screenshot(path=str(output / "restored-research-context.png"))
 
     plot_png = paths["plot_png"]
     page.locator("#exportPlot").click()
@@ -266,6 +336,8 @@ def initial_gui(page, pid, paths, output, expected_sequences, measurements, coor
                                  paths["measurement"], coordinate_hashes)
     return {"before_reopen": before, "after_save": after, "plotted_candidate_count": len(plotted),
             "plot_metric_restored_target": True, "sequence_to_structure_residues": len(inspected),
+            "sequence_comparison_sites": sequence_comparisons,
+            "plot_candidate_reselected_after_aligned_reference": True,
             "plot_png_bytes": len(raw_png), "plot_png_dimensions": [1920, 1200],
             "unknown_sample_lot_error_and_n_remain_unreported": True}
 
@@ -274,7 +346,7 @@ def reopened_gui(page, paths, expected_sequences, coordinate_hashes):
     expect(page.locator("#count")).to_have_text(str(len(CASES)), timeout=20000)
     verified, candidate_ids, component_ids = verify_project(
         paths["database"], expected_sequences, paths["sequence"], paths["measurement"], coordinate_hashes)
-    case = next(item for item in CASES if item["pdb"] == "6MY4")
+    case = next(item for item in CASES if item["pdb"] == "6MXR")
     component_id = component_ids[(case["label"], LIGHT_LABEL)]
     expect(page.locator(f'#tree .candidate[data-key="{candidate_ids[case["label"]]}"]'))\
         .to_have_attribute("data-selected", "true")
@@ -283,7 +355,11 @@ def reopened_gui(page, paths, expected_sequences, coordinate_hashes):
     expect(page.locator("#identity")).to_contain_text(case["label"] + " / " + LIGHT_LABEL)
     expect(page.locator("#pos")).to_have_value("32")
     expect(page.locator("#coordinate")).to_have_text("Chain L · 30B · sequence 32")
-    expect(page.locator("#sequenceBody .base[data-base='32']")).to_have_text("R")
+    expect(page.locator("#fit")).to_be_enabled(timeout=30000)
+    expect(page.locator("#model option:checked")).to_contain_text(
+        "6MXR.cif · Experimental · Chain L")
+    expect(page.locator("#molecule canvas")).to_have_count(1, timeout=30000)
+    expect(page.locator("#sequenceBody .base[data-base='32']")).to_have_text("S")
     expect(page.locator("#metric option:checked")).to_contain_text(METRIC)
     expect(page.locator("#plot .point")).to_have_count(len(CASES), timeout=30000)
     details = page.locator("#plot").evaluate("""element => element.data.flatMap(trace =>
@@ -331,7 +407,7 @@ def replay(public_data, output, executable=None):
         "verified": observed,
         "raw_workbooks_project_and_png_in_repository": False,
         "limitations": [
-            "Three candidate-specific experimental chains were imported through the GUI; other candidates were not used for structure inspection.",
+            "Four candidate-specific experimental chains were imported through the GUI across three of four measured variants; the fourth candidate was not used for structure inspection.",
             "The article does not report candidate-specific preparation ID, error, or n in the selected Table 2 rows; these remain unknown.",
             "This is a public-data workflow replay, not same-lot structural validation or predictive SAP validation.",
             "Sequence rows remain unannotated; no CDS or Feature coordinates were inferred."
