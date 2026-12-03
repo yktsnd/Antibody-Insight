@@ -591,7 +591,7 @@ Q1・Q3・Q5・Q7・Q27・Q28・Q33・Q35、R-13・R-17・R-27・R-32・R-34、A
 | AC-21 | 同義置換・構造変更・実験値変更 | 部分確認 | tests/test_cache_dependencies.py・docs/evidence/windows/priority-two/analysis-cache-dependencies-20261203/summary.json | 同義置換/座標変更/別出典の測定追加に対するProject/Desktop APIの再計算とキャッシュ再利用。GUIでの測定記録の訂正・置換操作は未確認。 |
 | AC-22 | オフライン・強制終了・破損入力 | 実装中 | recovery.json | 書込プロセスをコミット前に終了し、原本・行のロールバックと再試行を確認。WebViewオフライン再読を検査。OS全体の通信監査・長期運用は未検証。 |
 | AC-23 | 長時間の構造切り替え・拡大縮小 | 未確認 | — | 長時間の切替でメモリ・GPU使用量を測る。 |
-| AC-24 | 研究資料の出力 | 実装中 | comparison.json・comparison-figure.png・reference-replay.json | 選択候補を含む図と定量Excelを再読。参照ヒストグラムPNGは出典・母集団・条件・候補名付き、Excelは参照構成員・候補元行・除外理由を保持。構造PNGは出典・残基・フィット範囲付き。配列図と資料全体の受入が残る。 |
+| AC-24 | 研究資料の出力 | 実装中 | comparison.json・comparison-figure.png・reference-replay.json・priority-two/sequence-svg-20261203/source/sequence-replay.json・package/sequence-replay.json | 選択候補を含む図と定量Excelを再読。参照ヒストグラムPNGは出典・母集団・条件・候補名付き、Excelは参照構成員・候補元行・除外理由を保持。構造PNGは出典・残基・フィット範囲付き。配列SVGは1始まり残基対応、ギャップ、未整列位置の注記、選択状態、出典をソース/配布GUIで照合。AC-24全体は他の研究資料出力を含むため継続。 |
 | AC-25 | 基本版だけを利用 | 未確認 | — | 実案件の外部設計検証から納品まで基本版で実施する。 |
 | AC-26 | AI拡張で研究相談・画面操作 | 未確認 | — | ローカルLLM・MCPで許可された既存操作と境界を検証する。 |
 | V-01 | SnapGene Viewer現行版の観察機能・指標との厳密な対応 | 未確認 | — | 無料Viewerと有償機能の一次資料・実操作を突き合わせる。 |
@@ -946,3 +946,19 @@ Courtois et al. Table 3を使う実GUI操作をソース版とWindows配布版�
 値を含まない追跡用集計は[サマリーJSON](docs/evidence/windows/priority-two/bevacizumab-sap-20261203/summary.json)。著作権と再利用条件が未確認の論文数値、値が見えるスクリーンショット、データ同梱の再走スクリプトと出力ブックはローカル保持とし、GitHubには含めない。
 
 この変更はR-27の候補対誤差表示に対する実装・実測である。元研究の不確実性表示とGUI往復は改善したが、同一ロットの測定/構造対応、独立SAP実装との数値照合、予測妥当性は確認していない。AC-08の全科学要件と製品全体の受入は未完了であり、合格とは扱わない。
+
+## 2026-12-03 AC-24 配列比較図のSVG出力（変更前スコープ）
+
+対象は聞き取りQ2・Q8・Q32、要求R-34、受入AC-24、技術検証V-09。Sequencesペインに現在表示している配列またはアラインメント範囲を、候補・構成要素・位置・差異・選択状態・出典が識別できる自己完結SVGとして保存する。既存FASTA、Plot PNG、Structure PNG、比較Excelの出力経路は重複実装しない。
+
+入力は選択中の配列、任意の比較対象、現在の整列結果または可視範囲、候補名・成分名・元ファイル名・SHA-256。出力は利用者が保存先を選ぶローカルSVGである。正常例は通常のSequences操作で表示範囲を選び、アラインメント列と候補残基番号、色分け、選択位置、整列法、出典をSVG内で目視・文字照合でき、保存後もベクター画像として再読できること。境界例はギャップ、同一文字、複数最適整列、未整列の位置比較、配列長によるズーム範囲、ファイル保存キャンセル、不正SVGであり、位置対応・整列の一意性・元データを推測または改変しない。まず実装前に記載したこの範囲でUIとローカル保存境界を実装し、ソース版・配布版GUIで再走する。配列の一部を図として出力する機能であり、全種類の研究資料出力やAC-24全体の合格を意味しない。
+
+### 実装・検証結果
+
+Sequences見出しに`Save sequence SVG…`を追加した。現在の整列窓または最大96文字の生配列可視範囲から、クエリ/参照の文字・1始まり残基位置、候補/成分名、component key、入力ファイル名・SHA-256、差異・ギャップ・選択位置、整列法・一致率を自己完結SVGへ出す。複数最適整列では「1つの整列表示であり残基転送不可」の注意を保持する。96文字を超える非整列表示では、文字レベルの範囲へズームするまで保存を無効にする。Desktop bridgeはSVG要素/属性を許可リストで検査し、DTD/Entity、script、foreignObject、外部参照、不正形式を拒否し、既存ローカル保存処理で原子的に書き込む。
+
+通常GUI再走は20列のAA比較（18一致/19対応列/1ギャップ）で、SVGの配列文字列と各列対応を画面内alignment objectから再構成して完全一致させ、選択位置4、差異色、候補名、出典、ハッシュを確認した。未整列の同位置比較は「未整列位置比較」として区別し、可視範囲の文字列を照合した。反復配列の複数最適整列は画面と出力に警告を保ち、残基転送操作なしを確認した。120 nt DNAでは全長表示の保存無効化と拡大後の4 nt範囲SVG出力を確認した。ソースGUI/Windows配布GUI両方で実操作し、出力SVGは別WebViewで描画して目視、GUI JavaScript errorは0件、WebView2は158.0.4370.45。安全な正/負/キャンセル/古いsession/拡張子境界の単体試験8件、全回帰188件が成功し、JavaScript構文、Python compileall、`git diff --check`も成功した。ビルド版実行ファイルSHA-256は`5CC80B75528437A54E27D591FBBFEFDABE09684E0E3E7C2A71FE71D79A246E96`、Windows ZIPは38,416,069 bytes・SHA-256 `7572F87BB2A4BFA948B13C62545C45C56CFCF1E0E33AD8E966BE01CACC5D0FD1`。実測は[サマリー](docs/evidence/windows/priority-two/sequence-svg-20261203/summary.json)と[ソースGUI](docs/evidence/windows/priority-two/sequence-svg-20261203/source/sequence-replay.json)、[配布GUI](docs/evidence/windows/priority-two/sequence-svg-20261203/package/sequence-replay.json)に記録した。
+
+### 未解決
+
+本証拠は合成AA/DNAデータによる表示範囲SVG出力のGUI確認であり、AC-24全体の研究資料出力、実研究資料での再利用、全種類の出力形式、研究者本人の受入は示さない。Plot/Structure/比較Excelと本配列図を含む一連の資料作成・再読を継続確認し、AC-24および製品全体は合格扱いしない。

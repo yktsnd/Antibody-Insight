@@ -1,0 +1,22 @@
+{
+  "pass": true,
+  "dataset": "synthetic AA alignments and visible DNA range",
+  "alignment_unique": true,
+  "alignment_method": "Biopython 1.88 \u00b7 global \u00b7 match +2 \u00b7 mismatch \u22121 \u00b7 gap open \u22125 \u00b7 extend \u22121",
+  "matches": 18,
+  "paired_columns": 19,
+  "columns": 20,
+  "selected_query_position": 4,
+  "svg_bytes": 11939,
+  "svg_sha256": "6a0b1b5d5003702901263cc6058977c19b82afaf34130d1277a9c2886d04a813",
+  "svg_contains_candidate_ids_and_sources": true,
+  "svg_contains_selected_and_difference_colors": true,
+  "unaligned_position_comparison_explicit": true,
+  "ambiguous_alignment_warning_preserved": true,
+  "ambiguous_alignment_transfer_disabled": true,
+  "ambiguous_svg_matches_displayed_columns": true,
+  "dna_full_range_export_disabled_above_96": true,
+  "dna_zoomed_range_svg": true,
+  "webview": "158.0.4370.45",
+  "page_errors": []
+}

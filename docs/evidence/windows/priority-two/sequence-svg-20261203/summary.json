@@ -1,0 +1,73 @@
+{
+  "acceptance": "AC-24 partial evidence; remains in progress",
+  "traceability": {
+    "interview_questions": ["Q2", "Q8", "Q32"],
+    "requirements": ["R-34"],
+    "acceptance_criteria": ["AC-24"],
+    "technical_verification": ["V-09"]
+  },
+  "feature": {
+    "format": "Self-contained SVG",
+    "scope": "Current aligned columns or visible raw sequence range",
+    "metadata": ["candidate", "component", "component key", "source filename", "source SHA-256", "residue positions", "alignment method", "selection", "differences and gaps"],
+    "raw_sequence_limit": 96,
+    "multiple_optimal_alignment_warning": true,
+    "local_save_dialog": true,
+    "svg_content_allowlist": ["svg", "title", "desc", "rect", "text"]
+  },
+  "source_gui": {
+    "result": "pass",
+    "evidence": "source/sequence-replay.json",
+    "webview": "158.0.4370.45",
+    "page_errors": [],
+    "aligned_aa_columns": 20,
+    "aligned_aa_matches": 18,
+    "paired_columns": 19,
+    "gap_columns": 1,
+    "selected_query_position": 4,
+    "unaligned_position_comparison_explicit": true,
+    "ambiguous_alignment_warning_preserved": true,
+    "ambiguous_alignment_transfer_disabled": true,
+    "dna_full_range_export_disabled_above_96": true,
+    "dna_zoomed_range_svg": true,
+    "visual_evidence": ["source/sequence-replay.png", "source/sequence-svg-rendered.png", "source/raw-position-rendered.png", "source/ambiguous-sequence-rendered.png", "source/visible-dna-rendered.png"],
+    "svg_evidence": ["source/sequence-comparison.svg", "source/unaligned-position-comparison.svg", "source/ambiguous-sequence.svg", "source/visible-dna.svg"]
+  },
+  "package_gui": {
+    "result": "pass",
+    "evidence": "package/sequence-replay.json",
+    "webview": "158.0.4370.45",
+    "page_errors": [],
+    "aligned_aa_columns": 20,
+    "aligned_aa_matches": 18,
+    "paired_columns": 19,
+    "gap_columns": 1,
+    "selected_query_position": 4,
+    "unaligned_position_comparison_explicit": true,
+    "ambiguous_alignment_warning_preserved": true,
+    "ambiguous_alignment_transfer_disabled": true,
+    "dna_full_range_export_disabled_above_96": true,
+    "dna_zoomed_range_svg": true,
+    "visual_evidence": ["package/sequence-replay.png", "package/sequence-svg-rendered.png", "package/raw-position-rendered.png", "package/ambiguous-sequence-rendered.png", "package/visible-dna-rendered.png"],
+    "svg_evidence": ["package/sequence-comparison.svg", "package/unaligned-position-comparison.svg", "package/ambiguous-sequence.svg", "package/visible-dna.svg"]
+  },
+  "tests": {
+    "focused_svg_boundary_tests": "8 passed",
+    "full_regression": "188 passed",
+    "javascript_syntax": "passed",
+    "python_compileall": "passed",
+    "git_diff_check": "passed"
+  },
+  "distribution": {
+    "build": "passed",
+    "executable_sha256": "5CC80B75528437A54E27D591FBBFEFDABE09684E0E3E7C2A71FE71D79A246E96",
+    "executable_bytes": 8426382,
+    "windows_zip_sha256": "7572F87BB2A4BFA948B13C62545C45C56CFCF1E0E33AD8E966BE01CACC5D0FD1",
+    "windows_zip_bytes": 38416537
+  },
+  "limits": [
+    "GUI export replay used synthetic AA/DNA records.",
+    "This verifies the sequence SVG slice only; it does not complete AC-24 or the product.",
+    "Researcher acceptance and reuse in a real research report remain unverified."
+  ]
+}

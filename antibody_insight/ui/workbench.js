@@ -452,11 +452,16 @@ function drawSequence() {
   updatePlasmidMap();
   by("identity").textContent=detail ? owner(detail.candidate)+" / "+detail.label : "";
   by("structureIdentity").textContent=detail ? owner(detail.candidate)+" / "+detail.label : "";
+  by("exportSequence").disabled=!detail;
   by("pos").disabled=by("reference").disabled=by("prev").disabled=by("next").disabled=!detail;
   by("seqScale").hidden=!detail||Boolean(alignment)||view.regionsOpen||(detail.kind==="AA"&&view.numberingOpen);
   if(!detail) {body.append(node("p","Select a component to inspect its sequence."));return;}
   const seq=detail.seq, pos=view.position, range=activeSequenceRange();
   const {start,end,width}=sequenceWindow();
+  by("exportSequence").disabled=!alignment&&width>96;
+  by("exportSequence").title=!alignment&&width>96
+    ?"Zoom to 96 residues or less to save a letter-level sequence image."
+    :"Save the visible sequence view with positions, differences, and source details.";
   by("sequenceZoom").value=seq.length===1?1000:Math.round(1000*(1-Math.log(width)/Math.log(seq.length)));
   const rangeText=(start+1)+"–"+end+(detail.kind==="DNA"?" nt":" aa");
   by("sequenceZoom").setAttribute("aria-valuetext",rangeText);
@@ -647,6 +652,116 @@ function drawAlignment(body) {
   const methods=node("details");methods.append(node("summary","Alignment method"),node("p",a.method),
     node("p","Identity counts exact letter matches in columns containing two letters. Ambiguous letters retain their input symbols."));
   body.append(methods);
+}
+function saveSequenceDiagram(){
+  if(!detail)return;
+  const currentAlignment=alignment, currentReference=reference;
+  const selectedRange=activeSequenceRange();
+  let columns, windowLabel, isAligned=Boolean(currentAlignment);
+  if(currentAlignment){
+    const index=currentAlignment.columns.findIndex(([query])=>query===view.position);
+    const start=Math.max(0,Math.min(currentAlignment.columns.length-1,
+      view.alignmentWindow??Math.floor(Math.max(0,index)/24)*24));
+    const end=Math.min(currentAlignment.columns.length,start+24);
+    columns=currentAlignment.columns.slice(start,end).map(([query,ref],offset)=>({
+      column:start+offset+1,
+      query:query===null?null:{position:query,letter:detail.seq[query-1]},
+      reference:ref===null?null:{position:ref,letter:currentReference.seq[ref-1]}
+    }));
+    windowLabel="Alignment columns "+(start+1)+"–"+end+" of "+currentAlignment.columns.length;
+  }else{
+    const {start,end,width}=sequenceWindow();
+    if(width>96)throw new Error("Zoom to 96 residues or less to save a letter-level sequence image.");
+    columns=Array.from({length:end-start},(_,offset)=>{
+      const position=start+offset;
+      return {column:position+1,
+        query:{position:position+1,letter:detail.seq[position]},
+        reference:currentReference&&position<currentReference.seq.length
+          ?{position:position+1,letter:currentReference.seq[position]}:null};
+    });
+    windowLabel="Record positions "+(start+1)+"–"+end+" of "+detail.seq.length+
+      (detail.kind==="DNA"?" nt":" aa");
+  }
+  const escape=value=>String(value??"").replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g,"")
+    .replace(/[&<>"']/g,char=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&apos;"}[char]));
+  const queryName=owner(detail.candidate)+" / "+detail.label;
+  const referenceName=currentReference
+    ?(currentReference.candidate?owner(currentReference.candidate)+" / ":
+      currentReference.dataset==="Library"?"Library / ":currentReference.dataset==="Design base"?"Design base / ":"")+
+      currentReference.label
+    :"None";
+  const recordLine=(label,record)=>label+" source · "+(record.filename||record.dataset||"source unavailable")+
+    (record.hash?" · SHA-256 "+record.hash:"");
+  const metadata=[
+    "Query · "+queryName+" · "+detail.kind+" · "+detail.seq.length+(detail.kind==="DNA"?" nt":" aa")+" · component key "+detail.id,
+    recordLine("Query",detail),
+    "Reference · "+referenceName+(currentReference?" · "+currentReference.kind+" · "+currentReference.seq.length+
+      (currentReference.kind==="DNA"?" nt":" aa")+" · component key "+currentReference.id:""),
+    ...(currentReference?[recordLine("Reference",currentReference)]:[]),
+    windowLabel,
+    ...(selectedRange?["Selected query range · "+selectedRange.start+"–"+selectedRange.end+
+      (detail.kind==="DNA"?" nt":" aa")]:[]),
+    "Selected query position · "+view.position+" "+detail.seq[view.position-1]
+  ];
+  const wrapped=metadata.flatMap(line=>{
+    const out=[];for(let index=0;index<line.length;index+=142)out.push(line.slice(index,index+142));return out;
+  });
+  const width=1080, left=248, cellWidth=32, cellsPerLine=24;
+  const metaTop=68, metaLineHeight=17, gridTop=metaTop+wrapped.length*metaLineHeight+22;
+  const lineCount=Math.ceil(columns.length/cellsPerLine), rowCount=currentReference?2:1;
+  const lineHeight=rowCount===2?82:48, gridHeight=lineCount*lineHeight;
+  const footerTop=gridTop+gridHeight+20, height=footerTop+112;
+  const out=[`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">`,
+    `<title>${escape("Sequence view · "+queryName+(currentReference?" compared with "+referenceName:""))}</title>`,
+    `<desc>${escape(metadata.join(". "))}</desc>`,
+    `<rect x="0" y="0" width="${width}" height="${height}" fill="#ffffff"/>`,
+    `<text x="40" y="42" fill="#15383b" font-family="Segoe UI,Arial,sans-serif" font-size="22" font-weight="700">${escape(currentReference?"Sequence comparison":"Sequence view")}</text>`];
+  wrapped.forEach((line,index)=>out.push(`<text x="40" y="${metaTop+index*metaLineHeight}" fill="#395558" font-family="Segoe UI,Arial,sans-serif" font-size="12">${escape(line)}</text>`));
+  for(let line=0;line<lineCount;line++){
+    const lineColumns=columns.slice(line*cellsPerLine,(line+1)*cellsPerLine);
+    const top=gridTop+line*lineHeight;
+    const rows=[{key:"query",label:"Query",record:detail}];
+    if(currentReference)rows.push({key:"reference",label:"Reference",record:currentReference});
+    rows.forEach((row,rowIndex)=>{
+      const y=top+22+rowIndex*38;
+      out.push(`<text x="40" y="${y+4}" fill="#15383b" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="700">${escape(row.label)}</text>`);
+      lineColumns.forEach((column,index)=>{
+        const cell=column[row.key],query=column.query,referenceCell=column.reference;
+        const difference=Boolean(currentReference)&&(!query||!referenceCell||query.letter!==referenceCell.letter);
+        const selected=row.key==="query"&&query?.position===view.position;
+        const inRange=row.key==="query"&&selectedRange&&query&&query.position>=selectedRange.start&&query.position<=selectedRange.end;
+        const fill=selected?"#076b62":difference?"#ffdfb5":inRange?"#d5eee5":"#eaf3f0";
+        const ink=selected?"#ffffff":"#15383b";
+        const x=left+index*cellWidth;
+        out.push(`<rect x="${x}" y="${y-17}" width="28" height="29" rx="2" fill="${fill}"/>`);
+        out.push(`<text x="${x+14}" y="${y+2}" fill="${ink}" font-family="Consolas,monospace" font-size="15" font-weight="700" text-anchor="middle">${escape(cell?.letter||"–")}</text>`);
+        const position=cell?.position;
+        if(index===0||index%5===0||index===lineColumns.length-1){
+          out.push(`<text x="${x+14}" y="${y+20}" fill="#5c7474" font-family="Consolas,monospace" font-size="9" text-anchor="middle">${escape(position??"–")}</text>`);
+        }
+      });
+    });
+    if(lineCount>1)out.push(`<text x="${width-40}" y="${top+14}" fill="#5c7474" font-family="Segoe UI,Arial,sans-serif" font-size="10" text-anchor="end">Block ${line+1}/${lineCount}</text>`);
+  }
+  const notes=[];
+  if(isAligned){
+    const identity=currentAlignment.paired?(100*currentAlignment.matches/currentAlignment.paired).toFixed(1)+"%":"Unavailable";
+    notes.push("Alignment · "+currentAlignment.method,
+      identity+" letter identity · "+currentAlignment.matches+" matches / "+currentAlignment.paired+
+        " paired columns · "+(currentAlignment.columns.length-currentAlignment.paired)+" gap columns");
+    if(!currentAlignment.unique)notes.push("Multiple optimal alignments · one displayed alignment is shown; residue transfer is unavailable.");
+  }else if(currentReference){
+    notes.push("Unaligned record-position comparison · differences compare equal record positions without alignment.");
+  }
+  if(currentReference){
+    if(selectedRange)notes.push("Selected query residue · dark teal · selected range · pale green · difference/gap · amber");
+    else notes.push("Selected query residue · dark teal · difference/gap · amber");
+  }else if(selectedRange)notes.push("Selected query residue · dark teal · selected range · pale green");
+  else notes.push("Selected query residue · dark teal");
+  notes.forEach((line,index)=>out.push(`<text x="40" y="${footerTop+index*18+12}" fill="#395558" font-family="Segoe UI,Arial,sans-serif" font-size="12">${escape(line)}</text>`));
+  out.push("</svg>");
+  const snapshot=out.join("");
+  return api().export_sequence_svg(project.session,snapshot).then(saved=>{if(saved)msg("Sequence SVG saved.");});
 }
 function drawCoding(body, features) {
   const strip=node("div"), label=node("label","CDS "), choose=node("select");
@@ -1745,6 +1860,7 @@ action("filter",drawTree,"input");action("metric",()=>{view.metric=by("metric").
 action("xMetric",()=>{view.xMetric=by("xMetric").value;const result=refreshComparison();drawTree();drawPlot();return Promise.all([result,save()]);},"change");
 action("exportComparison",async()=>{if(comparison && await api().export_comparison(project.session,comparison.token))msg("Comparison workbook exported.");});
 action("exportPlot",savePlot);
+action("exportSequence",saveSequenceDiagram);
 action("measureView",()=>{view.measureView=by("measureView").value;drawPlot();return save();},"change");
 action("plotBars",()=>{view.plotBars=!view.plotBars;drawPlot();return save();});
 action("measurementDetails",showMeasurementRecords);
