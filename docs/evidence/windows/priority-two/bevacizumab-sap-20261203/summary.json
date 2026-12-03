@@ -24,6 +24,14 @@
       "measured_records_with_sd_n": 5,
       "computed_records_with_sem_unknown_n": 5,
       "all_values_and_uncertainties_match": true,
+      "comparison_plot_error_bars": {
+        "x_type": "SEM",
+        "x_points": 5,
+        "y_type": "SD",
+        "y_points": 5,
+        "unknown_x_n_preserved": true
+      },
+      "comparison_error_export_match": true,
       "selected_target_restored": true,
       "axes_restored": {
         "y": "Aggregation rate (second-order fit)",
@@ -44,6 +52,14 @@
       "measured_records_with_sd_n": 5,
       "computed_records_with_sem_unknown_n": 5,
       "all_values_and_uncertainties_match": true,
+      "comparison_plot_error_bars": {
+        "x_type": "SEM",
+        "x_points": 5,
+        "y_type": "SD",
+        "y_points": 5,
+        "unknown_x_n_preserved": true
+      },
+      "comparison_error_export_match": true,
       "selected_target_restored": true,
       "axes_restored": {
         "y": "Aggregation rate (second-order fit)",
@@ -54,15 +70,16 @@
   "uncertainty_display": {
     "measured_axis": "Reported mean, SD and known sample n are visible and survive comparison export.",
     "computed_axis": "The source-reported SAP SE is stored as SEM on each Reference computed record. The source gives no SAP n, so it remains unknown and blank.",
+    "comparison_plot": "Each axis draws only its own reported error type; missing errors are omitted and unknown n remains unreported. Candidate pairs and axis source records retain uncertainty in comparison export.",
     "correlation": "Labeled descriptive; no inferential or predictive claim."
   },
   "regression": {
-    "passed": 177
+    "passed": 178
   },
   "distribution": {
-    "windows_zip_bytes": 38410533,
-    "windows_zip_sha256": "986aa504bc2319f97d3bf111aec84c51dd2c3419725a412dbd4dee87c2e621ff",
-    "application_exe_sha256": "8415ff32ef9e107c5114c0da80f9c2d899c78011e668b57188656ca381488e92"
+    "windows_zip_bytes": 38411054,
+    "windows_zip_sha256": "c1050523bc3396a91917e71f769c76e4688d3c4e79ece992f04529adc9cc51e1",
+    "application_exe_sha256": "fb7a9dac0b423b360236088bea4ed20fe187e6c38ab1d890a0a003f1c11afc48"
   },
   "not_claimed": [
     "variant experimental structures or glycan occupancy/conformations",
