@@ -1,0 +1,162 @@
+{
+  "pass": true,
+  "webview": "158.0.4370.45",
+  "errors": [],
+  "observations": {},
+  "interrupted_writer_exit": 73,
+  "integrity_check": "ok",
+  "partial_import_rows": 0,
+  "partial_source_retained": false,
+  "retry_candidates_added": 2,
+  "online_page_requests": [
+    {
+      "scheme": "http",
+      "host": "127.0.0.1",
+      "path": "/index.html"
+    },
+    {
+      "scheme": "http",
+      "host": "127.0.0.1",
+      "path": "/screen.css"
+    },
+    {
+      "scheme": "http",
+      "host": "127.0.0.1",
+      "path": "/workspace.css"
+    },
+    {
+      "scheme": "http",
+      "host": "127.0.0.1",
+      "path": "/vendor/plotly.js-basic-dist-min/plotly-basic.min.js"
+    },
+    {
+      "scheme": "http",
+      "host": "127.0.0.1",
+      "path": "/workbench.js"
+    },
+    {
+      "scheme": "http",
+      "host": "127.0.0.1",
+      "path": "/library_ui.js"
+    },
+    {
+      "scheme": "http",
+      "host": "127.0.0.1",
+      "path": "/design_ui.js"
+    },
+    {
+      "scheme": "http",
+      "host": "127.0.0.1",
+      "path": "/numbering.js"
+    },
+    {
+      "scheme": "http",
+      "host": "127.0.0.1",
+      "path": "/regions.js"
+    },
+    {
+      "scheme": "http",
+      "host": "127.0.0.1",
+      "path": "/properties.js"
+    },
+    {
+      "scheme": "http",
+      "host": "127.0.0.1",
+      "path": "/workspace.js"
+    },
+    {
+      "scheme": "http",
+      "host": "127.0.0.1",
+      "path": "/maps.js"
+    },
+    {
+      "scheme": "http",
+      "host": "127.0.0.1",
+      "path": "/vendor/3dmol/3Dmol-min.js"
+    }
+  ],
+  "observed_hosts": [
+    "127.0.0.1"
+  ],
+  "external_hosts": [],
+  "offline_page_requests": [
+    {
+      "scheme": "https",
+      "host": "offline-check.invalid",
+      "path": "/ping"
+    },
+    {
+      "scheme": "http",
+      "host": "127.0.0.1",
+      "path": "/index.html"
+    },
+    {
+      "scheme": "http",
+      "host": "127.0.0.1",
+      "path": "/screen.css"
+    },
+    {
+      "scheme": "http",
+      "host": "127.0.0.1",
+      "path": "/workspace.css"
+    },
+    {
+      "scheme": "http",
+      "host": "127.0.0.1",
+      "path": "/vendor/plotly.js-basic-dist-min/plotly-basic.min.js"
+    },
+    {
+      "scheme": "http",
+      "host": "127.0.0.1",
+      "path": "/workbench.js"
+    },
+    {
+      "scheme": "http",
+      "host": "127.0.0.1",
+      "path": "/library_ui.js"
+    },
+    {
+      "scheme": "http",
+      "host": "127.0.0.1",
+      "path": "/design_ui.js"
+    },
+    {
+      "scheme": "http",
+      "host": "127.0.0.1",
+      "path": "/numbering.js"
+    },
+    {
+      "scheme": "http",
+      "host": "127.0.0.1",
+      "path": "/regions.js"
+    },
+    {
+      "scheme": "http",
+      "host": "127.0.0.1",
+      "path": "/properties.js"
+    },
+    {
+      "scheme": "http",
+      "host": "127.0.0.1",
+      "path": "/workspace.js"
+    },
+    {
+      "scheme": "http",
+      "host": "127.0.0.1",
+      "path": "/maps.js"
+    },
+    {
+      "scheme": "http",
+      "host": "127.0.0.1",
+      "path": "/vendor/3dmol/3Dmol-min.js"
+    }
+  ],
+  "blocked_external_requests": [
+    "https://offline-check.invalid/ping"
+  ],
+  "external_block_probe": "blocked-before-network",
+  "online_reload": true,
+  "offline_reload": true,
+  "persisted_position": 2,
+  "offline_mode": "external HTTP(S)/WebSocket denied; loopback allowed"
+}

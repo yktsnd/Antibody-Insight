@@ -589,7 +589,7 @@ Q1・Q3・Q5・Q7・Q27・Q28・Q33・Q35、R-13・R-17・R-27・R-32・R-34、A
 | AC-19 | 数百候補・大規模参照データを使用 | 実装中 | catalog-performance.json | 300件一覧で配列や構造の転送を除外。参照DB・GUI応答が残る。 |
 | AC-20 | 重い計算中に連続して抗体を選び直す | 実装中 | comparison-load.json | 300候補・3,900行の比較応答前に2回選択し、最後の候補と点が一致。他の重い計算で再走する。 |
 | AC-21 | 同義置換・構造変更・実験値変更 | 部分確認 | tests/test_cache_dependencies.py・docs/evidence/windows/priority-two/analysis-cache-dependencies-20261203/summary.json | 同義置換/座標変更/別出典の測定追加に対するProject/Desktop APIの再計算とキャッシュ再利用。GUIでの測定記録の訂正・置換操作は未確認。 |
-| AC-22 | オフライン・強制終了・破損入力 | 実装中 | recovery.json | 書込プロセスをコミット前に終了し、原本・行のロールバックと再試行を確認。WebViewオフライン再読を検査。OS全体の通信監査・長期運用は未検証。 |
+| AC-22 | オフライン・強制終了・破損入力 | 実装中 | priority-two/ac22-network-20261203/summary.json・source/recovery.json・package/recovery.json | ソース版/配布版の実GUIでWebView要求hostがloopbackのみであること、外部HTTP(S)/WebSocket遮断下の再読・選択・描画・ノート保存、SQLite中断rollback/再試行を確認。OS/プロセス全体の通信監査と破損入力GUI境界は未検証。 |
 | AC-23 | 長時間の構造切り替え・拡大縮小 | 未確認 | — | 長時間の切替でメモリ・GPU使用量を測る。 |
 | AC-24 | 研究資料の出力 | 実装中 | comparison.json・comparison-figure.png・reference-replay.json・priority-two/sequence-svg-20261203/source/sequence-replay.json・package/sequence-replay.json | 選択候補を含む図と定量Excelを再読。参照ヒストグラムPNGは出典・母集団・条件・候補名付き、Excelは参照構成員・候補元行・除外理由を保持。構造PNGは出典・残基・フィット範囲付き。配列SVGは1始まり残基対応、ギャップ、未整列位置の注記、選択状態、出典をソース/配布GUIで照合。AC-24全体は他の研究資料出力を含むため継続。 |
 | AC-25 | 基本版だけを利用 | 未確認 | — | 実案件の外部設計検証から納品まで基本版で実施する。 |
@@ -639,7 +639,7 @@ Q1・Q7・Q21、R-21・R-33、AC-01、V-02。公開のSnapGeneサンプルDの�
 
 配布ZIPの再走は `tests/verify_windows.py dist/AntibodyInsight-Windows-x64.zip <公開入力の場所> docs/evidence/windows` を仮想環境のPythonで実行する。新しい一時フォルダに展開して全UI資産とソースを照合し、その実行ファイルを通常の案件パスから起動する。独立したクリーンOSでの試験は別途必要である。
 
-Q12・Q35、R-32・R-43、AC-22、V-12。保存中断とオフライン観察を検査する。一時案件への2行の取込で、1行の挿入後・コミット前に別プロセスを終了し、原本・候補・配列とSQLite整合性を再確認して同じ入力を再試行する。同じ配布物でWebViewをオフライン設定にし、ファイルからの再読み込み、配列・構造・グラフとメモ保存を再走する。監視範囲はWebViewのページ要求であり、OS全体の通信監査とは区別する。
+Q12・Q35、R-32・R-43、AC-22、V-12。保存中断と外部通信のない通常利用を検査する。一時案件への2行の取込で、1行の挿入後・コミット前に別プロセスを終了し、原本・候補・配列とSQLite整合性を再確認して同じ入力を再試行する。ソース版・配布版の実GUIでHTTP(S)/WebSocket要求先を記録し、loopback以外のhostがないことを確認する。再読・選択・Plot/Structure描画・メモ保存は、非loopback HTTP(S)/WebSocketを遮断しloopbackを許可したWebView上でも再走する。これはOS切断試験ではない。監視範囲はWebViewのページ要求であり、PythonプロセスやOS全体の通信監査とは区別する。
 
 Q21・Q23、R-19〜21・R-41、AC-03、V-09。全長・注釈・塩基へ縮尺を変えても研究者が選んだ原本位置を保持する。入力は配列長、注釈の区間と向き、選択位置。広い範囲は注釈を元座標軸に示し、狭い範囲は実際の文字と対応CDSのコドンを表示する。公開抗体M27660.1の分割コドンを固定して拡大・縮小し、末端位置の丸め、未注釈・全長より短い入力、再開後の範囲を検査する。環状原点をまたぐ注釈も原本の分割区間を使う。
 
@@ -962,3 +962,9 @@ Sequences見出しに`Save sequence SVG…`を追加した。現在の整列窓�
 ### 未解決
 
 本証拠は合成AA/DNAデータによる表示範囲SVG出力のGUI確認であり、AC-24全体の研究資料出力、実研究資料での再利用、全種類の出力形式、研究者本人の受入は示さない。Plot/Structure/比較Excelと本配列図を含む一連の資料作成・再読を継続確認し、AC-24および製品全体は合格扱いしない。
+
+## 2026-12-03 AC-22 WebView通信先の実GUI監査
+
+対象は聞き取りQ12・Q35・Q40、要求R-32・R-43、受入AC-22、技術検証V-12。既存の異常終了時のSQLite rollbackへ、通常起動・選択・描画中のWebView要求URL記録と、外部HTTP(S)/WebSocketを遮断しloopbackを許可したGUI再走を加える。入力はローカル合成Projectとソース版/配布版アプリ。出力はHTTP(S)/WebSocket要求host/scheme、再読後の候補位置・Note状態、SQLite integrity checkである。通常例ではloopback以外のhostへ要求せず、外部egress遮断下でもProject表示・位置選択・Plot/Structure・Note保存を維持する。境界例は予期しない非loopback URL、強制終了後の部分入力、再試行であり、Project破損や二重取り込みを起こさない。これはOSネットワーク切断ではなくPlaywrightのWebView要求遮断である。ローカルアプリのWebView要求だけを観測し、Python依存ライブラリやOS全体のネットワーク監査へ主張を広げない。
+
+ソース版・配布版ともWebView2 158.0.4370.45。通常再読の13件はすべて `127.0.0.1` で、予期しない外部hostは0件。Playwrightの外部HTTP(S)/WebSocket遮断を設定し、予約済み`.invalid`への画面遷移要求がWebView内で捕捉され、外へ到達せずabortすることも確認した。遮断下で配列、Plot、構造の選択・描画とNote保存が成功し、再開後の位置2とNoteを照合した。各実行の遮断区間はloopback要求13件と、意図的に遮断した`.invalid`要求1件。別プロセスを実際に終了した取込は終了コード73、部分候補0・部分sourceなし、SQLite `integrity_check=ok`、再試行で候補2件追加。 [集約](docs/evidence/windows/priority-two/ac22-network-20261203/summary.json)、[ソース版](docs/evidence/windows/priority-two/ac22-network-20261203/source/recovery.json)、[配布版](docs/evidence/windows/priority-two/ac22-network-20261203/package/recovery.json)、[画面記録](docs/evidence/windows/priority-two/ac22-network-20261203/source/online-local-workspace.png)・[外部遮断下](docs/evidence/windows/priority-two/ac22-network-20261203/package/offline-local-workspace.png)。PlaywrightによるWebView要求の範囲であり、OS/Pythonプロセス全体の通信、実際のOSネットワーク切断、破損ファイルをGUIから取り込む全境界は未検証。

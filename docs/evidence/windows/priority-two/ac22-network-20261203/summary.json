@@ -1,0 +1,87 @@
+{
+  "evidence_id": "AC-22-WebView-network-and-recovery-2026-12-03",
+  "requirements": {
+    "interview": [
+      "Q12",
+      "Q35",
+      "Q40"
+    ],
+    "product": [
+      "R-32",
+      "R-43"
+    ],
+    "acceptance": [
+      "AC-22"
+    ],
+    "technical": [
+      "V-12"
+    ]
+  },
+  "network_scope": "WebView HTTP(S)/WebSocket page requests only; not an OS or Python-process network audit.",
+  "external_block": "Playwright route denies non-loopback HTTP(S)/WebSocket requests and allows loopback. A reserved .invalid navigation is used to verify the route aborts before network access; this is not an OS-level offline test.",
+  "runs": {
+    "source": {
+      "pass": true,
+      "webview": "158.0.4370.45",
+      "online_webview_requests": 13,
+      "online_hosts": [
+        "127.0.0.1"
+      ],
+      "unexpected_external_hosts": [],
+      "egress_blocked_webview_requests": 14,
+      "egress_blocked_hosts": [
+        "127.0.0.1",
+        "offline-check.invalid"
+      ],
+      "blocked_external_requests": [
+        "https://offline-check.invalid/ping"
+      ],
+      "external_block_probe": "blocked-before-network",
+      "online_reload_and_workspace_interaction": true,
+      "egress_blocked_reload_and_workspace_interaction": true,
+      "persisted_position": 2,
+      "note_saved_and_verified": true,
+      "interrupted_writer_exit": 73,
+      "sqlite_integrity_check": "ok",
+      "partial_import_rows": 0,
+      "partial_source_retained": false,
+      "retry_candidates_added": 2,
+      "screenshots": [
+        "source/online-local-workspace.png",
+        "source/offline-local-workspace.png"
+      ]
+    },
+    "package": {
+      "pass": true,
+      "webview": "158.0.4370.45",
+      "online_webview_requests": 13,
+      "online_hosts": [
+        "127.0.0.1"
+      ],
+      "unexpected_external_hosts": [],
+      "egress_blocked_webview_requests": 14,
+      "egress_blocked_hosts": [
+        "127.0.0.1",
+        "offline-check.invalid"
+      ],
+      "blocked_external_requests": [
+        "https://offline-check.invalid/ping"
+      ],
+      "external_block_probe": "blocked-before-network",
+      "online_reload_and_workspace_interaction": true,
+      "egress_blocked_reload_and_workspace_interaction": true,
+      "persisted_position": 2,
+      "note_saved_and_verified": true,
+      "interrupted_writer_exit": 73,
+      "sqlite_integrity_check": "ok",
+      "partial_import_rows": 0,
+      "partial_source_retained": false,
+      "retry_candidates_added": 2,
+      "screenshots": [
+        "package/online-local-workspace.png",
+        "package/offline-local-workspace.png"
+      ]
+    }
+  },
+  "interpretation": "Routine page loads used loopback only. The only intercepted external request is the deliberate reserved .invalid probe, aborted by Playwright before reaching the network. Local workspace operations passed while non-loopback HTTP(S)/WebSocket was denied. This does not prove that the full process/OS remains offline."
+}
