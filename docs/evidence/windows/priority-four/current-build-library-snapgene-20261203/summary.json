@@ -1,0 +1,67 @@
+{
+  "recorded_on": "2026-12-03",
+  "purpose": "Current-source and current-package Library/Design GUI replay using published SnapGene parser fixtures",
+  "traceability": {
+    "interview": ["Q1", "Q2", "Q6", "Q15", "Q19", "Q26", "Q27", "Q34"],
+    "requirements": ["R-06", "R-09", "R-12", "R-14", "R-19", "R-22", "R-33", "R-36"],
+    "acceptance": ["AC-11", "AC-16", "AC-17"],
+    "technical": ["V-07", "V-09", "V-11", "V-12"]
+  },
+  "fixture_source": {
+    "repository": "https://github.com/biopython/biopython",
+    "tag": "biopython-188",
+    "tag_commit": "d7e4b8b19399668b09442a5b35765d9186b5f665",
+    "directory": "Tests/SnapGene",
+    "files": {
+      "sample-d.dna": {"bytes": 15730, "sha256": "9f2b69c06c2a49f23bd41d02672fbd4ee037ce8b575e754be79bac9834130fa3"},
+      "looped_feature.dna": {"bytes": 10715, "sha256": "4812fccc232c3d3b7874e70b92e2bf252d9cb2052d98e7f90348b73c03877e11"},
+      "looped_feature_origin.dna": {"bytes": 12770, "sha256": "984fafde845f599a1162386b3ea587ca5833a2c0f8ea5f74436602726289c6c4"}
+    }
+  },
+  "current_package": {
+    "package_source_tree_commit": "38623be8e54007519415f0f06118d5ccf7822869",
+    "source_replay_commit": "818d0b2177dd3a6e3955c2e8a03f88a432ed5723",
+    "executable_sha256": "D4A036C916758C18AE6F2D5CF30C9AA21E9D9C9FCC9819CAA6C1E166BFD1BE69",
+    "windows_zip_bytes": 38413046,
+    "windows_zip_sha256": "AF09C5EF77FC7B0AE6938B473F9F4149A7B5CABB6BEBFDD1CB0BFC15D8BA8115"
+  },
+  "environment": {"os": "Windows 11", "webview2": "158.0.4370.45"},
+  "gui_replay": {
+    "source": {"pass": true, "javascript_errors": 0},
+    "windows_package": {"pass": true, "javascript_errors": 0},
+    "snapgene": {
+      "project_import_features_topology_source_hash_match": true,
+      "library_registration_annotations_source_bytes_and_hash_retained": true,
+      "library_reopen": true,
+      "existing_sequence_viewer_comparison_identity": "100%",
+      "reuse_added_to_explicit_candidate": true,
+      "design": "1 nt inserted before position 201 from Library base",
+      "feature_coordinates_shifted_and_retained": true,
+      "change_intent_and_base_hash_retained": true,
+      "saved_to_explicit_candidate": true,
+      "delivery_fasta_length_nt": 1001,
+      "delivery_fasta_matches_designed_sequence": true,
+      "circular_origin_spanning_feature_and_topology_retained": true
+    },
+    "library_design": {
+      "signal_peptide_component_comparison_and_reuse": true,
+      "annotated_cds_translation_and_mature_region_update": true,
+      "stop_and_frameshift_warnings": true,
+      "undo_redo_after_restart": true
+    },
+    "negative_input": {
+      "out_of_range_design_rejected": true,
+      "source_host_log_contains_expected_value_error": true,
+      "gui_replay_continued": true,
+      "javascript_errors": 0
+    },
+    "screenshots_visually_inspected_in_both_runtimes": true
+  },
+  "limits": [
+    "The SnapGene files are published parser fixtures and do not represent an antibody research construct.",
+    "The invalid-range negative case logs a Python ValueError at the source GUI bridge; the UI replay continues and the edit is rejected.",
+    "Signal-peptide biological activity or cleavage position is not inferred from synthetic scenarios.",
+    "This operation does not establish full AC-11/AC-16 scientific acceptance or full-product acceptance.",
+    "Raw fixtures, screenshots and projects remain local and are not committed."
+  ]
+}

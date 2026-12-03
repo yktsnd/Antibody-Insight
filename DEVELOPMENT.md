@@ -1,5 +1,17 @@
 # 開発記録
 
+## 2026-12-03 優先④ 現行ソース/配布版でLibrary・Design再走（変更前スコープ）
+
+対象は聞き取りQ1・Q2・Q6・Q15・Q19・Q26・Q27・Q34、要求R-06・R-09・R-12・R-14・R-19・R-22・R-33・R-36、受入AC-11・AC-16・AC-17、技術検証V-07・V-09・V-11・V-12。現行のLibrary/Design機能に変更を加えず、同じソース版と最新Windows配布版で、公開Biopython 1.88 SnapGene fixtureによる`.dna`受領→Project/Library登録→Sequences比較→明示候補への再利用→Design差分→FASTA出力をGUI再走する。入力は公式タグ`biopython-188`の`sample-d.dna`、`looped_feature.dna`、`looped_feature_origin.dna`。正常例は原本バイト・注釈・Topology・SHA-256が保存/再開で保たれ、201番目前への1 nt挿入後に注釈座標を移し、Project登録と納品FASTAがDesign配列に一致すること。境界例は環状レコードの原点をまたぐFeature部品順を維持すること、CDS注釈のないDNAでは翻訳整合性を推測しないこと。LibraryのSP比較/再利用、翻訳警告、Undo/Redo、別プロセス再開も合成フィクスチャで確認する。研究者由来の配列・生物学的設計効果は入力・評価しない。
+
+### 実測結果
+
+ソース版と最新Windows配布版のGUI再走は両方`pass=true`、JavaScript page error 0件、WebView2 158.0.4370.45。`sample-d.dna`は1000 nt・線状・4注釈で、原本SHA-256とバイト列をProject/Library間で保持した。Library再開後の既存Sequences比較は100% identity、明示した同一候補への再利用ではFeature情報と出典SHAを維持。Designで位置201にAを挿入すると1001 nt配列になり、後続Feature座標を更新して意図・Design base hashとともにProjectへ登録し、FASTA全配列との完全一致を照合した。環状10 nt入力は原点をまたぐFeature区間とTopologyを保持した。SPのLibrary比較/再利用、注釈CDSの翻訳・成熟領域編集、終止/フレーム警告、Undo/Redo/別プロセス復元もGUIで確認した。CDS注釈を持たないSnapGene fixtureについては翻訳整合性を確認したと主張しない。登録、比較、再利用、Design差分、Project登録後の画面をソース/配布版で目視した。入力SHA・出力照合・最新配布ハッシュは[実測サマリー](docs/evidence/windows/priority-four/current-build-library-snapgene-20261203/summary.json)に記録する。生のfixture/画面/案件はTempにとどめ、GitHubには含めない。
+
+範囲外Design入力の負例はPython境界で`ValueError`として拒否され、ソース実行ログには例外記録が出たが、GUI操作は継続し再走は成功、JavaScript page errorは0件だった。
+
+本結果は公開parser fixtureと合成配列での受入操作確認であり、実在抗体のSP切断位置、発現/生物活性、研究者保有SnapGene資料、AC-11/16全科学的妥当性、製品全体の合格を示さない。
+
 ## 2026-12-03 優先③ 現行配布版で分離ペイン再走（変更前スコープ）
 
 対象は聞き取りQ5・Q9・Q17・Q19・Q33・Q34、要求R-08・R-09、受入AC-17・AC-18、技術検証V-09・V-11・V-17。SAP同値最適化後に再構築した現行Windows配布版で、公開2H2/3C1データを使う分離Sequences/Structuresの候補・残基・カメラ同期、配置保存、プロセス再起動、4ペインへの再結合を再走する。入力はZhang et al. Fig. 1dの公開中和測定値とRCSB 7DK4/7DCC mmCIF。正常例は候補選択後、IMGT残基→配列位置→観測構造座標が一致し、Plots・独立窓・再起動後で選択とカメラが保たれること。境界例は未観測の配列位置1を構造残基へ割り当てず、非表示Structuresペインの構造をSequences窓へ重複ロードしないこと。単一モニターの通常GUI操作で検証し、AC-23長時間安定性、複数モニター/DPI、研究者本人の受入は依頼者指定により対象外とする。製品コードは変更しない。
