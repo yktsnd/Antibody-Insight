@@ -1,0 +1,80 @@
+{
+  "date": "2026-12-04",
+  "traceability": {
+    "Q": ["Q6", "Q15", "Q19", "Q26", "Q34"],
+    "R": ["R-12", "R-14", "R-33", "R-36", "R-45"],
+    "AC": ["AC-11", "AC-16", "AC-17"],
+    "V": ["V-09", "V-12"]
+  },
+  "fixture": {
+    "source": "Built-in synthetic Example A peptide",
+    "molecule": "AA",
+    "length": 2,
+    "sequence_recorded": false,
+    "biological_interpretation": false
+  },
+  "gui_replay": {
+    "webview2": "158.0.4370.45",
+    "source": {
+      "pass": true,
+      "sessions": 1,
+      "javascript_errors": 0
+    },
+    "windows_package": {
+      "pass": true,
+      "sessions": 1,
+      "javascript_errors": 0
+    },
+    "cases": [
+      {
+        "operation": "insert",
+        "working_position": 1,
+        "source_boundary": "before position 1",
+        "changed_symbol_highlighted": true,
+        "result_matches_operation": true
+      },
+      {
+        "operation": "insert",
+        "working_position": 3,
+        "source_boundary": "after position 2",
+        "changed_symbol_highlighted": true,
+        "result_matches_operation": true
+      }
+    ],
+    "screenshots": "Inspected locally from temporary output; not committed"
+  },
+  "library_regression_replay": {
+    "script": "tests/library_replay.py",
+    "fixture": "Public Biopython SnapGene parser fixtures plus synthetic baseline",
+    "fixture_sha256": {
+      "sample-d.dna": "9f2b69c06c2a49f23bd41d02672fbd4ee037ce8b575e754be79bac9834130fa3",
+      "looped_feature.dna": "4812fccc232c3d3b7874e70b92e2bf252d9cb2052d98e7f90348b73c03877e11"
+    },
+    "source": {
+      "pass": true,
+      "javascript_errors": 0,
+      "start_boundary": "before position 1",
+      "end_boundary": "after position 1000",
+      "highlight_and_result_match": true
+    },
+    "windows_package": {
+      "pass": true,
+      "javascript_errors": 0,
+      "start_boundary": "before position 1",
+      "end_boundary": "after position 1000",
+      "highlight_and_result_match": true
+    },
+    "screenshots": "Inspected locally from temporary output; not committed"
+  },
+  "packaging": {
+    "design_ui_js_sha256": "9C6637ECC5E48385DF1F7D3DFFBA6B0D11AC22211167C0E73D39EE9C6E183CE7",
+    "source_and_distribution_resource_match": true,
+    "windows_executable_rebuilt": false,
+    "windows_zip_entries": 1154,
+    "windows_zip_bytes": 38424974,
+    "windows_zip_sha256": "BBC468A783FF5D471F3DA07851D66C010A0EFB7CE4E1401D29666A8CDD82DF27",
+    "archive_resource_matches_source": true
+  },
+  "scope_limit": "Focused boundary checks and library regression replay only; not full AC-11/16/17 or product acceptance.",
+  "research_data_added_to_repository": false
+}
