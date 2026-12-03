@@ -1,0 +1,578 @@
+{
+  "dataset": "GDPa1_v1.2_20250814.csv",
+  "dataset_url": "https://github.com/ginkgobioworks/abdev-benchmark/blob/main/data/GDPa1_v1.2_20250814.csv",
+  "source_row": "GDPa1-230",
+  "source_csv_sha256": "4fed9d17118d587a46b369e2dd40941f42506e40a7850d8d896de37742a29c37",
+  "source_data_handling": "GDPa1 CSV and sequence files stay outside the repository; no measurement rows are imported.",
+  "candidates": {
+    "Trastuzumab · GDPa1 source": {
+      "dna_sha256": "37ed41dcc14c87100daf94824a7a25376e240b1d8ac2df82bc8d749dce59db0e",
+      "protein_sha256": "5b69fb1e5bb905fe9ac9f82e0bd8585c63109e5c9e9b25115d1c4a89dd072cea",
+      "translation_exact": true,
+      "mature_region_annotation_present": false
+    },
+    "Trastuzumab · Human recode (in silico)": {
+      "dna_sha256": "f21646fc73eb2415f2d6e80aeb44eb025168e6e38d6b3e0ba24e83f1d38b6dec",
+      "protein_sha256": "5b69fb1e5bb905fe9ac9f82e0bd8585c63109e5c9e9b25115d1c4a89dd072cea",
+      "translation_exact": true,
+      "mature_region_annotation_present": false
+    },
+    "Trastuzumab · Mouse recode (in silico)": {
+      "dna_sha256": "9cc07153546eff21401d13cfa18eab1af57141d582b6fe7831241cf1048cdeb6",
+      "protein_sha256": "5b69fb1e5bb905fe9ac9f82e0bd8585c63109e5c9e9b25115d1c4a89dd072cea",
+      "translation_exact": true,
+      "mature_region_annotation_present": false
+    }
+  },
+  "synonymous_differences": {
+    "Trastuzumab · Human recode (in silico)": {
+      "changed_codons": 249,
+      "changed_nucleotides": 309,
+      "first_nucleotide_difference": 27,
+      "all_changes_synonymous": true,
+      "start_and_stop_preserved": true
+    },
+    "Trastuzumab · Mouse recode (in silico)": {
+      "changed_codons": 246,
+      "changed_nucleotides": 306,
+      "first_nucleotide_difference": 27,
+      "all_changes_synonymous": true,
+      "start_and_stop_preserved": true
+    }
+  },
+  "codon_metrics": {
+    "Trastuzumab · GDPa1 source": {
+      "human": {
+        "cai": 0.8310024717368921,
+        "tai": 0.334184560675259,
+        "gc_percent": 53.0758226037196,
+        "codon_count": 466,
+        "profile_sha256": "a122cdac94a638a8267bf8c8a8279ec1fae5add05ec3ab72698fb37c6b6a7636",
+        "sequence_sha256": "37ed41dcc14c87100daf94824a7a25376e240b1d8ac2df82bc8d749dce59db0e",
+        "conditions": "Host: Human · CAI: RefSeq genome-wide (CoCoPUTs 537) · tAI: genomic tRNA copies (GtRNAdb R22 GRCh38/hg38) · genetic code 1 · whole CDS"
+      },
+      "mouse": {
+        "cai": 0.808370589157054,
+        "tai": 0.15534304673080648,
+        "gc_percent": 53.0758226037196,
+        "codon_count": 466,
+        "profile_sha256": "744d0273ae37ecb1133adcf8cfcae2fd412b072ac5d731450b2b842038909cdc",
+        "sequence_sha256": "37ed41dcc14c87100daf94824a7a25376e240b1d8ac2df82bc8d749dce59db0e",
+        "conditions": "Host: Mouse · CAI: RefSeq genome-wide (CoCoPUTs 537) · tAI: genomic tRNA copies (GtRNAdb R22 GRCm39/mm39) · genetic code 1 · whole CDS"
+      }
+    },
+    "Trastuzumab · Human recode (in silico)": {
+      "human": {
+        "cai": 1.0,
+        "tai": 0.3958835275763969,
+        "gc_percent": 61.301859799713874,
+        "codon_count": 466,
+        "profile_sha256": "a122cdac94a638a8267bf8c8a8279ec1fae5add05ec3ab72698fb37c6b6a7636",
+        "sequence_sha256": "f21646fc73eb2415f2d6e80aeb44eb025168e6e38d6b3e0ba24e83f1d38b6dec",
+        "conditions": "Host: Human · CAI: RefSeq genome-wide (CoCoPUTs 537) · tAI: genomic tRNA copies (GtRNAdb R22 GRCh38/hg38) · genetic code 1 · whole CDS"
+      },
+      "mouse": {
+        "cai": 0.9910950806397283,
+        "tai": 0.18624795729547908,
+        "gc_percent": 61.301859799713874,
+        "codon_count": 466,
+        "profile_sha256": "744d0273ae37ecb1133adcf8cfcae2fd412b072ac5d731450b2b842038909cdc",
+        "sequence_sha256": "f21646fc73eb2415f2d6e80aeb44eb025168e6e38d6b3e0ba24e83f1d38b6dec",
+        "conditions": "Host: Mouse · CAI: RefSeq genome-wide (CoCoPUTs 537) · tAI: genomic tRNA copies (GtRNAdb R22 GRCm39/mm39) · genetic code 1 · whole CDS"
+      }
+    },
+    "Trastuzumab · Mouse recode (in silico)": {
+      "human": {
+        "cai": 0.9996887644843282,
+        "tai": 0.4046059263328782,
+        "gc_percent": 62.66094420600859,
+        "codon_count": 466,
+        "profile_sha256": "a122cdac94a638a8267bf8c8a8279ec1fae5add05ec3ab72698fb37c6b6a7636",
+        "sequence_sha256": "9cc07153546eff21401d13cfa18eab1af57141d582b6fe7831241cf1048cdeb6",
+        "conditions": "Host: Human · CAI: RefSeq genome-wide (CoCoPUTs 537) · tAI: genomic tRNA copies (GtRNAdb R22 GRCh38/hg38) · genetic code 1 · whole CDS"
+      },
+      "mouse": {
+        "cai": 1.0,
+        "tai": 0.1903515100779266,
+        "gc_percent": 62.66094420600859,
+        "codon_count": 466,
+        "profile_sha256": "744d0273ae37ecb1133adcf8cfcae2fd412b072ac5d731450b2b842038909cdc",
+        "sequence_sha256": "9cc07153546eff21401d13cfa18eab1af57141d582b6fe7831241cf1048cdeb6",
+        "conditions": "Host: Mouse · CAI: RefSeq genome-wide (CoCoPUTs 537) · tAI: genomic tRNA copies (GtRNAdb R22 GRCm39/mm39) · genetic code 1 · whole CDS"
+      }
+    }
+  },
+  "interpretation": [
+    "Host-frequency recodes are QA inputs generated in silico, not a product optimizer or validated recommendation.",
+    "CAI and tAI are reference-relative computed indices, not measured expression or host-specific expression predictions.",
+    "The GDPa1 source row does not annotate a mature cleavage boundary; this replay verifies full registered-chain translation identity only.",
+    "No experimental values are assigned to either derived sequence."
+  ],
+  "screenshot_policy": "Residue letters are masked in GUI evidence screenshots after interaction checks; no sequence string is stored in evidence.",
+  "runs": {
+    "source": {
+      "initial_gui": {
+        "pass": true,
+        "webview": "158.0.4370.45",
+        "errors": [],
+        "observations": {}
+      },
+      "interaction": {
+        "metrics_displayed": {
+          "Trastuzumab · GDPa1 source / human": [
+            "0.8310",
+            "0.3342",
+            "53.0758%"
+          ],
+          "Trastuzumab · GDPa1 source / mouse": [
+            "0.8084",
+            "0.1553",
+            "53.0758%"
+          ],
+          "Trastuzumab · Human recode (in silico) / human": [
+            "1.0000",
+            "0.3959",
+            "61.3019%"
+          ],
+          "Trastuzumab · Human recode (in silico) / mouse": [
+            "0.9911",
+            "0.1862",
+            "61.3019%"
+          ],
+          "Trastuzumab · Mouse recode (in silico) / human": [
+            "0.9997",
+            "0.4046",
+            "62.6609%"
+          ],
+          "Trastuzumab · Mouse recode (in silico) / mouse": [
+            "1.0000",
+            "0.1904",
+            "62.6609%"
+          ]
+        },
+        "candidate_labels": [
+          {
+            "full_label": "Trastuzumab · GDPa1 source",
+            "visible_parent": "Trastuzumab",
+            "visible_variant": "GDPa1 source"
+          },
+          {
+            "full_label": "Trastuzumab · Human recode (in silico)",
+            "visible_parent": "Trastuzumab",
+            "visible_variant": "Human recode (in silico)"
+          },
+          {
+            "full_label": "Trastuzumab · Mouse recode (in silico)",
+            "visible_parent": "Trastuzumab",
+            "visible_variant": "Mouse recode (in silico)"
+          }
+        ],
+        "candidate_label_boundary_checks": [
+          {
+            "label": "",
+            "visible_parts": {
+              "lead": "",
+              "variant": ""
+            }
+          },
+          {
+            "label": "mAb-01 WT",
+            "visible_parts": {
+              "lead": "mAb-01 WT",
+              "variant": ""
+            }
+          },
+          {
+            "label": " · Variant",
+            "visible_parts": {
+              "lead": " · Variant",
+              "variant": ""
+            }
+          },
+          {
+            "label": "Parent · ",
+            "visible_parts": {
+              "lead": "Parent · ",
+              "variant": ""
+            }
+          },
+          {
+            "label": "Alpha · Variant · suffix",
+            "visible_parts": {
+              "lead": "Alpha",
+              "variant": "Variant · suffix"
+            }
+          }
+        ],
+        "synonymous_dna_visible_difference_count": 24,
+        "protein_translation_identity_percent": 100.0,
+        "plot_host": "mouse",
+        "plot_metric": "CAI",
+        "plot_values": [
+          {
+            "id": "b2697219b2ff4a05a2002558eb9a6850",
+            "label": "Trastuzumab · GDPa1 source",
+            "value": 0.808370589157054,
+            "color": "rgb(19, 123, 115)"
+          },
+          {
+            "id": "813cea3094e34c199590387810ff6f91",
+            "label": "Trastuzumab · Human recode (in silico)",
+            "value": 0.9910950806397283,
+            "color": "rgb(189, 99, 11)"
+          },
+          {
+            "id": "d49eeb0a6c2f47fca436fda8977fcb8d",
+            "label": "Trastuzumab · Mouse recode (in silico)",
+            "value": 1,
+            "color": "rgb(55, 105, 212)"
+          }
+        ],
+        "verified_plot_series": {
+          "CAI/human": [
+            {
+              "id": "b2697219b2ff4a05a2002558eb9a6850",
+              "label": "Trastuzumab · GDPa1 source",
+              "value": 0.8310024717368921,
+              "color": "rgb(19, 123, 115)"
+            },
+            {
+              "id": "813cea3094e34c199590387810ff6f91",
+              "label": "Trastuzumab · Human recode (in silico)",
+              "value": 1,
+              "color": "rgb(189, 99, 11)"
+            },
+            {
+              "id": "d49eeb0a6c2f47fca436fda8977fcb8d",
+              "label": "Trastuzumab · Mouse recode (in silico)",
+              "value": 0.9996887644843282,
+              "color": "rgb(55, 105, 212)"
+            }
+          ],
+          "CAI/mouse": [
+            {
+              "id": "b2697219b2ff4a05a2002558eb9a6850",
+              "label": "Trastuzumab · GDPa1 source",
+              "value": 0.808370589157054,
+              "color": "rgb(19, 123, 115)"
+            },
+            {
+              "id": "813cea3094e34c199590387810ff6f91",
+              "label": "Trastuzumab · Human recode (in silico)",
+              "value": 0.9910950806397283,
+              "color": "rgb(189, 99, 11)"
+            },
+            {
+              "id": "d49eeb0a6c2f47fca436fda8977fcb8d",
+              "label": "Trastuzumab · Mouse recode (in silico)",
+              "value": 1,
+              "color": "rgb(55, 105, 212)"
+            }
+          ],
+          "tAI/human": [
+            {
+              "id": "b2697219b2ff4a05a2002558eb9a6850",
+              "label": "Trastuzumab · GDPa1 source",
+              "value": 0.334184560675259,
+              "color": "rgb(19, 123, 115)"
+            },
+            {
+              "id": "813cea3094e34c199590387810ff6f91",
+              "label": "Trastuzumab · Human recode (in silico)",
+              "value": 0.3958835275763969,
+              "color": "rgb(189, 99, 11)"
+            },
+            {
+              "id": "d49eeb0a6c2f47fca436fda8977fcb8d",
+              "label": "Trastuzumab · Mouse recode (in silico)",
+              "value": 0.4046059263328782,
+              "color": "rgb(55, 105, 212)"
+            }
+          ],
+          "tAI/mouse": [
+            {
+              "id": "b2697219b2ff4a05a2002558eb9a6850",
+              "label": "Trastuzumab · GDPa1 source",
+              "value": 0.15534304673080648,
+              "color": "rgb(19, 123, 115)"
+            },
+            {
+              "id": "813cea3094e34c199590387810ff6f91",
+              "label": "Trastuzumab · Human recode (in silico)",
+              "value": 0.18624795729547908,
+              "color": "rgb(189, 99, 11)"
+            },
+            {
+              "id": "d49eeb0a6c2f47fca436fda8977fcb8d",
+              "label": "Trastuzumab · Mouse recode (in silico)",
+              "value": 0.1903515100779266,
+              "color": "rgb(55, 105, 212)"
+            }
+          ]
+        },
+        "saved_component": "Trastuzumab · Mouse recode (in silico) / Heavy chain DNA",
+        "saved_metrics": [
+          "1.0000",
+          "0.1904",
+          "62.6609%"
+        ],
+        "external_requests": [],
+        "javascript_errors": []
+      },
+      "restart_gui": {
+        "pass": true,
+        "webview": "158.0.4370.45",
+        "errors": [],
+        "observations": {}
+      },
+      "reopen": {
+        "restored_component": "Trastuzumab · Mouse recode (in silico) / Heavy chain DNA",
+        "restored_host": "mouse",
+        "restored_metrics": [
+          "1.0000",
+          "0.1904",
+          "62.6609%"
+        ],
+        "restored_plot_values": [
+          0.808370589157054,
+          0.9910950806397283,
+          1
+        ]
+      },
+      "saved_sequence_computations": 12,
+      "experimental_measurements": 0
+    },
+    "package": {
+      "initial_gui": {
+        "pass": true,
+        "webview": "158.0.4370.45",
+        "errors": [],
+        "observations": {}
+      },
+      "interaction": {
+        "metrics_displayed": {
+          "Trastuzumab · GDPa1 source / human": [
+            "0.8310",
+            "0.3342",
+            "53.0758%"
+          ],
+          "Trastuzumab · GDPa1 source / mouse": [
+            "0.8084",
+            "0.1553",
+            "53.0758%"
+          ],
+          "Trastuzumab · Human recode (in silico) / human": [
+            "1.0000",
+            "0.3959",
+            "61.3019%"
+          ],
+          "Trastuzumab · Human recode (in silico) / mouse": [
+            "0.9911",
+            "0.1862",
+            "61.3019%"
+          ],
+          "Trastuzumab · Mouse recode (in silico) / human": [
+            "0.9997",
+            "0.4046",
+            "62.6609%"
+          ],
+          "Trastuzumab · Mouse recode (in silico) / mouse": [
+            "1.0000",
+            "0.1904",
+            "62.6609%"
+          ]
+        },
+        "candidate_labels": [
+          {
+            "full_label": "Trastuzumab · GDPa1 source",
+            "visible_parent": "Trastuzumab",
+            "visible_variant": "GDPa1 source"
+          },
+          {
+            "full_label": "Trastuzumab · Human recode (in silico)",
+            "visible_parent": "Trastuzumab",
+            "visible_variant": "Human recode (in silico)"
+          },
+          {
+            "full_label": "Trastuzumab · Mouse recode (in silico)",
+            "visible_parent": "Trastuzumab",
+            "visible_variant": "Mouse recode (in silico)"
+          }
+        ],
+        "candidate_label_boundary_checks": [
+          {
+            "label": "",
+            "visible_parts": {
+              "lead": "",
+              "variant": ""
+            }
+          },
+          {
+            "label": "mAb-01 WT",
+            "visible_parts": {
+              "lead": "mAb-01 WT",
+              "variant": ""
+            }
+          },
+          {
+            "label": " · Variant",
+            "visible_parts": {
+              "lead": " · Variant",
+              "variant": ""
+            }
+          },
+          {
+            "label": "Parent · ",
+            "visible_parts": {
+              "lead": "Parent · ",
+              "variant": ""
+            }
+          },
+          {
+            "label": "Alpha · Variant · suffix",
+            "visible_parts": {
+              "lead": "Alpha",
+              "variant": "Variant · suffix"
+            }
+          }
+        ],
+        "synonymous_dna_visible_difference_count": 24,
+        "protein_translation_identity_percent": 100.0,
+        "plot_host": "mouse",
+        "plot_metric": "CAI",
+        "plot_values": [
+          {
+            "id": "6f152a094c6f4b4b8ecab05d8837ff1f",
+            "label": "Trastuzumab · GDPa1 source",
+            "value": 0.808370589157054,
+            "color": "rgb(19, 123, 115)"
+          },
+          {
+            "id": "e9e70e7bd20d4229ab8e7adb915a8f79",
+            "label": "Trastuzumab · Human recode (in silico)",
+            "value": 0.9910950806397283,
+            "color": "rgb(189, 99, 11)"
+          },
+          {
+            "id": "6fb19457b26c4709bec09d651baa1cd6",
+            "label": "Trastuzumab · Mouse recode (in silico)",
+            "value": 1,
+            "color": "rgb(55, 105, 212)"
+          }
+        ],
+        "verified_plot_series": {
+          "CAI/human": [
+            {
+              "id": "6f152a094c6f4b4b8ecab05d8837ff1f",
+              "label": "Trastuzumab · GDPa1 source",
+              "value": 0.8310024717368921,
+              "color": "rgb(19, 123, 115)"
+            },
+            {
+              "id": "e9e70e7bd20d4229ab8e7adb915a8f79",
+              "label": "Trastuzumab · Human recode (in silico)",
+              "value": 1,
+              "color": "rgb(189, 99, 11)"
+            },
+            {
+              "id": "6fb19457b26c4709bec09d651baa1cd6",
+              "label": "Trastuzumab · Mouse recode (in silico)",
+              "value": 0.9996887644843282,
+              "color": "rgb(55, 105, 212)"
+            }
+          ],
+          "CAI/mouse": [
+            {
+              "id": "6f152a094c6f4b4b8ecab05d8837ff1f",
+              "label": "Trastuzumab · GDPa1 source",
+              "value": 0.808370589157054,
+              "color": "rgb(19, 123, 115)"
+            },
+            {
+              "id": "e9e70e7bd20d4229ab8e7adb915a8f79",
+              "label": "Trastuzumab · Human recode (in silico)",
+              "value": 0.9910950806397283,
+              "color": "rgb(189, 99, 11)"
+            },
+            {
+              "id": "6fb19457b26c4709bec09d651baa1cd6",
+              "label": "Trastuzumab · Mouse recode (in silico)",
+              "value": 1,
+              "color": "rgb(55, 105, 212)"
+            }
+          ],
+          "tAI/human": [
+            {
+              "id": "6f152a094c6f4b4b8ecab05d8837ff1f",
+              "label": "Trastuzumab · GDPa1 source",
+              "value": 0.334184560675259,
+              "color": "rgb(19, 123, 115)"
+            },
+            {
+              "id": "e9e70e7bd20d4229ab8e7adb915a8f79",
+              "label": "Trastuzumab · Human recode (in silico)",
+              "value": 0.3958835275763969,
+              "color": "rgb(189, 99, 11)"
+            },
+            {
+              "id": "6fb19457b26c4709bec09d651baa1cd6",
+              "label": "Trastuzumab · Mouse recode (in silico)",
+              "value": 0.4046059263328782,
+              "color": "rgb(55, 105, 212)"
+            }
+          ],
+          "tAI/mouse": [
+            {
+              "id": "6f152a094c6f4b4b8ecab05d8837ff1f",
+              "label": "Trastuzumab · GDPa1 source",
+              "value": 0.15534304673080648,
+              "color": "rgb(19, 123, 115)"
+            },
+            {
+              "id": "e9e70e7bd20d4229ab8e7adb915a8f79",
+              "label": "Trastuzumab · Human recode (in silico)",
+              "value": 0.18624795729547908,
+              "color": "rgb(189, 99, 11)"
+            },
+            {
+              "id": "6fb19457b26c4709bec09d651baa1cd6",
+              "label": "Trastuzumab · Mouse recode (in silico)",
+              "value": 0.1903515100779266,
+              "color": "rgb(55, 105, 212)"
+            }
+          ]
+        },
+        "saved_component": "Trastuzumab · Mouse recode (in silico) / Heavy chain DNA",
+        "saved_metrics": [
+          "1.0000",
+          "0.1904",
+          "62.6609%"
+        ],
+        "external_requests": [],
+        "javascript_errors": []
+      },
+      "restart_gui": {
+        "pass": true,
+        "webview": "158.0.4370.45",
+        "errors": [],
+        "observations": {}
+      },
+      "reopen": {
+        "restored_component": "Trastuzumab · Mouse recode (in silico) / Heavy chain DNA",
+        "restored_host": "mouse",
+        "restored_metrics": [
+          "1.0000",
+          "0.1904",
+          "62.6609%"
+        ],
+        "restored_plot_values": [
+          0.808370589157054,
+          0.9910950806397283,
+          1
+        ]
+      },
+      "saved_sequence_computations": 12,
+      "experimental_measurements": 0
+    }
+  }
+}

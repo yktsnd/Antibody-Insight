@@ -204,7 +204,7 @@ function drawTree() {
     group.open = open.has(c.id) || parts.some(p=>p.id===view.component) || project.candidates.length <= 5;
     group.dataset.selected=String(selectedComponent()?.candidate===c.id);
     const identity=node("span");identity.className="candidate-identity";
-    const selectCandidate=node("button",c.label);selectCandidate.title=c.label;
+    const selectCandidate=node("button");selectCandidate.replaceChildren(candidateLabelView(c.label));selectCandidate.title=c.label;
     selectCandidate.setAttribute("aria-label","Inspect candidate "+c.label);
     selectCandidate.disabled=!parts.length;
     selectCandidate.onclick=event=>{

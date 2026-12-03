@@ -181,11 +181,19 @@ section {
 .candidate-identity::before{content:"▸";font-size:11px;color:var(--secondary)}
 .candidate[open] .candidate-identity::before{content:"▾"}
 .candidate-identity button {
-  overflow:hidden;
-  text-overflow:ellipsis;
-  white-space:nowrap;
+  display:block;
+  flex:1;
+  min-width:0;
+  overflow:visible;
+  text-align:left;
+  white-space:normal;
+  line-height:1.15;
   padding:3px 1px;
 }
+.candidate-label{display:grid;gap:1px;width:100%;min-width:0;text-align:left}
+.candidate-target{display:block;white-space:normal;overflow-wrap:anywhere;color:var(--secondary);font-size:10px;line-height:1.1;font-weight:400}
+.candidate-variant{display:block;min-width:0;white-space:normal;overflow-wrap:anywhere;font-size:11px;line-height:1.15;font-weight:600}
+.candidate-label-single{display:block;white-space:normal;overflow-wrap:anywhere;text-align:left}
 .candidate-swatch{display:inline-block;flex:none;width:9px;height:9px;border-radius:2px}
 .candidate-value {
   width:100%;

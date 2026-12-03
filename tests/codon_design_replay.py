@@ -234,8 +234,11 @@ def plot_values(page, metric, host, setup):
         raise AssertionError(f"The plot option lost the full host conditions: {selected.get_attribute('title')}")
     expect(page.locator("#axisContext")).to_contain_text(f"Y {metric} · {host.title()} · index")
     plotted = page.locator("#plot").evaluate(
-        "element => element.data.flatMap(trace => (trace.customdata || []).map((row,index) => "
-        "({id:row[0],label:row[2],value:trace.y[index]})))"
+        "element => { const norm=value => { const el=document.createElement('span'); "
+        "el.style.backgroundColor=value; document.body.append(el); const color=getComputedStyle(el).backgroundColor; "
+        "el.remove(); return color; }; return element.data.flatMap(trace => (trace.customdata || []).map((row,index) => "
+        "({id:row[0],label:row[2],value:trace.y[index],color:norm(Array.isArray(trace.marker.color) "
+        "? trace.marker.color[index] : trace.marker.color)}))); }"
     )
     if {item["label"] for item in plotted} != set(CANDIDATES):
         raise AssertionError(f"{metric} / {host} does not show all three sequence candidates: {plotted}")
@@ -243,6 +246,13 @@ def plot_values(page, metric, host, setup):
                 for candidate in CANDIDATES}
     if {item["label"]: item["value"] for item in plotted} != expected:
         raise AssertionError(f"The {metric} plot differs from the saved candidate calculations: {plotted}")
+    swatches = page.locator("#tree .candidate").evaluate_all(
+        "groups => groups.map(group => [group.dataset.key, "
+        "getComputedStyle(group.querySelector('.candidate-swatch')).backgroundColor])"
+    )
+    expected_colors = dict(swatches)
+    if any(item["color"] != expected_colors.get(item["id"]) for item in plotted):
+        raise AssertionError(f"Candidate colors differ between the list and Plot: {plotted}, {swatches}")
     return plotted
 
 
@@ -288,6 +298,52 @@ def exercise(page, _pid, setup, output):
     page.on("request", capture_request)
 
     expect(page.locator("#tree .candidate")).to_have_count(len(CANDIDATES), timeout=30000)
+    label_parts = page.evaluate("label => candidateLabelParts(label)", HUMAN)
+    if label_parts != {"lead": "Trastuzumab", "variant": "Human recode (in silico)"}:
+        raise AssertionError(f"The compound candidate label was not split for display only: {label_parts}")
+    candidate_label_boundary_checks = []
+    for label, expected in (("", {"lead": "", "variant": ""}),
+                            ("mAb-01 WT", {"lead": "mAb-01 WT", "variant": ""}),
+                            (" · Variant", {"lead": " · Variant", "variant": ""}),
+                            ("Parent · ", {"lead": "Parent · ", "variant": ""}),
+                            ("Alpha · Variant · suffix", {"lead": "Alpha", "variant": "Variant · suffix"})):
+        actual = page.evaluate("value => candidateLabelParts(value)", label)
+        if actual != expected:
+            raise AssertionError(f"The candidate display parser changed a boundary label: {label!r} -> {actual}")
+        candidate_label_boundary_checks.append({"label": label, "visible_parts": actual})
+    simple_view = page.evaluate("label => { const el=candidateLabelView(label); "
+                                 "return {className:el.className,text:el.textContent}; }", "mAb-01 WT")
+    if simple_view != {"className": "candidate-label-single", "text": "mAb-01 WT"}:
+        raise AssertionError(f"A candidate name without hierarchy was changed: {simple_view}")
+    long_parent = page.evaluate("label => { const row=document.createElement('div'); row.className='candidate-identity'; "
+                                "row.style.width='133px'; const swatch=document.createElement('span'); "
+                                "swatch.className='candidate-swatch'; const button=document.createElement('button'); "
+                                "button.append(candidateLabelView(label)); row.append(swatch,button); document.body.append(row); "
+                                "const lead=button.querySelector('.candidate-target'); const result={text:lead.textContent, "
+                                "width:lead.clientWidth,content:lead.scrollWidth}; row.remove(); return result; }",
+                                "A Very Long Antibody Display Name · Variant")
+    if (long_parent["text"] != "A Very Long Antibody Display Name"
+            or long_parent["width"] < long_parent["content"]):
+        raise AssertionError(f"A long antibody name is not fully wrapped in the candidate column: {long_parent}")
+    identities = page.locator("#tree .candidate-identity button").evaluate_all(
+        "els => els.map(el => ({title:el.title, aria:el.getAttribute('aria-label'), "
+        "lead:el.querySelector('.candidate-target')?.textContent||'', "
+        "variant:el.querySelector('.candidate-variant')?.textContent||'', "
+        "single:el.querySelector('.candidate-label-single')?.textContent||'', "
+        "leadWidth:el.querySelector('.candidate-target')?.clientWidth||0, "
+        "leadContent:el.querySelector('.candidate-target')?.scrollWidth||0, "
+        "variantWidth:el.querySelector('.candidate-variant')?.clientWidth||0, "
+        "variantContent:el.querySelector('.candidate-variant')?.scrollWidth||0}))"
+    )
+    for candidate, suffix in ((SOURCE, "GDPa1 source"),
+                              (HUMAN, "Human recode (in silico)"),
+                              (MOUSE, "Mouse recode (in silico)")):
+        identity = next((item for item in identities if item["title"] == candidate), None)
+        if (not identity or identity["aria"] != "Inspect candidate " + candidate
+                or identity["lead"] != "Trastuzumab" or identity["variant"] != suffix
+                or identity["leadWidth"] < identity["leadContent"]
+                or identity["variantWidth"] < identity["variantContent"]):
+            raise AssertionError(f"Candidate identity is clipped or missing from the visible list: {identities}")
     observed_metrics = {}
     for candidate in CANDIDATES:
         for host in HOSTS:
@@ -358,6 +414,9 @@ def exercise(page, _pid, setup, output):
     screenshot_without_sequence_letters(page, output / "host-specific-codon-metrics-and-plot.png")
     page.evaluate("async () => { await save(); return true; }")
     return {"metrics_displayed": observed_metrics,
+            "candidate_labels": [{"full_label": item["title"], "visible_parent": item["lead"],
+                                  "visible_variant": item["variant"]} for item in identities],
+            "candidate_label_boundary_checks": candidate_label_boundary_checks,
             "synonymous_dna_visible_difference_count": nucleotide_differences,
             "protein_translation_identity_percent": 100.0,
             "plot_host": "mouse", "plot_metric": "CAI", "plot_values": plotted,
@@ -370,6 +429,10 @@ def exercise(page, _pid, setup, output):
 def resume(page, _pid, setup, output):
     candidate = MOUSE
     expect(page.locator("#identity")).to_contain_text(candidate + " / " + COMPONENTS[1], timeout=30000)
+    candidate_row = page.locator(f'#tree .candidate[data-key="{setup["candidate_ids"][candidate]}"]')
+    expect(candidate_row).to_have_attribute("data-selected", "true")
+    expect(candidate_row.locator(".candidate-identity button")).to_have_attribute("title", candidate)
+    expect(candidate_row.locator(".candidate-variant")).to_contain_text("Mouse recode (in silico)")
     expect(page.locator("#codonMetricControls")).to_be_visible(timeout=30000)
     expect(page.locator("#codonMetricHost")).to_have_value("mouse")
     expect(page.locator("#pos")).to_have_value(
