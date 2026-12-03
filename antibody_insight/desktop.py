@@ -19,6 +19,20 @@ PANE_LABELS = {"antibodies": "Antibodies", "sequences": "Sequences",
                "plots": "Plots", "structures": "Structures"}
 
 
+def metric_feature_options(detail):
+    from . import codon_metrics
+
+    options = codon_metrics.feature_options(detail)
+    for option in options:
+        feature = detail.get("features", [])[option["index"]]
+        available = bool(feature.get("coding") and feature.get("translation"))
+        option["rna_available"] = available
+        option["rna_reason"] = "" if available else (
+            "This CDS has no verified translation for RNA folding."
+        )
+    return options
+
+
 def merge_view_changes(base, updated, current):
     """Apply only changes made since a window last saw the shared view."""
     if not isinstance(base, dict) or not isinstance(updated, dict):
@@ -823,7 +837,7 @@ class Desktop:
             detail=project.component_detail(self._path,component)
             with project.connection(self._path) as db:
                 analyses=project.codon_analyses(db,component)
-        result={"features":codon_metrics.feature_options(detail),"analyses":analyses}
+        result={"features":metric_feature_options(detail),"analyses":analyses}
         with self._lock:
             self._check(session)
         return result
@@ -848,7 +862,6 @@ class Desktop:
         return saved
 
     def rna_metric_options(self,session,component,analysis_id=""):
-        from . import codon_metrics
         if not isinstance(analysis_id,str):
             raise ValueError("The saved RNA analysis selection is invalid.")
         with self._lock:
@@ -856,7 +869,7 @@ class Desktop:
             detail=project.component_detail(self._path,component)
             with project.connection(self._path) as db:
                 analysis=project.rna_analysis(db,component,analysis_id) if analysis_id else None
-        result={"features":codon_metrics.feature_options(detail),"analysis":analysis}
+        result={"features":metric_feature_options(detail),"analysis":analysis}
         with self._lock:
             self._check(session)
         return result

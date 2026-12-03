@@ -1,0 +1,20 @@
+LOCUS       cds_fuzzy_end_reverse        6 bp    DNA     linear   SYN 01-JAN-1980
+DEFINITION  Synthetic reverse-strand CDS with a partial 3-prime boundary.
+ACCESSION   cds_fuzzy_end_reverse
+VERSION     cds_fuzzy_end_reverse
+KEYWORDS    .
+SOURCE      synthetic construct
+  ORGANISM  synthetic construct
+            other sequences; artificial sequences.
+FEATURES             Location/Qualifiers
+     source          1..6
+                     /organism="synthetic construct"
+                     /mol_type="genomic DNA"
+     CDS             complement(<1..6)
+                     /codon_start=1
+                     /transl_table=1
+                     /protein_id="AAA00006.1"
+                     /translation="AA"
+ORIGIN
+        1 agcagc
+//

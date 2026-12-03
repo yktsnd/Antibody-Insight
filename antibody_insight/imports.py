@@ -287,18 +287,23 @@ def read_feature(f, item):
     if f.location is None:
         return feat
     partial_cds_start = False
+    partial_cds_end = False
     for n,p in enumerate(f.location.parts):
         exact = type(p.start) is ExactPosition and type(p.end) is ExactPosition
         partial_start = (f.type == "CDS" and n == 0 and
                          ((p.strand == 1 and type(p.start) is BeforePosition)
                           or (p.strand == -1 and type(p.end) is AfterPosition)))
+        partial_end = (f.type == "CDS" and n == len(f.location.parts)-1 and
+                       ((p.strand == 1 and type(p.end) is AfterPosition)
+                        or (p.strand == -1 and type(p.start) is BeforePosition)))
         known_prefix = (f.type == "mat_peptide" and n == len(f.location.parts)-1
                         and ((p.strand == 1 and type(p.start) is ExactPosition and type(p.end) is AfterPosition)
                              or (p.strand == -1 and type(p.start) is BeforePosition and type(p.end) is ExactPosition)))
-        if (p.ref or p.ref_db or not (exact or known_prefix or partial_start)
+        if (p.ref or p.ref_db or not (exact or known_prefix or partial_start or partial_end)
                 or not 0 <= int(p.start) < int(p.end) <= len(item)):
             return feat
         partial_cds_start = partial_cds_start or partial_start
+        partial_cds_end = partial_cds_end or partial_end
         if known_prefix:
             feat["open_peptide_end"] = True
     feat["parts"] = [[int(p.start)+1, int(p.end), p.strand] for p in f.location.parts]
@@ -352,6 +357,8 @@ def read_feature(f, item):
                 if "*" in protein or protein != source:
                     raise
                 coding.update(terminal_stop=False, protein_id=f.qualifiers["protein_id"][0])
+        if partial_cds_end:
+            coding["partial_end"] = True
         if f.qualifiers.get("translation", [protein])[0] != protein:
             raise ValueError("Source translation differs from the calculated CDS.")
         feat.update(translation=protein, coding=coding)

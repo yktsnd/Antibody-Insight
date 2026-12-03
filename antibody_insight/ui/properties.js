@@ -64,16 +64,18 @@ function drawCodonMetricControls(data){
   host.value=view.codonHost||"human";
   feature.replaceChildren();
   for(const item of options){
-    const label=item.label+" · "+item.length+" aa"+(item.available?"":" · unavailable");
-    const option=node("option",label);option.value=String(item.index);option.disabled=!item.available;
-    if(!item.available)option.title=item.reason;
+    const anyAvailable=item.available||item.rna_available;
+    const label=item.label+" · "+item.length+" aa"+(!anyAvailable?" · unavailable":item.available?"":" · RNA folding only");
+    const option=node("option",label);option.value=String(item.index);option.disabled=!anyAvailable;
+    if(!anyAvailable)option.title=item.reason||item.rna_reason;
     feature.append(option);
   }
   if(!options.length){
     controls.hidden=true;status.textContent="";panel.replaceChildren(node("p","No annotated CDS is available for codon analysis."));return;
   }
   let selected=options.find(item=>item.index===Number(view.codonFeature));
-  if(!selected)selected=options.find(item=>item.available)||options[0];
+  if(!selected||(!selected.available&&!selected.rna_available))
+    selected=options.find(item=>item.available||item.rna_available)||options[0];
   view.codonFeature=selected.index;feature.value=String(selected.index);
   by("calculateCodonMetrics").disabled=!selected.available;
   status.textContent=selected.available?"":selected.reason;
@@ -115,11 +117,12 @@ function drawRnaMetricControls(data,ranges={}){
   const selected=options.find(item=>item.index===Number(view.codonFeature));
   if(!selected){controls.hidden=true;panel.replaceChildren();return;}
   controls.hidden=false;
+  const rnaAvailable=selected.rna_available??selected.available;
   scope.value=view.rnaScope||"whole";
   const region=scope.value==="visible"?ranges.visible:scope.value==="selection"?ranges.selection:null;
   const rangeAvailable=scope.value==="whole"||Boolean(region&&region.start<=region.end);
-  button.disabled=!selected.available||!rangeAvailable;
-  status.textContent=!selected.available?selected.reason:!rangeAvailable
+  button.disabled=!rnaAvailable||!rangeAvailable;
+  status.textContent=!rnaAvailable?(selected.rna_reason||selected.reason):!rangeAvailable
     ?(scope.value==="selection"?"Select a DNA range first.":"The visible DNA range is unavailable."):"";
   const start=region?.start,end=region?.end;
   const regionKey=scope.value==="whole"?"whole":scope.value+":"+start+":"+end;
@@ -127,7 +130,8 @@ function drawRnaMetricControls(data,ranges={}){
   const analysis=saved?.feature_index===selected.index&&saved.region_key===regionKey?saved:null;
   panel.replaceChildren();
   if(!analysis){
-    if(selected.available)panel.append(node("p","RNA folding runs on request and is saved with its input range and conditions."));
+    if(rnaAvailable)panel.append(node("p","RNA folding runs on request and is saved with its input range and conditions."));
+    else panel.append(node("p",selected.rna_reason||selected.reason||"RNA folding is unavailable for this CDS."));
     return;
   }
   const heading=node("p",analysis.feature+" · "+analysis.region+" · "+Number(analysis.mfe_kcal_mol).toFixed(2)+" kcal/mol");

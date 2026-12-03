@@ -1,0 +1,20 @@
+LOCUS       cds_fuzzy_both               7 bp    DNA     linear   SYN 01-JAN-1980
+DEFINITION  Synthetic CDS with partial 5-prime and 3-prime boundaries.
+ACCESSION   cds_fuzzy_both
+VERSION     cds_fuzzy_both
+KEYWORDS    .
+SOURCE      synthetic construct
+  ORGANISM  synthetic construct
+            other sequences; artificial sequences.
+FEATURES             Location/Qualifiers
+     source          1..7
+                     /organism="synthetic construct"
+                     /mol_type="genomic DNA"
+     CDS             <1..>7
+                     /codon_start=1
+                     /transl_table=1
+                     /protein_id="AAA00004.1"
+                     /translation="AA"
+ORIGIN
+        1 gctgctg
+//

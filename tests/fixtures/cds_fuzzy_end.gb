@@ -1,0 +1,20 @@
+LOCUS       cds_fuzzy_end                7 bp    DNA     linear   SYN 01-JAN-1980
+DEFINITION  Synthetic CDS with an incomplete 3-prime codon.
+ACCESSION   cds_fuzzy_end
+VERSION     cds_fuzzy_end
+KEYWORDS    .
+SOURCE      synthetic construct
+  ORGANISM  synthetic construct
+            other sequences; artificial sequences.
+FEATURES             Location/Qualifiers
+     source          1..7
+                     /organism="synthetic construct"
+                     /mol_type="genomic DNA"
+     CDS             1..>7
+                     /codon_start=1
+                     /transl_table=1
+                     /protein_id="AAA00005.1"
+                     /translation="MA"
+ORIGIN
+        1 atggctg
+//
