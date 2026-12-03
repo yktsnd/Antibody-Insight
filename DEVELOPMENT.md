@@ -778,7 +778,7 @@ Structureペインに`Imported position track`を加えた。選択トラック�
 
 ### 実測結果
 
-`tests/snaggr_public_replay.py`を拡張し、4候補それぞれでAUCプロット点を選択し、配列に一致したChain H構造を開き、同じ登録モデルのChain Lだけを明示コンテキストとしてSAPを計算・保存した。保存値を候補の代表構造に指定し、AUCとの散布図4点の候補ID・x/y値を照合して全点をGUIから選択した。ソース版・Windows配布版の両方で別プロセス終了/再起動後も散布図と値が一致し、6MY4のChain H、Chain Lコンテキスト、構造SHA、保存SAP 49.73207344187417が復元した。初回GUIのJavaScript例外と非ループバック通信要求は両版0件。再起動時のJavaScript例外も0件で、再起動時の外部通信はこの再走で計測していない。画面画像は配列を含むため端末内の一時出力`%TEMP%\antibody-insight-snaggr-sap-final-20261203\`に保持し、Gitには入れない。集計証拠は[候補別サマリーJSON](docs/evidence/windows/priority-two/snaggr-sap-replay-20261203/summary.json)。
+`tests/snaggr_public_replay.py`を拡張し、4候補それぞれでAUCプロット点を選択し、配列に一致したChain H構造を開き、同じ登録モデルのChain Lだけを明示コンテキストとしてSAPを計算・保存した。保存値を候補の代表構造に指定し、AUCとの散布図4点の候補ID・x/y値を照合して全点をGUIから選択した。計算後のSAP構造着色とcontext Lの凡例も確認した。ソース版・Windows配布版の両方で別プロセス終了/再起動後も散布図と値が一致し、6MY4のChain H、Chain Lコンテキスト、構造SHA、保存SAP 49.73207344187417が復元した。再起動後にSAP着色を選ぶと同じcontext Lの凡例が表示された。初回GUIのJavaScript例外と非ループバック通信要求は両版0件。再起動時のJavaScript例外も0件で、再起動時の外部通信はこの再走で計測していない。画面画像は配列を含むため端末内の一時出力`%TEMP%\antibody-insight-snaggr-sap-visual-final-20261203\`に保持し、Gitには入れない。集計証拠は[候補別サマリーJSON](docs/evidence/windows/priority-two/snaggr-sap-replay-20261203/summary.json)。
 
 | 候補 (PDB) | AUC dimer fraction (%) | 静的heavy-chain SAP (context L) |
 |---|---:|---:|

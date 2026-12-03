@@ -41,11 +41,15 @@
   "gui_replay": {
     "source": {"initial_gui": "pass", "restart_gui": "pass", "saved_candidate_sap_values": 4,
       "initial_javascript_errors": 0, "restart_javascript_errors": 0,
-      "initial_external_requests": 0, "restart_external_requests": "not instrumented"},
+      "initial_external_requests": 0, "restart_external_requests": "not instrumented",
+      "sap_coloring_after_calculation": "pass", "sap_coloring_after_restart": "pass"},
     "windows_package": {"initial_gui": "pass", "restart_gui": "pass", "saved_candidate_sap_values": 4,
       "initial_javascript_errors": 0, "restart_javascript_errors": 0,
-      "initial_external_requests": 0, "restart_external_requests": "not instrumented"},
-    "restored_example": {"pdb": "6MY4", "target_chain": "H", "context_chain": "L", "static_context_sap": 49.73207344187417}
+      "initial_external_requests": 0, "restart_external_requests": "not instrumented",
+      "sap_coloring_after_calculation": "pass", "sap_coloring_after_restart": "pass"},
+    "restored_example": {"pdb": "6MY4", "target_chain": "H", "context_chain": "L",
+      "static_context_sap": 49.73207344187417, "color_mode": "SAP static with context chain L"},
+    "local_gui_screenshots": "%TEMP%/antibody-insight-snaggr-sap-visual-final-20261203/"
   },
   "not_claimed": [
     "AC-08 full acceptance",
