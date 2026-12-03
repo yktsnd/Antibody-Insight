@@ -354,6 +354,12 @@ function matrixValues(keys){
   }
   return columns;
 }
+function matrixValueLabel(value){
+  const numeric=Number(value);
+  return Number.isFinite(numeric)?new Intl.NumberFormat("en-US",{
+    maximumSignificantDigits:12,useGrouping:false,
+  }).format(numeric):String(value);
+}
 function matrixCell(rows,candidate,key,label){
   const cell=node("button");cell.type="button";cell.className="candidate-value";
   cell.dataset.candidate=candidate;cell.dataset.metric=key;cell.setAttribute("aria-pressed","false");
@@ -365,14 +371,21 @@ function matrixCell(rows,candidate,key,label){
       cell.textContent=String(valid.length)+" values";cell.title="Multiple records or replicate sets. Inspect Source records in Plots.";
     }else{
       const row=valid[0], basis=row.origin?row.origin+" mean":row.sample;
-      cell.textContent=row.value+" "+row.unit;
+      const exactValue=String(row.value),displayValue=matrixValueLabel(row.value);
+      cell.textContent=displayValue+" "+row.unit;
       const error=row.sd??row.sem;
       if(error!=null)cell.append(node("small"," ±"+error+" "+(row.sd!=null?"SD":"SEM")));
-      cell.title=[columnLabel(row),basis,row.replicate_set,row.n!=null?"n="+row.n:""].filter(Boolean).join(" · ");
+      const exactDetail=displayValue===exactValue?"":"Stored value: "+exactValue+" "+row.unit;
+      cell.title=[columnLabel(row),basis,row.replicate_set,row.n!=null?"n="+row.n:"",exactDetail]
+        .filter(Boolean).join(" · ");
+      cell.dataset.exactValue=exactValue;
+      cell.dataset.exactUnit=row.unit;
     }
   }
   const metric=metricGroups.find(([series])=>series===key)?.[1]?.[0]?.metric||"Metric";
-  cell.setAttribute("aria-label",`${label}; ${metric}; ${cell.textContent||"No value"}`);
+  const exactDetail=cell.dataset.exactValue&&cell.title.includes("Stored value:")?
+    `; stored value ${cell.dataset.exactValue} ${cell.dataset.exactUnit}`:"";
+  cell.setAttribute("aria-label",`${label}; ${metric}; ${cell.textContent||"No value"}${exactDetail}`);
   cell.onpointerdown=event=>matrixCellPointerDown(event,cell);
   cell.onpointermove=matrixCellPointerMove;
   cell.onpointerup=matrixCellPointerUp;

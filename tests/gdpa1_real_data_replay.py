@@ -1,4 +1,4 @@
-"""Replay two locally downloaded GDPa1 antibodies through the Windows GUI.
+"""Replay locally downloaded GDPa1 antibodies through the Windows GUI.
 
 The measured CSV and RCSB mmCIF files are supplied by the caller and are never
 downloaded or copied into the application distribution by this script.
@@ -8,6 +8,7 @@ import csv
 import hashlib
 import io
 import json
+import math
 import re
 import struct
 import tempfile
@@ -30,8 +31,27 @@ DATASET = "GDPa1_v1.2_20250814.csv"
 DATA_URL = "https://github.com/ginkgobioworks/abdev-benchmark/blob/main/data/GDPa1_v1.2_20250814.csv"
 RAW_DATA_URL = "https://raw.githubusercontent.com/ginkgobioworks/abdev-benchmark/main/data/GDPa1_v1.2_20250814.csv"
 RCSB_URL = "https://files.rcsb.org/download/"
-CASES = {"bevacizumab": ("GDPa1-023", "7V5N"), "trastuzumab": ("GDPa1-230", "1N8Z")}
-MEASUREMENTS = (("Titer", "mg/L"), ("SEC %Monomer", "%"))
+CASES = {
+    "adalimumab": ("GDPa1-005", "4NYL"),
+    "bevacizumab": ("GDPa1-023", "7V5N"),
+    "cetuximab": ("GDPa1-044", "5I76"),
+    "omalizumab": ("GDPa1-159", "4X7T"),
+    "ranibizumab": ("GDPa1-188", "1CZ8"),
+    "rituximab": ("GDPa1-194", "4KAQ"),
+    "tocilizumab": ("GDPa1-226", "8J6F"),
+    "trastuzumab": ("GDPa1-230", "1N8Z"),
+    "ustekinumab": ("GDPa1-235", "3HMW"),
+}
+MEASUREMENTS = (("Titer", "mg/L"), ("SEC %Monomer", "%"), ("HIC", "min"))
+METHOD_URL = "https://doi.org/10.1080/19420862.2025.2593055"
+MEASUREMENT_CONDITIONS = {
+    "Titer": "",
+    "SEC %Monomer": ("10 µg at 0.25 mg/mL; XBridge Premier Protein SEC; 0.36 mL/min; "
+                      "200 mM sodium phosphate, pH 7.0; UV 280 nm; after Protein A purification."),
+    "HIC": ("2.5 µg at 0.25 mg/mL; Proteomix Butyl-NP5; 1.8 M ammonium sulfate/0.1 M sodium phosphate, "
+            "pH 6.5 to 0.1 M sodium phosphate, pH 6.5; linear 4.5 min gradient; 1.5 mL/min; UV 280 nm. "
+            "Non-eluters at 4.5 min are censored at the gradient end."),
+}
 
 
 def genbank_features(candidate, label, dna, protein, row_id):
@@ -117,6 +137,7 @@ def build_project(path, data_dir):
     records = []
     candidate_ids, component_ids = {}, {}
     structure_evidence = []
+    unmapped_structure_evidence = []
     project.create_project(path)
     for candidate, (row_id, pdb) in CASES.items():
         row = rows[candidate]
@@ -143,8 +164,11 @@ def build_project(path, data_dir):
         for candidate, (row_id, _pdb) in CASES.items():
             row = rows[candidate]
             for metric, unit in MEASUREMENTS:
+                if metric == "HIC" and float(row[metric]) >= 4.5:
+                    raise AssertionError(f"{candidate} HIC is censored at the 4.5 min gradient endpoint.")
                 writer.writerow({"candidate": candidate, "metric": metric, "value": row[metric], "unit": unit,
-                    "kind": "Reference measured", "sample": row_id, "conditions": "", "source": DATA_URL,
+                    "kind": "Reference measured", "sample": row_id, "conditions": MEASUREMENT_CONDITIONS[metric],
+                    "source": f"{DATA_URL}; methods: {METHOD_URL}",
                     "event_time": "", "replicate_set": "", "statistic": "Reported", "error_type": "", "error": "", "n": ""})
     project.commit(path, imports.parse_file(measurement_path))
     measurement_path.unlink()
@@ -161,19 +185,34 @@ def build_project(path, data_dir):
             component = project.component_detail(path, component_ids[(candidate, label)])
             packet = structures.preview(cif, component)
             if not packet["mappings"]:
-                raise AssertionError(f"No exact deposited fragment maps to {candidate} {label}.")
+                unmapped_structure_evidence.append({"candidate": candidate, "component": label, "pdb": pdb,
+                    "coordinate_url": RCSB_URL + f"{pdb}.cif", "exact_chain_mapping": False,
+                    "reason": "No deposited polymer chain is an exact substring of the registered sequence."})
+                continue
             chain = min(packet["mappings"], key=lambda key:(-sum(value is not None for value in packet["mappings"][key]), key))
             mapping = packet["mappings"][chain]
             coverage = packet["coverage"][chain]
             independent = independent_mapping_check(cif, chain, component["seq"], mapping, coverage)
             structures.save(path, packet, chain, "Experimental")
             structure = project.component_detail(path, component["id"])["structures"][-1]
+            with project.connection(path) as db:
+                saved_mapping = json.loads(db.execute("SELECT mapping FROM structure WHERE id=?",
+                                         (structure["id"],)).fetchone()[0])["positions"]
+            position = next(index for index, key in enumerate(saved_mapping, 1) if key is not None)
             structure_evidence.append({"candidate": candidate, "component": label, "pdb": pdb,
-                "coordinate_sha256": cif_sha, "structure_id": structure["id"], **independent})
+                "coordinate_url": RCSB_URL + f"{pdb}.cif", "coordinate_sha256": cif_sha,
+                "structure_id": structure["id"], "sequence_position": position,
+                "author_residue": saved_mapping[position-1], **independent})
+
+    mapped_candidates = {row["candidate"] for row in structure_evidence}
+    expected_mapped_candidates = set(CASES) - {"cetuximab"}
+    if mapped_candidates != expected_mapped_candidates:
+        raise AssertionError(f"Exact structure coverage changed: {mapped_candidates}")
 
     current = project.summary(path)
     observations = current["observations"]
-    if len(observations) != 4 or any(row["statistic"] != "Reported" or row["n"] is not None
+    expected_measurement_count = len(CASES) * len(MEASUREMENTS)
+    if len(observations) != expected_measurement_count or any(row["statistic"] != "Reported" or row["n"] is not None
                                     or row["error"] is not None for row in observations):
         raise AssertionError("Summary values must remain Reported with missing n/error unfilled.")
     linked = {}
@@ -210,14 +249,19 @@ def build_project(path, data_dir):
     values = sorted((next(c["label"] for c in current["candidates"] if c["id"] == row["candidate"]),
                      row["metric"], row["value"], row["unit"], row["source"], row["statistic"], row["n"], row["error"])
                     for row in observations)
-    return {"dataset": DATASET, "dataset_url": DATA_URL, "raw_csv_sha256": dataset_sha,
+    metric_values = {candidate: {metric: float(rows[candidate][metric]) for metric, _unit in MEASUREMENTS}
+                     for candidate in CASES}
+    return {"dataset": DATASET, "dataset_url": DATA_URL, "methods_url": METHOD_URL, "raw_csv_sha256": dataset_sha,
             "dataset_notice": "CC BY 4.0 with restrictions on selling, transferring, or licensing the dataset itself; source data stays local.",
             "values": [list(row) for row in values], "structures": structure_evidence,
+            "unmapped_structures": unmapped_structure_evidence,
             "coding_links": linked, "candidate_ids": candidate_ids,
             "component_ids": {f"{candidate} / {label}": value for (candidate, label), value in component_ids.items()},
-            "codon_metrics": codon_values,
-            "measurement_count": len(observations), "condition_values_reported": False,
-            "replicates_errors_n_reported": False, "hic_not_imported": "The official benchmark documents HIC as retention time but does not specify its unit in the CSV README.",
+            "codon_metrics": codon_values, "metric_values": metric_values,
+            "measurement_count": len(observations), "study_method_conditions_recorded": True,
+            "candidate_specific_conditions_reported": False,
+            "replicates_errors_n_reported": False,
+            "hic_censored_values_at_4_5_min_excluded": True,
             "unmodified_source_csv_stored_in_project": True}
 
 
@@ -229,6 +273,17 @@ def select_plot_candidate(page, candidate_id):
     if not box:
         raise AssertionError("Plot point is not visible.")
     page.mouse.click(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+
+
+def ensure_candidate_expanded(page, candidate_id):
+    group = page.locator(f'#tree details.candidate[data-key="{candidate_id}"]')
+    if not group.locator(".part").first.is_visible():
+        summary = group.locator("summary")
+        summary.focus()
+        summary.press("Space")
+    if not group.evaluate("element => element.open"):
+        raise AssertionError(f"Candidate disclosure did not open for {candidate_id}.")
+    expect(group.locator(".part").first).to_be_visible(timeout=30000)
 
 
 def plot_candidate_data(page, candidate_id):
@@ -248,6 +303,7 @@ def run_workflow(path, output_dir, executable, setup):
     output_dir.mkdir(parents=True, exist_ok=True)
     plot_png = output_dir / "titer-comparison.png"
     codon_plot_png = output_dir / "titer-versus-cai.png"
+    sec_hic_plot_png = output_dir / "sec-versus-hic.png"
     structure_png = output_dir / "trastuzumab-heavy-chain-structure.png"
     fasta_path = output_dir / "trastuzumab-heavy-chain.fasta"
     trastuzumab_id = setup["candidate_ids"]["trastuzumab"]
@@ -283,15 +339,16 @@ def run_workflow(path, output_dir, executable, setup):
     numbered_label = (f"Chain {expected_coordinate['author_chain']} · {numbered_author[0]}{numbered_author[1]} · "
                       f"sequence {numbered_position}")
     scatter_lineage = {}
+    measurement_scatter_lineage = {}
 
     def exercise(page, pid):
-        expect(page.locator("#tree .candidate")).to_have_count(2, timeout=30000)
+        expect(page.locator("#tree .candidate")).to_have_count(len(CASES), timeout=30000)
         metric_option = page.locator("#metric").evaluate(
             "(select, metric) => [...select.options].find(option => option.text.includes(metric))?.value", "Titer")
         if not metric_option:
             raise AssertionError("GDPa1 Titer values are missing from Plots.")
         page.locator("#metric").select_option(metric_option)
-        expect(page.locator("#plot .point")).to_have_count(2, timeout=30000)
+        expect(page.locator("#plot .point")).to_have_count(len(CASES), timeout=30000)
         expect(page.locator("#axisContext")).to_contain_text("Titer")
         expect(page.locator("#axisContext")).to_contain_text("mg/L")
         row = page.locator(f'#tree .candidate[data-key="{trastuzumab_id}"]')
@@ -311,6 +368,7 @@ def run_workflow(path, output_dir, executable, setup):
         add_to_comparison = page.get_by_role("button", name="Add to comparison", exact=True)
         expect(add_to_comparison).to_be_enabled(timeout=30000)
         add_to_comparison.click()
+        ensure_candidate_expanded(page, setup["candidate_ids"]["bevacizumab"])
         page.locator(f'#tree .part[data-key="{bevacizumab_heavy}"]').click()
         expect(page.locator("#identity")).to_contain_text("bevacizumab / Heavy chain")
         page.get_by_role("button", name="Add to comparison", exact=True).click()
@@ -353,9 +411,114 @@ def run_workflow(path, output_dir, executable, setup):
         page.locator("#metric").select_option(sec_option)
         expect(page.locator("#axisContext")).to_contain_text("SEC %Monomer")
         expect(page.locator("#axisContext")).to_contain_text("%")
-        expect(page.locator("#plot .point")).to_have_count(2)
+        expect(page.locator("#plot .point")).to_have_count(len(CASES))
         page.screenshot(path=str(output_dir / "sec-monomer-comparison.png"))
         page.locator("#metric").select_option(metric_option)
+        page.locator("#xMetric").select_option("")
+        expect(page.locator("#axisContext")).to_contain_text("Titer")
+
+        hic_axis = page.locator("#xMetric").evaluate(
+            "(select, metric) => [...select.options].find(option => option.text.includes(metric))?.value", "HIC")
+        if not hic_axis:
+            raise AssertionError("GDPa1 HIC retention-time values are missing from the comparison axis.")
+        page.locator("#metric").select_option(sec_option)
+        hic_axis = page.locator("#xMetric").evaluate(
+            "(select, metric) => [...select.options].find(option => option.text.includes(metric))?.value", "HIC")
+        if not hic_axis:
+            raise AssertionError("GDPa1 HIC retention-time values disappeared when SEC was selected.")
+        page.locator("#xMetric").select_option(hic_axis)
+        expect(page.locator("#axisContext")).to_contain_text("SEC %Monomer")
+        expect(page.locator("#axisContext")).to_contain_text("%")
+        expect(page.locator("#axisContext")).to_contain_text("HIC")
+        expect(page.locator("#axisContext")).to_contain_text("min")
+        expect(page.locator("#plotInfo")).to_contain_text(f"{len(CASES)} paired candidates", timeout=30000)
+        expect(page.locator("#plot .point")).to_have_count(len(CASES))
+        displayed_hic = page.locator("#tree .candidate").evaluate_all("""rows=>rows.flatMap(row=>
+          [...row.querySelectorAll('.candidate-value')]
+            .filter(cell=>cell.getAttribute('aria-label')?.includes('; HIC;'))
+            .map(cell=>({candidate:row.dataset.key,text:cell.textContent,aria:cell.getAttribute('aria-label')})))""")
+        if len(displayed_hic) != len(CASES):
+            raise AssertionError(f"The candidate matrix shows {len(displayed_hic)} HIC values, expected {len(CASES)}.")
+        for candidate in CASES:
+            candidate_id = setup["candidate_ids"][candidate]
+            cell = next(item for item in displayed_hic if item["candidate"] == candidate_id)
+            stored = float(setup["metric_values"][candidate]["HIC"])
+            expected_display = f"{stored:.12g} min"
+            if cell["text"] != expected_display or str(stored) not in cell["aria"]:
+                raise AssertionError(f"HIC display or exact accessible value changed for {candidate}.")
+        plotted = page.locator("#plot").evaluate("element => ({x:element.data[0].x,y:element.data[0].y,customdata:element.data[0].customdata})")
+        point_values = {row[0]: (float(plotted["x"][index]), float(plotted["y"][index]))
+                        for index, row in enumerate(plotted["customdata"])}
+        expected_ids = {setup["candidate_ids"][candidate] for candidate in CASES}
+        if set(point_values) != expected_ids:
+            raise AssertionError(f"SEC×HIC scatter contains unexpected candidate identities: {set(point_values)}")
+        for candidate in CASES:
+            key = setup["candidate_ids"][candidate]
+            expected = setup["metric_values"][candidate]
+            observed = point_values[key]
+            if not (math.isclose(observed[0], expected["HIC"], rel_tol=0, abs_tol=1e-9)
+                    and math.isclose(observed[1], expected["SEC %Monomer"], rel_tol=0, abs_tol=1e-9)):
+                raise AssertionError(f"SEC×HIC point changed the GDPa1 measurements for {candidate}: {observed}")
+
+        structure_by_candidate = {}
+        for evidence in setup["structures"]:
+            current = structure_by_candidate.get(evidence["candidate"])
+            if current is None or (evidence["component"] == "Heavy chain"
+                                   and current["component"] != "Heavy chain"):
+                structure_by_candidate[evidence["candidate"]] = evidence
+        clicked = []
+        for candidate in CASES:
+            candidate_id = setup["candidate_ids"][candidate]
+            row = page.locator(f'#tree .candidate[data-key="{candidate_id}"]')
+            select_plot_candidate(page, candidate_id)
+            expect(row).to_have_attribute("data-selected", "true")
+            expect(page.locator("#identity")).to_contain_text(candidate + " / Heavy chain")
+            page.locator("#measurementDetails").click()
+            records = page.locator("#recordRows")
+            expect(records).to_contain_text(CASES[candidate][0])
+            expect(records).to_contain_text(DATA_URL)
+            expect(records).to_contain_text(METHOD_URL)
+            expect(records).to_contain_text("HIC")
+            expect(records).to_contain_text("min")
+            expect(records).to_contain_text("SEC %Monomer")
+            page.locator("#recordsDialog .close").click()
+
+            mapping = structure_by_candidate.get(candidate)
+            if mapping is None:
+                if candidate != "cetuximab":
+                    raise AssertionError(f"No exact experimental structure chain for {candidate}.")
+                if page.locator("#structureEmpty").is_hidden():
+                    raise AssertionError("Cetuximab without an exact chain mapping was shown as a linked structure.")
+                clicked.append({"candidate": candidate, "selected_candidate": candidate_id,
+                                "structure": "unmapped; no coordinate association shown"})
+                continue
+
+            component_id = setup["component_ids"][f"{candidate} / {mapping['component']}"]
+            page.locator(f'#tree .part[data-key="{component_id}"]').click()
+            expect(page.locator("#identity")).to_contain_text(candidate + " / " + mapping["component"])
+            mapped_position = mapping["sequence_position"]
+            author = mapping["author_residue"]
+            coordinate_label = (f"Chain {mapping['author_chain']} · {author[0]}{author[1]} · "
+                                f"sequence {mapped_position}")
+            page.locator("#pos").fill(str(mapped_position))
+            page.locator("#pos").press("Enter")
+            expect(page.locator("#coordinate")).to_have_text(coordinate_label, timeout=30000)
+            expect(page.locator("#model")).to_contain_text(mapping["pdb"])
+            if candidate == "trastuzumab":
+                page.screenshot(path=str(output_dir / "sec-hic-selected-antibody-structure.png"))
+            clicked.append({"candidate": candidate, "selected_candidate": candidate_id,
+                            "component": mapping["component"], "pdb": mapping["pdb"],
+                            "sequence_position": mapped_position, "coordinate": coordinate_label})
+        measurement_scatter_lineage["before_restart"] = {
+            "y_axis": page.locator("#metric").locator("option:checked").inner_text(),
+            "x_axis": page.locator("#xMetric").locator("option:checked").inner_text(),
+            "paired_candidates": len(CASES), "point_values": point_values, "clicked_candidates": clicked,
+            "censored_hic_candidates_excluded": True,
+            "correlation_interpretation": "descriptive only; no significance or predictive validity claimed",
+        }
+        page.screenshot(path=str(output_dir / "sec-hic-comparison.png"))
+        page.locator("#metric").select_option(metric_option)
+        page.locator("#xMetric").select_option("")
         expect(page.locator("#axisContext")).to_contain_text("Titer")
 
         for candidate in CASES:
@@ -369,12 +532,14 @@ def run_workflow(path, output_dir, executable, setup):
             expected_feature = str(setup["codon_metrics"][candidate]["feature_index"])
             page.locator("#codonMetricFeature").select_option(expected_feature)
             page.locator("#calculateCodonMetrics").click()
+            # The previous candidate's complete result remains visible during asynchronous calculation.
+            expect(page.locator("#calculateCodonMetrics")).to_be_enabled(timeout=30000)
             expect(page.locator("#codonMetricResult .codon-values dd")).to_have_count(3, timeout=30000)
             ui_values = page.locator("#codonMetricResult .codon-values dd").all_text_contents()
             observed = setup["codon_metrics"][candidate]
             expected_values = [f'{observed["cai"]:.4f}', f'{observed["tai"]:.4f}', f'{observed["gc_percent"]:.4f}%']
             if ui_values != expected_values:
-                raise AssertionError(f"GUI codon values differ from independently stored GDPa1 results: {ui_values} != {expected_values}")
+                raise AssertionError(f"GUI codon values differ for {candidate}: {ui_values} != {expected_values}")
             expect(page.locator("#codonMetricResult")).to_contain_text("CAI source")
             expect(page.locator("#codonMetricResult")).to_contain_text("tAI source")
             expect(page.locator("#propertiesResult")).not_to_have_attribute("aria-busy", "true", timeout=30000)
@@ -392,8 +557,8 @@ def run_workflow(path, output_dir, executable, setup):
             raise AssertionError("Calculated CAI values are missing from Plots.")
         page.locator("#metric").select_option(cai_option)
         expect(page.locator("#axisContext")).to_contain_text("CAI")
-        expect(page.locator("#plotInfo")).to_contain_text("2 sequence values")
-        expect(page.locator("#plot .point")).to_have_count(2)
+        expect(page.locator("#plotInfo")).to_contain_text(f"{len(CASES)} sequence values")
+        expect(page.locator("#plot .point")).to_have_count(len(CASES))
         select_plot_candidate(page, trastuzumab_id)
         expect(page.locator("#identity")).to_contain_text("trastuzumab / Heavy chain DNA")
         expect(page.locator("#codonMetricControls")).to_be_visible()
@@ -439,8 +604,8 @@ def run_workflow(path, output_dir, executable, setup):
         page.locator("#xMetric").select_option(cai_axis)
         expect(page.locator("#axisContext")).to_contain_text("Titer")
         expect(page.locator("#axisContext")).to_contain_text("CAI")
-        expect(page.locator("#plotInfo")).to_contain_text("2 paired candidates", timeout=30000)
-        expect(page.locator("#plot .point")).to_have_count(2)
+        expect(page.locator("#plotInfo")).to_contain_text(f"{len(CASES)} paired candidates", timeout=30000)
+        expect(page.locator("#plot .point")).to_have_count(len(CASES))
         target_data = plot_candidate_data(page, trastuzumab_id)
         feature_index = setup["codon_metrics"]["trastuzumab"]["feature_index"]
         if target_data[1] != heavy_dna or target_data[4] != feature_index:
@@ -455,7 +620,7 @@ def run_workflow(path, output_dir, executable, setup):
         scatter_lineage["before_restart"] = {
             "y_axis": page.locator("#metric").locator("option:checked").inner_text(),
             "x_axis": page.locator("#xMetric").locator("option:checked").inner_text(),
-            "paired_candidates": 2,
+            "paired_candidates": len(CASES),
             "trastuzumab_plot_customdata": target_data,
             "selected_component": heavy_dna,
             "selected_feature_index": feature_index,
@@ -465,53 +630,70 @@ def run_workflow(path, output_dir, executable, setup):
         page.locator("#exportPlot").click()
         choose_file(pid, codon_plot_png)
         expect(page.locator("#status")).to_contain_text("Plot image saved", timeout=30000)
+
+        if page.locator("#propertiesPanel").is_visible():
+            page.locator("#propertiesToggle").click()
+        sec_option = page.locator("#metric").evaluate(
+            "(select, metric) => [...select.options].find(option => option.text.includes(metric))?.value", "SEC %Monomer")
+        page.locator("#metric").select_option(sec_option)
+        hic_axis = page.locator("#xMetric").evaluate(
+            "(select, metric) => [...select.options].find(option => option.text.includes(metric))?.value", "HIC")
+        if not hic_axis:
+            raise AssertionError("HIC is not available beside SEC after the saved analysis.")
+        page.locator("#xMetric").select_option(hic_axis)
+        select_plot_candidate(page, trastuzumab_id)
+        page.locator(f'#tree .part[data-key="{heavy}"]').click()
+        expect(page.locator("#identity")).to_contain_text("trastuzumab / Heavy chain")
+        page.locator("#pos").fill(str(position))
+        page.locator("#pos").press("Enter")
+        expect(page.locator("#coordinate")).to_have_text(expected_label, timeout=30000)
+        expect(page.locator("#model")).to_contain_text("1N8Z")
+        expect(page.locator("#plotInfo")).to_contain_text(f"{len(CASES)} paired candidates", timeout=30000)
+        page.locator("#exportPlot").click()
+        choose_file(pid, sec_hic_plot_png)
+        expect(page.locator("#status")).to_contain_text("Plot image saved", timeout=30000)
+        measurement_scatter_lineage["saved_before_restart"] = {
+            "selected_candidate": "trastuzumab", "selected_component": "Heavy chain",
+            "selected_sequence_position": position, "coordinate": expected_label,
+            "y_axis": page.locator("#metric").locator("option:checked").inner_text(),
+            "x_axis": page.locator("#xMetric").locator("option:checked").inner_text(),
+            "paired_candidates": len(CASES),
+        }
         page.evaluate("async () => { await save(); return true; }")
         page.screenshot(path=str(output_dir / "workspace-before-restart.png"))
 
     gui = run(path, output_dir, False, executable, exercise, window_size=(1360, 900))
 
     def resume(page, _pid):
-        expect(page.locator("#identity")).to_contain_text("trastuzumab / Heavy chain DNA", timeout=30000)
-        expect(page.locator("#axisContext")).to_contain_text("Titer")
-        expect(page.locator("#axisContext")).to_contain_text("mg/L")
-        expect(page.locator("#axisContext")).to_contain_text("CAI")
+        expect(page.locator("#identity")).to_contain_text("trastuzumab / Heavy chain", timeout=30000)
+        expect(page.locator("#axisContext")).to_contain_text("SEC %Monomer")
+        expect(page.locator("#axisContext")).to_contain_text("HIC")
+        expect(page.locator("#axisContext")).to_contain_text("min")
         expect(page.locator(f'#tree .candidate[data-key="{trastuzumab_id}"]')).to_have_attribute("data-selected", "true")
-        expect(page.locator("#plot .point")).to_have_count(2)
-        if page.locator("#propertiesPanel").is_hidden():
-            page.locator("#propertiesToggle").click()
-        observed = setup["codon_metrics"]["trastuzumab"]
-        expect(page.locator("#codonMetricFeature")).to_have_value(str(observed["feature_index"]))
-        resumed_customdata = plot_candidate_data(page, trastuzumab_id)
-        if resumed_customdata[1] != heavy_dna or resumed_customdata[4] != observed["feature_index"]:
-            raise AssertionError(f"Reopened Titer×CAI plot lost its exact DNA/CDS lineage: {resumed_customdata}")
-        scatter_lineage["after_restart"] = {
+        expect(page.locator("#plotInfo")).to_contain_text(f"{len(CASES)} paired candidates", timeout=30000)
+        expect(page.locator("#plot .point")).to_have_count(len(CASES))
+        expect(page.locator("#coordinate")).to_have_text(expected_label)
+        expect(page.locator("#model")).to_contain_text("1N8Z")
+        measurement_scatter_lineage["after_restart"] = {
+            "selected_candidate": "trastuzumab", "selected_component": "Heavy chain",
+            "selected_sequence_position": position, "coordinate": page.locator("#coordinate").inner_text(),
             "y_axis": page.locator("#metric").locator("option:checked").inner_text(),
             "x_axis": page.locator("#xMetric").locator("option:checked").inner_text(),
-            "trastuzumab_plot_customdata": resumed_customdata,
-            "selected_component": heavy_dna,
-            "selected_feature_index": observed["feature_index"],
+            "paired_candidates": len(CASES), "plot_customdata": plot_candidate_data(page, trastuzumab_id),
         }
         page.screenshot(path=str(output_dir / "workspace-after-restart.png"))
+        page.locator(f'#tree .part[data-key="{heavy_dna}"]').click()
+        expect(page.locator("#identity")).to_contain_text("trastuzumab / Heavy chain DNA")
+        if page.locator("#propertiesPanel").is_hidden():
+            page.locator("#propertiesToggle").click()
+        expect(page.locator("#codonMetricControls")).to_be_visible()
+        observed = setup["codon_metrics"]["trastuzumab"]
+        expect(page.locator("#codonMetricFeature")).to_have_value(str(observed["feature_index"]))
         expect(page.locator("#codonMetricResult .codon-values dd")).to_have_count(3, timeout=30000)
         resumed = page.locator("#codonMetricResult .codon-values dd").all_text_contents()
         expected_values = [f'{observed["cai"]:.4f}', f'{observed["tai"]:.4f}', f'{observed["gc_percent"]:.4f}%']
         if resumed != expected_values:
             raise AssertionError(f"Saved codon values changed after reopening: {resumed} != {expected_values}")
-        if page.locator("#propertiesPanel").is_visible():
-            page.locator("#propertiesToggle").click()
-        page.locator(f'#tree .part[data-key="{heavy}"]').click()
-        expect(page.locator("#identity")).to_contain_text("trastuzumab / Heavy chain")
-        page.locator("#pos").fill(str(position))
-        page.locator("#pos").press("Enter")
-        expect(page.locator("#coordinate")).to_contain_text(expected_label, timeout=30000)
-        cai_option = page.locator("#metric").evaluate(
-            "(select, metric) => [...select.options].find(option => option.text.includes(metric))?.value", "CAI")
-        page.locator("#metric").select_option(cai_option)
-        expect(page.locator("#plot .point")).to_have_count(2)
-        select_plot_candidate(page, trastuzumab_id)
-        expect(page.locator("#identity")).to_contain_text("trastuzumab / Heavy chain DNA")
-        expect(page.locator("#codonMetricFeature")).to_have_value(str(observed["feature_index"]))
-        expect(page.locator("#propertiesResult")).not_to_have_attribute("aria-busy", "true", timeout=30000)
         page.locator("#propertiesPanel").evaluate("""panel => {
           const values=panel.querySelector('#codonMetricResult .codon-values');
           panel.scrollTop=Math.max(0,panel.scrollTop+values.getBoundingClientRect().bottom-panel.getBoundingClientRect().bottom+8);
@@ -522,7 +704,8 @@ def run_workflow(path, output_dir, executable, setup):
     saved = project.summary(path)
     values = sorted((row["candidate"],row["metric"],row["value"],row["unit"],row["statistic"],row["n"],row["error"])
                     for row in saved["observations"] if row["kind"] == "Reference measured")
-    if len(values) != 4 or any(row[4] != "Reported" or row[5] is not None or row[6] is not None for row in values):
+    if len(values) != len(CASES) * len(MEASUREMENTS) or any(
+            row[4] != "Reported" or row[5] is not None or row[6] is not None for row in values):
         raise AssertionError("GDPa1 values or their unreported summary metadata changed after reopening.")
     computed = {(row["candidate"],row["metric"]): row for row in saved["observations"]
                 if row["kind"] == "Sequence computed"}
@@ -539,10 +722,15 @@ def run_workflow(path, output_dir, executable, setup):
             raise AssertionError(f"Saved sequence metric lost its value or DNA/CDS identity: {key} {row}")
     return {"source_gui": gui, "reopened_gui": restarted,
             "codon_scatter_lineage": scatter_lineage,
+            "measurement_scatter_lineage": measurement_scatter_lineage,
+            "exact_structure_chains": len(setup["structures"]),
+            "exact_structure_candidates": sorted({row["candidate"] for row in setup["structures"]}),
+            "unmapped_structure_chains": setup["unmapped_structures"],
             "codon_metric_values_after_restart": setup["codon_metrics"],
             "measurements_after_restart": [list(row) for row in values],
             "outputs": {"plot": png_info(plot_png), "structure": png_info(structure_png),
                         "codon_plot": png_info(codon_plot_png),
+                        "sec_hic_plot": png_info(sec_hic_plot_png),
                         "fasta": {"file": fasta_path.name, "length": len(project.component_detail(path, heavy)["seq"]),
                                   "sha256": hashlib.sha256(fasta_path.read_bytes()).hexdigest(), "matches_source_component": True}},
             "numbered_difference": {"scheme": "IMGT", "position": "58", "region": "CDR2",
@@ -552,7 +740,8 @@ def run_workflow(path, output_dir, executable, setup):
                                                     "coordinate": numbered_label}},
             "reopened_selection": {"candidate": "trastuzumab", "component": "Heavy chain",
                                     "position": position, "residue": expected_residue,
-                                    "coordinate": expected_label, "metric": "Titer", "value": 352.37}}
+                                    "coordinate": expected_label, "y_metric": "SEC %Monomer",
+                                    "x_metric": "HIC", "values": setup["metric_values"]["trastuzumab"]}}
 
 
 def verify(output, data_dir, executable=None):
@@ -565,13 +754,14 @@ def verify(output, data_dir, executable=None):
                 continue
             case = Path(temp) / f"{name}.ais"
             setup = build_project(case, data_dir)
-            destination = output.parent / name
+            destination = output.parent / output.stem / name
             results[name] = {"setup": setup, "gui": run_workflow(case, destination, binary, setup),
                              "executable_sha256": hashlib.sha256(Path(binary).read_bytes()).hexdigest() if binary else None}
-    evidence = {"objective": "Two real GDPa1 IgGs: reported Titer/SEC → source coding DNA → Titer×CAI comparison → full HC → exact Fab mmCIF residue → plot, export, and reopen.",
+    evidence = {"objective": "Nine real GDPa1 IgGs: reported SEC×HIC scatter → exact candidate/source → exact sequence-to-experimental-structure chain where available → save, export, and reopen; retain Titer×CAI/CDS checks.",
                 "runs": results,
-                "not_claimed": ["AC-07 full acceptance: this two-antibody sample has no measured RNA values, replicate/errors, or assay conditions; two paired values do not establish a scientific correlation or predictive validity.",
-                                "AC-08 SAP/correlation: imported SEC values are not correlated with SAP; no SAP values were fabricated.",
+                "not_claimed": ["AC-07 full acceptance: this sample has no measured RNA values, sample-specific assay conditions, replicate errors, or n; no scientific correlation or predictive validity is established.",
+                                "AC-08 full acceptance: HIC retention time is a chromatographic hydrophobicity measurement, not SAP; the 4.5 min censored endpoint was excluded, and no SAP values were fabricated.",
+                                "Cetuximab exact residue-to-structure linkage: both candidate mmCIF chains fail the exact sequence map and remain visibly unlinked.",
                                 "Original assay figure reconstruction: this replay plots released per-antibody summary values." ]}
     output.write_text(json.dumps(evidence, indent=2, ensure_ascii=False), encoding="utf-8")
 
@@ -580,7 +770,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
     parser.add_argument("--public-data", required=True, type=Path,
-                        help="Directory containing GDPa1 CSV and local 7V5N.cif / 1N8Z.cif.")
+                        help="Local-only directory containing GDPa1 CSV and the selected RCSB mmCIF files.")
     parser.add_argument("--executable", type=Path, help="Also replay the current packaged executable.")
     arguments = parser.parse_args()
     verify(arguments.output, arguments.public_data, arguments.executable)
