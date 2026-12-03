@@ -1,0 +1,44 @@
+{
+  "date": "2026-12-04",
+  "traceability": {
+    "interview": ["Q2", "Q3", "Q8", "Q32", "Q38"],
+    "requirements": ["R-17", "R-18", "R-34"],
+    "acceptance_scope": ["AC-07 linked-data evidence", "AC-17 linked-view evidence", "AC-24 calculated-results CSV export"],
+    "technical": ["V-07", "V-09", "V-12", "V-17"]
+  },
+  "input": {
+    "dataset": "Public GDPa1 v1.2 observations and sequence records",
+    "candidate_count": 9,
+    "retained_local_only": true
+  },
+  "operation": "Export the Project results through the GUI, compare calculated records with the saved Project analyses and source CDS provenance, then compare those records after reopening in a fresh process.",
+  "results_csv": {
+    "source_gui": {"pass": true, "rows": 72, "bytes": 41359, "utf8_bom": true},
+    "windows_package_gui": {"pass": true, "rows": 72, "bytes": 41359, "utf8_bom": true},
+    "calculated_sequence_rows": 18,
+    "calculated_metrics": ["CAI", "tAI"],
+    "calculated_rows_per_candidate": 2,
+    "values_units_candidate_component_cds_region_source_file_and_hash_match_project": true,
+    "human_reference_and_method_context_preserved": true,
+    "unreported_titer_sample_error_sd_sem_and_n_remain_blank": true,
+    "calculated_rows_match_after_fresh_process_reopen": true
+  },
+  "gui": {
+    "webview2": "158.0.4370.45",
+    "source_javascript_errors": 0,
+    "windows_package_javascript_errors": 0,
+    "final_dist_path_launch": true,
+    "final_dist_results_csv_button_enabled": true,
+    "final_dist_launch_errors": 0,
+    "source_and_package_screenshots_visually_inspected": true
+  },
+  "distribution": {
+    "executable_sha256": "56D4C36A457876EEAEB03B4E1A86EFA201A4FD5651C227862030CE3083FA0FE6",
+    "ui_asset_sha256": "BE193F8A1526DE5FBC1F080EDBB071EF4D169D24A7783A5345BF4A31B7549D11",
+    "windows_zip_sha256": "EC05D37EA12DA13E4E3AC675B65287A68EA9E9C285741B84459F5986EC13FF6A",
+    "directory_and_windows_zip_refreshed_from_verified_candidate": true,
+    "zip_ui_asset_matches_source": true
+  },
+  "evidence_storage": "Projects, source files, per-candidate values, CSV files, and screenshots remain under local tmp/. This summary contains aggregate counts only.",
+  "scope_limit": "This targeted GUI route covers calculated-value CSV export and its linked provenance. It does not establish whole-product acceptance or all AC-07, AC-17, or AC-24 output modes. Researcher acceptance, AC-23, multi-monitor/DPI, and large load testing remain excluded by user instruction."
+}
