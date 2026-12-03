@@ -8,6 +8,7 @@ import csv
 import hashlib
 import io
 import json
+import math
 import sys
 import tempfile
 from pathlib import Path
@@ -29,6 +30,7 @@ ARTICLE = "https://doi.org/10.1080/19420862.2019.1632114"
 TABLE = ARTICLE + " (Table 2; SnAggR dataset)"
 RCSB = "https://files.rcsb.org/download/"
 METRIC = "AUC dimer fraction"
+SAP_METRIC = "SAP positive atom-score sum (explicit chain context)"
 UNIT = "%"
 CONDITIONS = ("Sedimentation-velocity analytical ultracentrifugation; Fab dimer fraction at 1 mg/mL, "
               "as reported for the SnAggR dataset.")
@@ -286,8 +288,119 @@ def exercise(page, _pid, setup, output):
     expect(page.locator("#recordRows")).to_contain_text(CONDITIONS)
     page.screenshot(path=str(output / "auc-source-record.png"))
     page.locator("#recordsDialog .close").click()
-    page.evaluate("async () => { await save(); return true; }")
+
+    # Calculate a static heavy-chain SAP score with only its deposited light
+    # chain selected as context, then include that structure as the candidate
+    # representative before comparing it with the reported AUC measurement.
+    sap_values = {}
+    sap_structure_indices = {
+        (row["candidate"], row["author_chain"]): row
+        for row in setup["coordinates"]
+    }
+    for case in CASES:
+        select_plot_candidate(page, case, setup, bar_indices)
+        heavy = sap_structure_indices[(case["label"], "H")]
+        light = sap_structure_indices[(case["label"], "L")]
+        component = setup["component_ids"][(case["label"], "Fab heavy-chain construct (His-tagged)")]
+        page.locator(f'#tree .part[data-key="{component}"]').click()
+        expect(page.locator("#identity")).to_contain_text(case["label"] + " / Fab heavy-chain construct")
+        page.locator("#model").select_option(heavy["structure_id"])
+        expect(page.locator("#coordinate")).to_contain_text("Chain H", timeout=30000)
+        expect(page.locator("#model")).to_have_value(heavy["structure_id"])
+        expect(page.locator("#sapContext option[value='L']")).to_have_count(1, timeout=30000)
+        page.locator("#sapContext").select_option("L")
+        expect(page.locator("#calculateSAP")).to_be_disabled(timeout=3000)
+        page.wait_for_function("""({component,structure,sha}) => view?.component===component &&
+          view?.model===structure && coordinates?.hash===sha && by('sapContext').value==='L' &&
+          !by('calculateSAP').disabled""",
+          arg={"component": component, "structure": heavy["structure_id"],
+               "sha": heavy["coordinate_sha256"]}, timeout=30000)
+        page.locator("#calculateSAP").click()
+        expect(page.locator("#sapStatus")).to_contain_text(
+            "Calculated and saved static SAP · context L", timeout=60000)
+        result = page.evaluate("""() => ({value:activeStructureSAP.value, metric:activeStructureSAP.metric,
+          target:activeStructureSAP.target_chain, context:activeStructureSAP.context_chain,
+          mapped:activeStructureSAP.mapped_positions, scored:activeStructureSAP.scored_positions,
+          incompleteContext:activeStructureSAP.context_incomplete_sidechains,
+          coordinateScope:activeStructureSAP.coordinate_scope, structureId:activeStructureSAP.structureId,
+          structureHash:activeStructureSAP.structureHash})""")
+        if (result["metric"] != SAP_METRIC or result["target"] != "H" or result["context"] != "L"
+                or result["value"] <= 0 or result["mapped"] < 200 or result["scored"] > result["mapped"]
+                or result["structureId"] != heavy["structure_id"]
+                or result["structureHash"] != heavy["coordinate_sha256"]
+                or "context chain L" not in result["coordinateScope"]):
+            raise AssertionError(f"Invalid bH1 SAP target/context for {case['label']}: {result}")
+        sap_values[case["label"]] = {
+            "value": result["value"], "metric": result["metric"], "target_chain": result["target"],
+            "context_chain": result["context"], "mapped_positions": result["mapped"],
+            "scored_positions": result["scored"],
+            "context_incomplete_sidechains": result["incompleteContext"],
+            "coordinate_scope": result["coordinateScope"],
+            "structure_id": result["structureId"], "coordinate_sha256": result["structureHash"],
+        }
+        page.locator("#structureMetrics").click()
+        expect(page.locator("#structureRows")).to_contain_text(SAP_METRIC, timeout=30000)
+        expect(page.locator("#structureRows")).to_contain_text('"context_chain_id":"L"')
+        if page.locator("#setRepresentative").is_disabled():
+            raise AssertionError(f"{case['label']} has no selected representative structure.")
+        page.locator("#setRepresentative").click()
+        expect(page.locator("#setRepresentative")).to_be_disabled(timeout=30000)
+        page.locator("#structureDialog .close").click()
+
+    sap_option = page.locator("#metric").evaluate(
+        "(select, metric) => [...select.options].find(option => option.text.startsWith(metric))?.value", SAP_METRIC)
+    if not sap_option:
+        options = page.evaluate("""() => ({metric:[...by('metric').options].map(o=>({text:o.text,value:o.value})),
+          xMetric:[...by('xMetric').options].map(o=>({text:o.text,value:o.value})),
+          observations:project.observations.filter(row=>row.metric.includes('SAP')).map(row=>({metric:row.metric,
+            value:row.value,kind:row.kind,conditions:row.conditions,source:row.source,candidate:row.candidate}))})""")
+        raise AssertionError("The saved context SAP series is not available in Plots: "
+                             + json.dumps(options, ensure_ascii=False))
+    page.locator("#metric").select_option(sap_option)
+    expect(page.locator("#xMetric option").filter(has_text="X · AUC dimer fraction")).to_have_count(1, timeout=30000)
+    auc_option = page.locator("#xMetric").evaluate(
+        "select => [...select.options].find(option => option.text.startsWith('X · AUC dimer fraction'))?.value")
+    if not auc_option:
+        raise AssertionError("The reported AUC series is not available as the context SAP plot's X axis.")
+    page.locator("#xMetric").select_option(auc_option)
+    if page.locator("#plotBars").get_attribute("aria-pressed") == "true":
+        page.locator("#plotBars").click()
+    expect(page.locator("#plotInfo")).to_contain_text("4 paired candidates", timeout=30000)
+    expect(page.locator("#plot .point")).to_have_count(len(CASES), timeout=30000)
+    sap_plot = page.locator("#plot").evaluate(
+        "element => ({x:element.data[0].x,y:element.data[0].y,customdata:element.data[0].customdata})")
+    sap_indices = {}
+    plotted_sap = {}
+    for index, row in enumerate(sap_plot["customdata"]):
+        label = row[2]
+        sap_indices[label] = index
+        plotted_sap[label] = {"candidate_id": row[0], "AUC_dimer_fraction_percent": sap_plot["x"][index],
+                              "static_context_SAP": sap_plot["y"][index]}
+    if set(plotted_sap) != {case["label"] for case in CASES} or len(sap_plot["x"]) != len(CASES):
+        raise AssertionError(f"The SAP/AUC plot does not contain exactly the four study variants: {plotted_sap}")
+    for case in CASES:
+        point = plotted_sap[case["label"]]
+        if (point["candidate_id"] != setup["candidate_ids"][case["label"]]
+                or point["AUC_dimer_fraction_percent"] != case["dimer_percent"]
+                or not math.isclose(point["static_context_SAP"], sap_values[case["label"]]["value"],
+                                    rel_tol=0, abs_tol=1e-12)):
+            raise AssertionError(f"The plotted SAP/AUC pair differs for {case['label']}: {point}")
+    page.screenshot(path=str(output / "auc-versus-context-sap.png"))
+    for case in CASES:
+        select_plot_candidate(page, case, setup, sap_indices)
+
+    # Return to the exact insertion-coded light-chain mutation used by the
+    # earlier plot-to-sequence-to-structure check before persisting the view.
+    select_plot_candidate(page, by_pdb["6MY4"], setup, sap_indices)
+    component = setup["component_ids"][(by_pdb["6MY4"]["label"], "Fab light chain")]
+    page.locator(f'#tree .part[data-key="{component}"]').click()
+    expect(page.locator("#identity")).to_contain_text(by_pdb["6MY4"]["label"] + " / Fab light chain")
+    page.locator("#pos").fill("32")
+    page.locator("#pos").press("Enter")
+    expect(page.locator("#coordinate")).to_have_text("Chain L · 30B · sequence 32", timeout=30000)
+    expect(page.locator("#plot .point")).to_have_count(len(CASES))
     page.screenshot(path=str(output / "workspace-before-restart.png"))
+    page.evaluate("async () => { await save(); return true; }")
 
     if errors:
         raise AssertionError(f"The GUI reported JavaScript errors: {errors}")
@@ -297,6 +410,11 @@ def exercise(page, _pid, setup, output):
             "H98_sequence_to_structure": {"6MXR": {"position": 102, "residue": "M", "author": "H:98"},
                                             "6MXS": {"position": 102, "residue": "F", "author": "H:98"}},
             "L30b_sequence_to_structure": {"6MY4": {"position": 32, "residue": "R", "author": "L:30B"}},
+            "context_SAP_by_candidate": sap_values,
+            "AUC_vs_context_SAP": {"x_metric": METRIC, "y_metric": SAP_METRIC,
+                                   "candidate_count": len(plotted_sap), "points": plotted_sap,
+                                   "visible_correlation": page.locator("#plotInfo").inner_text(),
+                                   "interpretation": "Exploratory descriptive comparison of four candidate variants; not prediction validation."},
             "source_dialog_matches_paper_record": True, "external_requests": external_requests,
             "javascript_errors": errors}
 
@@ -323,15 +441,41 @@ def resume_mode(path, output, executable, setup, expected):
         expect(page.locator("#sequenceBody .base[data-base='32']")).to_have_text("R")
         expect(page.locator(f'#tree .candidate[data-key="{setup["candidate_ids"][case["label"]]}"]'))\
             .to_have_attribute("data-selected", "true")
-        expect(page.locator("#metric option:checked")).to_contain_text(METRIC)
-        expect(page.locator("#plotBars")).to_have_attribute("aria-pressed", "true")
+        expect(page.locator("#metric option:checked")).to_contain_text(SAP_METRIC)
+        expect(page.locator("#xMetric option:checked")).to_contain_text(METRIC)
+        expect(page.locator("#plotBars")).to_have_attribute("aria-pressed", "false")
         expect(page.locator("#plot .point")).to_have_count(len(CASES))
-        restored = page.locator("#plot").evaluate("element => element.data[0].y")
-        if restored != [item["dimer_percent"] for item in CASES]:
-            raise AssertionError(f"The measured-value plot changed after restart: {restored}")
+        restored = page.locator("#plot").evaluate(
+            "element => ({x:element.data[0].x,y:element.data[0].y,customdata:element.data[0].customdata})")
+        points = {row[2]: {"candidate_id": row[0], "AUC_dimer_fraction_percent": restored["x"][index],
+                           "static_context_SAP": restored["y"][index]}
+                  for index, row in enumerate(restored["customdata"])}
+        expected_points = expected["AUC_vs_context_SAP"]["points"]
+        if points != expected_points:
+            raise AssertionError(f"The AUC/context-SAP plot changed after restart: {points}")
+        target = next(item for item in CASES if item["pdb"] == "6MY4")
+        heavy_component = setup["component_ids"][(target["label"], "Fab heavy-chain construct (His-tagged)")]
+        heavy = next(row for row in setup["coordinates"]
+                     if row["candidate"] == target["label"] and row["author_chain"] == "H")
+        page.locator(f'#tree .part[data-key="{heavy_component}"]').click()
+        expect(page.locator("#identity")).to_contain_text(target["label"] + " / Fab heavy-chain construct")
+        page.locator("#model").select_option(heavy["structure_id"])
+        expect(page.locator("#coordinate")).to_contain_text("Chain H", timeout=30000)
+        expect(page.locator("#sapContext")).to_have_value("L")
+        expect(page.locator("#sapStatus")).to_contain_text("Saved static SAP · context L", timeout=30000)
+        saved_sap = page.evaluate("""() => ({value:activeStructureSAP.value,context:activeStructureSAP.context_chain,
+          target:activeStructureSAP.target_chain,structureId:activeStructureSAP.structureId,
+          structureHash:activeStructureSAP.structureHash})""")
+        expected_sap = expected["context_SAP_by_candidate"][target["label"]]
+        if (saved_sap["value"] != expected_sap["value"] or saved_sap["context"] != "L"
+                or saved_sap["target"] != "H" or saved_sap["structureId"] != heavy["structure_id"]
+                or saved_sap["structureHash"] != heavy["coordinate_sha256"]):
+            raise AssertionError(f"Saved bH1 SAP did not restore exactly: {saved_sap}")
         page.screenshot(path=str(output / "workspace-after-restart.png"))
+        page.screenshot(path=str(output / "sap-context-after-restart.png"))
         observed["selected_component"] = component_id
-        observed["restored_plot_values"] = restored
+        observed["restored_plot_values"] = points
+        observed["restored_SAP"] = saved_sap
 
     observed["restart_gui"] = run(path, output, False, executable, resume, window_size=(1360, 900))
     return observed
@@ -357,6 +501,24 @@ def verify(output, public_data, executable=None):
                 for (candidate, component), component_id in setup["component_ids"].items()
             }
             runs[name] = {"setup": setup_evidence, "interaction": first, "reopen": reopened}
+            summary = project.summary(path)
+            saved_values = {row["candidate"]: row["value"] for row in summary["observations"]
+                            if row["metric"] == SAP_METRIC and row["kind"] == "Structure computed"}
+            expected_values = {setup["candidate_ids"][label]: row["value"]
+                               for label, row in first["context_SAP_by_candidate"].items()}
+            if saved_values != expected_values:
+                raise AssertionError(f"Candidate-level saved SAP values differ for {name}: {saved_values}")
+            with project.connection(path) as db:
+                analysis_rows = db.execute("""SELECT a.structure_id,s.hash,s.chain,a.payload
+                    FROM sap_analysis a JOIN structure s ON s.id=a.structure_id""").fetchall()
+            by_structure = {row["structure_id"]: row for row in analysis_rows}
+            for label, result in first["context_SAP_by_candidate"].items():
+                stored = by_structure.get(result["structure_id"])
+                payload = json.loads(stored["payload"]) if stored else {}
+                if (stored is None or stored["hash"] != result["coordinate_sha256"] or stored["chain"] != "H"
+                        or payload.get("context_chain") != "L" or payload.get("value") != result["value"]):
+                    raise AssertionError(f"The stored structure/context provenance differs for {label}: {payload}")
+            runs[name]["saved_structure_SAP_observations"] = len(saved_values)
         evidence = {
             "study": ARTICLE, "table": TABLE,
             "measurement": {"metric": METRIC, "unit": UNIT, "conditions": CONDITIONS,
@@ -368,10 +530,12 @@ def verify(output, public_data, executable=None):
                                    for case in CASES},
             "runs": runs,
             "interpretation": ["Four literature-reported Fab variant values were navigated in the local GUI.",
-                               "This replay does not validate the SAP algorithm or claim a predictive relationship.",
+                               "Each plotted static SAP value targets the mapped heavy chain and uses only its explicitly selected light chain in the same deposited dimer-bound Fab model as context.",
+                               "The crystallographic dimer partner, solvent, glycans, and solution conformational averaging are excluded from this selected-chain score.",
+                               "Four candidate-level pairs support descriptive exploration only; this replay does not validate the SAP algorithm or claim a predictive relationship.",
                                "Candidate-variant pairing is reported; same-preparation structural/measurement provenance is not established.",
                                "The SnAggR article itself reports limited performance for structure-based predictors on this set."],
-            "not_claimed": ["AC-08 full acceptance", "causation", "predictive validity", "same-lot pairing",
+            "not_claimed": ["AC-08 full acceptance", "causation", "predictive validity", "statistical significance", "same-lot pairing",
                             "SAP score accuracy", "AC-23 long-duration memory stability", "researcher acceptance",
                             "multi-monitor or DPI behavior"],
         }
