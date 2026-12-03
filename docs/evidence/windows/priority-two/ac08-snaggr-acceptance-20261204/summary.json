@@ -1,0 +1,116 @@
+{
+  "date": "2026-12-04",
+  "status": "AC-08 exploratory candidate workflow demonstrated on four published variants; no causal or predictive claim",
+  "traceability": {
+    "interview_questions": [
+      "Q2-1",
+      "Q3-1",
+      "Q24",
+      "Q33",
+      "Q35",
+      "Q42"
+    ],
+    "requirements": [
+      "R-23",
+      "R-25",
+      "R-26",
+      "R-27",
+      "R-32"
+    ],
+    "acceptance_conditions": [
+      "AC-08",
+      "AC-13",
+      "AC-15",
+      "AC-17",
+      "AC-24"
+    ],
+    "technical_verifications": [
+      "V-04",
+      "V-09",
+      "V-17"
+    ]
+  },
+  "acceptance_interpretation": "AC-08 asks the researcher to explore aggregation measurements alongside SAP or related surface hydrophobicity indicators and sequence differences attached to the same candidate. The four-variant path meets that exploratory interaction criterion. It does not require causal inference, statistical significance, prospective prediction, or same-preparation structure/measurement provenance.",
+  "dataset": {
+    "study": "Schrag et al., Binding symmetry and surface flexibility mediate antibody self-association",
+    "article": "https://doi.org/10.1080/19420862.2019.1632114",
+    "open_full_text": "https://pmc.ncbi.nlm.nih.gov/articles/PMC6748613/",
+    "table": "Table 2, published SnAggR bH1 Fab variants",
+    "measured_metric": "AUC dimer fraction",
+    "reported_condition": "Sedimentation-velocity analytical ultracentrifugation; Fab dimer fraction at 1 mg/mL",
+    "candidate_count": 4,
+    "measurement_rows": 4,
+    "candidate_lot_replicate_error_and_n": "not reported per variant; left unknown",
+    "coordinates": [
+      {
+        "pdb_id": "6MXR",
+        "sha256": "cfa925a647a7cb97c07a4f13a7632ee7a6bdfdad1033d9f4a21c679f255a95b6"
+      },
+      {
+        "pdb_id": "6MXS",
+        "sha256": "88e9f8264df702767a88d7653eef26dcf84fc9180793fc6c2d26e36a09a9685f"
+      },
+      {
+        "pdb_id": "6MY4",
+        "sha256": "39bf5f6f0763f076d78a63492d6734736b7a721b760486df2e78e9bc260ef95b"
+      },
+      {
+        "pdb_id": "6MY5",
+        "sha256": "4127e5953e9cb3e8f299bd901bca09636a203643c3fe085241393162ce7b0924"
+      }
+    ],
+    "raw_structures_and_per_candidate_values_committed": false,
+    "coordinate_files_committed": false,
+    "per_candidate_computed_sap_values_in_this_summary": false,
+    "note_on_source_values": "The published AUC values are held by the existing local replay fixture; this aggregate evidence adds no per-candidate values."
+  },
+  "workflow": {
+    "sap_definition": "Static SAP positive atom-score sum; mapped heavy chain H with explicit light-chain L context in the deposited Fab model",
+    "exact_heavy_light_chain_sequence_mappings": 8,
+    "plot": "Four candidate-paired AUC dimer-fraction × static context-SAP points; descriptive Pearson r shown by UI",
+    "sequence_structure_navigation": "H98 M/F and L30b R were navigated to author coordinates; all eight deposited heavy/light chain mappings matched their candidate sequences.",
+    "save_and_fresh_process_reopen_restores_candidate_analysis_plot_and_structure": true,
+    "visual_review": "Source and package SAP/AUC plots visually inspected; screenshots and values remain in local Temp",
+    "package_executable_sha256": "4acbc64ee10ddbb0613bd4de4ca4402c1b0a205b49ad39986ae5ef1e42a43dad"
+  },
+  "runs": {
+    "source": {
+      "initial_gui_pass": true,
+      "fresh_process_reopen_pass": true,
+      "javascript_errors": 0,
+      "external_requests": 0,
+      "candidate_count": 4,
+      "reported_measurement_rows": 4,
+      "exact_sequence_structure_chain_mappings": 8,
+      "auc_sap_candidate_pairs": 4,
+      "restored_plot_points": 4,
+      "paper_source_record_checked": true
+    },
+    "package": {
+      "initial_gui_pass": true,
+      "fresh_process_reopen_pass": true,
+      "javascript_errors": 0,
+      "external_requests": 0,
+      "candidate_count": 4,
+      "reported_measurement_rows": 4,
+      "exact_sequence_structure_chain_mappings": 8,
+      "auc_sap_candidate_pairs": 4,
+      "restored_plot_points": 4,
+      "paper_source_record_checked": true
+    }
+  },
+  "independent_static_sap_method_verification": "docs/evidence/windows/priority-two/sap-independent-verification-20261203/summary.json",
+  "scientific_limits": [
+    "The primary study reports weak quantitative correlations for tested structure-based predictors on this set; the UI trend is descriptive and does not validate predictive performance.",
+    "The plotted correlation is descriptive for four variants; no causal, inferential-significance, or prospective-prediction claim is made.",
+    "The computed static selected-chain SAP excludes solution conformational averaging, glycans, solvent, and the crystallographic dimer partner.",
+    "Same-preparation linkage between the measured AUC sample and deposited structure is not established.",
+    "The public variant table does not provide candidate-specific replicate error or n."
+  ],
+  "focused_validation": {
+    "source_and_package_gui_replay_exit_code": 0,
+    "tests_test_sap_py": "12 passed",
+    "replay_script_compile": "passed",
+    "git_diff_check": "passed"
+  }
+}

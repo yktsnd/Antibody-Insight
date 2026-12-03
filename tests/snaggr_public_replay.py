@@ -545,14 +545,18 @@ def verify(output, public_data, executable=None):
                                                    "sha256": hashlib.sha256((public_data / f"{case['pdb']}.cif").read_bytes()).hexdigest()}
                                    for case in CASES},
             "runs": runs,
+            "acceptance_interpretation": {"AC-08": "The specified exploratory workflow is demonstrated for these four literature variants: reported AUC dimer fraction and calculated static context-SAP are plotted and linked to the same candidate's exact sequence and experimental structure. This is not a claim of causal or predictive validity.",
+                                           "experimental_limits": "The paper does not assign candidate-specific preparation lots, replicate counts, errors, or n in the variant rows; these remain unknown.",
+                                           "method_scope": "The SAP score is static, targets the mapped heavy chain, and uses the explicitly selected light chain from the deposited Fab model. It is distinct from measured aggregation and does not include solution averaging or the crystallographic dimer partner."},
             "interpretation": ["Four literature-reported Fab variant values were navigated in the local GUI.",
                                "Each plotted static SAP value targets the mapped heavy chain and uses only its explicitly selected light chain in the same deposited dimer-bound Fab model as context.",
                                "The crystallographic dimer partner, solvent, glycans, and solution conformational averaging are excluded from this selected-chain score.",
                                "Four candidate-level pairs support descriptive exploration only; this replay does not validate the SAP algorithm or claim a predictive relationship.",
                                "Candidate-variant pairing is reported; same-preparation structural/measurement provenance is not established.",
                                "The SnAggR article itself reports limited performance for structure-based predictors on this set."],
-            "not_claimed": ["AC-08 full acceptance", "causation", "predictive validity", "statistical significance", "same-lot pairing",
-                            "SAP score accuracy", "AC-23 long-duration memory stability", "researcher acceptance",
+            "not_claimed": ["causation", "predictive validity", "statistical significance", "same-lot pairing",
+                            "replicate error or n", "independent SAP score verification for these four specific structures",
+                            "AC-23 long-duration memory stability", "researcher acceptance",
                             "multi-monitor or DPI behavior"],
         }
     (output / "snaggr-replay.json").write_text(json.dumps(evidence, indent=2, ensure_ascii=False), encoding="utf-8")
