@@ -9,6 +9,7 @@
     "R-14",
     "R-33",
     "R-36",
+    "R-45",
     "AC-11",
     "AC-16",
     "AC-17",
@@ -24,7 +25,8 @@
     "latest_edit_mapping": {
       "post_insertion_original_base_position": 201,
       "inserted_base_has_no_base_position": true,
-      "coordinate_inference_for_inserted_base": false
+      "coordinate_inference_for_inserted_base": false,
+      "dark_theme_displayed": true
     },
     "draft_restart_and_redo": true
   },
@@ -35,7 +37,8 @@
     "latest_edit_mapping": {
       "post_insertion_original_base_position": 201,
       "inserted_base_has_no_base_position": true,
-      "coordinate_inference_for_inserted_base": false
+      "coordinate_inference_for_inserted_base": false,
+      "dark_theme_displayed": true
     },
     "draft_restart_and_redo": true,
     "executable_sha256": "4ACBC64EE10DDBB0613BD4DE4CA4402C1B0A205B49AD39986AE5EF1E42A43DAD",
@@ -45,6 +48,7 @@
   "visual_review": {
     "source_and_package_reviewed": true,
     "mapped_and_unmapped_coordinate_cases": true,
+    "dark_theme_in_source_and_package": true,
     "raw_screenshots_local_only": true
   },
   "distribution_zip": {
