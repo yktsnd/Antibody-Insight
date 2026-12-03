@@ -1036,3 +1036,19 @@ WindowsソースGUIと`dist/AntibodyInsight/AntibodyInsight.exe`の双方で回�
 誤差ありの既存測定例では報告済みSEMと算出済みSEMの両方が誤差トレースに保持され、点表示と棒表示の両方で視覚的に描画された。誤差のない`Reported`値をPlotに切り替えたときは誤差棒がないことを、ソース版/配布版GUIで確認した。Python回帰は192件すべて通過し、Python/JavaScript構文検査とWindows配布ビルドも通過した。生データ、配列、値入りWorkbook、PNGは端末内Tempに残し、Gitに登録しない。
 
 この実測はAC-01の公開形式/保存再開経路およびAC-08/17の一部実データ往復を補強する。製品全体やAC-08/17の包括合格ではない。論文の対象行には試料ロット、誤差、nの記載がないため未知のまま保持し、同一ロットの配列-構造-測定対応やSAP予測妥当性は評価していない。測定対象に対応する公開mRNA実測データも得ておらず、AC-07は未解決。配列Feature座標は推定していない。
+
+## 2026-12-04 AC-07/08 SnAggRでの候補間配列差分・構造残基往復（変更前スコープ）
+
+対象は聞き取りQ1・Q2-1・Q3-1・Q5・Q24・Q33・Q35・Q42、要求R-04・R-08・R-18・R-25・R-27・R-32・R-43、受入AC-01・AC-07・AC-08・AC-17・AC-24、技術検証V-09・V-12・V-17。直前のSnAggR統合再走はExcelから4候補を取り込み、AUC Plotの点から3候補/4構造鎖の残基と保存再開へ戻ったが、比較配列を開いて実変異文字を照合する操作は含まなかった。今回は既存の公開データ/GUI再走を広げ、Plotで選択したH98M/H98FとL30B S/Rの比較配列差分を同じPlot・構造案件で往復する。
+
+入力はローカルの公開SnAggR配列・AUC Table 2・mmCIF 6MXR/6MXS/6MY4である。正常例はHeavy-chain sequence 102 M/FとLight-chain sequence 32 S/Rの各1差を比較画面で確認し、aligned referenceを開いた後に6MXR Chain H author 98、6MXS Chain H author 98、6MXR Chain L author 30B、6MY4 Chain L author 30Bへ正確に戻り、同じ4点の元AUC Plotを再選択できること。境界例は比較先が一意の配列差分でない場合に残基位置/著者番号を作らず、誤差・n・試料ロット未報告を補わず、構造を登録していない候補の座標を他候補から借りないこと。Windowsソース版・配布版GUI、PNG出力、別プロセス再開で確認し、論文の数値/配列/画像は端末内Tempのみに置く。
+
+データソース選択では、同一CHO研究系のmRNAと抗体力価を測る公開論文を確認したが、著者のデータ可用性記述はreasonable requestであり、公開の生データ一式を今回取得・再現できないため入力には使用しない（[Kelly et al., 2026](https://doi.org/10.1002/bit.70223)）。公開図の座標を実験測定値として転記しない。AC-07のmRNA測定値の不足はそのまま未解決とし、既存公開SnAggR経路に対する配列差分のGUI検証を行う。
+
+### 実装・検証結果
+
+変更は再走ハーネス`tests/snaggr_excel_template_replay.py`に限定した。既存のPlot・配列比較・aligned reference・構造選択機能を通り、構造名と選択状態だけでなく読込後の正確な著者残基と分子キャンバスを待って照合する。6MXR H / 6MXS HのM/F差（sequence 102 → author 98）と6MXR L / 6MY4 LのS/R差（sequence 32 → author 30B）を、配列差分の両文字・対応位置、aligned referenceの候補・ファイル・チェーン、元Plotへの再選択まで実GUIで確認した。Plotは4候補のまま維持し、最終の6MXR light-chain S32 / author 30Bと4点のPlotを保存して別プロセスから再開した。4候補、8配列、4測定レコード、候補固有の実験構造4鎖を検証した。
+
+Windowsソース版と既存配布版`dist/AntibodyInsight/AntibodyInsight.exe`でGUI再走し、WebView 158.0.4370.45、JavaScriptエラー0件、PNG出力1920×1200、別プロセス再開に合格した。配列差分・aligned referenceの構造・再開後の4ペイン画面を双方でキャプチャし目視確認した。初回キャプチャで構造ペインが読込中のまま撮られたことを受け、ハーネスにモデル名・チェーン・キャンバス・座標の読込完了待ちを追加した。検証手順の初期残基位置との不一致も修正し、ソース版・配布版の再走を完了した。集約証拠は`docs/evidence/windows/priority-two/snaggr-sequence-compare-20261204/summary.json`。配列、論文値、入力Workbook、プロジェクトDB、画像の実体はTempにのみ置いた。
+
+この実測はR-08/R-18/R-25/R-27/R-32/R-43の既存機能およびAC-01/17/24の一部を確認し、AC-07/08を部分的に補強する。AC-07の候補別mRNA実測値とコード配列の根拠は依然なく、AC-08のSAPと測定値の説明・同一ロット対応も確認していない。4候補のうち構造を明示登録したのは3候補のみであり、因果推論は行わない。AC-01のSnapGene `.dna` 受領、AC-17の全表示状態、AC-24の全出力形式を包括的に合格とは扱わない。

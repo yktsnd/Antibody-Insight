@@ -1,0 +1,84 @@
+{
+  "date": "2026-12-04",
+  "product_revision": "023c680e7582a4f98777608397e683703d09f254",
+  "packaged_executable_sha256": "4ACBC64EE10DDBB0613BD4DE4CA4402C1B0A205B49AD39986AE5EF1E42A43DAD",
+  "dataset": "Public SnAggR variants; raw inputs and run artifacts retained in local Temp.",
+  "gui_verification": {
+    "source_application": {
+      "passed": true,
+      "webview": "158.0.4370.45",
+      "javascript_errors": 0
+    },
+    "packaged_application": {
+      "passed": true,
+      "webview": "158.0.4370.45",
+      "javascript_errors": 0
+    },
+    "new_process_reopen": true,
+    "candidate_count": 4,
+    "sequence_component_count": 8,
+    "measurement_record_count": 4,
+    "explicit_candidate_specific_structure_chain_count": 4,
+    "plot_points_restored": 4,
+    "plot_png_dimensions": [1920, 1200],
+    "plot_png_bytes": 148492
+  },
+  "sequence_to_structure_comparisons": [
+    {
+      "component": "Fab heavy chain",
+      "query_position": 102,
+      "query_residue": "M",
+      "reference_residue": "F",
+      "query_structure": "6MXR",
+      "query_chain": "H",
+      "query_author_residue": "98",
+      "reference_structure": "6MXS",
+      "reference_chain": "H",
+      "reference_author_residue": "98",
+      "aligned_reference_inspected": true
+    },
+    {
+      "component": "Fab light chain",
+      "query_position": 32,
+      "query_residue": "S",
+      "reference_residue": "R",
+      "query_structure": "6MXR",
+      "query_chain": "L",
+      "query_author_residue": "30B",
+      "reference_structure": "6MY4",
+      "reference_chain": "L",
+      "reference_author_residue": "30B",
+      "aligned_reference_inspected": true
+    }
+  ],
+  "saved_target_after_reopen": {
+    "structure": "6MXR",
+    "chain": "L",
+    "sequence_position": 32,
+    "residue": "S",
+    "author_residue": "30B",
+    "measurement_plot_restored": true,
+    "measurement_records_and_conditions_restored": true
+  },
+  "unknown_fields_preserved": [
+    "candidate-specific preparation ID",
+    "measurement error",
+    "replicate count",
+    "sample lot"
+  ],
+  "traceability": {
+    "R": ["R-04", "R-08", "R-18", "R-25", "R-27", "R-32", "R-43"],
+    "AC": ["AC-01 partial", "AC-07 partial", "AC-08 partial", "AC-17 partial", "AC-24 partial"],
+    "V": ["V-09", "V-12", "V-17"]
+  },
+  "limitations": [
+    "AC-07 remains unresolved for candidate-linked mRNA abundance and coding-sequence evidence.",
+    "This replay does not establish same-lot measurement-to-structure identity or predictive SAP validity.",
+    "Structures were explicitly registered for three of the four measured candidates.",
+    "AC-01, AC-17 and AC-24 have only the stated partial workflow coverage; this is not product-wide acceptance."
+  ],
+  "repository_data_policy": {
+    "raw_sequences_measurements_workbooks_project_database_and_screenshots_committed": false,
+    "screenshots_visually_inspected_in_source_and_packaged_runs": true
+  }
+}
