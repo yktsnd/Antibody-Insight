@@ -1,0 +1,55 @@
+{
+  "recorded_on": "2026-12-03",
+  "purpose": "Verify that analysis cache identities follow sequence and coordinate inputs while observation changes leave them reusable",
+  "traceability": {
+    "interview": ["Q1", "Q2", "Q3", "Q20", "Q21", "Q22", "Q24", "Q27-Q30", "Q33", "Q35", "Q38", "Q42"],
+    "requirements": ["R-18", "R-21", "R-23", "R-26", "R-27", "R-32"],
+    "acceptance": ["AC-21"],
+    "technical": ["V-04", "V-09", "V-17"]
+  },
+  "inputs": {
+    "cds_fixture": "tests/fixtures/cds_plus.gb",
+    "synonymous_change": "GCT -> GCC",
+    "translation_before_and_after": "MA",
+    "structure_fixture": "Synthetic single-alanine PDB; CB y-coordinate -0.742 -> -2.5 Angstrom",
+    "measurement_rows": [
+      {"value": 10, "unit": "ng/mL", "source": "source-a"},
+      {"value": 12, "unit": "ng/mL", "source": "source-b"}
+    ]
+  },
+  "results": {
+    "synonymous_sequence_change": {
+      "translation_preserved": true,
+      "protein_property_summary_preserved": true,
+      "dna_hash_changed": true,
+      "cai_changed": true,
+      "tai_changed": true,
+      "rna_input_and_analysis_identity_changed": true,
+      "original_and_variant_results_reused_on_repeat": true
+    },
+    "coordinate_change": {
+      "structure_hash_changed": true,
+      "sap_value_changed": true,
+      "sap_analysis_identity_changed": true,
+      "original_sap_reused_after_switching_back": true
+    },
+    "measurement_import": {
+      "separate_source_records_preserved": true,
+      "observed_values_ng_ml": [10, 12],
+      "existing_codon_rna_sap_analyses_reused": true,
+      "existing_measurement_overwritten": false
+    }
+  },
+  "verification": {
+    "targeted_test": "1 passed",
+    "full_pytest": "180 passed",
+    "python_compileall": "passed",
+    "git_diff_check": "passed"
+  },
+  "limits": [
+    "Synthetic inputs only; no biological validity is inferred.",
+    "This verifies Project/Desktop API boundaries, not the full GUI selection and plotting workflow.",
+    "Measurements were imported as separate source records; GUI correction or replacement of an existing row remains unverified.",
+    "AC-21 remains partially verified."
+  ]
+}
