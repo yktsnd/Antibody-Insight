@@ -1,5 +1,21 @@
 # 開発記録
 
+## 2026-12-03 公開bH1 SnAggR構造・凝集測定の往復確認（変更前スコープ）
+
+対象は聞き取りQ2-1・Q3-1・Q24・Q33・Q35・Q42、要求R-23・R-25・R-26・R-27・R-32、受入AC-08・AC-13・AC-15・AC-17・AC-24、技術検証V-04・V-09・V-17。Schrag et al. の公開bH1 Fab自己会合データセットから、測定対象と同じ変異名をもつ4つの実験構造 (PDB 6MXR、6MXS、6MY4、6MY5) とTable 2のAUC dimer fractionを使い、構造算出値を測定値と混同せず、研究者が候補の実測差から配列・登録構造の同一変異位置へ往復して比較へ戻れるかを確認する。
+
+入力はローカルに用意した4構造のRCSB mmCIF、出典URL/ハッシュ、論文で報告された候補変異と1 mg/mL AUC dimer fraction。測定はReference measuredとして出典と既知条件だけを付け、未記載の試料ロット、AUCバッファ条件、反復数は不明のままとする。出力は候補ごとのheavy/light construct配列、厳密に一致する構造鎖対応、候補レベル測定点、選択残基/author番号、保存再開のGUI証拠である。正常例は4候補すべてでmmCIFの登録ポリマーと配列が完全一致し、Plotの選択・配列差・構造位置を照合してPlotへ戻れること。境界例は構造鎖または変異名と候補の不一致、未報告データ、座標に観測されない残基で、誤った対応や値を拒否/欠測のまま保つ。
+
+本再走は当該4候補の文献データをGUIが正しく保持・表示するかの製品検証であり、SAPの計算法検証、因果、将来予測、同一試料ロットでの構造/測定照合を意味しない。論文・測定表の再配布ライセンスは確定せず、完全な論文や元データは製品/配布物へ複製しない。AC-08は他候補・同一ロット条件・計算妥当性を含む全受入として未合格のまま保つ。
+
+### 実測結果
+
+追加した`tests/snaggr_public_replay.py`でローカルの6MXR・6MXS・6MY4・6MY5を読み、登録heavy/light鎖配列を候補配列と完全一致照合した。Table 2の86.1・93.0・89.2・93.5%を`Reference measured`のAUC dimer fractionとして保存し、単位%、1 mg/mL条件、論文/Table 2の出典を表示した。未報告のn、誤差、反復数、ロットは補っていない。4点の棒グラフ選択、6MXR/6MXSの配列102→Chain H・author 98 (M/F)、6MY4の配列32 R→Chain L・author 30B、Focus residueによる構造ズーム、測定レコード表示をGUIで照合した。保存後にアプリを別プロセスで再起動し、6MY4軽鎖の選択、残基32、プロット系列と全4値を復元した。ソース起動版・Windows配布版の双方でGUI例外と外部通信要求は0件。Playwrightのプロット操作は透明なドラッグ層によるDOMクリック阻害を避け、画面上の実座標クリックで検証した。証拠は[実測JSON](docs/evidence/windows/priority-two/snaggr-real-data-final-20261203/snaggr-replay.json)、[配布GUI・配列/構造/プロット](docs/evidence/windows/priority-two/snaggr-real-data-final-20261203/package/6my4-L30b-sequence-structure.png)、[出典レコード](docs/evidence/windows/priority-two/snaggr-real-data-final-20261203/package/auc-source-record.png)、[再開後画面](docs/evidence/windows/priority-two/snaggr-real-data-final-20261203/package-restart/workspace-after-restart.png)。入力mmCIFはGitと配布物へ含めない。
+
+### 残課題
+
+この4候補の記述的な往復確認に限り、SAP計算法の外部数値検証・予測妥当性・相関・因果は検証していない。変異候補と測定値の対応は論文上の候補単位で、同一試料ロットの構造/測定であると立証していない。論文の再配布条件も未確認のため記事本文・測定表は同梱しない。AC-08および製品全体は未合格を維持する。
+
 ## 2026-12-03 SAPの明示的な相互作用鎖コンテキスト（変更前スコープ）
 
 対象は聞き取りQ2-1・Q3-1・Q24・Q33・Q35・Q42、要求R-23・R-25・R-26・R-32、受入AC-08・AC-13・AC-15、技術検証V-04・V-09・V-17。既存のSAPは選択鎖を孤立させており、抗体の重鎖/軽鎖界面を含む構造から鎖表面の値を計算できない。変更は、既存の登録構造で選択鎖を計算対象のまま保ち、同一モデルの利用者が明示選択した追加ポリペプチド鎖だけをSASA遮蔽と5 Å近傍SAP寄与に含める。

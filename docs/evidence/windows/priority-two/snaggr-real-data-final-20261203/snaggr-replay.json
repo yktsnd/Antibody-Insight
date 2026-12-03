@@ -1,0 +1,685 @@
+{
+  "study": "https://doi.org/10.1080/19420862.2019.1632114",
+  "table": "https://doi.org/10.1080/19420862.2019.1632114 (Table 2; SnAggR dataset)",
+  "measurement": {
+    "metric": "AUC dimer fraction",
+    "unit": "%",
+    "conditions": "Sedimentation-velocity analytical ultracentrifugation; Fab dimer fraction at 1 mg/mL, as reported for the SnAggR dataset.",
+    "reported_values": {
+      "bH1-Fab H33W-H98M-H99M-L30bS": 86.1,
+      "bH1-Fab H33W-H98F-H99M-L30bS": 93.0,
+      "bH1-Fab H33W-H98M-H99M-L30bR": 89.2,
+      "bH1-Fab H33W-H98F-H99M-L30bR": 93.5
+    },
+    "error": null,
+    "n": null,
+    "replicate_count": null,
+    "sample_lot": "not reported with the variant rows"
+  },
+  "coordinate_sources": {
+    "6MXR": {
+      "url": "https://files.rcsb.org/download/6MXR.cif",
+      "sha256": "cfa925a647a7cb97c07a4f13a7632ee7a6bdfdad1033d9f4a21c679f255a95b6"
+    },
+    "6MXS": {
+      "url": "https://files.rcsb.org/download/6MXS.cif",
+      "sha256": "88e9f8264df702767a88d7653eef26dcf84fc9180793fc6c2d26e36a09a9685f"
+    },
+    "6MY4": {
+      "url": "https://files.rcsb.org/download/6MY4.cif",
+      "sha256": "39bf5f6f0763f076d78a63492d6734736b7a721b760486df2e78e9bc260ef95b"
+    },
+    "6MY5": {
+      "url": "https://files.rcsb.org/download/6MY5.cif",
+      "sha256": "4127e5953e9cb3e8f299bd901bca09636a203643c3fe085241393162ce7b0924"
+    }
+  },
+  "runs": {
+    "source": {
+      "setup": {
+        "candidate_ids": {
+          "bH1-Fab H33W-H98M-H99M-L30bS": "1df132ead51a43d68eef2c29368efe9d",
+          "bH1-Fab H33W-H98F-H99M-L30bS": "d97eb161639649a3968f337499f42de5",
+          "bH1-Fab H33W-H98M-H99M-L30bR": "058b7fcc61294ba2972ceb82f07febca",
+          "bH1-Fab H33W-H98F-H99M-L30bR": "208e836317a34e5e84889e6ac36dd68c"
+        },
+        "component_ids": {
+          "bH1-Fab H33W-H98M-H99M-L30bS / Fab heavy-chain construct (His-tagged)": "8cf0ed87fa804f3a97ae64275f2f52d5",
+          "bH1-Fab H33W-H98M-H99M-L30bS / Fab light chain": "c0c067d8011c4443a99996d27c1a3fa7",
+          "bH1-Fab H33W-H98F-H99M-L30bS / Fab heavy-chain construct (His-tagged)": "5dac0527302b4059b76283cd3c025069",
+          "bH1-Fab H33W-H98F-H99M-L30bS / Fab light chain": "4c8542d0f9f04062bc0016598d3207fa",
+          "bH1-Fab H33W-H98M-H99M-L30bR / Fab heavy-chain construct (His-tagged)": "b487f408b041430da442a281e59f0c8d",
+          "bH1-Fab H33W-H98M-H99M-L30bR / Fab light chain": "58a419dd0dc34468ac465aeeb56265d6",
+          "bH1-Fab H33W-H98F-H99M-L30bR / Fab heavy-chain construct (His-tagged)": "534de478d7394c95aeb0c232e7fdb92a",
+          "bH1-Fab H33W-H98F-H99M-L30bR / Fab light chain": "29bf87de89a94cdcb91a29f8dc9c604d"
+        },
+        "coordinate_sources": {
+          "6MXR": {
+            "url": "https://files.rcsb.org/download/6MXR.cif",
+            "sha256": "cfa925a647a7cb97c07a4f13a7632ee7a6bdfdad1033d9f4a21c679f255a95b6",
+            "bytes": 838036
+          },
+          "6MXS": {
+            "url": "https://files.rcsb.org/download/6MXS.cif",
+            "sha256": "88e9f8264df702767a88d7653eef26dcf84fc9180793fc6c2d26e36a09a9685f",
+            "bytes": 854774
+          },
+          "6MY4": {
+            "url": "https://files.rcsb.org/download/6MY4.cif",
+            "sha256": "39bf5f6f0763f076d78a63492d6734736b7a721b760486df2e78e9bc260ef95b",
+            "bytes": 844066
+          },
+          "6MY5": {
+            "url": "https://files.rcsb.org/download/6MY5.cif",
+            "sha256": "4127e5953e9cb3e8f299bd901bca09636a203643c3fe085241393162ce7b0924",
+            "bytes": 850550
+          }
+        },
+        "coordinates": [
+          {
+            "candidate": "bH1-Fab H33W-H98M-H99M-L30bS",
+            "pdb": "6MXR",
+            "author_chain": "H",
+            "component": "Fab heavy-chain construct (His-tagged)",
+            "structure_id": "083cbdccd3124f768a2fa3c0fa18cbc4",
+            "coordinate_sha256": "cfa925a647a7cb97c07a4f13a7632ee7a6bdfdad1033d9f4a21c679f255a95b6",
+            "mapped_positions": 219
+          },
+          {
+            "candidate": "bH1-Fab H33W-H98M-H99M-L30bS",
+            "pdb": "6MXR",
+            "author_chain": "L",
+            "component": "Fab light chain",
+            "structure_id": "143f2baff497490089ebc2d0424ac7bb",
+            "coordinate_sha256": "cfa925a647a7cb97c07a4f13a7632ee7a6bdfdad1033d9f4a21c679f255a95b6",
+            "mapped_positions": 218
+          },
+          {
+            "candidate": "bH1-Fab H33W-H98F-H99M-L30bS",
+            "pdb": "6MXS",
+            "author_chain": "H",
+            "component": "Fab heavy-chain construct (His-tagged)",
+            "structure_id": "70969c30b473440c8038d30c18b3da1c",
+            "coordinate_sha256": "88e9f8264df702767a88d7653eef26dcf84fc9180793fc6c2d26e36a09a9685f",
+            "mapped_positions": 217
+          },
+          {
+            "candidate": "bH1-Fab H33W-H98F-H99M-L30bS",
+            "pdb": "6MXS",
+            "author_chain": "L",
+            "component": "Fab light chain",
+            "structure_id": "6dc561aa59d84b59aee6a2b8ebe13700",
+            "coordinate_sha256": "88e9f8264df702767a88d7653eef26dcf84fc9180793fc6c2d26e36a09a9685f",
+            "mapped_positions": 218
+          },
+          {
+            "candidate": "bH1-Fab H33W-H98M-H99M-L30bR",
+            "pdb": "6MY4",
+            "author_chain": "H",
+            "component": "Fab heavy-chain construct (His-tagged)",
+            "structure_id": "7022eb2f40704361bfa4441c4e128ec4",
+            "coordinate_sha256": "39bf5f6f0763f076d78a63492d6734736b7a721b760486df2e78e9bc260ef95b",
+            "mapped_positions": 223
+          },
+          {
+            "candidate": "bH1-Fab H33W-H98M-H99M-L30bR",
+            "pdb": "6MY4",
+            "author_chain": "L",
+            "component": "Fab light chain",
+            "structure_id": "f32ca544ae1343fcb404633174104ead",
+            "coordinate_sha256": "39bf5f6f0763f076d78a63492d6734736b7a721b760486df2e78e9bc260ef95b",
+            "mapped_positions": 218
+          },
+          {
+            "candidate": "bH1-Fab H33W-H98F-H99M-L30bR",
+            "pdb": "6MY5",
+            "author_chain": "H",
+            "component": "Fab heavy-chain construct (His-tagged)",
+            "structure_id": "752cba1c74ad4107aa118232fabd7e2d",
+            "coordinate_sha256": "4127e5953e9cb3e8f299bd901bca09636a203643c3fe085241393162ce7b0924",
+            "mapped_positions": 222
+          },
+          {
+            "candidate": "bH1-Fab H33W-H98F-H99M-L30bR",
+            "pdb": "6MY5",
+            "author_chain": "L",
+            "component": "Fab light chain",
+            "structure_id": "d5bf9eafebef46aeb8ce39ee1dc1a768",
+            "coordinate_sha256": "4127e5953e9cb3e8f299bd901bca09636a203643c3fe085241393162ce7b0924",
+            "mapped_positions": 218
+          }
+        ],
+        "sequence_residue_mappings": [
+          {
+            "candidate": "bH1-Fab H33W-H98M-H99M-L30bS",
+            "pdb": "6MXR",
+            "author_chain": "H",
+            "sequence_sha256": "6c54c2b8ae82d62d68b4aaf21796bd7e2765481a709365c722c5da5f3e546e74",
+            "sequence_length": 236,
+            "mapping_exact": true,
+            "selected_mutation": {
+              "sequence_position": 102,
+              "residue": "M",
+              "author_residue": "98"
+            }
+          },
+          {
+            "candidate": "bH1-Fab H33W-H98M-H99M-L30bS",
+            "pdb": "6MXR",
+            "author_chain": "L",
+            "sequence_sha256": "a08ce29807193d769a593170ba67671bc9297d37b6fbb78cff5d61a15831c871",
+            "sequence_length": 218,
+            "mapping_exact": true,
+            "selected_mutation": {
+              "sequence_position": 32,
+              "residue": "S",
+              "author_residue": "30B"
+            }
+          },
+          {
+            "candidate": "bH1-Fab H33W-H98F-H99M-L30bS",
+            "pdb": "6MXS",
+            "author_chain": "H",
+            "sequence_sha256": "b7a1031c02a4c33e3b1df5d575e9e90aa832aef03ae5f035bb9e22bc17fa13da",
+            "sequence_length": 236,
+            "mapping_exact": true,
+            "selected_mutation": {
+              "sequence_position": 102,
+              "residue": "F",
+              "author_residue": "98"
+            }
+          },
+          {
+            "candidate": "bH1-Fab H33W-H98F-H99M-L30bS",
+            "pdb": "6MXS",
+            "author_chain": "L",
+            "sequence_sha256": "a08ce29807193d769a593170ba67671bc9297d37b6fbb78cff5d61a15831c871",
+            "sequence_length": 218,
+            "mapping_exact": true,
+            "selected_mutation": {
+              "sequence_position": 32,
+              "residue": "S",
+              "author_residue": "30B"
+            }
+          },
+          {
+            "candidate": "bH1-Fab H33W-H98M-H99M-L30bR",
+            "pdb": "6MY4",
+            "author_chain": "H",
+            "sequence_sha256": "6c54c2b8ae82d62d68b4aaf21796bd7e2765481a709365c722c5da5f3e546e74",
+            "sequence_length": 236,
+            "mapping_exact": true,
+            "selected_mutation": {
+              "sequence_position": 102,
+              "residue": "M",
+              "author_residue": "98"
+            }
+          },
+          {
+            "candidate": "bH1-Fab H33W-H98M-H99M-L30bR",
+            "pdb": "6MY4",
+            "author_chain": "L",
+            "sequence_sha256": "a20e75acba20a5882ffee283d94942b87539537ff471119b30c6cefa710d7b3f",
+            "sequence_length": 218,
+            "mapping_exact": true,
+            "selected_mutation": {
+              "sequence_position": 32,
+              "residue": "R",
+              "author_residue": "30B"
+            }
+          },
+          {
+            "candidate": "bH1-Fab H33W-H98F-H99M-L30bR",
+            "pdb": "6MY5",
+            "author_chain": "H",
+            "sequence_sha256": "b7a1031c02a4c33e3b1df5d575e9e90aa832aef03ae5f035bb9e22bc17fa13da",
+            "sequence_length": 236,
+            "mapping_exact": true,
+            "selected_mutation": {
+              "sequence_position": 102,
+              "residue": "F",
+              "author_residue": "98"
+            }
+          },
+          {
+            "candidate": "bH1-Fab H33W-H98F-H99M-L30bR",
+            "pdb": "6MY5",
+            "author_chain": "L",
+            "sequence_sha256": "a20e75acba20a5882ffee283d94942b87539537ff471119b30c6cefa710d7b3f",
+            "sequence_length": 218,
+            "mapping_exact": true,
+            "selected_mutation": {
+              "sequence_position": 32,
+              "residue": "R",
+              "author_residue": "30B"
+            }
+          }
+        ],
+        "measurements": [
+          {
+            "candidate": "bH1-Fab H33W-H98M-H99M-L30bS",
+            "AUC_dimer_fraction_percent": 86.1,
+            "pdb": "6MXR"
+          },
+          {
+            "candidate": "bH1-Fab H33W-H98F-H99M-L30bS",
+            "AUC_dimer_fraction_percent": 93.0,
+            "pdb": "6MXS"
+          },
+          {
+            "candidate": "bH1-Fab H33W-H98M-H99M-L30bR",
+            "AUC_dimer_fraction_percent": 89.2,
+            "pdb": "6MY4"
+          },
+          {
+            "candidate": "bH1-Fab H33W-H98F-H99M-L30bR",
+            "AUC_dimer_fraction_percent": 93.5,
+            "pdb": "6MY5"
+          }
+        ],
+        "candidate_count": 4,
+        "component_count": 8,
+        "observation_count": 4
+      },
+      "interaction": {
+        "four_candidate_bars": [
+          {
+            "id": "1df132ead51a43d68eef2c29368efe9d",
+            "label": "bH1-Fab H33W-H98M-H99M-L30bS",
+            "value": 86.1
+          },
+          {
+            "id": "d97eb161639649a3968f337499f42de5",
+            "label": "bH1-Fab H33W-H98F-H99M-L30bS",
+            "value": 93
+          },
+          {
+            "id": "058b7fcc61294ba2972ceb82f07febca",
+            "label": "bH1-Fab H33W-H98M-H99M-L30bR",
+            "value": 89.2
+          },
+          {
+            "id": "208e836317a34e5e84889e6ac36dd68c",
+            "label": "bH1-Fab H33W-H98F-H99M-L30bR",
+            "value": 93.5
+          }
+        ],
+        "selected_after_return": "bH1-Fab H33W-H98M-H99M-L30bR",
+        "H98_sequence_to_structure": {
+          "6MXR": {
+            "position": 102,
+            "residue": "M",
+            "author": "H:98"
+          },
+          "6MXS": {
+            "position": 102,
+            "residue": "F",
+            "author": "H:98"
+          }
+        },
+        "L30b_sequence_to_structure": {
+          "6MY4": {
+            "position": 32,
+            "residue": "R",
+            "author": "L:30B"
+          }
+        },
+        "source_dialog_matches_paper_record": true,
+        "external_requests": [],
+        "javascript_errors": [],
+        "initial_gui": {
+          "pass": true,
+          "webview": "158.0.4370.45",
+          "errors": [],
+          "observations": {}
+        }
+      },
+      "reopen": {
+        "selected_component": "58a419dd0dc34468ac465aeeb56265d6",
+        "restored_plot_values": [
+          86.1,
+          93,
+          89.2,
+          93.5
+        ],
+        "restart_gui": {
+          "pass": true,
+          "webview": "158.0.4370.45",
+          "errors": [],
+          "observations": {}
+        }
+      }
+    },
+    "package": {
+      "setup": {
+        "candidate_ids": {
+          "bH1-Fab H33W-H98M-H99M-L30bS": "be99632c4f394f92bcdd41629af699f2",
+          "bH1-Fab H33W-H98F-H99M-L30bS": "a50c8360a15d4637b218c1802487cb25",
+          "bH1-Fab H33W-H98M-H99M-L30bR": "b2f21f5cf22f45b0bbbc8ec90c0b3bd9",
+          "bH1-Fab H33W-H98F-H99M-L30bR": "37069de985c7448bafa38f6a1afe8e01"
+        },
+        "component_ids": {
+          "bH1-Fab H33W-H98M-H99M-L30bS / Fab heavy-chain construct (His-tagged)": "856154478e6b49a794fce0ccc91d24b0",
+          "bH1-Fab H33W-H98M-H99M-L30bS / Fab light chain": "3e42659dc09c4e31a1676f09e738ca8e",
+          "bH1-Fab H33W-H98F-H99M-L30bS / Fab heavy-chain construct (His-tagged)": "f64a0956f7b6475bb4e19c4419fdac39",
+          "bH1-Fab H33W-H98F-H99M-L30bS / Fab light chain": "dc9e85ac49654146a46e20e827c4c467",
+          "bH1-Fab H33W-H98M-H99M-L30bR / Fab heavy-chain construct (His-tagged)": "a4841a81c44247fd8d6b8f5a52a05ef5",
+          "bH1-Fab H33W-H98M-H99M-L30bR / Fab light chain": "131e8c46e2a64e79aaa562f641035f53",
+          "bH1-Fab H33W-H98F-H99M-L30bR / Fab heavy-chain construct (His-tagged)": "17b94123cf66466b81276b91e5b22cf5",
+          "bH1-Fab H33W-H98F-H99M-L30bR / Fab light chain": "65c1abb49cde43c992b52fd50f1c6052"
+        },
+        "coordinate_sources": {
+          "6MXR": {
+            "url": "https://files.rcsb.org/download/6MXR.cif",
+            "sha256": "cfa925a647a7cb97c07a4f13a7632ee7a6bdfdad1033d9f4a21c679f255a95b6",
+            "bytes": 838036
+          },
+          "6MXS": {
+            "url": "https://files.rcsb.org/download/6MXS.cif",
+            "sha256": "88e9f8264df702767a88d7653eef26dcf84fc9180793fc6c2d26e36a09a9685f",
+            "bytes": 854774
+          },
+          "6MY4": {
+            "url": "https://files.rcsb.org/download/6MY4.cif",
+            "sha256": "39bf5f6f0763f076d78a63492d6734736b7a721b760486df2e78e9bc260ef95b",
+            "bytes": 844066
+          },
+          "6MY5": {
+            "url": "https://files.rcsb.org/download/6MY5.cif",
+            "sha256": "4127e5953e9cb3e8f299bd901bca09636a203643c3fe085241393162ce7b0924",
+            "bytes": 850550
+          }
+        },
+        "coordinates": [
+          {
+            "candidate": "bH1-Fab H33W-H98M-H99M-L30bS",
+            "pdb": "6MXR",
+            "author_chain": "H",
+            "component": "Fab heavy-chain construct (His-tagged)",
+            "structure_id": "6e9fd3f3212649a5b93e460fbedad9de",
+            "coordinate_sha256": "cfa925a647a7cb97c07a4f13a7632ee7a6bdfdad1033d9f4a21c679f255a95b6",
+            "mapped_positions": 219
+          },
+          {
+            "candidate": "bH1-Fab H33W-H98M-H99M-L30bS",
+            "pdb": "6MXR",
+            "author_chain": "L",
+            "component": "Fab light chain",
+            "structure_id": "6069c201d3eb4e06ba11242f6f4d2e7d",
+            "coordinate_sha256": "cfa925a647a7cb97c07a4f13a7632ee7a6bdfdad1033d9f4a21c679f255a95b6",
+            "mapped_positions": 218
+          },
+          {
+            "candidate": "bH1-Fab H33W-H98F-H99M-L30bS",
+            "pdb": "6MXS",
+            "author_chain": "H",
+            "component": "Fab heavy-chain construct (His-tagged)",
+            "structure_id": "6f50fdf971544573812d07026bd7e9ed",
+            "coordinate_sha256": "88e9f8264df702767a88d7653eef26dcf84fc9180793fc6c2d26e36a09a9685f",
+            "mapped_positions": 217
+          },
+          {
+            "candidate": "bH1-Fab H33W-H98F-H99M-L30bS",
+            "pdb": "6MXS",
+            "author_chain": "L",
+            "component": "Fab light chain",
+            "structure_id": "520771a7299c4feb895080efaadda6d6",
+            "coordinate_sha256": "88e9f8264df702767a88d7653eef26dcf84fc9180793fc6c2d26e36a09a9685f",
+            "mapped_positions": 218
+          },
+          {
+            "candidate": "bH1-Fab H33W-H98M-H99M-L30bR",
+            "pdb": "6MY4",
+            "author_chain": "H",
+            "component": "Fab heavy-chain construct (His-tagged)",
+            "structure_id": "90dbea2d5d754201857c53f2c7b966a6",
+            "coordinate_sha256": "39bf5f6f0763f076d78a63492d6734736b7a721b760486df2e78e9bc260ef95b",
+            "mapped_positions": 223
+          },
+          {
+            "candidate": "bH1-Fab H33W-H98M-H99M-L30bR",
+            "pdb": "6MY4",
+            "author_chain": "L",
+            "component": "Fab light chain",
+            "structure_id": "9a863439f2e84261afd46ca838264539",
+            "coordinate_sha256": "39bf5f6f0763f076d78a63492d6734736b7a721b760486df2e78e9bc260ef95b",
+            "mapped_positions": 218
+          },
+          {
+            "candidate": "bH1-Fab H33W-H98F-H99M-L30bR",
+            "pdb": "6MY5",
+            "author_chain": "H",
+            "component": "Fab heavy-chain construct (His-tagged)",
+            "structure_id": "e02ac6773ebd48819aa786df6416bce9",
+            "coordinate_sha256": "4127e5953e9cb3e8f299bd901bca09636a203643c3fe085241393162ce7b0924",
+            "mapped_positions": 222
+          },
+          {
+            "candidate": "bH1-Fab H33W-H98F-H99M-L30bR",
+            "pdb": "6MY5",
+            "author_chain": "L",
+            "component": "Fab light chain",
+            "structure_id": "3a8658aa93134d97bd1ac1b3d2160bc8",
+            "coordinate_sha256": "4127e5953e9cb3e8f299bd901bca09636a203643c3fe085241393162ce7b0924",
+            "mapped_positions": 218
+          }
+        ],
+        "sequence_residue_mappings": [
+          {
+            "candidate": "bH1-Fab H33W-H98M-H99M-L30bS",
+            "pdb": "6MXR",
+            "author_chain": "H",
+            "sequence_sha256": "6c54c2b8ae82d62d68b4aaf21796bd7e2765481a709365c722c5da5f3e546e74",
+            "sequence_length": 236,
+            "mapping_exact": true,
+            "selected_mutation": {
+              "sequence_position": 102,
+              "residue": "M",
+              "author_residue": "98"
+            }
+          },
+          {
+            "candidate": "bH1-Fab H33W-H98M-H99M-L30bS",
+            "pdb": "6MXR",
+            "author_chain": "L",
+            "sequence_sha256": "a08ce29807193d769a593170ba67671bc9297d37b6fbb78cff5d61a15831c871",
+            "sequence_length": 218,
+            "mapping_exact": true,
+            "selected_mutation": {
+              "sequence_position": 32,
+              "residue": "S",
+              "author_residue": "30B"
+            }
+          },
+          {
+            "candidate": "bH1-Fab H33W-H98F-H99M-L30bS",
+            "pdb": "6MXS",
+            "author_chain": "H",
+            "sequence_sha256": "b7a1031c02a4c33e3b1df5d575e9e90aa832aef03ae5f035bb9e22bc17fa13da",
+            "sequence_length": 236,
+            "mapping_exact": true,
+            "selected_mutation": {
+              "sequence_position": 102,
+              "residue": "F",
+              "author_residue": "98"
+            }
+          },
+          {
+            "candidate": "bH1-Fab H33W-H98F-H99M-L30bS",
+            "pdb": "6MXS",
+            "author_chain": "L",
+            "sequence_sha256": "a08ce29807193d769a593170ba67671bc9297d37b6fbb78cff5d61a15831c871",
+            "sequence_length": 218,
+            "mapping_exact": true,
+            "selected_mutation": {
+              "sequence_position": 32,
+              "residue": "S",
+              "author_residue": "30B"
+            }
+          },
+          {
+            "candidate": "bH1-Fab H33W-H98M-H99M-L30bR",
+            "pdb": "6MY4",
+            "author_chain": "H",
+            "sequence_sha256": "6c54c2b8ae82d62d68b4aaf21796bd7e2765481a709365c722c5da5f3e546e74",
+            "sequence_length": 236,
+            "mapping_exact": true,
+            "selected_mutation": {
+              "sequence_position": 102,
+              "residue": "M",
+              "author_residue": "98"
+            }
+          },
+          {
+            "candidate": "bH1-Fab H33W-H98M-H99M-L30bR",
+            "pdb": "6MY4",
+            "author_chain": "L",
+            "sequence_sha256": "a20e75acba20a5882ffee283d94942b87539537ff471119b30c6cefa710d7b3f",
+            "sequence_length": 218,
+            "mapping_exact": true,
+            "selected_mutation": {
+              "sequence_position": 32,
+              "residue": "R",
+              "author_residue": "30B"
+            }
+          },
+          {
+            "candidate": "bH1-Fab H33W-H98F-H99M-L30bR",
+            "pdb": "6MY5",
+            "author_chain": "H",
+            "sequence_sha256": "b7a1031c02a4c33e3b1df5d575e9e90aa832aef03ae5f035bb9e22bc17fa13da",
+            "sequence_length": 236,
+            "mapping_exact": true,
+            "selected_mutation": {
+              "sequence_position": 102,
+              "residue": "F",
+              "author_residue": "98"
+            }
+          },
+          {
+            "candidate": "bH1-Fab H33W-H98F-H99M-L30bR",
+            "pdb": "6MY5",
+            "author_chain": "L",
+            "sequence_sha256": "a20e75acba20a5882ffee283d94942b87539537ff471119b30c6cefa710d7b3f",
+            "sequence_length": 218,
+            "mapping_exact": true,
+            "selected_mutation": {
+              "sequence_position": 32,
+              "residue": "R",
+              "author_residue": "30B"
+            }
+          }
+        ],
+        "measurements": [
+          {
+            "candidate": "bH1-Fab H33W-H98M-H99M-L30bS",
+            "AUC_dimer_fraction_percent": 86.1,
+            "pdb": "6MXR"
+          },
+          {
+            "candidate": "bH1-Fab H33W-H98F-H99M-L30bS",
+            "AUC_dimer_fraction_percent": 93.0,
+            "pdb": "6MXS"
+          },
+          {
+            "candidate": "bH1-Fab H33W-H98M-H99M-L30bR",
+            "AUC_dimer_fraction_percent": 89.2,
+            "pdb": "6MY4"
+          },
+          {
+            "candidate": "bH1-Fab H33W-H98F-H99M-L30bR",
+            "AUC_dimer_fraction_percent": 93.5,
+            "pdb": "6MY5"
+          }
+        ],
+        "candidate_count": 4,
+        "component_count": 8,
+        "observation_count": 4
+      },
+      "interaction": {
+        "four_candidate_bars": [
+          {
+            "id": "be99632c4f394f92bcdd41629af699f2",
+            "label": "bH1-Fab H33W-H98M-H99M-L30bS",
+            "value": 86.1
+          },
+          {
+            "id": "a50c8360a15d4637b218c1802487cb25",
+            "label": "bH1-Fab H33W-H98F-H99M-L30bS",
+            "value": 93
+          },
+          {
+            "id": "b2f21f5cf22f45b0bbbc8ec90c0b3bd9",
+            "label": "bH1-Fab H33W-H98M-H99M-L30bR",
+            "value": 89.2
+          },
+          {
+            "id": "37069de985c7448bafa38f6a1afe8e01",
+            "label": "bH1-Fab H33W-H98F-H99M-L30bR",
+            "value": 93.5
+          }
+        ],
+        "selected_after_return": "bH1-Fab H33W-H98M-H99M-L30bR",
+        "H98_sequence_to_structure": {
+          "6MXR": {
+            "position": 102,
+            "residue": "M",
+            "author": "H:98"
+          },
+          "6MXS": {
+            "position": 102,
+            "residue": "F",
+            "author": "H:98"
+          }
+        },
+        "L30b_sequence_to_structure": {
+          "6MY4": {
+            "position": 32,
+            "residue": "R",
+            "author": "L:30B"
+          }
+        },
+        "source_dialog_matches_paper_record": true,
+        "external_requests": [],
+        "javascript_errors": [],
+        "initial_gui": {
+          "pass": true,
+          "webview": "158.0.4370.45",
+          "errors": [],
+          "observations": {}
+        }
+      },
+      "reopen": {
+        "selected_component": "131e8c46e2a64e79aaa562f641035f53",
+        "restored_plot_values": [
+          86.1,
+          93,
+          89.2,
+          93.5
+        ],
+        "restart_gui": {
+          "pass": true,
+          "webview": "158.0.4370.45",
+          "errors": [],
+          "observations": {}
+        }
+      }
+    }
+  },
+  "interpretation": [
+    "Four literature-reported Fab variant values were navigated in the local GUI.",
+    "This replay does not validate the SAP algorithm or claim a predictive relationship.",
+    "Candidate-variant pairing is reported; same-preparation structural/measurement provenance is not established.",
+    "The SnAggR article itself reports limited performance for structure-based predictors on this set."
+  ],
+  "not_claimed": [
+    "AC-08 full acceptance",
+    "causation",
+    "predictive validity",
+    "same-lot pairing",
+    "SAP score accuracy",
+    "AC-23 long-duration memory stability",
+    "researcher acceptance",
+    "multi-monitor or DPI behavior"
+  ]
+}
