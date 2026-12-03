@@ -47,7 +47,7 @@ def test_static_sap_scores_a_complete_mapped_residue_deterministically():
 
     assert first["metric"] == "SAP positive atom-score sum"
     assert first["unit"] == "SAP score"
-    assert first["value"] > 0
+    assert first["value"] == pytest.approx(0.6366071475472713, abs=1e-12)
     assert first["residues"][0]["position"] == 1
     assert first["residues"][0]["symbol"] == "A"
     assert first["residues"][0]["value"] > 0
@@ -84,9 +84,18 @@ def test_explicit_protein_context_changes_sap_but_ignores_other_chains():
     assert contextual["metric"] == "SAP positive atom-score sum (explicit chain context)"
     assert isolated["metric"] == "SAP positive atom-score sum"
     assert contextual["conditions"] == json.dumps(sap.parameters("B"), sort_keys=True, separators=(",", ":"))
-    assert contextual["value"] != pytest.approx(isolated["value"])
+    assert isolated["value"] == pytest.approx(0.6366071475472713, abs=1e-12)
+    assert contextual["value"] == pytest.approx(0.8458147383742978, abs=1e-12)
     assert with_unselected["value"] == pytest.approx(contextual["value"])
     assert with_unselected["residues"] == contextual["residues"]
+
+
+def test_static_sap_includes_a_neighbor_exactly_five_angstroms_away_across_cell_boundary():
+    pdb = add_protein_chain(alanine_pdb(), "B", (5.0, 0.0, 0.0))
+    result = sap.calculate(pdb, "A", "A", [[1, ""]], context_chain_id="B")
+
+    assert result["value"] == pytest.approx(0.5095424144682796, abs=1e-12)
+    assert result["residues"][0]["value"] == pytest.approx(0.10190848289365592, abs=1e-12)
 
 
 @pytest.mark.parametrize(

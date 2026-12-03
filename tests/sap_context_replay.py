@@ -20,6 +20,26 @@ from gdpa1_real_data_replay import DATASET, build_project, ensure_candidate_expa
 CONTEXT_METRIC = "SAP positive atom-score sum (explicit chain context)"
 
 
+def wait_for_plot_data(page, expected):
+    page.wait_for_function(
+        """expected => {
+          const traces=document.querySelector('#plot')?.data;
+          if(!Array.isArray(traces)||traces.length!==1)return false;
+          const trace=traces[0];
+          const close=(actual,wanted)=>Array.isArray(actual)&&actual.length===wanted.length&&
+            actual.every((value,index)=>Math.abs(value-wanted[index])<1e-10);
+          return close(trace.x,expected.x)&&close(trace.y,expected.y)&&
+            JSON.stringify(trace.customdata)===JSON.stringify(expected.customdata);
+        }""",
+        arg=expected,
+        timeout=30000,
+    )
+    page.evaluate("""async () => {
+      await plotDraw;
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    }""")
+
+
 def verify(output, public_data, executable=None):
     output = Path(output).resolve()
     output.mkdir(parents=True, exist_ok=True)
@@ -109,7 +129,7 @@ def verify(output, public_data, executable=None):
             page.locator("#xMetric").select_option(sec_option)
             expect(page.locator("#plotInfo")).to_contain_text("2 paired candidates", timeout=30000)
             expect(page.locator("#plotInfo")).to_contain_text(
-                "Pearson r not reported (<3 paired candidates)")
+                "Pearson r (descriptive) not reported (<3 paired candidates)")
             expect(page.locator("#plot .point")).to_have_count(2, timeout=30000)
             plot = page.locator("#plot").evaluate(
                 "element => ({x:element.data[0].x,y:element.data[0].y,customdata:element.data[0].customdata})")
@@ -117,6 +137,7 @@ def verify(output, public_data, executable=None):
             expected_ids = {choices[name]["candidate_id"] for name in choices}
             if actual_ids != expected_ids or len(plot["x"]) != 2 or len(plot["y"]) != 2:
                 raise AssertionError(f"The SEC/context-SAP plot does not contain exactly the two mapped candidates: {plot}")
+            wait_for_plot_data(page, plot)
             results["comparison"] = {
                 "x_metric": "SEC %Monomer",
                 "y_metric": CONTEXT_METRIC,
@@ -147,12 +168,19 @@ def verify(output, public_data, executable=None):
             expect(page.locator("#sapContext")).to_have_value(target["light_chain"])
             expect(page.locator("#sapStatus")).to_contain_text(f"Saved static SAP · context {target['light_chain']}")
             expect(page.locator("#structurePalette")).to_contain_text(f"context chain {target['light_chain']}")
-            expect(page.locator("#plotInfo")).to_contain_text("Pearson r not reported (<3 paired candidates)")
-            expect(page.locator("#plot .point")).to_have_count(2, timeout=30000)
+            wait_for_plot_data(page, results["comparison"]["plot"])
+            expect(page.locator("#plotInfo")).to_contain_text(
+                "Pearson r (descriptive) not reported (<3 paired candidates)")
             restored = page.evaluate("""() => ({value:activeStructureSAP.value,context:activeStructureSAP.context_chain,
-              metric:by('metric').selectedOptions[0].textContent,xMetric:by('xMetric').selectedOptions[0].textContent})""")
+              metric:by('metric').selectedOptions[0].textContent,xMetric:by('xMetric').selectedOptions[0].textContent,
+              points:by('plot').data[0].x.length,xType:by('plot')._fullLayout?.xaxis?.type})""")
             if restored["value"] != results["trastuzumab"]["value"] or restored["context"] != target["light_chain"]:
                 raise AssertionError(f"Context SAP did not restore exactly: {restored}")
+            if (not restored["metric"].startswith(CONTEXT_METRIC)
+                    or not restored["xMetric"].startswith("X · SEC %Monomer")
+                    or restored["points"] != results["comparison"]["candidate_count"]
+                    or restored["xType"] != "linear"):
+                raise AssertionError(f"Plot axes or series did not restore: {restored}")
             page.screenshot(path=str(output / "context-after-restart.png"))
             results["restored"] = restored
 

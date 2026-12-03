@@ -3,6 +3,7 @@ import hashlib
 import io
 import json
 import math
+from collections import defaultdict
 
 import numpy as np
 from Bio.Data.PDBData import protein_letters_3to1
@@ -179,6 +180,19 @@ def calculate(display_pdb, chain_id, sequence, mapping, context_chain_id=None):
                 context_incomplete_sidechains += 1
             if expected.issubset(observed) and side_atoms and FULL_SIDECHAIN_SASA[symbol] > 0:
                 sidechain_sources.append((symbol, side_atoms, FULL_SIDECHAIN_SASA[symbol]))
+
+    # Use a conservative 5 Å spatial-cell prefilter, then keep the exact
+    # squared-distance test below. A pair within 5 Å cannot be more than one
+    # 5 Å cell apart on any Cartesian axis.
+    cell_width = RADIUS_ANGSTROM
+    cell_sources = defaultdict(set)
+    source_coordinates = []
+    for source_index, (_, side_atoms, _) in enumerate(sidechain_sources):
+        source_coordinates.append(np.asarray([atom.coord for atom in side_atoms], dtype=float))
+        for atom in side_atoms:
+            cell = tuple(math.floor(float(value) / cell_width) for value in atom.coord)
+            cell_sources[cell].add(source_index)
+
     atom_scores = {}
     position_rows = []
     for residue_id, (position, symbol, atoms, complete) in selected_residues.items():
@@ -188,9 +202,17 @@ def calculate(display_pdb, chain_id, sequence, mapping, context_chain_id=None):
         scores = []
         for atom in atoms:
             center = np.asarray(atom.coord, dtype=float)
+            center_cell = tuple(math.floor(float(value) / cell_width) for value in center)
+            nearby_sources = set()
+            for dx in (-1, 0, 1):
+                for dy in (-1, 0, 1):
+                    for dz in (-1, 0, 1):
+                        nearby_sources.update(cell_sources.get(
+                            (center_cell[0] + dx, center_cell[1] + dy, center_cell[2] + dz), ()))
             score = 0.0
-            for neighbor_symbol, side_atoms, reference_area in sidechain_sources:
-                coordinates = np.asarray([neighbor.coord for neighbor in side_atoms], dtype=float)
+            for source_index in sorted(nearby_sources):
+                neighbor_symbol, side_atoms, reference_area = sidechain_sources[source_index]
+                coordinates = source_coordinates[source_index]
                 distances_sq = np.sum((coordinates - center) ** 2, axis=1)
                 within = distances_sq <= RADIUS_ANGSTROM ** 2
                 if within.any():
