@@ -1,0 +1,40 @@
+{
+  "date": "2026-12-04",
+  "workflow": "Public SnAggR spreadsheet intake, candidate comparison, structure navigation, plot export, project save, and new-process reopen",
+  "runner": "tests/snaggr_excel_template_replay.py",
+  "privacy": "Raw workbooks, sequences, measurements, project database, and GUI captures remain in local Temp. This receipt contains aggregate checks only.",
+  "source_gui": {
+    "pass": true,
+    "new_process_reopen_pass": true,
+    "webview2": "158.0.4370.45",
+    "javascript_errors": 0
+  },
+  "existing_windows_package_gui": {
+    "pass": true,
+    "new_process_reopen_pass": true,
+    "webview2": "158.0.4370.45",
+    "javascript_errors": 0,
+    "executable_rebuilt": false
+  },
+  "checks": {
+    "candidate_count": 4,
+    "sequence_component_count": 8,
+    "measurement_record_count": 4,
+    "candidate_specific_structure_chains_after_import": 8,
+    "sequence_to_author_coordinate_mappings": 8,
+    "single_site_comparisons_across_sequence_backgrounds": 4,
+    "plot_points_restored": 4,
+    "plot_metric_restored": true,
+    "new_process_reopen": true,
+    "sequence_measurement_and_structure_hashes_retained": true,
+    "unreported_lot_error_and_n_stayed_unknown": true,
+    "plot_png_dimensions": [1920, 1200],
+    "gui_screenshots_visually_inspected": true
+  },
+  "limitations": [
+    "Structure navigation does not establish same-preparation matching between measurement and structure.",
+    "The public workflow does not provide the candidate-specific mRNA measurements and coding-sequence evidence needed to close AC-07.",
+    "This replay does not validate SAP prediction or causal interpretation for AC-08.",
+    "This one output and reopen path is partial evidence for AC-17 and AC-24, not full acceptance."
+  ]
+}

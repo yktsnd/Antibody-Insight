@@ -114,7 +114,7 @@ def verify_project(path, expected_sequences, sequence_file, measurement_file, ex
                 CONDITIONS, TABLE, "Reported", None, None, measurement_file.name, measurement_hash):
             raise AssertionError("The measurement, reported provenance, or unknown fields changed.")
 
-    required_structures = ({("6MXR", "H"), ("6MXR", "L"), ("6MXS", "H"), ("6MY4", "L")}
+    required_structures = ({(case["pdb"], author) for case in CASES for author in ("H", "L")}
                            if require_structures else set())
     structures = {}
     with project.connection(path) as db:
@@ -279,23 +279,21 @@ def initial_gui(page, pid, paths, output, expected_sequences, measurements, coor
     setup = {"candidate_ids": candidate_ids}
     by_pdb = {case["pdb"]: case for case in CASES}
     inspected = []
-    for pdb, author, label, position, symbol, coordinate in (
-            ("6MXR", "H", HEAVY_LABEL, 102, "M", "Chain H · 98 · sequence 102"),
-            ("6MXS", "H", HEAVY_LABEL, 102, "F", "Chain H · 98 · sequence 102"),
-            ("6MXR", "L", LIGHT_LABEL, 32, "S", "Chain L · 30B · sequence 32"),
-            ("6MY4", "L", LIGHT_LABEL, 32, "R", "Chain L · 30B · sequence 32")):
-        case = by_pdb[pdb]
+    for case in CASES:
         select_plot_candidate(page, case, setup, bar_indices)
-        component_id = component_ids[(case["label"], label)]
-        import_structure(page, pid, case["label"], label, component_id,
-                         paths["public_data"] / f"{pdb}.cif", author, coordinate)
-        page.locator("#pos").fill(str(position))
-        page.locator("#pos").press("Enter")
-        wait_for_structure(page, case["label"], label, pdb, author, coordinate)
-        expect(page.locator(f'#sequenceBody .base[data-base="{position}"]')).to_have_text(symbol)
-        expect(page.locator("#focusResidue")).to_be_enabled()
-        page.locator("#focusResidue").click()
-        inspected.append((pdb, author, position, symbol))
+        for author, label, position, symbol, coordinate in (
+                ("H", HEAVY_LABEL, 102, case["h98"], "Chain H · 98 · sequence 102"),
+                ("L", LIGHT_LABEL, 32, case["l30b"], "Chain L · 30B · sequence 32")):
+            component_id = component_ids[(case["label"], label)]
+            import_structure(page, pid, case["label"], label, component_id,
+                             paths["public_data"] / f"{case['pdb']}.cif", author, coordinate)
+            page.locator("#pos").fill(str(position))
+            page.locator("#pos").press("Enter")
+            wait_for_structure(page, case["label"], label, case["pdb"], author, coordinate)
+            expect(page.locator(f'#sequenceBody .base[data-base="{position}"]')).to_have_text(symbol)
+            expect(page.locator("#focusResidue")).to_be_enabled()
+            page.locator("#focusResidue").click()
+            inspected.append((case["pdb"], author, position, symbol))
 
     sequence_comparisons = [
         compare_variant_site(page, by_pdb["6MXR"], by_pdb["6MXS"], candidate_ids,
@@ -306,18 +304,26 @@ def initial_gui(page, pid, paths, output, expected_sequences, measurements, coor
                              component_ids, bar_indices, LIGHT_LABEL, 32, "S", "R",
                              "Chain L · 30B · sequence 32", "Chain L · 30B · sequence 32",
                              output / "light-chain-alignment.png"),
+        compare_variant_site(page, by_pdb["6MXS"], by_pdb["6MY5"], candidate_ids,
+                             component_ids, bar_indices, LIGHT_LABEL, 32, "S", "R",
+                             "Chain L · 30B · sequence 32", "Chain L · 30B · sequence 32",
+                             output / "light-chain-alignment-f-background.png"),
+        compare_variant_site(page, by_pdb["6MY4"], by_pdb["6MY5"], candidate_ids,
+                             component_ids, bar_indices, HEAVY_LABEL, 102, "M", "F",
+                             "Chain H · 98 · sequence 102", "Chain H · 98 · sequence 102",
+                             output / "heavy-chain-alignment-r-background.png"),
     ]
 
     # Select the final point again to make the persisted target explicit.
-    case = by_pdb["6MXR"]
+    case = by_pdb["6MY5"]
     select_plot_candidate(page, case, setup, bar_indices)
     component_id = component_ids[(case["label"], LIGHT_LABEL)]
     page.locator(f'#tree .part[data-key="{component_id}"]').click()
     page.locator("#pos").fill("32")
     page.locator("#pos").press("Enter")
-    wait_for_structure(page, case["label"], LIGHT_LABEL, "6MXR", "L",
+    wait_for_structure(page, case["label"], LIGHT_LABEL, "6MY5", "L",
                        "Chain L · 30B · sequence 32")
-    expect(page.locator('#sequenceBody .base[data-base="32"]')).to_have_text("S")
+    expect(page.locator('#sequenceBody .base[data-base="32"]')).to_have_text("R")
     expect(page.locator("#plot .point")).to_have_count(len(CASES))
     expect(page.locator("#metric option:checked")).to_contain_text(METRIC)
     expect(page.locator(f'#tree .candidate[data-key="{candidate_ids[case["label"]]}"]'))\
@@ -346,7 +352,7 @@ def reopened_gui(page, paths, expected_sequences, coordinate_hashes):
     expect(page.locator("#count")).to_have_text(str(len(CASES)), timeout=20000)
     verified, candidate_ids, component_ids = verify_project(
         paths["database"], expected_sequences, paths["sequence"], paths["measurement"], coordinate_hashes)
-    case = next(item for item in CASES if item["pdb"] == "6MXR")
+    case = next(item for item in CASES if item["pdb"] == "6MY5")
     component_id = component_ids[(case["label"], LIGHT_LABEL)]
     expect(page.locator(f'#tree .candidate[data-key="{candidate_ids[case["label"]]}"]'))\
         .to_have_attribute("data-selected", "true")
@@ -357,9 +363,9 @@ def reopened_gui(page, paths, expected_sequences, coordinate_hashes):
     expect(page.locator("#coordinate")).to_have_text("Chain L · 30B · sequence 32")
     expect(page.locator("#fit")).to_be_enabled(timeout=30000)
     expect(page.locator("#model option:checked")).to_contain_text(
-        "6MXR.cif · Experimental · Chain L")
+        "6MY5.cif · Experimental · Chain L")
     expect(page.locator("#molecule canvas")).to_have_count(1, timeout=30000)
-    expect(page.locator("#sequenceBody .base[data-base='32']")).to_have_text("S")
+    expect(page.locator("#sequenceBody .base[data-base='32']")).to_have_text("R")
     expect(page.locator("#metric option:checked")).to_contain_text(METRIC)
     expect(page.locator("#plot .point")).to_have_count(len(CASES), timeout=30000)
     details = page.locator("#plot").evaluate("""element => element.data.flatMap(trace =>
@@ -407,7 +413,7 @@ def replay(public_data, output, executable=None):
         "verified": observed,
         "raw_workbooks_project_and_png_in_repository": False,
         "limitations": [
-            "Four candidate-specific experimental chains were imported through the GUI across three of four measured variants; the fourth candidate was not used for structure inspection.",
+            "All four candidate-specific experimental Fab structures were navigated in the GUI; this does not establish same-preparation matching between structure and measurement.",
             "The article does not report candidate-specific preparation ID, error, or n in the selected Table 2 rows; these remain unknown.",
             "This is a public-data workflow replay, not same-lot structural validation or predictive SAP validation.",
             "Sequence rows remain unannotated; no CDS or Feature coordinates were inferred."
