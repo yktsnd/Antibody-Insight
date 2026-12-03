@@ -23,6 +23,12 @@ let parallelViewer, movingViewer, syncingCamera=false;
 let activeStructurePositionMetric=null, structurePositionMetricRequest=null, activeStructureSAP=null;
 let applyingSharedView=false, lastSharedRevision=0, sharedViewQueue=Promise.resolve();
 const seriesKey=r=>JSON.stringify([r.metric,r.unit,r.kind,r.conditions,r.source,...(r.region?[r.region]:[])]);
+const metricHost=row=>String(row.conditions||"").match(/(?:^|[;·]\s*)Host:\s*([^;·]+)/i)?.[1].trim()
+  ||String(row.metric||"").split(" · ").find(part=>/^Host:/i.test(part))?.replace(/^Host:\s*/i,"");
+const metricLabel=row=>[String(row.metric||"Metric").split(" · ")[0],metricHost(row),row.unit]
+  .filter(Boolean).join(" · ");
+const fullMetricLabel=row=>[row.metric,row.unit,row.kind,row.conditions||"conditions unknown",row.source,row.region]
+  .filter(Boolean).join(" · ");
 const msg = text => { statusRevision++; by("status").textContent = text; };
 const report = error => {
   const message = error?.message || String(error);
@@ -1161,7 +1167,9 @@ function prepareMetric(){
     if(!groups.has(key))groups.set(key,[]); groups.get(key).push(r);
   }
   metricGroups=[...groups];const select=by("metric");
-  select.replaceChildren(...metricGroups.map(([key,[r]])=>opt([r.metric,r.unit,r.kind,r.conditions||"conditions unknown",r.source,r.region].filter(Boolean).join(" · "),key)));
+  select.replaceChildren(...metricGroups.map(([key,[r]])=>{
+    const option=opt(metricLabel(r),key);option.title=fullMetricLabel(r);return option;
+  }));
   select.append(opt("Component length · amino acids","AA"),opt("Component length · nucleotides","DNA"));
   if(![...select.options].some(o=>o.value===view.metric))view.metric=select.options[0].value;
   select.value=view.metric;
@@ -1170,7 +1178,9 @@ function prepareMetric(){
 function prepareAxes(){
   const x=by("xMetric"), y=by("metric");
   const options=[...y.options].filter(o=>metricGroups.some(([key])=>key===o.value)&&o.value!==view.metric);
-  x.replaceChildren(opt("X · Candidate",""),...options.map(o=>opt("X · "+o.text,o.value)));
+  x.replaceChildren(opt("X · Candidate",""),...options.map(o=>{
+    const option=opt("X · "+o.text,o.value);option.title=o.title;return option;
+  }));
   if(!metricGroups.some(([key])=>key===view.metric)||!options.some(o=>o.value===view.xMetric))view.xMetric="";
   x.value=view.xMetric;by("xlabel").hidden=!options.length||!metricGroups.some(([key])=>key===view.metric);
   prepareReferenceOptions();
@@ -1353,7 +1363,7 @@ function drawPlot(){
   if(referenceMode){
     const result=referenceComparison?.reference?.key===view.referenceDistribution?referenceComparison:null;
     const data=result?.reference;
-    axis=data?data.metric+" ("+data.unit+")":metric?metric[1][0].metric+" ("+metric[1][0].unit+")":"";
+    axis=data?metricLabel(data):metric?metricLabel(metric[1][0]):"";
     xTitle=axis;
     const bins=result?.bins||[];
     const histogram={type:"bar",name:"Reference members",x:bins.map(b=>(b.left+b.right)/2),
@@ -1398,7 +1408,7 @@ function drawPlot(){
       return {key:p.candidate,name:p.label,x:p.x,y:p.y,label:p.x_basis+" / "+p.y_basis+
         (targetLabel?" · "+targetLabel:""),component:p.component||"",feature:p.feature_index};
     });
-    axis=metric[1][0].metric+" ("+metric[1][0].unit+")";
+    axis=metricLabel(metric[1][0]);
     xTitle="";
   }else if(metric){
     const rows=metric[1];
@@ -1416,7 +1426,7 @@ function drawPlot(){
       });
     }
     missing=(project?.candidates||[]).filter(c=>!points.some(p=>p.key===c.id)).length;
-    axis=rows[0].metric+" ("+rows[0].unit+")";
+    axis=metricLabel(rows[0]);
   }else{
     const kind=view.metric;
     points=(project?.components||[]).filter(c=>c.kind===kind).map(c=>({key:c.candidate,component:c.id,name:owner(c.candidate),y:c.size,label:c.label}));
@@ -1458,7 +1468,8 @@ function drawPlot(){
       (missing===1?" candidate":" candidates")+" without a plotted value":"";
     if(metric&&view.xMetric){
       const [name,unit]=JSON.parse(view.xMetric);
-      xTitle=name+" ("+unit+")";
+      const xSeries=metricGroups.find(([key])=>key===view.xMetric)?.[1]?.[0];
+      xTitle=xSeries?metricLabel(xSeries):name+" ("+unit+")";
       trace.x=points.map(p=>p.x);
       trace.hovertemplate="%{customdata[2]}<br>X %{x} · Y %{y}<br>%{customdata[3]}<extra></extra>";
       layout.xaxis={title:{text:safeLabel(xTitle)},automargin:true,gridcolor:grid,zerolinecolor:grid};
@@ -1488,8 +1499,9 @@ function drawPlot(){
     if(version!==plotTicket)return;
     if(chartHasData){
       if(!referenceMode){
-        const description=[by("metric").selectedOptions[0].text];
-        if(view.xMetric)description.push(by("xMetric").selectedOptions[0].text);
+        const selectedY=by("metric").selectedOptions[0];
+        const description=[selectedY?.title||selectedY?.text];
+        if(view.xMetric){const selectedX=by("xMetric").selectedOptions[0];description.push(selectedX?.title||selectedX?.text);}
         else if(metric)description.push(by("measureView").selectedOptions[0].text);
         description.push(by("plotInfo").textContent);
         if(selected)description.push("Selected candidate · "+owner(selected));

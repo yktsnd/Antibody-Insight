@@ -1,0 +1,475 @@
+"""Replay a public-data, synonymous-only codon comparison in the desktop app.
+
+The caller supplies an unmodified GDPa1 v1.2 CSV kept outside the repository.
+This script derives two explicitly unmeasured host-frequency recodes for QA;
+they are not optimizer recommendations or expression predictions.
+"""
+import argparse
+import csv
+import hashlib
+import io
+import json
+import sys
+import tempfile
+from pathlib import Path
+
+from Bio import SeqIO
+from Bio.Data import CodonTable
+from Bio.Seq import Seq
+from Bio.SeqFeature import FeatureLocation, SeqFeature
+from Bio.SeqRecord import SeqRecord
+from playwright.sync_api import expect
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "tests"))
+
+from antibody_insight import codon_metrics, imports, project
+from desktop_replay import run
+
+
+DATASET = "GDPa1_v1.2_20250814.csv"
+DATASET_URL = "https://github.com/ginkgobioworks/abdev-benchmark/blob/main/data/GDPa1_v1.2_20250814.csv"
+ROW_ID = "GDPa1-230"
+SOURCE = "Trastuzumab · GDPa1 source"
+HUMAN = "Trastuzumab · Human recode (in silico)"
+MOUSE = "Trastuzumab · Mouse recode (in silico)"
+CANDIDATES = (SOURCE, HUMAN, MOUSE)
+COMPONENTS = ("Heavy chain", "Heavy chain DNA")
+HOSTS = ("human", "mouse")
+TABLE = CodonTable.unambiguous_dna_by_id[1]
+
+
+def frequency_recode(dna, protein, host):
+    """Replace each coding codon with the most frequent synonymous profile codon."""
+    if len(dna) < 12 or dna[9:12] != "ATG":
+        raise AssertionError("The source does not have the expected verified CDS start.")
+    coding = dna[9:]
+    if len(coding) % 3 or str(Seq(coding).translate(table=1)) != protein + "*":
+        raise AssertionError("The source heavy-chain CDS does not translate to the published protein.")
+    counts = codon_metrics.reference(host)["codon_reference"]["codon_counts"]
+    encoded = []
+    for start in range(0, len(coding) - 3, 3):
+        codon = coding[start:start + 3]
+        amino_acid = TABLE.forward_table.get(codon)
+        if amino_acid is None:
+            raise AssertionError(f"Unexpected internal stop or invalid codon at CDS position {start + 1}.")
+        synonymous = [candidate for candidate, residue in TABLE.forward_table.items()
+                      if residue == amino_acid]
+        encoded.append(sorted(synonymous, key=lambda candidate: (-counts[candidate], candidate))[0])
+    result = dna[:9] + "".join(encoded) + coding[-3:]
+    if result[:9] != dna[:9] or result[-3:] != dna[-3:]:
+        raise AssertionError("The in-silico recode changed a non-CDS base or the stop codon.")
+    if str(Seq(result[9:]).translate(table=1)) != protein + "*":
+        raise AssertionError("A synonymous recode changed the translated chain.")
+    return result
+
+
+def genbank_packet(candidate, dna, protein, note, filename):
+    record_id = candidate.lower().replace(" ", "-").replace("·", "-")[:24]
+    record = SeqRecord(Seq(dna), id=record_id, name=record_id[:16],
+                       description="GDPa1-derived coding sequence; source boundary is translation-verified")
+    record.annotations["molecule_type"] = "DNA"
+    record.features = [SeqFeature(
+        FeatureLocation(9, len(dna), strand=1), type="CDS",
+        qualifiers={"label": ["Heavy chain"], "codon_start": ["1"], "transl_table": ["1"],
+                    "translation": [protein], "note": [note]},
+    )]
+    handle = io.StringIO()
+    SeqIO.write(record, handle, "genbank")
+    raw = handle.getvalue().encode("ascii")
+    parsed = imports.annotated(raw, ".gb", filename)
+    if len(parsed) != 1 or len(parsed[0].get("features", [])) != 1:
+        raise AssertionError(f"Could not parse the translation-verified CDS for {candidate}.")
+    features = parsed[0]["features"]
+    if features[0].get("mature_regions"):
+        raise AssertionError("The generated input must not invent an unreported maturation boundary.")
+    records = [imports.record(candidate, COMPONENTS[0], "AA", protein),
+               imports.record(candidate, COMPONENTS[1], "DNA", dna, features=features)]
+    return {"mode": "sequence", "records": records, "filename": filename,
+            "sha": hashlib.sha256(raw).hexdigest(), "raw": raw}
+
+
+def load_source(data_dir):
+    csv_path = Path(data_dir).resolve() / DATASET
+    raw = csv_path.read_bytes()
+    source_sha = hashlib.sha256(raw).hexdigest()
+    with csv_path.open("r", encoding="utf-8-sig", newline="") as handle:
+        row = next((item for item in csv.DictReader(handle) if item["antibody_id"] == ROW_ID), None)
+    if row is None:
+        raise ValueError(f"{DATASET} does not contain the expected {ROW_ID} row.")
+    protein = row["hc_protein_sequence"].rstrip("*")
+    dna = row["hc_dna_sequence"].upper()
+    if not protein or not dna:
+        raise ValueError("GDPa1 source protein and DNA sequences must both be present.")
+
+    recoded = {host: frequency_recode(dna, protein, host) for host in HOSTS}
+    if any(recoded[host] == dna for host in HOSTS):
+        raise AssertionError("The host-frequency test sequence did not differ from the source DNA.")
+    return csv_path, source_sha, protein, dna, recoded
+
+
+def build_project(path, data_dir):
+    csv_path, source_sha, protein, dna, recoded = load_source(data_dir)
+    project.create_project(path)
+    source_note = (f"Sequence source: GDPa1 v1.2 row {ROW_ID}; the heavy-chain DNA/protein pair is public. "
+                   f"The CDS start at base 10 is a derived boundary verified by full translation. "
+                   f"Source CSV SHA-256: {source_sha}. Source: {DATASET_URL}")
+    source_packet = genbank_packet(SOURCE, dna, protein, source_note,
+                                   f"{ROW_ID}-translation-verified.gb")
+    project.commit(path, source_packet)
+
+    for host, candidate in (("human", HUMAN), ("mouse", MOUSE)):
+        changed_codons = sum(dna[index:index + 3] != recoded[host][index:index + 3]
+                             for index in range(9, len(dna) - 3, 3))
+        note = (f"In silico only, unmeasured recode of GDPa1 row {ROW_ID}: each source codon was replaced "
+                f"with the most frequent synonymous codon in the built-in {host.title()} reference profile. "
+                f"Translation remains identical; {changed_codons} codons differ. This is a QA input, not a "
+                f"validated optimizer recommendation or expression prediction. Source CSV SHA-256: {source_sha}. "
+                f"Source: {DATASET_URL}")
+        packet = genbank_packet(candidate, recoded[host], protein, note,
+                                f"{ROW_ID}-{host}-frequency-recode.gb")
+        project.commit(path, packet)
+
+    snapshot = project.summary(path)
+    candidate_ids = {item["label"]: item["id"] for item in snapshot["candidates"]}
+    candidate_labels = {item["id"]: item["label"] for item in snapshot["candidates"]}
+    component_ids = {(candidate_labels[item["candidate"]], item["label"]): item["id"]
+                     for item in snapshot["components"]}
+    if set(candidate_ids) != set(CANDIDATES) or len(component_ids) != 6:
+        raise AssertionError("Expected three candidates with matched heavy-chain protein and DNA records.")
+    if snapshot["observations"]:
+        raise AssertionError("No experimental values may be assigned to the derived sequences.")
+
+    sequences = {candidate: {} for candidate in CANDIDATES}
+    expected_metrics = {candidate: {} for candidate in CANDIDATES}
+    feature_indices = {}
+    for candidate in CANDIDATES:
+        protein_detail = project.component_detail(path, component_ids[(candidate, COMPONENTS[0])])
+        dna_detail = project.component_detail(path, component_ids[(candidate, COMPONENTS[1])])
+        feature_index = next(index for index, feature in enumerate(dna_detail["features"])
+                             if feature["type"] == "CDS")
+        feature_indices[candidate] = feature_index
+        actual_translation = str(Seq(dna_detail["seq"][9:]).translate(table=1)).rstrip("*")
+        if actual_translation != protein_detail["seq"] or protein_detail["seq"] != protein:
+            raise AssertionError(f"The registered sequence pair for {candidate} does not translate exactly.")
+        sequences[candidate] = {"dna": dna_detail["seq"], "protein": protein_detail["seq"],
+                                "dna_sha256": hashlib.sha256(dna_detail["seq"].encode("ascii")).hexdigest(),
+                                "protein_sha256": hashlib.sha256(protein_detail["seq"].encode("ascii")).hexdigest(),
+                                "mature_region_annotation": bool(dna_detail["features"][feature_index].get("mature_regions"))}
+        for host in HOSTS:
+            expected_metrics[candidate][host] = codon_metrics.calculate(dna_detail, feature_index, host)
+
+    for host, candidate in (("human", HUMAN), ("mouse", MOUSE)):
+        baseline = expected_metrics[SOURCE][host]
+        recoded_result = expected_metrics[candidate][host]
+        if recoded_result["cai"] < baseline["cai"] - 1e-12:
+            raise AssertionError(f"The maximum-frequency recode did not maximize CAI in the {host} reference.")
+
+    source_codons = [dna[index:index + 3] for index in range(9, len(dna) - 3, 3)]
+    differences = {}
+    for host, candidate in (("human", HUMAN), ("mouse", MOUSE)):
+        target_codons = [recoded[host][index:index + 3] for index in range(9, len(dna) - 3, 3)]
+        differing = [(index + 1, source, target)
+                     for index, (source, target) in enumerate(zip(source_codons, target_codons, strict=True))
+                     if source != target]
+        if any(TABLE.forward_table[source] != TABLE.forward_table[target]
+               for _position, source, target in differing):
+            raise AssertionError("A recoded codon changed its amino acid.")
+        differences[candidate] = {"changed_codons": len(differing),
+                                  "changed_nucleotides": sum(a != b for a, b in
+                                                             zip(dna, recoded[host], strict=True)),
+                                  "first_nucleotide_difference": next(
+                                      index + 1 for index, (source_base, recoded_base)
+                                      in enumerate(zip(dna, recoded[host], strict=True))
+                                      if source_base != recoded_base),
+                                  "difference_positions": [position for position, _source, _target in differing],
+                                  "all_changes_synonymous": True,
+                                  "start_and_stop_preserved": dna[9:12] == recoded[host][9:12]
+                                  and dna[-3:] == recoded[host][-3:]}
+
+    return {"dataset_path": str(csv_path), "dataset_sha256": source_sha, "protein": protein,
+            "dna": dna, "recoded": recoded, "candidate_ids": candidate_ids,
+            "component_ids": {f"{candidate} / {label}": value
+                              for (candidate, label), value in component_ids.items()},
+            "feature_indices": feature_indices, "expected_metrics": expected_metrics,
+            "sequences": sequences, "differences": differences}
+
+
+def select_component(page, component_id, identity):
+    page.locator(f'#tree .part[data-key="{component_id}"]').click()
+    expect(page.locator("#identity")).to_contain_text(identity, timeout=30000)
+
+
+def show_codon_metrics(page, setup, candidate, host):
+    component_id = setup["component_ids"][f"{candidate} / {COMPONENTS[1]}"]
+    select_component(page, component_id, candidate + " / " + COMPONENTS[1])
+    if page.locator("#propertiesPanel").is_hidden():
+        page.locator("#propertiesToggle").click()
+    expect(page.locator("#codonMetricControls")).to_be_visible(timeout=30000)
+    page.locator("#codonMetricHost").select_option(host)
+    page.locator("#codonMetricFeature").select_option(str(setup["feature_indices"][candidate]))
+    page.locator("#calculateCodonMetrics").click()
+    expected = setup["expected_metrics"][candidate][host]
+    formatted = [f'{expected["cai"]:.4f}', f'{expected["tai"]:.4f}', f'{expected["gc_percent"]:.4f}%']
+    expect(page.locator("#codonMetricResult .codon-values dd")).to_have_text(formatted, timeout=30000)
+    expect(page.locator("#codonMetricResult")).to_contain_text("CAI source")
+    expect(page.locator("#codonMetricResult")).to_contain_text("tAI source")
+    return formatted
+
+
+def plot_values(page, metric, host, setup):
+    option = page.locator("#metric").evaluate(
+        "(select, target) => [...select.options].find(item => item.text.startsWith(target.metric) "
+        "&& JSON.parse(item.value)[3]?.includes('Host: ' + target.host))?.value",
+        {"metric": metric, "host": host.title()},
+    )
+    if not option:
+        raise AssertionError(f"The {metric} series for {host} is unavailable in Plots.")
+    page.locator("#metric").select_option(option)
+    expect(page.locator("#plot .point")).to_have_count(len(CANDIDATES), timeout=30000)
+    selected = page.locator("#metric option:checked")
+    expect(selected).to_contain_text(f"{host.title()} · index")
+    if "Host: " + host.title() not in selected.get_attribute("title"):
+        raise AssertionError(f"The plot option lost the full host conditions: {selected.get_attribute('title')}")
+    expect(page.locator("#axisContext")).to_contain_text(f"Y {metric} · {host.title()} · index")
+    plotted = page.locator("#plot").evaluate(
+        "element => element.data.flatMap(trace => (trace.customdata || []).map((row,index) => "
+        "({id:row[0],label:row[2],value:trace.y[index]})))"
+    )
+    if {item["label"] for item in plotted} != set(CANDIDATES):
+        raise AssertionError(f"{metric} / {host} does not show all three sequence candidates: {plotted}")
+    expected = {candidate: setup["expected_metrics"][candidate][host]["cai" if metric == "CAI" else "tai"]
+                for candidate in CANDIDATES}
+    if {item["label"]: item["value"] for item in plotted} != expected:
+        raise AssertionError(f"The {metric} plot differs from the saved candidate calculations: {plotted}")
+    return plotted
+
+
+def select_plot_candidate(page, candidate, plotted, setup):
+    index = next(index for index, item in enumerate(plotted) if item["label"] == candidate)
+    point = page.locator("#plot .point").nth(index)
+    bounds = point.bounding_box()
+    if not bounds:
+        raise AssertionError(f"The plot marker is not visible for {candidate}.")
+    page.mouse.click(bounds["x"] + bounds["width"] / 2, bounds["y"] + bounds["height"] / 2)
+    row = page.locator(f'#tree .candidate[data-key="{setup["candidate_ids"][candidate]}"]')
+    expect(row).to_have_attribute("data-selected", "true")
+
+
+def reveal_codon_metrics(page):
+    page.locator("#propertiesPanel").evaluate("""panel => {
+      const values=panel.querySelector('#codonMetricResult .codon-values');
+      if(values)panel.scrollTop=Math.max(0,panel.scrollTop+values.getBoundingClientRect().bottom-panel.getBoundingClientRect().bottom+8);
+    }""")
+
+
+def screenshot_without_sequence_letters(page, path):
+    style = page.add_style_tag(content=(
+        "#sequenceBody .base { color: transparent !important; "
+        "-webkit-text-fill-color: transparent !important; text-shadow: none !important; }"
+    ))
+    try:
+        page.screenshot(path=str(path))
+    finally:
+        style.evaluate("element => element.remove()")
+
+
+def exercise(page, _pid, setup, output):
+    page_errors = []
+    external_requests = []
+    page.on("pageerror", lambda error: page_errors.append(str(error)))
+
+    def capture_request(request):
+        from urllib.parse import urlparse
+        parsed = urlparse(request.url)
+        if parsed.scheme in {"http", "https"} and parsed.hostname not in {"127.0.0.1", "localhost"}:
+            external_requests.append(request.url)
+    page.on("request", capture_request)
+
+    expect(page.locator("#tree .candidate")).to_have_count(len(CANDIDATES), timeout=30000)
+    observed_metrics = {}
+    for candidate in CANDIDATES:
+        for host in HOSTS:
+            observed_metrics[f"{candidate} / {host}"] = show_codon_metrics(page, setup, candidate, host)
+
+    page.locator("#columnsMenu").click()
+    expect(page.locator("#columnsDialog")).to_be_visible()
+    labels = page.locator("#metricColumns label").all_text_contents()
+    for metric in ("CAI", "tAI"):
+        for host in ("Human", "Mouse"):
+            if not any(label.startswith(metric) and f"Host: {host}" in label for label in labels):
+                raise AssertionError(f"The metric column chooser hides the {host} {metric} conditions: {labels}")
+    for index in range(page.locator("#metricColumns input").count()):
+        checkbox = page.locator("#metricColumns input").nth(index)
+        if not checkbox.is_checked():
+            checkbox.check()
+    contexts = page.locator("#tree .metric-column .metric-context").evaluate_all(
+        "els => els.map(el => ({text: el.textContent, width: el.clientWidth, content: el.scrollWidth}))"
+    )
+    for label in ("Human · index", "Mouse · index"):
+        match = next((item for item in contexts if item["text"] == label), None)
+        if not match or match["width"] < match["content"]:
+            raise AssertionError(f"Host and unit must both be fully visible in the matrix header: {contexts}")
+    page.get_by_role("button", name="Close").click()
+
+    # Verify the actual sequence comparison pane exposes nucleotide changes.
+    human_dna = setup["component_ids"][f"{HUMAN} / {COMPONENTS[1]}"]
+    source_dna = setup["component_ids"][f"{SOURCE} / {COMPONENTS[1]}"]
+    select_component(page, human_dna, HUMAN + " / " + COMPONENTS[1])
+    page.locator("#reference").select_option(source_dna)
+    first_different_base = setup["differences"][HUMAN]["first_nucleotide_difference"]
+    page.locator("#pos").fill(str(first_different_base))
+    page.locator("#pos").press("Enter")
+    expect(page.locator("#pos")).to_have_value(str(first_different_base))
+    nucleotide_differences = page.locator("#sequenceBody .base.diff").count()
+    if nucleotide_differences < 1:
+        raise AssertionError("The synonymous DNA recode is not visibly different in Sequences.")
+    screenshot_without_sequence_letters(page, output / "synonymous-dna-comparison.png")
+
+    # The translated heavy-chain sequence must remain identical across candidates.
+    human_protein = setup["component_ids"][f"{HUMAN} / {COMPONENTS[0]}"]
+    source_protein = setup["component_ids"][f"{SOURCE} / {COMPONENTS[0]}"]
+    select_component(page, human_protein, HUMAN + " / " + COMPONENTS[0])
+    page.locator("#reference").select_option(source_protein)
+    page.get_by_role("button", name="Align sequences", exact=True).click()
+    expect(page.locator("#sequenceBody")).to_contain_text("100.0% letter identity", timeout=30000)
+    if page.locator("#sequenceBody .base.diff").count():
+        raise AssertionError("A synonymous design candidate differs at the translated amino-acid level.")
+    screenshot_without_sequence_letters(page, output / "protein-translation-identity.png")
+
+    # Return to a host-matched codon plot and preserve the measured-free variant.
+    mouse_dna = setup["component_ids"][f"{MOUSE} / {COMPONENTS[1]}"]
+    formatted = show_codon_metrics(page, setup, MOUSE, "mouse")
+    verified_plot_series = {
+        f"{metric}/{host}": plot_values(page, metric, host, setup)
+        for metric in ("CAI", "tAI")
+        for host in ("human", "mouse")
+    }
+    plotted = plot_values(page, "CAI", "mouse", setup)
+    select_plot_candidate(page, MOUSE, plotted, setup)
+    select_component(page, mouse_dna, MOUSE + " / " + COMPONENTS[1])
+    page.locator("#codonMetricHost").select_option("mouse")
+    selected_base = setup["differences"][MOUSE]["first_nucleotide_difference"]
+    page.locator("#pos").fill(str(selected_base))
+    page.locator("#pos").press("Enter")
+    expect(page.locator("#pos")).to_have_value(str(selected_base))
+    reveal_codon_metrics(page)
+    screenshot_without_sequence_letters(page, output / "host-specific-codon-metrics-and-plot.png")
+    page.evaluate("async () => { await save(); return true; }")
+    return {"metrics_displayed": observed_metrics,
+            "synonymous_dna_visible_difference_count": nucleotide_differences,
+            "protein_translation_identity_percent": 100.0,
+            "plot_host": "mouse", "plot_metric": "CAI", "plot_values": plotted,
+            "verified_plot_series": verified_plot_series,
+            "saved_component": MOUSE + " / " + COMPONENTS[1],
+            "saved_metrics": formatted, "external_requests": external_requests,
+            "javascript_errors": page_errors}
+
+
+def resume(page, _pid, setup, output):
+    candidate = MOUSE
+    expect(page.locator("#identity")).to_contain_text(candidate + " / " + COMPONENTS[1], timeout=30000)
+    expect(page.locator("#codonMetricControls")).to_be_visible(timeout=30000)
+    expect(page.locator("#codonMetricHost")).to_have_value("mouse")
+    expect(page.locator("#pos")).to_have_value(
+        str(setup["differences"][MOUSE]["first_nucleotide_difference"]))
+    result = setup["expected_metrics"][candidate]["mouse"]
+    expected_metrics = [f'{result["cai"]:.4f}', f'{result["tai"]:.4f}', f'{result["gc_percent"]:.4f}%']
+    expect(page.locator("#codonMetricResult .codon-values dd")).to_have_text(expected_metrics, timeout=30000)
+    expect(page.locator("#metric option:checked")).to_contain_text("CAI")
+    expect(page.locator("#metric option:checked")).to_contain_text("Mouse · index")
+    if "Host: Mouse" not in page.locator("#metric option:checked").get_attribute("title"):
+        raise AssertionError("The saved plot series lost its full Host: Mouse conditions.")
+    expect(page.locator("#axisContext")).to_contain_text("Y CAI · Mouse · index")
+    expect(page.locator("#plot .point")).to_have_count(len(CANDIDATES), timeout=30000)
+    reveal_codon_metrics(page)
+    screenshot_without_sequence_letters(page, output / "codon-workflow-after-restart.png")
+    return {"restored_component": candidate + " / " + COMPONENTS[1],
+            "restored_host": "mouse", "restored_metrics": expected_metrics,
+            "restored_plot_values": page.locator("#plot").evaluate(
+                "element => element.data[0].y")}
+
+
+def verify(output, data_dir, executable=None):
+    output = Path(output).resolve()
+    output.mkdir(parents=True, exist_ok=True)
+    runs = {}
+    with tempfile.TemporaryDirectory(prefix="antibody-insight-codon-design-") as temp:
+        root = Path(temp)
+        for name, binary in (("source", None), ("package", executable)):
+            if name == "package" and binary is None:
+                continue
+            path = root / f"{name}.ais"
+            setup = build_project(path, data_dir)
+            initial_dir = output / name
+            initial_dir.mkdir(parents=True, exist_ok=True)
+            interaction = {}
+            initial_run = run(path, initial_dir, False, binary,
+                              lambda page, pid: interaction.update(exercise(page, pid, setup, initial_dir)),
+                              window_size=(1360, 900))
+            reopened = {}
+            restart_dir = output / f"{name}-restart"
+            restart_dir.mkdir(parents=True, exist_ok=True)
+            restart_run = run(path, restart_dir, True, binary,
+                              lambda page, pid: reopened.update(resume(page, pid, setup, restart_dir)),
+                              window_size=(1360, 900))
+
+            summary = project.summary(path)
+            computed = [row for row in summary["observations"] if row["kind"] == "Sequence computed"]
+            if len(computed) != len(CANDIDATES) * 2 * len(HOSTS):
+                raise AssertionError("The GUI did not save CAI and tAI for each candidate/host pair.")
+            if any(row["kind"] in {"Measured", "Reference measured"} for row in summary["observations"]):
+                raise AssertionError("The derived sequence candidates must have no experimental measurements.")
+            runs[name] = {"initial_gui": initial_run, "interaction": interaction,
+                          "restart_gui": restart_run, "reopen": reopened,
+                          "saved_sequence_computations": len(computed),
+                          "experimental_measurements": 0}
+
+        # Evidence contains hashes and calculated scalars only, never a sequence or raw CSV.
+        final_setup = setup
+        evidence = {
+            "dataset": DATASET, "dataset_url": DATASET_URL, "source_row": ROW_ID,
+            "source_csv_sha256": final_setup["dataset_sha256"],
+            "source_data_handling": "GDPa1 CSV and sequence files stay outside the repository; no measurement rows are imported.",
+            "candidates": {candidate: {
+                "dna_sha256": final_setup["sequences"][candidate]["dna_sha256"],
+                "protein_sha256": final_setup["sequences"][candidate]["protein_sha256"],
+                "translation_exact": final_setup["sequences"][candidate]["protein"] == final_setup["protein"],
+                "mature_region_annotation_present": final_setup["sequences"][candidate]["mature_region_annotation"],
+            } for candidate in CANDIDATES},
+            "synonymous_differences": {candidate: {
+                key: value for key, value in difference.items() if key != "difference_positions"
+            } for candidate, difference in final_setup["differences"].items()},
+            "codon_metrics": {candidate: {host: {
+                "cai": metrics["cai"], "tai": metrics["tai"], "gc_percent": metrics["gc_percent"],
+                "codon_count": metrics["codon_count"],
+                "profile_sha256": metrics["reference"]["profile_sha256"],
+                "sequence_sha256": metrics["input"]["sequence_sha256"],
+                "conditions": metrics["conditions"],
+            } for host, metrics in final_setup["expected_metrics"][candidate].items()}
+                            for candidate in CANDIDATES},
+            "interpretation": [
+                "Host-frequency recodes are QA inputs generated in silico, not a product optimizer or validated recommendation.",
+                "CAI and tAI are reference-relative computed indices, not measured expression or host-specific expression predictions.",
+                "The GDPa1 source row does not annotate a mature cleavage boundary; this replay verifies full registered-chain translation identity only.",
+                "No experimental values are assigned to either derived sequence.",
+            ],
+            "screenshot_policy": "Residue letters are masked in GUI evidence screenshots after interaction checks; no sequence string is stored in evidence.",
+            "runs": runs,
+        }
+    (output / "codon-design-replay.json").write_text(
+        json.dumps(evidence, indent=2, ensure_ascii=False), encoding="utf-8")
+    print(json.dumps({"pass": True, "output": str(output / "codon-design-replay.json"),
+                      "candidates": len(CANDIDATES), "source_gui": "pass",
+                      "package_gui": "pass" if executable else "not run"}, ensure_ascii=True))
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("output", type=Path)
+    parser.add_argument("--data", required=True, type=Path,
+                        help="Directory containing the locally downloaded GDPa1 v1.2 CSV.")
+    parser.add_argument("--executable", type=Path)
+    args = parser.parse_args()
+    verify(args.output, args.data, args.executable)
