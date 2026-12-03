@@ -1,5 +1,17 @@
 # 開発記録
 
+## AC-21 キャッシュ依存関係検証（変更前スコープ）
+
+対象は聞き取りQ1・Q2・Q3・Q20・Q21・Q22・Q24・Q27〜Q30・Q33・Q35・Q38・Q42、要求R-18・R-21・R-23・R-26・R-27・R-32、受入AC-21、技術検証V-04・V-09・V-17。キャッシュ対象は計算入力と保存結果の対応であり、候補名や実験値変更だけで配列/構造計算を無効化しないことを確認する。
+
+入力は既知CDS `cds_plus.gb` と、翻訳を維持する同義置換GCT→GCC、同じアミノ酸配列Aに一致する2つの人工座標PDB（片方は側鎖原子座標を変更）、同一候補の10/12 ng/mLの別出典測定記録。操作はProject取込、Codon/RNA/SAP計算、同じ入力の再計算、配列/構造/測定ソース変更、旧構造へ戻した再計算である。出力は配列ハッシュ・翻訳・CAI/tAI・RNA入力/分析ID、構造ハッシュ・SAP分析ID/値、測定行と各キャッシュの再利用フラグ。通常例は同義置換でDNA依存解析のみ更新し、構造変更でSAPのみ更新し、測定記録追加では全計算値を再利用すること。境界例は翻訳が同じでもDNA/RNA入力ハッシュが違うこと、座標ファイルが違えばSAP値とキャッシュが分かれること、元構造へ戻れば元SAPを再利用すること。まずProject/Desktop APIの境界を試験し、実GUIで値を選び直す全導線までは今回の証拠で主張しない。
+
+### 実測結果
+
+追加した`tests/test_cache_dependencies.py`で、Project/Desktop API上の3変更を一続きに検証した。同義GCT→GCCでは翻訳`MA`と蛋白質プロパティは同じまま、DNAハッシュ・CAI・tAI・RNA入力/分析IDが変わり、両配列の結果は各々のキーで再利用された。人工ALA座標の側鎖位置変更では座標ハッシュ・SAP値・分析IDが変わり、元ファイルを再選択すると元SAPを再利用した。10と12 ng/mLを別出典の測定記録として取り込んだ後、Codon/RNA/SAPの既存分析IDは維持され、同じ結果が再利用された。元レコードは上書きしていない。
+
+単体試験1件、全回帰180件、Python compileall、`git diff --check`が成功した。結果は[AC-21サマリー](docs/evidence/windows/priority-two/analysis-cache-dependencies-20261203/summary.json)。これは合成データによるProject/Desktop API境界の確認であり、GUIでの測定記録修正・置換や全導線は未確認のためAC-21は部分確認にとどめる。製品コードは変更していない。
+
 ## 2026-12-03 優先④ 現行ソース/配布版でLibrary・Design再走（変更前スコープ）
 
 対象は聞き取りQ1・Q2・Q6・Q15・Q19・Q26・Q27・Q34、要求R-06・R-09・R-12・R-14・R-19・R-22・R-33・R-36、受入AC-11・AC-16・AC-17、技術検証V-07・V-09・V-11・V-12。現行のLibrary/Design機能に変更を加えず、同じソース版と最新Windows配布版で、公開Biopython 1.88 SnapGene fixtureによる`.dna`受領→Project/Library登録→Sequences比較→明示候補への再利用→Design差分→FASTA出力をGUI再走する。入力は公式タグ`biopython-188`の`sample-d.dna`、`looped_feature.dna`、`looped_feature_origin.dna`。正常例は原本バイト・注釈・Topology・SHA-256が保存/再開で保たれ、201番目前への1 nt挿入後に注釈座標を移し、Project登録と納品FASTAがDesign配列に一致すること。境界例は環状レコードの原点をまたぐFeature部品順を維持すること、CDS注釈のないDNAでは翻訳整合性を推測しないこと。LibraryのSP比較/再利用、翻訳警告、Undo/Redo、別プロセス再開も合成フィクスチャで確認する。研究者由来の配列・生物学的設計効果は入力・評価しない。
@@ -576,7 +588,7 @@ Q1・Q3・Q5・Q7・Q27・Q28・Q33・Q35、R-13・R-17・R-27・R-32・R-34、A
 | AC-18 | ペインを非表示・最大化・別ウィンドウ化 | 実装中 | priority-three/ac17-resume-20261201/source/panes・package/panes/pane-replay.json・priority-two/package/current/workspace-package-20261201/workspace-replay.json・public-detached-20261202-run6/source・package/pane-replay.json・public-detached-20261203/summary.json | 現行ソース/配布GUIで非表示/再表示、最大化/復帰、独立窓、候補/残基/カメラ同期、配置保存・再起動、Dockを照合。公開例は単一モニター。複数モニター/DPIと研究者受入は対象外。 |
 | AC-19 | 数百候補・大規模参照データを使用 | 実装中 | catalog-performance.json | 300件一覧で配列や構造の転送を除外。参照DB・GUI応答が残る。 |
 | AC-20 | 重い計算中に連続して抗体を選び直す | 実装中 | comparison-load.json | 300候補・3,900行の比較応答前に2回選択し、最後の候補と点が一致。他の重い計算で再走する。 |
-| AC-21 | 同義置換・構造変更・実験値変更 | 未確認 | — | 3種類の変更で影響範囲を独立判定してキャッシュを確認する。 |
+| AC-21 | 同義置換・構造変更・実験値変更 | 部分確認 | tests/test_cache_dependencies.py・docs/evidence/windows/priority-two/analysis-cache-dependencies-20261203/summary.json | 同義置換/座標変更/別出典の測定追加に対するProject/Desktop APIの再計算とキャッシュ再利用。GUIでの測定記録の訂正・置換操作は未確認。 |
 | AC-22 | オフライン・強制終了・破損入力 | 実装中 | recovery.json | 書込プロセスをコミット前に終了し、原本・行のロールバックと再試行を確認。WebViewオフライン再読を検査。OS全体の通信監査・長期運用は未検証。 |
 | AC-23 | 長時間の構造切り替え・拡大縮小 | 未確認 | — | 長時間の切替でメモリ・GPU使用量を測る。 |
 | AC-24 | 研究資料の出力 | 実装中 | comparison.json・comparison-figure.png・reference-replay.json | 選択候補を含む図と定量Excelを再読。参照ヒストグラムPNGは出典・母集団・条件・候補名付き、Excelは参照構成員・候補元行・除外理由を保持。構造PNGは出典・残基・フィット範囲付き。配列図と資料全体の受入が残る。 |
