@@ -568,7 +568,7 @@ Q1・Q3・Q5・Q7・Q27・Q28・Q33・Q35、R-13・R-17・R-27・R-32・R-34、A
 | R-43 | 安全なローカル実行（Q12, Q35, Q40） | 実装中 | index.html・test_project.py | ネイティブファイル選択とローカル保存、原子的な取込を検査。破損DB・外部通信の包括試験が残る。 |
 | R-44 | 性能評価（Q35） | 実装中 | catalog-performance.json | 候補3規模で各10回。全体起動、転送、フレーム・GPU等を別途測る。 |
 | R-45 | デザイン（Q5, Q17, Q23, Q39, Q43） | 実装中 | workspace.png・SCIENTIFIC_UX.md | 英語4ペインの実画面を確認。実研究者の操作評価が残る。 |
-| AC-01 | `.dna` とExcelを受領し取り込む | 実装中 | public-snapgene.json・public-cds.json・priority-four/library-design-20261203/source・package/library-replay.json・priority-four/library-design-20261203/source・package/library-replay.json | 公開注釈付き`.dna`をProjectとLibraryに登録。合成GenBankの選択Feature領域も元配列と別に登録し、元バイト/ハッシュを照合。Excelの同一候補との実業務確認は残る。 |
+| AC-01 | `.dna` とExcelを受領し取り込む | 公開・合成入力経路を検証 | `docs/evidence/windows/public-snapgene.json`・`docs/evidence/windows/public-cds.json`・`docs/evidence/windows/priority-four/library-design-20261203/source/library-replay.json`・`docs/evidence/windows/priority-four/library-design-20261203/package/library-replay.json`・`docs/evidence/windows/priority-two/excel-import-template-20261204/summary.json` | 公開注釈付き`.dna`をProject/Libraryへ登録し、合成GenBank Feature領域と元バイト/ハッシュを照合。公開Excel雛形から5候補の配列/測定値をGUI取込し保存再開。利用者固有のExcel形式での確認は未実施。 |
 | AC-02 | 3種類の抗体のGOI/CDR/FRを比較 | 実装中 | numbering.json・numbering.png | 公開鎖のIMGT・Kabat比較と、3候補のCDS・手動範囲の整列を実測。実受領案件でGOIとCDR/FRを一連で確認する。 |
 | AC-03 | プラスミド全体から個々のコドンまで拡大 | 実装中 | public-cds.json・circular.json・workspace.json | 公開直線DNA、合成3,000 nt環状記録、環状地図の点選択を照合。実受領プラスミドでの評価が残る。 |
 | AC-04 | 同義コドン最適化配列を比較 | 実装中 | desktop.json | 同義DNAの差を実画面表示。成熟AAとの明示対応とCAI/tAIを検証する。 |
@@ -576,7 +576,7 @@ Q1・Q3・Q5・Q7・Q27・Q28・Q33・Q35、R-13・R-17・R-27・R-32・R-34、A
 | AC-06 | CDR変異を確認して野生型構造を観察 | 実装中 | aligned-reference.json・public-structure.json | 挿入欠失後の置換を参照鎖の著者番号へ往復。同点時は帰属を停止。実際のCDRと番号体系を含む照合が残る。 |
 | AC-07 | 発現量の異なる候補を探索 | 部分確認（未合格） | priority-two/gdpa1-titer-cai-nine-candidate-20261203/summary.json・tests/gdpa1_real_data_replay.py | GDPa1公開9候補のReported Titer×重鎖CAIを全点クリックし、正確なDNA/CDSと保存CAI/tAI/GCへ往復。ソース/配布GUIと再開を確認。RNA測定、候補別Titer条件、反復、誤差/nはなく、科学的相関・予測の受入は未確認。 |
 | AC-08 | 凝集率差の原因候補を探索 | 部分確認（未合格） | comparison.json・properties.json・priority-two/static-sap-20261203/sap-gdpa1-replay.json | 公開構造のSAPを計算し、同候補の配列・構造・測定散布図へGUI往復、保存再開を確認。GDPa1は凝集率・実測SAPを含まないため、SAPと凝集率の散布図/相関を検証していない。SEC/HICは凝集率の代用でなく、AC-08全体は未合格。 |
-| AC-09 | 複数の測定値を登録 | 実装中 | test_measurements.py・measurements.json | 合成案件の2候補を保ち、入力平均と反復値からの平均・標本SD・SEM・n、欠測、誤差のない入力を確認。実案件・研究者による判定は保留。 |
+| AC-09 | 複数の測定値を登録 | 公開Excel取込経路を検証 | `tests/test_measurements.py`・`docs/evidence/measurements.json`・`docs/evidence/windows/priority-two/excel-import-template-20261204/summary.json` | 合成案件の2候補で平均・標本SD・SEM・n、欠測を確認。公開GDPa1の5件を候補別に取込み、値・単位・出典・保存再開を照合。公開元にない条件・誤差・nは空欄を維持。利用者固有ファイルの受入は未確認。 |
 | AC-10 | 上市抗体等と比較 | 検証合格（公開参照＋合成候補） | reference-replay.json・tap2-reference-plot.png・tap2-condition-override.png | CC BY 4.0の臨床段階Fv公開集団を実画面に表示。単位・指標を照合し、別条件候補は初期除外、明示操作後のみ追加。全664構成員・出典詳細・Excel・PNGと候補選択を確認。これは上市限定集団ではなく、合成候補での操作検証。実研究値での科学的評価と研究者判断は保留。 |
 | AC-11 | Library内のSPを比較・再利用 | 実装中 | tests/library_replay.py・priority-four/library-design-20261203/source/library-replay.json・priority-four/library-design-20261203/package/library-replay.json | 注釈付き合成DNAから`sig_peptide`と元QualifierをLibraryへ抽出し、SP-only Project配列との83.3%比較、`.ail`保存/再開、明示SP領域のDesign置換、FASTA、Project登録をソース/配布GUIで確認。実受領SPと分泌効果は未確認。 |
 | AC-12 | IgG、VHH、多重特異性抗体、ADCを登録 | 実装中 | workspace.png | 親子行を確認。4形式の登録とADC分布を照合する。 |
@@ -998,3 +998,21 @@ Plot PNGの条件・出典注記の折り返し幅を132文字から90文字へ�
 ### 未解決
 
 この証拠は公開データでの出力・保存再開の一経路であり、AC-24の全出力形式・全利用場面や製品全体の合格を示さない。候補固有の実験条件、反復誤差、nは原データで未報告のまま保持し、HICの打切り値も測定値として補作していない。元論文図の再構成、相関の統計的有意性、予測妥当性は主張しない。その他のエクスポート形式と研究報告への再利用性は未確認で、AC-24と製品全体の受入は未完了。
+
+## 2026-12-04 AC-01 定型Excel入力雛形（変更前スコープ）
+
+対象は聞き取りQ1・Q2・Q14・Q15、要求R-04・R-08、受入AC-01・AC-09・AC-17、技術検証V-09・V-12。現状は厳密な列名を持つ`.xlsx`を読めるが、GUIの「template」案内に対して雛形を取得する導線がない。本人の「人ごとにExcelの整理方法が違う」「通常版は定型インポート」に従い、列を推測する自動取込ではなく、配列と測定値の単一シート雛形を保存できるようにする。
+
+操作はProjectを開く→Import→配列/測定値雛形を保存→記入済み公開データを選択→プレビューを確認→明示確定→候補・構成要素・元ファイルと値を照合→閉じて再開する。入力はGDPa1公開CSVから作る一時`.xlsx`、出力は保存可能な列名固定雛形、プレビュー、SQLite内の元ブック/ハッシュ/登録レコードである。データを含むワークブック、配列、候補別値、画面画像はローカルのTempに置き、追跡証拠には件数・照合成否のみ残す。
+
+正常例では雛形の1シート目が現行Importerの列定義と完全一致し、公開候補の配列と測定値が選択した候補・成分へ正しく入り、再開後も値と出典を保つ。境界例は空の雛形、列の追加/変更、数式・エラーセル、不正な配列型、保存ダイアログ取消、重複キー、未報告条件/誤差である。空欄や未報告条件を数値・実験条件として補完せず、Importerの既存プレビュー確認と検証規則を維持する。変更範囲は雛形生成、ネイティブ保存操作、短いGUI導線と必要な回帰検証に限る。
+
+### 実測結果
+
+配列用/測定値用の空の`.xlsx`雛形をGUIから別々に保存できるようにした。5候補の公開GDPa1行を雛形へ記入し、ソース版とWindows配布版の両方で、配列20成分とTiter 5件のプレビュー、明示確定、プロジェクト保存、別プロセスでの再開を実行した。各配列は公開入力と完全一致し、元ブックのSHA-256・ファイル名が保存後も一致した。測定値5件も候補・単位・出典が保持され、出典にない条件・誤差・nは空欄のままだった。WebView2 158.0.4370.45、JavaScript例外0件。プレビュー画面を目視し、配列は候補名・成分名・型・長さと`0 features`、測定値は候補・指標・値・単位・種別・試料・出典を確認した。
+
+雛形生成と境界処理の対象試験13件、全回帰192件、Python構文、JavaScript構文、`git diff --check`が成功し、Windows配布ビルドも生成できた。ソース版と配布版のGUI再走結果は[集約証拠](docs/evidence/windows/priority-two/excel-import-template-20261204/summary.json)に記録した。値・配列・入力ブック・Project・画面画像はローカルTemp内に限り、Gitに追加していない。
+
+### 未解決
+
+この結果は公開GDPa1を用いたExcel取込・保存再開の経路検証であり、AC-01/09の全業務形式や製品全体の合格を主張しない。雛形は入力列を明示する通常版の導線で、任意形式のExcel列を自動推測せず、配列Feature座標も作らない。実利用者固有のExcelを使った確認は未実施。条件・誤差・nが未報告のTiter値は不確かさを補作せず保持した。AC-17のPlot/構造への同期や製品全体の実データ往復はこの変更では再評価していない。

@@ -1976,6 +1976,8 @@ action("reviewEntry",()=>reviewMeasurement(false));action("reviewPaste",()=>revi
 action("inputKind",()=>{resetPreview();syncImportEntry();},"change");
 action("manualEntry",resetPreview,"input");
 action("chooseFile",chooseFile);
+action("saveSequenceTemplate",async()=>{if(await api().save_import_template(project.session,"sequence"))msg("Sequence import template saved.");});
+action("saveMeasurementTemplate",async()=>{if(await api().save_import_template(project.session,"measurement"))msg("Measurement import template saved.");});
 action("referenceDistribution",async()=>{
   view.referenceDistribution=by("referenceDistribution").value;view.includeConditionMismatch=false;
   by("includeConditionMismatch").checked=false;
