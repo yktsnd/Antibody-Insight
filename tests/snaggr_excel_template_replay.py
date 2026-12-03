@@ -1,10 +1,12 @@
 """Replay the published SnAggR workflow through the GUI's Excel templates."""
 import argparse
+import csv
 import hashlib
 import io
 import json
 import struct
 import sys
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 from openpyxl import load_workbook
@@ -328,7 +330,29 @@ def initial_gui(page, pid, paths, output, expected_sequences, measurements, coor
     expect(page.locator("#metric option:checked")).to_contain_text(METRIC)
     expect(page.locator(f'#tree .candidate[data-key="{candidate_ids[case["label"]]}"]'))\
         .to_have_attribute("data-selected", "true")
+
+    sequence_svg = paths["sequence_svg"]
+    comparison_reference = component_ids[(by_pdb["6MXS"]["label"], LIGHT_LABEL)]
+    page.locator("#reference").select_option(comparison_reference)
+    align = page.get_by_role("button", name="Align sequences", exact=True)
+    expect(align).to_be_visible(timeout=30000)
+    align.click()
+    differences = page.locator("#sequenceBody .base.diff").evaluate_all(
+        "elements => elements.map(element => element.textContent.trim())")
+    if differences != ["R", "S"]:
+        raise AssertionError("The sequence view did not retain the selected public variant difference.")
     page.screenshot(path=str(output / "restored-research-context.png"))
+    expect(page.locator("#exportSequence")).to_be_enabled()
+    page.locator("#exportSequence").click()
+    choose_file(pid, sequence_svg)
+    expect(page.locator("#status")).to_contain_text("Sequence SVG saved", timeout=30000)
+    svg_root = ET.parse(sequence_svg).getroot()
+    if svg_root.tag != "{http://www.w3.org/2000/svg}svg" or not svg_root.get("viewBox"):
+        raise AssertionError("The saved public-data sequence comparison is not a usable SVG.")
+    svg_text = " ".join((element.text or "") for element in svg_root.iter())
+    if (case["label"] not in svg_text or by_pdb["6MXS"]["label"] not in svg_text
+            or "Selected query position" not in svg_text):
+        raise AssertionError("The sequence comparison SVG is missing its candidates or selected residue.")
 
     plot_png = paths["plot_png"]
     page.locator("#exportPlot").click()
@@ -337,6 +361,43 @@ def initial_gui(page, pid, paths, output, expected_sequences, measurements, coor
     raw_png = plot_png.read_bytes()
     if not raw_png.startswith(b"\x89PNG\r\n\x1a\n") or struct.unpack(">II", raw_png[16:24]) != (1920, 1200):
         raise AssertionError("The saved public-data Plot image is invalid or has the wrong dimensions.")
+
+    structure_png = paths["structure_png"]
+    expect(page.locator("#exportStructure")).to_be_enabled()
+    page.locator("#exportStructure").click()
+    choose_file(pid, structure_png)
+    expect(page.locator("#status")).to_contain_text("Structure image saved", timeout=30000)
+    structure_data = structure_png.read_bytes()
+    if not structure_data.startswith(b"\x89PNG\r\n\x1a\n"):
+        raise AssertionError("The saved public-data structure image is not a PNG.")
+    structure_dimensions = struct.unpack(">II", structure_data[16:24])
+    if min(structure_dimensions) <= 0:
+        raise AssertionError("The saved public-data structure image has invalid dimensions.")
+
+    results_csv = paths["results_csv"]
+    expect(page.locator("#exportDataCsv")).to_be_enabled()
+    page.locator("#exportDataCsv").click()
+    choose_file(pid, results_csv)
+    expect(page.locator("#status")).to_contain_text("Project results saved as CSV", timeout=30000)
+    raw_csv = results_csv.read_bytes()
+    if not raw_csv.startswith(b"\xef\xbb\xbf"):
+        raise AssertionError("The results CSV is missing its Excel-compatible UTF-8 signature.")
+    with results_csv.open("r", newline="", encoding="utf-8-sig") as handle:
+        exported_rows = list(csv.DictReader(handle))
+    exported_measurements = [row for row in exported_rows
+                             if row["Record type"] == "Observation" and row["Metric"] == METRIC]
+    expected_measurements = {case["label"]: case["dimer_percent"] for case in CASES}
+    if {row["Candidate"]: float(row["Value"]) for row in exported_measurements} != expected_measurements:
+        raise AssertionError("The results CSV does not preserve the four published candidate values.")
+    if (len(exported_measurements) != len(CASES)
+            or any(row["Data kind"] != "Reference measured" or row["Unit"] != UNIT
+                   or row["Conditions"] != CONDITIONS or not row["Source"]
+                   or not row["Source file"] or len(row["Source file SHA-256"]) != 64
+                   for row in exported_measurements)):
+        raise AssertionError("The results CSV lost measured-value provenance or units.")
+    if any(row["n"] or row["Error type"] or row["Error"] or row["SD"] or row["SEM"]
+           for row in exported_measurements):
+        raise AssertionError("The results CSV filled in unreported uncertainty or sample counts.")
     page.evaluate("async () => { await save(); return true; }")
     after, _, _ = verify_project(paths["database"], expected_sequences, paths["sequence"],
                                  paths["measurement"], coordinate_hashes)
@@ -345,6 +406,11 @@ def initial_gui(page, pid, paths, output, expected_sequences, measurements, coor
             "sequence_comparison_sites": sequence_comparisons,
             "plot_candidate_reselected_after_aligned_reference": True,
             "plot_png_bytes": len(raw_png), "plot_png_dimensions": [1920, 1200],
+            "sequence_svg_bytes": sequence_svg.stat().st_size,
+            "structure_png_bytes": len(structure_data), "structure_png_dimensions": structure_dimensions,
+            "results_csv_bytes": len(raw_csv), "results_csv_rows": len(exported_rows),
+            "measurement_export_rows": len(exported_measurements),
+            "measurement_values_provenance_and_unknowns_retained": True,
             "unknown_sample_lot_error_and_n_remain_unreported": True}
 
 
@@ -365,7 +431,14 @@ def reopened_gui(page, paths, expected_sequences, coordinate_hashes):
     expect(page.locator("#model option:checked")).to_contain_text(
         "6MY5.cif · Experimental · Chain L")
     expect(page.locator("#molecule canvas")).to_have_count(1, timeout=30000)
-    expect(page.locator("#sequenceBody .base[data-base='32']")).to_have_text("R")
+    reference_case = next(item for item in CASES if item["pdb"] == "6MXS")
+    reference_component = component_ids[(reference_case["label"], LIGHT_LABEL)]
+    expect(page.locator("#reference")).to_have_value(reference_component)
+    differences = page.locator("#sequenceBody .base.diff").evaluate_all(
+        "elements => elements.map(element => ({symbol:element.textContent.trim(),title:element.title}))")
+    if ([item["symbol"] for item in differences] != ["R", "S"] or len(differences) != 2
+            or any("query 32 · reference 32" not in item["title"] for item in differences)):
+        raise AssertionError("The reopened sequence comparison or its coordinate mapping changed.")
     expect(page.locator("#metric option:checked")).to_contain_text(METRIC)
     expect(page.locator("#plot .point")).to_have_count(len(CASES), timeout=30000)
     details = page.locator("#plot").evaluate("""element => element.data.flatMap(trace =>
@@ -379,6 +452,7 @@ def reopened_gui(page, paths, expected_sequences, coordinate_hashes):
     page.locator("#recordsDialog .close").click()
     return {"new_process_reopened": True, "candidate_count": verified["candidate_count"],
             "plot_value_mapping_restored": True, "selected_sequence_and_author_residue_restored": True,
+            "aligned_reference_and_difference_restored": True,
             "source_record_and_conditions_restored": True}
 
 
@@ -396,6 +470,9 @@ def replay(public_data, output, executable=None):
         "measurement": output / "measurement-template-filled.xlsx",
         "sequence_rows": sequence_rows,
         "plot_png": output / "AUC dimer fraction.png",
+        "sequence_svg": output / "Sequence comparison.svg",
+        "structure_png": output / "Structure view.png",
+        "results_csv": output / "Project results.csv",
     }
     project.create_project(paths["database"])
     observed = {}

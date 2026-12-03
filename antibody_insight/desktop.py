@@ -1484,6 +1484,13 @@ class Desktop:
             data = project.fasta(self._path,keys)
         return self._write_fasta(session,data,"sequences.fasta")
 
+    def export_data_csv(self, session):
+        with self._lock:
+            self._check(session)
+            data = project.results_csv(self._path)
+        dest = self._choose(True, ("CSV file (*.csv)",), "Project results.csv")
+        return dest is not None and self._write_export(session, dest, data.encode("utf-8-sig"), {".csv"})
+
     def export_peptide(self, session, component, feature, region):
         with self._lock:
             self._check(session)

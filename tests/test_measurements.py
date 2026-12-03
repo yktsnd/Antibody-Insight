@@ -1,6 +1,7 @@
 """AC-09: hand-calculated summaries from explicitly grouped measurements."""
 
 import csv
+import io
 import math
 import sqlite3
 
@@ -237,3 +238,58 @@ def test_reported_value_requires_a_number_and_measured_origin(tmp_path, value, k
     )
     with pytest.raises(ValueError):
         imports.parse_file(path)
+
+
+def test_results_csv_preserves_observations_summaries_and_unknowns(tmp_path):
+    database = create_project_with_candidate(tmp_path)
+    path = write_csv(
+        tmp_path / "export-input.csv",
+        EXTENDED_HEADER,
+        [
+            ("Alpha", "Expression", "2.5", "mg/mL", "Measured", "sample 1",
+             "buffer=A, pH=7\nincubation=25°C", "Paper, supplement α", "",
+             "expression-replicates", "Individual", "", "", ""),
+            ("Alpha", "Expression", "3.5", "mg/mL", "Measured", "sample 2",
+             "buffer=A, pH=7\nincubation=25°C", "Paper, supplement α", "",
+             "expression-replicates", "Individual", "", "", ""),
+            ("Alpha", "Reported expression", "4.2", "mg/mL", "Measured", "reported mean",
+             "day=8", "Paper figure 3", "", "reported-expression", "Mean", "", "", ""),
+        ],
+    )
+    project.commit(database, imports.parse_file(path))
+    computed = write_csv(
+        tmp_path / "computed-input.csv",
+        LEGACY_HEADER,
+        [("Alpha", "Codon index", "0.72", "index", "Computed", "HC · VH",
+          "host=human", "Internal reference", "")],
+    )
+    project.commit(database, imports.parse_file(computed))
+
+    exported = project.results_csv(database)
+    rows = list(csv.DictReader(io.StringIO(exported)))
+
+    assert "\r\n" in exported
+    assert len(rows) == 6
+    expression = [row for row in rows if row["Metric"] == "Expression"]
+    individual = [row for row in expression if row["Record type"] == "Observation"]
+    summary = [row for row in expression if row["Record type"] == "Summary"]
+    assert len(individual) == 2
+    assert len(summary) == 1
+    assert {row["Candidate"] for row in individual} == {"Alpha"}
+    assert {row["Data kind"] for row in individual} == {"Measured"}
+    assert {row["Conditions"] for row in individual} == {"buffer=A, pH=7\nincubation=25°C"}
+    assert {row["Source"] for row in individual} == {"Paper, supplement α"}
+    assert [float(row["Value"]) for row in individual] == [2.5, 3.5]
+    assert all(len(row["Source file SHA-256"]) == 64 for row in individual)
+    assert summary[0]["Summary origin"] == "Calculated"
+    assert summary[0]["Value"] == "3.0"
+    assert summary[0]["n"] == "2"
+    assert float(summary[0]["SD"]) == pytest.approx(math.sqrt(0.5))
+
+    reported = next(row for row in rows if row["Metric"] == "Reported expression"
+                    and row["Record type"] == "Summary")
+    assert reported["Summary origin"] == "Reported"
+    assert reported["n"] == reported["Error"] == reported["Error type"] == ""
+    computed = next(row for row in rows if row["Metric"] == "Codon index")
+    assert computed["Data kind"] == "Computed"
+    assert computed["Candidate"] == "Alpha"

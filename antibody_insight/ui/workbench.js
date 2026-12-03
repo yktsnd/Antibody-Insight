@@ -81,7 +81,7 @@ async function setProject(data) {
   window.designUI?.setProject(data);
   window.libraryUI?.setHeaderTitle();
   by("import").disabled = by("note").disabled = by("bookmarks").disabled = by("addReference").disabled = !data;
-  by("export").disabled = true;
+  by("export").disabled = true; by("exportDataCsv").disabled = !data;
   by("filter").value = ""; by("count").textContent = data ? String(data.candidates.length) : "";
   prepareWorkspace();
   if (data && nativeWindowId === "main") await window.libraryUI?.refreshForProject();
@@ -2012,6 +2012,7 @@ action("confirm",async()=>{
   msg(importedMode==="reference"?"Reference distributions registered on this device.":"Reviewed records saved.");
 });
 action("export",async()=>{if(detail && await api().export_fasta(project.session,[detail.id]))msg("Selected component exported as FASTA.");});
+action("exportDataCsv",async()=>{if(await api().export_data_csv(project.session))msg("Project results saved as CSV.");});
 new ResizeObserver(()=>{if(viewer)viewer.resize();}).observe(by("molecule"));
 new ResizeObserver(()=>{if(parallelViewer&&!by("overlayMolecule").hidden)parallelViewer.resize();}).observe(by("overlayMolecule"));
 window.addEventListener("pywebviewready",async()=>{
