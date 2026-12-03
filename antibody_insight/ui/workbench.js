@@ -1594,7 +1594,6 @@ function drawPlot(){
     const barMode=barsAvailable&&view.plotBars===true;
     by("plotBars").setAttribute("aria-pressed",String(barMode));
     if(barMode){trace.type="bar";delete trace.mode;delete trace.marker.size;}
-    if(metric&&!view.xMetric&&display!=="individual")trace.error_y={type:"data",array:points.map(p=>p.error),visible:true};
     layout={...layout,xaxis:{...layout.xaxis,type:"category",categoryorder:"array",categoryarray:labels,
       tickmode:"array",tickvals:labels,ticktext:labels.map(k=>safeLabel(owner(k)))}};
     const valueLabel=metric?.[1][0].kind==="Structure computed"?" structure values":
@@ -1622,6 +1621,16 @@ function drawPlot(){
       if(errorLabels.length)by("plotInfo").textContent+=" · error bars "+errorLabels.join(", ");
     }
     traces=points.length?[trace]:[];
+    if(metric&&!view.xMetric&&display!=="individual"){
+      const errorPoints=points.filter(point=>point.error!=null);
+      if(errorPoints.length){
+        traces.push({type:"scatter",mode:"none",name:"Reported uncertainty",
+          x:errorPoints.map(point=>point.key),y:errorPoints.map(point=>point.y),
+          error_y:{type:"data",array:errorPoints.map(point=>point.error),visible:true,
+            color:themeColor("--text-muted"),thickness:1.2,width:4},
+          hoverinfo:"skip",showlegend:false});
+      }
+    }
     if(metric&&view.xMetric){
       for(const axis of ["x","y"]){
         const errorPoints=points.filter(point=>point[axis+"Error"]!=null);

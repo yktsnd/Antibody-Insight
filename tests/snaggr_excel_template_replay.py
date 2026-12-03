@@ -1,0 +1,352 @@
+"""Replay the published SnAggR workflow through the GUI's Excel templates."""
+import argparse
+import hashlib
+import io
+import json
+import struct
+import sys
+from pathlib import Path
+
+from openpyxl import load_workbook
+from playwright.sync_api import expect
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "tests"))
+
+from antibody_insight import imports, project
+from desktop_replay import run
+from file_replay import choose_file
+from snaggr_public_replay import CASES, CONDITIONS, METRIC, TABLE, UNIT, chains_from_cif, select_plot_candidate
+
+
+HEAVY_LABEL = "Fab heavy-chain construct (His-tagged)"
+LIGHT_LABEL = "Fab light chain"
+
+
+def template_rows(public_data):
+    sequences, expected_sequences, coordinate_hashes = [], {}, {}
+    for case in CASES:
+        path = public_data / f"{case['pdb']}.cif"
+        raw = path.read_bytes()
+        chains = chains_from_cif(raw, path.name)
+        coordinate_hashes[case["pdb"]] = hashlib.sha256(raw).hexdigest()
+        for author, label in (("H", HEAVY_LABEL), ("L", LIGHT_LABEL)):
+            sequence = chains[author]["sequence"]
+            sequences.append((case["label"], label, "AA", sequence))
+            expected_sequences[(case["label"], label)] = sequence
+
+    comparisons = (
+        ("6MXR", "6MXS", "H", 102, "M", "F"),
+        ("6MXR", "6MY4", "L", 32, "S", "R"),
+    )
+    by_pdb = {case["pdb"]: case for case in CASES}
+    for left, right, chain, position, left_symbol, right_symbol in comparisons:
+        first = expected_sequences[(by_pdb[left]["label"], HEAVY_LABEL if chain == "H" else LIGHT_LABEL)]
+        second = expected_sequences[(by_pdb[right]["label"], HEAVY_LABEL if chain == "H" else LIGHT_LABEL)]
+        differences = [(index + 1, a, b) for index, (a, b) in enumerate(zip(first, second)) if a != b]
+        if (len(first) != len(second) or differences != [(position, left_symbol, right_symbol)]):
+            raise AssertionError("The selected published variant pair no longer differs only at its reported residue.")
+
+    measurements = []
+    for case in CASES:
+        measurements.append((case["label"], METRIC, case["dimer_percent"], UNIT,
+                             "Reference measured", "Study variant; preparation ID not reported",
+                             CONDITIONS, TABLE, "", "", "Reported", "", "", ""))
+    return sequences, expected_sequences, measurements, coordinate_hashes
+
+
+def write_workbook(path, kind, rows):
+    workbook = load_workbook(io.BytesIO(imports.template_workbook(kind)))
+    try:
+        for row in rows:
+            workbook.active.append(row)
+        workbook.save(path)
+    finally:
+        workbook.close()
+
+
+def check_blank_template(path, expected_columns):
+    workbook = load_workbook(path, read_only=True, data_only=False)
+    try:
+        if len(workbook.worksheets) != 1 or tuple(next(workbook.active.values)) != expected_columns:
+            raise AssertionError("The GUI-saved blank workbook does not match the import schema.")
+        if workbook.active.max_row != 1:
+            raise AssertionError("The downloaded template unexpectedly contains example records.")
+    finally:
+        workbook.close()
+
+
+def project_maps(path):
+    summary = project.summary(path)
+    candidate_ids = {item["label"]: item["id"] for item in summary["candidates"]}
+    component_ids = {}
+    for item in summary["components"]:
+        candidate = next(label for label, identifier in candidate_ids.items() if identifier == item["candidate"])
+        component_ids[(candidate, item["label"])] = item["id"]
+    return summary, candidate_ids, component_ids
+
+
+def verify_project(path, expected_sequences, sequence_file, measurement_file, expected_coordinate_hashes,
+                   require_structures=True):
+    summary, candidate_ids, component_ids = project_maps(path)
+    if len(candidate_ids) != len(CASES) or len(component_ids) != len(expected_sequences):
+        raise AssertionError("The template import changed the candidate or sequence-component count.")
+
+    sequence_hash = hashlib.sha256(sequence_file.read_bytes()).hexdigest()
+    measurement_hash = hashlib.sha256(measurement_file.read_bytes()).hexdigest()
+    for (candidate, label), expected in expected_sequences.items():
+        detail = project.component_detail(path, component_ids[(candidate, label)])
+        if (detail["seq"] != expected or detail["kind"] != "AA" or detail["features"]
+                or detail["filename"] != sequence_file.name or detail["hash"] != sequence_hash):
+            raise AssertionError("An imported chain differs from the public sequence or source workbook.")
+
+    observations = [row for row in summary["observations"] if row["metric"] == METRIC]
+    if len(observations) != len(CASES):
+        raise AssertionError("The imported AUC record count changed.")
+    for case in CASES:
+        candidate_id = candidate_ids[case["label"]]
+        record = next(row for row in observations if row["candidate"] == candidate_id)
+        if (record["value"], record["unit"], record["kind"], record["sample"], record["conditions"],
+                record["source"], record["statistic"], record["error"], record["n"],
+                record["filename"], record["hash"]) != (
+                case["dimer_percent"], UNIT, "Reference measured", "Study variant; preparation ID not reported",
+                CONDITIONS, TABLE, "Reported", None, None, measurement_file.name, measurement_hash):
+            raise AssertionError("The measurement, reported provenance, or unknown fields changed.")
+
+    required_structures = ({("6MXR", "H"), ("6MXS", "H"), ("6MY4", "L")}
+                           if require_structures else set())
+    structures = {}
+    with project.connection(path) as db:
+        for case in CASES:
+            for author, label in (("H", HEAVY_LABEL), ("L", LIGHT_LABEL)):
+                component_id = component_ids[(case["label"], label)]
+                rows = db.execute("SELECT filename,hash,chain,origin FROM structure WHERE component=?",
+                                  (component_id,)).fetchall()
+                if (case["pdb"], author) not in required_structures:
+                    continue
+                matches = [row for row in rows if row["chain"] == author]
+                if len(matches) != 1:
+                    raise AssertionError("An explicitly imported variant structure is missing or duplicated.")
+                source = matches[0]
+                if (source["filename"] != f"{case['pdb']}.cif"
+                        or source["hash"] != expected_coordinate_hashes[case["pdb"]]
+                        or source["origin"] != "Experimental"):
+                    raise AssertionError("The structure source identity or declared origin changed.")
+                structures[(case["pdb"], author)] = component_id
+
+    if len(structures) != len(required_structures):
+        raise AssertionError("The expected candidate-specific structures were not saved.")
+    return {"candidate_count": len(candidate_ids), "component_count": len(component_ids),
+            "measurement_count": len(observations), "explicit_structure_count": len(structures),
+            "sequence_hash_retained": True, "measurement_hash_retained": True,
+            "structure_hashes_retained": True, "unreported_error_n_and_lot_left_unknown": True}, \
+        candidate_ids, component_ids
+
+
+def select_metric_and_bar_indices(page):
+    option = page.locator("#metric").evaluate(
+        "(select, label) => [...select.options].find(item => item.text.startsWith(label))?.value", METRIC)
+    if not option:
+        raise AssertionError("The imported reported measurement is unavailable in Plots.")
+    page.locator("#metric").select_option(option)
+    expect(page.locator("#plot .point")).to_have_count(len(CASES), timeout=30000)
+    expect(page.locator("#measureView option:checked")).to_contain_text("SD if reported")
+    if page.locator("#plot").evaluate("element => element.data.some(trace => trace.error_y?.visible === true)"):
+        raise AssertionError("The Plot displays error bars for values with no reported error or n.")
+    if page.locator("#plotBars").get_attribute("aria-pressed") != "true":
+        page.locator("#plotBars").click()
+    plotted = page.locator("#plot").evaluate("""element => element.data.flatMap(trace =>
+      (trace.customdata || []).map((row, index) => ({label:row[2],value:trace.y?.[index]})))""")
+    expected = {case["label"]: case["dimer_percent"] for case in CASES}
+    if len(plotted) != len(CASES) or {row["label"]: row["value"] for row in plotted} != expected:
+        raise AssertionError("The measurement Plot no longer matches the four source records.")
+    return option, {row["label"]: index for index, row in enumerate(plotted)}, plotted
+
+
+def import_structure(page, pid, candidate, component_id, path, chain):
+    page.locator(f'#tree .part[data-key="{component_id}"]').click()
+    expect(page.locator("#identity")).to_contain_text(candidate)
+    page.locator("#import").click()
+    page.locator("#inputKind").select_option("Structure")
+    page.locator("#chooseFile").click()
+    choose_file(pid, path)
+    expect(page.locator("#assignChain")).to_be_visible(timeout=30000)
+    options = page.locator("#assignChain option").all_text_contents()
+    if f"Confirm exact sequence · chain {chain}" not in options:
+        raise AssertionError("The selected deposited author chain does not exactly map to this component.")
+    page.locator("#assignChain").select_option(chain)
+    page.locator("#origin").select_option("Experimental")
+    page.locator("#confirm").click()
+    expect(page.locator("#importDialog")).not_to_be_visible(timeout=30000)
+    expect(page.locator("#model option").filter(has_text=f"Chain {chain}")).to_have_count(1, timeout=30000)
+
+
+def initial_gui(page, pid, paths, output, expected_sequences, measurements, coordinate_hashes):
+    expect(page.locator("#import")).to_be_enabled(timeout=20000)
+    page.locator("#import").click()
+
+    page.locator("#saveSequenceTemplate").click()
+    choose_file(pid, paths["blank_sequence"])
+    expect(page.locator("#status")).to_contain_text("Sequence import template saved")
+    check_blank_template(paths["blank_sequence"], imports.SEQ_COLUMNS)
+    write_workbook(paths["sequence"], "sequence", paths["sequence_rows"])
+    page.locator("#chooseFile").click()
+    choose_file(pid, paths["sequence"])
+    expect(page.locator("#preview tr")).to_have_count(len(paths["sequence_rows"]) + 1)
+    expect(page.locator("#preview")).to_contain_text("Sequence · 0 features")
+    candidates = page.locator('#preview input[data-field="candidate"]').evaluate_all(
+        "elements => elements.map(element => element.value)")
+    components = page.locator('#preview input[data-field="component"]').evaluate_all(
+        "elements => elements.map(element => element.value)")
+    if candidates != [row[0] for row in paths["sequence_rows"]] or components != [row[1] for row in paths["sequence_rows"]]:
+        raise AssertionError("The reviewed sequence candidates or component labels changed.")
+    page.locator("#confirm").click()
+    expect(page.locator("#importDialog")).not_to_be_visible()
+
+    page.locator("#import").click()
+    page.locator("#saveMeasurementTemplate").click()
+    choose_file(pid, paths["blank_measurement"])
+    expect(page.locator("#status")).to_contain_text("Measurement import template saved")
+    check_blank_template(paths["blank_measurement"], imports.MEASUREMENT_COLUMNS)
+    write_workbook(paths["measurement"], "measurement", measurements)
+    page.locator("#chooseFile").click()
+    choose_file(pid, paths["measurement"])
+    expect(page.locator("#preview tr")).to_have_count(len(measurements) + 1)
+    expect(page.locator("#preview")).to_contain_text(METRIC)
+    expect(page.locator("#preview")).to_contain_text(TABLE)
+    page.locator("#confirm").click()
+    expect(page.locator("#importDialog")).not_to_be_visible()
+
+    before, candidate_ids, component_ids = verify_project(
+        paths["database"], expected_sequences, paths["sequence"], paths["measurement"], coordinate_hashes,
+        require_structures=False)
+    option, bar_indices, plotted = select_metric_and_bar_indices(page)
+    setup = {"candidate_ids": candidate_ids}
+    by_pdb = {case["pdb"]: case for case in CASES}
+    inspected = []
+    for pdb, author, label, position, symbol, coordinate in (
+            ("6MXR", "H", HEAVY_LABEL, 102, "M", "Chain H · 98 · sequence 102"),
+            ("6MXS", "H", HEAVY_LABEL, 102, "F", "Chain H · 98 · sequence 102"),
+            ("6MY4", "L", LIGHT_LABEL, 32, "R", "Chain L · 30B · sequence 32")):
+        case = by_pdb[pdb]
+        select_plot_candidate(page, case, setup, bar_indices)
+        component_id = component_ids[(case["label"], label)]
+        import_structure(page, pid, case["label"], component_id, paths["public_data"] / f"{pdb}.cif", author)
+        page.locator("#pos").fill(str(position))
+        page.locator("#pos").press("Enter")
+        expect(page.locator("#coordinate")).to_have_text(coordinate, timeout=30000)
+        expect(page.locator(f'#sequenceBody .base[data-base="{position}"]')).to_have_text(symbol)
+        expect(page.locator("#focusResidue")).to_be_enabled()
+        page.locator("#focusResidue").click()
+        inspected.append((pdb, author, position, symbol))
+
+    # Select the final point again to make the persisted target explicit.
+    case = by_pdb["6MY4"]
+    select_plot_candidate(page, case, setup, bar_indices)
+    component_id = component_ids[(case["label"], LIGHT_LABEL)]
+    page.locator(f'#tree .part[data-key="{component_id}"]').click()
+    page.locator("#pos").fill("32")
+    page.locator("#pos").press("Enter")
+    expect(page.locator("#coordinate")).to_have_text("Chain L · 30B · sequence 32", timeout=30000)
+    expect(page.locator("#plot .point")).to_have_count(len(CASES))
+    expect(page.locator("#metric option:checked")).to_contain_text(METRIC)
+    expect(page.locator(f'#tree .candidate[data-key="{candidate_ids[case["label"]]}"]'))\
+        .to_have_attribute("data-selected", "true")
+
+    plot_png = paths["plot_png"]
+    page.locator("#exportPlot").click()
+    choose_file(pid, plot_png)
+    expect(page.locator("#status")).to_contain_text("Plot image saved", timeout=30000)
+    raw_png = plot_png.read_bytes()
+    if not raw_png.startswith(b"\x89PNG\r\n\x1a\n") or struct.unpack(">II", raw_png[16:24]) != (1920, 1200):
+        raise AssertionError("The saved public-data Plot image is invalid or has the wrong dimensions.")
+    page.evaluate("async () => { await save(); return true; }")
+    after, _, _ = verify_project(paths["database"], expected_sequences, paths["sequence"],
+                                 paths["measurement"], coordinate_hashes)
+    return {"before_reopen": before, "after_save": after, "plotted_candidate_count": len(plotted),
+            "plot_metric_restored_target": True, "sequence_to_structure_residues": len(inspected),
+            "plot_png_bytes": len(raw_png), "plot_png_dimensions": [1920, 1200],
+            "unknown_sample_lot_error_and_n_remain_unreported": True}
+
+
+def reopened_gui(page, paths, expected_sequences, coordinate_hashes):
+    expect(page.locator("#count")).to_have_text(str(len(CASES)), timeout=20000)
+    verified, candidate_ids, component_ids = verify_project(
+        paths["database"], expected_sequences, paths["sequence"], paths["measurement"], coordinate_hashes)
+    case = next(item for item in CASES if item["pdb"] == "6MY4")
+    component_id = component_ids[(case["label"], LIGHT_LABEL)]
+    expect(page.locator(f'#tree .candidate[data-key="{candidate_ids[case["label"]]}"]'))\
+        .to_have_attribute("data-selected", "true")
+    expect(page.locator(f'#tree .part[data-key="{component_id}"]'))\
+        .to_have_attribute("aria-current", "true")
+    expect(page.locator("#identity")).to_contain_text(case["label"] + " / " + LIGHT_LABEL)
+    expect(page.locator("#pos")).to_have_value("32")
+    expect(page.locator("#coordinate")).to_have_text("Chain L · 30B · sequence 32")
+    expect(page.locator("#sequenceBody .base[data-base='32']")).to_have_text("R")
+    expect(page.locator("#metric option:checked")).to_contain_text(METRIC)
+    expect(page.locator("#plot .point")).to_have_count(len(CASES), timeout=30000)
+    details = page.locator("#plot").evaluate("""element => element.data.flatMap(trace =>
+      (trace.customdata || []).map((row, index) => ({label:row[2],value:trace.y?.[index]})))""")
+    expected_values = {item["label"]: item["dimer_percent"] for item in CASES}
+    if {row["label"]: row["value"] for row in details} != expected_values:
+        raise AssertionError("The saved Plot values changed after reopening the project.")
+    page.locator("#measurementDetails").click()
+    expect(page.locator("#recordRows")).to_contain_text(TABLE)
+    expect(page.locator("#recordRows")).to_contain_text(CONDITIONS)
+    page.locator("#recordsDialog .close").click()
+    return {"new_process_reopened": True, "candidate_count": verified["candidate_count"],
+            "plot_value_mapping_restored": True, "selected_sequence_and_author_residue_restored": True,
+            "source_record_and_conditions_restored": True}
+
+
+def replay(public_data, output, executable=None):
+    public_data = Path(public_data).resolve()
+    output = Path(output).resolve()
+    output.mkdir(parents=True, exist_ok=True)
+    sequence_rows, expected_sequences, measurements, coordinate_hashes = template_rows(public_data)
+    paths = {
+        "public_data": public_data,
+        "database": output / "SnAggR Excel template workflow.ais",
+        "blank_sequence": output / "sequence-template-blank.xlsx",
+        "blank_measurement": output / "measurement-template-blank.xlsx",
+        "sequence": output / "sequence-template-filled.xlsx",
+        "measurement": output / "measurement-template-filled.xlsx",
+        "sequence_rows": sequence_rows,
+        "plot_png": output / "AUC dimer fraction.png",
+    }
+    project.create_project(paths["database"])
+    observed = {}
+    first = run(paths["database"], output / "initial", False, executable,
+                lambda page, pid: observed.update(initial_gui(page, pid, paths, output,
+                                                               expected_sequences, measurements, coordinate_hashes)))
+    reopened = run(paths["database"], output / "reopened", False, executable,
+                   lambda page, _pid: observed.update(reopened_gui(page, paths, expected_sequences,
+                                                                    coordinate_hashes)))
+    return {
+        "date": "2026-12-04",
+        "study": "Public SnAggR variants; source-derived workbooks and images were kept in local Temp.",
+        "source_gui": first,
+        "reopened_gui": reopened,
+        "verified": observed,
+        "raw_workbooks_project_and_png_in_repository": False,
+        "limitations": [
+            "Three candidate-specific experimental chains were imported through the GUI; other candidates were not used for structure inspection.",
+            "The article does not report candidate-specific preparation ID, error, or n in the selected Table 2 rows; these remain unknown.",
+            "This is a public-data workflow replay, not same-lot structural validation or predictive SAP validation.",
+            "Sequence rows remain unannotated; no CDS or Feature coordinates were inferred."
+        ]
+    }
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("public_data", type=Path, help="Directory with locally saved 6MXR/6MXS/6MY4/6MY5 CIF files.")
+    parser.add_argument("output", type=Path)
+    parser.add_argument("--executable", type=Path)
+    args = parser.parse_args()
+    summary = replay(args.public_data, args.output, args.executable)
+    (args.output / "snaggr-excel-template-summary.json").write_text(
+        json.dumps(summary, indent=2), encoding="utf-8")
+    print(json.dumps({"source_gui": summary["source_gui"], "reopened_gui": summary["reopened_gui"],
+                      "verified": summary["verified"], "evidence_policy": "raw data remain local"}, ensure_ascii=True))
