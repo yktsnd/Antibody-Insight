@@ -375,6 +375,7 @@ def run_workflow(path, output_dir, executable, setup):
     fasta_path = output_dir / "trastuzumab-heavy-chain.fasta"
     comparison_xlsx = output_dir / "sec-versus-hic-comparison.xlsx"
     sequence_svg = output_dir / "trastuzumab-bevacizumab-heavy-chain-comparison.svg"
+    results_path = output_dir / "GDPa1 calculated results.csv"
     trastuzumab_id = setup["candidate_ids"]["trastuzumab"]
     heavy = setup["component_ids"]["trastuzumab / Heavy chain"]
     heavy_dna = setup["component_ids"]["trastuzumab / Heavy chain DNA"]
@@ -768,6 +769,72 @@ def run_workflow(path, output_dir, executable, setup):
         choose_file(pid, codon_plot_png)
         expect(page.locator("#status")).to_contain_text("Plot image saved", timeout=30000)
 
+        expect(page.locator("#exportDataCsv")).to_be_enabled()
+        page.locator("#exportDataCsv").click()
+        choose_file(pid, results_path)
+        expect(page.locator("#status")).to_contain_text("Project results saved as CSV", timeout=30000)
+        raw_results = results_path.read_bytes()
+        if not raw_results.startswith(b"\xef\xbb\xbf"):
+            raise AssertionError("The GDPa1 results CSV is missing its Excel-compatible UTF-8 signature.")
+        with results_path.open("r", newline="", encoding="utf-8-sig") as handle:
+            exported_rows = list(csv.DictReader(handle))
+        codon_rows = [row for row in exported_rows
+                      if row["Data kind"] == "Sequence computed" and row["Metric"] in {"CAI", "tAI"}]
+        candidate_labels = {row["id"]: row["label"] for row in project.summary(path)["candidates"]}
+        expected_codon_rows = {}
+        for candidate in CASES:
+            candidate_id = setup["candidate_ids"][candidate]
+            component_id = setup["component_ids"][f"{candidate} / Heavy chain DNA"]
+            component_detail = project.component_detail(path, component_id)
+            expected_analysis = setup["codon_metrics"][candidate]
+            for metric in ("CAI", "tAI"):
+                expected_codon_rows[(candidate_labels[candidate_id], metric)] = {
+                    "candidate_id": candidate_id,
+                    "component_id": component_id,
+                    "file": component_detail["filename"],
+                    "file_hash": component_detail["hash"],
+                    "feature_index": str(expected_analysis["feature_index"]),
+                    "value": expected_analysis[metric.lower()],
+                }
+        if len(codon_rows) != len(expected_codon_rows):
+            raise AssertionError(f"The results CSV did not export all candidate CAI/tAI records: {len(codon_rows)}")
+        observed_codon_rows = set()
+        for row in codon_rows:
+            identity = (row["Candidate"], row["Metric"])
+            expected = expected_codon_rows.get(identity)
+            if expected is None or identity in observed_codon_rows:
+                raise AssertionError(f"The results CSV has an unexpected or duplicate codon metric: {identity}")
+            observed_codon_rows.add(identity)
+            if (float(row["Value"]) != expected["value"] or row["Unit"] != "index"
+                    or row["Record type"] != "Observation" or row["Statistic"] != "Individual"
+                    or row["Candidate ID"] != expected["candidate_id"]
+                    or row["Component"] != "Heavy chain DNA" or row["Component ID"] != expected["component_id"]
+                    or row["Source file"] != expected["file"]
+                    or row["Source file SHA-256"] != expected["file_hash"]
+                    or row["Feature index"] != expected["feature_index"] or row["Region"] != "Whole CDS"
+                    or "Host: Human" not in row["Conditions"] or "RefSeq genome-wide" not in row["Conditions"]
+                    or "GtRNAdb R22" not in row["Conditions"]
+                    or row["Source"] != "Antibody Insight sequence analysis"
+                    or row["Error"] or row["SD"] or row["SEM"] or row["n"]):
+                raise AssertionError(f"The results CSV lost a value or CDS/reference provenance field: {identity}")
+        titer_rows = [row for row in exported_rows if row["Record type"] == "Observation"
+                      and row["Data kind"] == "Reference measured" and row["Metric"] == "Titer"]
+        titer_summaries = [row for row in exported_rows if row["Record type"] == "Summary"
+                           and row["Data kind"] == "Reference measured" and row["Metric"] == "Titer"]
+        if (len(titer_rows) != len(CASES) or len(titer_summaries) != len(CASES)
+                or any(row["Sample"] or row["Error"] or row["SD"] or row["SEM"] or row["n"]
+                       for row in titer_rows + titer_summaries)):
+            raise AssertionError("The results CSV invented unreported Titer sample or uncertainty metadata.")
+        page.screenshot(path=str(output_dir / "gdpa1-calculated-results-export.png"))
+        research_exports["results_csv"] = {
+            "file_bytes": len(raw_results), "rows": len(exported_rows),
+            "calculated_codon_rows": len(codon_rows), "candidate_count": len(CASES),
+            "candidate_component_cds_values_and_provenance_match": True,
+            "human_reference_and_method_context_retained": True,
+            "unreported_titer_sample_error_and_n_remain_blank": True,
+            "utf8_bom": True,
+        }
+
         if page.locator("#propertiesPanel").is_visible():
             page.locator("#propertiesToggle").click()
         sec_option = page.locator("#metric").evaluate(
@@ -1043,6 +1110,16 @@ def run_workflow(path, output_dir, executable, setup):
 
     restarted = run(path, output_dir, False, executable, resume, window_size=(1360, 900))
     saved = project.summary(path)
+    with results_path.open("r", newline="", encoding="utf-8-sig") as handle:
+        exported_rows_after_process = list(csv.DictReader(handle))
+    reopened_export_rows = list(csv.DictReader(io.StringIO(project.results_csv(path))))
+    codon_rows_after_process = [row for row in exported_rows_after_process
+                                if row["Data kind"] == "Sequence computed" and row["Metric"] in {"CAI", "tAI"}]
+    reopened_codon_rows = [row for row in reopened_export_rows
+                           if row["Data kind"] == "Sequence computed" and row["Metric"] in {"CAI", "tAI"}]
+    if reopened_codon_rows != codon_rows_after_process:
+        raise AssertionError("The exported CAI/tAI records changed after a fresh-process reopen.")
+    research_exports["results_csv"]["codon_rows_match_after_fresh_process_reopen"] = True
     values = sorted((row["candidate"],row["metric"],row["value"],row["unit"],row["statistic"],row["n"],row["error"])
                     for row in saved["observations"] if row["kind"] == "Reference measured")
     if len(values) != len(CASES) * len(MEASUREMENTS) or any(

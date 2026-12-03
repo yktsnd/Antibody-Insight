@@ -1260,3 +1260,17 @@ Windows WebView2 158.0.4370.45の実GUIで公開SnAggRの4候補を取り込み�
 ソース版・配布版の画面画像を目視し、820×600の表示で元座標、末端欠失位置、Before/After、残存配列が読み取れることを確認した。初回失敗はハーネスの画面遷移・待機不足で、同期条件を補って両版で通過した。配列・Project・画像は`tmp/`に残し、集約証拠は[末端削除再走](docs/evidence/windows/priority-four/design-terminal-deletion-20261204/summary.json)に記録した。製品コード、配布EXE、ZIPは変更していない。
 
 この合成境界例はAC-11/16/17の一部を補強するだけで、全Design操作、実研究データの部品再利用、AC-11/16/17全体または製品全体の合格は示さない。研究者本人の受入、AC-23、複数モニター/DPI、大規模負荷試験は依頼者の除外指定を維持する。
+
+## 2026-12-04 AC-07/17/24 GDPa1実測・計算値をCSVへ出力（変更前スコープ）
+
+対象は聞き取りQ2・Q3・Q8・Q32・Q38、要求R-17・R-18・R-34、受入AC-07・AC-17・AC-24、技術検証V-07・V-09・V-12・V-17。公開GDPa1でTiterとソースCDSに基づくCAI/tAIを同一Projectに保存しPlot・配列・構造へ往復した実測はあるが、その計算値を実ProjectからResults CSVへ出して候補・CDS・計算条件・出典と突合した証拠がない。既存のResults CSV出力へ確認操作を加え、機能がなければ必要最小限の修正に限る。
+
+入力はローカルGDPa1 v1.2 CSV/mmCIFから作成した9候補Projectと、同じソースDNA全CDSで計算・保存済みのCAI/tAIである。正常例はResults CSVに18件の`Sequence computed`レコード（9候補×CAI/tAI）が出力され、各値・単位・候補・Heavy chain DNA component ID・CDS feature index・Whole CDS領域・ソースファイル/SHA-256・Human参照条件がProjectと一致し、Excel互換UTF-8 BOMを持つこと。別プロセス再開後もこの18件が保持され、再生成CSVと一致すること。後続するGUI操作で追加保存された構造解析行まで初回CSVと同一であることは求めない。境界例は計算指標を実験Titerや実測mRNAと表示せず、論文が報告しないロット・物理Sample ID・反復・誤差・`n`を補わないこと。個票・配列・構造・CSVは`tmp/`に置き、GitHubには候補別値を含まない集約証拠のみ記録する。
+
+### 実測結果
+
+以前の配布版ではResults CSV操作とPython側export bridgeが欠落し、ソース版と挙動が異なっていた。Windows WebView2 158.0.4370.45でGDPa1の9候補Projectをソース版と隔離再ビルド版のGUIで操作し、両版ともUTF-8 BOM付き72行CSVを出力した。18件のCAI/tAI値を保存済みProject計算、候補、Heavy chain DNA、CDS feature index、Whole CDS、入力ファイル/SHA-256およびHuman参照条件と照合した。Titerの9個票・9集計値では未報告のSample、error、SD、SEM、`n`が空欄のまま保たれ、再起動後も18計算行が再生成結果と一致した。両GUIのJavaScriptエラーは0件。
+
+検証済みEXEを最終`dist/AntibodyInsight`から起動し、Results CSV操作が有効であることとエラー0件を別途確認した。Windows ZIPもこの同じビルドから更新し、格納UI資産のSHA-256がソースと一致した。前の配布フォルダーとZIPはローカル`tmp/`に保持している。画面・Project・個別CSV・配列・構造はローカル`tmp/`に限り、集約証拠を[GDPa1計算値CSV再走](docs/evidence/windows/priority-two/ac24-gdpa1-results-csv-20261204/summary.json)に記録した。
+
+この再走は計算値CSVと由来の限定経路を補強するもので、AC-07、AC-17、AC-24全体または製品全体の合格は示さない。測定されていないmRNA、物理Sample、誤差、反復数を補作していない。AC-23、研究者本人の受入、複数モニター/DPI、大規模負荷試験は依頼者の除外指定を維持する。
