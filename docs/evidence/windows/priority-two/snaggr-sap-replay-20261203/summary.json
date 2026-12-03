@@ -20,6 +20,8 @@
     "radius_angstrom": 5.0,
     "probe_radius_angstrom": 1.4,
     "sasa_points": 960,
+    "formula_source": "Chennamsetty et al. (2009), DOI:10.1073/pnas.0904191106",
+    "formula_review": "Code-level equation and parameter-source check agrees with the per-atom static SAP formula; no independent numerical reference comparison was performed.",
     "interpretation": "Static selected-chain score in a dimer-bound Fab crystal model; excludes the dimer mate and solution conformational averaging."
   },
   "pairs": [
