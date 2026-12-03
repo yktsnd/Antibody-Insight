@@ -20,7 +20,7 @@ let referenceComparison=null, referenceTicket=0;
 let plotTicket=0, renderedPlot=null;
 let fixedModel, movingModel, overlayFit, overlayTicket=0;
 let parallelViewer, movingViewer, syncingCamera=false;
-let activeStructurePositionMetric=null, structurePositionMetricRequest=null;
+let activeStructurePositionMetric=null, structurePositionMetricRequest=null, activeStructureSAP=null;
 let applyingSharedView=false, lastSharedRevision=0, sharedViewQueue=Promise.resolve();
 const seriesKey=r=>JSON.stringify([r.metric,r.unit,r.kind,r.conditions,r.source,...(r.region?[r.region]:[])]);
 const msg = text => { statusRevision++; by("status").textContent = text; };
@@ -806,13 +806,14 @@ function library() {
   return structureScript;
 }
 async function readModel(){
-  const key=view.model, token=++modelTicket;coordinates=null;
+  const key=view.model, token=++modelTicket;coordinates=null;activeStructureSAP=null;
   clearStructureSurfaces();
   syncStructureColor();
   updateStructureContext(null);
   ++overlayTicket;overlayFit=movingModel=fixedModel=null;
   resetParallel();
-  by("overlayControls").hidden=true;by("focusResidue").disabled=true;
+  by("overlayControls").hidden=true;by("focusResidue").disabled=true;by("calculateSAP").disabled=true;
+  by("sapStatus").textContent="";
   by("structureMetrics").disabled=true;
   by("exportStructure").disabled=true;
   if(viewer){viewer.setViewChangeCallback(null);viewer.clear();viewer.render();}
@@ -826,6 +827,15 @@ async function readModel(){
   const [data,,catalog]=await Promise.all([
     api().coordinates(project.session,view.component,key),library(),api().model_catalog(project.session)]);
   if(token!==modelTicket)return;
+  let cachedSAP=null;
+  if(detail?.kind==="AA"&&data.mapping.some(Boolean))
+    cachedSAP=await api().sap_values(project.session,view.component,key);
+  if(token!==modelTicket)return;
+  activeStructureSAP=cachedSAP?{...cachedSAP,component:view.component,structureId:key,structureHash:data.hash}:null;
+  if(view.structureColor==="sap"&&!activeStructureSAP){view.structureColor="default";await save();}
+  by("sapStatus").textContent=activeStructureSAP?
+    "Saved static-chain SAP · positions "+activeStructureSAP.first_position+"–"+activeStructureSAP.last_position+
+    " · "+activeStructureSAP.scored_positions+"/"+activeStructureSAP.mapped_positions+" scored":"";
   const holder=by("molecule");
   if(!viewer){holder.replaceChildren();viewer=$3Dmol.createViewer(holder,{backgroundColor:themeColor("--molecule-bg")});}
   const model=viewer.addModel(data.display_pdb,"pdb");coordinates=data;fixedModel=model;
@@ -837,6 +847,7 @@ async function readModel(){
     });
   }
   by("fit").disabled=by("style").disabled=by("structureMetrics").disabled=false;
+  by("calculateSAP").disabled=detail?.kind!=="AA"||!data.mapping.some(Boolean);
   if(view.cameras[key])viewer.setView(view.cameras[key]);
   else{
     viewer.setView([0,0,0,0,0,0,0,1]);
@@ -998,15 +1009,30 @@ function structurePositionMetricColor(data,track){
     return positionMetricColor(byPosition.get(position),track.selected.minimum,track.selected.maximum);
   };
 }
+function structureSAPColor(data,track){
+  const byCoordinate=new Map();
+  data.mapping.forEach((key,index)=>{
+    if(key)byCoordinate.set(key[0]+"|"+(key[1]||""),index+1);
+  });
+  const byPosition=new Map(track.residues.map(row=>[row.position,row.value]));
+  const values=track.residues.map(row=>row.value).filter(Number.isFinite);
+  const minimum=values.length?Math.min(...values):null,maximum=values.length?Math.max(...values):null;
+  return atom=>{
+    if(atom.chain!==data.chain||atom.hetflag)return "#aebbbb";
+    const position=byCoordinate.get(atom.resi+"|"+(atom.icode||"").trim());
+    return positionMetricColor(byPosition.get(position),minimum,maximum);
+  };
+}
 function highlight(){
   if(!viewer || !fixedModel || !coordinates)return;
   const data=coordinates, mode=by("style").value.toLowerCase();
   const selectedRange=detail.kind==="AA"?activeSequenceRange():null;
   const overlayShown=Boolean(movingModel && view.overlays?.[view.model]?.shown!==false);
   updateStructureContext(data);
-  const colorMode=syncStructureColor(), hydropathy=colorMode==="hydropathy";
+  const colorMode=syncStructureColor(), hydropathy=colorMode==="hydropathy",sapMode=colorMode==="sap";
   const positionMetric=colorMode==="positionMetric";
   const fixedColor=hydropathy?{colorfunc:structureHydropathy(data)}:
+    sapMode?{colorfunc:structureSAPColor(data,activeStructureSAP)}:
     positionMetric?{colorfunc:structurePositionMetricColor(data,activeStructurePositionMetric)}:
     overlayShown?{color:candidateColor(selectedComponent().candidate)}:{colorscheme:"Jmol"};
   const surface=mode==="surface";
@@ -1666,6 +1692,28 @@ action("focusResidue",()=>{
   if(selection){viewer.zoomTo({...selection,model:fixedModel});viewer.render();}
 });
 action("structureMetrics",showStructureValues);
+action("calculateSAP",async()=>{
+  const button=by("calculateSAP"),status=by("sapStatus"),session=project?.session;
+  const component=view?.component,structureId=view?.model,token=modelTicket;
+  if(!session||!component||!structureId||!coordinates?.mapping?.some(Boolean))return;
+  button.disabled=true;status.textContent="Calculating static-chain SAP…";
+  try{
+    const result=await api().calculate_sap(session,component,structureId);
+    if(project?.session!==session||view?.component!==component||view?.model!==structureId||token!==modelTicket)return;
+    activeStructureSAP={...result,component,structureId,structureHash:coordinates.hash};
+    view.structureColor="sap";
+    project=await api().current();
+    if(project?.session!==session)return;
+    prepareMetric();drawTree();drawPlot();highlight();await save();
+    status.textContent=(result.reused?"Reused saved":"Calculated and saved")+" static-chain SAP · positions "+
+      result.first_position+"–"+result.last_position+" · "+result.scored_positions+"/"+result.mapped_positions+" scored";
+  }catch(error){
+    status.textContent=error?.message||String(error);
+    report(error);
+  }finally{
+    if(token===modelTicket)button.disabled=detail?.kind!=="AA"||!coordinates?.mapping?.some(Boolean);
+  }
+});
 action("exportStructure",saveStructureImage);
 action("setRepresentative",async()=>{
   const session=project.session;
