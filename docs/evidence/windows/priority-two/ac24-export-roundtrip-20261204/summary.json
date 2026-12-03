@@ -1,0 +1,212 @@
+{
+  "acceptance": "AC-24 partial public-data evidence; remains in progress",
+  "traceability": {
+    "interview_questions": [
+      "Q2",
+      "Q8",
+      "Q32",
+      "Q35"
+    ],
+    "requirements": [
+      "R-08",
+      "R-34",
+      "R-43"
+    ],
+    "acceptance_criteria": [
+      "AC-17",
+      "AC-24"
+    ],
+    "technical_verification": [
+      "V-09",
+      "V-12",
+      "V-17"
+    ]
+  },
+  "scenario": "Public GDPa1 local CSV/mmCIF workflow: measured comparison to aligned heavy-chain sequence, mapped structure, plot and saved workspace.",
+  "storage": {
+    "input_data_project_screenshots_and_exports": "local temporary directory only",
+    "research_values_or_sequences_in_repository": false
+  },
+  "runs": {
+    "source": {
+      "initial_gui": "pass",
+      "reopened_gui": "pass",
+      "webview2": "158.0.4370.45",
+      "page_errors": 0,
+      "comparison_workbook": {
+        "file": "sec-versus-hic-comparison.xlsx",
+        "bytes": 10083,
+        "sha256": "b4db7b0e4c4db19bb5390b94b0acb4fc8e7e97326085009bc3cc426b8a738527",
+        "candidate_pairs": 9,
+        "source_records": 18,
+        "axis_values_and_provenance_match_project": true
+      },
+      "aligned_sequence_svg": {
+        "file": "trastuzumab-bevacizumab-heavy-chain-comparison.svg",
+        "bytes": 13934,
+        "sha256": "2b4f5f51c254be60260e14059c729227935a7bcf1e62dfcf25ebd2878fedf21f",
+        "visible_columns_match_live_alignment": true,
+        "IMGT58_difference_preserved": true,
+        "unique_alignment": false,
+        "ambiguity_warning_preserved": true
+      },
+      "SEC_HIC_plot_png": {
+        "file": "sec-versus-hic.png",
+        "bytes": 203158,
+        "sha256": "b6c44d24c2389f0ebaab6b2af0bf1c8bb3f6e3f065ed7688dd61b7da05c59e75",
+        "pixels": [
+          1920,
+          1200
+        ],
+        "condition_and_source_annotations_wrap_limit_characters": 90,
+        "annotation_extent_visually_checked": true
+      },
+      "structure_png": {
+        "file": "trastuzumab-heavy-chain-structure.png",
+        "bytes": 359069,
+        "sha256": "60bc4795b3c835c5331a86701befd4bb407f8b98757c08ca9eb0ff5824f3d907",
+        "pixels": [
+          1598,
+          734
+        ]
+      },
+      "comparison_plot_png": {
+        "file": "titer-comparison.png",
+        "bytes": 136560,
+        "sha256": "2d56e0654fde6197cfd31763435ecd1a9818a82161c5197a52ba355d745eb8dd",
+        "pixels": [
+          1920,
+          1200
+        ]
+      },
+      "codon_comparison_plot_png": {
+        "file": "titer-versus-cai.png",
+        "bytes": 162153,
+        "sha256": "1a49e1a462052b3b7c7e003d18ab681146a9d2765bab8ea70f900933bfda96c6",
+        "pixels": [
+          1920,
+          1200
+        ]
+      },
+      "FASTA": {
+        "file": "trastuzumab-heavy-chain.fasta",
+        "length_aa": 466,
+        "sha256": "5ced8a32bed4c2e4e78ae9d9d3ac9b19f68d29f28a7d097ebde4f2cecf0e912f",
+        "matches_project_component": true
+      },
+      "workspace_after_restart": {
+        "selected_candidate_component_position_restored": true,
+        "structure_coordinate_restored": true,
+        "comparison_axes_restored": true,
+        "aligned_reference_restored": true,
+        "paired_candidates": 9
+      },
+      "exact_structure_chain_mapping": {
+        "mapped_chains": 11,
+        "unmapped_chains": 7,
+        "unmatched_candidate_remained_unlinked": true
+      },
+      "executable_sha256": null
+    },
+    "package": {
+      "initial_gui": "pass",
+      "reopened_gui": "pass",
+      "webview2": "158.0.4370.45",
+      "page_errors": 0,
+      "comparison_workbook": {
+        "file": "sec-versus-hic-comparison.xlsx",
+        "bytes": 10091,
+        "sha256": "929f82a4b79e43346d122612a82e700e8dd4227bb251fe9fbde73d89043372d3",
+        "candidate_pairs": 9,
+        "source_records": 18,
+        "axis_values_and_provenance_match_project": true
+      },
+      "aligned_sequence_svg": {
+        "file": "trastuzumab-bevacizumab-heavy-chain-comparison.svg",
+        "bytes": 13934,
+        "sha256": "2ab01782271b1bb1b2ac2e7972f286f06a9e95c0a8db5ab0c9a1ee611ccb3817",
+        "visible_columns_match_live_alignment": true,
+        "IMGT58_difference_preserved": true,
+        "unique_alignment": false,
+        "ambiguity_warning_preserved": true
+      },
+      "SEC_HIC_plot_png": {
+        "file": "sec-versus-hic.png",
+        "bytes": 203158,
+        "sha256": "b6c44d24c2389f0ebaab6b2af0bf1c8bb3f6e3f065ed7688dd61b7da05c59e75",
+        "pixels": [
+          1920,
+          1200
+        ],
+        "condition_and_source_annotations_wrap_limit_characters": 90,
+        "annotation_extent_visually_checked": true
+      },
+      "structure_png": {
+        "file": "trastuzumab-heavy-chain-structure.png",
+        "bytes": 359069,
+        "sha256": "60bc4795b3c835c5331a86701befd4bb407f8b98757c08ca9eb0ff5824f3d907",
+        "pixels": [
+          1598,
+          734
+        ]
+      },
+      "comparison_plot_png": {
+        "file": "titer-comparison.png",
+        "bytes": 136560,
+        "sha256": "2d56e0654fde6197cfd31763435ecd1a9818a82161c5197a52ba355d745eb8dd",
+        "pixels": [
+          1920,
+          1200
+        ]
+      },
+      "codon_comparison_plot_png": {
+        "file": "titer-versus-cai.png",
+        "bytes": 162153,
+        "sha256": "1a49e1a462052b3b7c7e003d18ab681146a9d2765bab8ea70f900933bfda96c6",
+        "pixels": [
+          1920,
+          1200
+        ]
+      },
+      "FASTA": {
+        "file": "trastuzumab-heavy-chain.fasta",
+        "length_aa": 466,
+        "sha256": "e35bfe848471cf9a5249f0ad55ca86023b6b38839bad3a4fe81e476afc4ab12d",
+        "matches_project_component": true
+      },
+      "workspace_after_restart": {
+        "selected_candidate_component_position_restored": true,
+        "structure_coordinate_restored": true,
+        "comparison_axes_restored": true,
+        "aligned_reference_restored": true,
+        "paired_candidates": 9
+      },
+      "exact_structure_chain_mapping": {
+        "mapped_chains": 11,
+        "unmapped_chains": 7,
+        "unmatched_candidate_remained_unlinked": true
+      },
+      "executable_sha256": "5cc80b75528437a54e27d591fbbfefdabe09684e0e3e7c2a71fe71d79a246e96"
+    }
+  },
+  "distribution": {
+    "build": "pass",
+    "executable_bytes": 8426382,
+    "executable_sha256": "5cc80b75528437a54e27d591fbbfefdabe09684e0e3e7c2a71fe71d79a246e96",
+    "windows_zip_bytes": 38416338,
+    "windows_zip_sha256": "6ec6909149b090223e2a3ccff2b1926a2f464b91fbac90b212883fca3b2d333e"
+  },
+  "verification": {
+    "python_regression": "188 passed",
+    "python_compileall": "passed",
+    "javascript_syntax": "passed",
+    "git_diff_check": "passed",
+    "source_and_package_gui_replays": "initial and separate-process reopen passed; page errors 0"
+  },
+  "scientific_limits": [
+    "Candidate-specific assay conditions, replicate errors, and n were not reported and were not supplied.",
+    "Censored HIC endpoint values were excluded from the numeric comparison.",
+    "No original assay figure was reconstructed; no statistical or predictive validity is claimed.",
+    "This is one public-data export/reopen path, not complete AC-24 or product acceptance."
+  ]
+}

@@ -12,6 +12,7 @@ import math
 import re
 import struct
 import tempfile
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 from Bio import SeqIO
@@ -20,6 +21,7 @@ from Bio.PDB.MMCIF2Dict import MMCIF2Dict
 from Bio.Seq import Seq
 from Bio.SeqFeature import FeatureLocation, SeqFeature
 from Bio.SeqRecord import SeqRecord
+from openpyxl import load_workbook
 from playwright.sync_api import expect
 
 from desktop_replay import ROOT, run
@@ -266,8 +268,14 @@ def build_project(path, data_dir):
 
 
 def select_plot_candidate(page, candidate_id):
-    custom = page.locator("#plot").evaluate("element => element.data[0].customdata")
-    index = next(i for i, values in enumerate(custom) if values[0] == candidate_id)
+    page.wait_for_function("""candidateId => {
+      const traces=document.querySelector("#plot")?.data||[];
+      return traces.some(trace=>Array.isArray(trace.customdata)&&trace.customdata.some(values=>
+        Array.isArray(values)&&(values[0]===candidateId||values[1]===candidateId)));
+    }""", arg=candidate_id, timeout=30000)
+    custom = page.locator("#plot").evaluate("""element => element.data.flatMap(trace=>trace.customdata||[])""")
+    index = next(i for i, values in enumerate(custom)
+                 if values[0] == candidate_id or len(values) > 1 and values[1] == candidate_id)
     marker = page.locator("#plot .point").nth(index)
     box = marker.bounding_box()
     if not box:
@@ -299,6 +307,57 @@ def png_info(path):
             "pixels": struct.unpack(">II", data[16:24])}
 
 
+def verify_comparison_workbook(path, setup):
+    book=load_workbook(path,read_only=True,data_only=True)
+    try:
+        if set(book.sheetnames)!={"Comparison","Candidates","Source records"}:
+            raise AssertionError(f"Unexpected comparison workbook sheets: {book.sheetnames}")
+        axes=list(book["Comparison"].iter_rows(values_only=True))
+        if (axes[1][0:3] != ("X","HIC","min")
+                or axes[2][0:3] != ("Y","SEC %Monomer","%")):
+            raise AssertionError(f"Exported comparison axes or units changed: {axes[:3]}")
+        candidate_sheet=book["Candidates"]
+        headers=next(candidate_sheet.iter_rows(values_only=True))
+        pairs={row[1]:dict(zip(headers,row))
+               for row in candidate_sheet.iter_rows(min_row=2,values_only=True) if row[1]}
+        if set(pairs)!=set(CASES):
+            raise AssertionError(f"Comparison workbook candidate set changed: {sorted(pairs)}")
+        for candidate in CASES:
+            row=pairs[candidate]
+            expected=setup["metric_values"][candidate]
+            if (row["Candidate ID"]!=setup["candidate_ids"][candidate] or row["Included"] is not True
+                    or not math.isclose(float(row["X"]),expected["HIC"],rel_tol=0,abs_tol=1e-9)
+                    or not math.isclose(float(row["Y"]),expected["SEC %Monomer"],rel_tol=0,abs_tol=1e-9)):
+                raise AssertionError(f"Exported pair changed for {candidate}: {row}")
+        record_sheet=book["Source records"]
+        record_headers=next(record_sheet.iter_rows(values_only=True))
+        records={}
+        for values in record_sheet.iter_rows(min_row=2,values_only=True):
+            row=dict(zip(record_headers,values))
+            if row["Metric"] in {"HIC","SEC %Monomer"}:
+                key=(row["Axis"],row["Candidate ID"],row["Metric"])
+                if key in records:
+                    raise AssertionError(f"Unexpected duplicate source record in comparison export: {key}")
+                records[key]=row
+        expected_keys={(axis,setup["candidate_ids"][candidate],metric)
+                        for candidate in CASES for axis,metric in (("X","HIC"),("Y","SEC %Monomer"))}
+        if set(records)!=expected_keys:
+            raise AssertionError("Comparison workbook does not retain exactly one source record per plotted axis/candidate.")
+        for candidate in CASES:
+            for axis,metric,unit in (("X","HIC","min"),("Y","SEC %Monomer","%")):
+                row=records[(axis,setup["candidate_ids"][candidate],metric)]
+                if (row["Unit"]!=unit or DATASET not in str(row["Source"])
+                        or not math.isclose(float(row["Value"]),setup["metric_values"][candidate][metric],
+                                            rel_tol=0,abs_tol=1e-9)):
+                    raise AssertionError(f"Comparison workbook lost value/source provenance: {candidate} {metric}")
+    finally:
+        book.close()
+    return {"file":path.name,"bytes":path.stat().st_size,
+            "sha256":hashlib.sha256(path.read_bytes()).hexdigest(),
+            "candidate_pairs":len(pairs),"source_records":len(records),
+            "axis_values_and_provenance_match_project":True}
+
+
 def run_workflow(path, output_dir, executable, setup):
     output_dir.mkdir(parents=True, exist_ok=True)
     plot_png = output_dir / "titer-comparison.png"
@@ -306,6 +365,8 @@ def run_workflow(path, output_dir, executable, setup):
     sec_hic_plot_png = output_dir / "sec-versus-hic.png"
     structure_png = output_dir / "trastuzumab-heavy-chain-structure.png"
     fasta_path = output_dir / "trastuzumab-heavy-chain.fasta"
+    comparison_xlsx = output_dir / "sec-versus-hic-comparison.xlsx"
+    sequence_svg = output_dir / "trastuzumab-bevacizumab-heavy-chain-comparison.svg"
     trastuzumab_id = setup["candidate_ids"]["trastuzumab"]
     heavy = setup["component_ids"]["trastuzumab / Heavy chain"]
     heavy_dna = setup["component_ids"]["trastuzumab / Heavy chain DNA"]
@@ -353,6 +414,7 @@ def run_workflow(path, output_dir, executable, setup):
     scatter_lineage = {}
     measurement_scatter_lineage = {}
     context_sap_values = {}
+    research_exports = {}
 
     def calculate_light_context(page, candidate, chain, target_chain):
         option = page.locator(f'#sapContext option[value="{chain}"]')
@@ -553,6 +615,11 @@ def run_workflow(path, output_dir, executable, setup):
             "correlation_interpretation": "descriptive only; no significance or predictive validity claimed",
         }
         page.screenshot(path=str(output_dir / "sec-hic-comparison.png"))
+        expect(page.locator("#exportComparison")).to_be_visible()
+        page.locator("#exportComparison").click()
+        choose_file(pid, comparison_xlsx)
+        expect(page.locator("#status")).to_contain_text("Comparison workbook exported", timeout=30000)
+        research_exports["comparison_workbook"] = verify_comparison_workbook(comparison_xlsx, setup)
         page.locator("#metric").select_option(metric_option)
         page.locator("#xMetric").select_option("")
         expect(page.locator("#axisContext")).to_contain_text("Titer")
@@ -785,7 +852,8 @@ def run_workflow(path, output_dir, executable, setup):
         page.locator("#metric").select_option(context_metric_option)
         page.locator("#xMetric").select_option(sec_option)
         expect(page.locator("#plotInfo")).to_contain_text("2 paired candidates", timeout=30000)
-        expect(page.locator("#plotInfo")).to_contain_text("Pearson r not reported (<3 paired candidates)")
+        expect(page.locator("#plotInfo")).to_contain_text(
+            "Pearson r (descriptive) not reported (<3 paired candidates)")
         expect(page.locator("#plot .point")).to_have_count(2, timeout=30000)
         context_points = page.locator("#plot").evaluate(
             "element => ({x:element.data[0].x,y:element.data[0].y,customdata:element.data[0].customdata})")
@@ -818,9 +886,88 @@ def run_workflow(path, output_dir, executable, setup):
         page.locator("#metric").select_option(sec_option)
         page.locator("#xMetric").select_option(hic_axis)
         expect(page.locator("#plotInfo")).to_contain_text(f"{len(CASES)} paired candidates", timeout=30000)
+        page.evaluate("""() => {
+          window.__originalPlotlyToImage=Plotly.toImage.bind(Plotly);
+          window.__plotExportAnnotations=[];
+          Plotly.toImage=async (...args) => {
+            window.__plotExportAnnotations=args[0].layout.annotations.map(annotation=>annotation.text);
+            return window.__originalPlotlyToImage(...args);
+          };
+        }""")
         page.locator("#exportPlot").click()
         choose_file(pid, sec_hic_plot_png)
         expect(page.locator("#status")).to_contain_text("Plot image saved", timeout=30000)
+        annotation_lines=page.evaluate("""() => {
+          Plotly.toImage=window.__originalPlotlyToImage;
+          return window.__plotExportAnnotations;
+        }""")
+        if not annotation_lines or any(len(line)>90 for line in annotation_lines):
+            raise AssertionError("The Plot PNG still has an annotation line wider than the visible export area.")
+
+        page.locator("#reference").select_option(bevacizumab_heavy)
+        align_button=page.get_by_role("button",name="Align sequences",exact=True)
+        expect(align_button).to_be_enabled(timeout=30000)
+        align_button.click()
+        expect(page.locator("#sequenceBody .sequence-line")).to_have_count(2,timeout=30000)
+        page.locator("#pos").fill(str(numbered_position))
+        page.locator("#pos").press("Enter")
+        expect(page.locator("#pos")).to_have_value(str(numbered_position))
+        expect(page.locator("#exportSequence")).to_be_enabled()
+        alignment_state=page.evaluate("""() => ({unique:alignment.unique,method:alignment.method,
+          columns:alignment.columns,querySequence:detail.seq,referenceSequence:reference.seq,
+          selectedPosition:view.position,alignmentWindow:view.alignmentWindow})""")
+        if alignment_state["selectedPosition"]!=numbered_position:
+            raise AssertionError(f"The sequence export selected a different structure position: {alignment_state}")
+        page.screenshot(path=str(output_dir / "sequence-comparison-before-export.png"))
+        page.locator("#exportSequence").click()
+        choose_file(pid,sequence_svg)
+        expect(page.locator("#status")).to_contain_text("Sequence SVG saved",timeout=30000)
+        svg_root=ET.parse(sequence_svg).getroot()
+        svg_text="\n".join(item.text or "" for item in svg_root.iter())
+        if svg_root.tag!="{http://www.w3.org/2000/svg}svg":
+            raise AssertionError("The saved sequence comparison is not an SVG document.")
+        if not all(value in svg_text for value in (
+                "trastuzumab / Heavy chain","bevacizumab / Heavy chain","Alignment columns",
+                f"Selected query position · {numbered_position}","SHA-256")):
+            raise AssertionError("The real-data sequence SVG lost identity, selection, alignment, or provenance.")
+        if not alignment_state["unique"] and "Multiple optimal alignments" not in svg_text:
+            raise AssertionError("The SVG hides that this displayed alignment is not unique and cannot transfer residues.")
+        index=next(i for i,(query,_reference) in enumerate(alignment_state["columns"])
+                   if query==numbered_position)
+        start=alignment_state["alignmentWindow"]
+        if start is None:
+            start=(index//24)*24
+        visible=alignment_state["columns"][start:start+24]
+        expected_rows=[
+            "".join("–" if query is None else alignment_state["querySequence"][query-1]
+                    for query,_reference in visible),
+            "".join("–" if reference is None else alignment_state["referenceSequence"][reference-1]
+                    for _query,reference in visible),
+        ]
+        rendered_rows={}
+        for item in svg_root.iter():
+            if item.tag.endswith("}text") and item.attrib.get("font-size")=="15":
+                rendered_rows.setdefault(float(item.attrib["y"]),[]).append(
+                    (float(item.attrib["x"]),item.text or ""))
+        actual_rows=["".join(text for _x,text in sorted(row))
+                     for _y,row in sorted(rendered_rows.items())]
+        if actual_rows!=expected_rows:
+            raise AssertionError(f"The exported SVG columns differ from the live alignment: {actual_rows}")
+        if (70 not in [query for query,_reference in visible]
+                or 70 not in [reference for _query,reference in visible]):
+            raise AssertionError("The exported aligned range does not include the compared IMGT 58 sequence position.")
+        if alignment_state["querySequence"][69]!="P" or alignment_state["referenceSequence"][69]!="T":
+            raise AssertionError("The exported study candidates no longer have the expected IMGT 58 T/P sequence difference.")
+        research_exports["sequence_svg"]={"file":sequence_svg.name,"bytes":sequence_svg.stat().st_size,
+            "sha256":hashlib.sha256(sequence_svg.read_bytes()).hexdigest(),"query":"trastuzumab / Heavy chain",
+            "reference":"bevacizumab / Heavy chain","selected_sequence_position":numbered_position,
+            "visible_alignment_matches_live_columns":True,"contains_IMGT58_T_P_difference":True,
+            "unique_alignment":alignment_state["unique"],
+            "ambiguity_warning_preserved":alignment_state["unique"] or "Multiple optimal alignments" in svg_text}
+        page.locator("#pos").fill(str(position))
+        page.locator("#pos").press("Enter")
+        expect(page.locator("#pos")).to_have_value(str(position))
+        expect(page.locator("#coordinate")).to_have_text(expected_label)
         measurement_scatter_lineage["saved_before_restart"] = {
             "selected_candidate": "trastuzumab", "selected_component": "Heavy chain",
             "selected_sequence_position": position, "coordinate": expected_label,
@@ -831,6 +978,8 @@ def run_workflow(path, output_dir, executable, setup):
             "sap_candidate_values": sap_candidate_values,
             "sap_context": context_sap_values["trastuzumab"],
             "context_sap_vs_sec": context_scatter,
+            "sequence_reference": bevacizumab_heavy,
+            "sequence_svg_export_validated": True,
         }
         page.evaluate("async () => { await save(); return true; }")
         page.screenshot(path=str(output_dir / "workspace-before-restart.png"))
@@ -846,6 +995,9 @@ def run_workflow(path, output_dir, executable, setup):
         expect(page.locator("#plotInfo")).to_contain_text(f"{len(CASES)} paired candidates", timeout=30000)
         expect(page.locator("#plot .point")).to_have_count(len(CASES))
         expect(page.locator("#coordinate")).to_have_text(expected_label)
+        expect(page.locator("#pos")).to_have_value(str(position))
+        expect(page.locator("#reference")).to_have_value(bevacizumab_heavy)
+        expect(page.locator("#sequenceBody .sequence-line")).to_have_count(2,timeout=30000)
         expect(page.locator("#model")).to_contain_text("1N8Z")
         expect(page.locator("#structureColor")).to_have_value("sap")
         expect(page.locator("#sapContext")).to_have_value(expected_context_coordinate["author_chain"])
@@ -860,6 +1012,7 @@ def run_workflow(path, output_dir, executable, setup):
             "y_axis": page.locator("#metric").locator("option:checked").inner_text(),
             "x_axis": page.locator("#xMetric").locator("option:checked").inner_text(),
             "paired_candidates": len(CASES), "plot_customdata": plot_candidate_data(page, trastuzumab_id),
+            "sequence_reference": bevacizumab_heavy, "aligned_sequence_restored": True,
         }
         page.screenshot(path=str(output_dir / "workspace-after-restart.png"))
         page.locator(f'#tree .part[data-key="{heavy_dna}"]').click()
@@ -920,7 +1073,8 @@ def run_workflow(path, output_dir, executable, setup):
                         "codon_plot": png_info(codon_plot_png),
                         "sec_hic_plot": png_info(sec_hic_plot_png),
                         "fasta": {"file": fasta_path.name, "length": len(project.component_detail(path, heavy)["seq"]),
-                                  "sha256": hashlib.sha256(fasta_path.read_bytes()).hexdigest(), "matches_source_component": True}},
+                                  "sha256": hashlib.sha256(fasta_path.read_bytes()).hexdigest(), "matches_source_component": True},
+                        **research_exports},
             "numbered_difference": {"scheme": "IMGT", "position": "58", "region": "CDR2",
                                     "bevacizumab": {"residue": "T", "sequence_position": numbered_position,
                                                     "coordinate": reference_label},
