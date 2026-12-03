@@ -1,0 +1,48 @@
+{
+  "date": "2026-12-04",
+  "traceability": {
+    "interview": ["Q1", "Q2", "Q6", "Q15", "Q19", "Q26"],
+    "requirements": ["R-12", "R-14", "R-36", "R-45"],
+    "acceptance": ["AC-11 partial", "AC-16 partial", "AC-17 partial"],
+    "technical": ["V-07", "V-09", "V-12"]
+  },
+  "fixture": "Synthetic sequence, Library part, and observations only.",
+  "source_gui": {
+    "pass": true,
+    "webview2": "158.0.4370.45",
+    "javascript_errors": 0,
+    "invalid_range_bridge_calls": 0,
+    "screenshots_visually_inspected": true
+  },
+  "existing_windows_package_gui": {
+    "pass": true,
+    "webview2": "158.0.4370.45",
+    "javascript_errors": 0,
+    "invalid_range_bridge_calls": 0,
+    "screenshots_visually_inspected": true
+  },
+  "checks": {
+    "library_part_interior_and_terminal_boundaries_displayed": true,
+    "terminal_insert_mark_and_sequence_match": true,
+    "library_source_hash_retained": true,
+    "manual_edit_fields_cleared_after_library_insert_and_replace": true,
+    "invalid_manual_range_kept_sequence_and_redo_unchanged": true,
+    "invalid_manual_range_same_error_shown_without_bridge_call": true,
+    "undo_redo_and_new_process_resume": true,
+    "fasta_export_and_project_history": true,
+    "annotated_cds_translation_and_mature_region_checks": true
+  },
+  "distribution": {
+    "executable_rebuilt": false,
+    "executable_sha256": "4ACBC64EE10DDBB0613BD4DE4CA4402C1B0A205B49AD39986AE5EF1E42A43DAD",
+    "design_ui_js_sha256": "F1FF9AA3916181EA80EC99CF7FD63FBDC9715536D20885AA731CF3583709D112",
+    "windows_zip_bytes": 37628651,
+    "windows_zip_sha256": "B815A72A5669A5C1B2371435E19C30165714599DC388C0FED7F5D42F35A3B166",
+    "zip_integrity_pass": true,
+    "zip_design_asset_matches_source": true
+  },
+  "limitations": [
+    "The design and Library records are synthetic and do not establish biological function or suitability of an antibody construct.",
+    "This is one boundary and invalid-input path; it is not full acceptance for AC-11, AC-16, AC-17, or the product."
+  ]
+}

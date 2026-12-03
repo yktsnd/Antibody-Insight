@@ -463,12 +463,23 @@ def verify(output, executable=None, snapgene_directory=None):
             page.locator("#designLibraryPart").select_option(linker_part_id)
             page.locator("#replaceLibraryPart").click()
             expect(page.locator("#designFinalSequence")).to_contain_text("MG")
+            expect(page.locator("#designValue")).to_be_empty()
+            expect(page.locator("#designReason")).to_be_empty()
             expect(page.locator("#designLedger")).to_contain_text("A → G")
             expect(page.locator("#designLedger .design-diff-before")).to_have_text("A")
             expect(page.locator("#designLedger .design-diff-after")).to_have_text("G")
             page.locator("#undoDesignEdit").click()
             expect(page.locator("#designFinalSequence")).to_contain_text("MA")
             expect(page.locator("#redoDesignEdit")).to_be_enabled()
+            page.evaluate("""() => {
+              const bridge = window.pywebview.api;
+              window.designPreviewOriginal = bridge.design_preview;
+              window.designPreviewCalls = 0;
+              bridge.design_preview = async (...args) => {
+                window.designPreviewCalls++;
+                return window.designPreviewOriginal(...args);
+              };
+            }""")
             page.locator("#designStart").fill("99")
             page.locator("#designEnd").fill("99")
             page.locator("#designValue").fill("F")
@@ -476,6 +487,12 @@ def verify(output, executable=None, snapgene_directory=None):
             expect(page.locator("#status")).to_contain_text("valid range within the current sequence")
             expect(page.locator("#designFinalSequence")).to_contain_text("MA")
             expect(page.locator("#redoDesignEdit")).to_be_enabled()
+            assert page.evaluate("window.designPreviewCalls") == 0
+            page.evaluate("""() => {
+              window.pywebview.api.design_preview = window.designPreviewOriginal;
+              delete window.designPreviewOriginal;
+              delete window.designPreviewCalls;
+            }""")
             page.locator("#redoDesignEdit").click()
             expect(page.locator("#designFinalSequence")).to_contain_text("MG")
             expect(page.locator("#redoDesignEdit")).to_be_disabled()
@@ -485,10 +502,42 @@ def verify(output, executable=None, snapgene_directory=None):
             page.locator("#designLibraryPosition").fill("2")
             page.locator("#insertLibraryPart").click()
             expect(page.locator("#designFinalSequence")).to_contain_text("MGA")
+            expect(page.locator("#designEnd")).to_be_empty()
+            expect(page.locator("#designValue")).to_be_empty()
+            expect(page.locator("#designReason")).to_be_empty()
             expect(page.locator("#designLedger")).to_contain_text("SHA-256")
             expect(page.locator("#designLatestEdit")).to_have_attribute("data-position", "2")
+            expect(page.locator("#designLatestEdit")).to_have_attribute("data-base-position", "2")
             expect(page.locator("#designLatestEdit .design-edit-context mark")).to_have_text("G")
             expect(page.locator("#redoDesignEdit")).to_be_disabled()
+            expect(page.locator("#designLatestEdit .design-latest-heading")).to_contain_text(
+                "Source boundary before position 2")
+            page.locator("#undoDesignEdit").click()
+            expect(page.locator("#designFinalSequence")).to_contain_text("MA")
+            page.locator("#designLibraryPosition").fill("3")
+            page.locator("#insertLibraryPart").click()
+            expect(page.locator("#designFinalSequence")).to_contain_text("MAG")
+            expect(page.locator("#designEnd")).to_be_empty()
+            expect(page.locator("#designValue")).to_be_empty()
+            expect(page.locator("#designReason")).to_be_empty()
+            expect(page.locator("#designLedger")).to_contain_text("SHA-256")
+            expect(page.locator("#designLatestEdit")).to_have_attribute("data-position", "3")
+            expect(page.locator("#designLatestEdit")).to_have_attribute("data-base-position", "3")
+            expect(page.locator("#designLatestEdit .design-latest-heading")).to_contain_text(
+                "Source boundary after position 2")
+            expect(page.locator("#designLatestEdit .design-edit-context mark")).to_have_text("G")
+            page.screenshot(path=str(output / "library-insert-end-boundary.png"))
+            receipt["library_insert_boundary"] = {
+                "interior_boundary": "before position 2",
+                "terminal_boundary": "after position 2",
+                "library_source_hash_visible": True,
+                "inserted_part_highlight_and_final_sequence_match": True,
+            }
+            page.locator("#undoDesignEdit").click()
+            expect(page.locator("#designFinalSequence")).to_contain_text("MA")
+            page.locator("#designLibraryPosition").fill("2")
+            page.locator("#insertLibraryPart").click()
+            expect(page.locator("#designFinalSequence")).to_contain_text("MGA")
             receipt["aa_undo_redo"] = {"undo_restored_base": True, "redo_restored_library_replacement": True,
                 "invalid_edit_preserved_redo": True, "new_edit_cleared_old_redo": True}
             page.screenshot(path=str(output / "design-before-after.png"))

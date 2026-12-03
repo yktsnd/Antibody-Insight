@@ -405,6 +405,14 @@
     if (!draft || draft.committedComponent) return;
     const type = by("designOperation").value, start = Number(by("designStart").value);
     const end = type === "insert" ? start - 1 : Number(by("designEnd").value);
+    const length = String(result?.sequence || "").length;
+    const validRange = Number.isInteger(start) && start >= 1 && (type === "insert"
+      ? start <= length + 1
+      : Number.isInteger(end) && end >= start && end <= length);
+    if (!validRange) {
+      msg("Select a valid range within the current sequence.");
+      return;
+    }
     const operation = {type, start, end, value: type === "delete" ? "" : by("designValue").value,
       reason: by("designReason").value};
     try {
@@ -423,11 +431,16 @@
     try {
       const detail = await api().library_part(id);
       const start = Number(by("designLibraryPosition").value);
-      by("designOperation").value = "insert"; by("designStart").value = String(start); operationChanged();
+      by("designOperation").value = "insert";
+      by("designStart").value = String(start);
+      by("designEnd").value = "";
+      operationChanged();
       await setOperations([...draft.operations, {type: "insert", start, end: start - 1,
         value: detail.seq, reason: "Inserted from local Library", source: {
           id: detail.id, label: detail.label, category: detail.category, source_hash: detail.source_hash,
         }}]);
+      by("designValue").value = "";
+      by("designReason").value = "";
       msg("Library part inserted with its source hash recorded.");
     } catch (error) { report(error); }
   }
@@ -445,6 +458,8 @@
         reason: "Replaced with a Library part", source: {
           id: detail.id, label: detail.label, category: detail.category, source_hash: detail.source_hash,
         }}]);
+      by("designValue").value = "";
+      by("designReason").value = "";
       msg("Selected range replaced with a same-type Library part; its source hash is recorded.");
     } catch (error) { report(error); }
   }
