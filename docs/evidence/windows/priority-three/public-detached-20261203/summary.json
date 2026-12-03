@@ -1,0 +1,87 @@
+{
+  "date": "2026-12-03",
+  "purpose": "Visible candidate identity and public-data detached-pane replay",
+  "traceability": {
+    "interview": ["Q5", "Q9", "Q17", "Q19", "Q33", "Q34"],
+    "requirements": ["R-08", "R-09"],
+    "acceptance": ["AC-17", "AC-18"],
+    "technical": ["V-09", "V-11", "V-17"]
+  },
+  "study": {
+    "citation": "Zhang et al., Nature Communications 12:264 (2021), Fig. 1d",
+    "doi": "10.1038/s41467-020-20465-w",
+    "measurements": {
+      "2H2": {"value": 0.025, "unit": "µg/mL"},
+      "3C1": {"value": 0.508, "unit": "µg/mL"}
+    },
+    "structures": {
+      "7DK4": {
+        "url": "https://files.rcsb.org/download/7DK4.cif",
+        "bytes": 3482871,
+        "sha256": "764a3dc4687020a933a1d0f359986234f1211bc601b63c4dfeed85ad3a23638a"
+      },
+      "7DCC": {
+        "url": "https://files.rcsb.org/download/7DCC.cif",
+        "bytes": 3556227,
+        "sha256": "c6ec0d3b5d7fd99869843cc690dd58a713f80fb7341f9867d14c2ebcece2e568"
+      }
+    }
+  },
+  "environment": {
+    "windows": "Windows 11",
+    "webview2": "158.0.4370.45",
+    "monitors_tested": 1,
+    "work_area_px": [1536, 976],
+    "pane_windows_px": {"sequences": [768, 976], "structures": [768, 976]},
+    "webview_viewports_px": {"sequences": [752, 937], "structures": [752, 937]}
+  },
+  "application_build": {
+    "command": ".\\build.ps1",
+    "result": "success",
+    "exe_bytes": 8423914,
+    "exe_sha256": "10BB6AFB7B5A5A0B1059866BD5DE997035DD471EB5D97F224A502D921FCB836B",
+    "windows_zip_bytes": 38411351,
+    "windows_zip_sha256": "588950AAB6A23FEAB34957346CC7BB88ED546BDF272A00700CDD4BB0B360C6E0"
+  },
+  "replay": {
+    "script": "tests/public_detached_panes_replay.py",
+    "source": {
+      "pass": true,
+      "errors": 0,
+      "structure_identity_visible": "3C1 / Heavy chain",
+      "residue": "IMGT 58 Y53 -> sequence 53 -> 7DCC Chain A 53",
+      "unobserved_sequence_position_1_remains_unmapped": true,
+      "plot_to_candidate_and_residue_sync": true,
+      "all_eight_camera_values_sync_both_directions": true,
+      "candidate_camera_restored_after_round_trip": true,
+      "candidate_residue_axis_and_camera_restored_after_restart": true,
+      "pane_layout_restored_after_restart": true,
+      "both_panes_docked_to_four_pane_workspace": true
+    },
+    "windows_package": {
+      "pass": true,
+      "errors": 0,
+      "structure_identity_visible": "3C1 / Heavy chain",
+      "residue": "IMGT 58 Y53 -> sequence 53 -> 7DCC Chain A 53",
+      "unobserved_sequence_position_1_remains_unmapped": true,
+      "plot_to_candidate_and_residue_sync": true,
+      "all_eight_camera_values_sync_both_directions": true,
+      "candidate_camera_restored_after_round_trip": true,
+      "candidate_residue_axis_and_camera_restored_after_restart": true,
+      "pane_layout_restored_after_restart": true,
+      "both_panes_docked_to_four_pane_workspace": true
+    }
+  },
+  "regression": {
+    "pytest": "175 passed",
+    "python_compile": "passed",
+    "javascript_syntax": "passed",
+    "git_diff_check": "passed"
+  },
+  "limits": [
+    "Single-monitor replay only; multi-monitor and DPI validation were excluded by user instruction.",
+    "AC-23 long-duration stability and researcher acceptance were excluded by user instruction.",
+    "This is evidence for this public-data workflow, not full-product acceptance.",
+    "Raw public structures, temporary replay project and screenshots remain in local temporary storage and are not included in the repository."
+  ]
+}
