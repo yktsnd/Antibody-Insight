@@ -318,6 +318,8 @@ def exercise(page, _pid, setup, output):
         page.locator("#calculateSAP").click()
         expect(page.locator("#sapStatus")).to_contain_text(
             "Calculated and saved static SAP · context L", timeout=60000)
+        expect(page.locator("#structureColor")).to_have_value("sap")
+        expect(page.locator("#structurePalette")).to_contain_text("context chain L")
         result = page.evaluate("""() => ({value:activeStructureSAP.value, metric:activeStructureSAP.metric,
           target:activeStructureSAP.target_chain, context:activeStructureSAP.context_chain,
           mapped:activeStructureSAP.mapped_positions, scored:activeStructureSAP.scored_positions,
@@ -463,6 +465,9 @@ def resume_mode(path, output, executable, setup, expected):
         expect(page.locator("#coordinate")).to_contain_text("Chain H", timeout=30000)
         expect(page.locator("#sapContext")).to_have_value("L")
         expect(page.locator("#sapStatus")).to_contain_text("Saved static SAP · context L", timeout=30000)
+        expect(page.locator("#structureColor option[value='sap']")).to_be_enabled()
+        page.locator("#structureColor").select_option("sap")
+        expect(page.locator("#structurePalette")).to_contain_text("context chain L")
         saved_sap = page.evaluate("""() => ({value:activeStructureSAP.value,context:activeStructureSAP.context_chain,
           target:activeStructureSAP.target_chain,structureId:activeStructureSAP.structureId,
           structureHash:activeStructureSAP.structureHash})""")
