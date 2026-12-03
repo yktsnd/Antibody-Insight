@@ -201,16 +201,17 @@ def verify(output, executable=None):
             expect(page.locator("#matrixSelectionStatus")).to_have_text("2 candidates · 2 metrics selected")
             expect(table.locator('.candidate-value[aria-pressed="true"]')).to_have_count(4)
             page.locator("#plotMatrixSelection").click()
-            expect(page.locator("#axisContext")).to_have_text("Y Y output (mg)X X input (AU)")
-            expect(page.locator("#plotInfo")).to_have_text("Pearson r 1.000 · 2 paired candidates · 0 excluded")
+            expect(page.locator("#axisContext")).to_contain_text("Y Y output · mg")
+            expect(page.locator("#axisContext")).to_contain_text("X X input · AU")
+            expect(page.locator("#plotInfo")).to_have_text("Pearson r (descriptive) not reported (<3 paired candidates) · 2 paired candidates · 0 excluded")
             expect(page.locator("#plot .point")).to_have_count(2)
             assert page.locator("#plot").evaluate("el=>el.data[0].x.join(',')==='2,1'&&el.data[0].y.join(',')==='4,2'")
             page.screenshot(path=str(output.with_name("two-metric-selection.png")))
             observations["two_metric_range"] = {"candidate_order": ["Example B", "Example A"],
-                "metrics": ["X input", "Y output"], "paired_candidates": 2, "pearson_r": 1.0,
+                "metrics": ["X input", "Y output"], "paired_candidates": 2, "pearson_r": None, "pearson_r_reported": False, "pearson_r_limit": "fewer than 3 paired candidates",
                 "sorted_table_order_respected": True, "ambiguous_candidate_excluded": True}
             page.locator("#clearPlotMatrixSelection").click()
-            expect(page.locator("#plotInfo")).to_have_text("Pearson r 1.000 · 2 paired candidates · 1 excluded")
+            expect(page.locator("#plotInfo")).to_have_text("Pearson r (descriptive) not reported (<3 paired candidates) · 2 paired candidates · 1 excluded")
             expect(page.locator("#plot .point")).to_have_count(2)
             expect(table.locator('.candidate-value[aria-pressed="true"]')).to_have_count(0)
             assert page.evaluate("async()=>{const data=await window.pywebview.api.current();return data.state.plotSelection===null&&data.state.matrixSelection===null}")
@@ -219,7 +220,7 @@ def verify(output, executable=None):
                 "ambiguous_candidates_excluded": 1, "selection_cleared": True}
             extend_range(x_cell, y_cell)
             page.locator("#plotMatrixSelection").click()
-            expect(page.locator("#plotInfo")).to_have_text("Pearson r 1.000 · 2 paired candidates · 0 excluded")
+            expect(page.locator("#plotInfo")).to_have_text("Pearson r (descriptive) not reported (<3 paired candidates) · 2 paired candidates · 0 excluded")
             expect(page.locator("#plot .point")).to_have_count(2)
             if a_row.get_attribute("open") is None:
                 a_row.locator("summary").click(position={"x": 5, "y": 15})
@@ -251,7 +252,7 @@ def verify(output, executable=None):
             page.mouse.click(point["x"]+point["width"]/2, point["y"]+point["height"]/2)
             expect(page.locator("#identity")).to_contain_text("Example B")
             expect(page.locator("#coordinate")).to_have_text("No coordinates registered")
-            expect(page.locator("#plotInfo")).to_have_text("Pearson r 1.000 · 2 paired candidates · 0 excluded")
+            expect(page.locator("#plotInfo")).to_have_text("Pearson r (descriptive) not reported (<3 paired candidates) · 2 paired candidates · 0 excluded")
             page.locator("#bookmarks").click()
             page.locator("#bookmarkList").select_option(label="Range comparison with structure")
             page.locator("#openBookmark").click()
@@ -262,7 +263,7 @@ def verify(output, executable=None):
             assert len(restored_camera) == len(observations["bookmark_camera"]) and all(
                 abs(a - b) <= 1e-6 for a, b in zip(restored_camera, observations["bookmark_camera"])
             ), {"expected": observations["bookmark_camera"], "actual": restored_camera}
-            expect(page.locator("#plotInfo")).to_have_text("Pearson r 1.000 · 2 paired candidates · 0 excluded")
+            expect(page.locator("#plotInfo")).to_have_text("Pearson r (descriptive) not reported (<3 paired candidates) · 2 paired candidates · 0 excluded")
             page.locator("#note").click()
             expect(page.locator("#noteText")).to_have_value("Full-state resume synthetic note")
             page.locator("#noteDialog .close").click()
@@ -302,19 +303,22 @@ def verify(output, executable=None):
                 "style": "Cartoon", "theme": "dark", "plot_hidden": True,
                 "matrix_candidates": 2, "plot_candidates": 2, "camera_restored": True,
                 "bookmark_restored": True, "project_note_restored": True}
+            page.screenshot(path=str(output.with_name("workspace-reopened.png")))
+            observations["restart_state"]["screenshot"] = "workspace-reopened.png"
             page.get_by_role("button", name="View", exact=True).click()
             page.get_by_role("checkbox", name="Plots", exact=True).check()
             page.get_by_role("button", name="Reset layout").click()
             page.locator("#layoutDialog .close").click()
             expect(page.locator("#plots")).to_be_visible()
-            expect(page.locator("#plotInfo")).to_have_text("Pearson r 1.000 · 2 paired candidates · 0 excluded")
+            expect(page.locator("#plotInfo")).to_have_text("Pearson r (descriptive) not reported (<3 paired candidates) · 2 paired candidates · 0 excluded")
             expect(page.locator("#plot .point")).to_have_count(2)
             page.screenshot(path=str(output.with_name("matrix-selection-restored.png")))
             page.set_viewport_size({"width": 820, "height": 600})
             page.wait_for_function("()=>{const box=document.getElementById('workspace');return box.scrollWidth===box.clientWidth}")
             page.wait_for_function("()=>{const box=document.getElementById('plot');return box._fullLayout?.width <= box.clientWidth + 1}")
             observations["narrow_plot_width"]=page.locator("#plot").evaluate("box=>box._fullLayout.width")
-            expect(page.locator("#axisContext")).to_have_text("Y Y output (mg)X X input (AU)")
+            expect(page.locator("#axisContext")).to_contain_text("Y Y output · mg")
+            expect(page.locator("#axisContext")).to_contain_text("X X input · AU")
             assert page.locator("#axisContext").evaluate("el=>el.getBoundingClientRect().bottom < document.getElementById('plots').getBoundingClientRect().bottom")
             page.screenshot(path=str(output.with_name("workspace-narrow.png")))
 
