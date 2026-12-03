@@ -1,0 +1,40 @@
+{
+  "date": "2026-12-04",
+  "acceptance": "AC-07 remains unresolved",
+  "traceability": {
+    "Q": ["Q1", "Q2", "Q3", "Q4", "Q11", "Q20", "Q35", "Q42"],
+    "R": ["R-18", "R-23", "R-27", "R-29", "R-32"],
+    "AC": ["AC-07"]
+  },
+  "ginkgo_gdpa1": {
+    "dataset_page": "https://huggingface.co/datasets/ginkgo-datapoints/GDPa1",
+    "publisher_dataset_list": "https://datapoints.ginkgo.bio/dataset-access",
+    "page_reports": [
+      "Full datasheet includes antibody sequences and assay data in tidy replicate format",
+      "Summary statistics include average, standard deviation, and replicate count"
+    ],
+    "access_gate": "Login and agreement to share Hugging Face account information are required to access files",
+    "file_contents_inspected": false,
+    "account_login_or_information_shared": false,
+    "nucleotide_cds_sequence_or_matched_rna_measurement_confirmed": false
+  },
+  "szkodny_lee_2024": {
+    "article": "https://doi.org/10.1002/btpr.3466",
+    "publisher_lists_supporting_files": [
+      {"file": "btpr3466-sup-0001-eBlockSequences.xlsx", "listed_size": "15 KB"},
+      {"file": "btpr3466-sup-0002-Supplemental1.docx", "listed_size": "589 KB"},
+      {"file": "btpr3466-sup-0003-Supplemental2.xlsx", "listed_size": "40.7 KB"},
+      {"file": "btpr3466-sup-0004-Supplemental3.xlsx", "listed_size": "136.2 KB"}
+    ],
+    "article_data_availability": "Underlying study data available from the corresponding author upon reasonable request",
+    "supporting_file_contents_inspected": false,
+    "download_observation": "Publisher download endpoint returned a JavaScript and cookie challenge in this environment",
+    "interpretation": "Files are listed by the publisher; their contents and exact data availability have not been established"
+  },
+  "decision": "Do not derive nucleotide sequences, measured RNA values, or exact expression measurements from figures or incomplete summaries.",
+  "research_data_added_to_repository": false,
+  "limitations": [
+    "This is an access and provenance review, not product acceptance evidence.",
+    "No new biological measurements, sequences, or correlations were inferred."
+  ]
+}

@@ -807,14 +807,14 @@ def verify(output, executable=None, snapgene_directory=None):
             expect(page.locator("#designLatestEdit")).to_have_attribute("data-position", str(insertion_position))
             assert page.locator("#designLatestEdit").get_attribute("data-base-position") is None
             expect(page.locator("#designLatestEdit .design-latest-heading")).to_contain_text(
-                "Base position unavailable after prior edits")
+                "Source position unavailable after prior edits")
             page.screenshot(path=str(output / "latest-edit-coordinate-unavailable.png"))
             page.locator("#projectTab").click()
             page.locator("#themeToggle").click()
             expect(page.locator("html")).to_have_attribute("data-theme", "dark")
             page.locator("#designTab").click()
             expect(page.locator("#designLatestEdit")).to_contain_text(
-                "Base position unavailable after prior edits")
+                "Source position unavailable after prior edits")
             page.screenshot(path=str(output / "latest-edit-coordinate-dark.png"))
             receipt["latest_edit_coordinate_mapping"] = {
                 "post_insertion_original_base_position": insertion_position,
@@ -822,6 +822,43 @@ def verify(output, executable=None, snapgene_directory=None):
                 "no_coordinate_inference_for_inserted_base": True,
                 "dark_theme_displayed": True,
             }
+
+            page.once("dialog", lambda dialog: dialog.accept())
+            page.locator("#resetDesignEdits").click()
+            start_insert = next(base for base in "ACGT" if base != sample_record["sequence"][0])
+            page.locator("#designOperation").select_option("insert")
+            page.locator("#designStart").fill("1")
+            page.locator("#designValue").fill(start_insert)
+            page.locator("#applyDesignEdit").click()
+            expect(page.locator("#designLatestEdit")).to_have_attribute("data-position", "1")
+            expect(page.locator("#designLatestEdit")).to_have_attribute("data-base-position", "1")
+            expect(page.locator("#designLatestEdit .design-latest-heading")).to_contain_text(
+                "Source boundary before position 1")
+            expect(page.locator("#designLatestEdit .design-edit-context mark")).to_have_text(start_insert)
+            assert page.locator("#designFinalSequence").evaluate(
+                "e=>e.textContent.replace(/[\\s\\d]/g,'')") == start_insert + sample_record["sequence"]
+            page.screenshot(path=str(output / "latest-edit-start-boundary.png"))
+
+            page.once("dialog", lambda dialog: dialog.accept())
+            page.locator("#resetDesignEdits").click()
+            end_insert = next(base for base in "ACGT" if base != sample_record["sequence"][-1])
+            sequence_length = len(sample_record["sequence"])
+            page.locator("#designStart").fill(str(sequence_length + 1))
+            page.locator("#designValue").fill(end_insert)
+            page.locator("#applyDesignEdit").click()
+            expect(page.locator("#designLatestEdit")).to_have_attribute("data-position", str(sequence_length + 1))
+            expect(page.locator("#designLatestEdit")).to_have_attribute("data-base-position", str(sequence_length + 1))
+            expect(page.locator("#designLatestEdit .design-latest-heading")).to_contain_text(
+                f"Source boundary after position {sequence_length}")
+            expect(page.locator("#designLatestEdit .design-edit-context mark")).to_have_text(end_insert)
+            assert page.locator("#designFinalSequence").evaluate(
+                "e=>e.textContent.replace(/[\\s\\d]/g,'')") == sample_record["sequence"] + end_insert
+            page.screenshot(path=str(output / "latest-edit-end-boundary.png"))
+            receipt["latest_edit_coordinate_mapping"].update({
+                "start_boundary": "before position 1",
+                "end_boundary": f"after position {sequence_length}",
+                "inserted_base_highlight_and_result_sequence_match": True,
+            })
             assert not receipt["errors"], receipt["errors"]
 
         try:

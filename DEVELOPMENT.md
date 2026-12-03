@@ -1073,9 +1073,11 @@ Windowsソース版と既存配布版`dist/AntibodyInsight/AntibodyInsight.exe`�
 
 [Morina et al. 2025](https://doi.org/10.1016/j.jbiotec.2025.01.010)と[NCBI GEO GSE275930](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE275930)を確認した。公開記録はCHO細胞のカウント行列で、raw FASTQと抗体のコード配列は共有されていない。出版社から取得した`mmc2.xlsx`（12,365 bytes、SHA-256 `1A32E994A88437ED3D8EAE957C6F9240D80621EF3F7D76291636CB0FB889EF9F`）はプライマー、遺伝子ID、シーケンス/細胞数集計と閾値率を含むが、候補別の正確な抗体力価測定値を含まなかった。
 
-[Szkodny & Lee 2024](https://doi.org/10.1002/btpr.3466)にはCHOで測定したtrastuzumab変異体の力価・配列研究があるが、データは著者への合理的な依頼で提供するとされ、公開補足データとして値と配列を取得できなかった。[Schneckener et al. 2026](https://doi.org/10.1016/j.nbt.2026.09.004)は同義配列と発現を扱うが、Data Availabilityは著者に共有権限がない旨を明記するため使用していない。私有データの転記、図からの測定値推定、新規配列の補作は行わない。
+[Ginkgo Datapointsの公開データ一覧](https://datapoints.ginkgo.bio/dataset-access)はGDPa1のExcel版を掲載し、複数の抗体開発アッセイとraw measurementsを案内する。[GDPa1の配布ページ](https://huggingface.co/datasets/ginkgo-datapoints/GDPa1)は、配列、アッセイ複製行、平均・標準偏差・複製数を含むfull datasheetを記載する一方、ファイル閲覧前にログインとアカウント情報共有への同意を要求する。今回その同意・送信を行っておらず、最新full datasheetの内容は未取得である。また、ページにある「antibody sequences」が塩基/CDS配列を意味するか、同一試料のRNA実測を含むかは確認できていないため、既存GDPa1公開CSVからそれらを補わない。
 
-今回確認した公開物だけではAC-07に必要な同一系の正確な測定値・配列・出典を再現できないため、AC-07は未解決のまま維持する。これは製品機能の合格や研究上の因果/予測妥当性を示さない。原データへの適法なアクセスが得られるまでは、既存公開データで確認可能な往復経路の改善を続ける。
+[Szkodny & Lee 2024](https://doi.org/10.1002/btpr.3466)はCHOで測定したtrastuzumab変異体の力価・配列研究で、本文のData Availabilityは研究データを責任著者への合理的な依頼で提供すると記す。一方、出版社のSupporting Information欄には`eBlockSequences.xlsx`（15 KB）、`Supplemental1.docx`（589 KB）、`Supplemental2.xlsx`（40.7 KB）、`Supplemental3.xlsx`（136.2 KB）の4ファイルが掲載されている。通常のHTTP取得では補足ファイルの配布URLがJavaScript/Cookieチャレンジを返し、現環境ではファイル内容を確認できなかった。したがって、補足ファイルが公開されていない、または正確な配列・測定値を含まないとは結論しない。内容を取得・照合できるまで、同研究の生データを製品検証には使わない。[Schneckener et al. 2026](https://doi.org/10.1016/j.nbt.2026.09.004)は同義配列と発現を扱うが、Data Availabilityは著者に共有権限がない旨を明記するため使用していない。私有データの転記、図からの測定値推定、新規配列の補作は行わない。
+
+今回内容を検査できた公開物だけではAC-07の完全な同一実験データセットを確認できなかったため、AC-07は未解決のまま維持する。Ginkgoのfull datasheetとSzkodnyらの補足ファイルが公開掲載されている事実、それぞれの本文へ未アクセスである事実を区別して記録する。これは製品機能の合格や研究上の因果/予測妥当性を示さない。データへの適法なアクセスが得られるか、公開補足ファイルの内容を検証できるまでは、既存公開データで確認可能な往復経路の改善を続ける。
 
 ## 2026-12-04 AC-11/16 Design最新編集の視認性（変更前スコープ）
 
@@ -1094,3 +1096,21 @@ Before/after欄上部に最新の編集種・作業配列位置・前後値・�
 ### 未解決
 
 このGUI確認は公開parser fixtureと合成配列によるDesign表示・座標対応の部分確認であり、AC-11/16/17や製品全体の受入を示さない。すべての編集境界とAC-07の公開定量データ往復は未解決のまま維持する。研究者本人の受入、AC-23、複数モニター/DPI、大規模負荷試験は依頼者の指定により対象外。配布対象のPythonコードは変更していないが、実行ファイル自体の再ビルドは未実施。
+
+## 2026-12-04 AC-11/16/17 Design挿入境界の座標表示（変更前スコープ）
+
+対象は聞き取りQ6・Q15・Q19・Q26・Q34、要求R-12・R-14・R-33・R-36・R-45、受入AC-11・AC-16・AC-17、技術検証V-09・V-12。最新編集の既存表示は、挿入位置を「Base position N」と表示する。挿入は塩基や残基そのものではなく境界を指すため、先頭・配列内部・末尾の区別が画面上で明示されない場合、番号を誤読しうる。
+
+変更は最新編集の短い座標ラベルに限定する。正常例は内部挿入を「Source boundary before position N」と表示し、直前・直後配列と挿入文字が一致すること。境界例は先頭挿入を「before position 1」、末尾挿入を「after position L」と表示し、結果配列の最初/最後と変更マークを一致させること。置換・欠失は元配列の位置として表示する。以前の編集後に元配列位置が一意でない場合は、従来通り座標を表示しない。操作は既存Design Draftで先頭・末尾へ1文字ずつ挿入し、各回の間にDraftを元に戻す。入力はBiopythonの公開SnapGene parser fixtureと機能試験用配列のみで、配列や挿入文字に生物学的意味を与えない。
+
+### 実測結果
+
+既存の「Base position」表記を、元配列上の位置または境界であることが分かる「Source position」「Source boundary」へ変更した。組み込みの合成Example A peptide（2 aa）に1文字を先頭挿入すると「Source boundary before position 1」、末尾挿入すると「Source boundary after position 2」となり、どちらも挿入文字の強調と変更後配列が操作と一致した。前後値の非表示、誤った元座標の強調、JavaScript例外はなかった。
+
+合成Example A peptide（2 aa）への先頭・末尾挿入は、ソース版と既存Windows配布版で各1セッションの実GUI操作を行い、WebView2 158.0.4370.45、JavaScript例外0件を確認した。加えて、公開SnapGene parser fixtureを指定した`tests/library_replay.py`をソース版・Windows配布版で各1回実行した。1000 ntの公開fixtureで先頭挿入は「Source boundary before position 1」、末尾挿入は「Source boundary after position 1000」と表示され、挿入記号の強調、操作、最終配列が一致した。両再走のJavaScript例外は0件で、画面も目視確認した。配布フォルダーの`design_ui.js`はソースとSHA-256が一致した。画面画像と配列はローカルTempに保存し、追跡対象の集約証拠は[Design挿入境界](docs/evidence/windows/priority-four/design-insertion-boundaries-20261204/summary.json)。
+
+UI資源のみの変更のため実行ファイルの再ビルドはしていない。Windows ZIPは配布フォルダーから更新後、ZIP内のUI資源ハッシュを検査する。
+
+### 未解決
+
+これはAC-11/16/17と製品全体の受入を示さない。欠失、Library部品の境界挿入、複数編集後の全座標境界は今回の追加再走では確認していない。AC-07の公開定量データ往復も未解決。研究者本人の受入、AC-23、複数モニター/DPI、大規模負荷試験は依頼者の指定により対象外。

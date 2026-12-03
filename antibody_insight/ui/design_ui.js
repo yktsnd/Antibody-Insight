@@ -111,8 +111,17 @@
     const action = {insert: "Insert before", replace: "Replace from", delete: "Delete from"}[operation.type] || operation.type;
     const heading = node("div"); heading.className = "design-latest-heading";
     heading.append(node("strong", "Latest edit"), node("span", action + " working position " + operation.start));
-    heading.append(node("small", base.exact && base.position
-      ? "Base position " + base.position : "Base position unavailable after prior edits"));
+    let baseLabel = operation.type === "insert"
+      ? "Source boundary unavailable after prior edits" : "Source position unavailable after prior edits";
+    if (base.exact && base.position) {
+      if (operation.type !== "insert") baseLabel = "Source position " + base.position;
+      else if (!draft.base.seq.length) baseLabel = "Source boundary in empty sequence";
+      else if (base.position <= 1) baseLabel = "Source boundary before position 1";
+      else if (base.position > draft.base.seq.length)
+        baseLabel = "Source boundary after position " + draft.base.seq.length;
+      else baseLabel = "Source boundary before position " + base.position;
+    }
+    heading.append(node("small", baseLabel));
     box.append(heading);
 
     const values = node("div"); values.className = "design-edit-values";
