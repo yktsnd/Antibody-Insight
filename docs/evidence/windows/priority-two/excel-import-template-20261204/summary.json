@@ -1,0 +1,64 @@
+{
+  "date": "2026-12-04",
+  "scope": {
+    "interview": ["Q1", "Q2", "Q14", "Q15"],
+    "requirements": ["R-04", "R-08"],
+    "acceptance": ["AC-01", "AC-09", "AC-17 input and reopen path only"],
+    "technical_verification": ["V-09", "V-12"]
+  },
+  "input": "Public GDPa1 v1.2 records previously saved locally; five candidates with reported titer and heavy/light-chain protein and DNA sequences.",
+  "blank_templates": {
+    "sequence": {"saved_from_gui": true, "worksheet_count": 1, "headers_match_importer": true},
+    "measurement": {"saved_from_gui": true, "worksheet_count": 1, "headers_match_importer": true}
+  },
+  "round_trip": {
+    "candidates": 5,
+    "sequence_components": 20,
+    "reported_measurements": 5,
+    "sequence_identity_matches_public_input": true,
+    "source_workbook_hashes_retained": true,
+    "unreported_conditions_error_and_sample_count_remain_blank": true,
+    "reopened_in_new_process": true
+  },
+  "source_gui": {
+    "passed": true,
+    "initial_import_and_reopen": true,
+    "webview2": "158.0.4370.45",
+    "javascript_errors": 0
+  },
+  "packaged_windows_gui": {
+    "passed": true,
+    "initial_import_and_reopen": true,
+    "webview2": "158.0.4370.45",
+    "javascript_errors": 0
+  },
+  "visual_review": {
+    "sequence_preview": "Candidate, component, type, length, and zero inferred features were visible.",
+    "measurement_preview": "Candidate, metric, value, unit, kind, sample, and source were visible; unreported fields stayed blank.",
+    "screenshots_stored_in_repository": false
+  },
+  "verification": {
+    "focused_tests": "13 passed",
+    "full_suite": "192 passed",
+    "python_compile": "passed",
+    "javascript_syntax": "passed",
+    "git_diff_check": "passed",
+    "windows_build": "passed"
+  },
+  "windows_artifacts": {
+    "executable_bytes": 8428061,
+    "executable_sha256": "4ACBC64EE10DDBB0613BD4DE4CA4402C1B0A205B49AD39986AE5EF1E42A43DAD",
+    "zip_bytes": 38417016,
+    "zip_sha256": "BAE8305AB2C3D21D1BA34ADE7AA5C584D013FE5AB0FE4F739429429CCDDF684A"
+  },
+  "privacy": {
+    "filled_workbooks_project_and_screenshots": "Local temporary directory only.",
+    "raw_values_sequences_or_screenshots_committed": false
+  },
+  "limitations": [
+    "The workbook template accepts the documented columns and does not infer arbitrary spreadsheet schemas.",
+    "Plain sequence rows do not invent feature coordinates; annotated DNA remains a separate import path.",
+    "This confirms a public-data import and reopen path, not every real-world workbook or the full product acceptance.",
+    "AC-17 plot and structure synchronization was not part of this replay."
+  ]
+}

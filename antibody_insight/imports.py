@@ -13,7 +13,9 @@ from Bio.SeqFeature import AfterPosition, BeforePosition, ExactPosition
 from Bio.SeqIO import SnapGeneIO
 from Bio.SeqRecord import SeqRecord
 from defusedxml.minidom import parseString
-from openpyxl import load_workbook
+from openpyxl import Workbook, load_workbook
+from openpyxl.comments import Comment
+from openpyxl.styles import Font
 
 LIMIT = 24 * 1024 * 1024
 ALPHABETS = {"DNA": set("ACGTRYSWKMBDHVN"), "AA": set("ACDEFGHIKLMNPQRSTVWYBXZJUO*")}
@@ -22,6 +24,51 @@ OBS_COLUMNS = ("candidate", "metric", "value", "unit", "kind", "sample", "condit
 MEASUREMENT_COLUMNS = OBS_COLUMNS + ("replicate_set", "statistic", "error_type", "error", "n")
 STRUCTURE_COLUMNS = ("metric","value","unit","region","conditions","source")
 POSITION_METRIC_COLUMNS = ("position","symbol","metric","value","unit","conditions","source")
+
+
+def template_workbook(kind):
+    """Create a blank, single-sheet workbook using the exact supported import headings."""
+    templates = {
+        "sequence": ("Sequence import", SEQ_COLUMNS, {
+            "candidate": "Candidate name shared by this candidate's sequence and measurement rows.",
+            "component": "Sequence part, such as Heavy chain or Light chain.",
+            "kind": "Use DNA or AA. FASTA-like text is not auto-detected in this template.",
+            "sequence": "Sequence letters only. Use annotated .dna or GenBank for feature coordinates.",
+        }),
+        "measurement": ("Measurement import", MEASUREMENT_COLUMNS, {
+            "candidate": "Must match a candidate name in the Project.",
+            "metric": "Reported measurement name.",
+            "value": "Leave blank when missing; zero is a recorded numeric value.",
+            "unit": "Reported unit, for example mg/L or %.",
+            "kind": "Use Measured, Computed, Reference measured, or Reference computed.",
+            "sample": "Original sample or candidate identifier when reported.",
+            "conditions": "Leave blank when the source does not report conditions.",
+            "source": "Publication, dataset, or instrument source.",
+            "event_time": "Optional ISO-8601 timestamp with a UTC offset.",
+            "replicate_set": "Optional source replicate-group label.",
+            "statistic": "Use Individual, Mean, or Reported; use Reported when the statistic is unstated.",
+            "error_type": "Use SD or SEM only when the source defines the error.",
+            "error": "Leave blank when no error is reported.",
+            "n": "Leave blank when the sample count is not reported.",
+        }),
+    }
+    if kind not in templates:
+        raise ValueError("Choose the sequence or measurement import template.")
+    title, columns, guidance = templates[kind]
+    workbook = Workbook()
+    sheet = workbook.active
+    sheet.title = title
+    sheet.append(columns)
+    sheet.freeze_panes = "A2"
+    for index, name in enumerate(columns, 1):
+        cell = sheet.cell(1, index)
+        cell.font = Font(bold=True)
+        cell.comment = Comment(guidance[name], "Antibody Insight")
+        sheet.column_dimensions[cell.column_letter].width = min(34, max(14, len(name) + 3))
+    output = io.BytesIO()
+    workbook.save(output)
+    workbook.close()
+    return output.getvalue()
 
 
 def sequence(value, kind):

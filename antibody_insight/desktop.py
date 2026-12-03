@@ -1178,6 +1178,19 @@ class Desktop:
         self._broadcast_project_change(session)
         return result
 
+    def save_import_template(self, session, kind):
+        with self._lock:
+            self._check(session)
+        names = {"sequence": "Sequence import template.xlsx",
+                 "measurement": "Measurement import template.xlsx"}
+        if kind not in names:
+            raise ValueError("Choose the sequence or measurement import template.")
+        data = imports.template_workbook(kind)
+        dest = self._choose(True, ("Excel workbook (*.xlsx)",), names[kind])
+        if dest is None:
+            return False
+        return self._write_export(session, dest, data, {".xlsx"})
+
     def preview(self, session, kind, component=None, structure=None):
         with self._lock:
             self._check(session)
