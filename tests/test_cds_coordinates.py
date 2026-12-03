@@ -93,6 +93,8 @@ def test_complete_cds_maps_codons_to_original_dna(
         "cds_unknown_coordinates.gb",
         "cds_incomplete.gb",
         "cds_missing_start.gb",
+        "cds_fuzzy_start_missing_protein.gb",
+        "cds_fuzzy_start_translation_mismatch.gb",
         "cds_translation_mismatch.gb",
         "cds_translation_exception.gb",
     ],
@@ -103,6 +105,27 @@ def test_non_exact_or_invalid_cds_has_no_codon_mapping(filename):
     assert feature["coding"] is None
     assert imports.codon_positions(feature, 1) == []
     assert imports.residue_at(feature, 1) is None
+
+
+@pytest.mark.parametrize(
+    ("filename", "codons"),
+    [
+        ("cds_fuzzy_start.gb", [[1, 2, 3], [4, 5, 6]]),
+        ("cds_fuzzy_start_reverse.gb", [[9, 8, 7], [6, 5, 4]]),
+    ],
+)
+def test_explicit_partial_5prime_cds_requires_and_maps_source_protein(filename, codons):
+    _, feature = cds_feature(filename)
+
+    assert feature["translation"] == "AA"
+    assert feature["coding"]["partial_start"] is True
+    assert feature["coding"]["terminal_stop"] is True
+    assert feature["coding"]["protein_id"].startswith("AAA0000")
+    for residue, expected in enumerate(codons, 1):
+        assert imports.codon_positions(feature, residue) == expected
+        assert [imports.residue_at(feature, position) for position in expected] == [residue] * 3
+    assert imports.codon_positions(feature, 3) == ([7, 8, 9] if codons[0][0] == 1 else [3, 2, 1])
+    assert imports.residue_at(feature, imports.codon_positions(feature, 3)[0]) == 3
 
 
 def test_source_range_maps_reverse_joined_codon_without_inventing_intron_positions():

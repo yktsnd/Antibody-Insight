@@ -687,9 +687,12 @@ function drawCoding(body, features) {
       btn.append(node("small",row.index),node("strong",row.aa),node("code",row.codon));
       btn.onclick=()=>at(row.bases[0]);track.append(btn);
     }
-    pane.append(track,node("small","Coding strand "+(current.f.parts[0][2]===1?"+":"−")+" · codon_start "+
-      (current.f.coding.frame_offset+1)+" · translation table "+current.f.coding.table+
-      (current.f.coding.terminal_stop===false?" · deposited segment "+current.f.coding.protein_id+" · no terminal stop":"")));
+    const codingNotes=["Coding strand "+(current.f.parts[0][2]===1?"+":"−"),
+      "codon_start "+(current.f.coding.frame_offset+1),"translation table "+current.f.coding.table];
+    if(current.f.coding.partial_start) codingNotes.push("partial 5′ boundary · "+current.f.coding.protein_id);
+    if(current.f.coding.terminal_stop===false) codingNotes.push("no terminal stop"+
+      (current.f.coding.partial_start?"":" · deposited segment "+current.f.coding.protein_id));
+    pane.append(track,node("small",codingNotes.join(" · ")));
     if(active && active.aa!=="*"){
       for(const region of current.f.mature_fragments||[]){
         if(active.index>=region.start && active.index<=region.end){
@@ -996,13 +999,15 @@ function highlight(){
     if(selection)fixedModel.setStyle(selection,{stick:{color:"#40a89c"},sphere:{scale:.2,color:"#40a89c"}});
   }
   const r=data.mapping[view.position-1];
+  const outsideDeposited=data.coverage && (view.position<data.coverage[0] || view.position>data.coverage[1]);
   if(r) fixedModel.setStyle(atomSelection(data,view.position),{stick:{color:"#d77217"},sphere:{scale:.3,color:"#d77217"}});
   by("focusResidue").disabled=!r;
   const mappedRange=selectedRange?Array.from({length:selectedRange.end-selectedRange.start+1},(_,i)=>data.mapping[selectedRange.start+i-1]).filter(Boolean).length:null;
   const rangeLabel=selectedRange?" · Range "+selectedRange.start+"–"+selectedRange.end+" · "+mappedRange+"/"+
     (selectedRange.end-selectedRange.start+1)+" positions with coordinates":"";
   by("coordinate").textContent=(r ? "Chain "+data.chain+" · "+r[0]+r[1]+" · sequence "+view.position :
-    data.mapping.length ? "Chain "+data.chain+" · sequence "+view.position+" · no observed coordinates" : "Sequence correspondence unavailable");
+    data.mapping.length ? "Chain "+data.chain+" · sequence "+view.position+" · "+
+      (outsideDeposited?"not in deposited construct":"no observed coordinates") : "Sequence correspondence unavailable");
   by("coordinate").textContent+=rangeLabel;
   if(movingModel){
     const moving=overlayFit.moving, shown=view.overlays?.[view.model]?.shown!==false;
@@ -1255,7 +1260,7 @@ function drawPlot(){
   by("metricAxisLabel").textContent=referenceMode?"Metric":"Y";
   by("xlabel").hidden=referenceMode||!metricGroups.some(([key])=>key===view.metric)||!by("xMetric").options.length;
   by("xMetric").disabled=referenceMode;
-  by("measureView").hidden=Boolean(referenceMode||view.xMetric||metric?.[1][0].kind==="Structure computed");
+  by("measureView").hidden=Boolean(referenceMode||view.xMetric||["Structure computed","Sequence computed"].includes(metric?.[1][0].kind));
   by("exportComparison").hidden=referenceMode||!comparison;
   by("measureView").value=display;
   by("measureView").disabled=!hasSummaries;
@@ -1308,14 +1313,20 @@ function drawPlot(){
         candidates:points.map(point=>({name:point.name,value:point.x}))};
     }
   }else if(metric && view.xMetric){
-    points=(comparison?.pairs||[]).filter(p=>p.included).map(p=>({key:p.candidate,name:p.label,x:p.x,y:p.y,label:p.x_basis+" / "+p.y_basis}));
+    points=(comparison?.pairs||[]).filter(p=>p.included).map(p=>{
+      const target=p.component?project.components.find(component=>component.id===p.component):null;
+      const targetLabel=target?target.label+(Number.isInteger(p.feature_index)?" · CDS "+(p.feature_index+1):""):"";
+      return {key:p.candidate,name:p.label,x:p.x,y:p.y,label:p.x_basis+" / "+p.y_basis+
+        (targetLabel?" · "+targetLabel:""),component:p.component||"",feature:p.feature_index};
+    });
     axis=metric[1][0].metric+" ("+metric[1][0].unit+")";
     xTitle="";
   }else if(metric){
     const rows=metric[1];
     if(display==="individual"){
       points=rows.filter(r=>r.statistic==="Individual"&&r.value!==null)
-        .map(r=>({key:r.candidate,name:owner(r.candidate),y:r.value,label:r.sample||r.kind}));
+        .map(r=>({key:r.candidate,component:r.component||"",feature:r.feature_index,name:owner(r.candidate),
+          y:r.value,label:r.sample||r.kind}));
     }else{
       points=summaries.filter(r=>r.value!==null).map(r=>{
         const err=display==="SD"?r.sd:r.sem;
@@ -1349,7 +1360,7 @@ function drawPlot(){
     const plotted=new Set(points.map(p=>p.key));
     const labels=(project?.candidates||[]).filter(c=>plotted.has(c.id)).map(c=>c.id);
     const trace={type:"scatter",mode:"markers",x:points.map(p=>p.key),y:points.map(p=>p.y),
-      customdata:points.map(p=>[p.key,p.component||"",safeLabel(p.name),safeLabel(p.label)]),
+      customdata:points.map(p=>[p.key,p.component||"",safeLabel(p.name),safeLabel(p.label),Number.isInteger(p.feature)?p.feature:null]),
       marker:{size:points.map(p=>(p.component?p.component===item?.id:p.key===selected)?12:8),
         color:points.map(p=>candidateColor(p.key)),
         line:{width:points.map(p=>(p.component?p.component===item?.id:p.key===selected)?2:0),color:themeColor("--text-main")}},
@@ -1362,7 +1373,8 @@ function drawPlot(){
     if(metric&&!view.xMetric&&display!=="individual")trace.error_y={type:"data",array:points.map(p=>p.error),visible:true};
     layout={...layout,xaxis:{...layout.xaxis,type:"category",categoryorder:"array",categoryarray:labels,
       tickmode:"array",tickvals:labels,ticktext:labels.map(k=>safeLabel(owner(k)))}};
-    const valueLabel=metric?.[1][0].kind==="Structure computed"?" structure values":display==="individual"?" observations":" summary values";
+    const valueLabel=metric?.[1][0].kind==="Structure computed"?" structure values":
+      metric?.[1][0].kind==="Sequence computed"?" sequence values":display==="individual"?" observations":" summary values";
     by("plotInfo").textContent=metric?points.length+valueLabel+" · "+missing+
       (missing===1?" candidate":" candidates")+" without a plotted value":"";
     if(metric&&view.xMetric){
@@ -1412,7 +1424,12 @@ function drawPlot(){
       if(!point||referenceMode&&point.curveNumber===0||!Array.isArray(point.customdata))return;
       const [candidate,component]=referenceMode?point.customdata.slice(1,3):point.customdata;
       const id=component||(selectedComponent()?.candidate===candidate?view.component:project.components.find(c=>c.candidate===candidate)?.id);
-      if(id)select(id).catch(report);
+      const feature=referenceMode?null:point.customdata[4];
+      if(id){
+        const target=project.components.find(component=>component.id===id);
+        if(Number.isInteger(feature)&&target?.kind==="DNA")view.codonFeature=feature;
+        (Number.isInteger(feature)?select(id,false,1,feature):select(id)).catch(report);
+      }
     });
   });
 }

@@ -15,7 +15,8 @@ function updateProperties(){
   const position=view.position, range=activeSequenceRange(), result=by("propertiesResult");
   by("propertiesScope").value=visible?"visible":"whole";
   by("propertiesRange").textContent=start+"–"+end+(detail.kind==="DNA"?" nt":" aa");
-  const key=[project.session,detail.id,start,end,position,range?.start??"",range?.end??"",view.positionMetric||""].join("|");
+  const key=[project.session,detail.id,start,end,position,range?.start??"",range?.end??"",view.positionMetric||"",
+    view.codonHost||"human",view.codonFeature??""].join("|");
   if(activePropertyRequest?.key===key)return;
   const rangeKey=[project.session,detail.id,start,end].join("|");
   const previous=activePropertyRequest;
@@ -35,12 +36,14 @@ function updateProperties(){
   const metricEnd=completeMetricTrack?detail.seq.length:Math.min(detail.seq.length,position+12);
   Promise.all([
     api().sequence_properties(project.session,detail.id,start,end,position),
-    api().position_metrics(project.session,detail.id,metricStart,metricEnd,view.positionMetric||"")
-  ]).then(([data,external])=>{
+    api().position_metrics(project.session,detail.id,metricStart,metricEnd,view.positionMetric||""),
+    detail.kind==="DNA"?api().codon_metric_options(project.session,detail.id):Promise.resolve(null)
+  ]).then(([data,external,codon])=>{
     if(activePropertyRequest!==request)return;
     const methodOpen=result.querySelector(".property-method")?.open;
     drawPositionMetricControls(external.tracks||[]);
     globalThis.setStructurePositionMetric(detail.id,external,{first:metricStart,last:metricEnd,length:detail.seq.length});
+    drawCodonMetricControls(codon);
     result.replaceChildren();
     drawProperties(result,data,position,methodOpen,range,external);
   }).catch(error=>{
@@ -48,6 +51,58 @@ function updateProperties(){
   }).finally(()=>{
     if(activePropertyRequest===request)result.removeAttribute("aria-busy");
   });
+}
+
+function drawCodonMetricControls(data){
+  const controls=by("codonMetricControls"),host=by("codonMetricHost"),feature=by("codonMetricFeature");
+  const status=by("codonMetricStatus"),panel=by("codonMetricResult");
+  if(detail?.kind!=="DNA"||!view.propertiesOpen){controls.hidden=true;panel.replaceChildren();return;}
+  const options=data?.features||[];
+  controls.hidden=false;
+  host.value=view.codonHost||"human";
+  feature.replaceChildren();
+  for(const item of options){
+    const label=item.label+" · "+item.length+" aa"+(item.available?"":" · unavailable");
+    const option=node("option",label);option.value=String(item.index);option.disabled=!item.available;
+    if(!item.available)option.title=item.reason;
+    feature.append(option);
+  }
+  if(!options.length){
+    controls.hidden=true;status.textContent="";panel.replaceChildren(node("p","No annotated CDS is available for codon analysis."));return;
+  }
+  let selected=options.find(item=>item.index===Number(view.codonFeature));
+  if(!selected)selected=options.find(item=>item.available)||options[0];
+  view.codonFeature=selected.index;feature.value=String(selected.index);
+  by("calculateCodonMetrics").disabled=!selected.available;
+  status.textContent=selected.available?"":selected.reason;
+  const analysis=(data?.analyses||[]).filter(item=>item.feature_index===selected.index&&item.host===host.value).at(-1);
+  panel.replaceChildren();
+  if(!analysis){
+    if(selected.available)panel.append(node("p","Whole-CDS metrics are calculated on request and saved with their reference conditions."));
+    return;
+  }
+  const summary=node("dl");summary.className="property-values codon-values";
+  for(const [name,value] of [["CAI",analysis.cai],["tAI",analysis.tai],["GC",analysis.gc_percent]]){
+    const cell=node("div");cell.append(node("dt",name),node("dd",value==null?"—":Number(value).toFixed(4)+(name==="GC"?"%":"")));
+    summary.append(cell);
+  }
+  const description=node("p",analysis.host_label+" · "+analysis.feature+" · "+analysis.codon_count+" codons · "+analysis.assembly);
+  const limitation=node("p",analysis.interpretation);limitation.className="property-note";
+  const method=node("details"),methodTitle=node("summary","Method and provenance");
+  method.append(methodTitle,node("p",analysis.method),node("p",analysis.conditions),
+    node("p","Input · "+analysis.input.filename+" · DNA SHA-256 "+analysis.input.source_sha256+" · sequence SHA-256 "+analysis.input.sequence_sha256),
+    node("p","Reference profile SHA-256 "+analysis.reference.profile_sha256),
+    node("p","CAI source · "+analysis.reference.cai_source_url+" · "+analysis.reference.cai_cds_count+" RefSeq CDS"),
+    node("p","tAI source · "+analysis.reference.tai_source_url+" · "+analysis.reference.tai_gene_count+" standard amino-acid tRNA genes"),
+    node("p",analysis.software_version+" · "+analysis.created+(analysis.reused?" · reused saved result":" · saved result")));
+  const usage=node("details"),usageTitle=node("summary","Codon usage · per 1,000 sense codons"),table=node("table");
+  const head=node("tr");for(const label of ["Codon","AA","Count","Per 1,000"])head.append(node("th",label));table.append(head);
+  for(const item of analysis.codon_usage){
+    const row=node("tr");for(const value of [item.codon,item.amino_acid,item.count,item.per_1000.toFixed(2)])row.append(node("td",String(value)));
+    table.append(row);
+  }
+  usage.append(usageTitle,table);
+  panel.append(description,summary,limitation,method,usage);
 }
 
 function drawPositionMetricControls(tracks){
@@ -269,6 +324,27 @@ action("positionMetric",()=>{
   view.positionMetric=by("positionMetric").value;
   updateProperties();return save();
 },"change");
+action("codonMetricHost",()=>{
+  view.codonHost=by("codonMetricHost").value;activePropertyRequest=null;updateProperties();return save();
+},"change");
+action("codonMetricFeature",()=>{
+  view.codonFeature=Number(by("codonMetricFeature").value);activePropertyRequest=null;updateProperties();return save();
+},"change");
+action("calculateCodonMetrics",async()=>{
+  if(!project||detail?.kind!=="DNA")return;
+  const session=project.session,component=detail.id,button=by("calculateCodonMetrics"),status=by("codonMetricStatus");
+  button.disabled=true;status.textContent="Calculating…";
+  try{
+    await api().calculate_codon_metrics(session,component,Number(by("codonMetricFeature").value),by("codonMetricHost").value);
+    if(project?.session!==session)return;
+    const updated=await api().current();
+    if(project?.session!==session)return;
+    project=updated;prepareMetric();drawTree();drawPlot();
+    activePropertyRequest=null;updateProperties();
+  }finally{
+    button.disabled=false;
+  }
+});
 action("importPositionMetrics",()=>openImport("Position metrics"));
 action("structureColor",()=>{
   view.structureColor=by("structureColor").value;

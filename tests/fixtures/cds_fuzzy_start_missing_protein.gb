@@ -1,0 +1,19 @@
+LOCUS       cds_fuzzy_start_missing_pr 9 bp    DNA     linear   SYN 01-JAN-1980
+DEFINITION  Synthetic partial CDS without a protein reference.
+ACCESSION   cds_fuzzy_start_missing_pr
+VERSION     cds_fuzzy_start_missing_pr
+KEYWORDS    .
+SOURCE      synthetic construct
+  ORGANISM  synthetic construct
+            other sequences; artificial sequences.
+FEATURES             Location/Qualifiers
+     source          1..9
+                     /organism="synthetic construct"
+                     /mol_type="genomic DNA"
+     CDS             <1..9
+                     /codon_start=1
+                     /transl_table=1
+                     /translation="AA"
+ORIGIN
+        1 gctgcttaa
+//
