@@ -19,6 +19,21 @@ function candidateSwatch(id){
   swatch.setAttribute("aria-hidden","true");
   return swatch;
 }
+function candidateLabelParts(label){
+  const text=String(label??""),separator=text.indexOf(" · ");
+  if(separator<=0||separator+3>=text.length)return {lead:text,variant:""};
+  return {lead:text.slice(0,separator),variant:text.slice(separator+3)};
+}
+function candidateLabelView(label){
+  const parts=candidateLabelParts(label);
+  if(!parts.variant){
+    const single=node("span",parts.lead);single.className="candidate-label-single";return single;
+  }
+  const labelView=node("span"),lead=node("span",parts.lead),variant=node("span",parts.variant);
+  labelView.className="candidate-label";lead.className="candidate-target";variant.className="candidate-variant";
+  labelView.append(lead,variant);
+  return labelView;
+}
 function presentation(){
   return project?(view.presentation??={}):localPresentation;
 }

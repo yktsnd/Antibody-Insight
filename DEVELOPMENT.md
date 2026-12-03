@@ -1,5 +1,19 @@
 # 開発記録
 
+## 2026-12-03 候補識別子の視認性（変更前スコープ）
+
+根拠は聞き取りQ5/Q5-1、R-02/R-07/R-08、AC-04/AC-17、V-17/V-18と`docs/design/DESIGN_SPEC.ja.md`の候補識別色・4ペイン階層。研究者は候補リストで選んだ抗体を他ペインで注視し、全候補をPlotで見ながら選択候補を強調する。直前の公開データGUIで3件の候補名がすべて`Trastuzumab…`と切れ、表上で候補を一目で区別できなかった。
+
+変更は既存候補名の表示だけを分かりやすくする。中黒区切りを持つ`Trastuzumab · Human recode (in silico)`等は親抗体名と候補固有名を2段で表示し、候補識別色・選択状態は維持する。保存名、検索、CSV/FASTA、データモデル、科学計算は変更しない。区切りのない`mAb-01 WT`等は原文のまま自然折り返しし、完全名はtitle/アクセシブル名にも残す。空名、区切りが先頭/末尾、複数区切りも欠落・誤分割させない境界とする。
+
+正常例は公開データのsource/Human recode/Mouse recodeの識別、候補クリック後の同一色・選択・配列/Plot連動、保存再開後の対象維持。境界例は区切りなし・長い候補名・複数区切り。ソース版と配布版GUIで実操作し、通常表示と境界用表示関数を確認する。候補リストと測定表/Plotの値、アクセシブル名、既存候補色の対応を出力証拠に残す。
+
+### 最終実測
+
+[再走証拠](docs/evidence/windows/priority-two/candidate-identity-20261203-release/codon-design-replay.json)、[配布版4ペイン](docs/evidence/windows/priority-two/candidate-identity-20261203-release/package/host-specific-codon-metrics-and-plot.png)、[再開後](docs/evidence/windows/priority-two/candidate-identity-20261203-release/package-restart/codon-workflow-after-restart.png)。1360×900のソース版と配布版で、3候補それぞれの親抗体名・固有名を視認・DOM照合し、完全な候補名をtitle/aria-labelに保持した。選択Plotから候補を選ぶと同じ色の行が選択され、CAI/tAI×Human/Mouseの4系列でPlot点色と候補スウォッチが一致。再開後もMouse recodeの完全名、選択行、塩基位置27、宿主別値とPlotが復元された。区切りなし、先頭/末尾区切り、複数区切りの表示境界も確認した。証拠画像は配列文字をマスクしている。
+
+`build.ps1`成功、全回帰175 passed。ソース版/配布版とも外部HTTP要求0、JavaScript例外0。プロジェクト内の保存ラベルや配列データ、候補色割当方式には変更を加えていない。
+
 ## 2026-12-03 公開trastuzumab配列の同義コドン比較（変更前スコープ）
 
 対象は聞き取りQ2・Q6・Q8・Q11・Q15・Q20・Q35、要求R-06・R-17・R-19・R-22・R-23・R-27・R-29・R-32、受入AC-04・AC-17、技術検証V-07・V-09。AC-04に必要な「同じ抗体の翻訳配列を保ったDNA差、CAI/tAI/GC比較」を、既存の配列編集・比較・標準Codon Metricsで実データに接続して確かめる。Human/Mouseの同一指標が並ぶとき、候補表とPlotで参照宿主が読み取れるかも確認し、曖昧なら文脈表示だけを整える。新しい最適化アルゴリズムや実験効果の予測は追加しない。Q11に従いHuman/Mouseの既存標準参照を選択し、独自パラメータ設定を増やさない。
