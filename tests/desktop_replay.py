@@ -93,6 +93,9 @@ def run(path, out, restart, executable=None, exercise=None, window_size=None):
                 expect(page.locator("#identity")).to_contain_text("Example plasmid")
                 expect(page.locator("#pos")).to_have_value("9")
                 expect(page.locator("#translationRange")).to_contain_text("DNA 8–9 · translated residues 2–2")
+                expect(page.locator("#rnaMetricResult")).to_contain_text("RNA structure · 2 nt")
+                assert page.evaluate("view.positionMetric.startsWith('rna:')")
+                assert page.evaluate("view.rnaAnalysisId")
                 assert page.evaluate("view.sequenceRange") == {
                     "component": page.evaluate("view.component"),"start":8,"end":9,
                 }
@@ -116,7 +119,7 @@ def run(path, out, restart, executable=None, exercise=None, window_size=None):
                 page.get_by_role("button",name="Inspect Peptide").click()
                 expect(page.locator("#coordinate")).to_contain_text("10A · sequence 2")
                 page.get_by_role("button",name="Go to source codon").click()
-                expect(page.locator("#pos")).to_have_value("9")
+                expect(page.locator("#pos")).to_have_value("8")
                 drag_sequence_range(page,12,1)
                 expect(page.locator("#translationRange")).to_contain_text("DNA 1–12 · translated residues 1–2")
                 expect(page.locator("#translationRange")).to_have_attribute("data-outside-bases","3")
@@ -204,8 +207,89 @@ def run(path, out, restart, executable=None, exercise=None, window_size=None):
                 page.get_by_role("button",name="Example plasmid",exact=False).click()
                 drag_sequence_range(page,8,9)
                 expect(page.locator("#translationRange")).to_contain_text("DNA 8–9 · translated residues 2–2")
+                page.locator("#propertiesToggle").click()
+                expect(page.locator("#rnaMetricControls")).to_be_visible()
+                page.locator("#rnaMetricScope").select_option("selection")
+                page.get_by_role("button",name="Calculate RNA structure").click()
+                expect(page.locator("#rnaMetricResult")).to_contain_text("DNA 8–9 · 2 CDS bases",timeout=20000)
+                expect(page.locator("#rnaMetricResult")).to_contain_text("RNA structure · 2 nt")
+                assert page.evaluate("view.positionMetric.startsWith('rna:')")
+                assert any("RNA MFE" in label for label in page.locator("#metric option").all_text_contents())
+                method=page.locator("#rnaMetricResult details").nth(1)
+                method.locator("summary").click()
+                expect(method).to_contain_text("ViennaRNA 2.8.0")
+                expect(method).to_contain_text("37 °C")
+                expect(method).to_contain_text("u=1 nt")
+                assert "probability" in page.locator(
+                    '#propertiesResult .property-track button[data-source-position="8"]'
+                ).get_attribute("title")
+                page.locator('#propertiesResult .property-track button[data-source-position="8"]').click()
+                expect(page.locator("#pos")).to_have_value("8")
+                expect(page.locator("#propertyReadout")).to_contain_text("Local unpaired probability")
+                assert "1 probability" in page.locator(
+                    '#propertiesResult .property-track button[data-source-position="8"]'
+                ).get_attribute("title")
+                page.get_by_role("button",name="Inspect Peptide",exact=True).click()
+                expect(page.locator("#coordinate")).to_contain_text("10A · sequence 2")
+                assert page.locator("#molecule canvas").count()>0
+                page.screenshot(path=str(out/"rna-base-to-structure.png"))
+                page.get_by_role("button",name="Go to source codon",exact=True).click()
+                expect(page.locator("#identity")).to_contain_text("Example plasmid")
+                expect(page.locator("#pos")).to_have_value("8")
+                assert page.evaluate("view.positionMetric.startsWith('rna:')")
+                page.locator("#propertiesResult .property-track button[data-source-position=\"8\"]").wait_for()
+                replay_details["rna_base_to_structure"]={"dna_position":8,"translated_residue":2,
+                    "structure_coordinate":"10A","return_position":8}
+                original_analysis=page.evaluate("view.rnaAnalysisId")
+                page.get_by_role("button",name="Annotated precursor",exact=False).click()
+                expect(page.locator("#identity")).to_contain_text("Annotated precursor")
+                assert not page.evaluate("view.rnaAnalysisId")
+                page.locator("#rnaMetricScope").select_option("whole")
+                page.get_by_role("button",name="Calculate RNA structure").click()
+                expect(page.locator("#rnaMetricResult")).to_contain_text("RNA structure ·",timeout=20000)
+                assert page.evaluate("view.rnaAnalysisId")!=original_analysis
+                page.get_by_role("button",name="Example plasmid",exact=False).click()
+                expect(page.locator("#identity")).to_contain_text("Example plasmid")
+                drag_sequence_range(page,8,9)
+                page.locator("#rnaMetricScope").select_option("selection")
+                expect(page.locator("#rnaMetricResult")).to_contain_text("RNA structure · 2 nt")
+                assert page.evaluate("view.rnaAnalysisId") == original_analysis
+                assert page.evaluate("view.positionMetric.startsWith('rna:')")
+                replay_details["rna_analysis_by_component"]={"separate_dna_analysis":True,
+                    "return_to_original_analysis":True,"position_track_restored":True}
+                drag_sequence_range(page,8,9)
+                rna_axis=page.locator("#metric option").evaluate_all(
+                    "options=>options.find(option=>option.textContent.startsWith('RNA MFE')).value")
+                page.locator("#metric").select_option(rna_axis)
+                point=page.locator("#plot .point").first
+                point.wait_for(timeout=20000)
+                page.locator("#tree .part").filter(has_text="Reporter").last.click()
+                expect(page.locator("#identity")).to_contain_text("Reporter")
+                box=point.bounding_box()
+                assert box
+                page.mouse.click(box["x"]+box["width"]/2,box["y"]+box["height"]/2)
+                expect(page.locator("#identity")).to_contain_text("Example A / Example plasmid")
+                expect(page.locator("#codonMetricFeature")).to_have_value("0")
+                drag_sequence_range(page,8,9)
+                page.locator("#rnaMetricScope").select_option("selection")
+                page.get_by_role("button",name="Calculate RNA structure").click()
+                try:
+                    expect(page.locator("#rnaMetricResult")).to_contain_text(
+                        "DNA 8–9 · 2 CDS bases",timeout=20000)
+                except AssertionError as error:
+                    state=page.evaluate("""() => ({component:view.component,scope:view.rnaScope,
+                      range:view.sequenceRange,feature:view.codonFeature,analysis:view.rnaAnalysisId,
+                      positionMetric:view.positionMetric,scopeControl:document.querySelector('#rnaMetricScope').value,
+                      panel:document.querySelector('#rnaMetricResult').textContent,
+                      status:document.querySelector('#rnaMetricStatus').textContent})""")
+                    raise AssertionError({"rna_replay_state":state,"cause":str(error)}) from error
+                assert page.evaluate("view.positionMetric.startsWith('rna:')")
+                page.screenshot(path=str(out/"rna-folding-and-local-track.png"))
+                expect(page.locator("#translationRange")).to_contain_text("DNA 8–9 · translated residues 2–2")
                 assert page.evaluate("save()") is None
                 replay_details["dna_range_saved_for_restart"]={"source_bases":[8,9],"active_position":9}
+                replay_details["rnafold"]={"region":"Selected DNA bases 8–9","source_cds":0,
+                    "position_track":"RNAplfold u=1","plot_metric":"RNA MFE","reopen":"verified"}
             assert not errors,errors
             return {"pass":True,"webview":browser.version,"errors":errors,"observations":replay_details}
     finally:
@@ -242,4 +326,4 @@ if __name__=="__main__":
         project.create_project(path);example.populate(path)
         result=[run(path,args.output,r,args.executable) for r in (False,True)]
         (args.output/"desktop.json").write_text(json.dumps(result,indent=2),encoding="utf-8")
-        print(result)
+        print(json.dumps(result,ensure_ascii=True))

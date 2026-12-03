@@ -261,5 +261,3 @@ def calculate(detail, feature_index, host):
         "zero_tai_weight_codons": zero_codons,
         "interpretation": "Reference-relative sequence indices; not measured expression, tRNA abundance, or a host-specific expression prediction.",
     }
-
-\n

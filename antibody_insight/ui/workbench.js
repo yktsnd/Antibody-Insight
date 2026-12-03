@@ -63,6 +63,14 @@ async function setProject(data) {
   aligning=false;
   view = {component:null, position:1, reference:"", metric:"", model:"", style:"Stick", cameras:{}, note:"",
     referenceDistribution:"",includeConditionMismatch:false,...data?.state};
+  view.positionMetricByComponent ??={};
+  view.rnaAnalysisIdByComponent ??={};
+  if(view.positionMetric&&view.component){
+    const metricComponent=view.positionMetricComponent||view.component;
+    view.positionMetricByComponent[metricComponent] ??=view.positionMetric;
+    view.positionMetricComponent=metricComponent;
+  }
+  if(view.rnaAnalysisId&&view.component)view.rnaAnalysisIdByComponent[view.component] ??=view.rnaAnalysisId;
   window.libraryUI?.setProject(data);
   window.designUI?.setProject(data);
   window.libraryUI?.setHeaderTitle();
@@ -116,7 +124,8 @@ async function applySharedView(event) {
       "includeConditionMismatch"].some(key => view[key] !== previous[key]);
     const sequenceChanged = ["alignRecords", "alignmentWindow", "cdsFeature", "codingLink", "windowSpans",
       "numberingOpen", "numberingScheme", "numberingRegion", "regionsOpen", "regions", "propertiesOpen",
-      "propertiesScope", "positionMetric", "structureColor", "mapOpen", "mapFeatures"].some(key => !equalStateValue(view[key], previous[key]));
+      "propertiesScope", "positionMetric", "positionMetricByComponent", "positionMetricComponent",
+      "rnaScope", "rnaAnalysisId", "rnaAnalysisIdByComponent", "structureColor", "mapOpen", "mapFeatures"].some(key => !equalStateValue(view[key], previous[key]));
 
     if (referenceChanged) {
       by("reference").value = view.reference || "";
@@ -218,7 +227,15 @@ async function select(id, restore=false, position=1, feature=null, compareWith="
   const messageAtStart=statusRevision;
   const token = ++ticket; refTicket++; modelTicket++;
   const previous = view.component;
+  view.positionMetricByComponent ??={};
+  view.rnaAnalysisIdByComponent ??={};
+  const metricComponent=view.positionMetricComponent||previous;
+  if(view.positionMetric&&metricComponent)view.positionMetricByComponent[metricComponent]=view.positionMetric;
+  if(view.rnaAnalysisId&&previous)view.rnaAnalysisIdByComponent[previous]=view.rnaAnalysisId;
   view.component = id;
+  view.positionMetric=view.positionMetricByComponent[id]||"";
+  view.positionMetricComponent=id;
+  view.rnaAnalysisId=view.rnaAnalysisIdByComponent[id]||"";
   if (!restore && previous !== id) {
     view.sequenceRange = null;
     view.position=position;view.model="";view.reference=compareWith;view.cdsFeature=feature;
@@ -516,7 +533,9 @@ function drawSequence() {
         const row=ctx.rows.find(r=>r.index===precursor);
         if(!row)throw new Error("The saved codon correspondence is unavailable.");
         const sourcePosition=canRestoreRange&&Number.isInteger(link.sourcePosition)
-          ?link.sourcePosition:row.bases[0];
+          ?link.sourcePosition
+          :Number.isInteger(link.sourcePosition)&&position===link.sourceProteinPosition
+            ?link.sourcePosition:row.bases[0];
         await select(link.dna,false,sourcePosition,link.feature);
         if(!canRestoreRange || view.component!==link.dna || detail?.id!==link.dna)return;
         view.sequenceRange={component:link.dna,start:savedRange.start,end:savedRange.end};
@@ -744,7 +763,7 @@ function drawCoding(body, features) {
         const targetPosition=rangeContext&&activeResidue>=targetRange.start&&activeResidue<=targetRange.end
           ?activeResidue-c.start+1:proteinEnd;
         view.codingLink={dna:dnaId,feature:current.index,protein:c.id,region:c.region,
-          sourceRange,sourcePosition:sourceRange?sourcePosition:null};
+          sourceRange,sourcePosition,sourceProteinPosition:targetPosition};
         try{
           await select(c.id,false,targetPosition);
           if(view.component!==c.id||detail?.id!==c.id)return;
