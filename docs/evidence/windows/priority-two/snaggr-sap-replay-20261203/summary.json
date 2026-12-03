@@ -1,0 +1,56 @@
+{
+  "study": "https://doi.org/10.1080/19420862.2019.1632114",
+  "measurement_source": "Table 2; SnAggR dataset; AUC dimer fraction at 1 mg/mL",
+  "measurement_unit": "%",
+  "sample_lot": null,
+  "replicate_count": null,
+  "error": null,
+  "coordinates": {
+    "6MXR": "cfa925a647a7cb97c07a4f13a7632ee7a6bdfdad1033d9f4a21c679f255a95b6",
+    "6MXS": "88e9f8264df702767a88d7653eef26dcf84fc9180793fc6c2d26e36a09a9685f",
+    "6MY4": "39bf5f6f0763f076d78a63492d6734736b7a721b760486df2e78e9bc260ef95b",
+    "6MY5": "4127e5953e9cb3e8f299bd901bca09636a203643c3fe085241393162ce7b0924"
+  },
+  "calculation": {
+    "metric": "SAP positive atom-score sum (explicit chain context)",
+    "method_version": "antibody-insight-sap-static/2",
+    "target": "Mapped heavy chain H",
+    "context": "Explicit light chain L from the same deposited model; other chains excluded",
+    "unit": "SAP score",
+    "radius_angstrom": 5.0,
+    "probe_radius_angstrom": 1.4,
+    "sasa_points": 960,
+    "interpretation": "Static selected-chain score in a dimer-bound Fab crystal model; excludes the dimer mate and solution conformational averaging."
+  },
+  "pairs": [
+    {"candidate": "H98M/L30bS", "pdb": "6MXR", "auc_dimer_fraction_percent": 86.1, "static_context_sap": 52.96588517594336},
+    {"candidate": "H98F/L30bS", "pdb": "6MXS", "auc_dimer_fraction_percent": 93.0, "static_context_sap": 55.45593782772064},
+    {"candidate": "H98M/L30bR", "pdb": "6MY4", "auc_dimer_fraction_percent": 89.2, "static_context_sap": 49.73207344187417},
+    {"candidate": "H98F/L30bR", "pdb": "6MY5", "auc_dimer_fraction_percent": 93.5, "static_context_sap": 53.528869982590855}
+  ],
+  "plot": {
+    "x": "AUC dimer fraction (%)",
+    "y": "SAP positive atom-score sum (explicit chain context) (SAP score)",
+    "paired_candidates": 4,
+    "excluded_candidates": 0,
+    "pearson_r_displayed": 0.488,
+    "interpretation": "Exploratory descriptive four-point summary only; no statistical inference or prediction validation."
+  },
+  "gui_replay": {
+    "source": {"initial_gui": "pass", "restart_gui": "pass", "saved_candidate_sap_values": 4,
+      "initial_javascript_errors": 0, "restart_javascript_errors": 0,
+      "initial_external_requests": 0, "restart_external_requests": "not instrumented"},
+    "windows_package": {"initial_gui": "pass", "restart_gui": "pass", "saved_candidate_sap_values": 4,
+      "initial_javascript_errors": 0, "restart_javascript_errors": 0,
+      "initial_external_requests": 0, "restart_external_requests": "not instrumented"},
+    "restored_example": {"pdb": "6MY4", "target_chain": "H", "context_chain": "L", "static_context_sap": 49.73207344187417}
+  },
+  "not_claimed": [
+    "AC-08 full acceptance",
+    "same-preparation structural and measurement pairing",
+    "SAP score accuracy against an independent implementation",
+    "causation or predictive validity",
+    "statistical significance"
+  ],
+  "raw_coordinates_sequences_and_screenshots_committed": false
+}

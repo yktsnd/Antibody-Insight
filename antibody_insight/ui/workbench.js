@@ -1746,8 +1746,19 @@ action("sapContext",async()=>{
   if(!view.sapContexts||typeof view.sapContexts!=="object")view.sapContexts={};
   const context=by("sapContext").value;
   if(context)view.sapContexts[key]=context;else delete view.sapContexts[key];
-  await save();
-  await readModel();
+  const selector=by("sapContext"),calculate=by("calculateSAP");
+  selector.disabled=true;calculate.disabled=true;
+  try{
+    await save();
+    await readModel();
+  }catch(error){
+    by("sapStatus").textContent=error?.message||String(error);
+    report(error);
+    if(view?.model===key&&coordinates?.mapping?.some(Boolean)){
+      selector.disabled=false;
+      calculate.disabled=detail?.kind!=="AA";
+    }
+  }
 },"change");
 action("calculateSAP",async()=>{
   const button=by("calculateSAP"),status=by("sapStatus"),session=project?.session;
