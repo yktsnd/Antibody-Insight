@@ -464,8 +464,8 @@ def verify(output, executable=None, snapgene_directory=None):
             page.locator("#replaceLibraryPart").click()
             expect(page.locator("#designFinalSequence")).to_contain_text("MG")
             expect(page.locator("#designLedger")).to_contain_text("A → G")
-            expect(page.locator(".design-diff-before")).to_have_text("A")
-            expect(page.locator(".design-diff-after")).to_have_text("G")
+            expect(page.locator("#designLedger .design-diff-before")).to_have_text("A")
+            expect(page.locator("#designLedger .design-diff-after")).to_have_text("G")
             page.locator("#undoDesignEdit").click()
             expect(page.locator("#designFinalSequence")).to_contain_text("MA")
             expect(page.locator("#redoDesignEdit")).to_be_enabled()
@@ -486,6 +486,8 @@ def verify(output, executable=None, snapgene_directory=None):
             page.locator("#insertLibraryPart").click()
             expect(page.locator("#designFinalSequence")).to_contain_text("MGA")
             expect(page.locator("#designLedger")).to_contain_text("SHA-256")
+            expect(page.locator("#designLatestEdit")).to_have_attribute("data-position", "2")
+            expect(page.locator("#designLatestEdit .design-edit-context mark")).to_have_text("G")
             expect(page.locator("#redoDesignEdit")).to_be_disabled()
             receipt["aa_undo_redo"] = {"undo_restored_base": True, "redo_restored_library_replacement": True,
                 "invalid_edit_preserved_redo": True, "new_edit_cleared_old_redo": True}
@@ -536,8 +538,10 @@ def verify(output, executable=None, snapgene_directory=None):
             }
             expect(page.locator("#designTranslationRows")).to_contain_text("Example precursor · MPM")
             expect(page.locator("#designTranslationRows")).to_contain_text("Example mature peptide · residues 3–3 · M")
-            expect(page.locator(".design-diff-before")).to_have_text("GCT")
-            expect(page.locator(".design-diff-after")).to_have_text("∅")
+            expect(page.locator("#designLedger .design-diff-before")).to_have_text("GCT")
+            expect(page.locator("#designLedger .design-diff-after")).to_have_text("∅")
+            expect(page.locator("#designLatestEdit")).to_have_attribute("data-operation", "delete")
+            expect(page.locator("#designLatestEdit .design-deletion-marker")).to_have_text("∅")
             page.screenshot(path=str(output / "design-mature-region-deletion.png"))
             page.locator("#designExport").click()
             choose_file(pid, deletion_fasta)
@@ -714,8 +718,13 @@ def verify(output, executable=None, snapgene_directory=None):
             page.locator("#designReason").fill("Replay-only one-base insertion before original position 201.")
             page.locator("#applyDesignEdit").click()
             expect(page.locator("#designLedger")).to_contain_text(f"∅ → {inserted_base}")
-            expect(page.locator(".design-diff-before")).to_have_text("∅")
-            expect(page.locator(".design-diff-after")).to_have_text(inserted_base)
+            expect(page.locator("#designLedger .design-diff-before")).to_have_text("∅")
+            expect(page.locator("#designLedger .design-diff-after")).to_have_text(inserted_base)
+            expect(page.locator("#designLatestEdit")).to_be_visible()
+            expect(page.locator("#designLatestEdit")).to_have_attribute("data-operation", "insert")
+            expect(page.locator("#designLatestEdit")).to_have_attribute("data-position", str(insertion_position))
+            expect(page.locator("#designLatestEdit .design-diff-after")).to_have_text(inserted_base)
+            expect(page.locator("#designLatestEdit .design-edit-context mark")).to_have_text(inserted_base)
             actual_design = page.locator("#designFinalSequence").evaluate("e=>e.textContent.replace(/[\\s\\d]/g,'')")
             assert actual_design == designed_sequence
             page.screenshot(path=str(output / "snapgene-design-difference.png"))
@@ -769,6 +778,42 @@ def verify(output, executable=None, snapgene_directory=None):
                                       "feature_parts": circular_part["features"][0]["parts"],
                                       "source_bytes_retained": True},
             }
+            page.locator("#designTab").click()
+            page.locator("#newDesign").click()
+            page.locator("#designBase").select_option("library:" + sample_part_id)
+            page.locator("#loadDesignBase").click()
+            expect(page.locator("#designForm")).to_be_visible()
+            page.locator("#designName").fill("Coordinate mapping boundary check")
+            page.locator("#designIntent").fill("Synthetic coordinate mapping verification only.")
+            page.locator("#designCandidate").select_option(sample_candidate["id"])
+            page.locator("#designOperation").select_option("insert")
+            page.locator("#designStart").fill(str(insertion_position))
+            page.locator("#designValue").fill(inserted_base)
+            page.locator("#applyDesignEdit").click()
+            original_base = sample_record["sequence"][insertion_position - 1]
+            replacement_base = next(base for base in "ACGT" if base != original_base)
+            page.locator("#designOperation").select_option("replace")
+            page.locator("#designStart").fill(str(insertion_position + 1))
+            page.locator("#designEnd").fill(str(insertion_position + 1))
+            page.locator("#designValue").fill(replacement_base)
+            page.locator("#applyDesignEdit").click()
+            expect(page.locator("#designLatestEdit")).to_have_attribute("data-position", str(insertion_position + 1))
+            expect(page.locator("#designLatestEdit")).to_have_attribute("data-base-position", str(insertion_position))
+            page.screenshot(path=str(output / "latest-edit-coordinate-mapped.png"))
+            page.locator("#designStart").fill(str(insertion_position))
+            page.locator("#designEnd").fill(str(insertion_position))
+            page.locator("#designValue").fill("C")
+            page.locator("#applyDesignEdit").click()
+            expect(page.locator("#designLatestEdit")).to_have_attribute("data-position", str(insertion_position))
+            assert page.locator("#designLatestEdit").get_attribute("data-base-position") is None
+            expect(page.locator("#designLatestEdit .design-latest-heading")).to_contain_text(
+                "Base position unavailable after prior edits")
+            page.screenshot(path=str(output / "latest-edit-coordinate-unavailable.png"))
+            receipt["latest_edit_coordinate_mapping"] = {
+                "post_insertion_original_base_position": insertion_position,
+                "inserted_base_has_no_base_position": True,
+                "no_coordinate_inference_for_inserted_base": True,
+            }
             assert not receipt["errors"], receipt["errors"]
 
         try:
@@ -784,6 +829,9 @@ def verify(output, executable=None, snapgene_directory=None):
                 expect(page.locator("#designName")).to_have_value("Annotated mature region deletion")
                 assert page.locator("#designFinalSequence").evaluate(
                     "e=>e.textContent.replace(/[\\s\\d]/g,'')") == "ATGCCTATGTAA"
+                expect(page.locator("#designLatestEdit")).to_have_attribute("data-operation", "delete")
+                expect(page.locator("#designLatestEdit")).to_have_attribute("data-position", "10")
+                expect(page.locator("#designLatestEdit .design-deletion-marker")).to_have_text("∅")
                 expect(page.locator("#designAdd")).to_be_disabled()
                 expect(page.locator("#undoDesignEdit")).to_be_disabled()
                 expect(page.locator("#redoDesignEdit")).to_be_disabled()
@@ -824,6 +872,8 @@ def verify(output, executable=None, snapgene_directory=None):
                 expect(page.locator("#designFinalSequence")).to_contain_text("MF")
                 expect(page.locator("#undoDesignEdit")).to_be_enabled()
                 expect(page.locator("#redoDesignEdit")).to_be_disabled()
+                expect(page.locator("#designLatestEdit")).to_have_attribute("data-position", "2")
+                expect(page.locator("#designLatestEdit .design-edit-context mark")).to_have_text("F")
                 assert page.evaluate("view.designDraft.operations[0].before+'→'+view.designDraft.operations[0].after") == "A→F"
                 page.screenshot(path=str(output / "redo-after-restart.png"))
                 receipt["redo_persisted"] = {"draft_restored": True, "redo_replayed_after_restart": True,

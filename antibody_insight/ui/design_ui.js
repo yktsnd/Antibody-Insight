@@ -6,6 +6,7 @@
   let libraryParts = [];
   let rendering = false;
   let previewTicket = 0;
+  let focusLatestEditOnRender = false;
 
   function candidates() {
     const select = by("designCandidate"), previous = select.value;
@@ -81,9 +82,138 @@
     table.append(body); box.append(table);
   }
 
+  function displayChangeValue(value) {
+    const sequence = String(value || "");
+    if (!sequence) return "∅";
+    if (sequence.length <= 48) return sequence;
+    const unit = draft?.base?.kind === "DNA" ? "nt" : "aa";
+    return sequence.slice(0, 24) + "…" + sequence.slice(-12) + " (" + sequence.length + " " + unit + ")";
+  }
+
+  function latestEdit() {
+    const operations = result?.operations || [];
+    return operations.length ? operations[operations.length - 1] : null;
+  }
+
+  function renderLatestEdit() {
+    const box = by("designLatestEdit");
+    box.replaceChildren(); box.hidden = true;
+    const operation = latestEdit();
+    if (!draft || !operation) return;
+    box.hidden = false;
+    box.dataset.operation = operation.type;
+    box.dataset.position = String(operation.start);
+    const operations = result?.operations || [];
+    const base = toBasePosition(operation.start, operations);
+    if (base.exact && base.position) box.dataset.basePosition = String(base.position);
+    else box.removeAttribute("data-base-position");
+
+    const action = {insert: "Insert before", replace: "Replace from", delete: "Delete from"}[operation.type] || operation.type;
+    const heading = node("div"); heading.className = "design-latest-heading";
+    heading.append(node("strong", "Latest edit"), node("span", action + " working position " + operation.start));
+    heading.append(node("small", base.exact && base.position
+      ? "Base position " + base.position : "Base position unavailable after prior edits"));
+    box.append(heading);
+
+    const values = node("div"); values.className = "design-edit-values";
+    for (const [label, value, className] of [["Before", operation.before, "design-diff-before"],
+                                             ["After", operation.after, "design-diff-after"]]) {
+      const field = node("span"); field.className = "design-edit-value";
+      field.append(node("small", label));
+      const code = node("code", displayChangeValue(value)); code.classList.add(className);
+      if (String(value || "").length > 48) code.title = "Full sequence change is recorded in the change ledger.";
+      field.append(code); values.append(field);
+    }
+    box.append(values);
+
+    const sequence = String(result?.sequence || "");
+    const changedStart = Math.min(sequence.length, Math.max(0, operation.start - 1));
+    const afterLength = String(operation.after || "").length;
+    const visibleAfterLength = Math.min(afterLength, 64);
+    const changedEnd = Math.min(sequence.length, changedStart + visibleAfterLength);
+    const contextStart = Math.max(0, changedStart - 8);
+    const contextEnd = Math.min(sequence.length, changedStart + visibleAfterLength + 8);
+    const contextLabel = node("small", sequence.length
+      ? "Design context · positions " + (contextStart + 1) + "–" + contextEnd
+      : "Design context · empty sequence");
+    contextLabel.className = "design-edit-context-label";
+    const context = node("code"); context.className = "design-edit-context";
+    context.append(document.createTextNode(sequence.slice(contextStart, changedStart)));
+    if (afterLength) {
+      context.append(node("mark", sequence.slice(changedStart, changedEnd)));
+      if (afterLength > visibleAfterLength) context.append(document.createTextNode("…"));
+    } else {
+      const marker = node("span", "∅"); marker.className = "design-deletion-marker";
+      context.append(marker);
+    }
+    context.append(document.createTextNode(sequence.slice(changedEnd, contextEnd)));
+    box.append(contextLabel, context);
+  }
+
+  function toBasePosition(position, operations) {
+    let mapped = position, exact = true, workingLength = draft.base.seq.length;
+    for (let index = 0; index < operations.length - 1; index++)
+      workingLength += String(operations[index].after || "").length - String(operations[index].before || "").length;
+    if (!workingLength) return {position: null, exact: false};
+    for (let index = operations.length - 2; index >= 0; index--) {
+      const operation = operations[index], start = operation.start;
+      const beforeLength = String(operation.before || "").length;
+      const afterLength = String(operation.after || "").length;
+      if (mapped < start) continue;
+      if (afterLength && mapped < start + afterLength) {
+        mapped = start; exact = false;
+      } else {
+        mapped += beforeLength - afterLength;
+      }
+    }
+    const latest = operations[operations.length - 1];
+    if (latest.before && draft.base.seq.slice(mapped - 1, mapped - 1 + latest.before.length) !== latest.before)
+      exact = false;
+    if (mapped < 1 || mapped > draft.base.seq.length + 1) exact = false;
+    return {position: mapped, exact};
+  }
+
+  function sequenceTextOffset(sequence, position) {
+    const index = Math.max(0, Math.min(sequence.length - 1, position - 1));
+    const row = Math.floor(index / 60), within = index % 60, rowStart = row * 60;
+    const wideRowsBefore = Math.max(0, row - 166667);
+    const prefixLength = Math.max(7, String(rowStart + 1).length) + 2;
+    return row * 75 + wideRowsBefore + prefixLength + within + Math.floor(within / 10);
+  }
+
+  function scrollSequenceTo(element, sequence, position) {
+    if (!sequence.length || !element.getBoundingClientRect().height) return false;
+    const text = element.firstChild;
+    if (!text || text.nodeType !== Node.TEXT_NODE || !text.length) return false;
+    const offset = Math.min(text.length - 1, sequenceTextOffset(sequence, position));
+    const range = document.createRange();
+    range.setStart(text, offset); range.setEnd(text, Math.min(text.length, offset + 1));
+    const target = range.getBoundingClientRect(), bounds = element.getBoundingClientRect();
+    if (!target.height) return false;
+    const scrollTarget = target.top - bounds.top + element.scrollTop - element.clientHeight * 0.35;
+    element.scrollTop = Math.max(0, scrollTarget);
+    return true;
+  }
+
+  function focusLatestEdit() {
+    const operations = result?.operations || [];
+    const operation = operations.length ? operations[operations.length - 1] : null;
+    if (!operation) return true;
+    const afterLength = String(operation.after || "").length;
+    const designPosition = afterLength
+      ? operation.start + Math.min(afterLength - 1, Math.floor(afterLength / 2))
+      : Math.min(operation.start, result.sequence.length);
+    let focused = scrollSequenceTo(by("designFinalSequence"), result.sequence, designPosition);
+    const base = toBasePosition(operation.start, operations);
+    if (base.exact && base.position && draft.base.seq.length)
+      focused = scrollSequenceTo(by("designBaseSequence"), draft.base.seq, base.position) || focused;
+    return focused;
+  }
+
   function renderResult() {
     by("designBaseSequence").textContent = draft ? sequenceText(draft.base.seq) : "";
     by("designFinalSequence").textContent = result ? sequenceText(result.sequence) : "";
+    renderLatestEdit();
     const qc = by("designQC"); qc.replaceChildren();
     if (draft && result) {
       const before = draft.base.seq.length, after = result.length;
@@ -115,6 +245,12 @@
       by("designReferenceNotice").hidden = true;
     }
     renderLedger();
+    if (focusLatestEditOnRender) {
+      focusLatestEditOnRender = false;
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        if (!focusLatestEdit()) focusLatestEditOnRender = true;
+      }));
+    }
   }
 
   function renderValidation() {
@@ -222,6 +358,7 @@
     draft.operations = calculated.operations;
     draft.redoOperations = redoOperations;
     result = calculated;
+    focusLatestEditOnRender = calculated.operations.length > 0;
     draft.committedComponent = null;
     draft.intent = by("designIntent").value;
     draft.name = by("designName").value;
@@ -385,6 +522,7 @@
     if (saved?.base && typeof saved.base.seq === "string") {
       draft = {...saved, operations: Array.isArray(saved.operations) ? saved.operations : [],
         redoOperations: Array.isArray(saved.redoOperations) ? saved.redoOperations : []};
+      focusLatestEditOnRender = draft.operations.length > 0;
       sources();
       preview().catch(report);
     } else if (!draft?.committedComponent) {
