@@ -85,6 +85,18 @@ SEQUENCE_ANALYSIS_SCHEMA = """CREATE TABLE IF NOT EXISTS sequence_analysis(
  host TEXT NOT NULL CHECK(host IN ('human','mouse')), input_sha256 TEXT NOT NULL, reference_sha256 TEXT NOT NULL,
  method_version TEXT NOT NULL, software_version TEXT NOT NULL, payload TEXT NOT NULL, imported TEXT NOT NULL,
  UNIQUE(component,feature_index,host,input_sha256,reference_sha256,method_version,software_version))"""
+RNA_ANALYSIS_SCHEMA = """CREATE TABLE IF NOT EXISTS rna_analysis(
+ id TEXT PRIMARY KEY, component TEXT NOT NULL REFERENCES component, feature_index INTEGER NOT NULL CHECK(feature_index>=0),
+ region_key TEXT NOT NULL, input_sha256 TEXT NOT NULL, rna_sequence_sha256 TEXT NOT NULL,
+ parameters_sha256 TEXT NOT NULL, method_version TEXT NOT NULL, software_version TEXT NOT NULL,
+ payload TEXT NOT NULL, imported TEXT NOT NULL,
+ UNIQUE(component,feature_index,region_key,input_sha256,rna_sequence_sha256,parameters_sha256,method_version,software_version))"""
+RNA_POSITION_SCHEMA = """CREATE TABLE IF NOT EXISTS rna_position_metric(
+ analysis_id TEXT NOT NULL REFERENCES rna_analysis(id) ON DELETE CASCADE,
+ component TEXT NOT NULL REFERENCES component, position INTEGER NOT NULL CHECK(position>0),
+ symbol TEXT NOT NULL, rna_base TEXT NOT NULL, transcript_position INTEGER NOT NULL CHECK(transcript_position>0),
+ value REAL NOT NULL CHECK(value>=0 AND value<=1),
+ PRIMARY KEY(analysis_id,transcript_position))"""
 
 
 def has_table(db,name):
@@ -192,19 +204,44 @@ def commit_position_metrics(path,packet,component):
 
 
 def position_metrics(db,component,first,last,selected=""):
-    if not has_table(db,"position_metric"):
-        return dict(tracks=[],values=[],selected=None)
-    groups=db.execute("""SELECT metric,unit,conditions,source,MIN(value) AS minimum,MAX(value) AS maximum,
-        COUNT(*) AS positions,COUNT(value) AS measured FROM position_metric
-        WHERE component=? GROUP BY metric,unit,conditions,source ORDER BY MIN(rowid)""",(component,)).fetchall()
+    groups=[]
+    if has_table(db,"position_metric"):
+        groups=db.execute("""SELECT metric,unit,conditions,source,MIN(value) AS minimum,MAX(value) AS maximum,
+            COUNT(*) AS positions,COUNT(value) AS measured FROM position_metric
+            WHERE component=? GROUP BY metric,unit,conditions,source ORDER BY MIN(rowid)""",(component,)).fetchall()
     tracks=[]
     for row in groups:
         track=dict(row)
         track["key"]=position_track_key(track["metric"],track["unit"],track["conditions"],track["source"])
         tracks.append(track)
+    analyses=[]
+    if has_table(db,"rna_analysis") and has_table(db,"rna_position_metric"):
+        analyses=db.execute("""SELECT a.id,a.payload,MIN(m.value) AS minimum,MAX(m.value) AS maximum,
+            COUNT(m.position) AS positions,COUNT(m.value) AS measured
+            FROM rna_analysis a LEFT JOIN rna_position_metric m ON m.analysis_id=a.id
+            WHERE a.component=? GROUP BY a.id ORDER BY a.imported,a.feature_index""",(component,)).fetchall()
+    rna_tracks={}
+    for row in analyses:
+        payload=json.loads(row["payload"])
+        key="rna:"+row["id"]
+        track={"key":key,"metric":"Local unpaired probability (RNAplfold u=1)",
+               "unit":"probability","conditions":payload["conditions"],"source":payload["source"],
+               "minimum":row["minimum"],"maximum":row["maximum"],
+               "positions":row["positions"],"measured":row["measured"],"region":payload["region"],
+               "feature":payload["feature"],"kind":"RNA computed"}
+        tracks.append(track)
+        rna_tracks[key]=(track,row["id"])
     active=next((track for track in tracks if track["key"]==selected),None)
     if active is None:
         return dict(tracks=tracks,values=[],selected=None)
+    if active["key"] in rna_tracks:
+        track,analysis_id=rna_tracks[active["key"]]
+        if not has_table(db,"rna_position_metric"):
+            return dict(tracks=tracks,values=[],selected=track)
+        values=[dict(row) for row in db.execute("""SELECT position,symbol,value,transcript_position,rna_base
+            FROM rna_position_metric WHERE analysis_id=? AND position BETWEEN ? AND ?
+            ORDER BY transcript_position""",(analysis_id,first,last))]
+        return dict(tracks=tracks,values=values,selected=track)
     values=[dict(row) for row in db.execute("""SELECT position,symbol,value,row_no FROM position_metric
         WHERE component=? AND metric=? AND unit=? AND conditions=? AND source=? AND position BETWEEN ? AND ?
         ORDER BY position""",(component,active["metric"],active["unit"],active["conditions"],active["source"],first,last))]
@@ -269,6 +306,18 @@ def measurements(db):
                     hash=row["hash"],imported=row["imported"],statistic="Individual",replicate_set="",
                     error_type=None,error=None,n=None,component=row["component"],
                     feature_index=row["feature_index"],region="Whole CDS"))
+    if has_table(db,"rna_analysis"):
+        analyses=db.execute("""SELECT a.*,c.candidate,c.label AS component_label,c.filename,c.hash
+            FROM rna_analysis a JOIN component c ON c.id=a.component ORDER BY c.rowid,a.imported,a.feature_index""")
+        for row in analyses:
+            payload=json.loads(row["payload"])
+            rows.append(dict(id=row["id"]+":MFE",candidate=row["candidate"],metric="RNA MFE",
+                value=payload["mfe_kcal_mol"],unit="kcal/mol",kind="Sequence computed",
+                sample=row["component_label"]+" · "+payload["feature"]+" · "+payload["region"],
+                conditions=payload["conditions"],source=payload["source"],event_time="",
+                filename=row["filename"],row_no=row["feature_index"]+1,hash=row["hash"],imported=row["imported"],
+                statistic="Individual",replicate_set="",error_type=None,error=None,n=None,
+                component=row["component"],feature_index=row["feature_index"],region=payload["region"]))
     return rows,summaries
 
 
@@ -335,6 +384,108 @@ def commit_codon_analysis(path,component,payload):
         result.update(created=row["imported"],reused=inserted.rowcount==0)
         result["id"]=db.execute("""SELECT id FROM sequence_analysis WHERE component=? AND feature_index=?
             AND host=? AND input_sha256=? AND reference_sha256=? AND method_version=? AND software_version=?""",identity).fetchone()[0]
+        return result
+
+
+def rna_analysis(db,component,analysis_id):
+    if not has_table(db,"rna_analysis"):
+        return None
+    row=db.execute("SELECT id,payload,imported FROM rna_analysis WHERE component=? AND id=?",(component,analysis_id)).fetchone()
+    if row is None:
+        return None
+    result=json.loads(row["payload"])
+    result.update(id=row["id"],created=row["imported"],reused=True,position_track_key="rna:"+row["id"])
+    return result
+
+
+def find_rna_analysis(db,identity):
+    if not has_table(db,"rna_analysis"):
+        return None
+    key=tuple(identity[name] for name in (
+        "component","feature_index","region_key","input_sha256","rna_sequence_sha256",
+        "parameters_sha256","method_version","software_version"))
+    row=db.execute("""SELECT id,payload,imported FROM rna_analysis WHERE component=? AND feature_index=?
+        AND region_key=? AND input_sha256=? AND rna_sequence_sha256=? AND parameters_sha256=?
+        AND method_version=? AND software_version=?""",key).fetchone()
+    if row is None:
+        return None
+    result=json.loads(row["payload"])
+    result.update(id=row["id"],created=row["imported"],reused=True,position_track_key="rna:"+row["id"])
+    return result
+
+
+def commit_rna_analysis(path,component,payload):
+    required=("feature_index","region_key","input_sha256","rna_sequence_sha256","parameters_sha256",
+              "method_version","software_version")
+    identity={key:payload.get(key) for key in ("component",*required)} if isinstance(payload,dict) else {}
+    if (identity.get("component")!=component or type(identity.get("feature_index")) is not int
+            or identity["feature_index"]<0 or any(
+                not isinstance(identity.get(key),str) or not identity.get(key)
+                for key in required if key!="feature_index")):
+        raise ValueError("The RNA analysis is missing its exact sequence and condition identity.")
+    sequence=payload.get("rna_sequence")
+    structure=payload.get("structure")
+    positions=payload.get("position_values")
+    mfe=payload.get("mfe_kcal_mol")
+    if (payload.get("strand") not in (-1,1)
+            or not isinstance(sequence,str) or not sequence or set(sequence)-set("ACGU")
+            or hashlib.sha256(sequence.encode("ascii")).hexdigest()!=identity["rna_sequence_sha256"]
+            or not isinstance(structure,str) or len(structure)!=len(sequence)
+            or set(structure)-set("().") or type(mfe) not in (int,float) or not math.isfinite(mfe)
+            or not isinstance(positions,list) or len(positions)!=len(sequence)):
+        raise ValueError("The RNA folding result does not match its sequence or coordinate map.")
+    for index,item in enumerate(positions,1):
+        value=item.get("value") if isinstance(item,dict) else None
+        if (type(item.get("position")) is not int or item["position"]<1
+                or type(item.get("transcript_position")) is not int or item["transcript_position"]!=index
+                or item.get("rna_base")!=sequence[index-1]
+                or not isinstance(item.get("symbol"),str) or len(item["symbol"])!=1 or item["symbol"] not in "ACGT"
+                or type(value) not in (int,float)
+                or not math.isfinite(value) or not 0<=value<=1):
+            raise ValueError("The RNA local-probability track has invalid positions or values.")
+    with connection(path) as db:
+        db.execute("BEGIN")
+        target=db.execute("SELECT seq,hash FROM component WHERE id=? AND kind='DNA'",(component,)).fetchone()
+        if target is None:
+            raise ValueError("The selected DNA component is unavailable.")
+        actual_hash=hashlib.sha256(target["seq"].encode("ascii")).hexdigest()
+        if actual_hash!=identity["input_sha256"]:
+            raise ValueError("The registered DNA changed; calculate the RNA metrics again.")
+        if payload.get("source_sha256")!=target["hash"]:
+            raise ValueError("The RNA analysis source file does not match the selected DNA component.")
+        db.execute(RNA_ANALYSIS_SCHEMA)
+        db.execute(RNA_POSITION_SCHEMA)
+        key=tuple(identity[name] for name in (
+            "component","feature_index","region_key","input_sha256","rna_sequence_sha256",
+            "parameters_sha256","method_version","software_version"))
+        stored_payload={key:value for key,value in payload.items() if key!="position_values"}
+        inserted=db.execute("""INSERT OR IGNORE INTO rna_analysis
+            (id,component,feature_index,region_key,input_sha256,rna_sequence_sha256,parameters_sha256,
+             method_version,software_version,payload,imported) VALUES(?,?,?,?,?,?,?,?,?,?,?)""",
+            (uid(),*key,json.dumps(stored_payload,ensure_ascii=False,allow_nan=False),now()))
+        row=db.execute("""SELECT id,payload,imported FROM rna_analysis WHERE component=? AND feature_index=?
+            AND region_key=? AND input_sha256=? AND rna_sequence_sha256=? AND parameters_sha256=?
+            AND method_version=? AND software_version=?""",key).fetchone()
+        if row is None:
+            raise ValueError("The RNA folding result could not be saved.")
+        if inserted.rowcount:
+            analysis_id=db.execute("""SELECT id FROM rna_analysis WHERE component=? AND feature_index=?
+                AND region_key=? AND input_sha256=? AND rna_sequence_sha256=? AND parameters_sha256=?
+                AND method_version=? AND software_version=?""",key).fetchone()[0]
+            for item in positions:
+                if (item["position"]>len(target["seq"])
+                        or target["seq"][item["position"]-1].upper()!=item["symbol"]):
+                    raise ValueError("The RNA position track does not match the registered DNA bases.")
+                expected_base=item["symbol"].replace("T","U") if payload.get("strand")==1 else {
+                    "A":"U","C":"G","G":"C","T":"A"}[item["symbol"]]
+                if item["rna_base"]!=expected_base:
+                    raise ValueError("The RNA position track does not match the CDS transcription strand.")
+                db.execute("INSERT INTO rna_position_metric VALUES(?,?,?,?,?,?,?)",
+                    (analysis_id,component,item["position"],item["symbol"],item["rna_base"],
+                     item["transcript_position"],item["value"]))
+        result=json.loads(row["payload"])
+        result.update(id=row["id"],created=row["imported"],reused=inserted.rowcount==0,
+                      position_track_key="rna:"+row["id"])
         return result
 
 

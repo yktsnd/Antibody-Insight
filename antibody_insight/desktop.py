@@ -847,6 +847,42 @@ class Desktop:
             saved=project.commit_codon_analysis(path,component,result)
         return saved
 
+    def rna_metric_options(self,session,component,analysis_id=""):
+        from . import codon_metrics
+        if not isinstance(analysis_id,str):
+            raise ValueError("The saved RNA analysis selection is invalid.")
+        with self._lock:
+            self._check(session)
+            detail=project.component_detail(self._path,component)
+            with project.connection(self._path) as db:
+                analysis=project.rna_analysis(db,component,analysis_id) if analysis_id else None
+        result={"features":codon_metrics.feature_options(detail),"analysis":analysis}
+        with self._lock:
+            self._check(session)
+        return result
+
+    def calculate_rna_metrics(self,session,component,feature_index,scope="whole",start=None,end=None):
+        from . import rna_metrics
+        with self._lock:
+            self._check(session)
+            detail=project.component_detail(self._path,component)
+            path=self._path
+            prepared=rna_metrics.prepare(detail,feature_index,scope,start,end)
+            identity={key:prepared[key] for key in (
+                "component","feature_index","region_key","input_sha256","rna_sequence_sha256",
+                "parameters_sha256","method_version","software_version")}
+            with project.connection(path) as db:
+                cached=project.find_rna_analysis(db,identity)
+            if cached is not None:
+                return cached
+        result=rna_metrics.calculate(detail,feature_index,scope,start,end,prepared)
+        with self._lock:
+            self._check(session)
+            if self._path!=path:
+                raise ValueError("The project changed during RNA analysis.")
+            saved=project.commit_rna_analysis(path,component,result)
+        return saved
+
     def hydropathy_scale(self,session):
         from .properties import residue_hydropathy
         with self._lock:

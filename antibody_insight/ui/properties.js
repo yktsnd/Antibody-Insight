@@ -16,7 +16,7 @@ function updateProperties(){
   by("propertiesScope").value=visible?"visible":"whole";
   by("propertiesRange").textContent=start+"–"+end+(detail.kind==="DNA"?" nt":" aa");
   const key=[project.session,detail.id,start,end,position,range?.start??"",range?.end??"",view.positionMetric||"",
-    view.codonHost||"human",view.codonFeature??""].join("|");
+    view.codonHost||"human",view.codonFeature??"",view.rnaScope||"whole"].join("|");
   if(activePropertyRequest?.key===key)return;
   const rangeKey=[project.session,detail.id,start,end].join("|");
   const previous=activePropertyRequest;
@@ -37,13 +37,15 @@ function updateProperties(){
   Promise.all([
     api().sequence_properties(project.session,detail.id,start,end,position),
     api().position_metrics(project.session,detail.id,metricStart,metricEnd,view.positionMetric||""),
-    detail.kind==="DNA"?api().codon_metric_options(project.session,detail.id):Promise.resolve(null)
-  ]).then(([data,external,codon])=>{
+    detail.kind==="DNA"?api().codon_metric_options(project.session,detail.id):Promise.resolve(null),
+    detail.kind==="DNA"?api().rna_metric_options(project.session,detail.id,view.rnaAnalysisId||""):Promise.resolve(null)
+  ]).then(([data,external,codon,rna])=>{
     if(activePropertyRequest!==request)return;
     const methodOpen=result.querySelector(".property-method")?.open;
     drawPositionMetricControls(external.tracks||[]);
     globalThis.setStructurePositionMetric(detail.id,external,{first:metricStart,last:metricEnd,length:detail.seq.length});
     drawCodonMetricControls(codon);
+    drawRnaMetricControls(rna,{visible:{start:window.start+1,end:window.end},selection:range});
     result.replaceChildren();
     drawProperties(result,data,position,methodOpen,range,external);
   }).catch(error=>{
@@ -105,11 +107,59 @@ function drawCodonMetricControls(data){
   panel.append(description,summary,limitation,method,usage);
 }
 
+function drawRnaMetricControls(data,ranges={}){
+  const controls=by("rnaMetricControls"),scope=by("rnaMetricScope"),button=by("calculateRnaMetrics");
+  const status=by("rnaMetricStatus"),panel=by("rnaMetricResult");
+  if(detail?.kind!=="DNA"||!view.propertiesOpen){controls.hidden=true;panel.replaceChildren();return;}
+  const options=data?.features||[];
+  const selected=options.find(item=>item.index===Number(view.codonFeature));
+  if(!selected){controls.hidden=true;panel.replaceChildren();return;}
+  controls.hidden=false;
+  scope.value=view.rnaScope||"whole";
+  const region=scope.value==="visible"?ranges.visible:scope.value==="selection"?ranges.selection:null;
+  const rangeAvailable=scope.value==="whole"||Boolean(region&&region.start<=region.end);
+  button.disabled=!selected.available||!rangeAvailable;
+  status.textContent=!selected.available?selected.reason:!rangeAvailable
+    ?(scope.value==="selection"?"Select a DNA range first.":"The visible DNA range is unavailable."):"";
+  const start=region?.start,end=region?.end;
+  const regionKey=scope.value==="whole"?"whole":scope.value+":"+start+":"+end;
+  const saved=data?.analysis;
+  const analysis=saved?.feature_index===selected.index&&saved.region_key===regionKey?saved:null;
+  panel.replaceChildren();
+  if(!analysis){
+    if(selected.available)panel.append(node("p","RNA folding runs on request and is saved with its input range and conditions."));
+    return;
+  }
+  const heading=node("p",analysis.feature+" · "+analysis.region+" · "+Number(analysis.mfe_kcal_mol).toFixed(2)+" kcal/mol");
+  heading.className="rna-metric-summary";
+  const trackNote=node("p","Local unpaired probability is aligned to DNA positions. Select its position track to inspect bases and color the corresponding sequence.");
+  trackNote.className="property-note";
+  const folded=node("details"),label=node("summary","RNA structure · "+analysis.rna_sequence.length+" nt");
+  const pre=node("pre");pre.className="rna-structure";
+  const lines=[];
+  for(let offset=0;offset<analysis.rna_sequence.length;offset+=80){
+    const end=offset+80;
+    lines.push((offset+1)+"–"+Math.min(end,analysis.rna_sequence.length)+"  "+analysis.rna_sequence.slice(offset,end));
+    lines.push("          "+analysis.structure.slice(offset,end));
+  }
+  pre.textContent=lines.join("\n");folded.append(label,pre);
+  const method=node("details"),title=node("summary","Method and provenance");
+  method.append(title,node("p",analysis.method),node("p",analysis.conditions),node("p",analysis.interpretation),
+    node("p","DNA source · "+analysis.source_filename+" · SHA-256 "+analysis.source_sha256),
+    node("p","RNA sequence SHA-256 "+analysis.rna_sequence_sha256),
+    node("p",analysis.software_version+" · "+analysis.created+(analysis.reused?" · reused saved result":" · saved result")));
+  panel.append(heading,trackNote,folded,method);
+}
+
 function drawPositionMetricControls(tracks){
   const controls=by("positionMetricControls"),wrap=by("positionMetricSelectWrap"),select=by("positionMetric");
   controls.hidden=!project||!detail||!view.propertiesOpen;
   const available=tracks.some(track=>track.key===view.positionMetric);
-  if(view.positionMetric&&!available)view.positionMetric="";
+  if(view.positionMetric&&!available){
+    view.positionMetric="";
+    view.positionMetricByComponent ??={};
+    view.positionMetricByComponent[detail.id]="";
+  }
   wrap.hidden=!tracks.length;
   select.replaceChildren(node("option","Built-in property track"));select.lastChild.value="";
   for(const track of tracks){
@@ -139,7 +189,7 @@ function drawProperties(panel,data,position,methodOpen,range,external){
   }
   const focus=data.track.find(item=>item.position===position);
   const selected=external?.selected, externalRows=new Map((external?.values||[]).map(item=>[item.position,item]));
-  const title=selected?selected.metric+" · Imported position track":
+  const title=selected?selected.metric+(selected.kind==="RNA computed"?" · RNA position track":" · Imported position track"):
     dna?"Local GC (21 nt)":"Residue hydropathy · Kyte–Doolittle";
   const externalValue=externalRows.get(position)?.value;
   const focusValue=selected?(externalValue==null?"No value recorded":formatTrackValue(externalValue)+" "+selected.unit):
@@ -190,7 +240,7 @@ function drawProperties(panel,data,position,methodOpen,range,external){
         " The GC window "+(data.track_circular?"wraps at the origin with each base counted once.":"is shortened at the ends.")
       : "Average mass, pI and charge model one unmodified chain with free termini. ε₂₈₀ assumes reduced cysteines. Hydropathy uses the Kyte–Doolittle scale.")),
     node("p","A dash marks an unavailable value. The position track follows the registered record."));
-  if(selected)method.append(node("p","External track · "+selected.metric+" · "+selected.unit+" · "+selected.conditions+" · "+selected.source+
+  if(selected)method.append(node("p",(selected.kind==="RNA computed"?"Calculated track · ":"External track · ")+selected.metric+" · "+selected.unit+" · "+selected.conditions+" · "+selected.source+
     " · "+selected.measured+" numeric values across "+selected.positions+" recorded positions · range "+
     (minimum==null||maximum==null?"unavailable":formatTrackValue(minimum)+"–"+formatTrackValue(maximum))));
   panel.append(list,readout,track,method);
@@ -322,6 +372,9 @@ action("propertiesScope",()=>{
 },"change");
 action("positionMetric",()=>{
   view.positionMetric=by("positionMetric").value;
+  view.positionMetricByComponent ??={};
+  view.positionMetricByComponent[view.component]=view.positionMetric;
+  view.positionMetricComponent=view.component;
   updateProperties();return save();
 },"change");
 action("codonMetricHost",()=>{
@@ -329,6 +382,9 @@ action("codonMetricHost",()=>{
 },"change");
 action("codonMetricFeature",()=>{
   view.codonFeature=Number(by("codonMetricFeature").value);activePropertyRequest=null;updateProperties();return save();
+},"change");
+action("rnaMetricScope",()=>{
+  view.rnaScope=by("rnaMetricScope").value;activePropertyRequest=null;updateProperties();return save();
 },"change");
 action("calculateCodonMetrics",async()=>{
   if(!project||detail?.kind!=="DNA")return;
@@ -341,6 +397,41 @@ action("calculateCodonMetrics",async()=>{
     if(project?.session!==session)return;
     project=updated;prepareMetric();drawTree();drawPlot();
     activePropertyRequest=null;updateProperties();
+  }finally{
+    button.disabled=false;
+  }
+});
+action("calculateRnaMetrics",async()=>{
+  if(!project||detail?.kind!=="DNA")return;
+  const session=project.session,component=detail.id,scope=by("rnaMetricScope").value;
+  let start=null,end=null;
+  if(scope==="visible"){
+    const window=sequenceWindow();start=window.start+1;end=window.end;
+  }else if(scope==="selection"){
+    const range=activeSequenceRange();
+    if(!range){by("rnaMetricStatus").textContent="Select a DNA range first.";return;}
+    ({start,end}=range);
+  }
+  const button=by("calculateRnaMetrics"),status=by("rnaMetricStatus");
+  button.disabled=true;status.textContent="Calculating…";
+  try{
+    const analysis=await api().calculate_rna_metrics(
+      session,component,Number(by("codonMetricFeature").value),scope,start,end);
+    if(project?.session!==session)return;
+    view.rnaAnalysisId=analysis.id;
+    view.rnaAnalysisIdByComponent ??={};
+    view.rnaAnalysisIdByComponent[component]=analysis.id;
+    view.positionMetric=analysis.position_track_key;
+    view.positionMetricByComponent ??={};
+    view.positionMetricByComponent[component]=view.positionMetric;
+    view.positionMetricComponent=component;
+    await save();
+    const updated=await api().current();
+    if(project?.session!==session)return;
+    project=updated;prepareMetric();drawTree();drawPlot();
+    activePropertyRequest=null;updateProperties();
+  }catch(error){
+    status.textContent=error.message||String(error);
   }finally{
     button.disabled=false;
   }

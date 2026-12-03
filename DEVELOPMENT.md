@@ -574,7 +574,31 @@ GDPa1公開資料のBevacizumab/Trastuzumab 2候補で、Titer×human-reference 
 
 全146回帰試験、Pythonコンパイル、JavaScript構文、`git diff --check`が成功。`build.ps1`でWindows配布物を再構築し、ZIPは36,010,890 bytes、SHA-256 `A5C0751F03F3D054629066DC9E8F9038C42FD69ED05D0999E0543C911C76817A`、実行ファイルSHA-256 `E65E0B0D8133B03E0DCE2CC346121147FD409FFDAE7E21D1BFC9A66C6FD07D17`。最終GUI再走は当該実行ファイルを使用した。
 
-追跡上の状態：R-18/R-27の同候補散布と双方向選択をこのシナリオで確認。R-29/AC-04は標準核CDSのコドン頻度・CAI/tAI/GCと結果保持まで部分確認し、RNAfold/局所RNA、他計算・統合受入は残る。R-32の完全一致計算結果再利用は単体試験で確認。V-07はCAI/tAI定義と境界計算の技術確認まで部分確認。AC-07は二候補による実データ往復だけで部分確認し、合格にしない。ヒト/マウス参照プロファイルの再配布・商用利用条件は公式ページで明示を確認できず、`THIRD_PARTY.md`のとおり未解決。GDPa1のCSV・mmCIF原本とローカル案件は配布物に含めていない。研究者本人の受入、長時間メモリ、複数モニター/DPI、大規模負荷試験は今回の確認対象外。
+追跡上の状態：R-18/R-27の同候補散布と双方向選択をこのシナリオで確認。R-29/AC-04は標準核CDSのコドン頻度・CAI/tAI/GCと結果保持まで部分確認。後続のRNAfold実装記録で局所RNA予測・位置トラックの実装とソース/配布版GUIは確認したが、同義コドン設計の一連の比較・成熟AA一致を含むAC-04全体は未確認。AC-07もRNA実測データとの統合がなく部分確認で、合格にしない。R-32の完全一致計算結果再利用は単体試験で確認。V-07はCAI/tAIとRNA指標の定義・境界計算まで部分確認であり、他手法・統合受入が残る。ヒト/マウス参照プロファイルの再配布・商用利用条件は公式ページで明示を確認できず、`THIRD_PARTY.md`のとおり未解決。GDPa1のCSV・mmCIF原本とローカル案件は配布物に含めていない。研究者本人の受入、長時間メモリ、複数モニター/DPI、大規模負荷試験は今回の確認対象外。
+
+## 2026-12-03 AC-07 RNA構造・位置トラック（変更前スコープ）
+
+対象は聞き取りQ2・Q3・Q4・Q11・Q20・Q35・Q42、要求R-23・R-27・R-29・R-32・R-37、AC-04・AC-07、V-03・V-07・V-09。CAI/tAIに加えてRNAfold由来の構造・エネルギーと位置依存情報を必要時に確認し、Plot・元配列・構造へ往復したいという要求を扱う。過剰設計を避け、任意パラメータ編集やサーバー計算は加えず、固定の説明可能な標準条件を明示操作で計算する。
+
+入力は登録済みDNAと翻訳が検証済みのCDS、範囲（whole CDS・現在の可視DNA範囲・ユーザー選択DNA範囲）、5′→3′のCDS転写配列、および固定条件（37°C、RNAfold MFEの標準エネルギーパラメータ、RNAplfold W/L=min(70, 範囲長)、u=1）とする。既知のCDS exonだけを転写方向へつなぎ、部分開始塩基を除き、入力DNA上の各塩基座標を保持する。選択範囲にCDS塩基がなければ計算しない。出力はRNAfold構造・MFE（kcal/mol）、RNAplfold由来各塩基の局所1塩基非対合確率、DNA上の1-based位置対応、入力/転写配列ハッシュ、CDS/範囲/鎖、温度・window・span・ulength等の条件、ライブラリ/手法/アプリ版、算出日時とし、SQLiteへローカル保存する。MFEは配列依存の折り畳み予測値であり、mRNA量・半減期・翻訳速度の測定値とは表示・解釈とも区別する。局所確率はRNAplfoldの窓付き平衡確率であり、MFE局所エネルギーや実測構造と呼ばない。
+
+正常例は順鎖・逆鎖・join CDSで転写順と元DNA位置を独立照合し、同一条件再要求が保存値を再利用し、配列・領域・条件・ライブラリ版が変われば再計算すること。MFEの算出値を同じ候補のSequence computed系列としてPlotからCDSへ戻し、塩基確率は元DNAの位置トラックに保つ。塩基確率をアミノ酸構造上の残基物性として平均着色しない。RNA塩基から注釈codon、翻訳残基、構造座標への往復は既存の正確な位置対応を使う。案件再開後も対象・値・条件を復元できること。境界例は翻訳未検証/未注釈CDS、範囲外・CDS外・配列長0、曖昧な塩基、対応長/確率が不正なライブラリ出力を明示理由で拒否し、reported observationを変更しないこと。RNAfoldおよびデータ/コードのライセンス区分は第三者構成として明示し、商用再配布可否は別途確認する。今回の公開GDPa1データにRNA測定・条件はないため、RNA値・相関・予測妥当性を補作せず、AC-07全体合格とはしない。ソース版と配布版の実GUI、保存再開、Plotリンクを別途実測する。
+
+実装着手後の科学的対応確認で、位置依存RNA確率を残基ごとに平均して構造へ投影する初期案は採用しないと記録した。単一塩基のRNA確率はアミノ酸や蛋白質表面の測定・物性ではない。DNA配列の選択を既存の注釈CDS/翻訳/構造対応へ渡して構造残基を示し、RNA確率そのものは元の転写塩基位置に表示することで、別単位間の意味を混同せず研究者の往復を保つ。
+
+### 実装・検証結果
+
+`antibody_insight/rna_metrics.py`にViennaRNA 2.8.0によるRNAfold MFE/構造とRNAplfold u=1の位置確率を追加した。verified CDSだけを使い、順鎖・逆鎖・join・`codon_start`を扱い、転写順RNA位置からDNAの1-based座標へ対応する。計算結果・条件・配列ハッシュ・ソフトウェア版と位置トラックをSQLiteへ保存し、同一入力では結果を再利用する。MFEは`Sequence computed`としてPlotと完全一致CDSへ戻り、pUはDNA塩基トラックに限って表示する。
+
+実装初期の`fold_compound.probs_window` Python callbackは、2 nt範囲計算後に続くBiopython GenBank解析でWindows access violationを再現した。ViennaRNA公式の`pfl_fold_up`が返す1-based確率行列を使用し、行数・確率・モデル既定値を照合する形に変更した。同じ回帰プロセス内で短い範囲計算後にGenBankを再解析できることを含め、全試験で再走した。2 nt範囲では塩基対を作れない既定turn条件のため各pU1は1.0となる。
+
+RNA pUを残基物性として扱わず、DNA塩基8 → 翻訳残基2 → 構造author Chain A / 10A → 同じDNA塩基8へ戻る。単一塩基から移動した時も元の塩基位置を保存し、ペプチド側で別残基を選んだ場合はその残基のコドンへ戻す。位置トラックの選択はコンポーネントごとに保存し、DNAとペプチド間の移動でRNAトラックを失わない。
+
+ソース版とWindows配布版のWebView2 158.0.4370.45で、合成比較プロジェクトの初回起動・再開を操作した。選択範囲DNA 8–9の2塩基計算、MFE Plotから別候補を経て元のDNA/CDSへ戻る操作、pU1トラックから塩基・構造間の往復、同一候補内の別DNA成分へ移動後に元のRNA値・トラックを復元する操作、再開後のDNA範囲・値・トラックを照合した。両版ともJavaScript page errorは0件。実画面は[ソース版の塩基→構造](docs/evidence/windows/priority-two/rnafold-20261203/source-release-candidate/rna-base-to-structure.png)、[配布版のRNA/Plot](docs/evidence/windows/priority-two/rnafold-20261203/package-release-candidate/rna-folding-and-local-track.png)。機械出力は[ソース実測](docs/evidence/windows/priority-two/rnafold-20261203/source-release-candidate/desktop.json)・[配布実測](docs/evidence/windows/priority-two/rnafold-20261203/package-release-candidate/desktop.json)。
+
+回帰156件、Pythonコンパイル、全UI JavaScript構文、`git diff --check`、`build.ps1`が成功した。配布ZIPは38,393,757 bytes、SHA-256 `2E19AA1C74D95D7F4337BE268FD5B0E8F40C88842AF06F889F732775F606A048`。配布フォルダでRNA拡張モジュール、`viennarna.libs`、ViennaRNA `COPYING`の存在を確認し、その実行ファイルで上記GUIを完走した。再現条件・試験対象・未検証範囲は[RNA実測記録](docs/evidence/windows/priority-two/rnafold-20261203/summary.ja.md)に記録した。
+
+本変更で追跡するのはR-23（塩基位置トラック）、R-27（同一指標のPlot往復）、R-29（内部RNA計算）、R-32（条件付き保存・再利用）、V-03（第三者条件）、V-07（計算定義）、V-09（塩基から構造への位置対応）。この合成実測はAC-04の同義コドン設計検証を代替しない。AC-07は部分確認のままで、GDPa1公開CSVには対応するRNA測定値・実験条件がなく、予測妥当性・発現相関を検証していない。ViennaRNAの原文ライセンスは配布物へ含めたが、商用製品への組み込み・有償再配布の確認は未了である。
 
 ## 2026-12-02 外部位置指標による構造着色（変更前スコープ）
 

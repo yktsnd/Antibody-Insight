@@ -4,3 +4,4 @@ numpy==2.5.5
 openpyxl==3.1.5
 defusedxml==0.7.1
 pywebview==6.2.1
+ViennaRNA==2.8.0
