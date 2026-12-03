@@ -132,7 +132,7 @@ def build_project(path, data_dir):
     rows = {row["antibody_name"].casefold(): row for row in csv.DictReader(io.StringIO(raw_csv.decode("utf-8-sig")))
             if row["antibody_name"].casefold() in CASES}
     if set(rows) != set(CASES):
-        raise AssertionError("GDPa1 CSV must contain the two named antibody rows.")
+        raise AssertionError("GDPa1 CSV is missing one or more named antibody rows.")
 
     records = []
     candidate_ids, component_ids = {}, {}
@@ -567,15 +567,16 @@ def run_workflow(path, output_dir, executable, setup):
             page.locator("#codonMetricHost").select_option("human")
             expected_feature = str(setup["codon_metrics"][candidate]["feature_index"])
             page.locator("#codonMetricFeature").select_option(expected_feature)
-            page.locator("#calculateCodonMetrics").click()
-            # The previous candidate's complete result remains visible during asynchronous calculation.
-            expect(page.locator("#calculateCodonMetrics")).to_be_enabled(timeout=30000)
-            expect(page.locator("#codonMetricResult .codon-values dd")).to_have_count(3, timeout=30000)
-            ui_values = page.locator("#codonMetricResult .codon-values dd").all_text_contents()
             observed = setup["codon_metrics"][candidate]
-            expected_values = [f'{observed["cai"]:.4f}', f'{observed["tai"]:.4f}', f'{observed["gc_percent"]:.4f}%']
-            if ui_values != expected_values:
-                raise AssertionError(f"GUI codon values differ for {candidate}: {ui_values} != {expected_values}")
+            expected_values = [f'{observed["cai"]:.4f}', f'{observed["tai"]:.4f}',
+                               f'{observed["gc_percent"]:.4f}%']
+            page.locator("#calculateCodonMetrics").click()
+            # Wait for this CDS's completed values; an enabled button alone is not a completion signal.
+            expect(page.locator("#calculateCodonMetrics")).to_be_enabled(timeout=30000)
+            value_cells = page.locator("#codonMetricResult .codon-values dd")
+            expect(value_cells).to_have_text(expected_values, timeout=30000)
+            expect(page.locator("#codonMetricResult")).not_to_have_attribute("aria-busy", "true")
+            expect(page.locator("#propertiesResult")).not_to_have_attribute("aria-busy", "true", timeout=30000)
             expect(page.locator("#codonMetricResult")).to_contain_text("CAI source")
             expect(page.locator("#codonMetricResult")).to_contain_text("tAI source")
             expect(page.locator("#propertiesResult")).not_to_have_attribute("aria-busy", "true", timeout=30000)
@@ -642,10 +643,34 @@ def run_workflow(path, output_dir, executable, setup):
         expect(page.locator("#axisContext")).to_contain_text("CAI")
         expect(page.locator("#plotInfo")).to_contain_text(f"{len(CASES)} paired candidates", timeout=30000)
         expect(page.locator("#plot .point")).to_have_count(len(CASES))
+        codon_point_links = []
+        for candidate in CASES:
+            candidate_id = setup["candidate_ids"][candidate]
+            candidate_dna = setup["component_ids"][f"{candidate} / Heavy chain DNA"]
+            candidate_feature = setup["codon_metrics"][candidate]["feature_index"]
+            candidate_data = plot_candidate_data(page, candidate_id)
+            if candidate_data[1] != candidate_dna or candidate_data[4] != candidate_feature:
+                raise AssertionError(f"Titer×CAI plot point lost exact DNA/CDS lineage for {candidate}: {candidate_data}")
+            select_plot_candidate(page, candidate_id)
+            expect(page.locator("#identity")).to_contain_text(candidate + " / Heavy chain DNA")
+            if page.locator("#propertiesPanel").is_hidden():
+                page.locator("#propertiesToggle").click()
+            expect(page.locator("#codonMetricControls")).to_be_visible()
+            expect(page.locator("#codonMetricFeature")).to_have_value(str(candidate_feature))
+            expect(page.locator("#codonMetricResult .codon-values dd")).to_have_count(3)
+            observed = setup["codon_metrics"][candidate]
+            expected_values = [f'{observed["cai"]:.4f}', f'{observed["tai"]:.4f}',
+                               f'{observed["gc_percent"]:.4f}%']
+            value_cells = page.locator("#codonMetricResult .codon-values dd")
+            expect(value_cells).to_have_text(expected_values, timeout=30000)
+            expect(page.locator("#codonMetricResult")).not_to_have_attribute("aria-busy", "true")
+            expect(page.locator("#propertiesResult")).not_to_have_attribute("aria-busy", "true", timeout=30000)
+            codon_point_links.append({"candidate": candidate, "candidate_id": candidate_id,
+                "dna_component": candidate_dna, "feature_index": candidate_feature,
+                "customdata_matches": True, "selected_values_match": True})
+
         target_data = plot_candidate_data(page, trastuzumab_id)
         feature_index = setup["codon_metrics"]["trastuzumab"]["feature_index"]
-        if target_data[1] != heavy_dna or target_data[4] != feature_index:
-            raise AssertionError(f"Titer×CAI plot point lost exact DNA/CDS lineage: {target_data}")
         select_plot_candidate(page, trastuzumab_id)
         expect(page.locator("#identity")).to_contain_text("trastuzumab / Heavy chain DNA")
         if page.locator("#propertiesPanel").is_hidden():
@@ -657,6 +682,7 @@ def run_workflow(path, output_dir, executable, setup):
             "y_axis": page.locator("#metric").locator("option:checked").inner_text(),
             "x_axis": page.locator("#xMetric").locator("option:checked").inner_text(),
             "paired_candidates": len(CASES),
+            "clicked_point_links": codon_point_links,
             "trastuzumab_plot_customdata": target_data,
             "selected_component": heavy_dna,
             "selected_feature_index": feature_index,
@@ -843,11 +869,11 @@ def run_workflow(path, output_dir, executable, setup):
         expect(page.locator("#codonMetricControls")).to_be_visible()
         observed = setup["codon_metrics"]["trastuzumab"]
         expect(page.locator("#codonMetricFeature")).to_have_value(str(observed["feature_index"]))
-        expect(page.locator("#codonMetricResult .codon-values dd")).to_have_count(3, timeout=30000)
-        resumed = page.locator("#codonMetricResult .codon-values dd").all_text_contents()
         expected_values = [f'{observed["cai"]:.4f}', f'{observed["tai"]:.4f}', f'{observed["gc_percent"]:.4f}%']
-        if resumed != expected_values:
-            raise AssertionError(f"Saved codon values changed after reopening: {resumed} != {expected_values}")
+        value_cells = page.locator("#codonMetricResult .codon-values dd")
+        expect(value_cells).to_have_text(expected_values, timeout=30000)
+        expect(page.locator("#codonMetricResult")).not_to_have_attribute("aria-busy", "true")
+        expect(page.locator("#propertiesResult")).not_to_have_attribute("aria-busy", "true", timeout=30000)
         page.locator("#propertiesPanel").evaluate("""panel => {
           const values=panel.querySelector('#codonMetricResult .codon-values');
           panel.scrollTop=Math.max(0,panel.scrollTop+values.getBoundingClientRect().bottom-panel.getBoundingClientRect().bottom+8);

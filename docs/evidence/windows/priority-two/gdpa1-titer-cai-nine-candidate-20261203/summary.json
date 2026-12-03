@@ -1,0 +1,46 @@
+{
+  "objective": "Verify the public nine-candidate GDPa1 Titer × heavy-chain CAI plot-to-CDS path in the current Windows package.",
+  "input": {
+    "dataset": "GDPa1_v1.2_20250814.csv",
+    "candidate_count": 9,
+    "source_records_kept_local": true
+  },
+  "package_gui": {
+    "initial_and_reopened_runs": "passed",
+    "executable_sha256": "10bb6afb7b5a5a0b1059866bd5de997035dd471eb5d97f224a502d921fcb836b",
+    "titer_cai_points": 9,
+    "clicked_unique_candidates": 9,
+    "candidate_component_and_cds_feature_match": true,
+    "saved_cai_tai_gc_match_each_selection": true,
+    "restart_candidate": "trastuzumab",
+    "restored_y_axis": "SEC %Monomer",
+    "restored_x_axis": "HIC"
+  },
+  "titer_cai": {
+    "paired_points": 9,
+    "clicked_unique_candidates": 9,
+    "candidate_component_and_cds_feature_match": true,
+    "saved_cai_tai_gc_match_each_selection": true
+  },
+  "reopen": {
+    "candidate": "trastuzumab",
+    "component": "Heavy chain",
+    "restored_y_axis": "SEC %Monomer",
+    "restored_x_axis": "HIC",
+    "all_nine_candidates_cai_tai_values_checked": true
+  },
+  "limitations": [
+    "GDPa1 does not report RNA measurements, candidate-specific Titer conditions, replicate count, or error values; no correlation significance or predictive validity is claimed.",
+    "The GDPa1 source file, sequences, structures, and unmasked screenshots remain local and are not included in this evidence summary."
+  ],
+  "source_gui": {
+    "initial_and_reopened_runs": "passed",
+    "titer_cai_points": 9,
+    "clicked_unique_candidates": 9,
+    "candidate_component_and_cds_feature_match": true,
+    "saved_cai_tai_gc_match_each_selection": true,
+    "restart_candidate": "trastuzumab",
+    "restored_y_axis": "SEC %Monomer",
+    "restored_x_axis": "HIC"
+  }
+}
