@@ -38,6 +38,19 @@ def test_explicit_replicates_contribute_one_mean_and_unknown_remains_missing():
         series_values(raw,summary,["Signal","mg","Measured","buffer","Worksheet"])
 
 
+def test_reported_statistic_is_not_labeled_as_a_mean():
+    context=dict(metric="External score",unit="reported score",kind="Reference computed",
+                 conditions="source condition",source="DOI",candidate="A")
+    raw=[dict(context,value=2.5,statistic="Reported",replicate_set="")]
+    summary=[dict(context,value=2.5,origin="Reported",statistic="Reported")]
+    axis=["External score","reported score","Reference computed","source condition","DOI"]
+
+    values,_records=series_values(raw,summary,axis)
+
+    assert values["A"][0]["basis"]=="Reported value"
+    assert values["A"][0]["value"]==2.5
+
+
 def test_comparison_can_use_an_explicit_candidate_range(tmp_path):
     db=tmp_path/"Range.ais"
     project.create_project(db)

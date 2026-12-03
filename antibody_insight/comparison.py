@@ -26,7 +26,8 @@ def series_values(records,summaries,axis):
     by_candidate=defaultdict(list)
     for summary in summaries:
         if matches(summary) and summary["value"] is not None:
-            by_candidate[summary["candidate"]].append({"value":summary["value"],"basis":summary["origin"]+" mean",
+            basis="Reported value" if summary.get("statistic")=="Reported" else summary["origin"]+" mean"
+            by_candidate[summary["candidate"]].append({"value":summary["value"],"basis":basis,
                 "component":summary.get("component"),"feature_index":summary.get("feature_index")})
     for row in rows:
         if row["statistic"]=="Individual" and not row["replicate_set"] and row["value"] is not None:

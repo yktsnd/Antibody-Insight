@@ -1276,12 +1276,22 @@ function showMeasurementRecords(){
     box.append(node("h3",title),t);
   }
   if(comparison){
-    table("Candidate pairs",["Candidate","X","X basis","Y","Y basis"],comparison.pairs
-      .map(p=>[p.label,p.x,p.x_basis,p.y,p.y_basis]));
+    const ySummaries=new Map(selectedSummaries().map(row=>[row.candidate,row]));
+    const uncertainty=row=>row?.sd!=null?"SD "+row.sd:row?.sem!=null?"SEM "+row.sem:null;
+    table("Candidate pairs",["Candidate","X","X basis","Y","Y basis","Error / n"],comparison.pairs
+      .map(p=>{
+        const summary=ySummaries.get(p.candidate),error=uncertainty(summary);
+        return [p.label,p.x,p.x_basis,p.y,p.y_basis,
+          error?error+(summary.n==null?"":" · n="+summary.n):summary?.n==null?null:"n="+summary.n];
+      }));
     for(const [axis,key] of [["X",view.xMetric],["Y",view.metric]]){
       const source=metricGroups.find(([k])=>k===key)[1];
-      table(axis+" · "+source[0].metric,["Candidate","Sample","Value","Unit","Record","Set","Conditions","Source","File"],
-        source.filter(r=>!selected||r.candidate===selected).map(r=>[owner(r.candidate),r.sample,r.value,r.unit,r.statistic,r.replicate_set,r.conditions,r.source,r.filename]));
+      table(axis+" · "+source[0].metric,["Candidate","Sample","Value","Unit","Record","Error / n","Set"],
+        source.filter(r=>!selected||r.candidate===selected).map(r=>[
+          owner(r.candidate),r.sample,r.value,r.unit,r.statistic,
+          r.error_type&&r.error!=null?r.error_type+" "+r.error+(r.n==null?"":" · n="+r.n):r.n==null?null:"n="+r.n,
+          r.replicate_set]));
+      box.append(node("p",[source[0].conditions||"Conditions unknown",source[0].source].join(" · ")));
     }
     by("recordsDialog").showModal();
     return;
@@ -1476,7 +1486,7 @@ function drawPlot(){
       layout.xaxis={title:{text:safeLabel(xTitle)},automargin:true,gridcolor:grid,zerolinecolor:grid};
       const correlationLabel=!comparison?"Comparing candidates…":comparison.r==null?
         (comparison.n<3?"not reported (<3 paired candidates)":"undefined"):comparison.r.toFixed(3);
-      by("plotInfo").textContent=comparison?"Pearson r "+correlationLabel+
+      by("plotInfo").textContent=comparison?"Pearson r (descriptive) "+correlationLabel+
         " · "+comparison.n+" paired candidates · "+(comparison.pairs.length-comparison.n)+" excluded":"Comparing candidates…";
     }
     traces=points.length?[trace]:[];
