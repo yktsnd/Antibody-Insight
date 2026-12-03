@@ -6,7 +6,7 @@ from datetime import datetime, timezone
 
 from Bio.Seq import Seq
 
-from . import codon_metrics, imports
+from . import imports
 
 
 METHOD_VERSION = "ViennaRNA-RNAfold-MFE-v1;RNAplfold-pU1-v1"
@@ -30,35 +30,69 @@ def _software_version():
 def _verified_cds(detail, feature_index):
     if detail.get("kind") != "DNA":
         raise ValueError("Select a registered DNA component.")
-    feature, coding, protein, codons = codon_metrics._codon_sequence(detail, feature_index)
+    features = detail.get("features", [])
+    if type(feature_index) is not int or not 0 <= feature_index < len(features):
+        raise ValueError("Select an annotated CDS.")
+    feature = features[feature_index]
+    if feature.get("type") != "CDS":
+        raise ValueError("The selected annotation is not a CDS.")
+    coding = feature.get("coding")
+    if not coding:
+        reason = feature.get("translation_issue")
+        raise ValueError("This CDS has no verified translation" + (": " + reason if reason else "."))
+    protein = feature.get("translation")
+    if not isinstance(protein, str) or not protein:
+        raise ValueError("The annotated CDS has no verified protein translation.")
+    table = coding.get("table")
+    if type(table) is not int:
+        raise ValueError("The annotated CDS has no verified genetic code.")
+    terminal_stop = coding.get("terminal_stop", True)
+    if type(terminal_stop) is not bool:
+        raise ValueError("The annotated CDS has an invalid terminal-stop annotation.")
     parts = feature.get("parts", [])
     if not parts or any(part[2] != parts[0][2] for part in parts):
         raise ValueError("The annotated CDS does not have one verified transcription strand.")
 
-    source_positions = []
+    dna = detail["seq"]
+    coding_positions = []
     for start, end, strand in parts:
-        source_positions.extend(range(start, end + 1) if strand == 1 else range(end, start - 1, -1))
+        if (type(start) is not int or type(end) is not int or type(strand) is not int
+                or strand not in (-1, 1) or not 1 <= start <= end <= len(dna)):
+            raise ValueError("The annotated CDS has an invalid source coordinate.")
+        coding_positions.extend(range(start, end + 1) if strand == 1 else range(end, start - 1, -1))
+    intervals = sorted((part[0], part[1]) for part in parts)
+    if any(end >= next_start for (_, end), (next_start, _) in zip(intervals, intervals[1:])):
+        raise ValueError("The annotated CDS has overlapping source segments.")
     frame_offset = coding.get("frame_offset", 0)
     if type(frame_offset) is not int or not 0 <= frame_offset < 3:
         raise ValueError("The annotated CDS has an unsupported reading frame offset.")
-    source_positions = source_positions[frame_offset:]
-    expected_length = 3 * (len(codons) + int(coding.get("terminal_stop", True)))
-    if len(source_positions) != expected_length or not source_positions:
+    codon_count = len(protein) + int(terminal_stop)
+    coding_end = frame_offset + 3 * codon_count
+    if coding_end > len(coding_positions):
         raise ValueError("The annotated CDS does not map exactly to its translated codons.")
+    trailing_partial_bases = len(coding_positions) - coding_end
+    if (terminal_stop and trailing_partial_bases != 0) or (
+            not terminal_stop and trailing_partial_bases not in (0, 1, 2)):
+        raise ValueError("The annotated CDS has untranslated source bases outside a verified codon.")
+    source_positions = coding_positions[frame_offset:coding_end]
+    mapped_positions = []
+    for residue in range(1, codon_count + 1):
+        positions = imports.codon_positions(feature, residue)
+        if len(positions) != 3:
+            raise ValueError("The CDS does not map every translated codon to exactly three source bases.")
+        mapped_positions.extend(positions)
+    if mapped_positions != source_positions or not source_positions:
+        raise ValueError("The annotated CDS codon map differs from its source coordinates.")
 
-    dna = detail["seq"]
     source_sequence = "".join(dna[position - 1].upper() for position in source_positions)
+    if set(source_sequence) - set("ACGT"):
+        raise ValueError("The annotated CDS contains ambiguous or unavailable source bases.")
     transcript = source_sequence if parts[0][2] == 1 else str(Seq(source_sequence).complement())
+    translated = str(Seq(transcript).translate(table=table))
+    expected_translation = protein + ("*" if terminal_stop else "")
+    if translated != expected_translation:
+        raise ValueError("The transcribed CDS differs from the verified source translation.")
     transcript = transcript.replace("T", "U")
-    expected_rna = "".join(codons).replace("T", "U")
-    if coding.get("terminal_stop", True):
-        stop_positions = imports.codon_positions(feature, len(protein) + 1)
-        stop = "".join(dna[position - 1].upper() for position in stop_positions)
-        if parts[0][2] == -1:
-            stop = str(Seq(stop).complement())
-        expected_rna += stop.replace("T", "U")
-    if transcript != expected_rna or set(transcript) - set("ACGU"):
-        raise ValueError("The transcribed CDS differs from the verified source codons.")
     return feature, coding, protein, transcript, source_positions
 
 
@@ -90,7 +124,19 @@ def prepare(detail, feature_index, scope="whole", start=None, end=None):
 
     RNA = _vienna()
     window = min(WINDOW_LIMIT, len(sequence))
-    region = "whole CDS" if scope == "whole" else f"DNA {start}–{end} · {len(sequence)} CDS bases"
+    boundary_notes = []
+    if coding.get("partial_start"):
+        boundary_notes.append("partial 5′ boundary")
+    if coding.get("partial_end"):
+        boundary_notes.append("partial 3′ boundary")
+    elif not coding.get("terminal_stop", True):
+        boundary_notes.append("terminal stop not annotated")
+    if scope == "whole":
+        region = "whole CDS" if not boundary_notes else "annotated CDS segment · " + " · ".join(boundary_notes)
+    else:
+        region = f"DNA {start}–{end} · {len(sequence)} CDS bases"
+        if boundary_notes:
+            region += " · " + " · ".join(boundary_notes)
     region_key = "whole" if scope == "whole" else f"{scope}:{start}:{end}"
     sequence_sha256 = hashlib.sha256(sequence.encode("ascii")).hexdigest()
     dna_sha256 = hashlib.sha256(detail["seq"].encode("ascii")).hexdigest()
@@ -98,6 +144,7 @@ def prepare(detail, feature_index, scope="whole", start=None, end=None):
         "temperature_c": TEMPERATURE_C,
         "fold_model": "ViennaRNA Turner 2004 defaults; dangles=2; turn=3",
         "local_model": "RNAplfold windowed base-pair probabilities",
+        "coding_boundaries": boundary_notes,
         "window_size": window,
         "max_bp_span": window,
         "unpaired_length": 1,

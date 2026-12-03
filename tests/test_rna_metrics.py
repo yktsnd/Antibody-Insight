@@ -58,6 +58,35 @@ def test_selected_region_is_cds_intersection_in_transcript_order_and_cached_by_r
     assert first["rna_sequence_sha256"] != other["rna_sequence_sha256"]
 
 
+@pytest.mark.parametrize(("filename", "expected_rna", "expected_positions", "boundary_notes"), [
+    ("cds_fuzzy_start.gb", "GCUGCUUAA", list(range(1, 10)), ["partial 5′ boundary"]),
+    ("cds_fuzzy_start_reverse.gb", "GCUGCUUAA", list(range(9, 0, -1)), ["partial 5′ boundary"]),
+    ("cds_fuzzy_both.gb", "GCUGCU", list(range(1, 7)),
+     ["partial 5′ boundary", "partial 3′ boundary"]),
+    ("cds_fuzzy_end.gb", "AUGGCU", list(range(1, 7)), ["partial 3′ boundary"]),
+    ("cds_fuzzy_end_reverse.gb", "GCUGCU", list(range(6, 0, -1)), ["partial 3′ boundary"]),
+])
+def test_partial_cds_uses_only_verified_codons_and_discloses_open_boundaries(
+        filename, expected_rna, expected_positions, boundary_notes):
+    detail, feature_index = load_detail(filename)
+
+    prepared = rna_metrics.prepare(detail, feature_index)
+    result = rna_metrics.calculate(detail, feature_index, prepared=prepared)
+
+    assert result["rna_sequence"] == expected_rna
+    assert [item["position"] for item in result["position_values"]] == expected_positions
+    assert result["region"].startswith("annotated CDS segment")
+    assert all(note in result["region"] for note in boundary_notes)
+    assert result["parameters"]["coding_boundaries"] == boundary_notes
+
+
+def test_partial_cds_selection_excludes_untranslated_frame_and_trailing_bases():
+    detail, feature_index = load_detail("cds_fuzzy_both.gb")
+
+    with pytest.raises(ValueError, match="no annotated CDS bases"):
+        rna_metrics.prepare(detail, feature_index, "selection", 7, 7)
+
+
 @pytest.mark.parametrize("scope,start,end,message", [
     ("selection", 1, 2, "no annotated CDS bases"),
     ("visible", 0, 3, "valid DNA range"),
@@ -124,3 +153,19 @@ def test_desktop_reuses_saved_rna_region_without_recalculating(tmp_path, monkeyp
     assert calls == ["whole"]
     assert first["reused"] is False and second["reused"] is True
     assert first["id"] == second["id"]
+
+
+def test_partially_annotated_cds_is_offered_for_rna_but_not_whole_codon_metrics(tmp_path):
+    database = tmp_path / "rna-partial-options.ais"
+    project.create_project(database)
+    project.commit(database, imports.parse_file(FIXTURES / "cds_fuzzy_both.gb"))
+    component = project.summary(database)["components"][0]["id"]
+    app = desktop.Desktop(database)
+    session = app.current()["session"]
+
+    options = app.rna_metric_options(session, component)["features"]
+
+    assert len(options) == 1
+    assert options[0]["available"] is False
+    assert options[0]["rna_available"] is True
+    assert "partial 5′ CDS" in options[0]["reason"]

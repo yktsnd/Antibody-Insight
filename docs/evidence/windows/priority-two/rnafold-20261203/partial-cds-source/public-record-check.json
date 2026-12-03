@@ -1,0 +1,32 @@
+{
+  "verified_on": "2026-12-03",
+  "source": "https://www.ncbi.nlm.nih.gov/nuccore/ON086941.1/",
+  "accession": "ON086941.1",
+  "record_sha256": "b554f8089640b301db674586770f3244c73d64b5d3ba69dfa29644638c5eab9a",
+  "source_molecule_type": "mRNA",
+  "source_length_nt": 316,
+  "cds_location": "[<0:>316](+)",
+  "protein_id": "UOL67253.1",
+  "verified_translation_aa": 105,
+  "coding_flags": {
+    "frame_offset": 0,
+    "table": 1,
+    "partial_start": true,
+    "terminal_stop": false,
+    "protein_id": "UOL67253.1",
+    "partial_end": true
+  },
+  "rna_nt": 315,
+  "position_values": 315,
+  "first_last_mapped_dna_positions": [
+    1,
+    315
+  ],
+  "excluded_untranslated_partial_bases": [
+    316
+  ],
+  "mfe_kcal_mol": -91.4,
+  "rna_sequence_sha256": "76d62017bea1f526b889cf535bcb48a548300516064601cc565d4a6586555afa",
+  "region_label": "annotated CDS segment \u00b7 partial 5\u2032 boundary \u00b7 partial 3\u2032 boundary",
+  "validation_scope": "Biopython-parsed public mRNA CDS annotation passed through the RNA calculator as a DNA-coordinate test detail; this does not test product mRNA import or claim experimental RNA measurements."
+}

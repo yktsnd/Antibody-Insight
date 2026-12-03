@@ -600,6 +600,28 @@ RNA pUを残基物性として扱わず、DNA塩基8 → 翻訳残基2 → 構�
 
 本変更で追跡するのはR-23（塩基位置トラック）、R-27（同一指標のPlot往復）、R-29（内部RNA計算）、R-32（条件付き保存・再利用）、V-03（第三者条件）、V-07（計算定義）、V-09（塩基から構造への位置対応）。この合成実測はAC-04の同義コドン設計検証を代替しない。AC-07は部分確認のままで、GDPa1公開CSVには対応するRNA測定値・実験条件がなく、予測妥当性・発現相関を検証していない。ViennaRNAの原文ライセンスは配布物へ含めたが、商用製品への組み込み・有償再配布の確認は未了である。
 
+## 2026-12-03 RNAfoldの部分CDS境界対応（変更前スコープ）
+
+対象はQ1・Q2・Q4・Q11・Q20・Q35・Q42、R-29・R-31・R-32・R-33、AC-04・AC-07、V-07・V-09。RNAfoldはDNA登録成分上の、原配列と翻訳の対応が検証された注釈CDSだけを対象とする。コドン指標の「全長CDS」制限をRNA計算へ流用せず、GenBank等で妥当な部分CDSも、注釈座標内に完全な翻訳コドンがある範囲だけ計算する。
+
+正常例は全長の順鎖・逆鎖・join・codon_start CDS、およびタンパク質翻訳と座標が検証された部分開始CDS。境界例は5′境界のみ部分、3′境界のみ部分、両端部分、部分末端コドン、停止コドンなし、翻訳不一致、曖昧塩基、CDS外範囲とする。出力は転写方向のRNA、ViennaRNA構造/MFE、各計算塩基から元DNA座標への一対一トラック、条件・ハッシュ・ソフトウェア版・部分境界表示を既存SQLite分析として保存する。stopを含む場合は翻訳済み注釈stopだけを使う。部分境界の未翻訳塩基・frame offset塩基を折り畳みに足さず、欠損配列を推測で補わない。選択範囲に対応する完全注釈塩基がなければ計算しない。RNA予測を実測mRNA値と解釈しない。
+
+## 実装・検証結果
+
+`imports.read_feature`はGenBankの転写方向における5′および3′ fuzzy boundaryを保持し、翻訳との一致が検証できた部分CDS座標を登録するようにした。`rna_metrics._verified_cds`はコドン指標の全長判定から独立し、全翻訳残基および注釈terminal stopの3塩基座標を検算する。停止コドンのない配列では、翻訳対象外となる末端1–2塩基だけを除外できる。5′/3′の部分境界は計算対象名と保存条件に記録するため、表示上も「whole CDS」と誤認させない。
+
+これに伴い、共通CDS選択肢でコドン指標とRNAfoldの可用性を別々に表現する。全長コドン指標が計算不可な部分CDSでも、verified translationがあればRNAfoldを選択できる。RNA計算時には座標と翻訳を再検証し、UIの可否表示だけを信頼境界にしない。
+
+合成GenBank境界例で5件の正常経路（順鎖/逆鎖の部分5′、両端部分、順鎖/逆鎖の部分3′）を照合し、終端未翻訳塩基の除外、RNA位置とDNA 1-based位置の一致、部分境界ラベルを確認した。CDS末端の非翻訳塩基選択は拒否する。局所単体試験32件、全回帰163件、Python compileall、UI全JavaScriptの`node --check`、`git diff --check`が成功した。
+
+公開Nucleotide記録ON086941.1（LC-CAB-F52抗SARS-CoV-2軽鎖可変領域、NCBI記録上mRNA、316 nt）を直接取得して注釈と配列を検算した。GenBank feature `<1..>316`、protein UOL67253.1、105 aaから315 ntの完全翻訳codonを対応付け、316番目の部分塩基を除いてRNAfoldした。MFEはこの配列・固定条件下で−91.4 kcal/mol。これはViennaRNAの予測値であり、実験値ではない。原記録のSHA-256、転写配列ハッシュ、境界・位置数は[公開記録照合JSON](docs/evidence/windows/priority-two/rnafold-20261203/partial-cds-source/public-record-check.json)へ保存した。記録自体がmRNAなので、製品のDNA import GUIを通った結果ではない。mRNA形式の製品取込を検証済みとはしない。
+
+合成DNA GenBank fixtureを使ったWindows GUIでは、部分5′/3′境界の明示、6 ntのRNA計算、位置トラック保存、アプリ終了後の同分析・トラック再開を確認した。初回GUI再走は対象コンポーネント未選択を考慮していない試験手順で失敗したため、実画面上のDNA選択を先に行う形へ直して再走した。ソース版・配布版WebView2 158.0.4370.45とも初回/再開のJavaScript page errorは0件。再走は`tests/partial_cds_replay.py`で再現できる。画面と機械出力は[ソース版の部分CDS画面](docs/evidence/windows/priority-two/rnafold-20261203/partial-cds-source/partial-cds-boundaries.png)・[配布版の部分CDS画面](docs/evidence/windows/priority-two/rnafold-20261203/partial-cds-package/partial-cds-boundaries.png)・[ソース版GUI記録](docs/evidence/windows/priority-two/rnafold-20261203/partial-cds-source/desktop.json)・[配布版GUI記録](docs/evidence/windows/priority-two/rnafold-20261203/partial-cds-package/desktop.json)。
+
+全163回帰試験、Python compileall、UI全JavaScriptの`node --check`、`git diff --check`と`build.ps1`が成功。現行Windows ZIPは38,395,936 bytes、SHA-256 `5B85A0C2062AB50114987E2719947925C1EABAAB1B1A13287032E53D63018E8B`。配布先のRNA拡張、ViennaRNA DLL群と原文`COPYING`を再確認し、この実行ファイルで上記GUI初回/再開を完走した。
+
+AC-04（同義コドン設計一連）とAC-07（同一実験系の測定値・配列・構造・位置指標・元プロットを結ぶ受入）は本変更で代替せず、未合格のまま維持する。NCBI公開記録にRNA量、半減期、翻訳速度の測定はなく、相関・発現予測の妥当性は未検証。ViennaRNAの商用組み込み・有償再配布許諾も未解決である。
+
 ## 2026-12-02 外部位置指標による構造着色（変更前スコープ）
 
 対象は聞き取りQ5・Q24、R-23・R-24・R-25・R-30・R-32、AC-08、V-09・V-17。すでに取り込んだ配列位置依存指標を、同じ登録配列に対して一意に対応する構造残基の色へ反映する。入力は選択中コンポーネントに登録済みの外部トラック、出力は選択トラック名・単位・全体範囲・欠測凡例を伴う構造着色と、残基選択の継続。正常例は疎な値と欠測を含むトラックをmmCIFの対応残基へ着色し、配列選択・構造選択・保存再開後も同じ対象を指すこと。範囲外、非対応残基、欠測、他鎖は灰色にし、選択候補以外の重ね合わせ構造へ値を転送しない。Kyte–Doolittle等の内蔵指標と外部指標を区別し、測定値や露出量と誤表示しない。10001残基を超える配列では全トラックを構造色用に取得せず、構造着色選択肢を提供しない。
