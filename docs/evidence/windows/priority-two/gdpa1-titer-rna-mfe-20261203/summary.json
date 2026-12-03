@@ -1,0 +1,60 @@
+{
+  "objective": "AC-07 public-data path: reported Titer to sequence-computed whole-CDS RNA MFE, then exact sequence and deposited structure, source codon, plot, save and reopen",
+  "traceability": {
+    "interview_questions": ["Q1", "Q2", "Q3", "Q4", "Q11", "Q20", "Q35", "Q42"],
+    "requirements": ["R-18", "R-23", "R-27", "R-29", "R-32"],
+    "acceptance_conditions": ["AC-07", "AC-17", "AC-24"],
+    "technical_verifications": ["V-03", "V-07", "V-09", "V-17"]
+  },
+  "dataset_context": {
+    "source": "Public GDPa1 v1.2 dataset, read from a local file",
+    "candidate_count": 9,
+    "measured_metric": "Reported Titer",
+    "measured_unit": "mg/L",
+    "rna_metric": "RNAfold minimum free energy computed from the translated, verified heavy-chain whole CDS",
+    "rna_unit": "kcal/mol",
+    "rna_measurements_present": false
+  },
+  "runs": {
+    "source": {
+      "initial_gui_pass": true,
+      "restart_gui_pass": true,
+      "webview2_version": "158.0.4370.45",
+      "page_errors": 0
+    },
+    "windows_package": {
+      "initial_gui_pass": true,
+      "restart_gui_pass": true,
+      "webview2_version": "158.0.4370.45",
+      "page_errors": 0,
+      "missing_rna_analysis_recomputed_in_gui": true,
+      "saved_rna_analysis_count_after_recalculation": 9
+    }
+  },
+  "verified_workflow": {
+    "paired_plot_candidates": 9,
+    "excluded_candidates": 0,
+    "plot_selection_returns_exact_candidate_dna_and_cds_feature": true,
+    "axis_units_and_calculated_metric_identity_visible": true,
+    "cds_to_amino_acid_sequence_to_experimental_structure_residue": true,
+    "structure_to_source_codon_return": true,
+    "candidate_and_titer_x_rna_mfe_axes_retained_after_return": true,
+    "same_component_rna_analysis_retained_after_return": true,
+    "save_and_new_process_reopen_restore_same_candidate_codon_analysis_and_axes": true,
+    "plot_png_export_source_and_package": true
+  },
+  "click_sequence_investigation": {
+    "zero_delay_automated_sequence_missed_a_selection": true,
+    "temporary_plot_version_guard_change_fixed_it": false,
+    "temporary_change_reverted": true,
+    "all_nine_source_and_package_selections_passed_at_50_ms_spacing": true,
+    "interpretation": "Automation timing boundary; no confirmed end-user defect or source change retained"
+  },
+  "scientific_limits": [
+    "GDPa1 reports no RNA abundance or RNA structure measurements.",
+    "RNA MFE is a sequence calculation under the displayed method and conditions, not an experimental RNA value.",
+    "No causal, predictive, expression-validity, or inferential statistical conclusion is supported by this dataset.",
+    "Scatter and descriptive statistics are exploratory only."
+  ],
+  "privacy": "No raw sequences, exact per-candidate measurement or MFE values, source workbook, screenshots, or data-bearing replay script are included."
+}

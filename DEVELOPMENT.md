@@ -1,5 +1,23 @@
 # 開発記録
 
+## 2026-12-03 AC-07公開Titer×RNA MFE往復（変更前スコープ）
+
+対象は聞き取りQ1・Q2・Q3・Q4・Q11・Q20・Q35・Q42、要求R-18・R-23・R-27・R-29・R-32、受入AC-07・AC-17・AC-24、技術検証V-03・V-07・V-09・V-17。既存の公開GDPa1 v1.2 9候補に記録されたTiterと、同一候補の翻訳検証済み重鎖CDSから計算するRNAfold MFEを結び、Plotの各点から正確な候補・DNA・CDSへ戻る経路をソース版・Windows配布版で確認する。RNA MFEは条件付き配列予測であり、研究のRNA量・構造実測値、相関妥当性、発現予測と解釈しない。
+
+入力は端末内のGDPa1 CSV由来の9抗体・重鎖DNA/CDS・報告Titerであり、新しい測定値や条件は加えない。正常例は9候補それぞれの全長CDS MFEとreported Titerが同候補のPlot点になり、単位・計算種別・CDS featureを識別し、選択後のDNA/CDS、再開後状態、Plot画像出力が一致すること。境界例は未検証/曖昧CDSを計算対象にせず、座標や測定条件を補わないこと、RNA予測をRNA測定と誤表示しないこと。操作はPlotから9点を選び、候補DNA/CDSのPropertiesを確認、RNA MFEとの比較、保存再開と画像出力を行う。論文CSV・配列を含む画面とデータ内包スクリプトはGitHubへ入れず、集計は値なしで記録する。
+
+### 連続Plot選択クリックの調査（実装変更なし）
+
+初回の待機なしPlaywrightクリック列は3点目で前候補の選択を残した。クリック座標・SVG順序・Plotのcustomdata対応を調べ、click handlerのversion guardを外す一時変更も試したが改善しなかったため破棄した。元のguardに戻した状態で50 ms間隔の連続選択を行うと、9候補すべてで正しい候補・component・CDS featureが選ばれた。実装変更を残していない。待機なし自動操作の取りこぼしは残し、実利用の欠陥と断定せず自動操作境界として記録する。
+
+### ソース版・Windows配布版の実GUI結果
+
+公開GDPa1の報告Titer（mg/L）と翻訳照合済み重鎖全長CDSから計算したRNAfold MFE（kcal/mol）を、9候補・9点で同一候補として表示した。候補点の選択後、正確な重鎖DNA/CDS featureと計算指標へ移ることを確認した。配布版で欠けていた1候補のRNA分析はGUIから再計算し、保存済み分析9件になった。
+
+選択したtrastuzumabからCDS position 10の翻訳ボタンで重鎖AAへ移り、sequence 53のWを実験構造1N8Z Chain B author 36へ対応付けた。`Go to source codon`でDNAのTranslation 53へ戻り、同じDNA componentのRNA分析、選択候補、Titer×RNA MFE軸を保持した。ソース版・Windows配布版とも初回と別プロセス再起動後のGUI照合が成功し、JavaScript page errorは0件。再起動後も同じ候補・DNAコドン・RNA分析・Plot軸と9点を確認した。Plot PNG出力も両版で成功した。画面・生配列・個別測定値は端末内に留め、集計証拠は[AC-07 RNA MFE往復](docs/evidence/windows/priority-two/gdpa1-titer-rna-mfe-20261203/summary.json)に記録した。
+
+このGDPa1データにRNA実測値はない。RNA MFEは指定条件における配列計算値であり、RNA量やRNA構造実測、発現予測、因果、統計的妥当性を示さない。表示された散布・記述統計は探索用である。AC-07の公開データ往復経路の部分証拠であり、AC-07全体と製品全体の合格とは扱わない。
+
 ## 2026-12-03 優先度3 分離Structures窓の候補識別表示（変更前記録）
 
 対象は聞き取りQ5・Q9・Q17・Q19・Q33・Q34、要求R-08・R-09、受入AC-18、技術検証V-09・V-11・V-17。前回の公開2H2/3C1再走は選択・構造・残基・カメラの同期を通過したが、分離Structures窓の画面には候補名が見えず、再走スクリプトの候補名検査も同一ページ内の非表示Sequences要素を誤って参照していた。
