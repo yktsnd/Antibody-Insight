@@ -1,5 +1,27 @@
 # 開発記録
 
+## 2026-12-03 公開trastuzumab配列の同義コドン比較（変更前スコープ）
+
+対象は聞き取りQ2・Q6・Q8・Q11・Q15・Q20・Q35、要求R-06・R-17・R-19・R-22・R-23・R-27・R-29・R-32、受入AC-04・AC-17、技術検証V-07・V-09。AC-04に必要な「同じ抗体の翻訳配列を保ったDNA差、CAI/tAI/GC比較」を、既存の配列編集・比較・標準Codon Metricsで実データに接続して確かめる。Human/Mouseの同一指標が並ぶとき、候補表とPlotで参照宿主が読み取れるかも確認し、曖昧なら文脈表示だけを整える。新しい最適化アルゴリズムや実験効果の予測は追加しない。Q11に従いHuman/Mouseの既存標準参照を選択し、独自パラメータ設定を増やさない。
+
+入力はGDPa1 v1.2のTrastuzumab Heavy-chain公表DNA/蛋白配列を端末内で使用し、同じ遺伝子からHuman/Mouse各参照プロファイルで頻度最大の同義コドンに置き換えた2本を試験用に生成する。派生配列は`in silico, unmeasured`とし、実測・最適化妥当性・活性向上を主張しない。出力は元DNAとの差分、完全一致する翻訳鎖、ホスト別CAI/tAI/GC、候補に結びつく計算結果、保存再開状態である。始止コドンと翻訳を保持し、同義置換でない入力、未検証CDS、欠測値の補作を境界として拒否または欠測のまま扱う。GDPa1の未改変CSV・配列・測定値をGitや配布物に含めず、配列成熟境界は原資料に注釈がない限り推定しない。
+
+初回実測では同義置換、蛋白翻訳一致、Human/Mouse別のCAI・tAI・GC、Plot、保存・別プロセス再開をソース版と配布版で確認した。画面評価では宿主名は見分けられるが、列幅と算出バッジにより「Human host · index」等が切れていた。詳細な条件と単位は列のアクセシブル名・Plot選択肢に残し、表の見出しを短くして宿主名を読み取れることを再確認する。
+
+短縮後のソースGUI計測でも、Human/Mouseと単位を含む見出し幅は52 pxに対して内容64 pxとなり、CALCバッジが表示領域を圧迫していた。宿主名と単位を省略せず読めるよう、バッジを指標名の行へ移し、4系列での幅と画面を再確認する。
+
+バッジを指標名行へ移した1360×900のソース・配布GUIでは、表見出しの「Human · index」「Mouse · index」は全て表示できた。一方PlotのY選択欄は条件全文が切れ、軸文脈にもHostがなかったため、表だけでなくプロットでも宿主を確認できるよう短い選択名と軸ラベルを用いる。詳細条件は選択肢のtitleと測定レコードに保持する。
+
+証拠画像の公開前点検で、GUIスクリーンショットには表示中の塩基・アミノ酸文字列も写ると分かった。生データをGitに含めない方針に合わせ、GUI上で差分/同一性を検証した後、証拠画像では残基文字だけをマスクして再取得する。マスクは画像取得時だけで、アプリや検証DOMを変更しない。
+
+### 最終実測
+
+[再走証拠](docs/evidence/windows/priority-two/codon-design-20261203-release-sanitized/codon-design-replay.json)、[配布版画面](docs/evidence/windows/priority-two/codon-design-20261203-release-sanitized/package/host-specific-codon-metrics-and-plot.png)、[配列差分画面](docs/evidence/windows/priority-two/codon-design-20261203-release-sanitized/package/synonymous-dna-comparison.png)、[再開画面](docs/evidence/windows/priority-two/codon-design-20261203-release-sanitized/package-restart/codon-workflow-after-restart.png)。GDPa1 v1.2のGDPa1-230を使い、出典鎖とHuman/Mouse頻度最大の試験用同義置換2本を比較した。蛋白配列は全長466残基で完全一致し、始止コドンも保持。Human置換は249コドン/309 nt、Mouse置換は246コドン/306 ntを変更した。計3候補×2宿主のCAI/tAI計12系列値と、候補ごとのGC率を画面・保存値と照合した。PlotではCAIとtAIのHuman/Mouse各系列を3候補すべてで選択・照合した。画面では指標・宿主・単位が表見出し、Plot選択欄、軸文脈に読み取れる形で表示され、選択肢のtitleには全条件を保持した。証拠画像は比較・同一性を実測した後に残基文字だけをマスクしている。
+
+ソース版と配布版の両方で実GUI操作、値、保存後の別プロセス再開を再走した。再開時にMouse recodeのHeavy chain DNA、塩基位置27、Mouse CAI 1.0000/tAI 0.1904/GC 62.6609%とPlot系列が復元された。各実行で外部HTTP要求0、JavaScript例外0、実験測定0件。`build.ps1`は成功し、`.venv`の全回帰試験は175 passed。GDPa1 CSVと生配列はリポジトリ・配布物へ含めず、証拠にはハッシュと集計値だけを記録した。
+
+科学的境界として、GDPa1原行には成熟切断境界がないため、成熟鎖の範囲やシグナルペプチド切断は推定せず、登録された全長鎖の翻訳同一性だけを確認した。Human/Mouse recodeは標準頻度表から作ったGUI QA入力であり、製品の最適化推奨や発現・活性予測ではない。CAI/tAIは指定参照に対する計算指標で実測発現量ではなく、派生配列には測定値を割り当てていない。AC-04の比較・往復・保存再開経路の実データ証拠は得たが、実験効果や成熟配列境界の科学的妥当性まではこのデータで検証できていない。製品全体の要求充足は別のAC/R/V証拠を含めて引き続き評価する。
+
 ## 2026-12-03 公開bH1 SnAggR構造・凝集測定の往復確認（変更前スコープ）
 
 対象は聞き取りQ2-1・Q3-1・Q24・Q33・Q35・Q42、要求R-23・R-25・R-26・R-27・R-32、受入AC-08・AC-13・AC-15・AC-17・AC-24、技術検証V-04・V-09・V-17。Schrag et al. の公開bH1 Fab自己会合データセットから、測定対象と同じ変異名をもつ4つの実験構造 (PDB 6MXR、6MXS、6MY4、6MY5) とTable 2のAUC dimer fractionを使い、構造算出値を測定値と混同せず、研究者が候補の実測差から配列・登録構造の同一変異位置へ往復して比較へ戻れるかを確認する。
