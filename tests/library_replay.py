@@ -809,10 +809,18 @@ def verify(output, executable=None, snapgene_directory=None):
             expect(page.locator("#designLatestEdit .design-latest-heading")).to_contain_text(
                 "Base position unavailable after prior edits")
             page.screenshot(path=str(output / "latest-edit-coordinate-unavailable.png"))
+            page.locator("#projectTab").click()
+            page.locator("#themeToggle").click()
+            expect(page.locator("html")).to_have_attribute("data-theme", "dark")
+            page.locator("#designTab").click()
+            expect(page.locator("#designLatestEdit")).to_contain_text(
+                "Base position unavailable after prior edits")
+            page.screenshot(path=str(output / "latest-edit-coordinate-dark.png"))
             receipt["latest_edit_coordinate_mapping"] = {
                 "post_insertion_original_base_position": insertion_position,
                 "inserted_base_has_no_base_position": True,
                 "no_coordinate_inference_for_inserted_base": True,
+                "dark_theme_displayed": True,
             }
             assert not receipt["errors"], receipt["errors"]
 
