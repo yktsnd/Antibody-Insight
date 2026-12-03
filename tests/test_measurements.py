@@ -170,6 +170,36 @@ def test_explicit_replicates_reported_means_and_legacy_rows(tmp_path):
     assert project.summary(database) == before
 
 
+def test_reference_computed_reported_sem_survives_import_and_project_save(tmp_path):
+    database = create_project_with_candidate(tmp_path)
+    source = write_csv(
+        tmp_path / "reference-computed.csv",
+        EXTENDED_HEADER,
+        [
+            ("Alpha", "External model score", "20", "reported score", "Reference computed", "",
+             "trajectory average; source reports SE", "DOI: example", "",
+             "", "Reported", "SEM", "0.75", ""),
+        ],
+    )
+
+    project.commit(database, imports.parse_file(source))
+    result = project.summary(database)
+    observation = next(row for row in result["observations"] if row["metric"] == "External model score")
+    summary = next(row for row in result["summaries"] if row["metric"] == "External model score")
+
+    assert observation["kind"] == "Reference computed"
+    assert observation["statistic"] == "Reported"
+    assert observation["error_type"] == "SEM"
+    assert observation["error"] == pytest.approx(0.75)
+    assert observation["n"] is None
+    assert summary["origin"] == "Reported"
+    assert summary["statistic"] == "Reported"
+    assert summary["value"] == pytest.approx(20)
+    assert summary["sem"] == pytest.approx(0.75)
+    assert summary["sd"] is None
+    assert summary["n"] is None
+
+
 @pytest.mark.parametrize(
     ("error_type", "error", "n"),
     [

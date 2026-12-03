@@ -78,8 +78,10 @@ def observation(row):
         raise ValueError("Include a time zone or leave the event time blank.")
     if "statistic" not in row:
         return dict(row, value=value)
-    if statistic not in {"Individual", "Mean", "Reported"} or kind not in {"Measured","Reference measured"}:
-        raise ValueError("Use Individual, Mean or Reported for measured results.")
+    if statistic not in {"Individual", "Mean", "Reported"} or kind not in {
+        "Measured", "Reference measured", "Reference computed"
+    }:
+        raise ValueError("Use Individual, Mean or Reported for measured or referenced results.")
     if statistic == "Individual" and any(row[k] for k in ("error_type","error","n")):
         raise ValueError("An individual reading cannot carry summary statistics.")
     if statistic in {"Mean", "Reported"} and value is None:
