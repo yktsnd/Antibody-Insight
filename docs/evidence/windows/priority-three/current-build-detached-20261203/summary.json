@@ -1,0 +1,52 @@
+{
+  "recorded_on": "2026-12-03",
+  "purpose": "Re-run public-data detached-pane acceptance against the current Windows package",
+  "traceability": {
+    "interview": ["Q5", "Q9", "Q17", "Q19", "Q33", "Q34"],
+    "requirements": ["R-08", "R-09"],
+    "acceptance": ["AC-17", "AC-18"],
+    "technical": ["V-09", "V-11", "V-17"]
+  },
+  "public_inputs": {
+    "study": "Zhang et al., Nature Communications 12:264 (2021), Fig. 1d; DOI 10.1038/s41467-020-20465-w",
+    "structures": {
+      "7DK4": {"url": "https://files.rcsb.org/download/7DK4.cif", "sha256": "764a3dc4687020a933a1d0f359986234f1211bc601b63c4dfeed85ad3a23638a"},
+      "7DCC": {"url": "https://files.rcsb.org/download/7DCC.cif", "sha256": "c6ec0d3b5d7fd99869843cc690dd58a713f80fb7341f9867d14c2ebcece2e568"}
+    }
+  },
+  "current_package": {
+    "source_commit": "38623be8e54007519415f0f06118d5ccf7822869",
+    "executable_sha256": "D4A036C916758C18AE6F2D5CF30C9AA21E9D9C9FCC9819CAA6C1E166BFD1BE69",
+    "windows_zip_bytes": 38413046,
+    "windows_zip_sha256": "AF09C5EF77FC7B0AE6938B473F9F4149A7B5CABB6BEBFDD1CB0BFC15D8BA8115"
+  },
+  "environment": {
+    "os": "Windows 11",
+    "webview2": "158.0.4370.45",
+    "monitor_count": 1,
+    "work_area_px": [1536, 976],
+    "detached_window_px": [768, 976]
+  },
+  "replay": {
+    "source": {"pass": true, "javascript_errors": 0},
+    "windows_package": {"pass": true, "javascript_errors": 0},
+    "both_versions": {
+      "candidate_identity_visible": "3C1 / Heavy chain",
+      "selected_measurement_restored": {"value": 0.508, "unit": "µg/mL"},
+      "residue_mapping": "IMGT 58 Y53 -> sequence 53 -> 7DCC Chain A 53",
+      "plot_candidate_switch_and_residue_sync": true,
+      "unobserved_sequence_position_1_remains_unmapped": true,
+      "detached_sequences_skips_hidden_structure_load": true,
+      "eight_camera_values_match_and_sync_bidirectionally": true,
+      "candidate_specific_camera_restored_after_round_trip": true,
+      "selection_camera_and_window_geometry_restored_after_restart": true,
+      "both_panes_dock_back_to_four_pane_workspace": true,
+      "after_restart_screenshots_visually_inspected": true
+    }
+  },
+  "limits": [
+    "One public-data GUI workflow is not full product acceptance.",
+    "Multi-monitor and DPI validation, AC-23 long-duration stability, and researcher acceptance were excluded by user instruction.",
+    "Screenshots and temporary projects remain local and are not committed."
+  ]
+}
