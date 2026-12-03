@@ -25,6 +25,22 @@ def alanine_pdb():
     return "\n".join(lines) + "\nEND   \n"
 
 
+def add_protein_chain(pdb, chain_id, offset=(0.0, 0.0, 0.0)):
+    lines = [line for line in pdb.splitlines() if line.startswith("ATOM  ") and line[21:22] == "A"]
+    additions = []
+    for serial, line in enumerate(lines, len(lines) + 1):
+        xyz = [float(line[start:start + 8]) + delta for start, delta in zip((30, 38, 46), offset)]
+        additions.append(line[:6] + f"{serial:5d}" + line[11:21] + chain_id + line[22:30]
+                         + "".join(f"{value:8.3f}" for value in xyz) + line[54:])
+    return pdb.replace("END   \n", "\n".join(additions) + "\nEND   \n")
+
+
+def water_chain_pdb(chain_id="B"):
+    water = ("HETATM    6  O   HOH " + chain_id + "   1       0.000   0.000   0.000"
+             "  1.00 20.00           O  \n")
+    return alanine_pdb().replace("END   \n", water + "END   \n")
+
+
 def test_static_sap_scores_a_complete_mapped_residue_deterministically():
     first = sap.calculate(alanine_pdb(), "A", "A", [[1, ""]])
     second = sap.calculate(alanine_pdb(), "A", "A", [[1, ""]])
@@ -53,6 +69,37 @@ def test_static_sap_ignores_unselected_chains():
 
     assert with_other_chain_present["value"] == pytest.approx(isolated["value"])
     assert with_other_chain_present["residues"] == isolated["residues"]
+
+
+def test_explicit_protein_context_changes_sap_but_ignores_other_chains():
+    isolated_pdb = alanine_pdb()
+    context_pdb = add_protein_chain(isolated_pdb, "B", (2.0, 0.0, 0.0))
+    context_with_unselected = add_protein_chain(context_pdb, "C", (0.0, 2.0, 0.0))
+
+    isolated = sap.calculate(isolated_pdb, "A", "A", [[1, ""]])
+    contextual = sap.calculate(context_pdb, "A", "A", [[1, ""]], context_chain_id="B")
+    with_unselected = sap.calculate(context_with_unselected, "A", "A", [[1, ""]], context_chain_id="B")
+
+    assert contextual["context_chain"] == "B"
+    assert contextual["metric"] == "SAP positive atom-score sum (explicit chain context)"
+    assert isolated["metric"] == "SAP positive atom-score sum"
+    assert contextual["conditions"] == json.dumps(sap.parameters("B"), sort_keys=True, separators=(",", ":"))
+    assert contextual["value"] != pytest.approx(isolated["value"])
+    assert with_unselected["value"] == pytest.approx(contextual["value"])
+    assert with_unselected["residues"] == contextual["residues"]
+
+
+@pytest.mark.parametrize(
+    ("pdb", "context", "message"),
+    [
+        (alanine_pdb(), "A", "different structure chain"),
+        (alanine_pdb(), "B", "unavailable in this structure"),
+        (water_chain_pdb(), "B", "no standard protein residues"),
+    ],
+)
+def test_explicit_sap_context_rejects_invalid_chains(pdb, context, message):
+    with pytest.raises(ValueError, match=message):
+        sap.calculate(pdb, "A", "A", [[1, ""]], context_chain_id=context)
 
 
 def test_static_sap_rejects_a_mapped_chain_with_incomplete_sidechains():
@@ -117,3 +164,36 @@ def test_structure_bound_sap_is_saved_reused_and_visible_for_the_representative(
     with pytest.raises(ValueError, match="structure changed"):
         project.commit_sap_analysis(path, structure_id, component, "bad-hash", sequence_hash,
             sap.METHOD_VERSION, sap.parameters()["sha256"], packet["filename"], result)
+
+
+def test_context_sap_has_distinct_cached_identity_and_survives_reload(tmp_path):
+    path = tmp_path / "sap-context.ais"
+    project.create_project(path)
+    sequence = imports.record("Candidate", "Heavy chain", "AA", "A")
+    source = b">Candidate Heavy chain\nA\n"
+    component = project.commit(path, {"mode": "sequence", "records": [sequence],
+                                      "filename": "candidate.fasta",
+                                      "sha": hashlib.sha256(source).hexdigest(), "raw": source})[0]
+    detail = project.component_detail(path, component)
+    coordinates = add_protein_chain(alanine_pdb(), "B", (2.0, 0.0, 0.0)).encode("ascii")
+    packet = structures.parse_coordinates(coordinates, "sap-context-fixture.pdb", detail)
+    structures.save(path, packet, "A", "Experimental")
+    structure_id = project.component_detail(path, component)["structures"][0]["id"]
+
+    from antibody_insight.desktop import Desktop
+    desktop = Desktop(path)
+    contextual = desktop.calculate_sap(desktop._session, component, structure_id, "B")
+    reused = desktop.calculate_sap(desktop._session, component, structure_id, "B")
+    isolated = desktop.calculate_sap(desktop._session, component, structure_id)
+    reloaded = desktop.sap_values(desktop._session, component, structure_id, "B")
+
+    assert contextual["analysis_id"] == reused["analysis_id"]
+    assert contextual["analysis_id"] == reloaded["analysis_id"]
+    assert reused["reused"] is True
+    assert isolated["analysis_id"] != contextual["analysis_id"]
+    assert isolated["value"] != pytest.approx(contextual["value"])
+    assert contextual["region"] == "Mapped registered Heavy chain"
+    assert contextual["target_chain"] == "A"
+    assert contextual["coordinate_scope"].startswith("Chain A · sequence positions")
+    with project.connection(path) as db:
+        assert db.execute("SELECT COUNT(*) FROM sap_analysis").fetchone()[0] == 2
