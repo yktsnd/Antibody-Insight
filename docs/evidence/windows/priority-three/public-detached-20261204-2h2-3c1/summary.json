@@ -1,0 +1,73 @@
+{
+  "date": "2026-12-04",
+  "source_revision": "4cb5e553a70488211b28675b162588fe20751ab3",
+  "product_code_revision": "023c680e7582a4f98777608397e683703d09f254",
+  "packaged_executable_sha256": "4ACBC64EE10DDBB0613BD4DE4CA4402C1B0A205B49AD39986AE5EF1E42A43DAD",
+  "study_doi": "10.1038/s41467-020-20465-w",
+  "structures": [
+    "7DK4",
+    "7DCC"
+  ],
+  "traceability": {
+    "Q": [
+      "Q5",
+      "Q9",
+      "Q17",
+      "Q19",
+      "Q33",
+      "Q34"
+    ],
+    "R": [
+      "R-08",
+      "R-09"
+    ],
+    "AC": [
+      "AC-17 partial",
+      "AC-18 partial"
+    ],
+    "V": [
+      "V-09",
+      "V-11",
+      "V-17"
+    ]
+  },
+  "source_gui": {
+    "passed": true,
+    "webview2": "158.0.4370.45",
+    "javascript_errors": 0,
+    "native_panes": 2,
+    "side_by_side_single_monitor": true,
+    "structure_click_updates_sequence_and_main_view": true,
+    "author_residue_mapping_preserved": true,
+    "focus_residue_and_fit_controls": true,
+    "bidirectional_camera_all_8_values": true,
+    "state_restored_after_new_process": true,
+    "window_geometry_restored": true,
+    "rejoined_workspace": true
+  },
+  "packaged_gui": {
+    "passed": true,
+    "webview2": "158.0.4370.45",
+    "javascript_errors": 0,
+    "native_panes": 2,
+    "side_by_side_single_monitor": true,
+    "structure_click_updates_sequence_and_main_view": true,
+    "author_residue_mapping_preserved": true,
+    "focus_residue_and_fit_controls": true,
+    "bidirectional_camera_all_8_values": true,
+    "state_restored_after_new_process": true,
+    "window_geometry_restored": true,
+    "rejoined_workspace": true
+  },
+  "boundary": {
+    "deposited_unobserved_residues_remain_unmapped": true,
+    "screenshots_visually_inspected": true,
+    "not_assessed": [
+      "AC-23 long-duration memory stability",
+      "researcher acceptance",
+      "multi-monitor and DPI behavior",
+      "full product acceptance"
+    ]
+  },
+  "private_artifacts": "Exact measurements, sequences, coordinates, raw replay logs and screenshots remain local; this aggregate contains no study values or sequence data."
+}
