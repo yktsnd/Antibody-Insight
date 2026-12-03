@@ -5,6 +5,7 @@ import pytest
 
 from antibody_insight import imports, project, structures
 from antibody_insight.desktop import Desktop
+from antibody_insight.desktop import Desktop
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -53,6 +54,24 @@ def test_mmCIF_zero_occupancy_is_unobserved(tmp_path):
     file.write_text(text.replace("1.0 0.0 ? 10 ALA","0.0 0.0 ? 10 ALA"))
     packet = structures.preview(file, {"id":"component","kind":"AA","seq":"MGA"})
     assert packet["mappings"]["X"]==[[10,""],None,None]
+
+
+def test_partial_chain_coverage_survives_project_save_and_reopen(tmp_path):
+    db=tmp_path/"partial-chain.ais"
+    project.create_project(db)
+    source=tmp_path/"antibody.fasta"
+    source.write_text(">Candidate|Heavy chain\nAMGAT\n",encoding="ascii")
+    component=project.commit(db,imports.parse_file(source))[0]
+    packet=structures.preview(ROOT/"tests/fixtures/partial.cif",project.component_detail(db,component))
+    structures.save(db,packet,"X","Experimental")
+    structure=project.component_detail(db,component)["structures"][0]["id"]
+
+    app=Desktop(db)
+    session=app.current()["session"]
+    reopened=app.coordinates(session,component,structure)
+
+    assert reopened["mapping"]==[None,[10,""],None,[10,"A"],None]
+    assert reopened["coverage"]==[2,4]
 
 
 def test_mature_export_contains_only_the_annotated_residues(tmp_path, monkeypatch):

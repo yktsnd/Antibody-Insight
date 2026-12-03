@@ -26,10 +26,12 @@ def series_values(records,summaries,axis):
     by_candidate=defaultdict(list)
     for summary in summaries:
         if matches(summary) and summary["value"] is not None:
-            by_candidate[summary["candidate"]].append((summary["value"],summary["origin"]+" mean"))
+            by_candidate[summary["candidate"]].append({"value":summary["value"],"basis":summary["origin"]+" mean",
+                "component":summary.get("component"),"feature_index":summary.get("feature_index")})
     for row in rows:
         if row["statistic"]=="Individual" and not row["replicate_set"] and row["value"] is not None:
-            by_candidate[row["candidate"]].append((row["value"],"Single record"))
+            by_candidate[row["candidate"]].append({"value":row["value"],"basis":"Single record",
+                "component":row.get("component"),"feature_index":row.get("feature_index")})
     return by_candidate,rows
 
 
@@ -79,10 +81,22 @@ def compare(path,x_axis,y_axis,candidate_ids=None):
     for candidate,label in candidates:
         pair=dict(candidate=candidate,label=label)
         for axis,values in (("x",x[candidate]),("y",y[candidate])):
-            value,status=values[0] if len(values)==1 else (None,"Multiple values" if values else "Missing")
-            pair[axis]=value
-            pair[axis+"_basis"]=status
+            selected=values[0] if len(values)==1 else None
+            pair[axis]=selected["value"] if selected else None
+            pair[axis+"_basis"]=selected["basis"] if selected else ("Multiple values" if values else "Missing")
+            pair[axis+"_component"]=selected["component"] if selected else None
+            pair[axis+"_feature_index"]=selected["feature_index"] if selected else None
         pair["included"]=pair["x"] is not None and pair["y"] is not None
+        linked=[(pair[axis+"_component"],pair[axis+"_feature_index"])
+                for axis in ("x","y") if pair[axis+"_component"]]
+        components={component for component,_feature in linked}
+        if len(components)==1:
+            pair["component"]=next(iter(components))
+            features={feature for component,feature in linked if component==pair["component"] and feature is not None}
+            pair["feature_index"]=next(iter(features)) if len(features)==1 else None
+        else:
+            pair["component"]=None
+            pair["feature_index"]=None
         pairs.append(pair)
     points=[p for p in pairs if p["included"]]
     return dict(x_axis=x_axis,y_axis=y_axis,pairs=pairs,n=len(points),r=pearson(points),
@@ -115,16 +129,21 @@ def workbook(result):
     append(method,["Pearson r",result["r"]])
     append(method,["Pairing rule","One numeric mean or single ungrouped record per candidate and axis. Missing or ambiguous values are excluded."])
     pairs=book.create_sheet("Candidates")
-    append(pairs,["Candidate ID","Candidate","X","X basis","Y","Y basis","Included"])
+    append(pairs,["Candidate ID","Candidate","X","X basis","Y","Y basis","Included",
+                  "X sequence component","X CDS feature index","Y sequence component","Y CDS feature index",
+                  "Plot target component","Plot target CDS feature index"])
     for p in result["pairs"]:
-        append(pairs,[p[k] for k in ("candidate","label","x","x_basis","y","y_basis","included")])
+        append(pairs,[p[k] for k in ("candidate","label","x","x_basis","y","y_basis","included",
+            "x_component","x_feature_index","y_component","y_feature_index","component","feature_index")])
     records=book.create_sheet("Source records")
     keys=("id","candidate",*FIELDS,"value","statistic","sample","replicate_set","error_type","error","n",
           "event_time","filename","row_no","region","structure_id","coordinate_component","chain","coordinate_origin",
+          "component","feature_index",
           "coordinate_hash","hash","imported")
     append(records,["Axis","Record ID","Candidate ID","Metric","Unit","Kind","Conditions","Source","Value",
                     "Statistic","Sample","Replicate set","Error type","Error","n","Event time","File","Record ordinal",
-                    "Region","Structure ID","Component","Author chain","Coordinate origin","Coordinate SHA-256","SHA-256","Imported at"])
+                    "Region","Structure ID","Coordinate component","Author chain","Coordinate origin","Sequence component",
+                    "CDS feature index","Coordinate SHA-256","SHA-256","Imported at"])
     for axis,rows in result["records"].items():
         for row in rows:
             append(records,[axis.upper(),*[row.get(k) for k in keys]])

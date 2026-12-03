@@ -1,8 +1,9 @@
 import math
+from pathlib import Path
 
 import pytest
 
-from antibody_insight import comparison, imports, project
+from antibody_insight import codon_metrics, comparison, imports, project
 from antibody_insight.comparison import pearson, series_values
 
 
@@ -27,7 +28,8 @@ def test_explicit_replicates_contribute_one_mean_and_unknown_remains_missing():
     summary=[dict(context,value=2,origin="Calculated")]
     axis=["Signal","AU","Measured","buffer","Worksheet"]
     result,source=series_values(raw,summary,axis)
-    assert result["A"]==[(2,"Calculated mean")] and [r["value"] for r in source]==[0,2,4,None]
+    assert result["A"]==[{"value":2,"basis":"Calculated mean","component":None,"feature_index":None}]
+    assert [r["value"] for r in source]==[0,2,4,None]
     raw.append(dict(context,value=3,statistic="Individual",replicate_set=""))
     result,_=series_values(raw,summary,axis)
     assert len(result["A"])==2
@@ -70,3 +72,43 @@ def test_comparison_can_use_an_explicit_candidate_range(tmp_path):
         comparison.compare(db,x,y,[candidates["A"],candidates["A"]])
     with pytest.raises(ValueError,match="no longer in this Project"):
         comparison.compare(db,x,y,["unknown"])
+
+
+def test_computed_codon_axis_keeps_exact_dna_and_cds_target_in_comparison(tmp_path):
+    db=tmp_path/"Codon comparison.ais"
+    source=Path(__file__).resolve().parent/"fixtures"/"cds_plus.gb"
+    project.create_project(db)
+    project.commit(db,imports.parse_file(source))
+    overview=project.summary(db)
+    candidate=overview["candidates"][0]
+    component=overview["components"][0]
+    detail=project.component_detail(db,component["id"])
+    feature_index=next(i for i,feature in enumerate(detail["features"]) if feature["type"]=="CDS")
+    analysis=codon_metrics.calculate(detail,feature_index,"human")
+    project.commit_codon_analysis(db,component["id"],analysis)
+    readings=tmp_path/"Titer.csv"
+    readings.write_text(
+        "candidate,metric,value,unit,kind,sample,conditions,source,event_time\n"
+        f"{candidate['label']},Titer,12.5,mg/L,Measured,Sample 1,,Public record,\n",encoding="utf-8")
+    project.commit(db,imports.parse_file(readings))
+    with project.connection(db) as connection:
+        rows,_summaries=project.measurements(connection)
+    codon=next(row for row in rows if row["metric"]=="CAI")
+    titer=next(row for row in rows if row["metric"]=="Titer")
+    x=[codon[key] for key in ("metric","unit","kind","conditions","source","region")]
+    y=[titer[key] for key in ("metric","unit","kind","conditions","source")]
+
+    result=comparison.compare(db,x,y)
+    pair=result["pairs"][0]
+    assert result["n"]==1 and result["r"] is None
+    assert pair["x"]==analysis["cai"] and pair["y"]==12.5
+    assert pair["x_component"]==pair["component"]==component["id"]
+    assert pair["x_feature_index"]==pair["feature_index"]==feature_index
+    assert pair["y_component"] is None and pair["y_feature_index"] is None
+
+    ambiguous_analysis=dict(analysis,feature_index=feature_index+1)
+    project.commit_codon_analysis(db,component["id"],ambiguous_analysis)
+    ambiguous=comparison.compare(db,x,y)["pairs"][0]
+    assert ambiguous["x"] is None and ambiguous["x_basis"]=="Multiple values"
+    assert not ambiguous["included"] and ambiguous["component"] is None
+    assert ambiguous["feature_index"] is None

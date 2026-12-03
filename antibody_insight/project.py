@@ -80,6 +80,11 @@ POSITION_METRIC_SCHEMA = """CREATE TABLE IF NOT EXISTS position_metric(
  source TEXT NOT NULL, hash TEXT NOT NULL REFERENCES source(hash), filename TEXT NOT NULL,
  imported TEXT NOT NULL, row_no INTEGER NOT NULL,
  UNIQUE(component,position,metric,unit,conditions,source))"""
+SEQUENCE_ANALYSIS_SCHEMA = """CREATE TABLE IF NOT EXISTS sequence_analysis(
+ id TEXT PRIMARY KEY, component TEXT NOT NULL REFERENCES component, feature_index INTEGER NOT NULL CHECK(feature_index>=0),
+ host TEXT NOT NULL CHECK(host IN ('human','mouse')), input_sha256 TEXT NOT NULL, reference_sha256 TEXT NOT NULL,
+ method_version TEXT NOT NULL, software_version TEXT NOT NULL, payload TEXT NOT NULL, imported TEXT NOT NULL,
+ UNIQUE(component,feature_index,host,input_sha256,reference_sha256,method_version,software_version))"""
 
 
 def has_table(db,name):
@@ -249,7 +254,88 @@ def measurements(db):
                          sample=r["coordinate_file"]+" · chain "+r["chain"],event_time="",
                          replicate_set="",error_type=None,error=None,n=None)
                     for r in structure_metrics(db,"JOIN representative p ON p.structure_id=s.id AND p.candidate=c.candidate ORDER BY m.rowid"))
+    if has_table(db,"sequence_analysis"):
+        analyses = db.execute("""SELECT a.*,c.candidate,c.label AS component_label,c.filename,c.hash
+            FROM sequence_analysis a JOIN component c ON c.id=a.component ORDER BY c.rowid,a.feature_index,a.host""")
+        for row in analyses:
+            payload = json.loads(row["payload"])
+            for metric, value in (("CAI",payload.get("cai")),("tAI",payload.get("tai"))):
+                if value is None:
+                    continue
+                rows.append(dict(id=row["id"]+":"+metric,candidate=row["candidate"],metric=metric,
+                    value=value,unit="index",kind="Sequence computed",
+                    sample=row["component_label"]+" · "+payload["feature"],conditions=payload["conditions"],
+                    source=payload["source"],event_time="",filename=row["filename"],row_no=row["feature_index"]+1,
+                    hash=row["hash"],imported=row["imported"],statistic="Individual",replicate_set="",
+                    error_type=None,error=None,n=None,component=row["component"],
+                    feature_index=row["feature_index"],region="Whole CDS"))
     return rows,summaries
+
+
+def codon_analyses(db,component):
+    if not has_table(db,"sequence_analysis"):
+        return []
+    result=[]
+    for row in db.execute("SELECT * FROM sequence_analysis WHERE component=? ORDER BY imported,feature_index,host",(component,)):
+        item=json.loads(row["payload"])
+        item.update(id=row["id"],created=row["imported"])
+        result.append(item)
+    return result
+
+
+def find_codon_analysis(db,identity):
+    if not has_table(db,"sequence_analysis"):
+        return None
+    key=(identity["component"],identity["feature_index"],identity["host"],identity["input_sha256"],
+         identity["reference_sha256"],identity["method_version"],identity["software_version"])
+    row=db.execute("""SELECT id,payload,imported FROM sequence_analysis WHERE component=? AND feature_index=?
+        AND host=? AND input_sha256=? AND reference_sha256=? AND method_version=? AND software_version=?""",key).fetchone()
+    if row is None:
+        return None
+    result=json.loads(row["payload"])
+    result.update(id=row["id"],created=row["imported"],reused=True)
+    return result
+
+
+def commit_codon_analysis(path,component,payload):
+    if not isinstance(payload,dict) or payload.get("component")!=component:
+        raise ValueError("The codon analysis target does not match the selected sequence.")
+    host=payload.get("host")
+    feature=payload.get("feature_index")
+    input_hash=payload.get("input",{}).get("sequence_sha256")
+    reference_hash=payload.get("reference",{}).get("profile_sha256")
+    method_version=payload.get("method_version")
+    software_version=payload.get("software_version")
+    if (host not in {"human","mouse"} or type(feature) is not int or feature<0
+            or not all(isinstance(value,str) and value for value in
+                       (input_hash,reference_hash,method_version,software_version))):
+        raise ValueError("The codon analysis is missing reproducibility metadata.")
+    values=(payload.get("cai"),payload.get("tai"))
+    if any(value is not None and (type(value) not in (int,float) or not math.isfinite(value) or not 0<=value<=1)
+           for value in values):
+        raise ValueError("Codon index values must be finite numbers between zero and one.")
+    with connection(path) as db:
+        db.execute("BEGIN")
+        target=db.execute("SELECT seq FROM component WHERE id=?",(component,)).fetchone()
+        if target is None:
+            raise ValueError("The selected sequence is unavailable.")
+        actual_hash=hashlib.sha256(target["seq"].encode("ascii")).hexdigest()
+        if actual_hash!=input_hash:
+            raise ValueError("The registered sequence changed; calculate the codon indices again.")
+        db.execute(SEQUENCE_ANALYSIS_SCHEMA)
+        identity=(component,feature,host,input_hash,reference_hash,method_version,software_version)
+        inserted=db.execute("""INSERT OR IGNORE INTO sequence_analysis
+            (id,component,feature_index,host,input_sha256,reference_sha256,method_version,software_version,payload,imported)
+            VALUES(?,?,?,?,?,?,?,?,?,?)""",(uid(),*identity,json.dumps(payload,ensure_ascii=False,allow_nan=False),now()))
+        row=db.execute("""SELECT payload,imported FROM sequence_analysis WHERE component=? AND feature_index=?
+            AND host=? AND input_sha256=? AND reference_sha256=? AND method_version=? AND software_version=?""",identity).fetchone()
+        if row is None:
+            raise ValueError("The codon analysis could not be saved.")
+        result=json.loads(row["payload"])
+        result.update(created=row["imported"],reused=inserted.rowcount==0)
+        result["id"]=db.execute("""SELECT id FROM sequence_analysis WHERE component=? AND feature_index=?
+            AND host=? AND input_sha256=? AND reference_sha256=? AND method_version=? AND software_version=?""",identity).fetchone()[0]
+        return result
 
 
 def summary(path):

@@ -109,6 +109,7 @@ section {
 }
 #structures,#plots{overflow:auto}
 #sequences{overflow:hidden}
+#propertiesPanel{flex:0 1 auto;min-height:0;max-height:min(42%,220px);overflow:auto}
 #sequenceBody{flex:1;min-height:0;overflow:auto}
 .pane-heading {
   display:flex;

@@ -1,0 +1,20 @@
+LOCUS       cds_fuzzy_start_translation 9 bp    DNA     linear   SYN 01-JAN-1980
+DEFINITION  Synthetic partial CDS with a conflicting protein reference.
+ACCESSION   cds_fuzzy_start_translation
+VERSION     cds_fuzzy_start_translation
+KEYWORDS    .
+SOURCE      synthetic construct
+  ORGANISM  synthetic construct
+            other sequences; artificial sequences.
+FEATURES             Location/Qualifiers
+     source          1..9
+                     /organism="synthetic construct"
+                     /mol_type="genomic DNA"
+     CDS             <1..9
+                     /codon_start=1
+                     /transl_table=1
+                     /protein_id="AAA00003.1"
+                     /translation="MM"
+ORIGIN
+        1 gctgcttaa
+//

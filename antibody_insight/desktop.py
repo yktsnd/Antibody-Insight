@@ -816,6 +816,37 @@ class Desktop:
             self._check(session)
         return value
 
+    def codon_metric_options(self,session,component):
+        from . import codon_metrics
+        with self._lock:
+            self._check(session)
+            detail=project.component_detail(self._path,component)
+            with project.connection(self._path) as db:
+                analyses=project.codon_analyses(db,component)
+        result={"features":codon_metrics.feature_options(detail),"analyses":analyses}
+        with self._lock:
+            self._check(session)
+        return result
+
+    def calculate_codon_metrics(self,session,component,feature_index,host):
+        from . import codon_metrics
+        with self._lock:
+            self._check(session)
+            detail=project.component_detail(self._path,component)
+            path=self._path
+            identity=codon_metrics.analysis_identity(detail,feature_index,host)
+            with project.connection(path) as db:
+                cached=project.find_codon_analysis(db,identity)
+            if cached is not None:
+                return cached
+        result=codon_metrics.calculate(detail,feature_index,host)
+        with self._lock:
+            self._check(session)
+            if self._path!=path:
+                raise ValueError("The project changed during codon analysis.")
+            saved=project.commit_codon_analysis(path,component,result)
+        return saved
+
     def hydropathy_scale(self,session):
         from .properties import residue_hydropathy
         with self._lock:
@@ -925,14 +956,19 @@ class Desktop:
                 mapping = json.loads(row["mapping"])
                 if isinstance(mapping, dict):
                     positions = mapping["positions"]
+                    coverage = mapping.get("coverage")
                 elif mapping:
                     raw = db.execute("SELECT bytes FROM source WHERE hash=?", (row["hash"],)).fetchone()[0]
                     detail = project.component_detail(self._path,component)
                     checked = structures.parse_coordinates(raw,row["filename"],detail)
                     positions = checked["mappings"].get(row["chain"],[])
+                    coverage = checked.get("coverage",{}).get(row["chain"])
                 else:
                     positions = []
-                return dict(dict(row), mapping=positions)
+                    coverage = None
+                if coverage is None and positions:
+                    coverage = [1, len(positions)]
+                return dict(dict(row), mapping=positions, coverage=coverage)
 
     def overlay(self,session,component,fixed_key,moving_component,moving_key,bounds=None):
         from .alignment import align_pair

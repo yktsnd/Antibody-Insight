@@ -1,0 +1,20 @@
+LOCUS       cds_fuzzy_start_reverse    9 bp    DNA     linear   SYN 01-JAN-1980
+DEFINITION  Synthetic reverse-strand partial CDS with independent protein reference.
+ACCESSION   cds_fuzzy_start_reverse
+VERSION     cds_fuzzy_start_reverse
+KEYWORDS    .
+SOURCE      synthetic construct
+  ORGANISM  synthetic construct
+            other sequences; artificial sequences.
+FEATURES             Location/Qualifiers
+     source          1..9
+                     /organism="synthetic construct"
+                     /mol_type="genomic DNA"
+     CDS             complement(1..>9)
+                     /codon_start=1
+                     /transl_table=1
+                     /protein_id="AAA00002.1"
+                     /translation="AA"
+ORIGIN
+        1 ttaagcagc
+//

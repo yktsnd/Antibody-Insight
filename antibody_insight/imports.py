@@ -286,14 +286,19 @@ def read_feature(f, item):
         feat["snapgene_direction"] = f.snapgene_direction
     if f.location is None:
         return feat
+    partial_cds_start = False
     for n,p in enumerate(f.location.parts):
         exact = type(p.start) is ExactPosition and type(p.end) is ExactPosition
+        partial_start = (f.type == "CDS" and n == 0 and
+                         ((p.strand == 1 and type(p.start) is BeforePosition)
+                          or (p.strand == -1 and type(p.end) is AfterPosition)))
         known_prefix = (f.type == "mat_peptide" and n == len(f.location.parts)-1
                         and ((p.strand == 1 and type(p.start) is ExactPosition and type(p.end) is AfterPosition)
                              or (p.strand == -1 and type(p.start) is BeforePosition and type(p.end) is ExactPosition)))
-        if (p.ref or p.ref_db or not (exact or known_prefix)
+        if (p.ref or p.ref_db or not (exact or known_prefix or partial_start)
                 or not 0 <= int(p.start) < int(p.end) <= len(item)):
             return feat
+        partial_cds_start = partial_cds_start or partial_start
         if known_prefix:
             feat["open_peptide_end"] = True
     feat["parts"] = [[int(p.start)+1, int(p.end), p.strand] for p in f.location.parts]
@@ -312,21 +317,41 @@ def read_feature(f, item):
         if any(len(f.qualifiers.get(k,[None])) != 1 for k in ("codon_start","transl_table","translation")):
             raise ValueError("Conflicting CDS qualifiers.")
         coding = dict(frame_offset=frame, table=table)
-        try:
-            protein = str(f.translate(item.seq, cds=True))
-        except TranslationError:
-            # A deposited V segment may end inside a codon, without a termination codon.
+        if partial_cds_start:
             source = f.qualifiers.get("translation", [""])[0]
-            if not source or not f.qualifiers.get("protein_id") or not 0 <= frame <= 2:
-                raise
+            protein_ids = f.qualifiers.get("protein_id", [])
+            if not source or len(protein_ids) != 1 or not 0 <= frame <= 2:
+                raise ValueError("A partial 5′ CDS requires one protein_id and a source translation.")
             extracted = f.extract(item.seq)[frame:]
             coding_length = len(source)*3
-            if not 0 <= len(extracted)-coding_length <= 2:
-                raise
+            extra = len(extracted)-coding_length
+            terminal_stop = False
+            if extra == 3:
+                if str(extracted[coding_length:].translate(table=table)) != "*":
+                    raise ValueError("A partial 5′ CDS has an unverified terminal codon.")
+                terminal_stop = True
+            elif extra not in (0, 1, 2):
+                raise ValueError("A partial 5′ CDS does not match its source translation length.")
             protein = str(extracted[:coding_length].translate(table=table))
             if "*" in protein or protein != source:
-                raise
-            coding.update(terminal_stop=False, protein_id=f.qualifiers["protein_id"][0])
+                raise ValueError("Source translation differs from the calculated partial CDS.")
+            coding.update(partial_start=True, terminal_stop=terminal_stop, protein_id=protein_ids[0])
+        else:
+            try:
+                protein = str(f.translate(item.seq, cds=True))
+            except TranslationError:
+                # A deposited V segment may end inside a codon, without a termination codon.
+                source = f.qualifiers.get("translation", [""])[0]
+                if not source or not f.qualifiers.get("protein_id") or not 0 <= frame <= 2:
+                    raise
+                extracted = f.extract(item.seq)[frame:]
+                coding_length = len(source)*3
+                if not 0 <= len(extracted)-coding_length <= 2:
+                    raise
+                protein = str(extracted[:coding_length].translate(table=table))
+                if "*" in protein or protein != source:
+                    raise
+                coding.update(terminal_stop=False, protein_id=f.qualifiers["protein_id"][0])
         if f.qualifiers.get("translation", [protein])[0] != protein:
             raise ValueError("Source translation differs from the calculated CDS.")
         feat.update(translation=protein, coding=coding)

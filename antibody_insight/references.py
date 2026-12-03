@@ -261,7 +261,9 @@ def compare(path, key, axis, allow_condition_mismatch=False, default_dir=None, d
     pairs = []
     for candidate in candidates:
         options = values.get(candidate["id"], [])
-        value, basis = options[0] if len(options) == 1 else (None, "Multiple values" if options else "Missing")
+        selected = options[0] if len(options) == 1 else None
+        value = selected["value"] if selected else None
+        basis = selected["basis"] if selected else ("Multiple values" if options else "Missing")
         included = value is not None and (conditions_match or allow_condition_mismatch)
         reason = "" if included else ("Different method conditions" if value is not None and not conditions_match else basis)
         records = [row for row in source_rows if row["candidate"] == candidate["id"]]

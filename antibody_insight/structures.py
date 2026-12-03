@@ -14,7 +14,17 @@ from .imports import LIMIT
 from .project import connection, now, uid
 
 
-def cif_mappings(text, sequence, model):
+def _unique_offset(fragment, sequence):
+    """Return the unique 0-based start of an exact polymer segment, if one exists."""
+    if not fragment:
+        return None
+    first = sequence.find(fragment)
+    if first < 0 or sequence.find(fragment, first + 1) >= 0:
+        return None
+    return first
+
+
+def _cif_mapping_data(text, sequence, model):
     """Join polymer positions to observed author keys. Unobserved positions stay empty."""
     data = MMCIF2Dict(io.StringIO(text))
     def rows(category, fields):
@@ -29,19 +39,28 @@ def cif_mappings(text, sequence, model):
             invalid_entities.add(entity)
             continue
         positions[int(number)] = monomer
-    matches = {entity for entity, positions in polymers.items() if entity not in invalid_entities
-               and len(positions) == len(sequence)
-               and all(protein_letters_3to1.get(positions.get(i)) == aa for i,aa in enumerate(sequence,1))}
+    offsets = {}
+    for entity, positions in polymers.items():
+        if entity in invalid_entities or set(positions) != set(range(1, len(positions) + 1)):
+            continue
+        polymer = "".join(protein_letters_3to1.get(positions[i], "?")
+                          for i in range(1, len(positions) + 1))
+        if "?" in polymer:
+            continue
+        offset = _unique_offset(polymer, sequence)
+        if offset is not None:
+            offsets[entity] = offset
+    matches = set(offsets)
     if not matches:
-        return {}
+        return {}, {}
     owners = {}
     for label, entity in rows("_struct_asym", "id entity_id"):
         if label in owners:
-            return {}
+            return {}, {}
         owners[label] = entity
     fields = "group_PDB label_asym_id label_entity_id label_seq_id label_comp_id auth_asym_id auth_seq_id pdbx_PDB_ins_code"
     if any("_atom_site."+field not in data for field in fields.split()):
-        return {}
+        return {}, {}
     observed, label_chains, invalid, auth_chains = {}, {}, set(), {}
     for group, label, entity, number, monomer, author, resi, insertion in rows("_atom_site", fields):
         if group != "ATOM" and number in (".","?"):
@@ -59,7 +78,7 @@ def cif_mappings(text, sequence, model):
         positions = observed.setdefault(label,{})
         if positions.setdefault(int(number),key) != key:
             invalid.add(label)
-    mappings = {}
+    mappings, coverage = {}, {}
     for label, positions in observed.items():
         if label in invalid or len(label_chains[label]) != 1 or len(set(positions.values())) != len(positions):
             continue
@@ -68,36 +87,68 @@ def cif_mappings(text, sequence, model):
             continue
         chain = model[author]
         values = [None]*len(sequence)
+        offset = offsets[owners[label]]
+        polymer_length = len(polymers[owners[label]])
         for n,(number,insertion) in positions.items():
             residue = chain.child_dict.get((" ",number,insertion or " "))
             if residue is None or residue.is_disordered()==2 or residue.resname != polymers[owners[label]][n]:
                 break
             if any(atom.occupancy is not None and atom.occupancy > 0 for atom in residue.get_unpacked_list()):
-                values[n-1] = [number,insertion]
+                values[offset+n-1] = [number,insertion]
         else:
             if any(values):
                 mappings[author] = values
-    return mappings
+                coverage[author] = [offset+1, offset+polymer_length]
+    return mappings, coverage
 
 
-def pdb_mappings(text, sequence, model):
+def cif_mappings(text, sequence, model):
+    return _cif_mapping_data(text, sequence, model)[0]
+
+
+def _pdb_mapping_data(text, sequence, model):
     declared = {}
     for line in text.splitlines():
         if line.startswith("SEQRES"):
             declared.setdefault(line[11:12],[]).extend(line[19:].split())
-    mappings = {}
+    mappings, coverage = {}, {}
     for chain in model:
-        if chain.id in declared and "".join(protein_letters_3to1.get(m,"?") for m in declared[chain.id]) != sequence:
-            continue
         residues = [r for r in chain if r.id[0] == " " or is_aa(r)]
         letters = "".join(protein_letters_3to1.get(r.resname,"?") for r in residues)
-        if letters == sequence and all(r.id[0]==" " and r.is_disordered()!=2 for r in residues):
-            positions = [[r.id[1],r.id[2].strip()]
-                         if any(a.occupancy is not None and a.occupancy>0 for a in r.get_unpacked_list())
-                         else None for r in residues]
-            if any(positions):
-                mappings[chain.id] = positions
-    return mappings
+        if not letters or "?" in letters or not all(r.id[0]==" " and r.is_disordered()!=2 for r in residues):
+            continue
+        if chain.id in declared:
+            polymer = "".join(protein_letters_3to1.get(m,"?") for m in declared[chain.id])
+            offset = _unique_offset(polymer, sequence)
+            # Without label_seq_id, only a fully observed declared polymer is safely positional.
+            if offset is None or letters != polymer:
+                continue
+            mapped_offset, covered_length = offset, len(polymer)
+        else:
+            # Undeclared PDB chains are accepted only when observed author positions form
+            # one uninterrupted, insertion-free segment with a unique exact sequence match.
+            if letters == sequence:
+                mapped_offset = 0
+            else:
+                ids = [r.id for r in residues]
+                if any(a[2] != " " or b[1] != a[1] + 1 for a, b in zip(ids, ids[1:])):
+                    continue
+                mapped_offset = _unique_offset(letters, sequence)
+                if mapped_offset is None:
+                    continue
+            covered_length = len(letters)
+        positions = [None]*len(sequence)
+        for index, residue in enumerate(residues):
+            if any(atom.occupancy is not None and atom.occupancy > 0 for atom in residue.get_unpacked_list()):
+                positions[mapped_offset+index] = [residue.id[1],residue.id[2].strip()]
+        if any(positions):
+            mappings[chain.id] = positions
+            coverage[chain.id] = [mapped_offset+1, mapped_offset+covered_length]
+    return mappings, coverage
+
+
+def pdb_mappings(text, sequence, model):
+    return _pdb_mapping_data(text, sequence, model)[0]
 
 
 def parse_coordinates(raw, filename, component):
@@ -117,14 +168,15 @@ def parse_coordinates(raw, filename, component):
         raise ValueError("Choose a single-model coordinate file.")
     model = models[0]
     mappings = {}
+    coverage = {}
     if component["kind"] == "AA":
-        mappings = (cif_mappings if is_cif else pdb_mappings)(text,component["seq"],model)
+        mappings, coverage = (_cif_mapping_data if is_cif else _pdb_mapping_data)(text,component["seq"],model)
     output = io.StringIO()
     writer = PDBIO()
     writer.set_structure(model)
     writer.save(output)
     return dict(raw=raw, sha=hashlib.sha256(raw).hexdigest(), filename=filename, display=output.getvalue(),
-                component=component["id"], mappings=mappings, chains=[c.id for c in model])
+                component=component["id"], mappings=mappings, coverage=coverage, chains=[c.id for c in model])
 
 
 def preview(path, component):
@@ -142,7 +194,8 @@ def save(path, packet, chain, origin):
         db.execute("INSERT OR IGNORE INTO source VALUES(?,?)",(packet["sha"],packet["raw"]))
         db.execute("INSERT INTO structure VALUES(?,?,?,?,?,?,?,?,?)",
                    (uid(),packet["component"],packet["filename"],packet["sha"],now(),chain or "",origin,
-                    packet["display"],json.dumps({"positions":packet["mappings"].get(chain,[]),"version":2})))
+                    packet["display"],json.dumps({"positions":packet["mappings"].get(chain,[]),
+                        "coverage":packet.get("coverage",{}).get(chain),"version":3})))
 
 
 def alpha_carbons(data):

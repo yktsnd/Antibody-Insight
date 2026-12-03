@@ -1,0 +1,53 @@
+{
+  "objective": "Verify the local-first Titer × CAI plot-to-CDS workflow on public GDPa1 records without publishing source data.",
+  "input_boundary": {
+    "dataset": "GDPa1_v1.2_20250814.csv",
+    "source_csv_sequences_and_mmcif_files_committed": false,
+    "full_replay_json_and_screenshots_committed": false
+  },
+  "gui": {
+    "webview2": "158.0.4370.45",
+    "source_initial": {"pass": true, "javascript_errors": 0},
+    "source_reopened": {"pass": true, "javascript_errors": 0},
+    "windows_package_initial": {"pass": true, "javascript_errors": 0},
+    "windows_package_reopened": {"pass": true, "javascript_errors": 0}
+  },
+  "plot_to_sequence_link": {
+    "y_axis": "Reported Titer (mg/L)",
+    "x_axis": "Sequence-computed CAI (index), human RefSeq reference",
+    "paired_candidates": 2,
+    "selected_target": "Trastuzumab heavy-chain DNA, CDS feature 1",
+    "target_identity_persisted_after_reopen": true,
+    "axes_persisted_after_reopen": true,
+    "calculated_values_persisted_and_matched": true,
+    "reported_measurements_and_unknown_statistics_preserved": true
+  },
+  "exports": {
+    "titer_plot_png_pixels": [1920, 1200],
+    "titer_by_cai_plot_png_pixels": [1920, 1200],
+    "structure_png_pixels": [1598, 794],
+    "heavy_chain_fasta_matches_registered_component": true
+  },
+  "build": {
+    "windows_zip_bytes": 36010890,
+    "windows_zip_sha256": "A5C0751F03F3D054629066DC9E8F9038C42FD69ED05D0999E0543C911C76817A",
+    "executable_sha256": "E65E0B0D8133B03E0DCE2CC346121147FD409FFDAE7E21D1BFC9A66C6FD07D17"
+  },
+  "verification": {
+    "pytest": "146 passed",
+    "python_compileall": "passed",
+    "javascript_syntax": "passed",
+    "git_diff_check": "passed",
+    "gui_replay": "source and Windows package, initial and reopened runs passed"
+  },
+  "acceptance": {
+    "AC-07": "partial; real-data workflow and exact plot-to-CDS link verified, not full acceptance",
+    "AC-08": "not verified; no SAP/aggregation correlation claimed",
+    "scientific_interpretation": "Two paired candidates do not establish a meaningful correlation or predictive validity. The source has no reported conditions, replicate count, or error values."
+  },
+  "remaining_review": [
+    "RNA folding and local RNA metrics are not implemented in this work item.",
+    "CoCoPUTs and GtRNAdb profile redistribution and commercial-use terms remain unconfirmed.",
+    "Researcher acceptance, AC-23 long-duration memory, multi-monitor/DPI, and large-load testing were excluded by user instruction."
+  ]
+}
