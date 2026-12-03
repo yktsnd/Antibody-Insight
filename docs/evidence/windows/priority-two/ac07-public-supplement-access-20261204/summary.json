@@ -48,10 +48,70 @@
     "figure_values_transcribed": false,
     "interpretation": "Promising related measurement source, but exact linked records and nucleotide sequence files were not confirmed as openly accessible; not used for AC-07 validation"
   },
+  "additional_sources": {
+    "barzadd_2022": {
+      "article": "https://eprints.whiterose.ac.uk/id/eprint/188868/",
+      "license": "Article page identifies CC-BY 4.0",
+      "reported_measurements": [
+        "Antibody heavy/light-chain RNA-seq TPM; transcript samples taken on day 8, n=3",
+        "Antibody titer and cell-specific productivity in 14-day fed-batch comparisons; figure reports n=3"
+      ],
+      "sequence_context": "Ab2-OPT-agg has a codon-optimized heavy chain; methods say antibody sequences were added to the kallisto reference",
+      "public_data": "Raw RNA-seq deposited under BioProject PRJNA739051",
+      "exact_construct_cds_explicitly_deposited": false,
+      "raw_reads": "Public RNA-seq reads are deposited; no sequence reconstruction was attempted",
+      "limitations": [
+        "The paper and linked repository do not provide a verified, downloadable expression-construct CDS",
+        "The Ab2 paper text reports the LC:HC ratio, while exact per-chain TPM values are figure-only",
+        "Reconstructing CDS from raw RNA-seq was not attempted and would not establish the intended construct"
+      ],
+      "interpretation": "Strong measured RNA/titer source but not a validated sequence-linked AC-07 input; no figure values or sequences were inferred"
+    },
+    "mason_2012": {
+      "article": "https://doi.org/10.1002/btpr.1542",
+      "reported_measurements": [
+        "RT-qPCR heavy/light-chain mRNA for mAb 277 codon and amino-acid variants",
+        "Secreted antibody titer and stable-clone productivity"
+      ],
+      "sequence_context": "Article identifies Ala/Gly variants and synonymous codon substitutions but does not provide the complete coding sequence",
+      "structure_context": "Article describes the 277 crystal structure and homology models as unpublished results",
+      "limitations": [
+        "No full candidate-linked CDS was confirmed",
+        "No public candidate-specific structure was confirmed",
+        "mRNA observations are presented in figures; no machine-readable raw value table was located in this review"
+      ],
+      "interpretation": "Relevant CHO expression study, but incomplete sequence and structure provenance prevents AC-07 use"
+    },
+    "mcgrath_2025": {
+      "article": "https://doi.org/10.1016/j.molcel.2024.11.033",
+      "reported_measurements": [
+        "mAb ELISA expression comparisons for original and codon-deoptimized variants",
+        "RT-qPCR mRNA abundance at baseline and 4 hours after actinomycin D for five mAb pairs"
+      ],
+      "sequence_context": "Supplementary Table S7 is described as mAb V(D)J sequences; methods state V(D)J regions were assembled with Gibson fragments and AbVec constant-region vectors",
+      "host": "Expi293F",
+      "limitations": [
+        "The described Table S7 scope is V(D)J sequence, not a verified complete expressed-chain CDS",
+        "Figure 6e reports mean and SEM; raw records were not located, and figure values were not transcribed",
+        "The cited public GEO data are repertoire sequencing, not the RT-qPCR measurement table"
+      ],
+      "interpretation": "Closest sequence-plus-mRNA candidate found, but exact CDS and machine-readable matched observations remain unconfirmed"
+    },
+    "rahimi_2026": {
+      "article": "https://pubs.acs.org/doi/10.1021/acssynbio.5c00861",
+      "reported_measurements": [
+        "Antibody productivity and codon-sequence comparisons",
+        "Supplementary qPCR copy-number analysis"
+      ],
+      "limitation": "DNA copy number is not measured antibody mRNA abundance",
+      "interpretation": "Does not meet the candidate-specific mRNA requirement"
+    }
+  },
   "decision": "Do not derive nucleotide sequences, measured RNA values, or exact expression measurements from figures or incomplete summaries.",
   "research_data_added_to_repository": false,
   "limitations": [
     "This is an access and provenance review, not product acceptance evidence.",
-    "No new biological measurements, sequences, or correlations were inferred."
+    "No new biological measurements, sequences, or correlations were inferred.",
+    "No source data were downloaded, digitized, or added to the product."
   ]
 }

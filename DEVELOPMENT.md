@@ -1079,6 +1079,14 @@ Windowsソース版と既存配布版`dist/AntibodyInsight/AntibodyInsight.exe`�
 
 追加候補の[Szkodny & Lee 2025](https://doi.org/10.1002/biot.202400520)は、CHO RMCE系でtrastuzumab/adalimumabのqPとHC/LCの相対mRNA発現を測定している。出版社はSupporting Informationとして2.3 MBのPDFを掲載し、本文は主要構成要素のDNA配列が別のFASTA補足にあると記す一方、根拠データとプラスミド配列は責任著者への合理的な依頼で提供するとしている。PDF本文を部分的に確認したが、全体とFASTAを照合できず、候補別の正確な連結データも確認していない。図の概算値は転記せず、問い合わせやサインインも行っていないため、AC-07検証データには採用しない。
 
+追加候補の[Barzadd et al. 2022](https://eprints.whiterose.ac.uk/id/eprint/188868/)は、同じCHO fed-batch研究で抗体鎖mRNA TPMと力価を報告し、RNA試料は培養8日目のn=3、力価比較も論文図でn=3としている。`Ab2-OPT-agg`は重鎖コドン最適化体で、raw RNA-seqはBioProject `PRJNA739051`に登録されている。一方、本文は抗体配列をkallisto参照へ追加したとするが、発現に使った完全な構築配列の配布は確認できない。Ab2の鎖別TPMは図示のみである。SRA readからの配列復元は行わず、図の値も転記しない。
+
+[Mason et al. 2012](https://doi.org/10.1002/btpr.1542)は、mAb 277のAla/Gly変異と同義コドン変異でCHO mRNA量・力価を測定している。しかし完全な候補CDSは示されず、対象の結晶構造・相同性モデルは論文中で未公開と記されるため、候補配列から構造まで一意に結べない。
+
+[McGrath et al. 2025](https://doi.org/10.1016/j.molcel.2024.11.033)は、mAb V(D)J配列をSupplementary Table S7に示し、原配列/同義コドン脱最適化体のELISAと5組のRT-qPCR mRNA量を報告する。qPCRは転写阻害剤添加前後の相対量で、培養条件はExpi293Fである。Table S7の説明範囲はV(D)J配列であり、完全鎖CDSが掲載されるとは確認できない。Figure 6eはmean±SEM表示だが、機械可読な元値を見つけていない。補足の数値データをまだ照合していないため、図から読み取ったり、標準定常領域から発現プラスミドの全配列を推定したりしない。
+
+[Rahimi et al. 2026](https://pubs.acs.org/doi/10.1021/acssynbio.5c00861)は抗体生産性とコドン配列を比較するが、確認できた補足のqPCRはDNAコピー数であり、抗体mRNA量の測定ではないためAC-07データに含めない。
+
 今回の調査ではAC-07の完全な同一実験データセットを確認できなかったため、AC-07は未解決のまま維持する。Ginkgoのfull datasheetはログイン前で未取得。Szkodny & Lee 2024の補足4点は掲載を確認したが内容は未取得。2025年論文のSupporting Information PDFは部分確認にとどまり、本文が指すDNA Sequences FASTAと根拠データは未取得である。公開物の掲載有無と各内容の取得状況を分けて記録する。これは製品機能の合格や研究上の因果/予測妥当性を示さない。データへの適法なアクセスが得られるか、公開補足ファイルの内容を照合できるまでは、既存公開データで確認可能な往復経路の改善を続ける。
 
 ## 2026-12-04 AC-11/16 Design最新編集の視認性（変更前スコープ）
