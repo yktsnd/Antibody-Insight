@@ -1,0 +1,110 @@
+{
+  "recorded_on": "2026-12-03",
+  "purpose": "Public real-data GUI verification of static selected-chain SAP, candidate/sequence/structure/plot navigation, project persistence and Windows packaging.",
+  "environment": {
+    "os": "Windows 11",
+    "python": "3.12.10",
+    "webview2": "158.0.4370.45"
+  },
+  "public_inputs": [
+    {
+      "file": "GDPa1_v1.2_20250814.csv",
+      "url": "https://raw.githubusercontent.com/ginkgobioworks/abdev-benchmark/main/data/GDPa1_v1.2_20250814.csv",
+      "bytes": 862134,
+      "sha256": "4fed9d17118d587a46b369e2dd40941f42506e40a7850d8d896de37742a29c37"
+    },
+    {
+      "file": "1N8Z.cif",
+      "url": "https://files.rcsb.org/download/1N8Z.cif",
+      "bytes": 845613,
+      "sha256": "9f22f02b6e514de56dab8a48bc31a16302a51397779e64c398ad3a7f05cb19a2"
+    },
+    {
+      "file": "7V5N.cif",
+      "url": "https://files.rcsb.org/download/7V5N.cif",
+      "bytes": 974975,
+      "sha256": "17dcbe892483e8a9f269d4071dcdf58020ca8af5978852a770aad8939a1df5c3"
+    }
+  ],
+  "calculation": {
+    "method": "antibody-insight-sap-static/1",
+    "parameters_sha256": "33336976ba0e7ffa19183f4fe1b385f610e433bb46f7fdd9c3f79622aa2f3d5a",
+    "neighbor_radius_A": 5.0,
+    "sasa": "Biopython 1.88 Shrake-Rupley; default atomic radii",
+    "probe_radius_A": 1.4,
+    "sphere_points": 960,
+    "reference_set_sha256": "987e19a865292ed2bc6d6f3ad5a7799fd0c3a586c01911d7258427282fae258d",
+    "context": "isolated selected registered chain; no other chains or solvent",
+    "structure_metric": "sum of positive atomic SAP values",
+    "residue_track": "mean atomic SAP over the residue heavy atoms",
+    "mapped_structure": {
+      "candidate": "Trastuzumab",
+      "component": "Heavy chain",
+      "pdb": "1N8Z",
+      "chain": "B",
+      "sequence_positions": [
+        18,
+        231
+      ],
+      "mapped_positions": 214,
+      "scored_positions": 218,
+      "incomplete_sidechains": 2
+    },
+    "values": {
+      "bevacizumab": 84.92977047112913,
+      "trastuzumab": 76.30142570282928
+    },
+    "same_method_and_parameters_for_all_values": true
+  },
+  "gui": {
+    "public_candidates_in_measurement_scatter": 9,
+    "sap_comparison_candidates": [
+      "c5b274a9f15f4a67a6ff7a01ef14cab4",
+      "fb46e96bc5b84ca6b170a079f2e713b5"
+    ],
+    "source": {
+      "launch_pass": true,
+      "reopen_pass": true,
+      "javascript_errors": 0,
+      "webview2": "158.0.4370.45"
+    },
+    "package": {
+      "launch_pass": true,
+      "reopen_pass": true,
+      "javascript_errors": 0,
+      "webview2": "158.0.4370.45"
+    },
+    "restored_after_reopen": {
+      "candidate": "trastuzumab",
+      "component": "Heavy chain",
+      "sequence_position": 53,
+      "structure_coordinate": "Chain B · 36 · sequence 53",
+      "sap_color_selection": true,
+      "saved_metric_values_exactly_matched": true
+    },
+    "uncomputed_structure_received_no_sap_color": true
+  },
+  "package": {
+    "executable_sha256": "89074c2305d94f073c81896cba3a0ece012bdbc84ef1724af54e9f2605d77d2c",
+    "zip_bytes": 38408517,
+    "zip_sha256": "b94747a1a0a35a8aa3db3e1bbf396c5f7293e83fad50f228d29418f9832846a0",
+    "research_data_files_in_bundle": 0,
+    "matching_research_data_literals_in_bundle": 0
+  },
+  "checks": {
+    "pytest": "169 passed",
+    "python_compile": "passed",
+    "javascript_syntax": "passed",
+    "git_diff_check": "passed",
+    "build_ps1": "passed"
+  },
+  "limits": [
+    "GDPa1 does not include measured aggregation rates or SAP; SEC/HIC were not treated as substitutes, and AC-08 remains unaccepted.",
+    "Only a single static registered chain is calculated; no molecular-dynamics average or partner-chain/antigen/solvent context is included.",
+    "The formula and parameters were checked against cited primary sources, but no independent SAP implementation or experimental aggregation dataset was numerically cross-validated."
+  ],
+  "screenshots": [
+    "sap-static-chain-structure.png",
+    "workspace-after-restart.png"
+  ]
+}

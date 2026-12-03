@@ -1,5 +1,6 @@
 """Local desktop bridge. File access is scoped to the open project and native pickers."""
 import json
+import hashlib
 import os
 import sqlite3
 import tempfile
@@ -1098,6 +1099,67 @@ class Desktop:
                 if db.execute("SELECT 1 FROM structure WHERE id=? AND component=?",(key,component)).fetchone() is None:
                     raise ValueError("The selected coordinates are unavailable.")
                 return project.structure_metrics(db,"WHERE s.id=? ORDER BY m.rowid",key)
+
+    def calculate_sap(self,session,component,structure_id):
+        from . import sap as sap_calculator
+        with self._lock:
+            self._check(session)
+            path=self._path
+            detail=project.component_detail(path,component)
+            if detail["kind"]!="AA":
+                raise ValueError("SAP requires a registered protein component.")
+            with project.connection(path) as db:
+                row=db.execute("""SELECT s.hash,s.filename,s.chain,s.mapping,src.bytes
+                    FROM structure s JOIN source src ON src.hash=s.hash
+                    WHERE s.id=? AND s.component=?""",(structure_id,component)).fetchone()
+                if row is None:
+                    raise ValueError("Select a registered structure for this protein component.")
+                sequence_hash=hashlib.sha256(detail["seq"].encode("ascii")).hexdigest()
+                params=sap_calculator.parameters()
+                cached=project.get_sap_analysis(db,structure_id,row["hash"],sequence_hash,
+                    sap_calculator.METHOD_VERSION,params["sha256"])
+                if cached is not None:
+                    return cached
+                raw=bytes(row["bytes"])
+                filename=row["filename"]
+                chain_id=row["chain"]
+                stored=json.loads(row["mapping"])
+        checked=structures.parse_coordinates(raw,filename,detail)
+        if checked["sha"]!=row["hash"]:
+            raise ValueError("The stored structure source failed its integrity check.")
+        pdb_chain_id=chain_id or " "
+        mapping=checked["mappings"].get(pdb_chain_id)
+        if mapping is None:
+            raise ValueError("The selected chain no longer has an exact sequence mapping.")
+        if isinstance(stored,dict):
+            if stored.get("positions")!=mapping:
+                raise ValueError("The stored residue mapping differs from the coordinate source.")
+        elif stored!=mapping:
+            raise ValueError("The stored residue mapping differs from the coordinate source.")
+        result=sap_calculator.calculate(checked["display"],pdb_chain_id,detail["seq"],mapping)
+        result["component_label"]=detail["label"]
+        result["region"]=f"Mapped registered {detail['label']}"
+        with self._lock:
+            self._check(session)
+            if self._path!=path:
+                raise ValueError("The project changed during SAP calculation.")
+            saved=project.commit_sap_analysis(path,structure_id,component,row["hash"],sequence_hash,
+                sap_calculator.METHOD_VERSION,params["sha256"],filename,result)
+        return saved
+
+    def sap_values(self,session,component,structure_id):
+        with self._lock:
+            self._check(session)
+            with project.connection(self._path) as db:
+                row=db.execute("""SELECT s.hash,c.seq FROM structure s JOIN component c ON c.id=s.component
+                    WHERE s.id=? AND s.component=?""",(structure_id,component)).fetchone()
+                if row is None:
+                    raise ValueError("The selected coordinates are unavailable.")
+                from . import sap as sap_calculator
+                sequence_hash=hashlib.sha256(row["seq"].encode("ascii")).hexdigest()
+                params=sap_calculator.parameters()
+                return project.get_sap_analysis(db,structure_id,row["hash"],sequence_hash,
+                    sap_calculator.METHOD_VERSION,params["sha256"])
 
     def select_representative(self,session,component,key):
         with self._lock:

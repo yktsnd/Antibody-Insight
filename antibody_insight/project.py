@@ -97,6 +97,16 @@ RNA_POSITION_SCHEMA = """CREATE TABLE IF NOT EXISTS rna_position_metric(
  symbol TEXT NOT NULL, rna_base TEXT NOT NULL, transcript_position INTEGER NOT NULL CHECK(transcript_position>0),
  value REAL NOT NULL CHECK(value>=0 AND value<=1),
  PRIMARY KEY(analysis_id,transcript_position))"""
+SAP_ANALYSIS_SCHEMA = """CREATE TABLE IF NOT EXISTS sap_analysis(
+ id TEXT PRIMARY KEY, structure_id TEXT NOT NULL REFERENCES structure(id) ON DELETE CASCADE,
+ component TEXT NOT NULL REFERENCES component, structure_hash TEXT NOT NULL,
+ sequence_hash TEXT NOT NULL, method_version TEXT NOT NULL, parameters_hash TEXT NOT NULL,
+ payload TEXT NOT NULL, imported TEXT NOT NULL,
+ UNIQUE(structure_id,structure_hash,sequence_hash,method_version,parameters_hash))"""
+SAP_RESIDUE_SCHEMA = """CREATE TABLE IF NOT EXISTS sap_residue_metric(
+ analysis_id TEXT NOT NULL REFERENCES sap_analysis(id) ON DELETE CASCADE,
+ position INTEGER NOT NULL CHECK(position>0), symbol TEXT NOT NULL,
+ value REAL, PRIMARY KEY(analysis_id,position))"""
 
 
 def has_table(db,name):
@@ -183,6 +193,52 @@ def structure_metrics(db,where,value=None):
 def position_track_key(metric,unit,conditions,source):
     identity=json.dumps([metric,unit,conditions,source],ensure_ascii=False,separators=(",",":"))
     return hashlib.sha256(identity.encode("utf-8")).hexdigest()
+
+
+def get_sap_analysis(db,structure_id,structure_hash,sequence_hash,method_version,parameters_hash):
+    if not has_table(db,"sap_analysis") or not has_table(db,"sap_residue_metric"):
+        return None
+    row=db.execute("""SELECT id,payload FROM sap_analysis
+        WHERE structure_id=? AND structure_hash=? AND sequence_hash=? AND method_version=? AND parameters_hash=?""",
+        (structure_id,structure_hash,sequence_hash,method_version,parameters_hash)).fetchone()
+    if row is None:
+        return None
+    result=json.loads(row["payload"])
+    result["analysis_id"]=row["id"]
+    result["residues"]=[dict(item) for item in db.execute(
+        "SELECT position,symbol,value FROM sap_residue_metric WHERE analysis_id=? ORDER BY position",(row["id"],))]
+    result["reused"]=True
+    return result
+
+
+def commit_sap_analysis(path,structure_id,component,structure_hash,sequence_hash,method_version,
+                        parameters_hash,filename,result):
+    with connection(path) as db:
+        db.execute("BEGIN")
+        target=db.execute("""SELECT s.hash,c.seq FROM structure s JOIN component c ON c.id=s.component
+            WHERE s.id=? AND s.component=?""",(structure_id,component)).fetchone()
+        if target is None or target["hash"]!=structure_hash:
+            raise ValueError("The selected structure changed during SAP calculation.")
+        if hashlib.sha256(target["seq"].encode("ascii")).hexdigest()!=sequence_hash:
+            raise ValueError("The registered sequence changed during SAP calculation.")
+        db.execute(SAP_ANALYSIS_SCHEMA)
+        db.execute(SAP_RESIDUE_SCHEMA)
+        cached=get_sap_analysis(db,structure_id,structure_hash,sequence_hash,method_version,parameters_hash)
+        if cached is not None:
+            return cached
+        analysis_id=uid()
+        payload={key:value for key,value in result.items() if key!="residues"}
+        stamp=now()
+        db.execute("INSERT INTO sap_analysis VALUES(?,?,?,?,?,?,?,?,?)",
+            (analysis_id,structure_id,component,structure_hash,sequence_hash,method_version,parameters_hash,
+             json.dumps(payload,allow_nan=False,ensure_ascii=True,separators=(",",":")),stamp))
+        db.executemany("INSERT INTO sap_residue_metric VALUES(?,?,?,?)",
+            ((analysis_id,row["position"],row["symbol"],row["value"]) for row in result["residues"]))
+        db.execute(STRUCTURE_METRIC_SCHEMA)
+        db.execute("INSERT OR IGNORE INTO structure_metric VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
+            (uid(),structure_id,result["metric"],result["value"],result["unit"],result["region"],
+             result["conditions"],result["source"],structure_hash,filename,stamp,1))
+        return dict(result,analysis_id=analysis_id,reused=False)
 
 
 def commit_position_metrics(path,packet,component):

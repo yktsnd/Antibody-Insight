@@ -649,6 +649,73 @@ def run_workflow(path, output_dir, executable, setup):
         expect(page.locator("#coordinate")).to_have_text(expected_label, timeout=30000)
         expect(page.locator("#model")).to_contain_text("1N8Z")
         expect(page.locator("#plotInfo")).to_contain_text(f"{len(CASES)} paired candidates", timeout=30000)
+
+        # Calculate only when requested and bind the result to the exact mapped
+        # structure. Use two public heavy-chain structures to verify plot grouping.
+        page.locator("#calculateSAP").click()
+        expect(page.locator("#sapStatus")).to_contain_text("Calculated and saved static-chain SAP", timeout=60000)
+        expect(page.locator("#sapStatus")).to_contain_text("positions 18–237")
+        expect(page.locator("#structureColor")).to_have_value("sap")
+        expect(page.locator("#structurePalette")).to_contain_text("SAP · static selected chain")
+        page.screenshot(path=str(output_dir / "sap-static-chain-structure.png"))
+        page.locator("#structureMetrics").click()
+        expect(page.locator("#structureTarget")).to_contain_text("Chain B")
+        expect(page.locator("#structureRows")).to_contain_text("SAP positive atom-score sum")
+        expect(page.locator("#structureRows")).to_contain_text("neighbor_radius_A")
+        page.locator("#setRepresentative").click()
+        expect(page.locator("#setRepresentative")).to_be_disabled(timeout=30000)
+        page.locator("#structureDialog .close").click()
+        sap_option = page.locator("#metric").evaluate(
+            "select => [...select.options].find(option => option.text.includes('SAP positive atom-score sum'))?.value")
+        if not sap_option:
+            raise AssertionError("The saved SAP metric is missing from candidate comparisons.")
+        page.locator("#metric").select_option(sap_option)
+        expect(page.locator("#plot .point")).to_have_count(1, timeout=30000)
+        trastuzumab_sap = page.locator("#plot").evaluate("element => element.data[0].y[0]")
+        if not isinstance(trastuzumab_sap, (int, float)) or trastuzumab_sap <= 0:
+            raise AssertionError(f"The real Trastuzumab SAP score is invalid: {trastuzumab_sap}")
+
+        ensure_candidate_expanded(page, setup["candidate_ids"]["bevacizumab"])
+        page.locator(f'#tree .part[data-key="{bevacizumab_heavy}"]').click()
+        expect(page.locator("#identity")).to_contain_text("bevacizumab / Heavy chain")
+        expect(page.locator("#model")).to_contain_text("7V5N")
+        expect(page.locator("#calculateSAP")).to_be_enabled(timeout=30000)
+        if page.locator("#structureColor").input_value() == "sap":
+            raise AssertionError("SAP coloring transferred to another uncalculated structure.")
+        page.locator("#calculateSAP").click()
+        expect(page.locator("#sapStatus")).to_contain_text("Calculated and saved static-chain SAP", timeout=60000)
+        page.locator("#structureMetrics").click()
+        expect(page.locator("#structureRows")).to_contain_text("SAP positive atom-score sum")
+        page.locator("#setRepresentative").click()
+        expect(page.locator("#setRepresentative")).to_be_disabled(timeout=30000)
+        page.locator("#structureDialog .close").click()
+        sap_option = page.locator("#metric").evaluate(
+            "select => [...select.options].find(option => option.text.includes('SAP positive atom-score sum'))?.value")
+        page.locator("#metric").select_option(sap_option)
+        expect(page.locator("#plot .point")).to_have_count(2, timeout=30000)
+        sap_points = page.locator("#plot").evaluate("element => ({x:element.data[0].x,y:element.data[0].y,customdata:element.data[0].customdata})")
+        expected_sap_candidates = {trastuzumab_id, setup["candidate_ids"]["bevacizumab"]}
+        if {row[0] for row in sap_points["customdata"]} != expected_sap_candidates:
+            raise AssertionError(f"SAP plot mixed candidates or structures: {sap_points['customdata']}")
+        if any(not isinstance(value, (int, float)) or not math.isfinite(value) or value <= 0
+               for value in sap_points["y"]):
+            raise AssertionError(f"SAP plot contains a missing or invalid structure score: {sap_points['y']}")
+        labels_by_id = {value: key for key, value in setup["candidate_ids"].items()}
+        sap_candidate_values = {labels_by_id[row[0]]: float(sap_points["y"][index])
+                                for index, row in enumerate(sap_points["customdata"])}
+
+        select_plot_candidate(page, trastuzumab_id)
+        page.locator(f'#tree .part[data-key="{heavy}"]').click()
+        expect(page.locator("#identity")).to_contain_text("trastuzumab / Heavy chain")
+        expect(page.locator("#model")).to_contain_text("1N8Z")
+        page.locator("#pos").fill(str(position))
+        page.locator("#pos").press("Enter")
+        expect(page.locator("#coordinate")).to_have_text(expected_label, timeout=30000)
+        expect(page.locator("#structureColor")).to_have_value("sap")
+        expect(page.locator("#sapStatus")).to_contain_text("Saved static-chain SAP")
+        page.locator("#metric").select_option(sec_option)
+        page.locator("#xMetric").select_option(hic_axis)
+        expect(page.locator("#plotInfo")).to_contain_text(f"{len(CASES)} paired candidates", timeout=30000)
         page.locator("#exportPlot").click()
         choose_file(pid, sec_hic_plot_png)
         expect(page.locator("#status")).to_contain_text("Plot image saved", timeout=30000)
@@ -657,7 +724,9 @@ def run_workflow(path, output_dir, executable, setup):
             "selected_sequence_position": position, "coordinate": expected_label,
             "y_axis": page.locator("#metric").locator("option:checked").inner_text(),
             "x_axis": page.locator("#xMetric").locator("option:checked").inner_text(),
-            "paired_candidates": len(CASES),
+            "paired_candidates": len(CASES), "sap_structure_color_restored_before_restart": True,
+            "sap_score": trastuzumab_sap, "sap_plot_candidates": sorted(expected_sap_candidates),
+            "sap_candidate_values": sap_candidate_values,
         }
         page.evaluate("async () => { await save(); return true; }")
         page.screenshot(path=str(output_dir / "workspace-before-restart.png"))
@@ -674,6 +743,9 @@ def run_workflow(path, output_dir, executable, setup):
         expect(page.locator("#plot .point")).to_have_count(len(CASES))
         expect(page.locator("#coordinate")).to_have_text(expected_label)
         expect(page.locator("#model")).to_contain_text("1N8Z")
+        expect(page.locator("#structureColor")).to_have_value("sap")
+        expect(page.locator("#structurePalette")).to_contain_text("SAP · static selected chain")
+        expect(page.locator("#sapStatus")).to_contain_text("Saved static-chain SAP")
         measurement_scatter_lineage["after_restart"] = {
             "selected_candidate": "trastuzumab", "selected_component": "Heavy chain",
             "selected_sequence_position": position, "coordinate": page.locator("#coordinate").inner_text(),
@@ -707,6 +779,14 @@ def run_workflow(path, output_dir, executable, setup):
     if len(values) != len(CASES) * len(MEASUREMENTS) or any(
             row[4] != "Reported" or row[5] is not None or row[6] is not None for row in values):
         raise AssertionError("GDPa1 values or their unreported summary metadata changed after reopening.")
+    expected_sap_values=measurement_scatter_lineage["saved_before_restart"]["sap_candidate_values"]
+    saved_sap={row["candidate"]:row["value"] for row in saved["observations"]
+               if row["metric"]=="SAP positive atom-score sum" and row["kind"]=="Structure computed"}
+    if set(saved_sap)!={setup["candidate_ids"][name] for name in expected_sap_values}:
+        raise AssertionError(f"Saved representative SAP values changed or duplicated: {saved_sap}")
+    for candidate,value in expected_sap_values.items():
+        if saved_sap.get(setup["candidate_ids"][candidate])!=value:
+            raise AssertionError(f"Saved SAP value changed after reopening for {candidate}.")
     computed = {(row["candidate"],row["metric"]): row for row in saved["observations"]
                 if row["kind"] == "Sequence computed"}
     expected = {(setup["candidate_ids"][candidate],metric): setup["codon_metrics"][candidate][metric.lower()]

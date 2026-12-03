@@ -275,15 +275,26 @@ function structureHydropathy(data){
 function syncStructureColor(){
   const option=by("structureColor"), legend=by("structurePalette");
   const positionOption=option.querySelector('option[value="positionMetric"]');
+  const sapOption=option.querySelector('option[value="sap"]');
   const active=Boolean(activeStructurePositionMetric&&detail&&view?.positionMetric&&
     activeStructurePositionMetric.component===detail.id&&activeStructurePositionMetric.key===view.positionMetric&&
     activeStructurePositionMetric.complete);
+  const sapActive=Boolean(activeStructureSAP&&detail?.kind==="AA"&&coordinates&&
+    activeStructureSAP.component===detail.id&&activeStructureSAP.structureId===view?.model&&
+    activeStructureSAP.structureHash===coordinates.hash);
   const canLoad=detail?.kind==="AA"&&Boolean(view?.positionMetric)&&detail.seq.length<=10001;
   positionOption.hidden=!active&&view?.structureColor!=="positionMetric";
   positionOption.disabled=!active||!coordinates;
+  sapOption.hidden=!sapActive&&view?.structureColor!=="sap";
+  sapOption.disabled=!sapActive||!coordinates;
   option.disabled=!coordinates;
   if(view?.structureColor==="positionMetric"&&!detail){
     option.value="default";legend.hidden=true;
+    return "default";
+  }
+  if(view?.structureColor==="sap"&&!sapActive){
+    option.value="default";legend.hidden=!coordinates;
+    legend.textContent=coordinates?"SAP is not available for this structure":"";
     return "default";
   }
   if(view?.structureColor==="positionMetric"&&!active&&canLoad){
@@ -298,10 +309,21 @@ function syncStructureColor(){
     positionOption.hidden=true;
     save().catch(report);
   }
-  option.value=view?.structureColor==="hydropathy"?"hydropathy":
+  option.value=view?.structureColor==="sap"&&sapActive?"sap":
+    view?.structureColor==="hydropathy"?"hydropathy":
     view?.structureColor==="positionMetric"&&active?"positionMetric":"default";
   legend.hidden=!coordinates||option.value==="default";
   if(legend.hidden)return "default";
+  if(option.value==="sap"){
+    const track=activeStructureSAP;
+    const values=track.residues.filter(row=>Number.isFinite(row.value)).map(row=>row.value);
+    const range=values.length?formatTrackValue(Math.min(...values))+"–"+formatTrackValue(Math.max(...values))+" SAP score":"No scored residues";
+    legend.dataset.colorMode="sap";
+    legend.title=[track.region,track.conditions,track.source].filter(Boolean).join(" · ");
+    legend.textContent="SAP · static selected chain · "+range+" · Gray incomplete/unmapped"+
+      (movingModel?" · Overlay uses candidate colors":"");
+    return "sap";
+  }
   if(option.value==="positionMetric"){
     const track=activeStructurePositionMetric.selected;
     const range=track.minimum==null||track.maximum==null?"No numeric values":
