@@ -1,0 +1,77 @@
+{
+  "date": "2026-12-04",
+  "acceptance": "AC-24 has positive real-data export evidence; product-wide acceptance remains open.",
+  "traceability": {
+    "Q": ["Q3", "Q3-1", "Q8", "Q28", "Q32", "Q38"],
+    "R": ["R-17", "R-18", "R-34"],
+    "AC": ["AC-09", "AC-17", "AC-24"],
+    "V": ["V-07", "V-12", "V-17"]
+  },
+  "input": "Public SnAggR four-variant spreadsheet and deposited Fab structures; source files, project database, and exported research files stayed in local Temp.",
+  "source_gui": {
+    "initial_workflow_pass": true,
+    "new_process_reopen_pass": true,
+    "webview2": "158.0.4370.45",
+    "javascript_errors": 0,
+    "candidate_count": 4,
+    "sequence_components": 8,
+    "explicit_structure_chains": 8,
+    "sequence_structure_author_mappings": 8
+  },
+  "exports": {
+    "sequence_comparison_svg": {
+      "bytes": 13889,
+      "valid_svg_with_viewbox": true,
+      "query_and_reference_candidates_present": true,
+      "selected_R_S_difference_at_sequence_position_32_present": true
+    },
+    "structure_png": {
+      "bytes": 781838,
+      "dimensions": [1444, 574],
+      "candidate_component_model_chain_and_author_coordinate_present": true
+    },
+    "plot_png": {
+      "bytes": 148115,
+      "dimensions": [1920, 1200],
+      "four_published_measurements_and_unit_present": true
+    },
+    "results_csv": {
+      "bytes": 3896,
+      "utf8_bom": true,
+      "records": 8,
+      "measured_observations": 4,
+      "reported_summaries": 4,
+      "candidate_values_units_conditions_sources_input_file_and_sha256_preserved": true,
+      "unreported_error_n_sd_and_sem_left_blank": true
+    }
+  },
+  "reopen_checks": {
+    "selected_candidate_and_sequence_position": true,
+    "reference_candidate_and_R_S_alignment": true,
+    "query_and_reference_sequence_coordinates": true,
+    "selected_structure_chain_and_author_residue": true,
+    "four_plot_points_and_published_values": true,
+    "sequence_measurement_and_structure_source_hashes": true
+  },
+  "regression": {
+    "pytest": "193 passed in 10.47s"
+  },
+  "visual_review": {
+    "four_pane_reopened_gui": "gui-results-export-reopened.png",
+    "screenshot_sha256": "1BC1AFBA47750EBECB683B52E45846709DAE9783DD45810338C0A0F9F2198532",
+    "sequence_svg_text_and_structure_plot_png_visually_checked": true
+  },
+  "package": {
+    "existing_executable_rebuilt": false,
+    "package_gui_replay": "not run",
+    "reason": "C: had 0.31 GB free after source GUI and regression runs; insufficient room for a safe PyInstaller rebuild.",
+    "existing_dist_preserved": true
+  },
+  "limitations": [
+    "The selected SnAggR records contain no candidate-specific mRNA measurement or expression CDS; AC-07 remains unresolved.",
+    "This replay verifies current source-code GUI behavior, not the unrebuildable existing Windows package.",
+    "CSV includes every stored observation and summary, but this public project contained measured values rather than CAI/tAI/RNA calculations.",
+    "AC-17 and AC-24 evidence covers this documented public workflow and output set only; it is not whole-product acceptance."
+  ],
+  "repository_data_policy": "No source workbook, project database, sequence file, coordinate file, CSV, SVG, or exported structure/plot image is included. Only the GUI screenshot and this aggregate receipt are stored here."
+}

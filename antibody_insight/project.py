@@ -563,6 +563,73 @@ def summary(path):
                     state=saved_view(db),library_imports=library_imports,design_history=design_history)
 
 
+def results_csv(path):
+    """Return all recorded observations and their reported/calculated summaries as CSV text."""
+    import csv
+    import io
+
+    columns = (
+        "Record type", "Candidate", "Candidate ID", "Component", "Component ID", "Metric", "Value",
+        "Unit", "Data kind", "Summary origin", "Statistic", "Sample", "Replicate set", "Conditions",
+        "Source", "Error type", "Error", "SD", "SEM", "n", "Event time", "Source file",
+        "Source row", "Source file SHA-256", "Imported at", "Feature index", "Region", "Position",
+        "Transcript position", "Reading IDs",
+    )
+    with connection(path) as db:
+        db.execute("BEGIN")
+        if db.execute("SELECT value FROM meta WHERE key='format'").fetchone()[0] != "antibody-insight-project/1":
+            raise ValueError("Unknown project format.")
+        observations, summaries = measurements(db)
+        candidates = {row["id"]: row["label"] for row in db.execute("SELECT id,label FROM candidate")}
+        components = {row["id"]: row["label"] for row in db.execute("SELECT id,label FROM component")}
+
+    output = io.StringIO(newline="")
+    writer = csv.DictWriter(output, fieldnames=columns, extrasaction="ignore", lineterminator="\r\n")
+    writer.writeheader()
+
+    def export_row(record, record_type):
+        candidate_id = record.get("candidate", "")
+        component_id = record.get("component", "")
+        return {
+            "Record type": record_type,
+            "Candidate": candidates.get(candidate_id, ""),
+            "Candidate ID": candidate_id,
+            "Component": components.get(component_id, record.get("component_label", "")),
+            "Component ID": component_id,
+            "Metric": record.get("metric", ""),
+            "Value": record.get("value"),
+            "Unit": record.get("unit", ""),
+            "Data kind": record.get("kind", ""),
+            "Summary origin": record.get("origin", ""),
+            "Statistic": record.get("statistic", ""),
+            "Sample": record.get("sample", ""),
+            "Replicate set": record.get("replicate_set", ""),
+            "Conditions": record.get("conditions", ""),
+            "Source": record.get("source", ""),
+            "Error type": record.get("error_type", ""),
+            "Error": record.get("error"),
+            "SD": record.get("sd"),
+            "SEM": record.get("sem"),
+            "n": record.get("n"),
+            "Event time": record.get("event_time", ""),
+            "Source file": record.get("filename", ""),
+            "Source row": record.get("row_no"),
+            "Source file SHA-256": record.get("hash", ""),
+            "Imported at": record.get("imported", ""),
+            "Feature index": record.get("feature_index"),
+            "Region": record.get("region", ""),
+            "Position": record.get("position"),
+            "Transcript position": record.get("transcript_position"),
+            "Reading IDs": ";".join(record.get("readings", [])),
+        }
+
+    for row in observations:
+        writer.writerow(export_row(row, "Observation"))
+    for row in summaries:
+        writer.writerow(export_row(row, "Summary"))
+    return output.getvalue()
+
+
 def commit(path, packet, bindings=None, design_record=None):
     if packet["mode"] not in {"sequence","observation"}:
         raise ValueError("Choose the record target before saving.")
