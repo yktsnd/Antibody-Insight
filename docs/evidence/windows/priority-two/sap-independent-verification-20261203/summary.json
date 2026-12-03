@@ -1,0 +1,103 @@
+{
+  "recorded_on": "2026-12-03",
+  "purpose": "Independent numerical check and bounded performance improvement of the product's static SAP implementation.",
+  "requirements": {
+    "interview_questions": ["Q2-1", "Q3-1", "Q20", "Q24", "Q33", "Q35", "Q38", "Q42"],
+    "requirements": ["R-18", "R-23", "R-25", "R-26", "R-32", "R-40"],
+    "acceptance": ["AC-08", "AC-13", "AC-17", "AC-20"],
+    "technical_verification": ["V-04 (static SAP subset)", "V-09", "V-16 (one representative calculation)", "V-17"]
+  },
+  "input": {
+    "dataset": "Public GDPa1 v1.2",
+    "structure": "RCSB PDB 1N8Z",
+    "target_chain": "B",
+    "explicit_context_chain": "A",
+    "target_and_context_atom_count": 3287,
+    "mapped_target_positions": 220,
+    "scored_target_positions": 218,
+    "incomplete_target_sidechains": 2,
+    "incomplete_context_sidechains": 1
+  },
+  "product_method": {
+    "method_version": "antibody-insight-sap-static/2",
+    "sasa": "Biopython 1.88 Shrake-Rupley",
+    "radii": "Biopython default elemental radii",
+    "probe_radius_angstrom": 1.4,
+    "sphere_points": 960,
+    "neighbor_radius_angstrom": 5.0,
+    "reference": "Central side-chain ASA from fully extended ALA-X-ALA; Gly-normalized Black-Mould scale",
+    "scope": "Mapped selected chain plus explicitly selected protein-chain context; static single coordinate model"
+  },
+  "independent_implementation": {
+    "library": "FreeSASA 2.2.1",
+    "algorithm": "Shrake-Rupley",
+    "atomic_radii": "Explicitly set to the same Biopython elemental radii",
+    "probe_radius_angstrom": 1.4,
+    "sphere_point_counts": [960, 10000],
+    "runtime_scope": "Temporary verification environment only; not a product dependency"
+  },
+  "structure_comparison": {
+    "same_scope_and_atom_order": true,
+    "at_960_points": {
+      "max_absolute_atom_sasa_delta_angstrom2": 1.5e-14,
+      "scored_residues_compared": 218,
+      "max_absolute_residue_sap_delta": 2e-16,
+      "structure_score_delta": 0.0
+    },
+    "at_10000_points_using_product_960_point_reference_denominators": {
+      "structure_score_delta_vs_product": 0.10521,
+      "interpretation": "Observed sphere-discretization sensitivity; not a separately normalized production score"
+    }
+  },
+  "reference_area_check": {
+    "coordinate_source": "FreeSASA scripts/rsa ALA-X-ALA files",
+    "source_repository": "https://github.com/mittinatten/freesasa",
+    "source_revision": "f5bc39f3cc6418db35455783609058bfa702cccb",
+    "reference_count": 20,
+    "product_reference_rounding_digits": 6,
+    "free_sasa_960_max_absolute_delta_vs_product_reference_angstrom2": 4.91e-7,
+    "free_sasa_10000_mean_absolute_relative_delta_percent": 0.368,
+    "free_sasa_10000_max_absolute_relative_delta_percent": 1.316
+  },
+  "performance_observation": {
+    "runs_per_version": 1,
+    "same_operation": "sap.calculate on the same registered chain and explicit partner context",
+    "before_seconds": 12.548,
+    "after_seconds": 7.065,
+    "observed_reduction_percent": 43.7,
+    "optimization": "5-Angstrom spatial-cell prefilter; original exact squared-distance cutoff retained",
+    "method_parameters_changed": false,
+    "calculation_cache_identity_changed": false
+  },
+  "gui_verification": {
+    "source_gui_launch_and_reopen": true,
+    "packaged_gui_launch_and_reopen": true,
+    "webview2": "158.0.4370.45",
+    "javascript_errors": 0,
+    "external_requests": 0,
+    "paired_candidates": 2,
+    "saved_sap_context_and_values_restored": true,
+    "visible_axes_restored": "SAP positive atom-score sum (explicit chain context) × SEC %Monomer",
+    "rendered_trace_equal_before_and_after_restart": true,
+    "plot_render_wait": "Plotly draw promise and two animation frames",
+    "source_and_package_screenshots_visually_inspected": true,
+    "raw_inputs_and_screenshots_committed": false
+  },
+  "regression_and_distribution": {
+    "pytest": "179 passed",
+    "sap_unit_tests": "12 passed",
+    "python_compile": "passed",
+    "build_ps1": "passed",
+    "windows_executable_sha256": "D4A036C916758C18AE6F2D5CF30C9AA21E9D9C9FCC9819CAA6C1E166BFD1BE69",
+    "windows_zip_bytes": 38413046,
+    "windows_zip_sha256": "AF09C5EF77FC7B0AE6938B473F9F4149A7B5CABB6BEBFDD1CB0BFC15D8BA8115"
+  },
+  "limits": [
+    "The checked SAP is a static selected-chain score, not an MD trajectory average.",
+    "TAP was not numerically cross-validated.",
+    "The two-candidate SEC-versus-SAP view is exploratory; correlation was withheld for fewer than three paired candidates.",
+    "No biological causal or predictive validity is claimed.",
+    "V-16 evidence covers one representative calculation, not a product-wide performance guarantee."
+  ],
+  "data_handling": "This summary contains aggregate comparison deltas and run metadata only; candidate-level SAP values, sequences, coordinates, and GUI captures remain local."
+}
