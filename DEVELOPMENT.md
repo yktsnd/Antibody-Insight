@@ -1,5 +1,23 @@
 # 開発記録
 
+## 2026-12-03 AC-07 公開9候補のTiter×CAI点選択（変更前スコープ）
+
+対象は聞き取りQ1・Q3・Q3-1・Q4・Q11・Q20・Q35・Q42、要求R-07・R-18・R-27・R-29・R-32、受入AC-07、技術検証V-07・V-09・V-17。GDPa1 v1.2には公開測定Titerと重鎖DNAを持つ9抗体があり、製品側では各重鎖CDSのHuman RefSeq参照CAIを保存している。現行実GUI再走は9点の系列を描画するが、Titer×CAI点から対応するDNA/CDSへ移る操作をTrastuzumabの1候補だけで確認していた。
+
+変更対象は受入再走手順で、9点を個別に選び、候補名・重鎖DNA・CDS feature・保存済みCAI/tAI/GCが点と一致することを照合する。正常例は9候補全てで正しい対象へ移り、再起動後に測定/計算値、対象、軸を復元すること。境界例は一意に結び付かないCDS、測定または計算値の欠測、構造配列が完全一致しないcetuximabを任意の対象へ結ばないこと。未報告RNA測定、試料別条件、反復、誤差/nを作らず、少数候補の記述的な可視化を相関の科学的妥当性・予測として扱わない。公開CSV・配列・構造・生画面は端末内だけに保持し、リポジトリには再走手順と識別情報を伏せた集計証拠を残す。
+
+### 再走で判明した追加変更前スコープ
+
+最初の9点再走では、点クリック直後に選択抗体の表示名は切り替わる一方、PropertiesのCAI/tAI/GCは非同期取得が完了するまで前候補の値を保持し、同ペインに更新中表示もないことをコードとGUIで特定した。画面が一時的に異なる候補の数値を示すため、同一ターンで値を都合よく待つだけにせず、対象CDS/宿主が変わった時点で旧数値を消し、取得中と取得後をアクセシブルに示す挙動へ直す。位置だけを動かす場合は同一条件の計算値を不要に消さない。
+
+### 実装・検証結果
+
+選択DNA・宿主・CDS featureが変わると、Propertiesの旧CAI/tAI/GCを消して`aria-busy`付きの読み込み状態を表示し、同じ対象の計算値が到着した後に表示する。位置移動だけでは同条件の保存値を消さない。GUI再走は期待する3値とProperties全体の非busy状態を待ち、ブラウザー内の再描画境界でDOMを二度読まない手順に修正した。
+
+公開GDPa1 v1.2の9候補で、Reported Titer×Heavy-chain Human RefSeq CAIの9点すべてを実際にクリックした。各点のcandidate ID、DNA component、CDS feature indexを照合し、選択後のCAI/tAI/GCは独立に準備した保存値と一致した。ソース版とWindows配布版の初回・再起動後再走が成功し、再開後のTrastuzumab Heavy chain、保存測定軸、全9候補のCAI/tAI保存値を確認した。回帰試験175件、Python/JavaScript構文、`git diff --check`、`build.ps1`が成功。Windows ZIP 38,408,695 bytes、SHA-256 `947B37F209EB2533716376B28499E90ABA8DE063F7FA1C6AAB81CB5A49409134`、EXE SHA-256 `10BB6AFB7B5A5A0B1059866BD5DE997035DD471EB5D97F224A502D921FCB836B`。集計証拠は[9候補Titer×CAI再走](docs/evidence/windows/priority-two/gdpa1-titer-cai-nine-candidate-20261203/summary.json)。CSV、配列、構造、生画面は端末内に留めた。
+
+GDPa1にRNA測定、候補別Titer条件、反復数、誤差は報告されていないため、相関の有意性・因果・予測妥当性は主張しない。AC-07は実データでの9候補往復を確認したが、全受入は部分確認（未合格）のまま維持する。
+
 ## 2026-12-03 候補識別子の視認性（変更前スコープ）
 
 根拠は聞き取りQ5/Q5-1、R-02/R-07/R-08、AC-04/AC-17、V-17/V-18と`docs/design/DESIGN_SPEC.ja.md`の候補識別色・4ペイン階層。研究者は候補リストで選んだ抗体を他ペインで注視し、全候補をPlotで見ながら選択候補を強調する。直前の公開データGUIで3件の候補名がすべて`Trastuzumab…`と切れ、表上で候補を一目で区別できなかった。
@@ -446,7 +464,7 @@ Q1・Q3・Q5・Q7・Q27・Q28・Q33・Q35、R-13・R-17・R-27・R-32・R-34、A
 | AC-04 | 同義コドン最適化配列を比較 | 実装中 | desktop.json | 同義DNAの差を実画面表示。成熟AAとの明示対応とCAI/tAIを検証する。 |
 | AC-05 | SP変更体を比較 | 一部検証 | tests/library_replay.py・tests/public_sp_replay.py・priority-four/library-design-20261203/source・package/library-replay.json・ac05-public-sp-20261202/source・package/public-sp-replay.json | 既存の合成Library領域とQualifier再利用に加え、公開Vκ1/IgE SP、P18R/S、Pertuzumab/Trastuzumabのモデル別相対産生値をソース/配布GUIで確認。配列比較・Plot選択・由来の保持を実測。公開本文にないSP切断位置、完全なGOI配列、実受領データでの受入は未確認。 |
 | AC-06 | CDR変異を確認して野生型構造を観察 | 実装中 | aligned-reference.json・public-structure.json | 挿入欠失後の置換を参照鎖の著者番号へ往復。同点時は帰属を停止。実際のCDRと番号体系を含む照合が残る。 |
-| AC-07 | 発現量の異なる候補を探索 | 未確認 | — | 発現量とコドン・RNA計算条件を関連付ける。 |
+| AC-07 | 発現量の異なる候補を探索 | 部分確認（未合格） | priority-two/gdpa1-titer-cai-nine-candidate-20261203/summary.json・tests/gdpa1_real_data_replay.py | GDPa1公開9候補のReported Titer×重鎖CAIを全点クリックし、正確なDNA/CDSと保存CAI/tAI/GCへ往復。ソース/配布GUIと再開を確認。RNA測定、候補別Titer条件、反復、誤差/nはなく、科学的相関・予測の受入は未確認。 |
 | AC-08 | 凝集率差の原因候補を探索 | 部分確認（未合格） | comparison.json・properties.json・priority-two/static-sap-20261203/sap-gdpa1-replay.json | 公開構造のSAPを計算し、同候補の配列・構造・測定散布図へGUI往復、保存再開を確認。GDPa1は凝集率・実測SAPを含まないため、SAPと凝集率の散布図/相関を検証していない。SEC/HICは凝集率の代用でなく、AC-08全体は未合格。 |
 | AC-09 | 複数の測定値を登録 | 実装中 | test_measurements.py・measurements.json | 合成案件の2候補を保ち、入力平均と反復値からの平均・標本SD・SEM・n、欠測、誤差のない入力を確認。実案件・研究者による判定は保留。 |
 | AC-10 | 上市抗体等と比較 | 検証合格（公開参照＋合成候補） | reference-replay.json・tap2-reference-plot.png・tap2-condition-override.png | CC BY 4.0の臨床段階Fv公開集団を実画面に表示。単位・指標を照合し、別条件候補は初期除外、明示操作後のみ追加。全664構成員・出典詳細・Excel・PNGと候補選択を確認。これは上市限定集団ではなく、合成候補での操作検証。実研究値での科学的評価と研究者判断は保留。 |

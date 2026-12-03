@@ -20,8 +20,14 @@ function updateProperties(){
   if(activePropertyRequest?.key===key)return;
   const rangeKey=[project.session,detail.id,start,end].join("|");
   const previous=activePropertyRequest;
-  const request={key,rangeKey};
+  const codonKey=detail.kind==="DNA"?[detail.id,view.codonHost||"human",view.codonFeature??""].join("|"):"";
+  const request={key,rangeKey,codonKey};
   activePropertyRequest=request;
+  if(detail.kind==="DNA"&&previous?.codonKey!==codonKey){
+    const panel=by("codonMetricResult"),loading=node("p","Loading codon metrics…");
+    loading.setAttribute("role","status");
+    panel.replaceChildren(loading);panel.setAttribute("aria-busy","true");
+  }
   if(previous?.rangeKey!==rangeKey || !result.querySelector(".property-values")){
     result.textContent="Calculating properties…";
   }else{
@@ -49,15 +55,26 @@ function updateProperties(){
     result.replaceChildren();
     drawProperties(result,data,position,methodOpen,range,external);
   }).catch(error=>{
-    if(activePropertyRequest===request)result.textContent=error.message||String(error);
+    if(activePropertyRequest===request){
+      result.textContent=error.message||String(error);
+      const panel=by("codonMetricResult");
+      if(panel.getAttribute("aria-busy")==="true"){
+        panel.replaceChildren(node("p","Unable to refresh sequence metrics."));
+        panel.removeAttribute("aria-busy");
+      }
+    }
   }).finally(()=>{
-    if(activePropertyRequest===request)result.removeAttribute("aria-busy");
+    if(activePropertyRequest===request){
+      result.removeAttribute("aria-busy");
+      by("codonMetricResult").removeAttribute("aria-busy");
+    }
   });
 }
 
 function drawCodonMetricControls(data){
   const controls=by("codonMetricControls"),host=by("codonMetricHost"),feature=by("codonMetricFeature");
   const status=by("codonMetricStatus"),panel=by("codonMetricResult");
+  panel.removeAttribute("aria-busy");
   if(detail?.kind!=="DNA"||!view.propertiesOpen){controls.hidden=true;panel.replaceChildren();return;}
   const options=data?.features||[];
   controls.hidden=false;
