@@ -390,6 +390,16 @@ def exercise(page, _pid, setup, output):
     page.screenshot(path=str(output / "auc-versus-context-sap.png"))
     for case in CASES:
         select_plot_candidate(page, case, setup, sap_indices)
+    selected_case = by_pdb["6MY5"]
+    page.locator("#measurementDetails").click()
+    expect(page.locator("#recordRows")).to_contain_text(selected_case["label"], timeout=30000)
+    expect(page.locator("#recordRows")).to_contain_text(TABLE, timeout=30000)
+    expect(page.locator("#recordRows")).to_contain_text(CONDITIONS)
+    expect(page.locator("#recordRows")).to_contain_text("Antibody Insight static SAP")
+    expect(page.locator("#recordRows")).to_contain_text('"context_chain_id":"L"')
+    expect(page.locator("#recordRows")).to_contain_text("53.528869982590855")
+    page.screenshot(path=str(output / "auc-sap-source-records.png"))
+    page.locator("#recordsDialog .close").click()
 
     # Return to the exact insertion-coded light-chain mutation used by the
     # earlier plot-to-sequence-to-structure check before persisting the view.
@@ -417,6 +427,7 @@ def exercise(page, _pid, setup, output):
                                    "candidate_count": len(plotted_sap), "points": plotted_sap,
                                    "visible_correlation": page.locator("#plotInfo").inner_text(),
                                    "interpretation": "Exploratory descriptive comparison of four candidate variants; not prediction validation."},
+            "plot_records_show_selected_candidate_provenance": True,
             "source_dialog_matches_paper_record": True, "external_requests": external_requests,
             "javascript_errors": errors}
 

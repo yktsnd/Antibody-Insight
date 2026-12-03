@@ -42,14 +42,19 @@
     "source": {"initial_gui": "pass", "restart_gui": "pass", "saved_candidate_sap_values": 4,
       "initial_javascript_errors": 0, "restart_javascript_errors": 0,
       "initial_external_requests": 0, "restart_external_requests": "not instrumented",
-      "sap_coloring_after_calculation": "pass", "sap_coloring_after_restart": "pass"},
+      "sap_coloring_after_calculation": "pass", "sap_coloring_after_restart": "pass",
+      "comparison_records_dialog": "pass"},
     "windows_package": {"initial_gui": "pass", "restart_gui": "pass", "saved_candidate_sap_values": 4,
       "initial_javascript_errors": 0, "restart_javascript_errors": 0,
       "initial_external_requests": 0, "restart_external_requests": "not instrumented",
-      "sap_coloring_after_calculation": "pass", "sap_coloring_after_restart": "pass"},
+      "sap_coloring_after_calculation": "pass", "sap_coloring_after_restart": "pass",
+      "comparison_records_dialog": "pass"},
     "restored_example": {"pdb": "6MY4", "target_chain": "H", "context_chain": "L",
       "static_context_sap": 49.73207344187417, "color_mode": "SAP static with context chain L"},
-    "local_gui_screenshots": "%TEMP%/antibody-insight-snaggr-sap-visual-final-20261203/"
+    "selected_candidate_record_dialog": {"candidate": "H98F/L30bR (6MY5)", "auc_percent": 93.5,
+      "static_context_sap": 53.528869982590855, "measurement_table_source": "Table 2",
+      "sap_source": "Antibody Insight static SAP", "context_chain_id": "L"},
+    "local_gui_screenshots": "%TEMP%/antibody-insight-snaggr-sap-records-final-20261203/"
   },
   "not_claimed": [
     "AC-08 full acceptance",
