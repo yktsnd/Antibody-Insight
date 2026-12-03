@@ -1,0 +1,48 @@
+{
+  "date": "2026-12-04",
+  "change": "Display uncertainty only when reported in source records",
+  "scope": {
+    "requirements": ["R-18", "R-27", "R-32"],
+    "acceptance": ["AC-01 partial route", "AC-08 partial real-data route", "AC-17 partial linked-view route"],
+    "technical_verification": ["V-09", "V-17"]
+  },
+  "source_gui": {
+    "measurement_replay_pass": true,
+    "snaggr_workflow_replay_pass": true,
+    "webview": "158.0.4370.45",
+    "javascript_errors": 0
+  },
+  "packaged_gui": {
+    "measurement_replay_pass": true,
+    "snaggr_workflow_replay_pass": true,
+    "webview": "158.0.4370.45",
+    "javascript_errors": 0,
+    "windows_build_pass": true
+  },
+  "verified_workflow": {
+    "candidate_count": 4,
+    "sequence_component_count": 8,
+    "reported_measurement_count": 4,
+    "explicit_candidate_specific_structure_count": 3,
+    "sequence_to_author_residue_checks": 3,
+    "plot_png_dimensions": [1920, 1200],
+    "new_process_reopen_pass": true,
+    "plot_selection_and_provenance_restored": true,
+    "reported_uncertainty_retained_when_present": true,
+    "reported_uncertainty_retained_in_bar_plot": true,
+    "unreported_uncertainty_drawn": false,
+    "unknown_error_n_and_lot_left_unknown": true,
+    "raw_data_and_value_bearing_images_committed": false
+  },
+  "regression": {
+    "pytest_passed": 192,
+    "node_syntax_check_pass": true,
+    "python_compile_pass": true
+  },
+  "limitations": [
+    "Only selected public variants had candidate-specific structures inspected.",
+    "The selected publication rows do not report preparation lot, error, or n.",
+    "No matching public mRNA measurement was available for the linked codon workflow.",
+    "This replay does not establish same-lot validation, predictive SAP validity, or whole-product acceptance."
+  ]
+}

@@ -38,10 +38,16 @@ def verify(output, executable=None):
             expect(page.locator("#tree .candidate")).to_have_count(2)
             expect(page.locator("#tree summary").first).to_contain_text("2 AU")
             page.locator("#measureView").select_option("SEM")
-            page.wait_for_function("Math.abs(document.querySelector('#plot').data[0].error_y?.array[0] - 0.5) < 1e-8")
-            errors = page.locator("#plot").evaluate("el => el.data[0].error_y.array")
+            expect(page.locator("#measureView option:checked")).to_contain_text("SEM if reported")
+            page.wait_for_function("document.querySelector('#plot').data.some(trace => trace.name === 'Reported uncertainty')")
+            errors = page.locator("#plot").evaluate("el => el.data.find(trace => trace.name === 'Reported uncertainty').error_y.array")
             assert sorted(errors) == [0.5, 2/math.sqrt(3)]
+            assert page.locator("#plot").evaluate("el => el.data[0].error_y?.visible !== true")
             page.screenshot(path=str(output.with_name("measurement-means.png")))
+            page.locator("#plotBars").click()
+            assert page.locator("#plot").evaluate("el => el.data[0].type === 'bar'")
+            assert sorted(page.locator("#plot").evaluate("el => el.data.find(trace => trace.name === 'Reported uncertainty').error_y.array")) == [0.5, 2/math.sqrt(3)]
+            page.screenshot(path=str(output.with_name("measurement-summary-bars.png")))
             page.locator("#measureView").select_option("individual")
             expect(page.locator("#plot .point")).to_have_count(3)
             page.locator("#tree .part").first.click()
@@ -63,9 +69,19 @@ def verify(output, executable=None):
             assert len(rows["candidates"])==2 and len(rows["observations"])==6
             reported=next(r for r in rows["summaries"] if r["metric"]=="Input check")
             assert reported["origin"]=="Reported" and reported["value"]==9 and reported["n"] is None
+            page.locator("#measureView").select_option("SD")
+            metric=page.locator("#metric").evaluate("select => [...select.options].find(option => option.text.startsWith('Input check'))?.value")
+            page.locator("#metric").select_option(metric)
+            expect(page.locator("#plotInfo")).to_contain_text("1 summary values")
+            plotted_values=page.locator("#plot").evaluate("el => el.data.flatMap(trace => trace.y || [])")
+            assert plotted_values==[9], plotted_values
+            expect(page.locator("#measureView option:checked")).to_contain_text("SD if reported")
+            assert page.locator("#plot").evaluate("el => el.data.every(trace => !trace.error_y?.visible)")
         result=run(db,output.parent,False,executable,exercise)
         result.update(candidates=2,individual_points=3,calculated_mean=2,calculated_sd=2,
-                      calculated_sem=2/math.sqrt(3),reported_sem=0.5,missing_observations=1)
+                      calculated_sem=2/math.sqrt(3),reported_sem=0.5,missing_observations=1,
+                      reported_value_without_error_plot_has_no_error_bars=True,
+                      reported_uncertainty_retained_in_bar_plot=True)
         output.write_text(json.dumps(result,indent=2),encoding="utf-8")
 
 
