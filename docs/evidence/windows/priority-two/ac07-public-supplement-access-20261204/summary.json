@@ -31,6 +31,23 @@
     "download_observation": "Publisher download endpoint returned a JavaScript and cookie challenge in this environment",
     "interpretation": "Files are listed by the publisher; their contents and exact data availability have not been established"
   },
+  "szkodny_lee_2025": {
+    "article": "https://doi.org/10.1002/biot.202400520",
+    "publisher_article": "https://analyticalsciencejournals.onlinelibrary.wiley.com/doi/10.1002/biot.202400520",
+    "reported_measurements": [
+      "CHO RMCE antibody productivity (qP)",
+      "relative heavy-chain and light-chain mRNA expression"
+    ],
+    "data_availability": "Underlying study data and plasmid DNA sequences are available from the corresponding author upon reasonable request",
+    "sequence_statement": "The article states that DNA sequences for major elements are in a supplemental DNA Sequences FASTA file",
+    "publisher_supporting_information": [
+      {"file": "biot202400520-sup-0001-SuppMat.pdf", "listed_size": "2.3 MB"}
+    ],
+    "supplement_review": "Supplementary PDF text was only partially inspected; separate FASTA contents were not inspected",
+    "record_level_numeric_data_confirmed": false,
+    "figure_values_transcribed": false,
+    "interpretation": "Promising related measurement source, but exact linked records and nucleotide sequence files were not confirmed as openly accessible; not used for AC-07 validation"
+  },
   "decision": "Do not derive nucleotide sequences, measured RNA values, or exact expression measurements from figures or incomplete summaries.",
   "research_data_added_to_repository": false,
   "limitations": [
