@@ -1,7 +1,10 @@
+import csv
+import io
 import math
 from pathlib import Path
 
 import pytest
+from openpyxl import load_workbook
 
 from antibody_insight import codon_metrics, comparison, imports, project
 from antibody_insight.comparison import pearson, series_values
@@ -29,7 +32,8 @@ def test_explicit_replicates_contribute_one_mean_and_unknown_remains_missing():
     summary=[dict(context,value=2,origin="Calculated")]
     axis=["Signal","AU","Measured","buffer","Worksheet"]
     result,source=series_values(raw,summary,axis)
-    assert result["A"]==[{"value":2,"basis":"Calculated mean","component":None,"feature_index":None}]
+    assert result["A"]==[{"value":2,"basis":"Calculated mean","error_type":None,"error":None,"n":None,
+                          "component":None,"feature_index":None}]
     assert [r["value"] for r in source]==[0,2,4,None]
     raw.append(dict(context,value=3,statistic="Individual",replicate_set=""))
     result,_=series_values(raw,summary,axis)
@@ -42,13 +46,63 @@ def test_reported_statistic_is_not_labeled_as_a_mean():
     context=dict(metric="External score",unit="reported score",kind="Reference computed",
                  conditions="source condition",source="DOI",candidate="A")
     raw=[dict(context,value=2.5,statistic="Reported",replicate_set="")]
-    summary=[dict(context,value=2.5,origin="Reported",statistic="Reported")]
+    summary=[dict(context,value=2.5,origin="Reported",statistic="Reported",sd=None,sem=0.25,n=None)]
     axis=["External score","reported score","Reference computed","source condition","DOI"]
 
     values,_records=series_values(raw,summary,axis)
 
     assert values["A"][0]["basis"]=="Reported value"
     assert values["A"][0]["value"]==2.5
+    assert values["A"][0]["error_type"]=="SEM"
+    assert values["A"][0]["error"]==0.25
+    assert values["A"][0]["n"] is None
+
+
+def test_comparison_pairs_and_workbook_preserve_axis_errors_and_unknowns(tmp_path):
+    database=tmp_path/"Uncertainty.ais"
+    project.create_project(database)
+    sequences=tmp_path/"Sequences.csv"
+    sequences.write_text(
+        "candidate,component,kind,sequence\nA,Chain,AA,MA\nB,Chain,AA,MA\n",
+        encoding="utf-8")
+    project.commit(database,imports.parse_file(sequences))
+
+    source=tmp_path/"Observations.csv"
+    rows=[
+        ("A","External score","20","reported score","Reference computed","SEM","0.5",""),
+        ("A","Aggregation rate","10","a.u.","Reference measured","SD","2","3"),
+        ("B","External score","25","reported score","Reference computed","","",""),
+        ("B","Aggregation rate","12","a.u.","Reference measured","","",""),
+    ]
+    with source.open("w",newline="",encoding="utf-8") as handle:
+        writer=csv.writer(handle)
+        writer.writerow(imports.MEASUREMENT_COLUMNS)
+        for candidate,metric,value,unit,kind,error_type,error,n in rows:
+            writer.writerow((candidate,metric,value,unit,kind,"","same study","DOI","",
+                             "","Mean",error_type,error,n))
+    project.commit(database,imports.parse_file(source))
+    candidates={row["label"]:row["id"] for row in project.summary(database)["candidates"]}
+    x=["External score","reported score","Reference computed","same study","DOI"]
+    y=["Aggregation rate","a.u.","Reference measured","same study","DOI"]
+
+    result=comparison.compare(database,x,y)
+    pairs={row["label"]:row for row in result["pairs"]}
+    book=load_workbook(io.BytesIO(comparison.workbook(result)),read_only=True,data_only=True)
+    try:
+        candidate_rows=book["Candidates"].values
+        header=next(candidate_rows)
+        exported={row["Candidate"]:row for row in (dict(zip(header,values)) for values in candidate_rows)}
+    finally:
+        book.close()
+
+    assert candidates["A"]==pairs["A"]["candidate"]
+    assert (pairs["A"]["x_error_type"],pairs["A"]["x_error"],pairs["A"]["x_n"])==("SEM",0.5,None)
+    assert (pairs["A"]["y_error_type"],pairs["A"]["y_error"],pairs["A"]["y_n"])==("SD",2.0,3)
+    assert (pairs["B"]["x_error_type"],pairs["B"]["x_error"],pairs["B"]["x_n"])==(None,None,None)
+    assert (pairs["B"]["y_error_type"],pairs["B"]["y_error"],pairs["B"]["y_n"])==(None,None,None)
+    assert (exported["A"]["X error type"],exported["A"]["X error"],exported["A"]["X n"])==("SEM",0.5,None)
+    assert (exported["A"]["Y error type"],exported["A"]["Y error"],exported["A"]["Y n"])==("SD",2.0,3)
+    assert (exported["B"]["X error type"],exported["B"]["X error"],exported["B"]["X n"])==(None,None,None)
 
 
 def test_comparison_can_use_an_explicit_candidate_range(tmp_path):

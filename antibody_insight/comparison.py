@@ -27,11 +27,16 @@ def series_values(records,summaries,axis):
     for summary in summaries:
         if matches(summary) and summary["value"] is not None:
             basis="Reported value" if summary.get("statistic")=="Reported" else summary["origin"]+" mean"
+            error_type=("SD" if summary.get("sd") is not None else
+                        "SEM" if summary.get("sem") is not None else None)
+            error=summary.get("sd") if error_type=="SD" else summary.get("sem")
             by_candidate[summary["candidate"]].append({"value":summary["value"],"basis":basis,
+                "error_type":error_type,"error":error,"n":summary.get("n"),
                 "component":summary.get("component"),"feature_index":summary.get("feature_index")})
     for row in rows:
         if row["statistic"]=="Individual" and not row["replicate_set"] and row["value"] is not None:
             by_candidate[row["candidate"]].append({"value":row["value"],"basis":"Single record",
+                "error_type":None,"error":None,"n":None,
                 "component":row.get("component"),"feature_index":row.get("feature_index")})
     return by_candidate,rows
 
@@ -87,6 +92,9 @@ def compare(path,x_axis,y_axis,candidate_ids=None):
             selected=values[0] if len(values)==1 else None
             pair[axis]=selected["value"] if selected else None
             pair[axis+"_basis"]=selected["basis"] if selected else ("Multiple values" if values else "Missing")
+            pair[axis+"_error_type"]=selected["error_type"] if selected else None
+            pair[axis+"_error"]=selected["error"] if selected else None
+            pair[axis+"_n"]=selected["n"] if selected else None
             pair[axis+"_component"]=selected["component"] if selected else None
             pair[axis+"_feature_index"]=selected["feature_index"] if selected else None
         pair["included"]=pair["x"] is not None and pair["y"] is not None
@@ -133,11 +141,13 @@ def workbook(result):
     append(method,["Pearson r rule","Not reported for fewer than three paired candidates; descriptive only, no significance test."])
     append(method,["Pairing rule","One numeric mean or single ungrouped record per candidate and axis. Missing or ambiguous values are excluded."])
     pairs=book.create_sheet("Candidates")
-    append(pairs,["Candidate ID","Candidate","X","X basis","Y","Y basis","Included",
+    append(pairs,["Candidate ID","Candidate","X","X basis","X error type","X error","X n",
+                  "Y","Y basis","Y error type","Y error","Y n","Included",
                   "X sequence component","X CDS feature index","Y sequence component","Y CDS feature index",
                   "Plot target component","Plot target CDS feature index"])
     for p in result["pairs"]:
-        append(pairs,[p[k] for k in ("candidate","label","x","x_basis","y","y_basis","included",
+        append(pairs,[p[k] for k in ("candidate","label","x","x_basis","x_error_type","x_error","x_n",
+            "y","y_basis","y_error_type","y_error","y_n","included",
             "x_component","x_feature_index","y_component","y_feature_index","component","feature_index")])
     records=book.create_sheet("Source records")
     keys=("id","candidate",*FIELDS,"value","statistic","sample","replicate_set","error_type","error","n",

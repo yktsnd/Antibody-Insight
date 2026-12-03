@@ -1276,20 +1276,21 @@ function showMeasurementRecords(){
     box.append(node("h3",title),t);
   }
   if(comparison){
-    const ySummaries=new Map(selectedSummaries().map(row=>[row.candidate,row]));
-    const uncertainty=row=>row?.sd!=null?"SD "+row.sd:row?.sem!=null?"SEM "+row.sem:null;
-    table("Candidate pairs",["Candidate","X","X basis","Y","Y basis","Error / n"],comparison.pairs
+    const uncertainty=(type,value,n)=>{
+      if(type&&value!=null)return type+" "+value+" · "+(n==null?"n not reported":"n="+n);
+      return n==null?null:"n="+n;
+    };
+    table("Candidate pairs",["Candidate","X","X basis","X error / n","Y","Y basis","Y error / n"],comparison.pairs
       .map(p=>{
-        const summary=ySummaries.get(p.candidate),error=uncertainty(summary);
-        return [p.label,p.x,p.x_basis,p.y,p.y_basis,
-          error?error+(summary.n==null?"":" · n="+summary.n):summary?.n==null?null:"n="+summary.n];
+        return [p.label,p.x,p.x_basis,uncertainty(p.x_error_type,p.x_error,p.x_n),
+          p.y,p.y_basis,uncertainty(p.y_error_type,p.y_error,p.y_n)];
       }));
     for(const [axis,key] of [["X",view.xMetric],["Y",view.metric]]){
       const source=metricGroups.find(([k])=>k===key)[1];
       table(axis+" · "+source[0].metric,["Candidate","Sample","Value","Unit","Record","Error / n","Set"],
         source.filter(r=>!selected||r.candidate===selected).map(r=>[
           owner(r.candidate),r.sample,r.value,r.unit,r.statistic,
-          r.error_type&&r.error!=null?r.error_type+" "+r.error+(r.n==null?"":" · n="+r.n):r.n==null?null:"n="+r.n,
+          uncertainty(r.error_type,r.error,r.n),
           r.replicate_set]));
       box.append(node("p",[source[0].conditions||"Conditions unknown",source[0].source].join(" · ")));
     }
@@ -1416,8 +1417,16 @@ function drawPlot(){
     points=(comparison?.pairs||[]).filter(p=>p.included).map(p=>{
       const target=p.component?project.components.find(component=>component.id===p.component):null;
       const targetLabel=target?target.label+(Number.isInteger(p.feature_index)?" · CDS "+(p.feature_index+1):""):"";
-      return {key:p.candidate,name:p.label,x:p.x,y:p.y,label:p.x_basis+" / "+p.y_basis+
-        (targetLabel?" · "+targetLabel:""),component:p.component||"",feature:p.feature_index};
+      const uncertainty=(axis)=>{
+        const type=p[axis+"_error_type"],value=p[axis+"_error"],n=p[axis+"_n"];
+        return type&&value!=null?axis.toUpperCase()+" "+type+" "+value+" · "+(n==null?"n not reported":"n="+n):null;
+      };
+      const errors=[uncertainty("x"),uncertainty("y")].filter(Boolean);
+      return {key:p.candidate,name:p.label,x:p.x,y:p.y,
+        label:p.x_basis+" / "+p.y_basis+(targetLabel?" · "+targetLabel:"")+
+          (errors.length?" · "+errors.join(" · "):""),
+        xErrorType:p.x_error_type,xError:p.x_error,yErrorType:p.y_error_type,yError:p.y_error,
+        component:p.component||"",feature:p.feature_index};
     });
     axis=metricLabel(metric[1][0]);
     xTitle="";
@@ -1488,8 +1497,30 @@ function drawPlot(){
         (comparison.n<3?"not reported (<3 paired candidates)":"undefined"):comparison.r.toFixed(3);
       by("plotInfo").textContent=comparison?"Pearson r (descriptive) "+correlationLabel+
         " · "+comparison.n+" paired candidates · "+(comparison.pairs.length-comparison.n)+" excluded":"Comparing candidates…";
+      const errorSummary=axis=>{
+        const available=points.filter(point=>point[axis+"Error"]!=null);
+        if(!available.length)return null;
+        const types=[...new Set(available.map(point=>point[axis+"ErrorType"]))].join("/");
+        return axis.toUpperCase()+" "+types+" ("+available.length+")";
+      };
+      const errorLabels=["x","y"].map(errorSummary).filter(Boolean);
+      if(errorLabels.length)by("plotInfo").textContent+=" · error bars "+errorLabels.join(", ");
     }
     traces=points.length?[trace]:[];
+    if(metric&&view.xMetric){
+      for(const axis of ["x","y"]){
+        const errorPoints=points.filter(point=>point[axis+"Error"]!=null);
+        if(!errorPoints.length)continue;
+        const axisTrace={type:"scatter",mode:"none",name:axis.toUpperCase()+" uncertainty",
+          x:errorPoints.map(point=>point.x),y:errorPoints.map(point=>point.y),
+          hoverinfo:"skip",showlegend:false};
+        axisTrace.error_x=axis==="x"?{type:"data",array:errorPoints.map(point=>point.xError),
+          visible:true,color:themeColor("--text-muted"),thickness:1.2,width:4}:{visible:false};
+        axisTrace.error_y=axis==="y"?{type:"data",array:errorPoints.map(point=>point.yError),
+          visible:true,color:themeColor("--text-muted"),thickness:1.2,width:4}:{visible:false};
+        traces.push(axisTrace);
+      }
+    }
   }else{
     by("plotBars").hidden=true;
     by("plotBars").setAttribute("aria-pressed","false");
