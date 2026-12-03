@@ -1,0 +1,61 @@
+{
+  "traceability": [
+    "Q6",
+    "Q15",
+    "Q19",
+    "Q26",
+    "Q34",
+    "R-12",
+    "R-14",
+    "R-33",
+    "R-36",
+    "AC-11",
+    "AC-16",
+    "AC-17",
+    "V-09",
+    "V-12"
+  ],
+  "replay": "tests/library_replay.py",
+  "inputs": "Public Biopython SnapGene parser fixture and synthetic GUI data; no researcher data",
+  "source": {
+    "passed": true,
+    "webview": "158.0.4370.45",
+    "javascript_errors": 0,
+    "latest_edit_mapping": {
+      "post_insertion_original_base_position": 201,
+      "inserted_base_has_no_base_position": true,
+      "coordinate_inference_for_inserted_base": false
+    },
+    "draft_restart_and_redo": true
+  },
+  "windows_package": {
+    "passed": true,
+    "webview": "158.0.4370.45",
+    "javascript_errors": 0,
+    "latest_edit_mapping": {
+      "post_insertion_original_base_position": 201,
+      "inserted_base_has_no_base_position": true,
+      "coordinate_inference_for_inserted_base": false
+    },
+    "draft_restart_and_redo": true,
+    "executable_sha256": "4ACBC64EE10DDBB0613BD4DE4CA4402C1B0A205B49AD39986AE5EF1E42A43DAD",
+    "executable_rebuilt": false,
+    "reason_executable_not_rebuilt": "Only static UI resources changed; the existing executable was run with refreshed package resources."
+  },
+  "visual_review": {
+    "source_and_package_reviewed": true,
+    "mapped_and_unmapped_coordinate_cases": true,
+    "raw_screenshots_local_only": true
+  },
+  "distribution_zip": {
+    "bytes": 38424878,
+    "sha256": "6ECA4CD6D9A9994742D6D65F15031FF5F87DC3CA39F821074485C1DD5B4DC48B",
+    "ui_resources_match_source": true
+  },
+  "confidentiality": "Exact sequences, measurements, projects, screenshots and detailed logs remain in local temporary storage; this summary contains no sequence or measurement values.",
+  "limits": [
+    "This is partial GUI evidence for AC-11/16/17, not whole-product acceptance.",
+    "Researcher acceptance was excluded by the user; AC-07 remains unresolved.",
+    "AC-23, researcher acceptance, multi-monitor/DPI and large stress testing were excluded by the user."
+  ]
+}
