@@ -1,5 +1,21 @@
 # 開発記録
 
+## 2026-12-03 優先度3 分離Structures窓の候補識別表示（変更前記録）
+
+対象は聞き取りQ5・Q9・Q17・Q19・Q33・Q34、要求R-08・R-09、受入AC-18、技術検証V-09・V-11・V-17。前回の公開2H2/3C1再走は選択・構造・残基・カメラの同期を通過したが、分離Structures窓の画面には候補名が見えず、再走スクリプトの候補名検査も同一ページ内の非表示Sequences要素を誤って参照していた。
+
+変更対象はStructures見出しに選択中の候補名と鎖名を表示すること、およびGUI再走が可視の構造見出しを照合することに限る。操作は公開Plotから候補を選び、Sequencesで残基を選択し、分離Structuresで座標・カメラを観察する。入力はZhang et al. (2021) の2H2/3C1測定値と公開構造7DK4/7DCC。正常例は候補切替後に候補・鎖名と残基座標が一致して表示されること。境界例は未観測残基の座標欠測表示を保ち、候補名の追加によって対応付けを推測しないこと。科学計算・保存形式は変更しない。
+
+### 実装・検証結果
+
+Structures見出しに現在の「候補 / 鎖」と構造内残基座標を並べた。再走検査は分離Structures窓の可視要素`#structureIdentity`を候補切替前後とプロジェクト再起動後に照合する。以前の非表示Sequences見出しへの誤参照も除いた。
+
+公開Plotの2H2 `0.025 µg/mL` と3C1 `0.508 µg/mL`、構造7DK4/7DCCで、ソース版・Windows配布版ともGUI再走が成功（各0 errors）。IMGT 58の2H2 R53→7DK4 Chain a 53、3C1 Y53→7DCC Chain A 53を往復し、未観測sequence 1は座標なしのまま維持した。別窓間カメラ全8値の双方向同期、候補別カメラ復元、配置・選択・残基・測定軸の保存再開、Dock後の4ペイン復帰を再確認した。単一モニターの作業領域1536×976で左右各768×976、WebView表示各752×937。配布版の実画面は候補名が表示されることと再起動後の復元を目視した。
+
+`build.ps1`成功、Windows EXE 8,423,914 bytes、ZIP 38,411,351 bytes。EXE SHA-256 `10BB6AFB7B5A5A0B1059866BD5DE997035DD471EB5D97F224A502D921FCB836B`、ZIP SHA-256 `588950AAB6A23FEAB34957346CC7BB88ED546BDF272A00700CDD4BB0B360C6E0`。回帰試験175件成功、Python/JavaScript構文検証と`git diff --check`成功。集計証拠は[分離Structures候補識別再走](docs/evidence/windows/priority-three/public-detached-20261203/summary.json)。公開配列、構造、試験案件、全画面キャプチャは端末内の一時領域に保持し、コミットしない。
+
+本確認はAC-17/18等の該当する公開実データ経路の証拠であり、製品全体の受入ではない。AC-23長時間安定性、複数モニター/DPI、研究者本人の受入は依頼により対象外。AC-17・AC-18および関連V項目の総合状態は部分確認のまま維持する。
+
 ## 2026-12-03 AC-07 公開9候補のTiter×CAI点選択（変更前スコープ）
 
 対象は聞き取りQ1・Q3・Q3-1・Q4・Q11・Q20・Q35・Q42、要求R-07・R-18・R-27・R-29・R-32、受入AC-07、技術検証V-07・V-09・V-17。GDPa1 v1.2には公開測定Titerと重鎖DNAを持つ9抗体があり、製品側では各重鎖CDSのHuman RefSeq参照CAIを保存している。現行実GUI再走は9点の系列を描画するが、Titer×CAI点から対応するDNA/CDSへ移る操作をTrastuzumabの1候補だけで確認していた。
@@ -474,8 +490,8 @@ Q1・Q3・Q5・Q7・Q27・Q28・Q33・Q35、R-13・R-17・R-27・R-32・R-34、A
 | AC-14 | PCA等で未測定候補を観察 | 未確認 | — | 未測定候補を含む検証集合で座標を照合する。 |
 | AC-15 | 外部計算結果を取り込む | 実装中 | imports.py | 候補および構造別の外部スカラーを取り込み。残基単位の結果が残る。 |
 | AC-16 | 改変配列の納品 | 実装中 | design.py・desktop.py・tests/test_design.py・priority-three/undo-redo-20261201/package/library-replay.json・priority-four/library-design-20261203/source/library-replay.json・priority-four/library-design-20261203/package/library-replay.json | 注釈DNAのCDS/成熟翻訳・フレーム/停止警告、Library領域を使った置換後FASTA全配列、Project登録と元Featureハッシュ履歴をソース/配布GUIで確認。合成fixtureであり、生物活性と研究者の検収は未確認。 |
-| AC-17 | プロジェクトを閉じて再開 | 実装中 | priority-three/ac17-resume-20261201/source・package/workspace-replay.json・package/panes/pane-replay.json・priority-three/undo-redo-20261201/package/library-replay.json・public-detached-20261202-run6/source・package/pane-replay.json・priority-four/library-design-20261203/source/library-replay.json・priority-four/library-design-20261203/package/library-replay.json | 合成案件のデータ、位置、比較範囲/軸、構造/カメラ、テーマ、レイアウト、ノートとBookmarkを再起動後に照合。公開2H2/3C1観察に加え、成熟領域欠失の配列・設計名・Library状態を復元。実研究者評価は未確認。 |
-| AC-18 | ペインを非表示・最大化・別ウィンドウ化 | 実装中 | priority-three/ac17-resume-20261201/source/panes・package/panes/pane-replay.json・priority-two/package/current/workspace-package-20261201/workspace-replay.json・public-detached-20261202-run6/source・package/pane-replay.json | 現行ソース/配布GUIで非表示/再表示、最大化/復帰、独立窓、候補/残基/カメラ同期、配置保存・再起動、Dockを照合。公開例は単一モニター。複数モニター/DPIと研究者受入は対象外。 |
+| AC-17 | プロジェクトを閉じて再開 | 実装中 | priority-three/ac17-resume-20261201/source・package/workspace-replay.json・package/panes/pane-replay.json・priority-three/undo-redo-20261201/package/library-replay.json・public-detached-20261202-run6/source・package/pane-replay.json・public-detached-20261203/summary.json・priority-four/library-design-20261203/source/library-replay.json・priority-four/library-design-20261203/package/library-replay.json | 合成案件のデータ、位置、比較範囲/軸、構造/カメラ、テーマ、レイアウト、ノートとBookmarkを再起動後に照合。公開2H2/3C1観察に加え、成熟領域欠失の配列・設計名・Library状態を復元。実研究者評価は未確認。 |
+| AC-18 | ペインを非表示・最大化・別ウィンドウ化 | 実装中 | priority-three/ac17-resume-20261201/source/panes・package/panes/pane-replay.json・priority-two/package/current/workspace-package-20261201/workspace-replay.json・public-detached-20261202-run6/source・package/pane-replay.json・public-detached-20261203/summary.json | 現行ソース/配布GUIで非表示/再表示、最大化/復帰、独立窓、候補/残基/カメラ同期、配置保存・再起動、Dockを照合。公開例は単一モニター。複数モニター/DPIと研究者受入は対象外。 |
 | AC-19 | 数百候補・大規模参照データを使用 | 実装中 | catalog-performance.json | 300件一覧で配列や構造の転送を除外。参照DB・GUI応答が残る。 |
 | AC-20 | 重い計算中に連続して抗体を選び直す | 実装中 | comparison-load.json | 300候補・3,900行の比較応答前に2回選択し、最後の候補と点が一致。他の重い計算で再走する。 |
 | AC-21 | 同義置換・構造変更・実験値変更 | 未確認 | — | 3種類の変更で影響範囲を独立判定してキャッシュを確認する。 |
@@ -492,15 +508,15 @@ Q1・Q3・Q5・Q7・Q27・Q28・Q33・Q35、R-13・R-17・R-27・R-32・R-34、A
 | V-06 | ヒト・マウス標準参照とCHO等の扱い、参照切り替えのライセンス境界 | 未確認 | — | 生物種と宿主の参照条件を別々に検証する。 |
 | V-07 | 配列一致度、CDR境界、Germline、tAI/CAI、局所RNA指標等の計算定義 | 実装中 | alignment.py・test_pairwise.py | 全長整列の採点・一致分母を明示し手計算で照合。公式IMGTとKabat境界・挿入順を1IGT・1MCP・2FB4で照合。Germline、宿主依存指標が残る。 |
 | V-08 | PCA・クラスタリングの特徴量選定、集約・正規化、欠測処理 | 未確認 | — | 特徴量・距離・正規化・欠測の判断を検証する。 |
-| V-09 | 塩基、翻訳残基、成熟配列、番号付け、構造座標の対応 | 実装中 | public-cds.json・public-structure.json・native-files.json・priority-three/public-detached-20261202-run6/source・package/pane-replay.json・priority-four/library-design-20261203/source/library-replay.json・priority-four/library-design-20261203/package/library-replay.json・priority-two/static-sap-20261203/sap-gdpa1-replay.json | 塩基→翻訳→成熟鎖、公開2H2/3C1のIMGT 58→配列53→構造53、設計時CDS/成熟領域、Feature向き・部品座標に加え、GDPa1配列53→1N8Z Chain B author 36→SAP色を照合。 |
+| V-09 | 塩基、翻訳残基、成熟配列、番号付け、構造座標の対応 | 実装中 | public-cds.json・public-structure.json・native-files.json・priority-three/public-detached-20261202-run6/source・package/pane-replay.json・public-detached-20261203/summary.json・priority-four/library-design-20261203/source/library-replay.json・priority-four/library-design-20261203/package/library-replay.json・priority-two/static-sap-20261203/sap-gdpa1-replay.json | 塩基→翻訳→成熟鎖、公開2H2/3C1のIMGT 58→配列53→構造53、設計時CDS/成熟領域、Feature向き・部品座標に加え、GDPa1配列53→1N8Z Chain B author 36→SAP色を照合。 |
 | V-10 | ADC、糖鎖、複合体、修飾、複数構造の必要なデータ表現範囲 | 未確認 | structures.py | 1モデルの正確な鎖を対象とする。ADC・糖鎖・修飾や部分構造は要検証。 |
-| V-11 | pywebview＋Mol*等の性能・配布・別ウィンドウ動作、既存コードとの適合 | 実装中 | priority-three/ac17-resume-20261201/source・package/panes/pane-replay.json・bundle-integrity.json・public-detached-20261202-run6/source・package/pane-replay.json | 現行Windows配布EXEで公開構造の別窓表示、8値カメラ同期/復元、配置保存、再起動、Dockを確認。DPI/複数モニター、長時間負荷、他環境の配布検証が残る。 |
+| V-11 | pywebview＋Mol*等の性能・配布・別ウィンドウ動作、既存コードとの適合 | 実装中 | priority-three/ac17-resume-20261201/source・package/panes/pane-replay.json・bundle-integrity.json・public-detached-20261202-run6/source・package/pane-replay.json・public-detached-20261203/summary.json | 現行Windows配布EXEで公開構造の別窓表示、8値カメラ同期/復元、配置保存、再起動、Dockを確認。DPI/複数モニター、他環境の配布検証が残る。 |
 | V-12 | SQLite・ファイル保存、参照データの更新・固定、バックアップ | 実装中 | project.py・references.py・test_project.py・test_references.py・priority-four/library-design-20261203/source/library-replay.json・priority-four/library-design-20261203/package/library-replay.json | SQLite取込と再起動、Library`.ail`のFeature配列・元qualifier・原本バイト/ハッシュ、SP領域の出典、設計削除とFeature置換のProject保存を確認。参照は案件外の端末内ライブラリでハッシュ固定。破損参照とバックアップ復元が残る。 |
 | V-13 | 基本版とDesign/Advancedの指標・編集境界、価格と認証 | 未確認 | GOAL.md | 仕様境界に従う。価格・認証方式は依頼者未決定。 |
 | V-14 | ローカルLLM接続、MCP、操作権限、承認と外部通信 | 未確認 | — | ローカル接続、対象・操作権限、確認要件を検証する。 |
 | V-15 | OS、インストール、配布・更新方式、企業ポリシー | 実装中 | build.ps1・windows/desktop.json | 同一Windows端末の配布物で再走。クリーン環境・企業ポリシーは未確認。 |
 | V-16 | 実データでの性能測定と受入基準 | 実装中 | catalog-performance.json | 合成3規模のSQLite実測。実データ・GUI・受入値を照合する。 |
-| V-17 | 着色同期、表示・プロット集合の操作、参照と選択状態のUI | 実装中 | priority-three/matrix-selection-20261201/source・package/workspace-replay.json・ac17-resume-20261201/source・package/panes/pane-replay.json・reference-replay.json・public-detached-20261202-run6/source・package/pane-replay.json・priority-two/static-sap-20261203/sap-gdpa1-replay.json | 表範囲→1/2指標プロット、欠測・公開2H2/3C1測定値、IMGT位置、構造、カメラ・選択に加え、計算済み構造固有SAP色と2候補Plotの保存再開を実GUIで照合。番号付け等の残る経路と研究者評価は未完了。 |
+| V-17 | 着色同期、表示・プロット集合の操作、参照と選択状態のUI | 実装中 | priority-three/matrix-selection-20261201/source・package/workspace-replay.json・ac17-resume-20261201/source・package/panes/pane-replay.json・reference-replay.json・public-detached-20261202-run6/source・package/pane-replay.json・public-detached-20261203/summary.json・priority-two/static-sap-20261203/sap-gdpa1-replay.json | 表範囲→1/2指標プロット、欠測・公開2H2/3C1測定値、IMGT位置、構造、カメラ・選択に加え、計算済み構造固有SAP色と2候補Plotの保存再開を実GUIで照合。番号付け等の残る経路と研究者評価は未完了。 |
 | V-18 | 参考製品の正式な特定、英語UI・テーマ等のデザイン詳細 | 実装中 | SCIENTIFIC_UX.md | Jalview・IGVの一次資料を参照。外観の参照製品の正式名称とテーマは未確定。 |
 
 ## 2026-11-27 座標連動の検証

@@ -163,7 +163,8 @@ def exercise(path, out, executable, setup):
         # Enter through the actual 3C1 record and compare it with the 2H2 heavy chain.
         candidate_component(main, heavy_3c1, "3C1 / Heavy chain")
         expect(sequences.locator("#identity")).to_contain_text("3C1 / Heavy chain")
-        expect(structures.locator("#identity")).to_contain_text("3C1 / Heavy chain")
+        expect(structures.locator("#structureIdentity")).to_be_visible()
+        expect(structures.locator("#structureIdentity")).to_contain_text("3C1 / Heavy chain")
         assert sequences.evaluate("coordinates===null && typeof viewer==='undefined'"), \
             "The detached Sequences window must not load a hidden structure viewer."
         sequences.locator("#numberingToggle").click()
@@ -219,7 +220,8 @@ def exercise(path, out, executable, setup):
         point_candidate(main, candidate_2h2)
         expect(main.locator("#identity")).to_contain_text("2H2 / Heavy chain", timeout=30000)
         expect(sequences.locator("#identity")).to_contain_text("2H2 / Heavy chain", timeout=30000)
-        expect(structures.locator("#identity")).to_contain_text("2H2 / Heavy chain", timeout=30000)
+        expect(structures.locator("#structureIdentity")).to_be_visible()
+        expect(structures.locator("#structureIdentity")).to_contain_text("2H2 / Heavy chain", timeout=30000)
         assert sequences.evaluate("coordinates===null && typeof viewer==='undefined'"), \
             "Candidate changes must not load coordinates into the detached Sequences window."
         expect(structures.locator("#model option:checked")).to_contain_text("7DK4")
@@ -250,7 +252,8 @@ def exercise(path, out, executable, setup):
         point_candidate(main, candidate_3c1)
         expect(main.locator("#identity")).to_contain_text("3C1 / Heavy chain", timeout=30000)
         expect(sequences.locator("#identity")).to_contain_text("3C1 / Heavy chain", timeout=30000)
-        expect(structures.locator("#identity")).to_contain_text("3C1 / Heavy chain", timeout=30000)
+        expect(structures.locator("#structureIdentity")).to_be_visible()
+        expect(structures.locator("#structureIdentity")).to_contain_text("3C1 / Heavy chain", timeout=30000)
         expect(structures.locator("#model option:checked")).to_contain_text("7DCC")
         expect(sequences.locator("#pos")).to_have_value("1")
         expect(structures.locator("#pos")).to_have_value("1")
@@ -315,7 +318,8 @@ def exercise(path, out, executable, setup):
         attach_errors(result, structures)
         expect(main.locator("#pos")).to_have_value("53")
         expect(sequences.locator("#pos")).to_have_value("53")
-        expect(structures.locator("#identity")).to_contain_text("3C1 / Heavy chain")
+        expect(structures.locator("#structureIdentity")).to_be_visible()
+        expect(structures.locator("#structureIdentity")).to_contain_text("3C1 / Heavy chain")
         expect(structures.locator("#coordinate")).to_have_text(expected["3C1"][1])
         expect(main.locator("#axisContext")).to_contain_text(METRIC)
         expect(main.locator("#axisContext")).to_contain_text(UNIT)
@@ -328,7 +332,8 @@ def exercise(path, out, executable, setup):
         resumed = current_view(main)
         result["after_restart"] = {"popped_panes": sorted(resumed
                                                          .get("presentation", {}).get("poppedPanes", [])),
-                                   "candidate": "3C1", "value": IC50["3C1"], "unit": UNIT,
+                                   "candidate": "3C1", "structure_identity": structures.locator("#structureIdentity").inner_text(),
+                                   "value": IC50["3C1"], "unit": UNIT,
                                    "imgt_58": "Y53", "coordinate": expected["3C1"][1],
                                    "camera_matches_main": same_camera(reopened_camera, main_camera),
                                    "camera_matches_saved": same_camera(reopened_camera, saved_camera)}

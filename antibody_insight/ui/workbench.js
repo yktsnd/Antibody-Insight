@@ -451,6 +451,7 @@ function drawSequence() {
   updateSequenceSearch();
   updatePlasmidMap();
   by("identity").textContent=detail ? owner(detail.candidate)+" / "+detail.label : "";
+  by("structureIdentity").textContent=detail ? owner(detail.candidate)+" / "+detail.label : "";
   by("pos").disabled=by("reference").disabled=by("prev").disabled=by("next").disabled=!detail;
   by("seqScale").hidden=!detail||Boolean(alignment)||view.regionsOpen||(detail.kind==="AA"&&view.numberingOpen);
   if(!detail) {body.append(node("p","Select a component to inspect its sequence."));return;}
