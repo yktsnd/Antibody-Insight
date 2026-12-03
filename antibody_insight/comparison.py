@@ -36,7 +36,9 @@ def series_values(records,summaries,axis):
 
 
 def pearson(points):
-    if len(points)<2:
+    # With two pairs, Pearson r is necessarily +1 or -1 and gives a false
+    # impression of evidence. Keep the coefficient hidden until n >= 3.
+    if len(points)<3:
         return None
     axes=[]
     for field in ("x","y"):
@@ -127,6 +129,7 @@ def workbook(result):
     append(method,["Unit of comparison","Candidate"])
     append(method,["Included candidates",result["n"]])
     append(method,["Pearson r",result["r"]])
+    append(method,["Pearson r rule","Not reported for fewer than three paired candidates; descriptive only, no significance test."])
     append(method,["Pairing rule","One numeric mean or single ungrouped record per candidate and axis. Missing or ambiguous values are excluded."])
     pairs=book.create_sheet("Candidates")
     append(pairs,["Candidate ID","Candidate","X","X basis","Y","Y basis","Included",

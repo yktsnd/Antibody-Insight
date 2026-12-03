@@ -312,8 +312,20 @@ def run_workflow(path, output_dir, executable, setup):
     bevacizumab_heavy = setup["component_ids"]["bevacizumab / Heavy chain"]
     expected_coordinate = next(r for r in setup["structures"]
                                if r["candidate"] == "trastuzumab" and r["component"] == "Heavy chain")
+    expected_context_coordinate = next(r for r in setup["structures"]
+                                       if r["candidate"] == "trastuzumab" and r["component"] == "Light chain")
     reference_coordinate = next(r for r in setup["structures"]
                                 if r["candidate"] == "bevacizumab" and r["component"] == "Heavy chain")
+    reference_context_coordinate = next(r for r in setup["structures"]
+                                       if r["candidate"] == "bevacizumab" and r["component"] == "Light chain")
+    if (expected_coordinate["coordinate_sha256"] != expected_context_coordinate["coordinate_sha256"]
+            or reference_coordinate["coordinate_sha256"] != reference_context_coordinate["coordinate_sha256"]
+            or expected_coordinate["pdb"] != expected_context_coordinate["pdb"]
+            or reference_coordinate["pdb"] != reference_context_coordinate["pdb"]):
+        raise AssertionError("Heavy/light context checks require the same deposited coordinate file.")
+    if (expected_coordinate["author_chain"] == expected_context_coordinate["author_chain"]
+            or reference_coordinate["author_chain"] == reference_context_coordinate["author_chain"]):
+        raise AssertionError("The mapped light chain must be distinct from the mapped heavy chain.")
     position = 53
     expected_residue = project.component_detail(path, heavy)["seq"][position-1]
     expected_author = None
@@ -340,6 +352,28 @@ def run_workflow(path, output_dir, executable, setup):
                       f"sequence {numbered_position}")
     scatter_lineage = {}
     measurement_scatter_lineage = {}
+    context_sap_values = {}
+
+    def calculate_light_context(page, candidate, chain, target_chain):
+        option = page.locator(f'#sapContext option[value="{chain}"]')
+        expect(option).to_have_count(1, timeout=30000)
+        page.locator("#sapContext").select_option(chain)
+        expect(page.locator("#sapContext")).to_have_value(chain)
+        page.locator("#calculateSAP").click()
+        expect(page.locator("#sapStatus")).to_contain_text(
+            f"Calculated and saved static SAP · context {chain}", timeout=60000)
+        result = page.evaluate("""() => ({value:activeStructureSAP.value, metric:activeStructureSAP.metric,
+          target:activeStructureSAP.target_chain, context:activeStructureSAP.context_chain,
+          mapped:activeStructureSAP.mapped_positions, scored:activeStructureSAP.scored_positions,
+          incompleteContext:activeStructureSAP.context_incomplete_sidechains,
+          coordinateScope:activeStructureSAP.coordinate_scope})""")
+        if (result["context"] != chain or result["target"] != target_chain or result["value"] <= 0
+                or result["metric"] != "SAP positive atom-score sum (explicit chain context)"):
+            raise AssertionError(f"The explicit light-chain SAP result lost its molecular scope: {result}")
+        if result["scored"] > result["mapped"] or result["mapped"] < 200:
+            raise AssertionError(f"The explicit light-chain SAP result has invalid residue coverage: {result}")
+        context_sap_values[candidate] = result
+        return result
 
     def exercise(page, pid):
         expect(page.locator("#tree .candidate")).to_have_count(len(CASES), timeout=30000)
@@ -394,8 +428,10 @@ def run_workflow(path, output_dir, executable, setup):
         expect(inspect).to_be_visible(timeout=30000)
         inspect.click()
         expect(page.locator("#identity")).to_contain_text("trastuzumab / Heavy chain")
-        page.locator("#pos").fill(str(position))
-        page.locator("#pos").press("Enter")
+        if page.locator("#numberingPanel").is_visible():
+            page.locator("#numberingToggle").click()
+        page.locator(f'#sequenceBody .base[data-base="{position}"]').click()
+        expect(page.locator("#pos")).to_have_value(str(position))
         expect(page.locator("#coordinate")).to_contain_text(expected_label, timeout=30000)
         expect(page.locator("#model")).to_contain_text("1N8Z")
         page.screenshot(path=str(output_dir / "full-chain-to-fab-residue.png"))
@@ -650,10 +686,19 @@ def run_workflow(path, output_dir, executable, setup):
         expect(page.locator("#model")).to_contain_text("1N8Z")
         expect(page.locator("#plotInfo")).to_contain_text(f"{len(CASES)} paired candidates", timeout=30000)
 
-        # Calculate only when requested and bind the result to the exact mapped
-        # structure. Use two public heavy-chain structures to verify plot grouping.
+        # The light-chain context comes only from the independently exact-mapped
+        # chain in this same deposited Fab coordinate model.
+        context_result = calculate_light_context(page, "trastuzumab",
+                                                 expected_context_coordinate["author_chain"],
+                                                 expected_coordinate["author_chain"])
+        page.screenshot(path=str(output_dir / "sap-heavy-chain-with-light-context.png"))
+        page.locator("#sapContext").select_option("")
+        expect(page.locator("#sapContext")).to_have_value("")
+
+        # Calculate only when requested and bind the isolated result to the
+        # exact mapped structure. Keep it in a separate plot series from context SAP.
         page.locator("#calculateSAP").click()
-        expect(page.locator("#sapStatus")).to_contain_text("Calculated and saved static-chain SAP", timeout=60000)
+        expect(page.locator("#sapStatus")).to_contain_text("Calculated and saved static SAP · isolated chain", timeout=60000)
         expect(page.locator("#sapStatus")).to_contain_text("positions 18–237")
         expect(page.locator("#structureColor")).to_have_value("sap")
         expect(page.locator("#structurePalette")).to_contain_text("SAP · static selected chain")
@@ -666,7 +711,7 @@ def run_workflow(path, output_dir, executable, setup):
         expect(page.locator("#setRepresentative")).to_be_disabled(timeout=30000)
         page.locator("#structureDialog .close").click()
         sap_option = page.locator("#metric").evaluate(
-            "select => [...select.options].find(option => option.text.includes('SAP positive atom-score sum'))?.value")
+            "select => [...select.options].find(option => option.text.startsWith('SAP positive atom-score sum ·') && !option.text.includes('(explicit chain context)'))?.value")
         if not sap_option:
             raise AssertionError("The saved SAP metric is missing from candidate comparisons.")
         page.locator("#metric").select_option(sap_option)
@@ -682,15 +727,18 @@ def run_workflow(path, output_dir, executable, setup):
         expect(page.locator("#calculateSAP")).to_be_enabled(timeout=30000)
         if page.locator("#structureColor").input_value() == "sap":
             raise AssertionError("SAP coloring transferred to another uncalculated structure.")
+        calculate_light_context(page, "bevacizumab", reference_context_coordinate["author_chain"],
+                                reference_coordinate["author_chain"])
+        page.locator("#sapContext").select_option("")
         page.locator("#calculateSAP").click()
-        expect(page.locator("#sapStatus")).to_contain_text("Calculated and saved static-chain SAP", timeout=60000)
+        expect(page.locator("#sapStatus")).to_contain_text("Calculated and saved static SAP · isolated chain", timeout=60000)
         page.locator("#structureMetrics").click()
         expect(page.locator("#structureRows")).to_contain_text("SAP positive atom-score sum")
         page.locator("#setRepresentative").click()
         expect(page.locator("#setRepresentative")).to_be_disabled(timeout=30000)
         page.locator("#structureDialog .close").click()
         sap_option = page.locator("#metric").evaluate(
-            "select => [...select.options].find(option => option.text.includes('SAP positive atom-score sum'))?.value")
+            "select => [...select.options].find(option => option.text.startsWith('SAP positive atom-score sum ·') && !option.text.includes('(explicit chain context)'))?.value")
         page.locator("#metric").select_option(sap_option)
         expect(page.locator("#plot .point")).to_have_count(2, timeout=30000)
         sap_points = page.locator("#plot").evaluate("element => ({x:element.data[0].x,y:element.data[0].y,customdata:element.data[0].customdata})")
@@ -704,6 +752,29 @@ def run_workflow(path, output_dir, executable, setup):
         sap_candidate_values = {labels_by_id[row[0]]: float(sap_points["y"][index])
                                 for index, row in enumerate(sap_points["customdata"])}
 
+        context_metric_option = page.locator("#metric").evaluate(
+            "select => [...select.options].find(option => option.text.startsWith('SAP positive atom-score sum (explicit chain context)'))?.value")
+        if not context_metric_option:
+            raise AssertionError("The explicitly contextual SAP series is missing from Plots.")
+        page.locator("#metric").select_option(context_metric_option)
+        page.locator("#xMetric").select_option(sec_option)
+        expect(page.locator("#plotInfo")).to_contain_text("2 paired candidates", timeout=30000)
+        expect(page.locator("#plotInfo")).to_contain_text("Pearson r not reported (<3 paired candidates)")
+        expect(page.locator("#plot .point")).to_have_count(2, timeout=30000)
+        context_points = page.locator("#plot").evaluate(
+            "element => ({x:element.data[0].x,y:element.data[0].y,customdata:element.data[0].customdata})")
+        expected_context_candidates = {setup["candidate_ids"]["trastuzumab"], setup["candidate_ids"]["bevacizumab"]}
+        if {row[0] for row in context_points["customdata"]} != expected_context_candidates:
+            raise AssertionError(f"The SEC/context-SAP comparison mixed candidates: {context_points['customdata']}")
+        if set(context_sap_values) != {"trastuzumab", "bevacizumab"}:
+            raise AssertionError(f"The two public Fab context analyses are incomplete: {context_sap_values}")
+        context_scatter = {"x_metric": "SEC %Monomer", "y_metric": "SAP positive atom-score sum (explicit chain context)",
+                           "candidate_count": len(context_points["customdata"]),
+                           "points": context_points,
+                           "interpretation": "Exploratory two-candidate display only; not a correlation or prediction validation.",
+                           "structure_scope": "Mapped heavy chain scored with its independently sequence-mapped light chain in the deposited Fab coordinates."}
+        page.screenshot(path=str(output_dir / "sec-versus-explicit-context-sap.png"))
+
         select_plot_candidate(page, trastuzumab_id)
         page.locator(f'#tree .part[data-key="{heavy}"]').click()
         expect(page.locator("#identity")).to_contain_text("trastuzumab / Heavy chain")
@@ -712,7 +783,12 @@ def run_workflow(path, output_dir, executable, setup):
         page.locator("#pos").press("Enter")
         expect(page.locator("#coordinate")).to_have_text(expected_label, timeout=30000)
         expect(page.locator("#structureColor")).to_have_value("sap")
-        expect(page.locator("#sapStatus")).to_contain_text("Saved static-chain SAP")
+        page.locator("#sapContext").select_option(expected_context_coordinate["author_chain"])
+        expect(page.locator("#sapStatus")).to_contain_text(
+            f"Saved static SAP · context {expected_context_coordinate['author_chain']}")
+        expect(page.locator("#structurePalette")).to_contain_text(
+            f"context chain {expected_context_coordinate['author_chain']}")
+        expect(page.locator("#sapStatus")).to_contain_text("Saved static SAP · context")
         page.locator("#metric").select_option(sec_option)
         page.locator("#xMetric").select_option(hic_axis)
         expect(page.locator("#plotInfo")).to_contain_text(f"{len(CASES)} paired candidates", timeout=30000)
@@ -727,6 +803,8 @@ def run_workflow(path, output_dir, executable, setup):
             "paired_candidates": len(CASES), "sap_structure_color_restored_before_restart": True,
             "sap_score": trastuzumab_sap, "sap_plot_candidates": sorted(expected_sap_candidates),
             "sap_candidate_values": sap_candidate_values,
+            "sap_context": context_sap_values["trastuzumab"],
+            "context_sap_vs_sec": context_scatter,
         }
         page.evaluate("async () => { await save(); return true; }")
         page.screenshot(path=str(output_dir / "workspace-before-restart.png"))
@@ -744,8 +822,12 @@ def run_workflow(path, output_dir, executable, setup):
         expect(page.locator("#coordinate")).to_have_text(expected_label)
         expect(page.locator("#model")).to_contain_text("1N8Z")
         expect(page.locator("#structureColor")).to_have_value("sap")
+        expect(page.locator("#sapContext")).to_have_value(expected_context_coordinate["author_chain"])
         expect(page.locator("#structurePalette")).to_contain_text("SAP · static selected chain")
-        expect(page.locator("#sapStatus")).to_contain_text("Saved static-chain SAP")
+        expect(page.locator("#structurePalette")).to_contain_text(
+            f"context chain {expected_context_coordinate['author_chain']}")
+        expect(page.locator("#sapStatus")).to_contain_text(
+            f"Saved static SAP · context {expected_context_coordinate['author_chain']}")
         measurement_scatter_lineage["after_restart"] = {
             "selected_candidate": "trastuzumab", "selected_component": "Heavy chain",
             "selected_sequence_position": position, "coordinate": page.locator("#coordinate").inner_text(),
@@ -781,7 +863,7 @@ def run_workflow(path, output_dir, executable, setup):
         raise AssertionError("GDPa1 values or their unreported summary metadata changed after reopening.")
     expected_sap_values=measurement_scatter_lineage["saved_before_restart"]["sap_candidate_values"]
     saved_sap={row["candidate"]:row["value"] for row in saved["observations"]
-               if row["metric"]=="SAP positive atom-score sum" and row["kind"]=="Structure computed"}
+        if row["metric"]=="SAP positive atom-score sum" and row["kind"]=="Structure computed"}
     if set(saved_sap)!={setup["candidate_ids"][name] for name in expected_sap_values}:
         raise AssertionError(f"Saved representative SAP values changed or duplicated: {saved_sap}")
     for candidate,value in expected_sap_values.items():

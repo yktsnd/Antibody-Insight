@@ -1,4 +1,4 @@
-"""Static, single-chain spatial aggregation propensity (SAP) calculation."""
+"""Static chain-level SAP calculation with explicit molecular context."""
 import hashlib
 import io
 import json
@@ -9,7 +9,7 @@ from Bio.Data.PDBData import protein_letters_3to1
 from Bio.PDB import PDBParser
 from Bio.PDB.SASA import ShrakeRupley
 
-METHOD_VERSION = "antibody-insight-sap-static/1"
+METHOD_VERSION = "antibody-insight-sap-static/2"
 RADIUS_ANGSTROM = 5.0
 PROBE_RADIUS_ANGSTROM = 1.4
 SASA_POINTS = 960
@@ -54,18 +54,20 @@ SIDECHAIN_ATOMS = {
 }
 
 
-def parameters():
+def parameters(context_chain_id=None):
     values = {
         "method": METHOD_VERSION,
         "neighbor_radius_A": RADIUS_ANGSTROM,
         "sasa": "Biopython 1.88 Shrake-Rupley; default atomic radii",
         "probe_radius_A": PROBE_RADIUS_ANGSTROM,
         "sphere_points": SASA_POINTS,
-        "target_atoms": "all observed heavy atoms of complete mapped residues",
-        "neighbor_atoms": "complete mapped side-chain heavy atoms within radius",
+        "target_atoms": "all observed heavy atoms of mapped residues with a complete standard side chain",
+        "neighbor_atoms": "complete standard side-chain heavy atoms in the selected coordinate context within radius",
         "reference": "extended ALA-X-ALA; central side-chain ASA; Gly-normalized Black-Mould",
         "reference_set_sha256": REFERENCE_SET_SHA256,
-        "context": "isolated selected registered chain; no other chains or solvent",
+        "context": ("isolated selected registered chain" if context_chain_id is None else
+                    f"selected registered chain with explicitly selected polymer chain {context_chain_id} as context"),
+        "context_chain_id": context_chain_id,
         "residue_score": "mean atomic SAP over the residue heavy atoms",
         "structure_score": "sum of positive atomic SAP values",
     }
@@ -78,8 +80,8 @@ def _heavy(atom):
     return atom.element.strip().upper() not in {"H", "D"}
 
 
-def calculate(display_pdb, chain_id, sequence, mapping):
-    """Calculate residue means and a positive atom-score sum for one mapped chain."""
+def calculate(display_pdb, chain_id, sequence, mapping, context_chain_id=None):
+    """Calculate one mapped chain, optionally with one explicit protein-chain context."""
     if not isinstance(sequence, str) or not sequence or any(residue not in HYDROPHOBICITY for residue in sequence):
         raise ValueError("SAP requires a registered sequence of standard amino acids.")
     if not isinstance(mapping, list) or len(mapping) != len(sequence):
@@ -96,6 +98,14 @@ def calculate(display_pdb, chain_id, sequence, mapping):
         raise ValueError("SAP requires the registered single model and mapped chain.")
     model = models[0]
     chain = model[chain_id]
+    if context_chain_id is not None:
+        if not isinstance(context_chain_id, str) or not context_chain_id or context_chain_id == chain_id:
+            raise ValueError("Choose a different structure chain for the SAP context.")
+        if context_chain_id not in model:
+            raise ValueError("The selected SAP context chain is unavailable in this structure.")
+    context_chains = [chain]
+    if context_chain_id is not None:
+        context_chains.append(model[context_chain_id])
 
     mapped = {}
     for position, key in enumerate(mapping, 1):
@@ -120,21 +130,28 @@ def calculate(display_pdb, chain_id, sequence, mapping):
     if not mapped:
         raise ValueError("No observed residues in the selected chain map to the registered sequence.")
 
-    # Drop non-mapped chains/residues so an antigen, tag, or unrelated chain does
-    # not silently become part of this isolated registered-chain calculation.
+    # Keep only the selected target and the explicitly chosen polymer context.
+    context_ids = {item.id for item in context_chains}
     for other in list(model):
-        if other.id != chain_id:
+        if other.id not in context_ids:
             model.detach_child(other.id)
-    for residue in list(chain):
-        if residue.id not in mapped:
-            chain.detach_child(residue.id)
-            continue
-        for atom in list(residue):
-            if not _heavy(atom) or (atom.occupancy is not None and atom.occupancy <= 0):
-                residue.detach_child(atom.id)
+    for context in context_chains:
+        for residue in list(context):
+            is_target = context.id == chain_id
+            if is_target and residue.id not in mapped:
+                context.detach_child(residue.id)
+                continue
+            if not is_target and (residue.id[0] != " " or residue.resname.upper() not in protein_letters_3to1):
+                context.detach_child(residue.id)
+                continue
+            for atom in list(residue):
+                if not _heavy(atom) or (atom.occupancy is not None and atom.occupancy <= 0):
+                    residue.detach_child(atom.id)
+    if context_chain_id is not None and not any(
+            residue.resname.upper() in protein_letters_3to1 for residue in model[context_chain_id]):
+        raise ValueError("The selected SAP context chain contains no standard protein residues.")
 
     selected_residues = {}
-    sidechain_sources = []
     for residue_id, (position, symbol, residue) in mapped.items():
         atoms = [atom for atom in residue if _heavy(atom)]
         if not atoms:
@@ -142,15 +159,26 @@ def calculate(display_pdb, chain_id, sequence, mapping):
         observed = {atom.id.strip() for atom in atoms}
         expected = set(SIDECHAIN_ATOMS[symbol])
         complete = expected.issubset(observed)
-        side_atoms = [atom for atom in atoms if atom.id.strip() in expected] if complete else []
         selected_residues[residue_id] = (position, symbol, atoms, complete)
-        if complete and side_atoms and FULL_SIDECHAIN_SASA[symbol] > 0:
-            sidechain_sources.append((symbol, side_atoms, FULL_SIDECHAIN_SASA[symbol]))
 
     if not selected_residues:
         raise ValueError("No mapped heavy atoms are available in the selected chain.")
 
     ShrakeRupley(probe_radius=PROBE_RADIUS_ANGSTROM, n_points=SASA_POINTS).compute(model, level="A")
+    sidechain_sources = []
+    context_incomplete_sidechains = 0
+    for context in context_chains:
+        for residue in context:
+            symbol = protein_letters_3to1.get(residue.resname.upper())
+            if symbol is None:
+                continue
+            expected = set(SIDECHAIN_ATOMS[symbol])
+            observed = {atom.id.strip() for atom in residue if _heavy(atom)}
+            side_atoms = [atom for atom in residue if _heavy(atom) and atom.id.strip() in expected]
+            if context_chain_id is not None and context.id == context_chain_id and expected and not expected.issubset(observed):
+                context_incomplete_sidechains += 1
+            if expected.issubset(observed) and side_atoms and FULL_SIDECHAIN_SASA[symbol] > 0:
+                sidechain_sources.append((symbol, side_atoms, FULL_SIDECHAIN_SASA[symbol]))
     atom_scores = {}
     position_rows = []
     for residue_id, (position, symbol, atoms, complete) in selected_residues.items():
@@ -182,16 +210,20 @@ def calculate(display_pdb, chain_id, sequence, mapping):
     scored_positions = len(atom_scores)
     all_positions = sorted(position for position, _, _ in mapped.values())
     return {
-        "metric": "SAP positive atom-score sum",
+        "metric": ("SAP positive atom-score sum" if context_chain_id is None else
+                   "SAP positive atom-score sum (explicit chain context)"),
         "value": float(positive_atom_sum),
         "unit": "SAP score",
-        "region": f"Chain {chain_id} · sequence positions {min(all_positions)}–{max(all_positions)}",
-        "conditions": json.dumps(parameters(), ensure_ascii=True, sort_keys=True, separators=(",", ":")),
+        "region": (f"Chain {chain_id} · sequence positions {min(all_positions)}–{max(all_positions)}"+
+                   (f" · context chain {context_chain_id}" if context_chain_id is not None else "")),
+        "conditions": json.dumps(parameters(context_chain_id), ensure_ascii=True, sort_keys=True, separators=(",", ":")),
         "source": "Antibody Insight static SAP",
+        "context_chain": context_chain_id,
         "residues": sorted(position_rows, key=lambda row: row["position"]),
         "mapped_positions": len(all_positions),
         "scored_positions": scored_positions,
         "incomplete_sidechains": len(all_positions) - scored_positions,
+        "context_incomplete_sidechains": context_incomplete_sidechains,
         "first_position": min(all_positions),
         "last_position": max(all_positions),
     }

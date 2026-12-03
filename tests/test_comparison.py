@@ -10,6 +10,7 @@ from antibody_insight.comparison import pearson, series_values
 @pytest.mark.parametrize(("x","y","expected"),[
     ([0,1,2],[1,3,2],0.5),
     ([1e300,2e300,3e300],[0,-1,-2],-1),
+    ([1,2],[2,4],None),
     ([3,3],[2,5],None),
     ([1],[9],None),
     ([],[],None),
@@ -62,7 +63,7 @@ def test_comparison_can_use_an_explicit_candidate_range(tmp_path):
     result=comparison.compare(db,x,y,[candidates["B"],candidates["A"]])
 
     assert [row["label"] for row in result["pairs"]]==["B","A"]
-    assert result["n"]==2 and result["r"]==1
+    assert result["n"]==2 and result["r"] is None
     assert {row["candidate"] for row in result["records"]["x"]}=={candidates["A"],candidates["B"]}
     all_rows=comparison.compare(db,x,y,[candidates["A"],candidates["B"],candidates["C"]])
     ambiguous=all_rows["pairs"][-1]

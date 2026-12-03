@@ -1,0 +1,1571 @@
+{
+  "objective": "Nine real GDPa1 IgGs: reported SEC×HIC scatter → exact candidate/source → exact sequence-to-experimental-structure chain where available → save, export, and reopen; retain Titer×CAI/CDS checks.",
+  "runs": {
+    "source": {
+      "setup": {
+        "dataset": "GDPa1_v1.2_20250814.csv",
+        "dataset_url": "https://github.com/ginkgobioworks/abdev-benchmark/blob/main/data/GDPa1_v1.2_20250814.csv",
+        "methods_url": "https://doi.org/10.1080/19420862.2025.2593055",
+        "raw_csv_sha256": "4fed9d17118d587a46b369e2dd40941f42506e40a7850d8d896de37742a29c37",
+        "dataset_notice": "CC BY 4.0 with restrictions on selling, transferring, or licensing the dataset itself; source data stays local.",
+        "values": [
+          [
+            "adalimumab",
+            "HIC",
+            2.495,
+            "min",
+            "https://github.com/ginkgobioworks/abdev-benchmark/blob/main/data/GDPa1_v1.2_20250814.csv; methods: https://doi.org/10.1080/19420862.2025.2593055",
+            "Reported",
+            null,
+            null
+          ],
+          [
+            "adalimumab",
+            "SEC %Monomer",
+            96.12,
+            "%",
+            "https://github.com/ginkgobioworks/abdev-benchmark/blob/main/data/GDPa1_v1.2_20250814.csv; methods: https://doi.org/10.1080/19420862.2025.2593055",
+            "Reported",
+            null,
+            null
+          ],
+          [
+            "adalimumab",
+            "Titer",
+            313.39,
+            "mg/L",
+            "https://github.com/ginkgobioworks/abdev-benchmark/blob/main/data/GDPa1_v1.2_20250814.csv; methods: https://doi.org/10.1080/19420862.2025.2593055",
+            "Reported",
+            null,
+            null
+          ],
+          [
+            "bevacizumab",
+            "HIC",
+            3.1950000000000003,
+            "min",
+            "https://github.com/ginkgobioworks/abdev-benchmark/blob/main/data/GDPa1_v1.2_20250814.csv; methods: https://doi.org/10.1080/19420862.2025.2593055",
+            "Reported",
+            null,
+            null
+          ],
+          [
+            "bevacizumab",
+            "SEC %Monomer",
+            96.61,
+            "%",
+            "https://github.com/ginkgobioworks/abdev-benchmark/blob/main/data/GDPa1_v1.2_20250814.csv; methods: https://doi.org/10.1080/19420862.2025.2593055",
+            "Reported",
+            null,
+            null
+          ],
+          [
+            "bevacizumab",
+            "Titer",
+            89.39,
+            "mg/L",
+            "https://github.com/ginkgobioworks/abdev-benchmark/blob/main/data/GDPa1_v1.2_20250814.csv; methods: https://doi.org/10.1080/19420862.2025.2593055",
+            "Reported",
+            null,
+            null
+          ],
+          [
+            "cetuximab",
+            "HIC",
+            2.815,
+            "min",
+            "https://github.com/ginkgobioworks/abdev-benchmark/blob/main/data/GDPa1_v1.2_20250814.csv; methods: https://doi.org/10.1080/19420862.2025.2593055",
+            "Reported",
+            null,
+            null
+          ],
+          [
+            "cetuximab",
+            "SEC %Monomer",
+            95.65,
+            "%",
+            "https://github.com/ginkgobioworks/abdev-benchmark/blob/main/data/GDPa1_v1.2_20250814.csv; methods: https://doi.org/10.1080/19420862.2025.2593055",
+            "Reported",
+            null,
+            null
+          ],
+          [
+            "cetuximab",
+            "Titer",
+            78.27,
+            "mg/L",
+            "https://github.com/ginkgobioworks/abdev-benchmark/blob/main/data/GDPa1_v1.2_20250814.csv; methods: https://doi.org/10.1080/19420862.2025.2593055",
+            "Reported",
+            null,
+            null
+          ],
+          [
+            "omalizumab",
+            "HIC",
+            2.6399999999999997,
+            "min",
+            "https://github.com/ginkgobioworks/abdev-benchmark/blob/main/data/GDPa1_v1.2_20250814.csv; methods: https://doi.org/10.1080/19420862.2025.2593055",
+            "Reported",
+            null,
+            null
+          ],
+          [
+            "omalizumab",
+            "SEC %Monomer",
+            98.19,
+            "%",
+            "https://github.com/ginkgobioworks/abdev-benchmark/blob/main/data/GDPa1_v1.2_20250814.csv; methods: https://doi.org/10.1080/19420862.2025.2593055",
+            "Reported",
+            null,
+            null
+          ],
+          [
+            "omalizumab",
+            "Titer",
+            224.95,
+            "mg/L",
+            "https://github.com/ginkgobioworks/abdev-benchmark/blob/main/data/GDPa1_v1.2_20250814.csv; methods: https://doi.org/10.1080/19420862.2025.2593055",
+            "Reported",
+            null,
+            null
+          ],
+          [
+            "ranibizumab",
+            "HIC",
+            3.365,
+            "min",
+            "https://github.com/ginkgobioworks/abdev-benchmark/blob/main/data/GDPa1_v1.2_20250814.csv; methods: https://doi.org/10.1080/19420862.2025.2593055",
+            "Reported",
+            null,
+            null
+          ],
+          [
+            "ranibizumab",
+            "SEC %Monomer",
+            96.86,
+            "%",
+            "https://github.com/ginkgobioworks/abdev-benchmark/blob/main/data/GDPa1_v1.2_20250814.csv; methods: https://doi.org/10.1080/19420862.2025.2593055",
+            "Reported",
+            null,
+            null
+          ],
+          [
+            "ranibizumab",
+            "Titer",
+            118.75,
+            "mg/L",
+            "https://github.com/ginkgobioworks/abdev-benchmark/blob/main/data/GDPa1_v1.2_20250814.csv; methods: https://doi.org/10.1080/19420862.2025.2593055",
+            "Reported",
+            null,
+            null
+          ],
+          [
+            "rituximab",
+            "HIC",
+            3.05,
+            "min",
+            "https://github.com/ginkgobioworks/abdev-benchmark/blob/main/data/GDPa1_v1.2_20250814.csv; methods: https://doi.org/10.1080/19420862.2025.2593055",
+            "Reported",
+            null,
+            null
+          ],
+          [
+            "rituximab",
+            "SEC %Monomer",
+            96.55,
+            "%",
+            "https://github.com/ginkgobioworks/abdev-benchmark/blob/main/data/GDPa1_v1.2_20250814.csv; methods: https://doi.org/10.1080/19420862.2025.2593055",
+            "Reported",
+            null,
+            null
+          ],
+          [
+            "rituximab",
+            "Titer",
+            183.88,
+            "mg/L",
+            "https://github.com/ginkgobioworks/abdev-benchmark/blob/main/data/GDPa1_v1.2_20250814.csv; methods: https://doi.org/10.1080/19420862.2025.2593055",
+            "Reported",
+            null,
+            null
+          ],
+          [
+            "tocilizumab",
+            "HIC",
+            2.545,
+            "min",
+            "https://github.com/ginkgobioworks/abdev-benchmark/blob/main/data/GDPa1_v1.2_20250814.csv; methods: https://doi.org/10.1080/19420862.2025.2593055",
+            "Reported",
+            null,
+            null
+          ],
+          [
+            "tocilizumab",
+            "SEC %Monomer",
+            94.85,
+            "%",
+            "https://github.com/ginkgobioworks/abdev-benchmark/blob/main/data/GDPa1_v1.2_20250814.csv; methods: https://doi.org/10.1080/19420862.2025.2593055",
+            "Reported",
+            null,
+            null
+          ],
+          [
+            "tocilizumab",
+            "Titer",
+            124.07,
+            "mg/L",
+            "https://github.com/ginkgobioworks/abdev-benchmark/blob/main/data/GDPa1_v1.2_20250814.csv; methods: https://doi.org/10.1080/19420862.2025.2593055",
+            "Reported",
+            null,
+            null
+          ],
+          [
+            "trastuzumab",
+            "HIC",
+            2.675,
+            "min",
+            "https://github.com/ginkgobioworks/abdev-benchmark/blob/main/data/GDPa1_v1.2_20250814.csv; methods: https://doi.org/10.1080/19420862.2025.2593055",
+            "Reported",
+            null,
+            null
+          ],
+          [
+            "trastuzumab",
+            "SEC %Monomer",
+            97.695,
+            "%",
+            "https://github.com/ginkgobioworks/abdev-benchmark/blob/main/data/GDPa1_v1.2_20250814.csv; methods: https://doi.org/10.1080/19420862.2025.2593055",
+            "Reported",
+            null,
+            null
+          ],
+          [
+            "trastuzumab",
+            "Titer",
+            352.37,
+            "mg/L",
+            "https://github.com/ginkgobioworks/abdev-benchmark/blob/main/data/GDPa1_v1.2_20250814.csv; methods: https://doi.org/10.1080/19420862.2025.2593055",
+            "Reported",
+            null,
+            null
+          ],
+          [
+            "ustekinumab",
+            "HIC",
+            2.45,
+            "min",
+            "https://github.com/ginkgobioworks/abdev-benchmark/blob/main/data/GDPa1_v1.2_20250814.csv; methods: https://doi.org/10.1080/19420862.2025.2593055",
+            "Reported",
+            null,
+            null
+          ],
+          [
+            "ustekinumab",
+            "SEC %Monomer",
+            98.0,
+            "%",
+            "https://github.com/ginkgobioworks/abdev-benchmark/blob/main/data/GDPa1_v1.2_20250814.csv; methods: https://doi.org/10.1080/19420862.2025.2593055",
+            "Reported",
+            null,
+            null
+          ],
+          [
+            "ustekinumab",
+            "Titer",
+            168.63,
+            "mg/L",
+            "https://github.com/ginkgobioworks/abdev-benchmark/blob/main/data/GDPa1_v1.2_20250814.csv; methods: https://doi.org/10.1080/19420862.2025.2593055",
+            "Reported",
+            null,
+            null
+          ]
+        ],
+        "structures": [
+          {
+            "candidate": "adalimumab",
+            "component": "Light chain",
+            "pdb": "4NYL",
+            "coordinate_url": "https://files.rcsb.org/download/4NYL.cif",
+            "coordinate_sha256": "f2482f430919a5c3fbde4f2496eb13782271b0cb0519d93d24807b1bcdbadcdf",
+            "structure_id": "ac8a8cb26a6e4343a9bdefbac9064fd6",
+            "sequence_position": 18,
+            "author_residue": [
+              1,
+              ""
+            ],
+            "author_chain": "D",
+            "label_chain": "E",
+            "entity": "1",
+            "coverage": [
+              18,
+              231
+            ],
+            "polymer_length": 214,
+            "observed_positions": 211,
+            "mapping_matches_author_scheme": true
+          },
+          {
+            "candidate": "bevacizumab",
+            "component": "Heavy chain",
+            "pdb": "7V5N",
+            "coordinate_url": "https://files.rcsb.org/download/7V5N.cif",
+            "coordinate_sha256": "17dcbe892483e8a9f269d4071dcdf58020ca8af5978852a770aad8939a1df5c3",
+            "structure_id": "27af5624d4c44ec193ea6aa175b0efcd",
+            "sequence_position": 18,
+            "author_residue": [
+              1,
+              ""
+            ],
+            "author_chain": "B",
+            "label_chain": "B",
+            "entity": "2",
+            "coverage": [
+              18,
+              248
+            ],
+            "polymer_length": 231,
+            "observed_positions": 223,
+            "mapping_matches_author_scheme": true
+          },
+          {
+            "candidate": "bevacizumab",
+            "component": "Light chain",
+            "pdb": "7V5N",
+            "coordinate_url": "https://files.rcsb.org/download/7V5N.cif",
+            "coordinate_sha256": "17dcbe892483e8a9f269d4071dcdf58020ca8af5978852a770aad8939a1df5c3",
+            "structure_id": "e017478480f94ed0a0c770f6bd36672c",
+            "sequence_position": 18,
+            "author_residue": [
+              1,
+              ""
+            ],
+            "author_chain": "A",
+            "label_chain": "A",
+            "entity": "1",
+            "coverage": [
+              18,
+              231
+            ],
+            "polymer_length": 214,
+            "observed_positions": 212,
+            "mapping_matches_author_scheme": true
+          },
+          {
+            "candidate": "omalizumab",
+            "component": "Light chain",
+            "pdb": "4X7T",
+            "coordinate_url": "https://files.rcsb.org/download/4X7T.cif",
+            "coordinate_sha256": "b8a6ee5944200b019085679a66b3813e8bbf4ad9528417847636830d304ed9a9",
+            "structure_id": "19a5a50c022340a79237d80c09cf6e18",
+            "sequence_position": 18,
+            "author_residue": [
+              1,
+              ""
+            ],
+            "author_chain": "B",
+            "label_chain": "D",
+            "entity": "2",
+            "coverage": [
+              18,
+              235
+            ],
+            "polymer_length": 218,
+            "observed_positions": 218,
+            "mapping_matches_author_scheme": true
+          },
+          {
+            "candidate": "ranibizumab",
+            "component": "Light chain",
+            "pdb": "1CZ8",
+            "coordinate_url": "https://files.rcsb.org/download/1CZ8.cif",
+            "coordinate_sha256": "f309271f7e8c12b2cacd7ac0912d07488d3f2730d753834906bcd772b181cac1",
+            "structure_id": "2a5d3fd9b69b488ca0c33ec6dec17460",
+            "sequence_position": 18,
+            "author_residue": [
+              1,
+              ""
+            ],
+            "author_chain": "L",
+            "label_chain": "C",
+            "entity": "2",
+            "coverage": [
+              18,
+              231
+            ],
+            "polymer_length": 214,
+            "observed_positions": 213,
+            "mapping_matches_author_scheme": true
+          },
+          {
+            "candidate": "rituximab",
+            "component": "Light chain",
+            "pdb": "4KAQ",
+            "coordinate_url": "https://files.rcsb.org/download/4KAQ.cif",
+            "coordinate_sha256": "c77aac74bc46468a78dad1e2479b86b489b77b79931d627e1110caf1db9d0874",
+            "structure_id": "ee82ad623bc14ed5b1b1f3aee6ac7e45",
+            "sequence_position": 20,
+            "author_residue": [
+              3,
+              ""
+            ],
+            "author_chain": "L",
+            "label_chain": "A",
+            "entity": "1",
+            "coverage": [
+              18,
+              230
+            ],
+            "polymer_length": 213,
+            "observed_positions": 211,
+            "mapping_matches_author_scheme": true
+          },
+          {
+            "candidate": "tocilizumab",
+            "component": "Heavy chain",
+            "pdb": "8J6F",
+            "coordinate_url": "https://files.rcsb.org/download/8J6F.cif",
+            "coordinate_sha256": "f51c6ab66afb92c32d433a232ab852246bc29e0c718d4b836200e3e2cd35778f",
+            "structure_id": "3457f0094b6145369331897cb314b7bc",
+            "sequence_position": 18,
+            "author_residue": [
+              1,
+              ""
+            ],
+            "author_chain": "H",
+            "label_chain": "A",
+            "entity": "1",
+            "coverage": [
+              18,
+              243
+            ],
+            "polymer_length": 226,
+            "observed_positions": 211,
+            "mapping_matches_author_scheme": true
+          },
+          {
+            "candidate": "tocilizumab",
+            "component": "Light chain",
+            "pdb": "8J6F",
+            "coordinate_url": "https://files.rcsb.org/download/8J6F.cif",
+            "coordinate_sha256": "f51c6ab66afb92c32d433a232ab852246bc29e0c718d4b836200e3e2cd35778f",
+            "structure_id": "6a8e9fb47c1b42ae9437566a9994656f",
+            "sequence_position": 18,
+            "author_residue": [
+              1,
+              ""
+            ],
+            "author_chain": "L",
+            "label_chain": "B",
+            "entity": "2",
+            "coverage": [
+              18,
+              231
+            ],
+            "polymer_length": 214,
+            "observed_positions": 209,
+            "mapping_matches_author_scheme": true
+          },
+          {
+            "candidate": "trastuzumab",
+            "component": "Heavy chain",
+            "pdb": "1N8Z",
+            "coordinate_url": "https://files.rcsb.org/download/1N8Z.cif",
+            "coordinate_sha256": "9f22f02b6e514de56dab8a48bc31a16302a51397779e64c398ad3a7f05cb19a2",
+            "structure_id": "b4225f8bbdbf46db9741b224eaf6d01c",
+            "sequence_position": 18,
+            "author_residue": [
+              1,
+              ""
+            ],
+            "author_chain": "B",
+            "label_chain": "B",
+            "entity": "2",
+            "coverage": [
+              18,
+              237
+            ],
+            "polymer_length": 220,
+            "observed_positions": 220,
+            "mapping_matches_author_scheme": true
+          },
+          {
+            "candidate": "trastuzumab",
+            "component": "Light chain",
+            "pdb": "1N8Z",
+            "coordinate_url": "https://files.rcsb.org/download/1N8Z.cif",
+            "coordinate_sha256": "9f22f02b6e514de56dab8a48bc31a16302a51397779e64c398ad3a7f05cb19a2",
+            "structure_id": "4c46499b5bbd4ee8b557d869b0bda8d2",
+            "sequence_position": 18,
+            "author_residue": [
+              1,
+              ""
+            ],
+            "author_chain": "A",
+            "label_chain": "A",
+            "entity": "1",
+            "coverage": [
+              18,
+              231
+            ],
+            "polymer_length": 214,
+            "observed_positions": 214,
+            "mapping_matches_author_scheme": true
+          },
+          {
+            "candidate": "ustekinumab",
+            "component": "Light chain",
+            "pdb": "3HMW",
+            "coordinate_url": "https://files.rcsb.org/download/3HMW.cif",
+            "coordinate_sha256": "ebd9c46e6119b233a21719bb9151fdc37380f29da3f674746779e939229d5d06",
+            "structure_id": "24f1e29aed914b1aab2683ee64084fc0",
+            "sequence_position": 18,
+            "author_residue": [
+              1,
+              ""
+            ],
+            "author_chain": "L",
+            "label_chain": "A",
+            "entity": "1",
+            "coverage": [
+              18,
+              231
+            ],
+            "polymer_length": 214,
+            "observed_positions": 214,
+            "mapping_matches_author_scheme": true
+          }
+        ],
+        "unmapped_structures": [
+          {
+            "candidate": "adalimumab",
+            "component": "Heavy chain",
+            "pdb": "4NYL",
+            "coordinate_url": "https://files.rcsb.org/download/4NYL.cif",
+            "exact_chain_mapping": false,
+            "reason": "No deposited polymer chain is an exact substring of the registered sequence."
+          },
+          {
+            "candidate": "cetuximab",
+            "component": "Heavy chain",
+            "pdb": "5I76",
+            "coordinate_url": "https://files.rcsb.org/download/5I76.cif",
+            "exact_chain_mapping": false,
+            "reason": "No deposited polymer chain is an exact substring of the registered sequence."
+          },
+          {
+            "candidate": "cetuximab",
+            "component": "Light chain",
+            "pdb": "5I76",
+            "coordinate_url": "https://files.rcsb.org/download/5I76.cif",
+            "exact_chain_mapping": false,
+            "reason": "No deposited polymer chain is an exact substring of the registered sequence."
+          },
+          {
+            "candidate": "omalizumab",
+            "component": "Heavy chain",
+            "pdb": "4X7T",
+            "coordinate_url": "https://files.rcsb.org/download/4X7T.cif",
+            "exact_chain_mapping": false,
+            "reason": "No deposited polymer chain is an exact substring of the registered sequence."
+          },
+          {
+            "candidate": "ranibizumab",
+            "component": "Heavy chain",
+            "pdb": "1CZ8",
+            "coordinate_url": "https://files.rcsb.org/download/1CZ8.cif",
+            "exact_chain_mapping": false,
+            "reason": "No deposited polymer chain is an exact substring of the registered sequence."
+          },
+          {
+            "candidate": "rituximab",
+            "component": "Heavy chain",
+            "pdb": "4KAQ",
+            "coordinate_url": "https://files.rcsb.org/download/4KAQ.cif",
+            "exact_chain_mapping": false,
+            "reason": "No deposited polymer chain is an exact substring of the registered sequence."
+          },
+          {
+            "candidate": "ustekinumab",
+            "component": "Heavy chain",
+            "pdb": "3HMW",
+            "coordinate_url": "https://files.rcsb.org/download/3HMW.cif",
+            "exact_chain_mapping": false,
+            "reason": "No deposited polymer chain is an exact substring of the registered sequence."
+          }
+        ],
+        "coding_links": {
+          "adalimumab": {
+            "dna_component": "2ec38fc6a65b4b269f21342772e21c9f",
+            "protein_component": "1d6c160ca775473faacde094ef8c52bd",
+            "translation_target_exact": true
+          },
+          "bevacizumab": {
+            "dna_component": "b103178f166a4ce0840688374ad0f5e2",
+            "protein_component": "f2f6a4e0ac704ddf991df13d82947bd3",
+            "translation_target_exact": true
+          },
+          "cetuximab": {
+            "dna_component": "17330bbffda749298de96a1c7bd89acd",
+            "protein_component": "cd38c947f19247ba83b5a79485662a32",
+            "translation_target_exact": true
+          },
+          "omalizumab": {
+            "dna_component": "dee5bfe8acb44899acccabebbb837605",
+            "protein_component": "b87a08ef797d4c858a77b0a27c9d20d9",
+            "translation_target_exact": true
+          },
+          "ranibizumab": {
+            "dna_component": "f7ed529f11e2460ab3cd4371f740002f",
+            "protein_component": "8c7e5037a8894993be56e6c56bc6894e",
+            "translation_target_exact": true
+          },
+          "rituximab": {
+            "dna_component": "c9cfa0d9b62b4f889d18ded1977849d7",
+            "protein_component": "403b619f11db47b8a9c03a125c406d94",
+            "translation_target_exact": true
+          },
+          "tocilizumab": {
+            "dna_component": "ff207b365d5f4ffe9de27443408e7746",
+            "protein_component": "0b962e7b69ce475da2a1fb83a346d2cf",
+            "translation_target_exact": true
+          },
+          "trastuzumab": {
+            "dna_component": "8741f4d490cd419c85ce0f60f1fe738d",
+            "protein_component": "99beccf4e75a4ad78bc950949c1ec4eb",
+            "translation_target_exact": true
+          },
+          "ustekinumab": {
+            "dna_component": "572ac9fc9f5a4a4eb19213a088a5a162",
+            "protein_component": "fb989337d1744782ad5550612dcfaecb",
+            "translation_target_exact": true
+          }
+        },
+        "candidate_ids": {
+          "adalimumab": "94b1ee20a73b499c8a40402ae787e222",
+          "bevacizumab": "1a27896ff0244769ae94d21dc0f98cdc",
+          "cetuximab": "6bcf5c11e693454394e0d188e2f88bb1",
+          "omalizumab": "a82a18fbb75e46eab9bccdd5ffd4ef19",
+          "ranibizumab": "03cda3006feb4e9ca71a9887777cbb8e",
+          "rituximab": "a601ac5781664701bb09d2a5bec7a579",
+          "tocilizumab": "c069026303e74676964e4bd8dc373b76",
+          "trastuzumab": "ec011fe17ece4ccaa1d9520b0fd30ad7",
+          "ustekinumab": "079e750e4f3540c5b81ada2ab3959323"
+        },
+        "component_ids": {
+          "adalimumab / Heavy chain": "1d6c160ca775473faacde094ef8c52bd",
+          "adalimumab / Heavy chain DNA": "2ec38fc6a65b4b269f21342772e21c9f",
+          "adalimumab / Light chain": "a5e30d31752046679d3e03b82e0b6d95",
+          "adalimumab / Light chain DNA": "02ef158683e3451b9c251970194ae247",
+          "bevacizumab / Heavy chain": "f2f6a4e0ac704ddf991df13d82947bd3",
+          "bevacizumab / Heavy chain DNA": "b103178f166a4ce0840688374ad0f5e2",
+          "bevacizumab / Light chain": "74ef80fabf2b46eb8fd8e2960bcb592a",
+          "bevacizumab / Light chain DNA": "aeca8129881947b6ba2458df3c4932b0",
+          "cetuximab / Heavy chain": "cd38c947f19247ba83b5a79485662a32",
+          "cetuximab / Heavy chain DNA": "17330bbffda749298de96a1c7bd89acd",
+          "cetuximab / Light chain": "a73f18b1a1bd4ea3b7029e696d827a4f",
+          "cetuximab / Light chain DNA": "3a34da2d499a454897d6c92c7cfb3cbb",
+          "omalizumab / Heavy chain": "b87a08ef797d4c858a77b0a27c9d20d9",
+          "omalizumab / Heavy chain DNA": "dee5bfe8acb44899acccabebbb837605",
+          "omalizumab / Light chain": "5a82a43cf2c9459a8e1c44fc0fdfa06f",
+          "omalizumab / Light chain DNA": "3ebf530a90d44e399ae7de62ace2d88e",
+          "ranibizumab / Heavy chain": "8c7e5037a8894993be56e6c56bc6894e",
+          "ranibizumab / Heavy chain DNA": "f7ed529f11e2460ab3cd4371f740002f",
+          "ranibizumab / Light chain": "88f5709565f84db4945687855235fea0",
+          "ranibizumab / Light chain DNA": "5c6a58958f3d4c178a6ed07cd82935b6",
+          "rituximab / Heavy chain": "403b619f11db47b8a9c03a125c406d94",
+          "rituximab / Heavy chain DNA": "c9cfa0d9b62b4f889d18ded1977849d7",
+          "rituximab / Light chain": "0f6874fc7a4445008462ebc9ac6f6f6f",
+          "rituximab / Light chain DNA": "a7e1527a67044b4d9a6dd15a6d8f4091",
+          "tocilizumab / Heavy chain": "0b962e7b69ce475da2a1fb83a346d2cf",
+          "tocilizumab / Heavy chain DNA": "ff207b365d5f4ffe9de27443408e7746",
+          "tocilizumab / Light chain": "ecf76177ab4e41c681a91f37f8138d84",
+          "tocilizumab / Light chain DNA": "e0b9ac36052f4386b0a71ce99de5eb28",
+          "trastuzumab / Heavy chain": "99beccf4e75a4ad78bc950949c1ec4eb",
+          "trastuzumab / Heavy chain DNA": "8741f4d490cd419c85ce0f60f1fe738d",
+          "trastuzumab / Light chain": "388d5ad58ba7450f8f6bac52facbb6cb",
+          "trastuzumab / Light chain DNA": "a7aa20677e7948089c8a67f745cfd9a3",
+          "ustekinumab / Heavy chain": "fb989337d1744782ad5550612dcfaecb",
+          "ustekinumab / Heavy chain DNA": "572ac9fc9f5a4a4eb19213a088a5a162",
+          "ustekinumab / Light chain": "b643c1ff6ae14c67b36eb6c6a6e237e7",
+          "ustekinumab / Light chain DNA": "b5311055842545c6b9e0fbb3b9181a46"
+        },
+        "codon_metrics": {
+          "adalimumab": {
+            "component": "2ec38fc6a65b4b269f21342772e21c9f",
+            "feature_index": 0,
+            "host": "human",
+            "cai": 0.826922532867552,
+            "tai": 0.3332829904719626,
+            "gc_percent": 53.17630264097073,
+            "codon_count": 467,
+            "sequence_sha256": "dfb89763b5b6d9754e900d15a3cca38f9d22da0114cf2a2071d9a665d7504b49",
+            "reference_sha256": "a122cdac94a638a8267bf8c8a8279ec1fae5add05ec3ab72698fb37c6b6a7636"
+          },
+          "bevacizumab": {
+            "component": "b103178f166a4ce0840688374ad0f5e2",
+            "feature_index": 0,
+            "host": "human",
+            "cai": 0.8292973626725082,
+            "tai": 0.3318482000183819,
+            "gc_percent": 53.091684434968016,
+            "codon_count": 469,
+            "sequence_sha256": "8c6095f71b333a51375f211871e06b512fe7d561d2f39baec857d82f9333ce6d",
+            "reference_sha256": "a122cdac94a638a8267bf8c8a8279ec1fae5add05ec3ab72698fb37c6b6a7636"
+          },
+          "cetuximab": {
+            "component": "17330bbffda749298de96a1c7bd89acd",
+            "feature_index": 0,
+            "host": "human",
+            "cai": 0.8280772067804117,
+            "tai": 0.33360717191744704,
+            "gc_percent": 52.18637992831541,
+            "codon_count": 465,
+            "sequence_sha256": "28d8498988c392e6a938d146d6be541fa710271abb5808710cf7e5a27cc20e08",
+            "reference_sha256": "a122cdac94a638a8267bf8c8a8279ec1fae5add05ec3ab72698fb37c6b6a7636"
+          },
+          "omalizumab": {
+            "component": "dee5bfe8acb44899acccabebbb837605",
+            "feature_index": 0,
+            "host": "human",
+            "cai": 0.829374605555552,
+            "tai": 0.3323115461289516,
+            "gc_percent": 53.03354746609565,
+            "codon_count": 467,
+            "sequence_sha256": "248bac68022af6c8375b0aaf5eec726f80df635dc2c2d123d3b3b261dc4cbefc",
+            "reference_sha256": "a122cdac94a638a8267bf8c8a8279ec1fae5add05ec3ab72698fb37c6b6a7636"
+          },
+          "ranibizumab": {
+            "component": "f7ed529f11e2460ab3cd4371f740002f",
+            "feature_index": 0,
+            "host": "human",
+            "cai": 0.8297337111890198,
+            "tai": 0.3323523265398055,
+            "gc_percent": 53.091684434968016,
+            "codon_count": 469,
+            "sequence_sha256": "0a6825f1a4e610cfe68f088029f880b0613a1d7076a2a6776cc9732f34cda3ed",
+            "reference_sha256": "a122cdac94a638a8267bf8c8a8279ec1fae5add05ec3ab72698fb37c6b6a7636"
+          },
+          "rituximab": {
+            "component": "c9cfa0d9b62b4f889d18ded1977849d7",
+            "feature_index": 0,
+            "host": "human",
+            "cai": 0.833131873150083,
+            "tai": 0.3369641730734714,
+            "gc_percent": 52.676659528907926,
+            "codon_count": 467,
+            "sequence_sha256": "16955588919600b7c09fab391ccc313765470fcbb3b517030131b4b9a1625261",
+            "reference_sha256": "a122cdac94a638a8267bf8c8a8279ec1fae5add05ec3ab72698fb37c6b6a7636"
+          },
+          "tocilizumab": {
+            "component": "ff207b365d5f4ffe9de27443408e7746",
+            "feature_index": 0,
+            "host": "human",
+            "cai": 0.8237329049550995,
+            "tai": 0.3273832454548065,
+            "gc_percent": 53.261648745519715,
+            "codon_count": 465,
+            "sequence_sha256": "b1744eb3b7eead3a7c3dee74cabcb96a1671d8f1fe5b746b0b5b4da8a593189f",
+            "reference_sha256": "a122cdac94a638a8267bf8c8a8279ec1fae5add05ec3ab72698fb37c6b6a7636"
+          },
+          "trastuzumab": {
+            "component": "8741f4d490cd419c85ce0f60f1fe738d",
+            "feature_index": 0,
+            "host": "human",
+            "cai": 0.8310024717368921,
+            "tai": 0.334184560675259,
+            "gc_percent": 53.0758226037196,
+            "codon_count": 466,
+            "sequence_sha256": "37ed41dcc14c87100daf94824a7a25376e240b1d8ac2df82bc8d749dce59db0e",
+            "reference_sha256": "a122cdac94a638a8267bf8c8a8279ec1fae5add05ec3ab72698fb37c6b6a7636"
+          },
+          "ustekinumab": {
+            "component": "572ac9fc9f5a4a4eb19213a088a5a162",
+            "feature_index": 0,
+            "host": "human",
+            "cai": 0.8279724904572121,
+            "tai": 0.3317135703615578,
+            "gc_percent": 52.903225806451616,
+            "codon_count": 465,
+            "sequence_sha256": "f04f8252b48dab511fdff1148e0c1bbacf18c29bc76569f235eee5826053257e",
+            "reference_sha256": "a122cdac94a638a8267bf8c8a8279ec1fae5add05ec3ab72698fb37c6b6a7636"
+          }
+        },
+        "metric_values": {
+          "adalimumab": {
+            "Titer": 313.39,
+            "SEC %Monomer": 96.12,
+            "HIC": 2.495
+          },
+          "bevacizumab": {
+            "Titer": 89.39,
+            "SEC %Monomer": 96.61,
+            "HIC": 3.1950000000000003
+          },
+          "cetuximab": {
+            "Titer": 78.27,
+            "SEC %Monomer": 95.65,
+            "HIC": 2.815
+          },
+          "omalizumab": {
+            "Titer": 224.95,
+            "SEC %Monomer": 98.19,
+            "HIC": 2.6399999999999997
+          },
+          "ranibizumab": {
+            "Titer": 118.75,
+            "SEC %Monomer": 96.86,
+            "HIC": 3.365
+          },
+          "rituximab": {
+            "Titer": 183.88,
+            "SEC %Monomer": 96.55,
+            "HIC": 3.05
+          },
+          "tocilizumab": {
+            "Titer": 124.07,
+            "SEC %Monomer": 94.85,
+            "HIC": 2.545
+          },
+          "trastuzumab": {
+            "Titer": 352.37,
+            "SEC %Monomer": 97.695,
+            "HIC": 2.675
+          },
+          "ustekinumab": {
+            "Titer": 168.63,
+            "SEC %Monomer": 98.0,
+            "HIC": 2.45
+          }
+        },
+        "measurement_count": 27,
+        "study_method_conditions_recorded": true,
+        "candidate_specific_conditions_reported": false,
+        "replicates_errors_n_reported": false,
+        "hic_censored_values_at_4_5_min_excluded": true,
+        "unmodified_source_csv_stored_in_project": true
+      },
+      "gui": {
+        "source_gui": {
+          "pass": true,
+          "webview": "158.0.4370.45",
+          "errors": [],
+          "observations": {}
+        },
+        "reopened_gui": {
+          "pass": true,
+          "webview": "158.0.4370.45",
+          "errors": [],
+          "observations": {}
+        },
+        "codon_scatter_lineage": {
+          "before_restart": {
+            "y_axis": "Titer · mg/L · Reference measured · conditions unknown · https://github.com/ginkgobioworks/abdev-benchmark/blob/main/data/GDPa1_v1.2_20250814.csv; methods: https://doi.org/10.1080/19420862.2025.2593055",
+            "x_axis": "X · CAI · index · Sequence computed · Host: Human · CAI: RefSeq genome-wide (CoCoPUTs 537) · tAI: genomic tRNA copies (GtRNAdb R22 GRCh38/hg38) · genetic code 1 · whole CDS · Antibody Insight sequence analysis · Whole CDS",
+            "paired_candidates": 9,
+            "trastuzumab_plot_customdata": [
+              "ec011fe17ece4ccaa1d9520b0fd30ad7",
+              "8741f4d490cd419c85ce0f60f1fe738d",
+              "trastuzumab",
+              "Single record / Reported mean · Heavy chain DNA · CDS 1",
+              0
+            ],
+            "selected_component": "8741f4d490cd419c85ce0f60f1fe738d",
+            "selected_feature_index": 0,
+            "cai": 0.8310024717368921
+          }
+        },
+        "measurement_scatter_lineage": {
+          "before_restart": {
+            "y_axis": "SEC %Monomer · % · Reference measured · 10 µg at 0.25 mg/mL; XBridge Premier Protein SEC; 0.36 mL/min; 200 mM sodium phosphate, pH 7.0; UV 280 nm; after Protein A purification. · https://github.com/ginkgobioworks/abdev-benchmark/blob/main/data/GDPa1_v1.2_20250814.csv; methods: https://doi.org/10.1080/19420862.2025.2593055",
+            "x_axis": "X · HIC · min · Reference measured · 2.5 µg at 0.25 mg/mL; Proteomix Butyl-NP5; 1.8 M ammonium sulfate/0.1 M sodium phosphate, pH 6.5 to 0.1 M sodium phosphate, pH 6.5; linear 4.5 min gradient; 1.5 mL/min; UV 280 nm. Non-eluters at 4.5 min are censored at the gradient end. · https://github.com/ginkgobioworks/abdev-benchmark/blob/main/data/GDPa1_v1.2_20250814.csv; methods: https://doi.org/10.1080/19420862.2025.2593055",
+            "paired_candidates": 9,
+            "point_values": {
+              "94b1ee20a73b499c8a40402ae787e222": [
+                2.495,
+                96.12
+              ],
+              "1a27896ff0244769ae94d21dc0f98cdc": [
+                3.1950000000000003,
+                96.61
+              ],
+              "6bcf5c11e693454394e0d188e2f88bb1": [
+                2.815,
+                95.65
+              ],
+              "a82a18fbb75e46eab9bccdd5ffd4ef19": [
+                2.6399999999999997,
+                98.19
+              ],
+              "03cda3006feb4e9ca71a9887777cbb8e": [
+                3.365,
+                96.86
+              ],
+              "a601ac5781664701bb09d2a5bec7a579": [
+                3.05,
+                96.55
+              ],
+              "c069026303e74676964e4bd8dc373b76": [
+                2.545,
+                94.85
+              ],
+              "ec011fe17ece4ccaa1d9520b0fd30ad7": [
+                2.675,
+                97.695
+              ],
+              "079e750e4f3540c5b81ada2ab3959323": [
+                2.45,
+                98.0
+              ]
+            },
+            "clicked_candidates": [
+              {
+                "candidate": "adalimumab",
+                "selected_candidate": "94b1ee20a73b499c8a40402ae787e222",
+                "component": "Light chain",
+                "pdb": "4NYL",
+                "sequence_position": 18,
+                "coordinate": "Chain D · 1 · sequence 18"
+              },
+              {
+                "candidate": "bevacizumab",
+                "selected_candidate": "1a27896ff0244769ae94d21dc0f98cdc",
+                "component": "Heavy chain",
+                "pdb": "7V5N",
+                "sequence_position": 18,
+                "coordinate": "Chain B · 1 · sequence 18"
+              },
+              {
+                "candidate": "cetuximab",
+                "selected_candidate": "6bcf5c11e693454394e0d188e2f88bb1",
+                "structure": "unmapped; no coordinate association shown"
+              },
+              {
+                "candidate": "omalizumab",
+                "selected_candidate": "a82a18fbb75e46eab9bccdd5ffd4ef19",
+                "component": "Light chain",
+                "pdb": "4X7T",
+                "sequence_position": 18,
+                "coordinate": "Chain B · 1 · sequence 18"
+              },
+              {
+                "candidate": "ranibizumab",
+                "selected_candidate": "03cda3006feb4e9ca71a9887777cbb8e",
+                "component": "Light chain",
+                "pdb": "1CZ8",
+                "sequence_position": 18,
+                "coordinate": "Chain L · 1 · sequence 18"
+              },
+              {
+                "candidate": "rituximab",
+                "selected_candidate": "a601ac5781664701bb09d2a5bec7a579",
+                "component": "Light chain",
+                "pdb": "4KAQ",
+                "sequence_position": 20,
+                "coordinate": "Chain L · 3 · sequence 20"
+              },
+              {
+                "candidate": "tocilizumab",
+                "selected_candidate": "c069026303e74676964e4bd8dc373b76",
+                "component": "Heavy chain",
+                "pdb": "8J6F",
+                "sequence_position": 18,
+                "coordinate": "Chain H · 1 · sequence 18"
+              },
+              {
+                "candidate": "trastuzumab",
+                "selected_candidate": "ec011fe17ece4ccaa1d9520b0fd30ad7",
+                "component": "Heavy chain",
+                "pdb": "1N8Z",
+                "sequence_position": 18,
+                "coordinate": "Chain B · 1 · sequence 18"
+              },
+              {
+                "candidate": "ustekinumab",
+                "selected_candidate": "079e750e4f3540c5b81ada2ab3959323",
+                "component": "Light chain",
+                "pdb": "3HMW",
+                "sequence_position": 18,
+                "coordinate": "Chain L · 1 · sequence 18"
+              }
+            ],
+            "censored_hic_candidates_excluded": true,
+            "correlation_interpretation": "descriptive only; no significance or predictive validity claimed"
+          },
+          "saved_before_restart": {
+            "selected_candidate": "trastuzumab",
+            "selected_component": "Heavy chain",
+            "selected_sequence_position": 53,
+            "coordinate": "Chain B · 36 · sequence 53",
+            "y_axis": "SEC %Monomer · % · Reference measured · 10 µg at 0.25 mg/mL; XBridge Premier Protein SEC; 0.36 mL/min; 200 mM sodium phosphate, pH 7.0; UV 280 nm; after Protein A purification. · https://github.com/ginkgobioworks/abdev-benchmark/blob/main/data/GDPa1_v1.2_20250814.csv; methods: https://doi.org/10.1080/19420862.2025.2593055",
+            "x_axis": "X · HIC · min · Reference measured · 2.5 µg at 0.25 mg/mL; Proteomix Butyl-NP5; 1.8 M ammonium sulfate/0.1 M sodium phosphate, pH 6.5 to 0.1 M sodium phosphate, pH 6.5; linear 4.5 min gradient; 1.5 mL/min; UV 280 nm. Non-eluters at 4.5 min are censored at the gradient end. · https://github.com/ginkgobioworks/abdev-benchmark/blob/main/data/GDPa1_v1.2_20250814.csv; methods: https://doi.org/10.1080/19420862.2025.2593055",
+            "paired_candidates": 9,
+            "sap_structure_color_restored_before_restart": true,
+            "sap_score": 76.30142570282928,
+            "sap_plot_candidates": [
+              "1a27896ff0244769ae94d21dc0f98cdc",
+              "ec011fe17ece4ccaa1d9520b0fd30ad7"
+            ],
+            "sap_candidate_values": {
+              "bevacizumab": 84.92977047112913,
+              "trastuzumab": 76.30142570282928
+            },
+            "sap_context": {
+              "value": 44.883647708986494,
+              "metric": "SAP positive atom-score sum (explicit chain context)",
+              "target": "B",
+              "context": "A",
+              "mapped": 220,
+              "scored": 218,
+              "incompleteContext": 1,
+              "coordinateScope": "Chain B · sequence positions 18–237 · context chain A"
+            },
+            "context_sap_vs_sec": {
+              "x_metric": "SEC %Monomer",
+              "y_metric": "SAP positive atom-score sum (explicit chain context)",
+              "candidate_count": 2,
+              "points": {
+                "x": [
+                  96.61,
+                  97.695
+                ],
+                "y": [
+                  52.45333823438282,
+                  44.883647708986494
+                ],
+                "customdata": [
+                  [
+                    "1a27896ff0244769ae94d21dc0f98cdc",
+                    "",
+                    "bevacizumab",
+                    "Reported mean / Single record",
+                    null
+                  ],
+                  [
+                    "ec011fe17ece4ccaa1d9520b0fd30ad7",
+                    "",
+                    "trastuzumab",
+                    "Reported mean / Single record",
+                    null
+                  ]
+                ]
+              },
+              "interpretation": "Exploratory two-candidate display only; not a correlation or prediction validation.",
+              "structure_scope": "Mapped heavy chain scored with its independently sequence-mapped light chain in the deposited Fab coordinates."
+            }
+          },
+          "after_restart": {
+            "selected_candidate": "trastuzumab",
+            "selected_component": "Heavy chain",
+            "selected_sequence_position": 53,
+            "coordinate": "Chain B · 36 · sequence 53",
+            "y_axis": "SEC %Monomer · % · Reference measured · 10 µg at 0.25 mg/mL; XBridge Premier Protein SEC; 0.36 mL/min; 200 mM sodium phosphate, pH 7.0; UV 280 nm; after Protein A purification. · https://github.com/ginkgobioworks/abdev-benchmark/blob/main/data/GDPa1_v1.2_20250814.csv; methods: https://doi.org/10.1080/19420862.2025.2593055",
+            "x_axis": "X · HIC · min · Reference measured · 2.5 µg at 0.25 mg/mL; Proteomix Butyl-NP5; 1.8 M ammonium sulfate/0.1 M sodium phosphate, pH 6.5 to 0.1 M sodium phosphate, pH 6.5; linear 4.5 min gradient; 1.5 mL/min; UV 280 nm. Non-eluters at 4.5 min are censored at the gradient end. · https://github.com/ginkgobioworks/abdev-benchmark/blob/main/data/GDPa1_v1.2_20250814.csv; methods: https://doi.org/10.1080/19420862.2025.2593055",
+            "paired_candidates": 9,
+            "plot_customdata": [
+              "ec011fe17ece4ccaa1d9520b0fd30ad7",
+              "",
+              "trastuzumab",
+              "Reported mean / Reported mean",
+              null
+            ]
+          }
+        },
+        "exact_structure_chains": 11,
+        "exact_structure_candidates": [
+          "adalimumab",
+          "bevacizumab",
+          "omalizumab",
+          "ranibizumab",
+          "rituximab",
+          "tocilizumab",
+          "trastuzumab",
+          "ustekinumab"
+        ],
+        "unmapped_structure_chains": [
+          {
+            "candidate": "adalimumab",
+            "component": "Heavy chain",
+            "pdb": "4NYL",
+            "coordinate_url": "https://files.rcsb.org/download/4NYL.cif",
+            "exact_chain_mapping": false,
+            "reason": "No deposited polymer chain is an exact substring of the registered sequence."
+          },
+          {
+            "candidate": "cetuximab",
+            "component": "Heavy chain",
+            "pdb": "5I76",
+            "coordinate_url": "https://files.rcsb.org/download/5I76.cif",
+            "exact_chain_mapping": false,
+            "reason": "No deposited polymer chain is an exact substring of the registered sequence."
+          },
+          {
+            "candidate": "cetuximab",
+            "component": "Light chain",
+            "pdb": "5I76",
+            "coordinate_url": "https://files.rcsb.org/download/5I76.cif",
+            "exact_chain_mapping": false,
+            "reason": "No deposited polymer chain is an exact substring of the registered sequence."
+          },
+          {
+            "candidate": "omalizumab",
+            "component": "Heavy chain",
+            "pdb": "4X7T",
+            "coordinate_url": "https://files.rcsb.org/download/4X7T.cif",
+            "exact_chain_mapping": false,
+            "reason": "No deposited polymer chain is an exact substring of the registered sequence."
+          },
+          {
+            "candidate": "ranibizumab",
+            "component": "Heavy chain",
+            "pdb": "1CZ8",
+            "coordinate_url": "https://files.rcsb.org/download/1CZ8.cif",
+            "exact_chain_mapping": false,
+            "reason": "No deposited polymer chain is an exact substring of the registered sequence."
+          },
+          {
+            "candidate": "rituximab",
+            "component": "Heavy chain",
+            "pdb": "4KAQ",
+            "coordinate_url": "https://files.rcsb.org/download/4KAQ.cif",
+            "exact_chain_mapping": false,
+            "reason": "No deposited polymer chain is an exact substring of the registered sequence."
+          },
+          {
+            "candidate": "ustekinumab",
+            "component": "Heavy chain",
+            "pdb": "3HMW",
+            "coordinate_url": "https://files.rcsb.org/download/3HMW.cif",
+            "exact_chain_mapping": false,
+            "reason": "No deposited polymer chain is an exact substring of the registered sequence."
+          }
+        ],
+        "codon_metric_values_after_restart": {
+          "adalimumab": {
+            "component": "2ec38fc6a65b4b269f21342772e21c9f",
+            "feature_index": 0,
+            "host": "human",
+            "cai": 0.826922532867552,
+            "tai": 0.3332829904719626,
+            "gc_percent": 53.17630264097073,
+            "codon_count": 467,
+            "sequence_sha256": "dfb89763b5b6d9754e900d15a3cca38f9d22da0114cf2a2071d9a665d7504b49",
+            "reference_sha256": "a122cdac94a638a8267bf8c8a8279ec1fae5add05ec3ab72698fb37c6b6a7636"
+          },
+          "bevacizumab": {
+            "component": "b103178f166a4ce0840688374ad0f5e2",
+            "feature_index": 0,
+            "host": "human",
+            "cai": 0.8292973626725082,
+            "tai": 0.3318482000183819,
+            "gc_percent": 53.091684434968016,
+            "codon_count": 469,
+            "sequence_sha256": "8c6095f71b333a51375f211871e06b512fe7d561d2f39baec857d82f9333ce6d",
+            "reference_sha256": "a122cdac94a638a8267bf8c8a8279ec1fae5add05ec3ab72698fb37c6b6a7636"
+          },
+          "cetuximab": {
+            "component": "17330bbffda749298de96a1c7bd89acd",
+            "feature_index": 0,
+            "host": "human",
+            "cai": 0.8280772067804117,
+            "tai": 0.33360717191744704,
+            "gc_percent": 52.18637992831541,
+            "codon_count": 465,
+            "sequence_sha256": "28d8498988c392e6a938d146d6be541fa710271abb5808710cf7e5a27cc20e08",
+            "reference_sha256": "a122cdac94a638a8267bf8c8a8279ec1fae5add05ec3ab72698fb37c6b6a7636"
+          },
+          "omalizumab": {
+            "component": "dee5bfe8acb44899acccabebbb837605",
+            "feature_index": 0,
+            "host": "human",
+            "cai": 0.829374605555552,
+            "tai": 0.3323115461289516,
+            "gc_percent": 53.03354746609565,
+            "codon_count": 467,
+            "sequence_sha256": "248bac68022af6c8375b0aaf5eec726f80df635dc2c2d123d3b3b261dc4cbefc",
+            "reference_sha256": "a122cdac94a638a8267bf8c8a8279ec1fae5add05ec3ab72698fb37c6b6a7636"
+          },
+          "ranibizumab": {
+            "component": "f7ed529f11e2460ab3cd4371f740002f",
+            "feature_index": 0,
+            "host": "human",
+            "cai": 0.8297337111890198,
+            "tai": 0.3323523265398055,
+            "gc_percent": 53.091684434968016,
+            "codon_count": 469,
+            "sequence_sha256": "0a6825f1a4e610cfe68f088029f880b0613a1d7076a2a6776cc9732f34cda3ed",
+            "reference_sha256": "a122cdac94a638a8267bf8c8a8279ec1fae5add05ec3ab72698fb37c6b6a7636"
+          },
+          "rituximab": {
+            "component": "c9cfa0d9b62b4f889d18ded1977849d7",
+            "feature_index": 0,
+            "host": "human",
+            "cai": 0.833131873150083,
+            "tai": 0.3369641730734714,
+            "gc_percent": 52.676659528907926,
+            "codon_count": 467,
+            "sequence_sha256": "16955588919600b7c09fab391ccc313765470fcbb3b517030131b4b9a1625261",
+            "reference_sha256": "a122cdac94a638a8267bf8c8a8279ec1fae5add05ec3ab72698fb37c6b6a7636"
+          },
+          "tocilizumab": {
+            "component": "ff207b365d5f4ffe9de27443408e7746",
+            "feature_index": 0,
+            "host": "human",
+            "cai": 0.8237329049550995,
+            "tai": 0.3273832454548065,
+            "gc_percent": 53.261648745519715,
+            "codon_count": 465,
+            "sequence_sha256": "b1744eb3b7eead3a7c3dee74cabcb96a1671d8f1fe5b746b0b5b4da8a593189f",
+            "reference_sha256": "a122cdac94a638a8267bf8c8a8279ec1fae5add05ec3ab72698fb37c6b6a7636"
+          },
+          "trastuzumab": {
+            "component": "8741f4d490cd419c85ce0f60f1fe738d",
+            "feature_index": 0,
+            "host": "human",
+            "cai": 0.8310024717368921,
+            "tai": 0.334184560675259,
+            "gc_percent": 53.0758226037196,
+            "codon_count": 466,
+            "sequence_sha256": "37ed41dcc14c87100daf94824a7a25376e240b1d8ac2df82bc8d749dce59db0e",
+            "reference_sha256": "a122cdac94a638a8267bf8c8a8279ec1fae5add05ec3ab72698fb37c6b6a7636"
+          },
+          "ustekinumab": {
+            "component": "572ac9fc9f5a4a4eb19213a088a5a162",
+            "feature_index": 0,
+            "host": "human",
+            "cai": 0.8279724904572121,
+            "tai": 0.3317135703615578,
+            "gc_percent": 52.903225806451616,
+            "codon_count": 465,
+            "sequence_sha256": "f04f8252b48dab511fdff1148e0c1bbacf18c29bc76569f235eee5826053257e",
+            "reference_sha256": "a122cdac94a638a8267bf8c8a8279ec1fae5add05ec3ab72698fb37c6b6a7636"
+          }
+        },
+        "measurements_after_restart": [
+          [
+            "03cda3006feb4e9ca71a9887777cbb8e",
+            "HIC",
+            3.365,
+            "min",
+            "Reported",
+            null,
+            null
+          ],
+          [
+            "03cda3006feb4e9ca71a9887777cbb8e",
+            "SEC %Monomer",
+            96.86,
+            "%",
+            "Reported",
+            null,
+            null
+          ],
+          [
+            "03cda3006feb4e9ca71a9887777cbb8e",
+            "Titer",
+            118.75,
+            "mg/L",
+            "Reported",
+            null,
+            null
+          ],
+          [
+            "079e750e4f3540c5b81ada2ab3959323",
+            "HIC",
+            2.45,
+            "min",
+            "Reported",
+            null,
+            null
+          ],
+          [
+            "079e750e4f3540c5b81ada2ab3959323",
+            "SEC %Monomer",
+            98.0,
+            "%",
+            "Reported",
+            null,
+            null
+          ],
+          [
+            "079e750e4f3540c5b81ada2ab3959323",
+            "Titer",
+            168.63,
+            "mg/L",
+            "Reported",
+            null,
+            null
+          ],
+          [
+            "1a27896ff0244769ae94d21dc0f98cdc",
+            "HIC",
+            3.1950000000000003,
+            "min",
+            "Reported",
+            null,
+            null
+          ],
+          [
+            "1a27896ff0244769ae94d21dc0f98cdc",
+            "SEC %Monomer",
+            96.61,
+            "%",
+            "Reported",
+            null,
+            null
+          ],
+          [
+            "1a27896ff0244769ae94d21dc0f98cdc",
+            "Titer",
+            89.39,
+            "mg/L",
+            "Reported",
+            null,
+            null
+          ],
+          [
+            "6bcf5c11e693454394e0d188e2f88bb1",
+            "HIC",
+            2.815,
+            "min",
+            "Reported",
+            null,
+            null
+          ],
+          [
+            "6bcf5c11e693454394e0d188e2f88bb1",
+            "SEC %Monomer",
+            95.65,
+            "%",
+            "Reported",
+            null,
+            null
+          ],
+          [
+            "6bcf5c11e693454394e0d188e2f88bb1",
+            "Titer",
+            78.27,
+            "mg/L",
+            "Reported",
+            null,
+            null
+          ],
+          [
+            "94b1ee20a73b499c8a40402ae787e222",
+            "HIC",
+            2.495,
+            "min",
+            "Reported",
+            null,
+            null
+          ],
+          [
+            "94b1ee20a73b499c8a40402ae787e222",
+            "SEC %Monomer",
+            96.12,
+            "%",
+            "Reported",
+            null,
+            null
+          ],
+          [
+            "94b1ee20a73b499c8a40402ae787e222",
+            "Titer",
+            313.39,
+            "mg/L",
+            "Reported",
+            null,
+            null
+          ],
+          [
+            "a601ac5781664701bb09d2a5bec7a579",
+            "HIC",
+            3.05,
+            "min",
+            "Reported",
+            null,
+            null
+          ],
+          [
+            "a601ac5781664701bb09d2a5bec7a579",
+            "SEC %Monomer",
+            96.55,
+            "%",
+            "Reported",
+            null,
+            null
+          ],
+          [
+            "a601ac5781664701bb09d2a5bec7a579",
+            "Titer",
+            183.88,
+            "mg/L",
+            "Reported",
+            null,
+            null
+          ],
+          [
+            "a82a18fbb75e46eab9bccdd5ffd4ef19",
+            "HIC",
+            2.6399999999999997,
+            "min",
+            "Reported",
+            null,
+            null
+          ],
+          [
+            "a82a18fbb75e46eab9bccdd5ffd4ef19",
+            "SEC %Monomer",
+            98.19,
+            "%",
+            "Reported",
+            null,
+            null
+          ],
+          [
+            "a82a18fbb75e46eab9bccdd5ffd4ef19",
+            "Titer",
+            224.95,
+            "mg/L",
+            "Reported",
+            null,
+            null
+          ],
+          [
+            "c069026303e74676964e4bd8dc373b76",
+            "HIC",
+            2.545,
+            "min",
+            "Reported",
+            null,
+            null
+          ],
+          [
+            "c069026303e74676964e4bd8dc373b76",
+            "SEC %Monomer",
+            94.85,
+            "%",
+            "Reported",
+            null,
+            null
+          ],
+          [
+            "c069026303e74676964e4bd8dc373b76",
+            "Titer",
+            124.07,
+            "mg/L",
+            "Reported",
+            null,
+            null
+          ],
+          [
+            "ec011fe17ece4ccaa1d9520b0fd30ad7",
+            "HIC",
+            2.675,
+            "min",
+            "Reported",
+            null,
+            null
+          ],
+          [
+            "ec011fe17ece4ccaa1d9520b0fd30ad7",
+            "SEC %Monomer",
+            97.695,
+            "%",
+            "Reported",
+            null,
+            null
+          ],
+          [
+            "ec011fe17ece4ccaa1d9520b0fd30ad7",
+            "Titer",
+            352.37,
+            "mg/L",
+            "Reported",
+            null,
+            null
+          ]
+        ],
+        "outputs": {
+          "plot": {
+            "file": "titer-comparison.png",
+            "bytes": 137052,
+            "sha256": "e55b43b790355370253da0f78320907594e41a7df58b1431fe43fd8bbeba10f2",
+            "pixels": [
+              1920,
+              1200
+            ]
+          },
+          "structure": {
+            "file": "trastuzumab-heavy-chain-structure.png",
+            "bytes": 359069,
+            "sha256": "60bc4795b3c835c5331a86701befd4bb407f8b98757c08ca9eb0ff5824f3d907",
+            "pixels": [
+              1598,
+              734
+            ]
+          },
+          "codon_plot": {
+            "file": "titer-versus-cai.png",
+            "bytes": 159425,
+            "sha256": "8494d286b09b32b26118e39e89152e132668ef39485686ab777373cf935f064f",
+            "pixels": [
+              1920,
+              1200
+            ]
+          },
+          "sec_hic_plot": {
+            "file": "sec-versus-hic.png",
+            "bytes": 201292,
+            "sha256": "6eeaabfb50dda02836e9ef32240b09dd862804555f8e1a1d23c02d0fca537622",
+            "pixels": [
+              1920,
+              1200
+            ]
+          },
+          "fasta": {
+            "file": "trastuzumab-heavy-chain.fasta",
+            "length": 466,
+            "sha256": "ca263a753d0b8ceb4d2b5b8321fd67aad81751eeced0eec3ea0d1d8b1ab012b9",
+            "matches_source_component": true
+          }
+        },
+        "numbered_difference": {
+          "scheme": "IMGT",
+          "position": "58",
+          "region": "CDR2",
+          "bevacizumab": {
+            "residue": "T",
+            "sequence_position": 70,
+            "coordinate": "Chain B · 53 · sequence 70"
+          },
+          "trastuzumab": {
+            "residue": "P",
+            "sequence_position": 70,
+            "coordinate": "Chain B · 53 · sequence 70"
+          }
+        },
+        "reopened_selection": {
+          "candidate": "trastuzumab",
+          "component": "Heavy chain",
+          "position": 53,
+          "residue": "W",
+          "coordinate": "Chain B · 36 · sequence 53",
+          "y_metric": "SEC %Monomer",
+          "x_metric": "HIC",
+          "values": {
+            "Titer": 352.37,
+            "SEC %Monomer": 97.695,
+            "HIC": 2.675
+          }
+        }
+      },
+      "executable_sha256": null
+    }
+  },
+  "not_claimed": [
+    "AC-07 full acceptance: this sample has no measured RNA values, sample-specific assay conditions, replicate errors, or n; no scientific correlation or predictive validity is established.",
+    "AC-08 full acceptance: HIC retention time is a chromatographic hydrophobicity measurement, not SAP; the 4.5 min censored endpoint was excluded, and no SAP values were fabricated.",
+    "Cetuximab exact residue-to-structure linkage: both candidate mmCIF chains fail the exact sequence map and remain visibly unlinked.",
+    "Original assay figure reconstruction: this replay plots released per-antibody summary values."
+  ]
+}

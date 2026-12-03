@@ -1,0 +1,101 @@
+{
+  "dataset": "GDPa1_v1.2_20250814.csv",
+  "dataset_sha256": "4fed9d17118d587a46b369e2dd40941f42506e40a7850d8d896de37742a29c37",
+  "coordinate_sources": {
+    "trastuzumab": {
+      "file": "1N8Z",
+      "sha256": "9f22f02b6e514de56dab8a48bc31a16302a51397779e64c398ad3a7f05cb19a2",
+      "target_chain": "B",
+      "mapped_light_context_chain": "A"
+    },
+    "bevacizumab": {
+      "file": "7V5N",
+      "sha256": "17dcbe892483e8a9f269d4071dcdf58020ca8af5978852a770aad8939a1df5c3",
+      "target_chain": "B",
+      "mapped_light_context_chain": "A"
+    }
+  },
+  "results": {
+    "trastuzumab": {
+      "value": 44.883647708986494,
+      "metric": "SAP positive atom-score sum (explicit chain context)",
+      "target": "B",
+      "context": "A",
+      "mapped": 220,
+      "scored": 218,
+      "incompleteContext": 1,
+      "coordinateScope": "Chain B · sequence positions 18–237 · context chain A"
+    },
+    "bevacizumab": {
+      "value": 52.45333823438282,
+      "metric": "SAP positive atom-score sum (explicit chain context)",
+      "target": "B",
+      "context": "A",
+      "mapped": 223,
+      "scored": 223,
+      "incompleteContext": 0,
+      "coordinateScope": "Chain B · sequence positions 18–240 · context chain A"
+    },
+    "comparison": {
+      "x_metric": "SEC %Monomer",
+      "y_metric": "SAP positive atom-score sum (explicit chain context)",
+      "candidate_count": 2,
+      "plot": {
+        "x": [
+          96.61,
+          97.695
+        ],
+        "y": [
+          52.45333823438282,
+          44.883647708986494
+        ],
+        "customdata": [
+          [
+            "a1feb266f11a4a648ade12dc575c8fcb",
+            "",
+            "bevacizumab",
+            "Reported mean / Single record",
+            null
+          ],
+          [
+            "485ce426eae440ee87e24a198c07a341",
+            "",
+            "trastuzumab",
+            "Reported mean / Single record",
+            null
+          ]
+        ]
+      },
+      "pearson_r": null,
+      "reason": "Not reported for fewer than three paired candidates.",
+      "interpretation": "Exploratory candidate-level display; not a correlation or prediction validation."
+    },
+    "restored": {
+      "value": 44.883647708986494,
+      "context": "A",
+      "metric": "SAP positive atom-score sum (explicit chain context) · SAP score · Structure computed · {\"context\":\"selected registered chain with explicitly selected polymer chain A as context\",\"context_chain_id\":\"A\",\"method\":\"antibody-insight-sap-static/2\",\"neighbor_atoms\":\"complete standard side-chain heavy atoms in the selected coordinate context within radius\",\"neighbor_radius_A\":5.0,\"probe_radius_A\":1.4,\"reference\":\"extended ALA-X-ALA; central side-chain ASA; Gly-normalized Black-Mould\",\"reference_set_sha256\":\"987e19a865292ed2bc6d6f3ad5a7799fd0c3a586c01911d7258427282fae258d\",\"residue_score\":\"mean atomic SAP over the residue heavy atoms\",\"sasa\":\"Biopython 1.88 Shrake-Rupley; default atomic radii\",\"sha256\":\"0d62b763c80b65565bd0a6ae56abd3760dd09e23f61eaee5b1f0e81b82ac2c34\",\"sphere_points\":960,\"structure_score\":\"sum of positive atomic SAP values\",\"target_atoms\":\"all observed heavy atoms of mapped residues with a complete standard side chain\"} · Antibody Insight static SAP · Mapped registered Heavy chain",
+      "xMetric": "X · SEC %Monomer · % · Reference measured · 10 µg at 0.25 mg/mL; XBridge Premier Protein SEC; 0.36 mL/min; 200 mM sodium phosphate, pH 7.0; UV 280 nm; after Protein A purification. · https://github.com/ginkgobioworks/abdev-benchmark/blob/main/data/GDPa1_v1.2_20250814.csv; methods: https://doi.org/10.1080/19420862.2025.2593055"
+    }
+  },
+  "source_gui": {
+    "pass": true,
+    "webview": "158.0.4370.45",
+    "errors": [],
+    "observations": {}
+  },
+  "reopened_gui": {
+    "pass": true,
+    "webview": "158.0.4370.45",
+    "errors": [],
+    "observations": {}
+  },
+  "external_requests": [],
+  "saved_structure_values_match": true,
+  "not_claimed": [
+    "AC-08 full acceptance",
+    "biological correlation",
+    "predictive validity",
+    "same-lot assay provenance",
+    "full-length IgG SAP; scores are mapped heavy-chain SAP in deposited Fab context"
+  ]
+}

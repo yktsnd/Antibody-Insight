@@ -805,6 +805,40 @@ function library() {
   });
   return structureScript;
 }
+function coordinateProteinChains(pdbText){
+  const standardResidues=new Set(["ALA","ARG","ASN","ASP","CYS","GLN","GLU","GLY","HIS","ILE","LEU","LYS","MET","PHE","PRO","SER","THR","TRP","TYR","VAL"]);
+  const chains=new Set();
+  for(const line of String(pdbText||"").split(/\r?\n/)){
+    if(!line.startsWith("ATOM  "))continue;
+    const chain=line.slice(21,22);
+    const residue=line.slice(17,20).trim().toUpperCase();
+    if(chain.trim()&&standardResidues.has(residue))chains.add(chain);
+  }
+  return [...chains].sort();
+}
+function installSAPContextOptions(data){
+  const select=by("sapContext"),key=view?.model;
+  select.replaceChildren(new Option("Isolated chain",""));
+  const available=coordinateProteinChains(data.display_pdb).filter(chain=>chain!==data.chain);
+  for(const chain of available)select.add(new Option("With chain "+chain,chain));
+  if(!view.sapContexts||typeof view.sapContexts!=="object")view.sapContexts={};
+  let selected=view.sapContexts[key]||"";
+  if(selected&&!available.includes(selected)){
+    delete view.sapContexts[key];selected="";
+    save().catch(report);
+  }
+  select.value=selected;
+  select.disabled=detail?.kind!=="AA"||available.length===0;
+  select.hidden=available.length===0;
+  return selected||null;
+}
+function sapStatusText(action,result){
+  const context=result.context_chain?" · context "+result.context_chain:" · isolated chain";
+  const incomplete=Number(result.context_incomplete_sidechains)||0;
+  const contextGaps=incomplete?" · "+incomplete+" incomplete context sidechain"+(incomplete===1?"":"s")+" ignored":"";
+  return action+" static SAP"+context+" · positions "+result.first_position+"–"+result.last_position+
+    " · "+result.scored_positions+"/"+result.mapped_positions+" scored"+contextGaps;
+}
 async function readModel(){
   const key=view.model, token=++modelTicket;coordinates=null;activeStructureSAP=null;
   clearStructureSurfaces();
@@ -813,6 +847,7 @@ async function readModel(){
   ++overlayTicket;overlayFit=movingModel=fixedModel=null;
   resetParallel();
   by("overlayControls").hidden=true;by("focusResidue").disabled=true;by("calculateSAP").disabled=true;
+  by("sapContext").disabled=true;by("sapContext").hidden=true;
   by("sapStatus").textContent="";
   by("structureMetrics").disabled=true;
   by("exportStructure").disabled=true;
@@ -827,15 +862,14 @@ async function readModel(){
   const [data,,catalog]=await Promise.all([
     api().coordinates(project.session,view.component,key),library(),api().model_catalog(project.session)]);
   if(token!==modelTicket)return;
+  const contextChain=installSAPContextOptions(data);
   let cachedSAP=null;
   if(detail?.kind==="AA"&&data.mapping.some(Boolean))
-    cachedSAP=await api().sap_values(project.session,view.component,key);
+    cachedSAP=await api().sap_values(project.session,view.component,key,contextChain);
   if(token!==modelTicket)return;
   activeStructureSAP=cachedSAP?{...cachedSAP,component:view.component,structureId:key,structureHash:data.hash}:null;
   if(view.structureColor==="sap"&&!activeStructureSAP){view.structureColor="default";await save();}
-  by("sapStatus").textContent=activeStructureSAP?
-    "Saved static-chain SAP · positions "+activeStructureSAP.first_position+"–"+activeStructureSAP.last_position+
-    " · "+activeStructureSAP.scored_positions+"/"+activeStructureSAP.mapped_positions+" scored":"";
+  by("sapStatus").textContent=activeStructureSAP?sapStatusText("Saved",activeStructureSAP):"";
   const holder=by("molecule");
   if(!viewer){holder.replaceChildren();viewer=$3Dmol.createViewer(holder,{backgroundColor:themeColor("--molecule-bg")});}
   const model=viewer.addModel(data.display_pdb,"pdb");coordinates=data;fixedModel=model;
@@ -1428,7 +1462,9 @@ function drawPlot(){
       trace.x=points.map(p=>p.x);
       trace.hovertemplate="%{customdata[2]}<br>X %{x} · Y %{y}<br>%{customdata[3]}<extra></extra>";
       layout.xaxis={title:{text:safeLabel(xTitle)},automargin:true,gridcolor:grid,zerolinecolor:grid};
-      by("plotInfo").textContent=comparison?"Pearson r "+(comparison.r==null?"undefined":comparison.r.toFixed(3))+
+      const correlationLabel=!comparison?"Comparing candidates…":comparison.r==null?
+        (comparison.n<3?"not reported (<3 paired candidates)":"undefined"):comparison.r.toFixed(3);
+      by("plotInfo").textContent=comparison?"Pearson r "+correlationLabel+
         " · "+comparison.n+" paired candidates · "+(comparison.pairs.length-comparison.n)+" excluded":"Comparing candidates…";
     }
     traces=points.length?[trace]:[];
@@ -1692,21 +1728,30 @@ action("focusResidue",()=>{
   if(selection){viewer.zoomTo({...selection,model:fixedModel});viewer.render();}
 });
 action("structureMetrics",showStructureValues);
+action("sapContext",async()=>{
+  const key=view?.model;
+  if(!key)return;
+  if(!view.sapContexts||typeof view.sapContexts!=="object")view.sapContexts={};
+  const context=by("sapContext").value;
+  if(context)view.sapContexts[key]=context;else delete view.sapContexts[key];
+  await save();
+  await readModel();
+},"change");
 action("calculateSAP",async()=>{
   const button=by("calculateSAP"),status=by("sapStatus"),session=project?.session;
   const component=view?.component,structureId=view?.model,token=modelTicket;
   if(!session||!component||!structureId||!coordinates?.mapping?.some(Boolean))return;
-  button.disabled=true;status.textContent="Calculating static-chain SAP…";
+  const contextChain=by("sapContext").value||null;
+  button.disabled=true;status.textContent="Calculating static SAP…";
   try{
-    const result=await api().calculate_sap(session,component,structureId);
+    const result=await api().calculate_sap(session,component,structureId,contextChain);
     if(project?.session!==session||view?.component!==component||view?.model!==structureId||token!==modelTicket)return;
     activeStructureSAP={...result,component,structureId,structureHash:coordinates.hash};
     view.structureColor="sap";
     project=await api().current();
     if(project?.session!==session)return;
     prepareMetric();drawTree();drawPlot();highlight();await save();
-    status.textContent=(result.reused?"Reused saved":"Calculated and saved")+" static-chain SAP · positions "+
-      result.first_position+"–"+result.last_position+" · "+result.scored_positions+"/"+result.mapped_positions+" scored";
+    status.textContent=sapStatusText(result.reused?"Reused saved":"Calculated and saved",result);
   }catch(error){
     status.textContent=error?.message||String(error);
     report(error);

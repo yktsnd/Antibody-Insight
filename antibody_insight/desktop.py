@@ -1100,7 +1100,7 @@ class Desktop:
                     raise ValueError("The selected coordinates are unavailable.")
                 return project.structure_metrics(db,"WHERE s.id=? ORDER BY m.rowid",key)
 
-    def calculate_sap(self,session,component,structure_id):
+    def calculate_sap(self,session,component,structure_id,context_chain_id=None):
         from . import sap as sap_calculator
         with self._lock:
             self._check(session)
@@ -1115,7 +1115,7 @@ class Desktop:
                 if row is None:
                     raise ValueError("Select a registered structure for this protein component.")
                 sequence_hash=hashlib.sha256(detail["seq"].encode("ascii")).hexdigest()
-                params=sap_calculator.parameters()
+                params=sap_calculator.parameters(context_chain_id)
                 cached=project.get_sap_analysis(db,structure_id,row["hash"],sequence_hash,
                     sap_calculator.METHOD_VERSION,params["sha256"])
                 if cached is not None:
@@ -1131,13 +1131,18 @@ class Desktop:
         mapping=checked["mappings"].get(pdb_chain_id)
         if mapping is None:
             raise ValueError("The selected chain no longer has an exact sequence mapping.")
+        if context_chain_id is not None and context_chain_id not in checked["chains"]:
+            raise ValueError("The selected SAP context chain is unavailable in this structure.")
         if isinstance(stored,dict):
             if stored.get("positions")!=mapping:
                 raise ValueError("The stored residue mapping differs from the coordinate source.")
         elif stored!=mapping:
             raise ValueError("The stored residue mapping differs from the coordinate source.")
-        result=sap_calculator.calculate(checked["display"],pdb_chain_id,detail["seq"],mapping)
+        result=sap_calculator.calculate(checked["display"],pdb_chain_id,detail["seq"],mapping,
+                                        context_chain_id=context_chain_id)
         result["component_label"]=detail["label"]
+        result["coordinate_scope"]=result["region"]
+        result["target_chain"]=pdb_chain_id
         result["region"]=f"Mapped registered {detail['label']}"
         with self._lock:
             self._check(session)
@@ -1147,7 +1152,7 @@ class Desktop:
                 sap_calculator.METHOD_VERSION,params["sha256"],filename,result)
         return saved
 
-    def sap_values(self,session,component,structure_id):
+    def sap_values(self,session,component,structure_id,context_chain_id=None):
         with self._lock:
             self._check(session)
             with project.connection(self._path) as db:
@@ -1157,7 +1162,7 @@ class Desktop:
                     raise ValueError("The selected coordinates are unavailable.")
                 from . import sap as sap_calculator
                 sequence_hash=hashlib.sha256(row["seq"].encode("ascii")).hexdigest()
-                params=sap_calculator.parameters()
+                params=sap_calculator.parameters(context_chain_id)
                 return project.get_sap_analysis(db,structure_id,row["hash"],sequence_hash,
                     sap_calculator.METHOD_VERSION,params["sha256"])
 

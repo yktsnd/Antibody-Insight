@@ -320,7 +320,8 @@ function syncStructureColor(){
     const range=values.length?formatTrackValue(Math.min(...values))+"–"+formatTrackValue(Math.max(...values))+" SAP score":"No scored residues";
     legend.dataset.colorMode="sap";
     legend.title=[track.region,track.conditions,track.source].filter(Boolean).join(" · ");
-    legend.textContent="SAP · static selected chain · "+range+" · Gray incomplete/unmapped"+
+    const context=track.context_chain?" · context chain "+track.context_chain:" · isolated chain";
+    legend.textContent="SAP · static selected chain"+context+" · "+range+" · Gray incomplete/unmapped"+
       (movingModel?" · Overlay uses candidate colors":"");
     return "sap";
   }
