@@ -1,0 +1,51 @@
+{
+  "date": "2026-12-04",
+  "traceability": {
+    "interview": ["Q1", "Q2", "Q6", "Q15", "Q19", "Q26", "Q34"],
+    "requirements": ["R-12", "R-14", "R-33", "R-34", "R-36", "R-45"],
+    "acceptance": ["AC-11 partial", "AC-16 partial", "AC-17 partial"],
+    "technical": ["V-07", "V-09", "V-12"]
+  },
+  "fixture": {
+    "kind": "synthetic amino-acid sequence",
+    "sequence_recorded": false,
+    "biological_interpretation": false
+  },
+  "operation": "Delete the terminal amino acid, export FASTA, commit to the Project, and reopen in a separate process.",
+  "source_gui": {
+    "pass": true,
+    "webview2": "158.0.4370.45",
+    "javascript_errors": 0,
+    "processes": ["initial operation", "Project reopen", "Redo draft reopen"],
+    "checks": {
+      "source_residue_coordinate": true,
+      "before_after_and_deletion_marker": true,
+      "fasta_matches_project_component": true,
+      "history_and_design_intent_retained": true,
+      "saved_draft_restored": true,
+      "redo_restored": true
+    },
+    "screenshot_visually_inspected": true
+  },
+  "windows_package_gui": {
+    "pass": true,
+    "webview2": "158.0.4370.45",
+    "javascript_errors": 0,
+    "processes": ["initial operation", "Project reopen", "Redo draft reopen"],
+    "checks": {
+      "source_residue_coordinate": true,
+      "before_after_and_deletion_marker": true,
+      "fasta_matches_project_component": true,
+      "history_and_design_intent_retained": true,
+      "saved_draft_restored": true,
+      "redo_restored": true
+    },
+    "screenshot_visually_inspected": true
+  },
+  "distribution": {
+    "executable_rebuilt": false,
+    "executable_and_archive_changed": false
+  },
+  "evidence_storage": "Screenshots, FASTA and Project remain under local tmp/; this summary contains no sequence values.",
+  "scope_limit": "Focused synthetic boundary evidence only; not whole acceptance for AC-11/16/17 or the product."
+}

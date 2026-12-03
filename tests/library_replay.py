@@ -3,7 +3,8 @@
 Contract: Q1/Q2/Q6/Q15/Q19/Q26/Q27/Q34, R-06/R-09/R-12/R-14/R-19/R-22/R-33/R-36,
 AC-11/16/17 and V-07/09/12.
 Normal paths compare and reuse a synthetic Library part, recompute annotated
-DNA translation, detect a stop and frameshift, and export a residue variant.
+DNA translation, detect a stop and frameshift, and export residue variants,
+including the terminal-residue deletion boundary and Project reopen.
 The optional SnapGene path uses public parser fixtures; no research inputs are used.
 """
 import argparse
@@ -600,6 +601,7 @@ def verify(output, executable=None, snapgene_directory=None):
             assert exported == "ATGCCTATGTAA"
             page.locator("#designAdd").click()
             expect(page.locator("#identity")).to_contain_text("Example A / Annotated mature region deletion")
+            expect(page.locator("#status")).to_contain_text("Design added to the chosen candidate")
             committed = project.summary(project_path)
             deletion_id = committed["state"]["component"]
             deletion_component = project.component_detail(project_path, deletion_id)
@@ -617,6 +619,52 @@ def verify(output, executable=None, snapgene_directory=None):
                 "mature_translation": "M", "cds_parts": deletion_features["CDS"]["parts"],
                 "mature_parts": deletion_features["mat_peptide"]["parts"],
                 "fasta_matches": True, "frameshift_warnings": [], "intent_saved": True}
+
+            terminal_delete_fasta = Path(temporary) / "Terminal residue deletion.faa"
+            page.locator("#designTab").click()
+            expect(page.locator("#designWorkspace")).to_be_visible()
+            page.locator("#newDesign").click()
+            page.locator("#designBase").select_option(component["id"])
+            page.locator("#loadDesignBase").click()
+            expect(page.locator("#designForm")).to_be_visible()
+            page.locator("#designName").fill("Terminal residue deletion")
+            page.locator("#designIntent").fill("Synthetic replay only; verify last-residue deletion and export.")
+            page.locator("#designCandidate").select_option(candidate["id"])
+            page.locator("#designOperation").select_option("delete")
+            page.locator("#designStart").fill("2")
+            page.locator("#designEnd").fill("2")
+            page.locator("#designReason").fill("Synthetic deletion of the terminal residue.")
+            page.locator("#applyDesignEdit").click()
+            page.wait_for_function(
+                "() => document.querySelector('#designFinalSequence').textContent.replace(/[\\s\\d]/g,'') === 'M'",
+                timeout=10000)
+            assert page.locator("#designFinalSequence").evaluate(
+                "e=>e.textContent.replace(/[\\s\\d]/g,'')") == "M"
+            expect(page.locator("#designLatestEdit")).to_have_attribute("data-operation", "delete")
+            expect(page.locator("#designLatestEdit")).to_have_attribute("data-position", "2")
+            expect(page.locator("#designLatestEdit")).to_have_attribute("data-base-position", "2")
+            expect(page.locator("#designLatestEdit .design-latest-heading")).to_contain_text("Source position 2")
+            expect(page.locator("#designLatestEdit .design-diff-before")).to_have_text("A")
+            expect(page.locator("#designLatestEdit .design-diff-after")).to_have_text("∅")
+            expect(page.locator("#designLatestEdit .design-edit-context")).to_have_text("M∅")
+            page.screenshot(path=str(output / "design-terminal-deletion.png"))
+            page.locator("#designExport").click()
+            choose_file(pid, terminal_delete_fasta)
+            expect(page.locator("#status")).to_contain_text("exported")
+            terminal_export = "".join(line.strip() for line in terminal_delete_fasta.read_text(encoding="ascii").splitlines()
+                                        if not line.startswith(">"))
+            assert terminal_export == "M"
+            page.locator("#designAdd").click()
+            expect(page.locator("#identity")).to_contain_text("Example A / Terminal residue deletion")
+            expect(page.locator("#status")).to_contain_text("Design added to the chosen candidate")
+            terminal_saved = project.summary(project_path)
+            terminal_component_id = terminal_saved["state"]["component"]
+            assert project.component_detail(project_path, terminal_component_id)["seq"] == terminal_export
+            terminal_history = terminal_saved["design_history"][-1]
+            assert terminal_history["intent"] == "Synthetic replay only; verify last-residue deletion and export."
+            receipt["terminal_residue_deletion"] = {
+                "source_position": 2, "deletion_marker_visible": True,
+                "export_matches_project_component": True, "history_and_intent_retained": True}
             assert not receipt["errors"], receipt["errors"]
 
         def exercise_snapgene(page, pid):
@@ -916,21 +964,22 @@ def verify(output, executable=None, snapgene_directory=None):
             assert not receipt["errors"], receipt["errors"]
             def resume(page, pid):
                 page.on("pageerror", lambda error: receipt["errors"].append(str(error)))
-                expect(page.locator("#identity")).to_contain_text("Example A / Annotated mature region deletion")
-                expect(page.locator("#sequenceBody")).to_contain_text("100.0% letter identity")
+                expect(page.locator("#identity")).to_contain_text("Example A / Terminal residue deletion")
                 page.locator("#designTab").click()
                 expect(page.locator("#designForm")).to_be_visible()
-                expect(page.locator("#designName")).to_have_value("Annotated mature region deletion")
+                expect(page.locator("#designName")).to_have_value("Terminal residue deletion")
                 assert page.locator("#designFinalSequence").evaluate(
-                    "e=>e.textContent.replace(/[\\s\\d]/g,'')") == "ATGCCTATGTAA"
+                    "e=>e.textContent.replace(/[\\s\\d]/g,'')") == "M"
                 expect(page.locator("#designLatestEdit")).to_have_attribute("data-operation", "delete")
-                expect(page.locator("#designLatestEdit")).to_have_attribute("data-position", "10")
+                expect(page.locator("#designLatestEdit")).to_have_attribute("data-position", "2")
+                expect(page.locator("#designLatestEdit")).to_have_attribute("data-base-position", "2")
+                expect(page.locator("#designLatestEdit .design-latest-heading")).to_contain_text("Source position 2")
                 expect(page.locator("#designLatestEdit .design-deletion-marker")).to_have_text("∅")
                 expect(page.locator("#designAdd")).to_be_disabled()
                 expect(page.locator("#undoDesignEdit")).to_be_disabled()
                 expect(page.locator("#redoDesignEdit")).to_be_disabled()
-                page.screenshot(path=str(output / "design-after-restart.png"))
-                receipt["process_restart"] = "Mature-region Design, saved sequence and Library state restored"
+                page.screenshot(path=str(output / "design-terminal-deletion-after-restart.png"))
+                receipt["process_restart"] = "Terminal-residue Design, saved sequence and Library state restored"
 
                 page.locator("#newDesign").click()
                 page.locator("#designBase").select_option(component["id"])
