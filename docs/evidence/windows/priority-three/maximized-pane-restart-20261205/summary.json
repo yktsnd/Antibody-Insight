@@ -1,0 +1,54 @@
+{
+  "recorded_on": "2026-12-05",
+  "traceability": {
+    "interview": [
+      "Q17",
+      "Q34"
+    ],
+    "requirements": [
+      "R-09"
+    ],
+    "acceptance": [
+      "AC-17 partial",
+      "AC-18 partial"
+    ],
+    "technical": [
+      "V-11 partial"
+    ]
+  },
+  "source_gui": {
+    "first_run": {
+      "pass": true,
+      "webview": "158.0.4370.45",
+      "errors": []
+    },
+    "after_restart": {
+      "pass": true,
+      "webview": "158.0.4370.45",
+      "errors": []
+    },
+    "maximized_pane_saved_before_restart": "structures",
+    "restored_state": {
+      "component": "Example A / Peptide",
+      "position": 2,
+      "style": "Cartoon",
+      "theme": "dark",
+      "plot_hidden": true,
+      "maximized_pane": "structures",
+      "matrix_candidates": 2,
+      "plot_candidates": 2,
+      "camera_restored": true,
+      "bookmark_restored": true,
+      "project_note_restored": true,
+      "screenshot": "workspace-reopened.png"
+    },
+    "maximized_pane_hidden_and_reset": true
+  },
+  "screenshot": "workspace-maximized-after-restart.png",
+  "screenshot_visually_inspected": true,
+  "limits": [
+    "Synthetic three-candidate GUI project; not researcher acceptance.",
+    "Source runtime only; Windows package was not rebuilt because C: space is constrained.",
+    "Multi-monitor/DPI and AC-23 remain excluded by user instruction."
+  ]
+}
