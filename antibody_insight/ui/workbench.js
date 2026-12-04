@@ -1787,7 +1787,9 @@ async function drawFeatureSpacePlot(){
         ].filter(Boolean).join(" · ")).join("<br>");
         const target=row.feature_targets?.find(item=>item?.component);
         return [row.candidate,safeLabel(row.label),row.measurement,safeLabel(outcome),featureValues,
-          target?.component||"",Number.isInteger(target?.feature_index)?target.feature_index:null];
+          target?.component||"",Number.isInteger(target?.feature_index)?target.feature_index:null,
+          Number.isInteger(target?.start)?target.start:null,Number.isInteger(target?.end)?target.end:null,
+          Number.isInteger(target?.position)?target.position:null];
       }),
       marker:{size:scores.map(row=>row.candidate===selectedComponent()?.candidate?12:9),
         symbol:scores.map(row=>symbols[row.measurement]||symbols.unmeasured),
@@ -1838,7 +1840,14 @@ async function drawFeatureSpacePlot(){
         const target=project?.components.find(component=>component.id===data?.[5]&&component.candidate===candidate);
         const id=target?.id||project?.components.find(component=>component.candidate===candidate)?.id;
         const feature=data?.[6];
-        if(id)select(id,false,1,Number.isInteger(feature)&&feature>=0?feature:null).catch(report);
+        const position=Number.isInteger(data?.[9])?data[9]:1;
+        if(id)select(id,false,position,Number.isInteger(feature)&&feature>=0?feature:null).then(()=>{
+          if(project?.session===session&&view.component===id&&detail?.id===id){
+            if(Number.isInteger(data?.[7])&&Number.isInteger(data?.[8])&&data[8]>=data[7])
+              setSequenceRange(data[7],data[8],position);
+            else at(position);
+          }
+        }).catch(report);
       });
     });
     await plotDraw;

@@ -1832,3 +1832,19 @@ GUI再走直後のC:空きは203,141,120 bytes。続く全回帰・Git記録後�
 IMGT/Kabat、鎖群、terminal stop、internal stop、非標準残基、CDS translation、保存再利用、同一domain重複、PCA target、境界値を含む関連回帰25件が合格。`node --check antibody_insight/ui/workbench.js`、Python AST、`git diff --check`も合格。Q30/R-28、AC-14/17、V-08/12/17の一部だけを実測した。GDPa1は公開benchmarkであり、研究者本人の受入や特徴量の研究目的妥当性を代替しない。Kabatは単体計算で検証し、実GUI再走はIMGTのみ。配布物は容量不足を避けて再ビルドせず、配布版での実測は未了。製品全体と要求群の合格判定は継続中。
 
 今回の最終回帰後、C:空きは213,942,272 bytes。`%TEMP%\pytest-of-yukis`は59 files・2,500,108 bytes、workspace`tmp/`は993 files・154,062,276 bytes。GDPa1原データ、参照ファイル、既存の日時別証拠が混在する`tmp/`全体をキャッシュとは扱わない。今回の再生専用WebView/DB一時領域はプロセス終了で自動消失した。既存pytest/temp生成物の削除は以前の自動レビューで`blocked by policy`となり、今ターンも削除・別経路での回避はしていないため、ユーザー依頼のCドライブ清掃は未完了。
+
+## 2026-12-05 R-28 CDR PCA選択から残基位置へ戻る（変更前スコープ）
+
+`docs/SCIENTIFIC_UX.md`は候補ID・構成要素ID・元座標を選択状態として保持し、DNAとタンパク質で座標を混同しないことを定める。現状のPCAは点から正しいHeavy chain componentへ戻るが、初期残基1へ移動するだけで、CDR疎水性の元領域を配列/構造側で選択しない。このため測定値差→配列差→構造残基→元Plotの往復としては不十分。
+
+操作は計算系列を選択してPCA点をクリックすること。入力は選択軸の保存済みnumbered CDR sequence positions、出力は同じcandidate/componentのsequence rangeと対応する3D構造残基の選択、選択状態の保存・別プロセス復元。CDR位置の連続範囲だけrangeとしてハイライトし、非連続・欠測は根拠なく範囲へ広げず、位置/未対応をそのまま扱う。既存のsequence range・構造対応・PCA clickを接続し、新規描画方式や計算モデルは追加しない。正常例は公開GDPa1 bevacizumabのIMGT Heavy CDR3が配列と7V5N author chain Bの両方で選択され、再開後も維持されること。境界例は構造未対応位置で構造残基を捏造しないこと。
+
+## 2026-12-05 R-28 CDR PCA選択から残基位置へ戻る（実装・別プロセスGUI検証）
+
+CDR計算結果のsequence positionsをProject測定行とfeature seriesへ保持し、PCA対象ごとに元component、feature index、CDR位置を返すようにした。位置が正の一意な整数列で連続しているときだけstart/endを公開し、非連続列にはrangeを作らない。PCA点を押すと対象componentと中央残基を選び、連続CDRなら既存sequence range操作を呼んで配列と構造の対応残基を選択する。新しい座標変換や構造描画は加えていない。
+
+公開GDPa1のbevacizumab IMGT Heavy CDR3を実GUIで選択し、Heavy chain・7V5N.cif author chain B、配列114–129、中央位置121へ戻ることを確認した。16/16配列位置が構造へ対応し、3D選択は145 atoms。別プロセスでProjectを開き直した後も、軸・測定系列・同じcomponent/chain・中央位置・114–129のrange選択が復元し、DOM上の選択残基数は16、表示範囲は110–133 aaだった。Windows source版WebView 158.0.4370.45、再開時JavaScript例外0件。初回点選択時はDOMと4ペインの配置寸法を確認したが、WebViewの初回スクリーンショットは右ペインを白く取ることがあり視覚証拠に採用しなかった。別プロセス再開後の安定描画画面では位置・配列range・構造対応を目視した。集約証拠は[`summary.json`](docs/evidence/windows/priority-two/cdr-feature-20261205/summary.json)、安定したGUI画像は同じフォルダの`cdr-feature-reopened.png`。
+
+IMGT/Kabat CDR計算とPCA targetを扱う関連回帰25件は機能実装後に合格し、今回追加した再開GUI検査でも位置121・range 114–129・DOM選択16件を検証した。Kabatを含む実GUI、非連続CDRの実データ表示、欠測構造残基を含むGUI境界、配布版は未確認のため本機能とR-28/AC-17/V-12/V-17は部分確認に留める。GDPa1は公開benchmarkで、研究者本人による方法妥当性の受入ではない。
+
+この再走直後のC:空きは186,220,544 bytes。`%TEMP%\pytest-of-yukis`は78 files・3,323,232 bytesで、今回のGUI再走が新たに残したWebView/Project一時データはなかった。C:空きが乏しいため配布版再ビルドと全回帰は行っていない。既存pytest生成物の削除は以前の自動レビューで`blocked by policy`となったままであり、経路を変えた削除はしていない。依頼されたCleanは未完了。

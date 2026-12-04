@@ -32,12 +32,14 @@ def series_values(records,summaries,axis):
             error=summary.get("sd") if error_type=="SD" else summary.get("sem")
             by_candidate[summary["candidate"]].append({"value":summary["value"],"basis":basis,
                 "error_type":error_type,"error":error,"n":summary.get("n"),
-                "component":summary.get("component"),"feature_index":summary.get("feature_index")})
+                "component":summary.get("component"),"feature_index":summary.get("feature_index"),
+                "sequence_positions":summary.get("sequence_positions")})
     for row in rows:
         if row["statistic"]=="Individual" and not row["replicate_set"] and row["value"] is not None:
             by_candidate[row["candidate"]].append({"value":row["value"],"basis":"Single record",
                 "error_type":None,"error":None,"n":None,
-                "component":row.get("component"),"feature_index":row.get("feature_index")})
+                "component":row.get("component"),"feature_index":row.get("feature_index"),
+                "sequence_positions":row.get("sequence_positions")})
     return by_candidate,rows
 
 
