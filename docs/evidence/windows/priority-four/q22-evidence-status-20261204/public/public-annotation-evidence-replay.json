@@ -1,0 +1,39 @@
+{
+  "pass": true,
+  "fixture": "Public human OPSIN locus control region; not antibody data.",
+  "requirement_scope": "R-23 annotated-feature evidence display only; partial evidence for Q20, AC-05, AC-17 and V-02.",
+  "source": {
+    "accession": "NG_046887.1",
+    "description": "Homo sapiens opsin locus control region (OPSIN-LCR) on chromosome X",
+    "nucleotide_count": 6760,
+    "bytes": 21485,
+    "sha256": "5ad7d5739f773be82ffbd05b004cbcb626c25b8bf2cc2d7af3ce6ece1f63ce92",
+    "url": "https://www.ncbi.nlm.nih.gov/nuccore/NG_046887.1"
+  },
+  "features": {
+    "total": 17,
+    "experiment_qualifier": 15,
+    "without_recognized_evidence_status": 2,
+    "selected_feature_index": 2
+  },
+  "checks": [
+    "15 explicit /experiment features show Experimental",
+    "2 features without a recognized evidence qualifier remain Status unknown",
+    "source filename, original experiment qualifier, ECO code and PMID remain visible",
+    "feature selection and evidence status survive a fresh-process reopen"
+  ],
+  "runs": {
+    "initial": {
+      "pass": true,
+      "webview": "158.0.4370.45",
+      "errors": [],
+      "observations": {}
+    },
+    "reopen": {
+      "pass": true,
+      "webview": "158.0.4370.45",
+      "errors": [],
+      "observations": {}
+    }
+  }
+}

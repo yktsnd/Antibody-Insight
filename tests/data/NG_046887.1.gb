@@ -1,0 +1,350 @@
+LOCUS       NG_046887               6760 bp    DNA     linear   CON 22-APR-2021
+DEFINITION  Homo sapiens opsin locus control region (OPSIN-LCR) on chromosome
+            X.
+ACCESSION   NG_046887
+VERSION     NG_046887.1
+DBLINK      BioProject: PRJNA343958
+KEYWORDS    RefSeq; RefSeqFE.
+SOURCE      Homo sapiens (human)
+  ORGANISM  Homo sapiens
+            Eukaryota; Metazoa; Chordata; Craniata; Vertebrata; Euteleostomi;
+            Mammalia; Eutheria; Euarchontoglires; Primates; Haplorrhini;
+            Catarrhini; Hominidae; Homo.
+REFERENCE   1  (bases 1 to 6760)
+  AUTHORS   Ye GJ, Budzynski E, Sonnentag P, Nork TM, Sheibani N, Gurel Z, Boye
+            SL, Peterson JJ, Boye SE, Hauswirth WW and Chulay JD.
+  TITLE     Cone-Specific Promoters for Gene Therapy of Achromatopsia and Other
+            Retinal Diseases
+  JOURNAL   Hum Gene Ther 27 (1), 72-82 (2016)
+   PUBMED   26603570
+REFERENCE   2  (bases 1 to 6760)
+  AUTHORS   Masuda T, Zhang X, Berlinicke C, Wan J, Yerrabelli A, Conner EA,
+            Kjellstrom S, Bush R, Thorgeirsson SS, Swaroop A, Chen S and Zack
+            DJ.
+  TITLE     The transcription factor GTF2IRD1 regulates the topology and
+            function of photoreceptors by modulating photoreceptor gene
+            expression across the retina
+  JOURNAL   J Neurosci 34 (46), 15356-15368 (2014)
+   PUBMED   25392503
+REFERENCE   3  (bases 1 to 6760)
+  AUTHORS   Peng GH and Chen S.
+  TITLE     Active opsin loci adopt intrachromosomal loops that depend on the
+            photoreceptor transcription factor network
+  JOURNAL   Proc Natl Acad Sci U S A 108 (43), 17821-17826 (2011)
+   PUBMED   22006320
+REFERENCE   4  (bases 1 to 6760)
+  AUTHORS   Carroll J, Rossi EA, Porter J, Neitz J, Roorda A, Williams DR and
+            Neitz M.
+  TITLE     Deletion of the X-linked opsin gene array locus control region
+            (LCR) results in disruption of the cone mosaic
+  JOURNAL   Vision Res 50 (19), 1989-1999 (2010)
+   PUBMED   20638402
+REFERENCE   5  (bases 1 to 6760)
+  AUTHORS   Smallwood PM, Wang Y and Nathans J.
+  TITLE     Role of a locus control region in the mutually exclusive expression
+            of human red and green cone pigment genes
+  JOURNAL   Proc Natl Acad Sci U S A 99 (2), 1008-1011 (2002)
+   PUBMED   11773636
+REFERENCE   6  (bases 1 to 6760)
+  AUTHORS   Hayashi T, Huang J and Deeb SS.
+  TITLE     RINX(VSX1), a novel homeobox gene expressed in the inner nuclear
+            layer of the adult retina
+  JOURNAL   Genomics 67 (2), 128-139 (2000)
+   PUBMED   10903837
+REFERENCE   7  (bases 1 to 6760)
+  AUTHORS   Wang Y, Smallwood PM, Cowan M, Blesh D, Lawler A and Nathans J.
+  TITLE     Mutually exclusive expression of human red and green visual
+            pigment-reporter transgenes occurs at high frequency in murine cone
+            photoreceptors
+  JOURNAL   Proc Natl Acad Sci U S A 96 (9), 5251-5256 (1999)
+   PUBMED   10220452
+REFERENCE   8  (bases 1 to 6760)
+  AUTHORS   Shaaban SA and Deeb SS.
+  TITLE     Functional analysis of the promoters of the human red and green
+            visual pigment genes
+  JOURNAL   Invest Ophthalmol Vis Sci 39 (6), 885-896 (1998)
+   PUBMED   9579468
+REFERENCE   9  (bases 1 to 6760)
+  AUTHORS   Wang Y, Macke JP, Merbs SL, Zack DJ, Klaunberg B, Bennett J,
+            Gearhart J and Nathans J.
+  TITLE     A locus control region adjacent to the human red and green visual
+            pigment genes
+  JOURNAL   Neuron 9 (3), 429-440 (1992)
+   PUBMED   1524826
+REFERENCE   10 (bases 1 to 6760)
+  AUTHORS   Nathans J, Davenport CM, Maumenee IH, Lewis RA, Hejtmancik JF, Litt
+            M, Lovrien E, Weleber R, Bachynski B, Zwas F et al.
+  TITLE     Molecular genetics of human blue cone monochromacy
+  JOURNAL   Science 245 (4920), 831-838 (1989)
+   PUBMED   2788922
+COMMENT     REVIEWED REFSEQ: This record has been curated by NCBI staff. The
+            reference sequence was derived from AC244097.3.
+            
+            Summary: This genomic region represents a locus control region
+            (LCR) that controls cone cell-specific and mutually exclusive
+            expression of the red and green cone pigment genes. These genes,
+            which are present in an array on chromosome X, include one red
+            pigment gene (opsin 1, long-wave-sensitive; OPN1LW) and one or more
+            green pigment genes (opsin 1, medium-wave-sensitive; OPN1MW,
+            OPN1MW2 and OPN1MW3 in the reference genome assembly). The LCR core
+            region, which is located approximately 3.1-3.7 kb upstream of the
+            OPN1LW gene, binds to transcription factors associated with retinal
+            development, and it forms looping interactions with the cone
+            pigment gene promoters. It is thought that mutually exclusive
+            expression in individual cone cells is achieved by LCR interaction
+            with only one gene promoter, and that genes in the cone pigment
+            array may be preferentially selected based on distance from the LCR
+            and/or local chromatin domain conformation. This LCR has been used
+            to drive expression of heterologous genes in cone cells, and it has
+            a potential use for gene therapy of achromatopsia and other retinal
+            diseases. Mutations in this LCR result in X-linked blue cone
+            monochromacy (BCM), and loss of the LCR results in a disrupted cone
+            mosaic organization. [provided by RefSeq, Apr 2016].
+            
+            Publication Note:  This RefSeq record includes a subset of the
+            publications that are available for this gene. Please see the Gene
+            record to access additional publications.
+PRIMARY     REFSEQ_SPAN         PRIMARY_IDENTIFIER PRIMARY_SPAN        COMP
+            1-6760              AC244097.3         69133-75892
+FEATURES             Location/Qualifiers
+     source          1..6760
+                     /organism="Homo sapiens"
+                     /mol_type="genomic DNA"
+                     /db_xref="taxon:9606"
+                     /chromosome="X"
+                     /map="Xq28"
+     misc_feature    101..6660
+                     /standard_name="opsin locus control region"
+                     /note="Region: biological region"
+                     /function="regulatory_interactions: OPN1LW | OPN1MW |
+                     OPN1MW2 | OPN1MW3"
+                     /db_xref="GeneID:107604627"
+     regulatory      101..6660
+                     /regulatory_class="locus_control_region"
+                     /experiment="EXISTENCE:transgenic organism evidence
+                     [ECO:0001131][PMID:1524826]"
+                     /note="6.5 kb full-length fragment from pR6.5lacZ
+                     construct"
+                     /function="cone cell-specific and mutually exclusive
+                     expression of the red and green cone pigment genes"
+                     /db_xref="GeneID:107604627"
+     regulatory      1078..3530
+                     /regulatory_class="transcriptional_cis_regulatory_region"
+                     /experiment="EXISTENCE:mutant phenotype evidence
+                     [ECO:0000015][PMID:2788922]"
+                     /note="HS106 blue cone monochromat deletion"
+                     /function="necessary for expression of the red and green
+                     cone pigment genes"
+                     /db_xref="GeneID:107604627"
+     regulatory      2085..3649
+                     /regulatory_class="locus_control_region"
+                     /experiment="EXISTENCE:transgenic organism evidence
+                     [ECO:0001131][PMID:1524826, PMID:11773636, PMID:10220452]"
+                     /note="1.6 kb fragment from pR2.1lacZ construct"
+                     /function="cone cell-specific and mutually exclusive
+                     expression of the red and green cone pigment genes"
+                     /db_xref="GeneID:107604627"
+     regulatory      2936..3526
+                     /regulatory_class="transcriptional_cis_regulatory_region"
+                     /experiment="EXISTENCE:mutant phenotype evidence
+                     [ECO:0000015][PMID:2788922]"
+                     /experiment="EXISTENCE:transgenic organism evidence
+                     [ECO:0001131][PMID:1524826]"
+                     /note="0.6 kb core LCR region deleted in the pR5.9lacZ
+                     construct; identical to the HS102 blue cone monochromat
+                     deletion"
+                     /function="necessary for expression of the red and green
+                     cone pigment genes"
+                     /db_xref="GeneID:107604627"
+     misc_feature    3058..3132
+                     /experiment="EXISTENCE:sequence alignment evidence
+                     [ECO:0000200][PMID:25392503]"
+                     /note="conserved region; LCR region that is highly
+                     conserved among mammalian species; includes putative
+                     binding sites for CRX and GTF2IRD1"
+                     /db_xref="GeneID:107604627"
+     protein_bind    3098..3133
+                     /experiment="EXISTENCE:yeast one-hybrid evidence
+                     [ECO:0000066][PMID:10903837]"
+                     /note="PAX6 binding to 37 bp LCR core fragment"
+                     /bound_moiety="paired box 6"
+                     /db_xref="GeneID:107604627"
+     protein_bind    3098..3133
+                     /experiment="EXISTENCE:yeast one-hybrid evidence
+                     [ECO:0000066][PMID:10903837]"
+                     /note="RX/RAX binding to 37 bp LCR core fragment"
+                     /bound_moiety="retina and anterior neural fold homeobox"
+                     /db_xref="GeneID:107604627"
+     protein_bind    3098..3133
+                     /experiment="EXISTENCE:yeast one-hybrid evidence
+                     [ECO:0000066][PMID:10903837]"
+                     /note="RINX binding to 37 bp LCR core fragment"
+                     /bound_moiety="visual system homeobox 1"
+                     /db_xref="GeneID:107604627"
+     protein_bind    3098..3133
+                     /experiment="EXISTENCE:yeast one-hybrid evidence
+                     [ECO:0000066][PMID:10903837]"
+                     /note="CHX10 binding to 37 bp LCR core fragment"
+                     /bound_moiety="visual system homeobox 2"
+                     /db_xref="GeneID:107604627"
+     regulatory      6427..6660
+                     /regulatory_class="promoter"
+                     /experiment="EXISTENCE:reporter gene assay evidence
+                     [ECO:0000049][PMID:9579468]"
+                     /note="-190 to +41 proximal promoter fragment"
+                     /function="promoter for OPN1LW cone pigment gene"
+                     /db_xref="GeneID:107604627"
+     regulatory      6427..6487
+                     /regulatory_class="transcriptional_cis_regulatory_region"
+                     /experiment="EXISTENCE:reporter gene assay evidence
+                     [ECO:0000049][PMID:9579468]"
+                     /note="-190 to -130 negative regulatory region"
+                     /function="negative regulatory element in OPN1LW proximal
+                     promoter"
+                     /db_xref="GeneID:107604627"
+     regulatory      6487..6504
+                     /regulatory_class="transcriptional_cis_regulatory_region"
+                     /experiment="EXISTENCE:reporter gene assay evidence
+                     [ECO:0000049][PMID:9579468]"
+                     /note="-130 to -113 positive regulatory region"
+                     /function="positive regulatory element in OPN1LW proximal
+                     promoter"
+                     /db_xref="GeneID:107604627"
+     regulatory      6504..6521
+                     /regulatory_class="transcriptional_cis_regulatory_region"
+                     /experiment="EXISTENCE:reporter gene assay evidence
+                     [ECO:0000049][PMID:9579468]"
+                     /note="-113 to -96 negative regulatory region"
+                     /function="negative regulatory element in OPN1LW proximal
+                     promoter"
+                     /db_xref="GeneID:107604627"
+     regulatory      6521..6594
+                     /regulatory_class="transcriptional_cis_regulatory_region"
+                     /experiment="EXISTENCE:reporter gene assay evidence
+                     [ECO:0000049][PMID:9579468]"
+                     /note="-96 to -23 positive regulatory region"
+                     /function="positive regulatory element in OPN1LW proximal
+                     promoter"
+                     /db_xref="GeneID:107604627"
+     regulatory      6588..6593
+                     /regulatory_class="TATA_box"
+                     /experiment="EXISTENCE:motif similarity evidence
+                     [ECO:0000028][PMID:9579468]"
+                     /note="OPN1LW promoter putative TATA box"
+                     /db_xref="GeneID:107604627"
+ORIGIN      
+        1 tcgtgagcca ttgggcccag tcacaaattc cttattttct ttgtcctacg atatgaacaa
+       61 cccagttgga acataatacg acgtgagaag agaagcctgc catggggagg ggagcacaga
+      121 cccagcaggc aggctctcaa tgggaggttc aaggcgagtc cccctcccac ccacctgctc
+      181 ccagctgaga gtccatctgg gcctccggtg ggcaacgaca aaaaattcca ttaggttgag
+      241 aagacgtgac tggcactggc tcaaagccaa acaaatactt ggtgggcctg cttggagttt
+      301 agctcacact ttttgatttt ctattcactg aatttcactg ctgtaggaac ctcatataaa
+      361 tggaatcaga tagttatttt tttttatgac aggctttggg ggatatatct ttttgaaggc
+      421 tctttataac taaacagtaa atagtttaat tacagtggaa attctctgga ctagattgta
+      481 aaggtggatc agatttggaa ataagacttt tttcaagtca aagaagaaaa accaatttaa
+      541 aaatacaagg caatggccgg gtgcggtggc tcacgcctgt aatcccagca ccttgggagg
+      601 ccaaggcagg tggatcagct gaggtcagga attcgagacc agcctagcca tcatggtgaa
+      661 accctgtctc tactaaaaat acaaagaaaa aattagccgg gcatggtggt gcatgcctgt
+      721 agtcccagct actcaggaca ctgaggctga ggagaattgc ttgaacccgg gaggcagagg
+      781 ttgtagtgag caaagatcgc gccactgcac tccagcctgg gcaacagagt gagactccac
+      841 gtcaaaaaaa aaaaaaaaaa aagacatgtc agaaacaaag aaagaaagac atgacaggct
+      901 cagaatcaat gtcaacctgg gcaaaggtca gaaacggaac agggaccctt tctttgtggg
+      961 caggtttgac atgaaaggtt cagcgacttc aactcttctg attctttctt cttgagccca
+     1021 ttttggtaag ttgtgttttc ctaaaagttt gtccattcca tccaaatgtt cacattagtc
+     1081 aggatctgtg aaggatgtca atggctgtga ggcgagggcc ccttgccagt ccccatgttc
+     1141 gttatttatg gatgcctgat gcccacaacc tcgacttctc agctgagggc aactcctcct
+     1201 gtcctctcgc tgcttccacc taagccacca ggaaatcctg ttgactccac ttacaaaagc
+     1261 tctccagagt ctgctacctc ttaccaccct actgtcgcct cccagacctg gtctccccgc
+     1321 ttctgccctg gcccctacag ctcgcagaca gctgccagag gagtccatcc gaatcaactt
+     1381 cagattgcgt cactttttct ttcaaaatcc gacaaagctc ctcattccat tcagagtgag
+     1441 aagggccccg ccatgcagcc tttcctcctc ctattcacca accccactct cgctccagcc
+     1501 atcttgatat ccttgctggt cctggagcag gccagccacg ctcttgcccc agggcctttg
+     1561 cacttgctgc ccctctcctg tgatgccctc ctggatctct gcatggctcc ctcctgccct
+     1621 ccctccctcg agtctttgct cacatgtccc cttctcagag gggctcaccc tggtgccctt
+     1681 cgaaagtggg catccactcc cttcccaccc tggcacccgc accctcctgt cttccttttt
+     1741 ctgttctcca tcctactcat ctcccccaac tagaaaggca gctgcagctg cggagcacgg
+     1801 gatctccatc tgcagctgca tcccgggacc tagaacaggt acaaaagtac ctaataagta
+     1861 cccactgaat gaataattgg ctgagttttc tgtaccaaag actgagctaa gactctttaa
+     1921 aaggatgatc ttatttaagc cttacagcaa gtaaatgtta tccccatctt cctgatgagg
+     1981 acacagtgac caccacgctc aaggacacag agggtggacg tgccacattc acactctgtg
+     2041 acttagagcg gctggacggg cagggactta ggaggcctac agcagccagg gtgagattat
+     2101 gaggctgagc tgagaatatc aagactgtac cgagtagggg gccttggcaa gtgtggagag
+     2161 cccggcagct ggggcagagg gcggagtacg gtgtgcgttt acggacctct tcaaacgagg
+     2221 taggaaggtc agaagtcaaa aagggaacaa atgatgttta accacacaaa aatgaaaatc
+     2281 caatggttgg atatccattc caaatacaca aaggcaacgg ataagtgatc cgggccaggc
+     2341 acagaaggcc atgcacccgt aggattgcac tcagagctcc caaatgcata ggaatagaag
+     2401 ggtgggtgca ggaggctgag gggtggggaa agggcatggg tgtttcatga ggacagagct
+     2461 tccgtttcat gcaatgaaaa gagtttggag acggatggtg gtgactggac tatacactta
+     2521 cacacggtag cgatggtaca ctttgtatta tgtatatttt accacgatct ttttaaagtg
+     2581 tcaaaggcaa atggccaaat ggttccttgt cctatagctg tagcagccat cggctgttag
+     2641 tgacaaagcc cctgagtcaa gatgacagca gcccccataa ctcctaatcg gctctcccgc
+     2701 gtggagtcat ttaggagtag tcgcattaga gacaagtcca acatctaatc ttccaccctg
+     2761 gccagggccc cagctggcag cgagggtggg agactccggg cagagcagag ggcgctgaca
+     2821 ttggggcccg gcctggcttg ggtccctctg gcctttcccc aggggccctc tttccttggg
+     2881 gctttcttgg gccgccactg ctcccgctcc tctcccccca tcccaccccc tcaccccctc
+     2941 gttcttcata tccttctcta gtgctccctc cactttcatc cacccttctg caagagtgtg
+     3001 ggaccacaaa tgagttttca cctggcctgg ggacacacgt gcccccacag gtgctgagtg
+     3061 actttctagg acagtaatct gctttaggct aaaatgggac ttgatcttct gttagcccta
+     3121 atcatcaatt agcagagccg gtgaaggtgc agaacctacc gcctttccag gcctcctccc
+     3181 acctctgcca cctccactct ccttcctggg atgtgggggc tggcacacgt gtggcccagg
+     3241 gcattggtgg gattgcactg agctgggtca ttagcgtaat cctggacaag ggcagacagg
+     3301 gcgagcggag ggccagctcc ggggctcagg caaggctggg ggcttccccc agacacccca
+     3361 ctcctcctct gctggacccc cacttcatag ggcacttcgt gttctcaaag ggcttccaaa
+     3421 tagcatggtg gccttggatg cccagggaag cctcagagtt gcttatctcc ctctagacag
+     3481 aaggggaatc tcggtcaaga gggagaggtc gccctgttca aggccaccca gccagctcat
+     3541 ggcggtaatg ggacaaggct ggccagccat cccaccctca gaagggaccc ggtggggcag
+     3601 gtgatctcag aggaggctca cttctgggtc tcacattctt ggatcctcgg atcctctgac
+     3661 tctggtgggg acaggcagac caagctctct tggacccggg aagagggacc cttggaagtc
+     3721 acttgggatt gagttctaga gtcttgacac tgtttcagca gatctatact ttgaacccac
+     3781 ctcaggcatc tcatccacag aacagggaca gtgaccattc catcttgcca aggagtgcgg
+     3841 ggcacacacc atgctgctgg cagccagggt ggaaagtcaa ggggtcccag ctgaagcact
+     3901 gccacagagg caggatgcag tccgagaggg gacttcagag caggggccca aggccaaggc
+     3961 catcagggag gtctttctgc aggagggacc tctttaggag ttaggcccta aaaacaaata
+     4021 agaggaagaa aggcacttgg tggtttttag tctattcacg gtgctgtgca gccatcacca
+     4081 ccatccagcc gcagaacttg ttcatcttcc caaactgaag ctctggcccc gttcaacccc
+     4141 aactccccac cccccagccc ctggcaccca cccttccact gtctgtctct atggatttga
+     4201 ccactctagg cccttcatat aagtggaatt ttacagtatt taccctcctg tgactggctc
+     4261 atttcactga gcaatgtcct caagggtcat ccatgttgga gcatgtgtca aacttcattt
+     4321 ctttttaagg gtgaatcata ttccatcgtc tgtatagacc acaatttgtg tagctaatca
+     4381 tccgttgatg tttgttgatt tgtttgtttg ttttgagaca gtcttgccat cagagctcac
+     4441 tgcaggctca acctcccagg ctcaagaaat cctcccgcct ctctacctcc caagtagctg
+     4501 tgactacagg cacctgcgac tgtgccctgc taatttttgt attttttgta gagacagggt
+     4561 ctcactatgt tgcccaggct agtctcgaac tcctgggctc aagtgatcct ctcacctcgg
+     4621 cctcccaaag aactgggatt acaggcatga gctaccatgt ccagcccaat tgcccattga
+     4681 tgggcacggg ttgcttccat gtttcagctg ttgtgaatca cgctgctgtg aacatgcgtg
+     4741 tgcaaacagc ccttccagac cctgccttcc attcctctgg gcctataccc agcagtgcgg
+     4801 ttgctgggtc ctatgggaat tctacgttta acttttggag gagctgccaa actgttttcc
+     4861 acagtggctg cgccatcaca atccaatttt aggacatttt tatcacccat aaagcactcc
+     4921 ctgtacccat taagaagtca tcctccattt ccctccctcc cctgtcctgg cacccattcc
+     4981 tctgctttgt gtgtctctgg attgccctat ctaagcattt cacagagatg gagccatgcg
+     5041 ctccgtggtc ttttgtgtct ggcttcgctc actgagcatg ctgttctcca ggtccatcca
+     5101 cgttgtagcg taggtcagcc cttcattccc tgttatggcc aaatgatact ccattgtaca
+     5161 gacaggccac tttttaccca ctcatctgct tctggacttt tgggttgctt ctaccatgtg
+     5221 gcctgttggg aacagtgctc tgtttgtatt catgtacggg tttttgtgtg gacacacatt
+     5281 ttcaagtctc ttgggtacac aggtgtagaa gtgccagagt tggggaaaaa gctcaccttt
+     5341 ctaggctgtg aatgggccct ggcaagtctg tggccaggac tcgtcttctc ttccacatgg
+     5401 ggcccctagc ttggcaccta gcacgtggca ggcagcgaca gatgttaaaa gccattcttg
+     5461 ctatgggtag ccaggctggg gctccatgca gccctggcct tcagcttggc agccagggcc
+     5521 cccttgtgcc tgcagcagaa gccatgctgc caggagtgta agtgtgagcc aggaatgctg
+     5581 gagaatcgtg gctctgagaa cagggacaag aggccacaag ctcacgcctt ggctttccta
+     5641 agcttaagga ataaacccaa aaggaggtac ctggaaggag ctggatttgg ggactgagga
+     5701 gctgggagct gatggaagcc gtgaaagggg atgtgctcct ggggaggcgc tggggcgggt
+     5761 gggccgtgga ggggacaggg cccgttggtt ggaaactgag gcgaggctac ggagttgggc
+     5821 actaacaggt catccgtgcc cctgcgaagc gtggggacac agggacagca gagatggcct
+     5881 gtctggacac tctgtcgacg gggggcctgt ggttggtgaa gcccaaggca aggctgtgaa
+     5941 ctcagggcaa gggagacgtg agcaggcgct gccgtgggct gatgtgggca ctgcatgtgc
+     6001 accctggcgg ccaaaggacc tacagctcat ggggggcaag ggggaggagg gaagccaaca
+     6061 gcaggatgtg cgcagtcagt ctgccccccc tacactggag gaggagcccc ccggcacaaa
+     6121 tctcgcccgt ttgggcccac ggacatggct ggcctcgcaa ggaggatccg gttccaggcc
+     6181 tcggccctaa atagtctccc tgggctttca agagaaccac atgagaaagg aggattcggg
+     6241 ctctgagcag tttcaccacc caccccccag tctgcaaatc ctgacccgtg ggtccacctg
+     6301 ccccaaaggc ggacgcagga cagtagaagg gaacagagaa cacataaaca cagagagggc
+     6361 cacagcggct cccacagtca ccgccacctt cctggcgggg atgggtgggg cgtctgagtt
+     6421 tggttcccag caaatccctc tgagccgccc ttgcgggctc gcctcaggag caggggagca
+     6481 agaggtggga ggaggaggtc taagtcccag gcccaattaa gagatcaggt agtgtagggt
+     6541 ttgggagctt ttaaggtgaa gaggcccggg ctgatcccac aggccagtat aaagcgccgt
+     6601 gaccctcagg tgatgcgcca gggccggctg ccgtcgggga cagggctttc catagccatg
+     6661 gcccagcagt ggagcctcca aaggctcgca ggccgccatc cgcaggacag ctatgaggac
+     6721 agcacccagt ccagcatctt cacctacacc aacagcaact
+//
+

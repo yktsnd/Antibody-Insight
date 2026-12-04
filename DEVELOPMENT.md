@@ -1715,4 +1715,16 @@ Q22/R-23の研究用途では、配列上の位置だけでなく、実験で確
 
 `tmp/`は985ファイル・153,304,509 bytes。公開データ、既存開発記録が参照する検証出力、今回の証拠を除き、日付付き・未参照の生成出力23フォルダー（合計58,158,748 bytes）と、プロジェクト内`.pytest_cache`・Python bytecode cache（合計636,663 bytes）を整理対象にした。対象はすべてworkspace配下で実パスを照合し、追跡済みファイルからの参照がないことも確認した。
 
-上記26対象への直接削除は実行ポリシーに拒否され、1件も削除されなかった。別シェル/別経路で回避していない。確認後のCドライブ空きは237,481,984 bytes（約0.221 GiB）。`%TEMP%\pytest-of-yukis`の8,164,528 bytesはプロジェクト外の共有可能性がある一時領域として対象から外した。容量整理は未完了で、対象生成物と小さなcacheが残っている。
+上記26対象への直接削除は実行ポリシーに拒否され、1件も削除されなかった。別シェル/別経路で回避していない。削除拒否直後のCドライブ空きは237,481,984 bytes（約0.221 GiB）、後続の公開GenBank GUI再走後は230,875,136 bytes（約0.215 GiB）。差分の発生源はこの作業だけでは特定できていない。`%TEMP%\pytest-of-yukis`の8,164,528 bytesはプロジェクト外の共有可能性がある一時領域として対象から外した。容量整理は未完了で、対象生成物と小さなcacheが残っている。
+
+## 2026-12-04 R-23 公開GenBank実注釈のGUI確認（実装・実測）
+
+NCBI RefSeq OPSIN-LCR `NG_046887.1`（Homo sapiens、6,760 nt）をfixtureとして[`tests/data/NG_046887.1.gb`](tests/data/NG_046887.1.gb)に保存した。21,485 bytes、SHA-256 `5ad7d5739f773be82ffbd05b004cbcb626c25b8bf2cc2d7af3ce6ece1f63ce92`。実際のGenBank importは17 featureを保持し、15 featureの`experiment` qualifierをExperimental、根拠qualifierを持たない2 featureをStatus unknownと表示した。元ECO/PMID・source filenameをtooltipで照合し、feature選択・注釈状態の新プロセス復元を確認した。ソースGUI初回・再開とも合格、WebView2 `158.0.4370.45`、JavaScript例外0件。個別値・画面は[集約JSON](docs/evidence/windows/priority-four/q22-evidence-status-20261204/public/public-annotation-evidence-replay.json)、[初回画面](docs/evidence/windows/priority-four/q22-evidence-status-20261204/public/ng-046887-experiment-track.png)、[再開画面](docs/evidence/windows/priority-four/q22-evidence-status-20261204/public/reopened-ng-046887-experiment-track.png)。出典は[NCBI Nucleotide NG_046887.1](https://www.ncbi.nlm.nih.gov/nuccore/NG_046887.1)と[RefSeq Functional Elements qualifier policy](https://www.ncbi.nlm.nih.gov/refseq/functionalelements/)。
+
+これはR-23の一般feature qualifier表示、AC-05/17とV-02の一経路だけの部分証拠であり、OPSIN-LCRは抗体ではない。Q22や抗体固有の受入証拠へ流用しない。CB6抗体のGenBank `mRNA` records `MT470196.1`/`MT470197.1`は現行importerのannotated DNA/protein型に該当しないため、DNAと偽って読み込ませていない。v1.1の主入力として明記されたのはpDNA/DNAおよびAAであり、mRNA分子型の導入は別途意味を定義するまで未対応として扱う。今回は全回帰一式を再実行せず、配布版も再ビルドしていない。
+
+## 2026-12-04 R-23 公開GenBank実注釈のGUI確認（変更前スコープ）
+
+合成fixture確認に続き、NCBI RefSeq OPSIN-LCR `NG_046887.1` の実GenBank feature qualifier を使って、出典のある実験記述と根拠記載のない注釈の表示をGUIで照合する。NCBIが直接実験証拠のあるfeatureに`/experiment` qualifierと文献を付けるレコード形式を対象にする。対象はQ20/R-23、受入AC-05/17、技術検証V-02の入力・注釈表示経路。
+
+正常例は実入力の15件の`experiment`付きfeatureがExperimental、qualifierのない2件がStatus unknownとなり、元のECO/PMID記述をtooltipから確認し、選択と表示状態を保存・別プロセスで復元できること。境界例は記録なしのfeatureをUnknownから推測へ変えないこと。出力は公開入力のSHA、GUI要約、初回/再開画像。OPSIN-LCRは抗体ではないため、これは一般feature表示・実GenBank importの確認に限り、抗体研究ワークフローの受入証拠へ拡張しない。source qualifierが実験を記述する範囲を超える評価もしない。
