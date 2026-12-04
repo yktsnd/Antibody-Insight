@@ -304,6 +304,50 @@ def test_reference_axis_requires_exact_metric_unit_kind_and_region(field, index,
     assert ai_assistant._reference_axis_mismatches(axis, reference) == [field]
 
 
+def test_mcp_selects_registered_structure_and_mapped_sequence_position(tmp_path, monkeypatch):
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "local-app-data"))
+    desktop = make_desktop(tmp_path)
+    session = desktop.current()["session"]
+    server = ai_assistant.build_mcp_server(desktop, session)
+    overview = asyncio.run(call_tool(server, "get_project_overview"))
+    component = next(item for item in overview["components"]
+                     if item["candidate"] == "Example A" and item["label"] == "Peptide")
+    structure = component["structures"][0]
+    assert structure["filename"] == "synthetic-peptide.pdb"
+    assert structure["chain"] == "A"
+    assert structure["mapped_ranges"] == [[1, 2]]
+    sequence = asyncio.run(call_tool(server, "get_component_sequence", {"component_id": component["id"]}))
+    assert sequence["structures"][0]["mapped_positions"] == [1, 2]
+
+    before = project.summary(desktop._path)
+    selected = asyncio.run(call_tool(server, "show_research_view", {
+        "component_id": component["id"], "structure_id": structure["id"], "position": 2,
+    }))
+    after = project.summary(desktop._path)
+    assert selected["selected_component"] == "Peptide"
+    assert selected["selected_structure"]["chain"] == "A"
+    assert selected["structure_position_mapped"] is True
+    assert after["state"]["component"] == component["id"]
+    assert after["state"]["model"] == structure["id"]
+    assert after["state"]["position"] == 2
+    assert after["observations"] == before["observations"]
+    assert after["summaries"] == before["summaries"]
+
+    other_component = next(item for item in overview["components"] if item["id"] != component["id"])
+    for invalid in (
+        {"component_id": component["id"], "structure_id": "not-in-project"},
+        {"component_id": other_component["id"], "structure_id": structure["id"]},
+        {"component_id": component["id"], "structure_id": structure["id"], "position": 3},
+    ):
+        before_invalid = project.summary(desktop._path)
+        result = asyncio.run(_call_tool_result(server, "show_research_view", invalid))
+        assert result.is_error
+        after_invalid = project.summary(desktop._path)
+        assert after_invalid["state"] == before_invalid["state"]
+        assert after_invalid["observations"] == before_invalid["observations"]
+        assert after_invalid["summaries"] == before_invalid["summaries"]
+
+
 async def _call_tool_result(server, name, arguments):
     async with Client(server) as client:
         return await client.call_tool(name, arguments)

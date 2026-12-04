@@ -1345,4 +1345,20 @@ MCPの既存`show_research_view`を拡張し、Project内の比較対象配列�
 
 画面証拠はローカル`tmp/ai-assistant-ref-replay-20261204d/ai-reference-overlay.png`と`ai-reference-condition-exclusion.png`で目視確認した。集約証拠は[AI連携検証](docs/evidence/ai-integration-20261204-summary.json)に追記した。この再走は公開ローカルTAP参照と合成観察値、ループバックOllama stubによるもので、実Ollama、配布EXE、研究者データ、R-38/AC-26全体の合格は確認していない。
 
-続けて、WebView2のチャットから`get_project_overview`と`get_observations`を使い、Example Bの記録値12.5%、sample、conditions、source、元ファイル、SHA-256を同じ内容で取得した。チャット応答でも値・sample・conditions・sourceを保持し、この相談中に記録が変わらないことを確認した。こちらも合成観察値によるMCP経路の実測で、モデルの科学的解釈品質や研究者実データでの受入評価を示すものではない。
+### R-38原記録のAI相談（Q13・Q40・Q41、AC-26、V-14）
+
+WebView2のチャットから`get_project_overview`と`get_observations`を使い、Example Bの記録値12.5%、sample、conditions、source、元ファイル、SHA-256を同じ内容で取得した。チャット応答でも値・sample・conditions・sourceを保持し、この相談中に記録が変わらないことを確認した。こちらも合成観察値によるMCP経路の実測で、モデルの科学的解釈品質や研究者実データでの受入評価を示すものではない。
+
+### R-38登録構造・残基位置のMCP連動（Q41、AC-26、V-14）
+
+`get_project_overview`で各配列componentに所属する登録構造のID・ファイル名・chain・出典区分・対応範囲を示し、`get_component_sequence`で正確な1-based配列位置と構造対応を返す。`show_research_view`でcomponent・1-based position・そのcomponentに登録されたstructure IDを同時に選べるようにする。座標や残基対応を新規計算せず、既存のProject対応とStructures paneを使う。
+
+正常例は合成Example ProjectのPeptideと登録PDB chain Aを選び、配列position 2がauthor residue 10Aに対応して画面に表示されること。境界例は未登録structure ID、他componentのstructure ID、配列長外positionを拒否し、測定記録・配列・座標の保存データが不変であること。座標が未対応の位置は選択自体を拒否せず、MCP結果に未対応を明示して画面の既存表示へ委ねる。
+
+#### 実装・実測結果
+
+Project overviewに登録structureのcomponent所属、ファイル名、chain、origin、配列上のmapped rangeを含め、`get_component_sequence`に残基対応を追加した。`show_research_view`の`structure_id`は選択componentへの所属を検証し、任意の1-based位置と既存構造表示へ反映する。応答でその位置が構造対応済みかを返す。未登録ID、他component所属ID、配列長外位置は拒否する。
+
+30件の対象試験とWebView2チャット再走で、合成2残基Peptideのsequence position 2がStructures paneのchain A・author residue 10Aとして表示された。画面証拠はローカル`tmp/ai-assistant-structure-replay-20261204e/ai-structure-residue.png`で目視確認し、JavaScript例外0件、保存済み測定記録不変を確認した。再走ハーネスでWinError 145の一時WebView2プロファイル削除を再試行するよう修正し、再走全体は終了コード0で完了した。
+
+これはMCPから既存component・構造・残基対応を選ぶ経路の確認である。2残基は合成座標fixtureで、実抗体のCDR-H3や研究者データの残基対応を確認した証拠ではない。実Ollama、配布EXEとR-38/AC-26全体の合格も未確認である。
