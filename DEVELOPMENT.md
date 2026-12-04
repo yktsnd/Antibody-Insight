@@ -1551,3 +1551,5 @@ Cドライブの空きが85,741,568 bytesまで減少していることを確認
 新しい配布版の全回帰とGUI再走が通った後、再生成可能な`build/AntibodyInsight/`（46,847,803 bytes）と`.pytest_cache/`（25,408 bytes）を除去した。配布EXE/ZIPを保持した状態でCドライブ空きは296,419,328 bytes。検証用最新GUI証拠と公開入力は無視対象のローカル`tmp/`へ残し、共有キャッシュやユーザーデータには触れていない。
 
 同じ公開GUI再走のResults CSVを照合した後、旧PNG再走3件、`tests/__pycache__/`（2,158,255 bytes）、実行中プロセスがないpytest一時領域`%LOCALAPPDATA%\Temp\pytest-of-yukis\`（20,123,287 bytes）を削除した。古い出力を計25,131,077 bytes整理し、最新のPlots・Workbook・CSV・再開後画面を含む`tmp/ac08-bevacizumab-plot-csv-verified2-20261204/`は残した。整理後のCドライブ空きは約284MB。
+
+さらに`%LOCALAPPDATA%\Temp\`直下のAntibody Insight検証生成物92件を確認した。開発記録で端末内保管を指定した`antibody-insight-gdpa1-evidence`、`antibody-insight-gdpa1-public-data`、`antibody-insight-snaggr-sap-records-final-20261203`、`antibody-insight-bevacizumab-sap-final4-20261203`は保持した。記録参照がなく使用中プロセスもない旧再走87件を削除し、合計495,441,016 bytesを整理した。FreeSASA一時ソース複製`antibody-insight-ac08-freesasa-verify-20261203`だけは内部`.git`の隠し/読み取り専用属性に対する強制削除を自動ポリシーが拒否したため保持した。最後の確認時のCドライブ空きは776,916,992 bytes。現在のFreeSASA出力、製品配布物、最新のGUI生証拠には触れていない。
