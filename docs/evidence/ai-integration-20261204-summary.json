@@ -8,7 +8,7 @@
   },
   "automated": {
     "command": ".venv/Scripts/python.exe -m pytest -q tests/test_ai_assistant.py tests/test_ai_workbook.py",
-    "result": "30 passed",
+    "result": "31 passed",
     "python_compile": "passed",
     "javascript_syntax": "passed",
     "git_diff_check": "passed"
@@ -24,6 +24,9 @@
     "metric_key_round_trip": "MCP series IDs resolve to internal Plot keys; selected metric remains visible after GUI broadcast",
     "recorded_observation_query": "WebView2 chat retrieved Example B's exact 12.5% value, sample, conditions, source file and SHA-256 through get_observations",
     "structure_residue_selection": "WebView2 selected the registered synthetic peptide structure and showed sequence position 2 at author residue 10A in chain A",
+    "scatter_hydropathy": "WebView2 selected existing Example recovery and Synthetic feature score series, displayed two paired candidate points, and showed the registered amino-acid van der Waals surface colored by existing Kyte-Doolittle hydropathy",
+    "scatter_interpretation": "Descriptive two-candidate comparison; Pearson r is not reported for n < 3. Synthetic feature values are interface fixtures and do not explain aggregation.",
+    "structure_display_validation": "Surface representation requires a registered structure; hydropathy requires a registered structure on an amino-acid component; unsupported SAP selection is rejected",
     "incompatible_or_unavailable_reference_rejected": true,
     "workbook": "synthetic workbook with sequence, measurement, and unselected worksheets",
     "imported_sheets": ["sequence", "measurement"],
@@ -32,7 +35,7 @@
     "original_workbook_hash_retained": true,
     "source_rows_shown_in_preview": true,
     "javascript_errors": 0,
-    "screenshot": "tmp/ai-assistant-structure-replay-20261204e; WebView2 screenshots visually inspected; workbook, project and coordinate fixture were synthetic"
+    "screenshot": "docs/evidence/ai-q41-scatter-hydropathy.png (workbench crop without local MCP endpoint); full WebView2 screenshots visually inspected; workbook, project and coordinate fixture were synthetic"
   },
   "limits": {
     "real_ollama_model_tested": false,
@@ -43,6 +46,7 @@
       "The assistant/import integration has not been tested with the researcher's actual local Ollama installation.",
       "The AI import flow maps row-oriented tables; wide layouts and multi-record transforms remain unsupported.",
       "This reference selection verification used a public local TAP package and synthetic candidate observations only.",
+      "The Q41 scatter and structure-color replay used synthetic feature values and a two-residue peptide; it does not validate an aggregation hypothesis or real-antibody CDR-H3 mapping.",
       "Structure selection was verified with the two-residue synthetic peptide, not a researcher antibody or CDR-H3; real antibody residue correspondence remains to be exercised through the assistant.",
       "The remaining R-38 research-advice and calculation interactions still need requirement-level verification."
     ]

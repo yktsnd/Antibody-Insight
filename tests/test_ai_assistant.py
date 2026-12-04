@@ -312,6 +312,7 @@ def test_mcp_selects_registered_structure_and_mapped_sequence_position(tmp_path,
     overview = asyncio.run(call_tool(server, "get_project_overview"))
     component = next(item for item in overview["components"]
                      if item["candidate"] == "Example A" and item["label"] == "Peptide")
+    dna_component = next(item for item in overview["components"] if item["kind"] == "DNA")
     structure = component["structures"][0]
     assert structure["filename"] == "synthetic-peptide.pdb"
     assert structure["chain"] == "A"
@@ -322,13 +323,18 @@ def test_mcp_selects_registered_structure_and_mapped_sequence_position(tmp_path,
     before = project.summary(desktop._path)
     selected = asyncio.run(call_tool(server, "show_research_view", {
         "component_id": component["id"], "structure_id": structure["id"], "position": 2,
+        "structure_color": "hydropathy", "structure_style": "surface",
     }))
     after = project.summary(desktop._path)
     assert selected["selected_component"] == "Peptide"
     assert selected["selected_structure"]["chain"] == "A"
     assert selected["structure_position_mapped"] is True
+    assert selected["structure_color"] == "hydropathy"
+    assert selected["structure_representation"] == "Surface"
     assert after["state"]["component"] == component["id"]
     assert after["state"]["model"] == structure["id"]
+    assert after["state"]["structureColor"] == "hydropathy"
+    assert after["state"]["style"] == "Surface"
     assert after["state"]["position"] == 2
     assert after["observations"] == before["observations"]
     assert after["summaries"] == before["summaries"]
@@ -338,6 +344,10 @@ def test_mcp_selects_registered_structure_and_mapped_sequence_position(tmp_path,
         {"component_id": component["id"], "structure_id": "not-in-project"},
         {"component_id": other_component["id"], "structure_id": structure["id"]},
         {"component_id": component["id"], "structure_id": structure["id"], "position": 3},
+        {"component_id": component["id"], "structure_id": structure["id"], "structure_color": "sap"},
+        {"component_id": dna_component["id"], "structure_color": "hydropathy"},
+        {"component_id": dna_component["id"], "structure_style": "surface"},
+        {"component_id": component["id"], "structure_style": "wireframe"},
     ):
         before_invalid = project.summary(desktop._path)
         result = asyncio.run(_call_tool_result(server, "show_research_view", invalid))
@@ -346,6 +356,64 @@ def test_mcp_selects_registered_structure_and_mapped_sequence_position(tmp_path,
         assert after_invalid["state"] == before_invalid["state"]
         assert after_invalid["observations"] == before_invalid["observations"]
         assert after_invalid["summaries"] == before_invalid["summaries"]
+
+
+def test_mcp_selects_descriptive_scatter_axes_and_hydropathy_without_changing_records(
+        tmp_path, monkeypatch):
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "local-app-data"))
+    desktop = make_desktop(tmp_path)
+    initial = desktop.current()
+    feature_rows = [
+        ["Example A", "Synthetic feature", "1", "score", "Measured", "synthetic fixture",
+         "synthetic condition", "Synthetic replay", ""],
+        ["Example B", "Synthetic feature", "2", "score", "Measured", "synthetic fixture",
+         "synthetic condition", "Synthetic replay", ""],
+    ]
+    raw = ("\t".join(imports.OBS_COLUMNS) + "\n" +
+           "\n".join("\t".join(row) for row in feature_rows) + "\n").encode("utf-8")
+    mode, records = imports.structured(raw, ".tsv")
+    project.commit(desktop._path, {"mode": mode, "records": records,
+                                   "filename": "synthetic-feature.tsv",
+                                   "sha": hashlib.sha256(raw).hexdigest(), "raw": raw})
+
+    server = ai_assistant.build_mcp_server(desktop, initial["session"])
+    overview = asyncio.run(call_tool(server, "get_project_overview"))
+    feature = next(item for item in overview["metric_series"] if item["metric"] == "Synthetic feature")
+    recovery = next(item for item in overview["metric_series"] if item["metric"] == "Example recovery")
+    feature_axis = ai_assistant._series_key({
+        "metric": feature["metric"], "unit": feature["unit"], "kind": feature["data_kind"],
+        "conditions": feature["conditions"], "source": feature["source"], "region": feature["region"],
+    })
+    recovery_axis = ai_assistant._series_key({
+        "metric": recovery["metric"], "unit": recovery["unit"], "kind": recovery["data_kind"],
+        "conditions": recovery["conditions"], "source": recovery["source"], "region": recovery["region"],
+    })
+    component = next(item for item in overview["components"]
+                     if item["candidate"] == "Example A" and item["label"] == "Peptide")
+    structure = component["structures"][0]
+    before = project.summary(desktop._path)
+    selected = asyncio.run(call_tool(server, "show_research_view", {
+        "component_id": component["id"], "metric_key": feature["view_key"],
+        "x_metric_key": recovery["view_key"], "structure_id": structure["id"],
+        "position": 2, "structure_color": "hydropathy", "structure_style": "surface",
+    }))
+    after = project.summary(desktop._path)
+    assert selected["plot_metric_key"] == feature["view_key"]
+    assert selected["horizontal_metric_key"] == recovery["view_key"]
+    assert selected["selected_structure"]["id"] == structure["id"]
+    assert selected["structure_color"] == "hydropathy"
+    assert selected["structure_representation"] == "Surface"
+    assert after["state"]["metric"] == feature_axis
+    assert after["state"]["xMetric"] == recovery_axis
+    assert after["state"]["structureColor"] == "hydropathy"
+    assert after["state"]["style"] == "Surface"
+    assert after["observations"] == before["observations"]
+    assert after["summaries"] == before["summaries"]
+
+    comparison = desktop.compare_metrics(desktop.current()["session"],
+                                        json.loads(recovery_axis), json.loads(feature_axis))
+    assert comparison["n"] == 2
+    assert comparison["r"] is None
 
 
 async def _call_tool_result(server, name, arguments):

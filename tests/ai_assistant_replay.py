@@ -73,7 +73,27 @@ class LocalModel(BaseHTTPRequestHandler):
             ]}
         elif last_tool.get("tool_name") == "get_project_overview":
             overview = json.loads(last_tool["content"])
-            if "structure" in prompt:
+            if "hydropathy" in prompt or "scatter" in prompt:
+                component = next(item for item in overview["components"]
+                                 if item["candidate"] == "Example A" and item["label"] == "Peptide")
+                structure = component["structures"][0]
+                feature = next(item for item in overview["metric_series"]
+                               if item["metric"] == "Synthetic feature score")
+                recovery = next(item for item in overview["metric_series"]
+                                if item["metric"] == "Example recovery")
+                type(self).selected_scatter_component = component["id"]
+                type(self).selected_scatter_structure = structure["id"]
+                type(self).selected_scatter_feature = feature["view_key"]
+                type(self).selected_scatter_x = recovery["view_key"]
+                response = {"role": "assistant", "content": "", "tool_calls": [
+                    {"function": {"name": "show_research_view", "arguments": {
+                        "component_id": component["id"], "structure_id": structure["id"],
+                        "position": 2, "metric_key": feature["view_key"],
+                        "x_metric_key": recovery["view_key"], "reference_distribution_key": "",
+                        "structure_color": "hydropathy", "structure_style": "surface",
+                    }}},
+                ]}
+            elif "structure" in prompt:
                 component = next(item for item in overview["components"]
                                  if item["candidate"] == "Example A" and item["label"] == "Peptide")
                 structure = component["structures"][0]
@@ -129,6 +149,8 @@ class LocalModel(BaseHTTPRequestHandler):
                 ]}
         else:
             response = {"role": "assistant", "content": (
+                "Plots shows the synthetic feature score against the recorded Example recovery values as a descriptive two-candidate comparison; no correlation coefficient is reported. The selected Example A peptide structure uses the existing Kyte-Doolittle residue hydropathy coloring. These synthetic values do not explain aggregation."
+                if "hydropathy" in prompt or "scatter" in prompt else
                 "Example A Peptide is shown at sequence position 2; it maps to author residue 10A in registered chain A."
                 if "structure" in prompt else
                 "Example B has one recorded Example recovery value: 12.5% (sample Demo sample B; conditions synthetic condition; source Synthetic demonstration)."
@@ -190,6 +212,10 @@ def replay(output: Path, executable=None):
         ["Example B", distribution["metric"], "28", distribution["unit"], distribution["kind"],
          "Synthetic replay", distribution["conditions"] + "; synthetic condition difference",
          "Synthetic replay", ""],
+        ["Example A", "Synthetic feature score", "1", "score", "Measured", "synthetic fixture",
+         "synthetic condition", "Synthetic replay", ""],
+        ["Example B", "Synthetic feature score", "2", "score", "Measured", "synthetic fixture",
+         "synthetic condition", "Synthetic replay", ""],
     ]
     raw_observations = ("\t".join(imports.OBS_COLUMNS) + "\n" +
                         "\n".join("\t".join(row) for row in observation_rows) + "\n").encode("utf-8")
@@ -333,6 +359,32 @@ def replay(output: Path, executable=None):
             assert structure_view["state"]["position"] == 2
             assert before["observations"] == structure_view["observations"]
             page.screenshot(path=str(output / "ai-structure-residue.png"))
+            page.locator("#assistantInput").fill(
+                "Show a descriptive scatter for Example recovery versus synthetic feature score, and color Example A's registered peptide structure by residue hydropathy.")
+            page.locator("#assistantSend").click()
+            expect(page.locator("#assistantMessages")).to_contain_text(
+                "These synthetic values do not explain aggregation", timeout=30000)
+            expect(page.locator("#identity")).to_contain_text("Example A / Peptide", timeout=20000)
+            expect(page.locator("#structureColor")).to_have_value("hydropathy", timeout=15000)
+            expect(page.locator("#style")).to_have_value("Surface", timeout=15000)
+            expect(page.locator("#structurePalette")).to_contain_text("Kyte–Doolittle", timeout=15000)
+            expect(page.locator("#surfaceScope")).to_contain_text("Van der Waals surface", timeout=20000)
+            expect(page.locator("#plotInfo")).to_contain_text("2 paired candidates", timeout=15000)
+            assert page.locator("#plot .scatterlayer .trace").count() > 0
+            scatter_view = page.evaluate("async()=>await window.pywebview.api.current()")
+            assert scatter_view["state"]["component"] == LocalModel.selected_scatter_component
+            assert scatter_view["state"]["model"] == LocalModel.selected_scatter_structure
+            assert json.loads(scatter_view["state"]["metric"])[0] == "Synthetic feature score"
+            assert json.loads(scatter_view["state"]["xMetric"])[0] == "Example recovery"
+            assert page.locator("#metric").input_value() == scatter_view["state"]["metric"]
+            assert page.locator("#xMetric").input_value() == scatter_view["state"]["xMetric"]
+            assert scatter_view["state"]["structureColor"] == "hydropathy"
+            assert before["observations"] == scatter_view["observations"]
+            page.screenshot(path=str(output / "ai-scatter-hydropathy.png"))
+            viewport = page.evaluate("()=>({width:innerWidth,height:innerHeight})")
+            page.screenshot(path=str(output / "ai-scatter-hydropathy-workbench.png"), clip={
+                "x": 0, "y": 0, "width": min(875, viewport["width"]), "height": viewport["height"],
+            })
             expect(page.locator("#aiMapWorkbook")).to_be_enabled()
             page.locator("#import").click()
             expect(page.locator("#importDialog")).to_be_visible()
@@ -385,7 +437,18 @@ def replay(output: Path, executable=None):
             measurement_prompt = next(request["messages"][-1]["content"] for request in LocalModel.requests
                                       if '"worksheet": "Measurements"' in request["messages"][-1]["content"])
             assert "This worksheet must not be sent to the model" not in measurement_prompt
-            assert len(LocalModel.requests) == 17
+            calls = []
+            for request in LocalModel.requests:
+                for message in request["messages"]:
+                    for call in message.get("tool_calls", []):
+                        function = call.get("function", {})
+                        arguments = function.get("arguments", {})
+                        if isinstance(arguments, str):
+                            arguments = json.loads(arguments)
+                        calls.append((function.get("name"), arguments))
+            assert any(name == "show_research_view" and arguments.get("structure_color") == "hydropathy"
+                       and arguments.get("x_metric_key") == LocalModel.selected_scatter_x
+                       for name, arguments in calls)
             assert all(request["model"] == "replay-local" for request in LocalModel.requests)
             assert all(request["stream"] is False for request in LocalModel.requests)
             page.screenshot(path=str(output / "assistant-workspace.png"), full_page=True)
@@ -393,6 +456,7 @@ def replay(output: Path, executable=None):
                        "endpoint_host": "127.0.0.1", "cloud_model_filtered": True,
                        "mcp_tool_calls": ["get_project_overview", "get_observations", "show_research_view"],
                        "sequence_comparison": "Example B Reporter aligned to Example A Reporter; difference at position 6",
+                       "scatter_and_hydropathy": "synthetic two-candidate descriptive scatter shown with registered Example A peptide colored by Kyte-Doolittle hydropathy",
                        "reference_overlay": "local TAP Total CDR Length reference; matching axis selected in Plots",
                        "reference_condition_mismatch": "candidate value excluded by default in the GUI",
                        "recorded_observation_query": "exact Example B value and sample/conditions/source returned through get_observations",
