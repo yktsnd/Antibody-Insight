@@ -659,7 +659,7 @@ Q1・Q3・Q5・Q7・Q27・Q28・Q33・Q35、R-13・R-17・R-27・R-32・R-34、A
 | V-01 | SnapGene Viewer現行版の観察機能・指標との厳密な対応 | 未確認 | — | 無料Viewerと有償機能の一次資料・実操作を突き合わせる。 |
 | V-02 | `.dna` の読み込み・アノテーション互換性、書き込み可否 | 実装中 | public-snapgene.json・test_snapgene_direction.py・priority-four/library-design-20261203/source/library-replay.json・priority-four/library-design-20261203/package/library-replay.json | 公開SnapGeneバイナリのProject/Library GUI経路で配列・Feature・線状/環状トポロジー・環状原点またぎ位置・原本ハッシュを照合。広範な版互換性と`.dna`書込要否の判断が残る。 |
 | V-03 | ANARCI、RNAfold、TAP、SAP、参照DB等の商用利用・再配布・組み込み条件 | 実装中 | numbering-pilot.json・THIRD_PARTY.md | SAPは既存Biopython依存で計算し、FreeSASA由来の参照座標・コードを配布物へ追加していない。全依存・参照データの商用配布条件の確認は継続。 |
-| V-04 | SAP/TAP等の実装と参照値の定義、構造・対象領域の条件 | 一部検証 | tap2-reference-source.json・build_tap_reference.py・THIRD_PARTY.md・priority-two/static-sap-20261203/sap-gdpa1-replay.json | TAP2公開表の由来に加え、SAP原子式、5 Å、Black–Mould値、ALA-X-ALA参照面積、Biopython計算条件、対象単鎖を一次資料と照合し、公開2構造で再計算/再開を確認。独立実装との数値一致、実験値妥当性、複合体文脈は未検証。 |
+| V-04 | SAP/TAP等の実装と参照値の定義、構造・対象領域の条件 | 一部検証 | tap2-reference-source.json・build_tap_reference.py・THIRD_PARTY.md・priority-two/static-sap-20261203/sap-gdpa1-replay.json・priority-two/sap-independent-20261204.json | SAP式、5 Å、Black–Mould値、ALA-X-ALA参照面積、Biopython計算条件を一次資料と照合。公開1N8Z/7V5Nの計3鎖で、空間セルを使わない独立全組合せ距離計算と値・残基値の一致を確認。独立SASAエンジンとの比較、実験値妥当性、動的平均・複合体文脈は未検証。 |
 | V-05 | SP切断、由来推定、G4、RNAi等の予測手法と内部/外部の境界 | 未確認 | — | SP切断等の根拠、対象範囲と外部境界を確認する。 |
 | V-06 | ヒト・マウス標準参照とCHO等の扱い、参照切り替えのライセンス境界 | 未確認 | — | 生物種と宿主の参照条件を別々に検証する。 |
 | V-07 | 配列一致度、CDR境界、Germline、tAI/CAI、局所RNA指標等の計算定義 | 実装中 | alignment.py・test_pairwise.py | 全長整列の採点・一致分母を明示し手計算で照合。公式IMGTとKabat境界・挿入順を1IGT・1MCP・2FB4で照合。Germline、宿主依存指標が残る。 |
@@ -1431,3 +1431,15 @@ SnapGeneのforward/reverse/both/unspecified方向情報は`/snapgene_direction`�
 最終`pytest -q`は233件通過（18.94秒）。未指定方向CDSは、同じfeature配列なら既存翻訳を保ち、塩基が変化した場合は未検証翻訳として削除する境界も確認した。CDS翻訳`MAMA`とsignal peptide翻訳`MA`を含む合成GenBankもソース版・配布版で一致した。Python構文、JavaScript構文、ファイルダイアログ試験ハーネス構文、`git diff --check`も通過した。Windows配布ZIPのCRC検証はエラーなし、内包`workspace.js`（SHA-256 `a8e28b26ae1cce26e46da83f6ea5437d2d0d13d440671e056e90e3b04b7bfc8f`）はソースと一致。EXE SHA-256 `1a1bf00e7051d365551220563fd7bb4313317b51fedeb1981d4838b1d33718ea`、ZIP SHA-256 `ed2022679b0225a670ad2eff094fee7dd5762e456f475d05c105864ddb6b9784`、ZIPサイズ50,753,325 bytes。READMEの配布同梱一致も確認し、最終再構築後のEXEでGenBank取込・確認保存、成熟配列FASTA出力、重複Import拒否を短いGUI再走で確認した（[配布EXEのダイアログ再走](docs/evidence/windows/priority-four/genbank-design-20261204/package-file-replay-final.json)）。
 
 この証拠はR-34のDNA GenBank納品と公開SnapGeneのLibrary/Design往復を対象とし、製品全体の全R/AC/V合格を示さない。AC-23長時間安定性、研究者本人の受入、複数モニター/DPI、大規模負荷試験は依頼者の除外指定どおり評価対象外。
+
+# 2026-12-04 V-04 静的SAPの独立算術照合
+
+対象はV-04とAC-08のうち計算値の再現性に限る。Chennamsetty et al.は各中心原子から距離R内の残基について、近傍側鎖の露出面積を完全露出ALA-X-ALAの側鎖面積で割り、Black–Mould疎水性を重み付けした寄与を合算すると定義している。元論文の計算はシミュレーション平均を含む。製品は登録座標に対する静的スナップショットとして表示し、その差を明示している。本検証は式の算術再現を対象とし、動的SAPや凝集予測の妥当性は評価しない。
+
+回帰時に空間セル高速化を介さない参照計算を`tests/sap_independent_reference.py`に追加した。参照側は選択鎖の原子と全近傍側鎖原子間の距離を直接走査し、5 Å境界を含む距離条件、原子寄与、残基平均、正の原子値合計を再計算する。両側で面積を比較可能にするためSASA計算とA-X-A参照表は共有するが、製品のSAP計算関数・セル事前選別は使わない。
+
+公開GDPa1 datasetとRCSB 1N8Z/7V5Nのハッシュを照合し、Trastuzumab 1N8Z Chain B、Bevacizumab 7V5N Chain B/Fの計3鎖を独立比較した。全3鎖でchain total差は`1.2e-13`以下、最大残基平均差は`1.2e-16`以下。登録構造マッピング、scored residue数も一致した。個別値・範囲・入力SHA-256は[独立算術照合JSON](docs/evidence/windows/priority-two/sap-independent-20261204.json)に記録した。
+
+公開入力の実行コマンドは`.venv\Scripts\python.exe tests\sap_independent_reference.py --dataset tmp\gdpa1\GDPa1_v1.2_20250814.csv --structure-dir tmp\gdpa1 --output docs\evidence\windows\priority-two\sap-independent-20261204.json`。この追加後に全回帰試験233件も通過した。
+
+これは同じBiopython Shrake–Rupley実装を共有した静的計算の算術照合であり、独立SASA実装との検証ではない。入力構造に測定凝集値は含まれず、予測性能・因果・実験的妥当性は示さない。AC-08全体、V-04全体の受入は継続する。
