@@ -57,6 +57,28 @@
       "sequence_positions": [96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108]
     }
   },
+  "packaged_gui": {
+    "executable": "dist/AntibodyInsight/AntibodyInsight.exe",
+    "passed": true,
+    "webview2": "158.0.4370.45",
+    "javascript_errors": 0,
+    "candidate_component": "3C1 / Heavy chain",
+    "scheme": "IMGT",
+    "region": "CDR3",
+    "sequence_range_1_based_inclusive": [96, 108],
+    "active_sequence_position": 102,
+    "structure": "7DCC · Chain A",
+    "mapped_positions": 13,
+    "both_region_controls_select_same_range": true,
+    "unavailable_and_noncontiguous_assignments_leave_selection_unchanged": true,
+    "range_restored_after_restart": true,
+    "range_preserved_after_dock": true,
+    "range_visible_after_dock": {
+      "selected_positions": 13,
+      "visible_positions": 13,
+      "sequence_positions": [96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108]
+    }
+  },
   "regression": {
     "pytest": "241 passed in 19.89 s",
     "python_compile": "passed",
@@ -64,10 +86,16 @@
     "git_diff_check": "passed"
   },
   "distribution": {
-    "tested_for_this_change": false,
-    "reason": "An existing dist build predates this change; rebuilding was not attempted because C: had 0.24 GiB free and G: had 0.22 GiB.",
-    "baseline_executable_sha256": "D9FD11DEEDC573D567E4B3D4C62FBD82A2E32B0436FC61042F6F726CC4B15873",
-    "packaged_ui_assets_match_source": false
+    "tested_for_this_change": true,
+    "build_command": ".\\build.ps1",
+    "executable_sha256": "D9FD11DEEDC573D567E4B3D4C62FBD82A2E32B0436FC61042F6F726CC4B15873",
+    "executable_hash_changed_from_baseline": false,
+    "zip_bytes": 50760314,
+    "zip_sha256": "B0CBD2BDAE4A22A54704CE8BCD3D827827B7FCDC1BBDAD6FC0563A17AB8B9AD8",
+    "zip_crc": "passed",
+    "zip_executable_hash_matches": true,
+    "packaged_ui_assets_match_source": true,
+    "build_warnings": ["pycparser.lextab", "pycparser.yacctab", "tzdata"]
   },
   "artifacts": "Raw replay data, sequence, measurements, coordinates, and screenshots remain local under tmp/p3-numbered-region-20261204.",
   "not_assessed": [
