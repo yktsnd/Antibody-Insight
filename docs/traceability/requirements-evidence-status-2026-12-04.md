@@ -180,3 +180,12 @@ Q5・Q9・Q17・Q19・Q33・Q34、R-08・R-09、AC-17・AC-18、V-09・V-11・V-
 | AC-17（部分） | 表示範囲と残基選択の保存、新プロセスでの復元 | 同上 | 該当したビュー状態のみ。AC-17全体は未合格 |
 | V-09（部分） | 著者chain/residue番号から配列位置・3D構造残基までの対応 | 同上 | 一つの公開重鎖・二つのsource-defined linkで実測。全座標種・成熟配列等は未確認 |
 | V-10（部分） | 明示的ジスルフィド記録だけを位置依存表現に使う最小データ経路 | 同上 | 糖鎖、PTM、ADC、抗原、複合体、複数構造等は未検証でV-10全体は未完了 |
+
+## 2026-12-04 Q22/R-23の明示糖鎖位置連動
+
+| 対応 | 今回追加した確認 | 集約証拠 | 判定 |
+|---|---|---|---|
+| Q22・R-23 | `_chem_comp.type`で分類された糖成分と蛋白質間の明示共有結合を配列・構造上で表示 | [`public-glycan-replay.json`](../evidence/windows/priority-four/glycan-track-20261204/public-glycan-replay.json)<br>[初回画面](../evidence/windows/priority-four/glycan-track-20261204/1n8z-glycan-links.png)<br>[再開画面](../evidence/windows/priority-four/glycan-track-20261204/reopened-1n8z-glycan-links.png) | 1N8ZのAsn165/NAG766・Asn237/NAG738とソースGUIを実測。分岐を含む糖鎖組成や占有率等は未確認 |
+| AC-17（部分） | 1N8Zの糖鎖・結合注釈とposition 237、配列表示範囲の保存・新プロセス復元 | 同上 | 該当した構造/表示状態のみ。AC-17全体は未合格 |
+| V-09（部分） | PDB著者番号、polymer scheme、配列番号、3D残基選択の一致 | 同上 | 一つの公開抗原chain・二つの位置で実測。V-09全体は未判定 |
+| V-10（部分） | 糖成分分類・source connectionを使う位置注釈の最小表現 | 同上 | 全糖鎖組成、糖鎖結合構造、占有率、他修飾等は未検証でV-10全体は未完了 |

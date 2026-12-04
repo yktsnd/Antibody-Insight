@@ -24,9 +24,10 @@ def _unique_offset(fragment, sequence):
     return first
 
 
-def _cif_mapping_data(text, sequence, model):
+def _cif_mapping_data(text, sequence, model, data=None):
     """Join polymer positions to observed author keys. Unobserved positions stay empty."""
-    data = MMCIF2Dict(io.StringIO(text))
+    if data is None:
+        data = MMCIF2Dict(io.StringIO(text))
     def rows(category, fields):
         columns = [data.get(category + "." + field, []) for field in fields.split()]
         return zip(*columns) if len({len(col) for col in columns}) == 1 else ()
@@ -151,11 +152,12 @@ def pdb_mappings(text, sequence, model):
     return _pdb_mapping_data(text, sequence, model)[0]
 
 
-def _disulfide_links(text, filename, mappings):
+def _disulfide_links(text, filename, mappings, data=None):
     """Read only explicit source records and attach exact mapped sequence positions."""
     rows = []
     if filename.lower().endswith((".cif", ".mmcif")):
-        data = MMCIF2Dict(io.StringIO(text))
+        if data is None:
+            data = MMCIF2Dict(io.StringIO(text))
         names = (
             "_struct_conn.conn_type_id", "_struct_conn.id",
             "_struct_conn.ptnr1_auth_asym_id", "_struct_conn.ptnr1_auth_seq_id",
@@ -227,6 +229,84 @@ def _disulfide_links(text, filename, mappings):
     return result
 
 
+def _glycan_links(text, filename, mappings, data=None):
+    """Read explicit mmCIF protein-to-saccharide covalent links only."""
+    result = {chain: [] for chain in mappings}
+    if not filename.lower().endswith((".cif", ".mmcif")):
+        return result
+    if data is None:
+        data = MMCIF2Dict(io.StringIO(text))
+    component_ids = data.get("_chem_comp.id", [])
+    component_types = data.get("_chem_comp.type", [])
+    if len(component_ids) != len(component_types):
+        return result
+    sugars = {str(identifier).upper(): kind for identifier, kind in zip(component_ids, component_types, strict=True)
+              if "saccharide" in str(kind).casefold()}
+    if not sugars:
+        return result
+    names = (
+        "conn_type_id", "id", "ptnr1_auth_asym_id", "ptnr1_auth_seq_id",
+        "pdbx_ptnr1_PDB_ins_code", "ptnr1_label_comp_id",
+        "ptnr2_auth_asym_id", "ptnr2_auth_seq_id", "pdbx_ptnr2_PDB_ins_code",
+        "ptnr2_label_comp_id",
+    )
+    columns = [data.get("_struct_conn." + name, []) for name in names]
+    if len({len(column) for column in columns}) != 1:
+        return result
+    indexes = {}
+    for chain, positions in mappings.items():
+        index, duplicates = {}, set()
+        for position, author in enumerate(positions, 1):
+            if not author:
+                continue
+            key = (int(author[0]), str(author[1] or "").strip())
+            if key in index:
+                duplicates.add(key)
+            else:
+                index[key] = position
+        indexes[chain] = {key: value for key, value in index.items() if key not in duplicates}
+
+    seen = set()
+    for kind, record, chain1, number1, insertion1, comp1, chain2, number2, insertion2, comp2 in zip(*columns):
+        if str(kind).casefold() not in {"covale", "glycosyl", "glycosid"}:
+            continue
+        comp1, comp2 = str(comp1).strip().upper(), str(comp2).strip().upper()
+        left_is_sugar, right_is_sugar = comp1 in sugars, comp2 in sugars
+        if left_is_sugar == right_is_sugar:
+            continue
+        protein = (chain2, number2, insertion2, comp2) if left_is_sugar else (
+            chain1, number1, insertion1, comp1)
+        carbohydrate = (chain1, number1, insertion1, comp1) if left_is_sugar else (
+            chain2, number2, insertion2, comp2)
+
+        def endpoint(raw, chemical_type="", map_sequence=True):
+            chain, residue, insertion, name = raw
+            chain, residue = str(chain).strip(), str(residue).strip()
+            if not chain or chain in {".", "?"} or not residue.lstrip("-").isdigit():
+                return None
+            insertion = "" if str(insertion).strip() in {"", ".", "?"} else str(insertion).strip()
+            return {"chain": chain, "author_residue": [int(residue), insertion],
+                    "residue_name": str(name).strip().upper(),
+                    "sequence_position": indexes.get(chain, {}).get((int(residue), insertion))
+                    if map_sequence else None,
+                    "chemical_type": chemical_type}
+
+        site, sugar = endpoint(protein), endpoint(carbohydrate, sugars[carbohydrate[3]], False)
+        if site is None or sugar is None or site["sequence_position"] is None:
+            continue
+        identity = (site["chain"], tuple(site["author_residue"]),
+                    sugar["chain"], tuple(sugar["author_residue"]), sugar["residue_name"])
+        reverse = (sugar["chain"], tuple(sugar["author_residue"]),
+                   site["chain"], tuple(site["author_residue"]), sugar["residue_name"])
+        if identity in seen or reverse in seen:
+            continue
+        seen.add(identity)
+        connection = {"kind": "glycan", "source_record": str(record),
+                      "chemical_type": sugar["chemical_type"], "endpoints": [site, sugar]}
+        result[site["chain"]].append(connection)
+    return result
+
+
 def parse_coordinates(raw, filename, component):
     if len(raw) > LIMIT:
         raise ValueError("Coordinate file exceeds 24 MiB.")
@@ -245,15 +325,18 @@ def parse_coordinates(raw, filename, component):
     model = models[0]
     mappings = {}
     coverage = {}
+    cif_data = MMCIF2Dict(io.StringIO(text)) if is_cif else None
     if component["kind"] == "AA":
-        mappings, coverage = (_cif_mapping_data if is_cif else _pdb_mapping_data)(text,component["seq"],model)
+        mappings, coverage = (_cif_mapping_data(text,component["seq"],model,cif_data)
+                              if is_cif else _pdb_mapping_data(text,component["seq"],model))
     output = io.StringIO()
     writer = PDBIO()
     writer.set_structure(model)
     writer.save(output)
     return dict(raw=raw, sha=hashlib.sha256(raw).hexdigest(), filename=filename, display=output.getvalue(),
                 component=component["id"], mappings=mappings, coverage=coverage,
-                disulfides=_disulfide_links(text, filename, mappings), chains=[c.id for c in model])
+                disulfides=_disulfide_links(text, filename, mappings, cif_data),
+                glycans=_glycan_links(text, filename, mappings, cif_data), chains=[c.id for c in model])
 
 
 def preview(path, component):
@@ -273,7 +356,8 @@ def save(path, packet, chain, origin):
                    (uid(),packet["component"],packet["filename"],packet["sha"],now(),chain or "",origin,
                     packet["display"],json.dumps({"positions":packet["mappings"].get(chain,[]),
                         "coverage":packet.get("coverage",{}).get(chain),
-                        "disulfides":packet.get("disulfides",{}).get(chain,[]),"version":4})))
+                        "disulfides":packet.get("disulfides",{}).get(chain,[]),
+                        "glycans":packet.get("glycans",{}).get(chain,[]),"version":5})))
 
 
 def alpha_carbons(data):

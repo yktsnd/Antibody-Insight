@@ -1148,14 +1148,19 @@ class Desktop:
                     positions = mapping["positions"]
                     coverage = mapping.get("coverage")
                     disulfides = mapping.get("disulfides")
-                    if disulfides is None:
+                    glycans = mapping.get("glycans")
+                    if disulfides is None or glycans is None:
                         source = db.execute("SELECT bytes FROM source WHERE hash=?", (row["hash"],)).fetchone()
                         if source is not None:
                             detail = project.component_detail(self._path, component)
                             checked = structures.parse_coordinates(bytes(source["bytes"]), row["filename"], detail)
                             if checked["sha"] == row["hash"] and checked["mappings"].get(row["chain"], []) == positions:
-                                disulfides = checked.get("disulfides", {}).get(row["chain"], [])
+                                if disulfides is None:
+                                    disulfides = checked.get("disulfides", {}).get(row["chain"], [])
+                                if glycans is None:
+                                    glycans = checked.get("glycans", {}).get(row["chain"], [])
                     disulfides = disulfides or []
+                    glycans = glycans or []
                 elif mapping:
                     raw = db.execute("SELECT bytes FROM source WHERE hash=?", (row["hash"],)).fetchone()[0]
                     detail = project.component_detail(self._path,component)
@@ -1163,14 +1168,16 @@ class Desktop:
                     positions = checked["mappings"].get(row["chain"],[])
                     coverage = checked.get("coverage",{}).get(row["chain"])
                     disulfides = checked.get("disulfides",{}).get(row["chain"],[])
+                    glycans = checked.get("glycans",{}).get(row["chain"],[])
                 else:
                     positions = []
                     coverage = None
                     disulfides = []
+                    glycans = []
                 if coverage is None and positions:
                     coverage = [1, len(positions)]
                 return dict(dict(row), component=component, mapping=positions,
-                            coverage=coverage, disulfides=disulfides)
+                            coverage=coverage, disulfides=disulfides, glycans=glycans)
 
     def overlay(self,session,component,fixed_key,moving_component,moving_key,bounds=None):
         from .alignment import align_pair
