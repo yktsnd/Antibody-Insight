@@ -196,3 +196,11 @@ Q5・Q9・Q17・Q19・Q33・Q34、R-08・R-09、AC-17・AC-18、V-09・V-11・V-
 |---|---|---|---|
 | Q22・R-23（部分） | 明示された実験/推定 qualifier を配列feature上で区別し、不明な値をUnknownのまま表示 | [`feature-track-replay.json`](../evidence/windows/priority-four/q22-evidence-status-20261204/source/feature-track-replay.json)<br>[単一残基表示](../evidence/windows/priority-four/q22-evidence-status-20261204/source/single-residue-evidence-status.png)<br>[再開後](../evidence/windows/priority-four/q22-evidence-status-20261204/source/reopened-feature-range.png) | 合成GenBank fixtureのソースGUI初回/別プロセス再開で実測。実データ・配布版・他のQ22/R-23注釈要件は未確認 |
 | AC-17（部分） | 注釈範囲選択を保存し、別プロセスで選択と状態表示を復元 | 同上 | このfeature選択経路のみを確認。AC-17全体は未合格 |
+
+## 2026-12-04 R-23の公開GenBank実注釈照合
+
+| 対応 | 今回追加した確認 | 集約証拠 | 判定 |
+|---|---|---|---|
+| R-23（部分） | 実NG_046887.1の15件`experiment` qualifierと2件status qualifierなしのfeatureを配列トラック表示 | [`public-annotation-evidence-replay.json`](../evidence/windows/priority-four/q22-evidence-status-20261204/public/public-annotation-evidence-replay.json)<br>[初回](../evidence/windows/priority-four/q22-evidence-status-20261204/public/ng-046887-experiment-track.png)<br>[再開](../evidence/windows/priority-four/q22-evidence-status-20261204/public/reopened-ng-046887-experiment-track.png) | GenBank importとソースGUI初回/再開を実測。人OPSIN-LCRの一般注釈であり抗体/Q22全体は未確認 |
+| AC-05・V-02（部分） | 実GenBank qualifier・配列・source filenameのimport/tooltip表示 | 同上 | NG_046887.1の一経路のみ。要求全体は未判定 |
+| AC-17（部分） | Experimental annotationの選択・状態・表示範囲を新プロセスで復元 | 同上 | 該当feature経路のみ。AC-17全体は未合格 |
