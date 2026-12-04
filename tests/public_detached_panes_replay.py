@@ -151,6 +151,19 @@ def visible_selected_range(page):
     }""")
 
 
+def structure_residue_styles(page, positions):
+    return page.evaluate("""positions => positions.map(position => {
+      const mapped=coordinates?.mapping?.[position-1];
+      if(!mapped)return {position,mapped:false};
+      const [resi,insertion]=mapped;
+      const atoms=fixedModel.atoms.filter(atom=>atom.chain===coordinates.chain&&
+        Number(atom.resi)===Number(resi)&&String(atom.icode||"").trim()===String(insertion||"").trim()&&
+        !atom.hetflag);
+      const colors=[...new Set(atoms.map(atom=>atom.style?.stick?.color).filter(Boolean))];
+      return {position,mapped:true,author_residue:[resi,insertion||""],atom_count:atoms.length,stick_colors:colors};
+    })""", positions)
+
+
 def click_structure_residue(page, current_position):
     target = page.evaluate("""currentPosition => {
       if (!viewer || !fixedModel || !coordinates?.mapping) throw new Error("Structure is not ready");
@@ -427,6 +440,13 @@ def exercise(path, out, executable, setup):
             .to_have_attribute("data-range-selected", "true")
         expect(structures.locator("#coordinate")).to_contain_text(coordinate_active)
         expect(structures.locator("#coordinate")).to_contain_text(range_label)
+        structure_range_styles = structure_residue_styles(
+            structures, list(range(region_start, region_end + 1)))
+        assert len(structure_range_styles) == span_length, structure_range_styles
+        for item in structure_range_styles:
+            expected_color = "#d77217" if item["position"] == active_region_position else "#40a89c"
+            assert item["mapped"] and item["atom_count"] and \
+                item["stick_colors"] == [expected_color], item
 
         # A single-position click clears the previous span; the numbered band then restores it.
         active_residue = sequences.locator(
@@ -452,6 +472,7 @@ def exercise(path, out, executable, setup):
         result["numbered_region_selection"] = {
             "scheme": "IMGT", "region": "CDR3", "sequence_range": [region_start, region_end],
             "mapped_structure_positions": mapped_positions, "total_sequence_positions": span_length,
+            "all_mapped_range_residues_teal_except_active_orange": True,
             "go_to_region_and_band_select_exact_same_span": True,
             "main_sequence_and_structure_state_synchronized": True,
             "unavailable_and_noncontiguous_assignments_leave_selection_unchanged": True,

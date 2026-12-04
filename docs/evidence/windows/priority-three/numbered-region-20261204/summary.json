@@ -56,6 +56,13 @@
       "visible_positions": 13,
       "sequence_positions": [96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108]
     },
+    "structure_range_highlight": {
+      "validated_positions": 13,
+      "all_positions_have_mapped_atoms": true,
+      "range_residue_color": "#40a89c",
+      "active_position": 102,
+      "active_residue_color": "#d77217"
+    },
     "sequences_hidden_and_restored": true,
     "selection_preserved_while_hidden": true,
     "all_selected_residues_visible_after_restore": 13
@@ -81,12 +88,19 @@
       "visible_positions": 13,
       "sequence_positions": [96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108]
     },
+    "structure_range_highlight": {
+      "validated_positions": 13,
+      "all_positions_have_mapped_atoms": true,
+      "range_residue_color": "#40a89c",
+      "active_position": 102,
+      "active_residue_color": "#d77217"
+    },
     "sequences_hidden_and_restored": true,
     "selection_preserved_while_hidden": true,
     "all_selected_residues_visible_after_restore": 13
   },
   "regression": {
-    "pytest": "241 passed in 21.92 s",
+    "pytest": "241 passed in 23.12 s",
     "python_compile": "passed",
     "javascript_syntax": "passed",
     "git_diff_check": "passed"
