@@ -1,0 +1,65 @@
+{
+  "recorded_on": "2026-12-04",
+  "traceability": {
+    "interview_questions": ["Q1", "Q2", "Q3", "Q4", "Q11", "Q20", "Q35", "Q42"],
+    "requirements": ["R-18", "R-23", "R-27", "R-29", "R-32"],
+    "acceptance": ["AC-07"],
+    "technical_validation": ["V-03", "V-07", "V-09", "V-17"]
+  },
+  "dataset": {
+    "name": "GDPa1_v1.2_20250814.csv",
+    "sha256": "4fed9d17118d587a46b369e2dd40941f42506e40a7850d8d896de37742a29c37",
+    "source_data_and_per_candidate_values_committed": false
+  },
+  "workflow": {
+    "candidates": 9,
+    "reported_measurement_rows": 27,
+    "reported_titer_paired_with_source_dna_and_protein": true,
+    "whole_cds_cai_and_tai_recomputed_from_source_dna": true,
+    "titer_by_calculated_cai_plot_points": 9,
+    "companion_calculated_rna_mfe_replay": "docs/evidence/windows/priority-two/gdpa1-titer-rna-mfe-20261203/summary.json",
+    "exact_structure_chain_mappings": 11,
+    "exactly_mapped_candidates": 8,
+    "unmapped_candidate_remains_unlinked": true,
+    "save_fresh_process_reopen_restores_candidate_metrics_plot_and_structure": true,
+    "exports_checked": ["comparison workbook", "results CSV", "FASTA", "plot PNG", "structure PNG", "sequence SVG"],
+    "all_physical_sample_ids_left_blank": true,
+    "unreported_batch_replicate_error_and_n_left_unknown": true
+  },
+  "source_gui": {
+    "initial_pass": true,
+    "fresh_process_reopen_pass": true,
+    "webview2": "158.0.4370.45",
+    "unexpected_page_errors": 0,
+    "screenshots": 29
+  },
+  "local_dist_gui": {
+    "initial_pass": true,
+    "fresh_process_reopen_pass": true,
+    "webview2": "158.0.4370.45",
+    "unexpected_page_errors": 0,
+    "tested_executable_path": "dist/AntibodyInsight/AntibodyInsight.exe",
+    "tested_executable_sha256": "d9fd11deedc573d567e4b3d4d62fbd82a2e32b0436fc61042f6f726cc4b15873",
+    "screenshots": 29
+  },
+  "local_distribution_integrity": {
+    "windows_zip_path": "dist/AntibodyInsight-Windows-x64.zip",
+    "windows_zip_bytes": 50760051,
+    "windows_zip_sha256": "53797ab91f12376b8cf8a1459cf16f38ba921e0c39d2098f6fb75757a402341c",
+    "zip_crc_check": "passed",
+    "bundled_executable_matches_tested_executable": true
+  },
+  "visual_evidence_retained_locally": {
+    "root": "tmp/ac07-clean-pass-20261204/replay/",
+    "examples": ["source/titer-versus-cai.png", "package/workspace-after-restart.png", "package/codon-metrics-after-restart.png"],
+    "full_gui_report_and_research_values_committed": false
+  },
+  "individual_measurement_and_calculation_values_included": false,
+  "acceptance_interpretation": "The v1.1 route requires a reported expression value linked to calculated codon/RNA indicators through sequence and structure navigation; it does not require measured mRNA. This verifies the defined public-data workflow, not prediction validity or product-wide acceptance.",
+  "scientific_limits": [
+    "RNAfold MFE is calculated from source DNA and is not measured RNA abundance or structure.",
+    "The public summary does not map candidate-specific production batches or physical samples; replicate errors and n remain unknown.",
+    "No causal effect or predictive validity is claimed.",
+    "The local dist artifact replayed here is identified by its hash above; this record does not claim an AC-07 rerun on the separate executable hash recorded in other current-build evidence."
+  ]
+}
