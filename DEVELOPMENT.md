@@ -1519,3 +1519,9 @@ FreeSASAによる独立SASA比較も評価したが、このWindows/Python 3.12�
 変更後の全回帰試験241件（17.47秒）、再走/生成スクリプトのPython構文、集約JSONの読込、`git diff --check`が通過した。製品実行コードと依存一覧は変更していない。
 
 この結果は一つの公開構造で外部結果の著者座標→配列位置→同構造上の表示/色を確認した部分証拠であり、別ツール形式、候補間の実研究比較、修飾・糖鎖を含む分子範囲、研究者による受入を検証していない。AC-15および製品全体の合格は宣言しない。製品コード・実行依存・ライセンス区分は変更していない。
+
+# 2026-12-04 検証生成物の整理
+
+Cドライブの空きが85,741,568 bytesまで減少していることを確認した。`tmp/ac24-old-dist-20261204/`（旧配布フォルダー複製、96,351,311 bytes）、`tmp/ac24-old-dist-zip-20261204.zip`（同旧版の複製ZIP、37,628,651 bytes）、PyInstaller中間生成物`build/AntibodyInsight/`（46,847,803 bytes）、`.pytest_cache/`（26,259 bytes）を削除し、182,063,104 bytesを回収した。最新の`dist/AntibodyInsight/`と`dist/AntibodyInsight-Windows-x64.zip`は保持し、ZIP SHA-256 `b0cbd2bdae4a22a54704ce8bcd3d827827b7fcdc1bbdad6fc0563a17ab8b9ad8`を照合した。削除後のCドライブ空きは267,804,672 bytes。
+
+検証用の一時ファイルと公開データ取得物が誤ってGitへ入らないよう`.gitignore`に`tmp/`を追加した。`docs/evidence/`の集約証拠と配布物は削除していない。共有のpnpm/npm/Python/ブラウザーキャッシュとユーザーデータには触れていない。PyInstaller中間物は次の配布ビルドで再生成される。
