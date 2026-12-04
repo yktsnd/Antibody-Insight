@@ -1372,3 +1372,9 @@ Q41の「凝集率の差を説明できそうな特徴は？」に対して、�
 正常例は合成Example ProjectでExample recoveryとSynthetic feature scoreの2候補を散布図にし、登録された合成Peptideのposition 2を保ちながらStructuresをSurface表現・Kyte–Doolittle着色へ変更すること。境界例は同じ系列のX/Y選択、未登録構造、AA以外へのHydropathy指定、構造のないcomponentへのSurface指定、未対応の表現名、SAPの直接指定を拒否し、研究記録を変えないこと。共有ビュー更新時に構造IDが変わらず色または表現だけ変わるケースでは、既存3Dビューを再描画する。
 
 31件のAI/MCP・Excel関連試験を通過した。Windows WebView2のループバックOllama stub再走では、X/Y選択、2候補のPlotly scatter、n<3の係数非表示、構造chain A・author residue 10A、van der Waals SurfaceとHydropathyの凡例、測定記録不変、JavaScript例外0件を照合し、画面を目視した。[4ペイン画面証拠](docs/evidence/ai-q41-scatter-hydropathy.png)。試験値は画面連動確認用の合成値であり、凝集率や実抗体の説明には使っていない。実Ollama、実研究Projectでの解釈、配布EXEでの連動、実抗体のCDR-H3対応は未検証であり、R-38/AC-26全体の合格とはしない。
+
+#### 計算特徴量と未算出候補の表示（Q13・Q41）
+
+Q13の「全部強調・提案するのもやりすぎ」という判断に沿い、未算出だけを理由に候補を推薦・順位付けせず、既存の計算系列と値のない候補を同じ画面へ選ぶ。MCPは`get_observations`でmetricの正確な記録を確認した後、`show_research_view`で計算系列を選び、対象候補の配列画面を開く。通常のProject計算結果とPlotの欠測表示をそのまま用い、AI独自の数値・ランキングは作らない。
+
+Windows WebView2再走では合成GenBank配列に既存のCAI/tAI計算を実行し、Example A/BのCAI記録を得た。CDSは存在するがCAIを計算・保存していないExample Cを選択し、Plotsには2件のSequence computed値と1候補の欠測が表示されること、Sequencesの選択metricと保存stateが一致すること、相談前後でProject観察記録が変化しないことを確認した。コンポーネント選択とPlot metricを同時に共有する際、画面のmetric selectorが前の値を残す欠陥も再走で見つけたため、選択後に既存Plot軸を同期・再計算した。[4ペイン画面証拠](docs/evidence/ai-q41-unmeasured-computed-feature.png)。fixture値・CAI結果はテスト専用の合成配列によるもので、実抗体のDevelopabilityや実験候補の優先度を示さない。実研究Projectの不足値判定・科学的解釈・実Ollamaおよび配布版連動は未確認。

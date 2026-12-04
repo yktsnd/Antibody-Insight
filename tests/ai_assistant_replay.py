@@ -19,6 +19,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "tests"))
 from antibody_insight import example, imports, project, references
+from antibody_insight.desktop import Desktop
 from file_replay import choose_file
 
 
@@ -93,6 +94,15 @@ class LocalModel(BaseHTTPRequestHandler):
                         "structure_color": "hydropathy", "structure_style": "surface",
                     }}},
                 ]}
+            elif "unmeasured" in prompt and "cai" in prompt:
+                series = next(item for item in overview["metric_series"]
+                              if item["metric"] == "CAI" and item["data_kind"] == "Sequence computed")
+                type(self).unmeasured_metric = series["view_key"]
+                response = {"role": "assistant", "content": "", "tool_calls": [
+                    {"function": {"name": "get_observations", "arguments": {
+                        "metric": "CAI", "limit": 100,
+                    }}},
+                ]}
             elif "structure" in prompt:
                 component = next(item for item in overview["components"]
                                  if item["candidate"] == "Example A" and item["label"] == "Peptide")
@@ -147,9 +157,28 @@ class LocalModel(BaseHTTPRequestHandler):
                         "metric_key": series, "position": 6,
                     }}},
                 ]}
+        elif last_tool.get("tool_name") == "get_observations" and "unmeasured" in prompt:
+            observations = json.loads(last_tool["content"])
+            overview = next(json.loads(message["content"]) for message in messages
+                            if message.get("role") == "tool" and message.get("tool_name") == "get_project_overview")
+            scored = {row["candidate_id"] for row in observations["records"]
+                      if row.get("kind") == "Sequence computed" and row.get("metric") == "CAI"}
+            missing = next(candidate for candidate in overview["candidates"] if candidate["id"] not in scored)
+            component = next(item for item in overview["components"]
+                             if item["candidate_id"] == missing["id"] and item["label"] == "Unscored CDS")
+            type(self).unmeasured_candidate = missing["id"]
+            type(self).unmeasured_component = component["id"]
+            response = {"role": "assistant", "content": "", "tool_calls": [
+                {"function": {"name": "show_research_view", "arguments": {
+                    "component_id": component["id"], "metric_key": type(self).unmeasured_metric,
+                    "x_metric_key": "", "reference_distribution_key": "",
+                }}}
+            ]}
         else:
             response = {"role": "assistant", "content": (
-                "Plots shows the synthetic feature score against the recorded Example recovery values as a descriptive two-candidate comparison; no correlation coefficient is reported. The selected Example A peptide structure uses the existing Kyte-Doolittle residue hydropathy coloring. These synthetic values do not explain aggregation."
+                "The existing CAI series contains sequence-computed values for Example A and Example B. Example C has a DNA coding sequence but no saved CAI result; its sequence is selected, and Plots shows two values plus one candidate without a value. Missingness alone does not rank it or establish experimental performance."
+                if "unmeasured" in prompt and "cai" in prompt else
+                "Plots shows the synthetic feature score against the recorded Example recovery values as a descriptive two-candidate comparison; no correlation coefficient is reported. The selected Example A peptide structure uses the existing van der Waals surface with Kyte-Doolittle residue hydropathy coloring. These synthetic values do not explain aggregation."
                 if "hydropathy" in prompt or "scatter" in prompt else
                 "Example A Peptide is shown at sequence position 2; it maps to author residue 10A in registered chain A."
                 if "structure" in prompt else
@@ -203,6 +232,21 @@ def replay(output: Path, executable=None):
     project_path = output / "Synthetic assistant replay.ais"
     project.create_project(project_path)
     example.populate(project_path)
+    for candidate, fixture, label in (
+            ("Example B", ROOT / "tests" / "fixtures" / "cds_reverse.gb", "Annotated precursor"),
+            ("Example C", ROOT / "tests" / "fixtures" / "cds_plus.gb", "Unscored CDS")):
+        packet = imports.parse_file(fixture)
+        project.commit(project_path, packet, [{"candidate": candidate, "component": label}])
+    analysis_app = Desktop(project_path)
+    analysis_state = analysis_app.current()
+    candidate_labels = {row["id"]: row["label"] for row in analysis_state["candidates"]}
+    for candidate in ("Example A", "Example B"):
+        component = next(row for row in analysis_state["components"]
+                         if candidate_labels[row["candidate"]] == candidate and row["label"] == "Annotated precursor")
+        detail = project.component_detail(project_path, component["id"])
+        feature_index = next(index for index, item in enumerate(detail["features"]) if item["type"] == "CDS")
+        analysis = analysis_app.calculate_codon_metrics(analysis_state["session"], component["id"], feature_index, "human")
+        assert analysis["reused"] is False
     reference_packet = references.parse_file(ROOT / "examples" / "references" / "tap2-clinical-stage.aipref.json")
     distribution = next(item for item in reference_packet["distributions"]
                         if item["id"] == "total-cdr-length")
@@ -385,6 +429,26 @@ def replay(output: Path, executable=None):
             page.screenshot(path=str(output / "ai-scatter-hydropathy-workbench.png"), clip={
                 "x": 0, "y": 0, "width": min(875, viewport["width"]), "height": viewport["height"],
             })
+            before_unmeasured = page.evaluate("async()=>await window.pywebview.api.current()")
+            page.locator("#assistantInput").fill(
+                "Show the existing CAI distribution and select the unmeasured candidate without ranking it.")
+            page.locator("#assistantSend").click()
+            expect(page.locator("#assistantMessages")).to_contain_text(
+                "Missingness alone does not rank it", timeout=30000)
+            expect(page.locator("#identity")).to_contain_text("Example C / Unscored CDS", timeout=20000)
+            expect(page.locator("#plotInfo")).to_contain_text("2 sequence values", timeout=15000)
+            expect(page.locator("#plotInfo")).to_contain_text("1 candidate without a plotted value", timeout=15000)
+            unmeasured_view = page.evaluate("async()=>await window.pywebview.api.current()")
+            assert unmeasured_view["state"]["component"] == LocalModel.unmeasured_component
+            assert json.loads(unmeasured_view["state"]["metric"])[0] == "CAI"
+            assert page.locator("#metric").input_value() == unmeasured_view["state"]["metric"]
+            assert unmeasured_view["state"]["xMetric"] == ""
+            assert before_unmeasured["observations"] == unmeasured_view["observations"]
+            assert page.locator("#plot .scatterlayer .trace").count() > 0
+            page.screenshot(path=str(output / "ai-unmeasured-feature.png"))
+            page.screenshot(path=str(output / "ai-unmeasured-feature-workbench.png"), clip={
+                "x": 0, "y": 0, "width": min(875, viewport["width"]), "height": viewport["height"],
+            })
             expect(page.locator("#aiMapWorkbook")).to_be_enabled()
             page.locator("#import").click()
             expect(page.locator("#importDialog")).to_be_visible()
@@ -449,6 +513,11 @@ def replay(output: Path, executable=None):
             assert any(name == "show_research_view" and arguments.get("structure_color") == "hydropathy"
                        and arguments.get("x_metric_key") == LocalModel.selected_scatter_x
                        for name, arguments in calls)
+            assert any(name == "get_observations" and arguments.get("metric") == "CAI"
+                       for name, arguments in calls)
+            assert any(name == "show_research_view" and arguments.get("component_id") == LocalModel.unmeasured_component
+                       and arguments.get("metric_key") == LocalModel.unmeasured_metric
+                       for name, arguments in calls)
             assert all(request["model"] == "replay-local" for request in LocalModel.requests)
             assert all(request["stream"] is False for request in LocalModel.requests)
             page.screenshot(path=str(output / "assistant-workspace.png"), full_page=True)
@@ -456,7 +525,8 @@ def replay(output: Path, executable=None):
                        "endpoint_host": "127.0.0.1", "cloud_model_filtered": True,
                        "mcp_tool_calls": ["get_project_overview", "get_observations", "show_research_view"],
                        "sequence_comparison": "Example B Reporter aligned to Example A Reporter; difference at position 6",
-                       "scatter_and_hydropathy": "synthetic two-candidate descriptive scatter shown with registered Example A peptide colored by Kyte-Doolittle hydropathy",
+                       "scatter_and_hydropathy": "synthetic two-candidate descriptive scatter shown with registered Example A van der Waals peptide surface colored by Kyte-Doolittle hydropathy",
+                       "computed_feature_missing_candidate": "existing CAI values for Example A/B queried; Example C has an annotated CDS but no saved CAI, and is selected in Sequences while Plots shows two computed values and one candidate without a value",
                        "reference_overlay": "local TAP Total CDR Length reference; matching axis selected in Plots",
                        "reference_condition_mismatch": "candidate value excluded by default in the GUI",
                        "recorded_observation_query": "exact Example B value and sample/conditions/source returned through get_observations",

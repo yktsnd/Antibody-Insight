@@ -131,6 +131,9 @@ async function applySharedView(event) {
   try {
     if (view.component !== previous.component && selectedComponent()) {
       await select(view.component, true);
+      by("metric").value = view.metric || "";
+      by("xMetric").value = view.xMetric || "";
+      await prepareAxes();
       return;
     }
     const referenceChanged = view.reference !== previous.reference;
