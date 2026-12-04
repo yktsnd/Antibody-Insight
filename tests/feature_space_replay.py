@@ -105,10 +105,24 @@ def exercise_first(page,pid,output,feature_ids,unrecorded_candidate,plot_details
     status_key=_status_key(page,"Titer")
     page.locator("#featureSpaceMeasurement").select_option(status_key)
     page.wait_for_function("()=>document.querySelectorAll('#plot .point').length===10",timeout=60000)
+    cluster_input=page.locator("#featureSpaceClusterCount")
+    cluster_input.fill("3")
+    cluster_input.press("Tab")
+    page.wait_for_function("() => {const text=document.querySelector('#featureSpaceStatus')?.textContent||'';return text&&!text.includes('Calculating from saved computed values')}",timeout=60000)
+    ward_status=page.locator("#featureSpaceStatus").inner_text()
+    if "3 exploratory Ward groups" not in ward_status:
+        plot_details["ward_failure_status"]=ward_status
+        plot_details["cluster_input"]=page.evaluate("() => ({value:document.querySelector('#featureSpaceClusterCount')?.value, saved:view?.featureSpaceClusterCount})")
+        page.screenshot(path=str(output/"ward-clustering-failure.png"))
+        raise AssertionError(plot_details)
     expect(page.locator("#featureSpaceLoadingsPanel")).to_be_visible()
     expect(page.locator("#featureSpaceLoadings tr")).to_have_count(3)
     expect(page.locator("#featureSpaceStatus")).to_contain_text("1 without a measurement record")
     observed=page.locator("#plot").evaluate("element=>element.data[0].customdata")
+    groups=page.locator("#plot").evaluate("element=>element.data[0].customdata.map(row=>row[10])")
+    assert len(set(groups))==3 and all(value.startswith("Exploratory Ward group ") for value in groups),groups
+    assert page.locator("#featureSpaceLegend .feature-space-key[data-kind='cluster']").count()==3
+    plot_details["ward_groups"]=groups
     missing=[row for row in observed if row[1]==unrecorded_candidate]
     assert len(missing)==1 and missing[0][2]=="unmeasured",missing
     assert page.locator("#plot").evaluate("element=>element.layout.xaxis.title.text.startsWith('PC1 · ')")
@@ -125,7 +139,7 @@ def exercise_first(page,pid,output,feature_ids,unrecorded_candidate,plot_details
     page.mouse.move(2,2)
     plot_details.update(page.evaluate("""() => ({
       description:renderedPlot?.description,featureSpace:renderedPlot?.featureSpace,
-      candidate_count:renderedPlot?.candidates?.length})"""))
+      candidate_count:renderedPlot?.candidates?.length,cluster_count:view?.featureSpaceClusterCount})"""))
     assert plot_details.get("description") and plot_details.get("featureSpace") is True,plot_details
     page.screenshot(path=str(output/"pca-public-gdpa1.png"))
     page.locator("#exportPlot").click()
@@ -149,7 +163,10 @@ def exercise_reopen(page,pid,output,feature_ids,unrecorded_candidate):
     assert set(page.locator("#featureSpaceFeatures input:checked").evaluate_all("items=>items.map(x=>x.value)"))=={
         feature_ids["cai"],feature_ids["tai"]}
     expect(page.locator("#featureSpaceMeasurement")).to_have_value(feature_ids["status"])
+    expect(page.locator("#featureSpaceClusterCount")).to_have_value("3")
     page.wait_for_function("()=>document.querySelectorAll('#plot .point').length===10",timeout=60000)
+    expect(page.locator("#featureSpaceStatus")).to_contain_text("3 exploratory Ward groups")
+    assert page.locator("#plot").evaluate("element=>new Set(element.data[0].customdata.map(row=>row[10])).size")==3
     expect(page.locator("#featureSpaceStatus")).to_contain_text("1 without a measurement record")
     expect(page.locator("#identity")).to_contain_text(unrecorded_candidate)
     page.screenshot(path=str(output/"pca-public-gdpa1-reopened.png"))
@@ -167,7 +184,7 @@ def verify(output,data_dir,executable=None):
         source=run(db,output,False,executable,first)
 
         axes=[json.loads(feature_ids["cai"]),json.loads(feature_ids["tai"])]
-        result=feature_space.calculate(db,axes,json.loads(feature_ids["status"]))
+        result=feature_space.calculate(db,axes,json.loads(feature_ids["status"]),3)
         ratios=result["explained_variance"]
         if len(result["scores"])!=10 or not 0<ratios[1]<=ratios[0]<1:
             raise AssertionError("The selected public calculated features do not produce a two-dimensional PCA.")
@@ -184,7 +201,10 @@ def verify(output,data_dir,executable=None):
                         for feature in result["features"]],
             "method":{"method":result["method"],"scaling":result["scaling"],"missing":result["missing"],
                 "component_sign":result["component_sign"],"experimental_values_used_in_coordinates":False,
-                "pca_is_clustering":False,"explained_variance":ratios,
+                "pca_is_clustering":False,"clustering":result["clustering"],
+                "experimental_values_used_in_groups":False,
+                "group_assignments":{row["label"]:row["cluster"] for row in result["scores"]},
+                "explained_variance":ratios,
                 "loadings":result["loadings"],"candidate_count":result["candidate_count"],
                 "included_count":result["included_count"],"excluded_candidates":result["excluded_candidates"]},
             "gui":{"source_run":{key:source.get(key) for key in ("pass","webview","errors","observations")},
@@ -195,6 +215,7 @@ def verify(output,data_dir,executable=None):
                 "screenshots_visually_inspected":False},
             "limits":["The additional public sequence is intentionally missing from this Project only; the source study contains a reported Titer.",
                 "This replay validates the selected CAI/tAI feature path; it does not establish a universal biologically meaningful feature set or clustering validity.",
+                "Ward groups are exploratory and are not validated as biologically meaningful, predictive, or candidate-ranking output.",
                 "The full AC-14 acceptance and V-08 remain broader than this one real-data workflow."]},indent=2),encoding="utf-8")
 
 

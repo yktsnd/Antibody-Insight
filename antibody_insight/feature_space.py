@@ -1,4 +1,5 @@
 """PCA over explicitly selected, saved computed candidate features."""
+import heapq
 import math
 
 import numpy as np
@@ -54,7 +55,55 @@ def _measurement_status(candidates, observations, summaries, axis):
     return result
 
 
-def calculate(path, feature_axes, measured_axis=None):
+def _ward_cluster_labels(matrix, cluster_count):
+    """Return deterministic Ward groups from sample-SD-standardized observations."""
+    count = int(matrix.shape[0])
+    if type(cluster_count) is not int or not 2 <= cluster_count < count:
+        raise ValueError(f"Choose between 2 and {max(1, count - 1)} exploratory groups for {count} complete candidates.")
+
+    clusters = {
+        index: dict(members=[index], count=1, center=matrix[index].copy())
+        for index in range(count)
+    }
+
+    def merge_cost(left, right):
+        a, b = clusters[left], clusters[right]
+        delta = a["center"] - b["center"]
+        return (a["count"] * b["count"] / (a["count"] + b["count"])) * float(np.dot(delta, delta))
+
+    queue = []
+    for left in range(count):
+        for right in range(left + 1, count):
+            heapq.heappush(queue, (merge_cost(left, right), left, right))
+
+    next_id = count
+    while len(clusters) > cluster_count:
+        while queue:
+            cost, left, right = heapq.heappop(queue)
+            if left in clusters and right in clusters:
+                break
+        else:
+            raise ValueError("Ward clustering could not form the requested groups.")
+
+        a, b = clusters.pop(left), clusters.pop(right)
+        merged_count = a["count"] + b["count"]
+        center = (a["center"] * a["count"] + b["center"] * b["count"]) / merged_count
+        clusters[next_id] = dict(members=a["members"] + b["members"], count=merged_count, center=center)
+        for other in clusters:
+            if other != next_id:
+                first, second = sorted((other, next_id))
+                heapq.heappush(queue, (merge_cost(first, second), first, second))
+        next_id += 1
+
+    labels = [None] * count
+    ordered = sorted(clusters.values(), key=lambda cluster: min(cluster["members"]))
+    for label, cluster in enumerate(ordered, start=1):
+        for member in cluster["members"]:
+            labels[member] = label
+    return labels
+
+
+def calculate(path, feature_axes, measured_axis=None, cluster_count=None):
     """Calculate a transparent 2D PCA; measured series only annotates the points."""
     if not isinstance(feature_axes, list) or len(feature_axes) < 2:
         raise ValueError("Select at least two calculated features for PCA.")
@@ -159,6 +208,12 @@ def calculate(path, feature_axes, measured_axis=None):
     if len(active_features) < 2:
         raise ValueError("PCA needs at least two selected features with non-zero variance.")
     standardized = standardized[:, :len(active_features)]
+    cluster_labels, clustering_error = None, None
+    if cluster_count is not None:
+        try:
+            cluster_labels = _ward_cluster_labels(standardized, cluster_count)
+        except ValueError as exc:
+            clustering_error = str(exc)
     left, singular, right = np.linalg.svd(standardized, full_matrices=False)
     if len(singular) < 2 or singular[1] <= singular[0] * 1e-12:
         raise ValueError("The selected features do not define two varying principal components.")
@@ -172,6 +227,7 @@ def calculate(path, feature_axes, measured_axis=None):
         status = measured_status[candidate["id"]]
         score_rows.append(dict(candidate=candidate["id"], label=candidate["label"],
                                pc1=float(score[0]), pc2=float(score[1]),
+                               cluster=cluster_labels[len(score_rows)] if cluster_labels is not None else None,
                                feature_values=[float(_values[column]) for column in active_columns],
                                feature_samples=[
                                    feature_samples[column][candidate["id"]][0]
@@ -182,6 +238,11 @@ def calculate(path, feature_axes, measured_axis=None):
                                                 for column in active_columns],
                                measurement=status["state"], measured_value=status["value"],
                                measurement_basis=status["basis"]))
+    clustering=(dict(method="Ward minimum-variance hierarchical clustering", distance="Euclidean",
+                     preprocessing="Same sample-SD z-score as PCA", group_count=cluster_count,
+                     tie_breaker="Stable linkage creation order; leaves follow Project candidate order",
+                     interpretation="Exploratory only")
+                if cluster_labels is not None else None)
     return dict(method="PCA", scaling="Mean-centered; each feature divided by its sample standard deviation (z-score).",
                 missing="Listwise complete for selected calculated features; no imputation.",
                 component_sign="Principal-component signs are arbitrary.",
@@ -191,7 +252,8 @@ def calculate(path, feature_axes, measured_axis=None):
                 total_explained_variance=float(ratios[:2].sum()),
                 loadings=[dict(**feature, pc1=float(loadings[i, 0]), pc2=float(loadings[i, 1]))
                           for i, feature in enumerate(active_features)],
-                scores=score_rows, excluded_candidates=excluded_candidates,
+                scores=score_rows, excluded_candidates=excluded_candidates, clustering=clustering,
+                clustering_error=clustering_error,
                 measurement_series=_series_metadata(measured_axis) if measured_axis else None,
                 measurement_statuses={candidate["id"]: measured_status[candidate["id"]]
                                       for candidate in candidates})

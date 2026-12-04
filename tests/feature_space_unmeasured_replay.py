@@ -99,12 +99,21 @@ def _exercise_first(page, pid, output, setup, selected_keys, details):
     selected_keys["measurement"] = _measurement_key(page)
     page.locator("#featureSpaceMeasurement").select_option(selected_keys["measurement"])
     page.wait_for_function("()=>document.querySelectorAll('#plot .point').length===3", timeout=60000)
+    cluster_input = page.locator("#featureSpaceClusterCount")
+    cluster_input.fill("2")
+    cluster_input.press("Tab")
+    page.wait_for_function("() => (document.querySelector('#featureSpaceStatus')?.textContent||'').includes('2 exploratory Ward groups')", timeout=60000)
 
     trace = page.locator("#plot").evaluate("element=>element.data[0].customdata")
     labels = {row[1]: row[2] for row in trace}
     expected = {SOURCE: "measured", HUMAN: "unmeasured", MOUSE: "unmeasured"}
     if labels != expected:
         raise AssertionError({"expected_measurement_states": expected, "observed": labels})
+    cluster_labels = {row[1]: row[10] for row in trace}
+    if len(set(cluster_labels.values())) != 2 or any(not value.startswith("Exploratory Ward group ")
+                                                     for value in cluster_labels.values()):
+        raise AssertionError({"invalid_ward_group_labels": cluster_labels})
+    details["cluster_assignments"] = cluster_labels
     expect(page.locator("#featureSpaceStatus")).to_contain_text("1 with measured values")
     expect(page.locator("#featureSpaceStatus")).to_contain_text("2 without a measurement record")
     expect(page.locator("#featureSpaceLoadings tr")).to_have_count(3)
@@ -147,7 +156,10 @@ def _exercise_reopen(page, pid, output, setup, selected_keys):
     checked = set(page.locator("#featureSpaceFeatures input:checked").evaluate_all("items=>items.map(item=>item.value)"))
     assert checked == {selected_keys["cai"], selected_keys["tai"]}
     expect(page.locator("#featureSpaceMeasurement")).to_have_value(selected_keys["measurement"])
+    expect(page.locator("#featureSpaceClusterCount")).to_have_value("2")
     page.wait_for_function("()=>document.querySelectorAll('#plot .point').length===3", timeout=60000)
+    expect(page.locator("#featureSpaceStatus")).to_contain_text("2 exploratory Ward groups")
+    assert page.locator("#plot").evaluate("element=>new Set(element.data[0].customdata.map(row=>row[10])).size") == 2
     expect(page.locator("#featureSpaceStatus")).to_contain_text("1 with measured values")
     expect(page.locator("#featureSpaceStatus")).to_contain_text("2 without a measurement record")
     expect(page.locator("#identity")).to_contain_text(HUMAN)
@@ -163,7 +175,7 @@ def verify(output, data_dir, executable=None):
         source_run = run(path, output, False, executable,
                          lambda page, pid: _exercise_first(page, pid, output, setup, selected_keys, details))
         feature_axes = [json.loads(selected_keys["cai"]), json.loads(selected_keys["tai"])]
-        result = feature_space.calculate(path, feature_axes, json.loads(selected_keys["measurement"]))
+        result = feature_space.calculate(path, feature_axes, json.loads(selected_keys["measurement"]), 2)
         if result["included_count"] != 3 or result["explained_variance"][1] <= 0:
             raise AssertionError("The measured parent and both unmeasured recodes must define a two-axis PCA.")
         reopen_run = run(path, output, True, executable,
@@ -188,12 +200,16 @@ def verify(output, data_dir, executable=None):
             "method": {"method": result["method"], "scaling": result["scaling"],
                 "missing": result["missing"], "explained_variance": result["explained_variance"],
                 "loadings": result["loadings"], "experimental_values_used_in_coordinates": False,
+                "clustering": result["clustering"], "experimental_values_used_in_groups": False,
+                "group_assignments": {row["label"]: row["cluster"] for row in result["scores"]},
                 "measurement_statuses": {label: result["measurement_statuses"][setup["candidate_ids"][label]]
                                           for label in CANDIDATES}},
             "gui": {"source_run": {key: source_run.get(key) for key in ("pass", "webview", "errors", "observations")},
                 "reopened_run": {key: reopen_run.get(key) for key in ("pass", "webview", "errors", "observations")},
                 "candidate_click_linked_to_sequence": details["candidate_click_linked_to_sequence"],
                 "feature_and_measurement_choices_restored": True,
+                "cluster_count_restored": True,
+                "cluster_assignments": details["cluster_assignments"],
                 "hover_feature_values": details["hover_feature_values"],
                 "plot_png_dimensions": details["plot_png_dimensions"],
                 "screenshots_visually_inspected": False},

@@ -292,8 +292,10 @@ small,.caption,.strip label,dialog label,#seqScale:not([hidden]),#numberedPositi
 #featureSpaceLegend{display:flex;flex-wrap:wrap;gap:3px 12px;font-size:10px}
 .feature-space-key{display:inline-flex;align-items:center;gap:4px}
 .feature-space-key i{display:inline-block;width:9px;height:9px;border:2px solid currentColor;border-radius:50%}
+.feature-space-key[data-kind="cluster"] i{border-radius:2px;background:currentColor}
 .feature-space-key[data-state="unmeasured"] i{border-radius:1px;transform:rotate(45deg)}
 .feature-space-key[data-state="value_missing"] i{border-radius:1px;border-style:dashed}
+#featureSpaceMethodNote{font-size:10px;color:var(--text-muted);margin:2px 0}
 #featureSpaceLoadings table,#featureSpaceExcluded table{border-collapse:collapse;width:100%;font-size:10px}
 #featureSpaceLoadings th,#featureSpaceLoadings td,#featureSpaceExcluded th,#featureSpaceExcluded td{padding:2px 4px;text-align:left;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
 #featureSpaceLoadings td:first-child{max-width:290px}
