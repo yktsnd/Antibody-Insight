@@ -86,6 +86,7 @@ def verify(output, executable=None, snapgene_directory=None):
         annotated_source = ROOT / "examples" / "processing-example.gb"
         design_fasta = root / "Designed synthetic peptide.faa"
         design_dna_fasta = root / "Designed synthetic DNA.fna"
+        signal_design_genbank = root / "Designed signal swap.gb"
         signal_design_fasta = root / "Designed signal swap.fna"
         project_path = root / "Library comparison.ais"
         project.create_project(project_path)
@@ -348,6 +349,27 @@ def verify(output, executable=None, snapgene_directory=None):
             choose_file(pid, signal_design_fasta)
             expect(page.locator("#status")).to_contain_text("exported")
             assert signal_design_fasta.read_text(encoding="ascii").splitlines()[-1] == "ATGGCTATGGCTTAA"
+            expect(page.locator("#designExportGenbank")).to_be_visible()
+            page.locator("#designExportGenbank").click()
+            choose_file(pid, signal_design_genbank)
+            page.wait_for_timeout(300)
+            page.screenshot(path=str(output / "design-signal-region-genbank-attempt.png"))
+            if not signal_design_genbank.is_file():
+                print("Signal GenBank export diagnostic:", json.dumps({
+                    "status": page.locator("#status").inner_text(),
+                    "files": sorted(item.name for item in root.iterdir()),
+                    "button_disabled": page.locator("#designExportGenbank").is_disabled(),
+                }, ensure_ascii=False))
+            expect(page.locator("#status")).to_contain_text("GenBank")
+            exported_signal = imports.parse_file(signal_design_genbank)["records"][0]
+            exported_cds = next(feature for feature in exported_signal["features"] if feature["type"] == "CDS")
+            exported_signal_peptide = next(feature for feature in exported_signal["features"]
+                                           if feature["type"] == "sig_peptide")
+            assert exported_signal["sequence"] == "ATGGCTATGGCTTAA"
+            assert exported_cds["translation"] == "MAMA"
+            assert exported_cds["qualifiers"]["translation"] == ["MAMA"]
+            assert exported_signal_peptide["qualifiers"]["translation"] == ["MA"]
+            assert exported_signal_peptide["qualifiers"]["note"] == signal_note_values
             page.locator("#designAdd").click()
             expect(page.locator("#identity")).to_contain_text("Example A / Synthetic signal swap")
             signal_history = project.summary(project_path)["design_history"][-1]
@@ -364,6 +386,10 @@ def verify(output, executable=None, snapgene_directory=None):
             assert committed_features["sig_peptide"]["qualifiers"]["note"] == signal_note_values
             assert committed_features["mat_peptide"]["parts"] == [[7, 12, 1]]
             receipt["annotated_region_design"].update({"fasta_export": True,
+                "genbank_export": {"sequence_and_cds_translation_match": True,
+                                   "signal_peptide_translation_recalculated": True,
+                                   "source_qualifiers_retained": True,
+                                   "sha256": hashlib.sha256(signal_design_genbank.read_bytes()).hexdigest()},
                 "project_commit": True, "feature_coordinates_preserved": True,
                 "history_source_hash": signal_history["library_replacements"][0]["source_hash"]})
             page.screenshot(path=str(output / "design-signal-region-committed.png"))
@@ -771,6 +797,17 @@ def verify(output, executable=None, snapgene_directory=None):
             page.locator("#libraryCompareComponent").select_option(project_component["id"])
             expect(page.locator("#libraryCompare")).to_be_enabled()
             page.locator("#libraryCompare").click()
+            page.wait_for_timeout(300)
+            page.screenshot(path=str(output / "snapgene-library-project-comparison-attempt.png"))
+            comparison_text = page.locator("#sequenceBody").inner_text()
+            if "100.0% letter identity" not in comparison_text:
+                print("SnapGene comparison diagnostic:", json.dumps({
+                    "status": page.locator("#status").inner_text(),
+                    "identity": page.locator("#identity").inner_text(),
+                    "sequence": comparison_text,
+                    "reference": page.locator("#reference").input_value(),
+                    "view": page.evaluate("({component:view.component, reference:view.reference, alignRecords:view.alignRecords, detail:detail?.id, ref:reference?.id, aligned:Boolean(alignment)})"),
+                }, ensure_ascii=False))
             expect(page.locator("#sequenceBody")).to_contain_text("100.0% letter identity")
             expect(page.locator("#reference")).to_contain_text("Library / Annotated DNA · SnapGene sample-D")
             page.screenshot(path=str(output / "snapgene-library-project-comparison.png"))
@@ -801,6 +838,7 @@ def verify(output, executable=None, snapgene_directory=None):
             inserted_base = "A"
             designed_sequence = sample_record["sequence"][:200] + inserted_base + sample_record["sequence"][200:]
             design_fasta = Path(temporary) / "SnapGene designed sequence.fna"
+            design_genbank = Path(temporary) / "SnapGene designed sequence.gb"
             page.locator("#designTab").click()
             page.locator("#newDesign").click()
             page.locator("#designBase").select_option("library:" + sample_part_id)
@@ -831,6 +869,37 @@ def verify(output, executable=None, snapgene_directory=None):
             exported_sequence = "".join(line.strip() for line in design_fasta.read_text(encoding="ascii").splitlines()
                                          if not line.startswith(">"))
             assert exported_sequence == designed_sequence
+            expect(page.locator("#designExportGenbank")).to_be_visible()
+            page.locator("#designExportGenbank").click()
+            choose_file(pid, design_genbank)
+            expect(page.locator("#status")).to_contain_text("GenBank")
+            genbank_packet = imports.parse_file(design_genbank)
+            genbank_record = genbank_packet["records"][0]
+            assert genbank_record["sequence"] == designed_sequence
+            assert genbank_record["topology"] == sample_record["topology"]
+            assert len(genbank_record["features"]) == len(sample_record["features"])
+            source_features = {row["label"]: row for row in sample_record["features"]}
+            exported_features = {row["label"]: row for row in genbank_record["features"]}
+            for feature_label, source_feature in source_features.items():
+                exported_feature = exported_features[feature_label]
+                assert exported_feature["type"] == source_feature["type"]
+                for key, values in (source_feature.get("qualifiers") or {}).items():
+                    actual_values = exported_feature["qualifiers"][key]
+                    direction = source_feature.get("snapgene_direction")
+                    if key == "note" and direction in {"both", "unspecified"}:
+                        assert actual_values[:len(values)] == values
+                        assert any("GenBank location syntax cannot express that state exactly" in note
+                                   for note in actual_values)
+                    else:
+                        assert actual_values == values
+                direction = source_feature.get("snapgene_direction")
+                if direction:
+                    assert exported_feature["snapgene_direction"] == direction
+            standard_record = SeqIO.read(design_genbank, "genbank")
+            normalized_comment = " ".join(standard_record.annotations["comment"].split())
+            assert f"Base source SHA-256: {sample_packet['sha']}" in normalized_comment
+            assert ("Design intent: Replay-only insertion between positions 200 and 201; no biological interpretation."
+                    in normalized_comment)
             page.locator("#designAdd").click()
             expect(page.locator("#identity")).to_contain_text(
                 "Biopython SnapGene fixture / SnapGene sample-D variant")
@@ -844,6 +913,9 @@ def verify(output, executable=None, snapgene_directory=None):
             assert designed_features["FeatureB"]["parts"] == [[501, 701, None]]
             assert designed_features["FeatureC"]["parts"] == [[702, 721, None]]
             assert designed_features["SampleFeatureD"]["parts"] == [[722, 741, None]]
+            genbank_features = {row["label"]: row for row in genbank_record["features"]}
+            assert {key: row["parts"] for key, row in genbank_features.items()} == {
+                key: row["parts"] for key, row in designed_features.items()}
             design_history = next(row for row in committed["design_history"]
                                   if row["component"] == designed_component_id)
             assert design_history["base_dataset"] == "Library"
@@ -867,9 +939,12 @@ def verify(output, executable=None, snapgene_directory=None):
                            "inserted": inserted_base, "feature_coordinates_shifted_and_retained": True,
                            "committed_to_candidate": sample_candidate["label"],
                            "intent_and_base_hash_retained": True},
-                "delivery": {"format": "FASTA", "length": len(exported_sequence),
-                             "sequence_sha256": hashlib.sha256(exported_sequence.encode("ascii")).hexdigest(),
-                             "matches_designed_sequence": True},
+                "delivery": {"fasta": {"length": len(exported_sequence),
+                                         "sequence_sha256": hashlib.sha256(exported_sequence.encode("ascii")).hexdigest(),
+                                         "matches_designed_sequence": True},
+                             "genbank": {"sequence_features_topology_roundtrip": True,
+                                         "source_hash_and_design_intent_in_comment": True,
+                                         "sha256": genbank_packet["sha"]}},
                 "circular_boundary": {"filename": circular_path.name, "sha256": circular_packet["sha"],
                                       "topology": circular_part["topology"],
                                       "feature_parts": circular_part["features"][0]["parts"],

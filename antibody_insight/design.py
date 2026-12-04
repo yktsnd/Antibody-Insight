@@ -1,9 +1,13 @@
 """Explicit, reproducible sequence design operations for the Design extension."""
 
+import io
+import re
 from copy import deepcopy
 
+from Bio import SeqIO
 from Bio.Seq import Seq
-from Bio.SeqFeature import CompoundLocation, FeatureLocation
+from Bio.SeqFeature import CompoundLocation, FeatureLocation, SeqFeature
+from Bio.SeqRecord import SeqRecord
 
 from .imports import LIMIT, associate_mature_regions, peptide_offsets, sequence as normalize_sequence
 
@@ -316,3 +320,166 @@ def history_record(component, base, result, intent, name, candidate, created, va
             "validation": validation or {"cds": result.get("cds", []),
                                          "frameshift_warnings": result.get("frameshift_warnings", []),
                                          "annotation_warnings": result.get("annotation_warnings", [])}}
+
+
+def _feature_nt(sequence, feature):
+    parts = _parts(feature)
+    if not parts or any(strand not in (-1, 1, None) or high > len(sequence) for _, high, strand in parts):
+        return None
+    return "".join(
+        str(Seq(sequence[low - 1:high]).reverse_complement() if strand == -1
+            else sequence[low - 1:high])
+        for low, high, strand in parts
+    )
+
+
+def _append_annotation_note(qualifiers, message):
+    notes = qualifiers.get("note", [])
+    if not isinstance(notes, list):
+        notes = [str(notes)]
+    note = "Antibody Insight: " + message
+    if note not in notes:
+        notes.append(note)
+    qualifiers["note"] = notes
+
+
+def _verified_peptide_translation(features, feature):
+    parts = _parts(feature)
+    if not parts:
+        return None
+    owners = []
+    for coding in features:
+        coding_rules = coding.get("coding")
+        if (coding.get("type") != "CDS" or not isinstance(coding_rules, dict)
+                or not isinstance(coding.get("translation"), str) or coding.get("translation_issue")):
+            continue
+        offsets = peptide_offsets(_parts(coding) or [], parts)
+        if offsets is not None:
+            owners.append((coding, offsets))
+    if len(owners) != 1:
+        return None
+    coding, (start, end) = owners[0]
+    frame = coding["coding"].get("frame_offset", 0)
+    start, end = start - frame, end + 1 - frame
+    translation = coding["translation"]
+    if (start < 0 or start % 3 or end % 3 or end // 3 > len(translation)
+            or end // 3 <= start // 3):
+        return None
+    value = translation[start // 3:end // 3]
+    return value or None
+
+
+def genbank_bytes(base, result, label, intent):
+    """Serialize a verified DNA Design as a loss-aware standard GenBank record."""
+    if not isinstance(base, dict) or base.get("kind") != "DNA":
+        raise ValueError("GenBank export requires a DNA Design source.")
+    if not isinstance(result, dict) or not isinstance(result.get("sequence"), str):
+        raise ValueError("The designed DNA sequence is unavailable.")
+    sequence = normalize_sequence(result["sequence"], "DNA")
+    source_sequence = normalize_sequence(base.get("seq"), "DNA")
+    topology = base.get("topology")
+    if topology not in {"linear", "circular"}:
+        raise ValueError("The source topology is unknown. No GenBank topology will be inferred; use FASTA export instead.")
+    label = re.sub(r"\s+", " ", _text(label, "component name", 200))
+    intent = re.sub(r"\s+", " ", _text(intent, "intent", 20_000))
+    if not label or not intent:
+        raise ValueError("Enter a component name and design intent before GenBank export.")
+    source_hash = base.get("hash")
+    if not isinstance(source_hash, str) or not re.fullmatch(r"[0-9a-fA-F]{64}", source_hash):
+        raise ValueError("The Design source SHA-256 is unavailable.")
+    operations = result.get("operations")
+    if not isinstance(operations, list):
+        raise ValueError("The Design change record is unavailable.")
+    expected_length = len(source_sequence) + sum(
+        len(str(row.get("after", ""))) - len(str(row.get("before", "")))
+        for row in operations if isinstance(row, dict)
+    )
+    if expected_length != len(sequence):
+        raise ValueError("The designed length does not match its recorded operations.")
+
+    source_features = base.get("features", [])
+    features = result.get("features", [])
+    if not isinstance(source_features, list) or not isinstance(features, list):
+        raise ValueError("The source annotations are invalid.")
+    record_features = []
+    for index, feature in enumerate(features):
+        if not isinstance(feature, dict):
+            raise ValueError(f"Feature {index + 1} is invalid.")
+        source_location = feature.get("location")
+        if isinstance(source_location, str) and any(marker in source_location for marker in "<>"):
+            raise ValueError(
+                f"Feature {feature.get('label', index + 1)!r} has an uncertain boundary. "
+                "Use FASTA export rather than converting it to an exact coordinate."
+            )
+        parts = _parts(feature)
+        if not parts:
+            feature_label = str(feature.get("label") or feature.get("type") or index + 1)
+            raise ValueError(f"Feature {feature_label!r} has no exact exportable coordinates. Use FASTA export to avoid losing annotation.")
+        if any(high > len(sequence) for _, high, _ in parts):
+            raise ValueError(f"Feature {feature.get('label', index + 1)!r} lies outside the designed DNA sequence.")
+        locations = [FeatureLocation(low - 1, high, strand=strand) for low, high, strand in parts]
+        operator = "join" if feature.get("ordered", True) else "order"
+        location = locations[0] if len(locations) == 1 else CompoundLocation(locations, operator=operator)
+
+        raw_qualifiers = feature.get("qualifiers") or {}
+        if not isinstance(raw_qualifiers, dict):
+            raise ValueError(f"Feature {feature.get('label', index + 1)!r} has invalid qualifiers.")
+        qualifiers = {
+            str(key): [str(value) for value in values] if isinstance(values, (list, tuple)) else [str(values)]
+            for key, values in raw_qualifiers.items()
+        }
+        direction = feature.get("snapgene_direction")
+        if isinstance(direction, str) and direction in {"forward", "reverse", "both", "unspecified"}:
+            qualifiers["snapgene_direction"] = [direction]
+            if direction in {"both", "unspecified"}:
+                _append_annotation_note(
+                    qualifiers,
+                    f"Source SnapGene direction is {direction}; GenBank location syntax cannot express that state exactly."
+                )
+
+        original = source_features[index] if index < len(source_features) else None
+        source_nt = _feature_nt(source_sequence, original) if isinstance(original, dict) else None
+        designed_nt = _feature_nt(sequence, feature)
+        unchanged = source_nt is not None and source_nt == designed_nt
+        if feature.get("type") == "CDS":
+            current_translation = feature.get("translation")
+            if isinstance(current_translation, str) and not feature.get("translation_issue"):
+                qualifiers["translation"] = [current_translation]
+            elif feature.get("translation_issue"):
+                qualifiers.pop("translation", None)
+                _append_annotation_note(qualifiers, str(feature["translation_issue"]))
+            elif qualifiers.get("translation") and not unchanged:
+                qualifiers.pop("translation", None)
+                _append_annotation_note(
+                    qualifiers, "Design edits changed this CDS; its translation could not be verified."
+                )
+        elif qualifiers.get("translation") and not unchanged:
+            recalculated = (_verified_peptide_translation(features, feature)
+                            if feature.get("type") in {"mat_peptide", "sig_peptide"} else None)
+            if recalculated is not None:
+                qualifiers["translation"] = [recalculated]
+            else:
+                qualifiers.pop("translation", None)
+                _append_annotation_note(
+                    qualifiers, "This feature translation could not be verified after editing."
+                )
+
+        record_features.append(SeqFeature(location, type=str(feature.get("type") or "misc_feature"),
+                                          qualifiers=qualifiers))
+
+    identifier = "AI_" + re.sub(r"[^A-Za-z0-9._-]+", "_", label).strip("._-")
+    identifier = identifier[:16] if identifier.strip("._-") else "AI_Design"
+    record = SeqRecord(Seq(sequence), id=identifier, name=identifier, description=label)
+    record.annotations["molecule_type"] = "DNA"
+    record.annotations["topology"] = topology
+    record.annotations["comment"] = "\n".join((
+        "Antibody Insight Design export.",
+        "Base component: " + str(base.get("label", "")),
+        "Base source SHA-256: " + source_hash.lower(),
+        "Design operations: " + str(len(operations)),
+        "Design intent: " + intent,
+    ))
+    record.features = record_features
+    output = io.StringIO()
+    SeqIO.write(record, output, "genbank")
+    return output.getvalue().encode("utf-8")

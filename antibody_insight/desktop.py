@@ -597,6 +597,51 @@ class Desktop:
             self._write_local_file(dest, data)
             return True
 
+    def export_design_genbank(self, session, base, operations, intent, component_label):
+        with self._lock:
+            self._check(session)
+            if not isinstance(base, dict) or base.get("dataset") not in {"Project", "Library"}:
+                raise ValueError("Choose a Project or Library DNA sequence as the Design base.")
+            if base.get("kind") != "DNA":
+                raise ValueError("GenBank export requires a DNA Design source.")
+            if base["dataset"] == "Project":
+                if self._path is None:
+                    raise ValueError("Open the Project that contains this Design source.")
+                actual = project.component_detail(self._path, base.get("id"))
+                identity_matches = (actual["hash"] == base.get("hash") and actual["seq"] == base.get("seq")
+                                    and actual["kind"] == base.get("kind")
+                                    and actual["features"] == base.get("features")
+                                    and actual["topology"] == base.get("topology"))
+                expected_hash = actual["hash"]
+            else:
+                if self._library_path is None or not str(base.get("id", "")).startswith("library:"):
+                    raise ValueError("Open the Library that contains this Design source.")
+                actual = library_data.detail(self._library_path, base["id"][8:])
+                identity_matches = (actual["source_hash"] == base.get("hash") and actual["seq"] == base.get("seq")
+                                    and actual["kind"] == base.get("kind")
+                                    and actual["features"] == base.get("features")
+                                    and actual["topology"] == base.get("topology"))
+                expected_hash = actual["source_hash"]
+            if not identity_matches:
+                raise ValueError("The Design source changed. Reopen it before exporting.")
+
+            verified_base = {**base, "hash": expected_hash, "seq": actual["seq"],
+                             "features": actual["features"], "topology": actual["topology"]}
+            result = design_data.apply(verified_base["seq"], "DNA", verified_base["features"], operations)
+            label = design_data._text(component_label, "component name", 200)
+            intent = design_data._text(intent, "intent", 20_000)
+            if not label or not intent:
+                raise ValueError("Enter a component name and design intent before GenBank export.")
+            data = design_data.genbank_bytes(verified_base, result, label, intent)
+            dest = self._choose(True, ("GenBank (*.gb;*.gbk;*.genbank)",), label + ".gb")
+            if dest is None:
+                return False
+            protected_paths = {path.resolve() for path in (self._path, self._library_path) if path is not None}
+            if dest.suffix.lower() not in {".gb", ".gbk", ".genbank"} or dest.resolve() in protected_paths:
+                raise ValueError("Choose a GenBank filename separate from the Project and Library datasets.")
+            self._write_local_file(dest, data)
+            return True
+
     @staticmethod
     def _write_local_file(dest, data):
         import tempfile

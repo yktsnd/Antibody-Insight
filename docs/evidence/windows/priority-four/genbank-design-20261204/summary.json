@@ -1,0 +1,134 @@
+{
+  "date": "2026-12-04",
+  "scope": "R-34 annotated DNA GenBank delivery and public SnapGene Library/Design roundtrip",
+  "requirements": [
+    "Q1",
+    "Q2",
+    "Q6",
+    "Q8",
+    "Q15",
+    "Q26",
+    "Q32",
+    "R-04",
+    "R-12",
+    "R-14",
+    "R-34",
+    "R-36",
+    "AC-01",
+    "AC-11",
+    "AC-16",
+    "AC-17",
+    "AC-24",
+    "V-07",
+    "V-09",
+    "V-12"
+  ],
+  "public_fixtures": [
+    {
+      "filename": "sample-d.dna",
+      "sha256": "9f2b69c06c2a49f23bd41d02672fbd4ee037ce8b575e754be79bac9834130fa3",
+      "length_nt": 1000,
+      "topology": "linear",
+      "features": 4
+    },
+    {
+      "filename": "looped_feature.dna",
+      "sha256": "4812fccc232c3d3b7874e70b92e2bf252d9cb2052d98e7f90348b73c03877e11",
+      "topology": "circular",
+      "purpose": "origin-spanning joined Feature part order"
+    }
+  ],
+  "source_gui": {
+    "result": "PASS",
+    "webview2": "158.0.4370.45",
+    "page_errors": 0,
+    "replay": "source-cds-genbank-final/library-replay.json",
+    "screenshots": [
+      "source-cds-genbank-final/snapgene-library-annotated-dna.png",
+      "source-cds-genbank-final/snapgene-library-project-comparison.png",
+      "source-cds-genbank-final/snapgene-design-difference.png",
+      "source-cds-genbank-final/snapgene-design-added-to-project.png",
+      "source-cds-genbank-final/snapgene-library-circular-boundary.png",
+      "source-cds-genbank-final/design-signal-region-genbank-attempt.png"
+    ],
+    "signal_peptide_export": {
+      "sequence_and_cds_translation_match": true,
+      "signal_peptide_translation_recalculated": true,
+      "source_qualifiers_retained": true,
+      "sha256": "50feda9cb78d35922554809f7e63fe9daad1559aa5e9563b758b0ce109816b1e"
+    },
+    "public_snapgene_genbank_sha256": "7de8605b057a6a65f2b6b0dfd080c38b14da509f26d5f92dd17e96a63b20963e"
+  },
+  "packaged_gui": {
+    "result": "PASS",
+    "webview2": "158.0.4370.45",
+    "page_errors": 0,
+    "replay": "package-cds-genbank-final/library-replay.json",
+    "screenshots": [
+      "package-cds-genbank-final/snapgene-library-annotated-dna.png",
+      "package-cds-genbank-final/snapgene-library-project-comparison.png",
+      "package-cds-genbank-final/snapgene-design-difference.png",
+      "package-cds-genbank-final/snapgene-design-added-to-project.png",
+      "package-cds-genbank-final/snapgene-library-circular-boundary.png",
+      "package-cds-genbank-final/design-signal-region-genbank-attempt.png"
+    ],
+    "signal_peptide_export": {
+      "sequence_and_cds_translation_match": true,
+      "signal_peptide_translation_recalculated": true,
+      "source_qualifiers_retained": true,
+      "sha256": "50feda9cb78d35922554809f7e63fe9daad1559aa5e9563b758b0ce109816b1e"
+    },
+    "public_snapgene_genbank_sha256": "7de8605b057a6a65f2b6b0dfd080c38b14da509f26d5f92dd17e96a63b20963e"
+  },
+  "roundtrip": {
+    "comparison_identity": "100%",
+    "designed_length_nt": 1001,
+    "source_features_and_qualifiers_retained": true,
+    "snapgene_direction_preserved_for_app_reimport": true,
+    "source_sha256_and_design_intent_retained": true,
+    "genbank_sha256": "7de8605b057a6a65f2b6b0dfd080c38b14da509f26d5f92dd17e96a63b20963e",
+    "fasta_sequence_matches_design": true,
+    "circular_topology_and_compound_part_order_checked": true,
+    "synthetic_signal_design": {
+      "sequence": "ATGGCTATGGCTTAA",
+      "cds_translation": "MAMA",
+      "sig_peptide_translation": "MA",
+      "sha256": "50feda9cb78d35922554809f7e63fe9daad1559aa5e9563b758b0ce109816b1e",
+      "source_and_package_match": true
+    }
+  },
+  "automated_checks": {
+    "pytest": "233 passed in 18.94s",
+    "python_compile": "passed",
+    "javascript_syntax": "passed",
+    "file_dialog_helper_compile": "passed",
+    "git_diff_check": "passed"
+  },
+  "distribution": {
+    "executable": "dist/AntibodyInsight/AntibodyInsight.exe",
+    "executable_sha256": "1a1bf00e7051d365551220563fd7bb4313317b51fedeb1981d4838b1d33718ea",
+    "archive": "dist/AntibodyInsight-Windows-x64.zip",
+    "archive_bytes": 50753325,
+    "archive_sha256": "ed2022679b0225a670ad2eff094fee7dd5762e456f475d05c105864ddb6b9784",
+    "archive_crc_check": "passed",
+    "embedded_workspace_js_matches_source": true,
+    "workspace_js_sha256": "a8e28b26ae1cce26e46da83f6ea5437d2d0d13d440671e056e90e3b04b7bfc8f",
+    "embedded_readme_matches_source": true,
+    "final_executable_smoke": {
+      "result": "PASS",
+      "replay": "package-file-replay-final.json",
+      "webview2": "158.0.4370.45",
+      "page_errors": 0,
+      "native_import": "GenBank preview and confirmed save",
+      "native_export": "Annotated mature FASTA, MA",
+      "duplicate_record": "Rejected, one component retained"
+    }
+  },
+  "limitations": [
+    "GenBank does not encode SnapGene both/unspecified direction exactly; an Antibody Insight qualifier and explanatory note preserve the source state. External consumers that ignore these fields may interpret the location as forward.",
+    "Features with fuzzy/unknown coordinates and sources with unknown topology are refused for GenBank export; FASTA remains available.",
+    "One earlier source GUI retry ended with StackOverflowException; later fresh source and packaged GUI replays passed with zero page errors. The trigger was not isolated.",
+    "This evidence covers the R-34 path, not the full R-01..45, AC-01..26, or V-01..18 matrix.",
+    "AC-23, researcher acceptance, multi-monitor/DPI, and large-scale load tests remain excluded by explicit user instruction."
+  ]
+}

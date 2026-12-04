@@ -13,9 +13,7 @@ import clr
 sys.path.append(str(Path(os.environ["WINDIR"])/"Microsoft.NET/Framework64/v4.0.30319/WPF"))
 clr.AddReference("UIAutomationClient")
 clr.AddReference("UIAutomationTypes")
-clr.AddReference("System.Management")
 from System import IntPtr
-from System.Management import ManagementObjectSearcher
 from System.Windows.Automation import (AutomationElement as Element, AndCondition, ControlType, InvokePattern,
                                        PropertyCondition, TreeScope, ValuePattern)
 from playwright.sync_api import expect
@@ -25,40 +23,52 @@ from antibody_insight import project
 
 def choose_file(pid, path):
     user32 = ctypes.windll.user32
-    # A Windows venv can delegate to its base python.exe, which then owns the window.
-    children=ManagementObjectSearcher(f"SELECT ProcessId FROM Win32_Process WHERE ParentProcessId={int(pid)}")
-    owned={pid,*(int(p["ProcessId"]) for p in children.Get())}
     callback_type = ctypes.WINFUNCTYPE(wintypes.BOOL,wintypes.HWND,wintypes.LPARAM)
     dialogs = []
+    visible = []
     @callback_type
     def collect(handle, _):
-        owner = wintypes.DWORD()
-        user32.GetWindowThreadProcessId(handle,ctypes.byref(owner))
-        if owner.value in owned:
-            cls = ctypes.create_unicode_buffer(128)
-            user32.GetClassNameW(handle,cls,len(cls))
-            if cls.value=="#32770" and user32.IsWindowVisible(handle):
+        cls = ctypes.create_unicode_buffer(128)
+        user32.GetClassNameW(handle,cls,len(cls))
+        if user32.IsWindowVisible(handle):
+            owner = wintypes.DWORD()
+            user32.GetWindowThreadProcessId(handle, ctypes.byref(owner))
+            visible.append((int(handle), cls.value, owner.value))
+        if cls.value=="#32770" and user32.IsWindowVisible(handle):
+            try:
                 dialogs.append(Element.FromHandle(IntPtr(handle)))
+            except Exception:
+                # Native dialogs can close between EnumWindows and UIA binding.
+                pass
         return True
     seen = []
     deadline = time.monotonic()+15
     while time.monotonic()<deadline:
         dialogs.clear()
+        visible.clear()
         user32.EnumWindows(collect,0)
-        if len(dialogs)==1:
-            dialog = dialogs[0]
-            edits = dialog.FindAll(TreeScope.Descendants,PropertyCondition(Element.ControlTypeProperty,ControlType.Edit))
-            fields = [e for e in edits if e.Current.AutomationId in {"1001","1148"} and e.Current.IsEnabled]
-            confirm=AndCondition(PropertyCondition(Element.AutomationIdProperty,"1"),
-                                 PropertyCondition(Element.ControlTypeProperty,ControlType.Button))
-            ok = dialog.FindFirst(TreeScope.Descendants,confirm)
-            seen = ([(e.Current.AutomationId,e.Current.IsEnabled) for e in fields],bool(ok))
-            if len(fields)==1 and ok is not None:
-                fields[0].GetCurrentPattern(ValuePattern.Pattern).SetValue(str(path.resolve()))
-                ok.GetCurrentPattern(InvokePattern.Pattern).Invoke()
-                return
+        matching = []
+        seen = []
+        for dialog in dialogs:
+            try:
+                edits = dialog.FindAll(TreeScope.Descendants,PropertyCondition(Element.ControlTypeProperty,ControlType.Edit))
+                fields = [e for e in edits if e.Current.AutomationId in {"1001","1148"} and e.Current.IsEnabled]
+                confirm=AndCondition(PropertyCondition(Element.AutomationIdProperty,"1"),
+                                     PropertyCondition(Element.ControlTypeProperty,ControlType.Button))
+                ok = dialog.FindFirst(TreeScope.Descendants,confirm)
+                seen.append(("native-dialog",[(e.Current.AutomationId,e.Current.IsEnabled) for e in fields],bool(ok)))
+                if len(fields)==1 and ok is not None:
+                    matching.append((fields[0],ok))
+            except Exception as exc:
+                # Ignore a stale UIA proxy and rescan visible dialogs on the next poll.
+                seen.append(("stale-dialog", type(exc).__name__))
+        if len(matching)==1:
+            field,ok = matching[0]
+            field.GetCurrentPattern(ValuePattern.Pattern).SetValue(str(path.resolve()))
+            ok.GetCurrentPattern(InvokePattern.Pattern).Invoke()
+            return
         time.sleep(.15)
-    raise AssertionError(f"No identifiable filename field in the test dialog: {seen}")
+    raise AssertionError(f"No identifiable filename field in the test dialog: seen={seen}, visible_windows={visible}")
 
 
 def verify(output, executable=None):

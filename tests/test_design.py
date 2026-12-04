@@ -249,3 +249,192 @@ def test_preview_reports_exact_project_duplicates_without_blocking(design_worksp
     assert preview["sequence"] == "MS"
     assert preview["duplicate_count"] == 1
     assert preview["duplicates"][0]["label"] == "Existing synthetic duplicate"
+
+
+def test_genbank_design_export_recalculates_cds_and_keeps_provenance(tmp_path):
+    from Bio import SeqIO
+    from Bio.Seq import Seq
+    from Bio.SeqFeature import FeatureLocation, SeqFeature
+    from Bio.SeqRecord import SeqRecord
+
+    source = SeqRecord(Seq("ATGGCTTAA"), id="source-cds", name="source-cds", description="Synthetic CDS")
+    source.annotations.update(molecule_type="DNA", topology="linear")
+    source.features = [SeqFeature(FeatureLocation(0, 9, strand=1), type="CDS",
+                                  qualifiers={"label": ["Synthetic CDS"], "translation": ["MA"]}),
+                       SeqFeature(FeatureLocation(0, 6, strand=1), type="sig_peptide",
+                                  qualifiers={"label": ["Synthetic signal peptide"], "translation": ["MA"]})]
+    source_path = tmp_path / "source.gb"
+    SeqIO.write(source, source_path, "genbank")
+    packet = imports.parse_file(source_path)
+    record = packet["records"][0]
+    base = {"dataset": "Project", "id": "source-cds", "label": "Synthetic CDS",
+            "kind": "DNA", "seq": record["sequence"], "features": record["features"],
+            "topology": record["topology"], "hash": packet["sha"]}
+    result = design.apply(base["seq"], "DNA", base["features"], [
+        {"type": "replace", "start": 4, "end": 6, "value": "TCT", "reason": "Synthetic translation check."},
+    ])
+
+    output = design.genbank_bytes(base, result, "Designed synthetic CDS", "Verify translated GenBank output.")
+    destination = tmp_path / "designed.gb"
+    destination.write_bytes(output)
+    reopened = imports.parse_file(destination)["records"][0]
+    cds = next(feature for feature in reopened["features"] if feature["type"] == "CDS")
+    signal = next(feature for feature in reopened["features"] if feature["type"] == "sig_peptide")
+
+    assert reopened["sequence"] == "ATGTCTTAA"
+    assert reopened["topology"] == "linear"
+    assert cds["parts"] == [[1, 9, 1]]
+    assert cds["translation"] == "MS"
+    assert cds["qualifiers"]["translation"] == ["MS"]
+    assert signal["qualifiers"]["translation"] == ["MS"]
+    assert packet["sha"].encode("ascii") in output
+    assert b"Design intent" in output and b"Verify translated GenBank output." in output
+
+
+def test_genbank_design_export_preserves_circular_origin_part_order(tmp_path):
+    from Bio import SeqIO
+    from Bio.Seq import Seq
+    from Bio.SeqFeature import CompoundLocation, FeatureLocation, SeqFeature
+    from Bio.SeqRecord import SeqRecord
+
+    source = SeqRecord(Seq("AAACCCGGTT"), id="circular-source", name="circular-source",
+                       description="Synthetic origin-spanning feature")
+    source.annotations.update(molecule_type="DNA", topology="circular")
+    source.features = [SeqFeature(CompoundLocation([
+        FeatureLocation(8, 10, strand=1), FeatureLocation(0, 2, strand=1),
+    ], operator="join"), type="misc_feature", qualifiers={"label": ["Origin-spanning"]})]
+    source_path = tmp_path / "circular.gb"
+    SeqIO.write(source, source_path, "genbank")
+    packet = imports.parse_file(source_path)
+    record = packet["records"][0]
+    base = {"dataset": "Project", "id": "circular-source", "label": "Circular source",
+            "kind": "DNA", "seq": record["sequence"], "features": record["features"],
+            "topology": record["topology"], "hash": packet["sha"]}
+    result = design.apply(base["seq"], "DNA", base["features"], [
+        {"type": "insert", "start": 5, "end": 4, "value": "A", "reason": "Synthetic origin check."},
+    ])
+    output = design.genbank_bytes(base, result, "Circular design", "Verify joined feature coordinates.")
+    destination = tmp_path / "circular-designed.gb"
+    destination.write_bytes(output)
+    reopened = imports.parse_file(destination)["records"][0]
+    feature = reopened["features"][0]
+
+    assert reopened["sequence"] == "AAACACCGGTT"
+    assert reopened["topology"] == "circular"
+    assert feature["parts"] == [[10, 11, 1], [1, 2, 1]]
+    assert feature["ordered"] is True
+    assert feature["qualifiers"]["label"] == ["Origin-spanning"]
+
+
+def test_genbank_design_export_drops_unverified_stale_cds_translation(tmp_path):
+    from Bio import SeqIO
+    from Bio.Seq import Seq
+    from Bio.SeqFeature import FeatureLocation, SeqFeature
+    from Bio.SeqRecord import SeqRecord
+
+    source = SeqRecord(Seq("ATGGCTTAA"), id="pseudo-cds", name="pseudo-cds", description="Synthetic unverified CDS")
+    source.annotations.update(molecule_type="DNA", topology="linear")
+    source.features = [SeqFeature(FeatureLocation(0, 9, strand=1), type="CDS",
+        qualifiers={"label": ["Unverified CDS"], "pseudo": [""], "translation": ["MA"]})]
+    source_path = tmp_path / "pseudo.gb"
+    SeqIO.write(source, source_path, "genbank")
+    packet = imports.parse_file(source_path)
+    record = packet["records"][0]
+    base = {"dataset": "Project", "id": "pseudo-cds", "label": "Pseudo CDS",
+            "kind": "DNA", "seq": record["sequence"], "features": record["features"],
+            "topology": record["topology"], "hash": packet["sha"]}
+    result = design.apply(base["seq"], "DNA", base["features"], [
+        {"type": "replace", "start": 4, "end": 6, "value": "GAT", "reason": "Synthetic stale qualifier check."},
+    ])
+    output = design.genbank_bytes(base, result, "Pseudo CDS design", "Avoid stale translation.")
+    destination = tmp_path / "pseudo-designed.gb"
+    destination.write_bytes(output)
+    reopened = imports.parse_file(destination)["records"][0]
+    cds = next(feature for feature in reopened["features"] if feature["type"] == "CDS")
+
+    assert reopened["sequence"] == "ATGGATTAA"
+    assert "translation" not in cds["qualifiers"]
+    assert any("could not be verified" in note for note in cds["qualifiers"]["note"])
+
+
+def test_genbank_design_export_rejects_unknown_feature_coordinates():
+    base = {"dataset": "Project", "id": "unknown", "label": "Unknown feature",
+            "kind": "DNA", "seq": "ATGC", "topology": "linear", "hash": "a" * 64,
+            "features": [{"type": "misc_feature", "label": "uncertain", "parts": [], "qualifiers": {}}]}
+    result = design.apply(base["seq"], "DNA", base["features"], [
+        {"type": "replace", "start": 1, "end": 1, "value": "C", "reason": "Synthetic boundary."},
+    ])
+    with pytest.raises(ValueError, match="no exact exportable coordinates"):
+        design.genbank_bytes(base, result, "Uncertain design", "Do not invent feature coordinates.")
+
+
+def test_genbank_design_export_rejects_fuzzy_feature_boundaries():
+    base = {"dataset": "Project", "id": "fuzzy", "label": "Fuzzy feature",
+            "kind": "DNA", "seq": "ATGC", "topology": "linear", "hash": "a" * 64,
+            "features": [{"type": "misc_feature", "label": "Partial boundary",
+                          "location": "[<0:4](+)", "parts": [[1, 4, 1]], "qualifiers": {}}]}
+    result = design.apply(base["seq"], "DNA", base["features"], [
+        {"type": "replace", "start": 1, "end": 1, "value": "C"},
+    ])
+    with pytest.raises(ValueError, match="uncertain boundary"):
+        design.genbank_bytes(base, result, "Fuzzy design", "Preserve coordinate uncertainty.")
+
+
+def test_genbank_design_export_refuses_unknown_topology():
+    base = {"dataset": "Project", "id": "unknown", "label": "Unknown topology",
+            "kind": "DNA", "seq": "ATGC", "topology": None, "hash": "a" * 64,
+            "features": [{"type": "misc_feature", "label": "Known region",
+                          "location": "[0:4](+)", "parts": [[1, 4, 1]], "qualifiers": {}}]}
+    result = design.apply(base["seq"], "DNA", base["features"], [
+        {"type": "replace", "start": 1, "end": 1, "value": "C"},
+    ])
+    with pytest.raises(ValueError, match="topology is unknown"):
+        design.genbank_bytes(base, result, "Unknown topology design", "Do not infer topology.")
+
+
+def test_genbank_export_roundtrip_restores_unoriented_snapgene_feature(tmp_path):
+    base = {"dataset": "Library", "id": "library:unknown-strand", "label": "Unoriented source",
+            "kind": "DNA", "seq": "ATGC", "topology": "linear", "hash": "a" * 64,
+            "features": [{"type": "misc_feature", "label": "Unoriented annotation",
+                          "location": "[0:4]", "parts": [[1, 4, None]],
+                          "snapgene_direction": "unspecified", "qualifiers": {"label": ["Unoriented annotation"]}}]}
+    result = design.apply(base["seq"], "DNA", base["features"], [
+        {"type": "replace", "start": 1, "end": 1, "value": "C"},
+    ])
+    output = design.genbank_bytes(base, result, "Unoriented design", "Preserve an unspecified feature direction.")
+    destination = tmp_path / "unoriented.gb"
+    destination.write_bytes(output)
+    reopened = imports.parse_file(destination)["records"][0]
+
+    assert reopened["features"][0]["parts"] == [[1, 4, None]]
+    assert reopened["features"][0]["snapgene_direction"] == "unspecified"
+    assert any("GenBank location syntax cannot express that state exactly" in note
+               for note in reopened["features"][0]["qualifiers"]["note"])
+
+
+def test_genbank_keeps_unoriented_cds_translation_only_while_its_bases_are_unchanged(tmp_path):
+    base = {"dataset": "Library", "id": "library:unoriented-cds", "label": "Unoriented CDS",
+            "kind": "DNA", "seq": "ATGGCTTAAA", "topology": "linear", "hash": "a" * 64,
+            "features": [{"type": "CDS", "label": "Unoriented CDS", "location": "[0:9]",
+                          "parts": [[1, 9, None]], "snapgene_direction": "unspecified",
+                          "qualifiers": {"label": ["Unoriented CDS"], "translation": ["MA"]}}]}
+    unchanged = design.apply(base["seq"], "DNA", base["features"], [
+        {"type": "replace", "start": 10, "end": 10, "value": "C"},
+    ])
+    unchanged_output = design.genbank_bytes(base, unchanged, "Unoriented CDS", "Edit outside the feature.")
+    unchanged_path = tmp_path / "unoriented-cds-unchanged.gb"
+    unchanged_path.write_bytes(unchanged_output)
+    reopened = imports.parse_file(unchanged_path)["records"][0]["features"][0]
+    assert reopened["snapgene_direction"] == "unspecified"
+    assert reopened["parts"] == [[1, 9, None]]
+    assert reopened["qualifiers"]["translation"] == ["MA"]
+
+    changed = design.apply(base["seq"], "DNA", base["features"], [
+        {"type": "replace", "start": 4, "end": 6, "value": "GAT"},
+    ])
+    changed_output = design.genbank_bytes(base, changed, "Unoriented CDS", "Edit within the feature.")
+    changed_path = tmp_path / "unoriented-cds-changed.gb"
+    changed_path.write_bytes(changed_output)
+    changed_feature = imports.parse_file(changed_path)["records"][0]["features"][0]
+    assert "translation" not in changed_feature["qualifiers"]
+    assert any("could not be verified" in note for note in changed_feature["qualifiers"]["note"])
