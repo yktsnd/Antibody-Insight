@@ -546,9 +546,14 @@ function drawFeatureScale(body,start,end){
     }
     pane.append(row);
   }
-  const mappedStructure=coordinates?.component===detail.id&&coordinates.chain&&Array.isArray(coordinates.disulfides)
+  const mappedStructure=coordinates?.component===detail.id&&coordinates.chain&&
+    (Array.isArray(coordinates.disulfides)||Array.isArray(coordinates.glycans))
     ?coordinates:null;
-  for(const link of mappedStructure?.disulfides||[]){
+  const linkTracks=[
+    {name:"Glycan",links:mappedStructure?.glycans||[]},
+    {name:"Disulfide",links:mappedStructure?.disulfides||[]},
+  ];
+  for(const track of linkTracks)for(const link of track.links){
     const endpoints=Array.isArray(link.endpoints)?link.endpoints:[];
     const visible=endpoints.filter(endpoint=>Number.isInteger(endpoint.sequence_position)&&
       endpoint.sequence_position>=start+1&&endpoint.sequence_position<=end);
@@ -558,37 +563,44 @@ function drawFeatureScale(body,start,end){
       const authorLabel=(endpoint.chain||"?")+":"+(author[0]??"?")+String(author[1]||"");
       return Number.isInteger(endpoint.sequence_position)
         ?"sequence "+endpoint.sequence_position+" · "+authorLabel
-        :authorLabel+" (unmapped)";
+        :endpoint.chemical_type
+          ?endpoint.residue_name+" · "+authorLabel+" (sugar)"
+          :(endpoint.residue_name?endpoint.residue_name+" ":"")+authorLabel+" (unmapped)";
     };
     const originLabel=mappedStructure.origin||"Unknown";
     const sourceLabel=(mappedStructure.filename||"structure file")+" · "+originLabel+" coordinates";
     const sourceRecord=link.source_record?" · "+link.source_record:"";
-    const titleText="Source-defined disulfide connection"+sourceRecord+" · "+sourceLabel+
-      " · "+endpoints.map(describe).join(" ↔ ")+" · no geometry-based inference";
-    const labels=endpoints.map(endpoint=>Number.isInteger(endpoint.sequence_position)
-      ?"seq "+endpoint.sequence_position
-      :describe(endpoint));
-    const row=node("div");row.className="feature-row disulfide-row";
-    const label=node("span","Disulfide · "+labels.join(" ↔ "));label.title=titleText;row.append(label);
-    const track=node("div");track.className="disulfide-track";
+    const linkKind=track.name.toLowerCase();
+    const chemicalType=link.chemical_type?" · "+link.chemical_type:"";
+    const inference=track.name==="Glycan"?" · no sequence/geometry-based inference":" · no geometry-based inference";
+    const titleText="Source-defined "+linkKind+" connection"+sourceRecord+" · "+sourceLabel+
+      " · "+endpoints.map(describe).join(" ↔ ")+chemicalType+inference;
+    const labels=endpoints.map(endpoint=>{
+      if(!Number.isInteger(endpoint.sequence_position))return describe(endpoint);
+      return "seq "+endpoint.sequence_position+(track.name==="Glycan"&&endpoint.residue_name
+        ?" "+endpoint.residue_name:"");
+    });
+    const row=node("div");row.className="feature-row "+linkKind+"-row";
+    const label=node("span",track.name+" · "+labels.join(" ↔ "));label.title=titleText;row.append(label);
+    const trackElement=node("div");trackElement.className="disulfide-track";
     const mapped=endpoints.filter(endpoint=>Number.isInteger(endpoint.sequence_position));
     if(mapped.length===2&&mapped.every(endpoint=>endpoint.sequence_position>=start+1&&endpoint.sequence_position<=end)){
       const first=mapped[0].sequence_position,second=mapped[1].sequence_position;
       const bridge=node("i");bridge.className="disulfide-bridge";
       bridge.style.left=100*(Math.min(first,second)-start-.5)/width+"%";
       bridge.style.width=Math.max(.5,100*Math.abs(second-first)/width)+"%";
-      track.append(bridge);
+      trackElement.append(bridge);
     }
     for(const endpoint of visible){
       const position=endpoint.sequence_position,author=endpoint.author_residue||[];
-      const marker=node("button");marker.type="button";marker.className="disulfide-endpoint";
+      const marker=node("button");marker.type="button";marker.className=linkKind+"-endpoint";
       marker.style.left=100*(position-start-.5)/width+"%";
       marker.title="Select sequence "+position+" · "+(endpoint.chain||"?")+":"+
         (author[0]??"?")+String(author[1]||"")+" · "+sourceLabel;
       marker.setAttribute("aria-label",marker.title);marker.dataset.position=String(position);
-      marker.onclick=event=>{event.stopPropagation();at(position);};track.append(marker);
+      marker.onclick=event=>{event.stopPropagation();at(position);};trackElement.append(marker);
     }
-    row.append(track);pane.append(row);
+    row.append(trackElement);pane.append(row);
   }
   body.append(pane);
 }
@@ -626,7 +638,8 @@ function drawSequence() {
     (detail.topology?" · "+detail.topology:"")+(reference && !alignment?" · differences at unaligned record positions":""));
   meta.className="sequence-meta";body.append(meta);
   const codingFeatures=detail.features.map((f,index)=>({f,index})).filter(({f})=>f.type==="CDS");
-  if(!alignment&&(detail.features.length||(coordinates?.component===detail.id&&coordinates?.disulfides?.length)))
+  if(!alignment&&(detail.features.length||(coordinates?.component===detail.id&&
+    (coordinates?.disulfides?.length||coordinates?.glycans?.length))))
     drawFeatureScale(body,start,end);
   const zoomedLetters=!alignment && width<=96 && Boolean(view.windowSpans?.[detail.id]);
   if(codingFeatures.length && !zoomedLetters && (alignment||width<=96))drawCoding(body,codingFeatures);

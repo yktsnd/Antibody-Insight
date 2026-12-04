@@ -319,12 +319,12 @@ footer {
 #activeContext .sequence-position{flex:none;font-family:Consolas,monospace}
 #activeContext .active-feature{max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:1px 5px;border-radius:3px;background:var(--active);color:var(--accent);font-size:11px}
 .feature-bar.selected-feature{outline:2px solid #d07928;outline-offset:1px}
-.disulfide-row{height:34px}
-.disulfide-row>span{top:0}
+.disulfide-row,.glycan-row{height:34px}
+.disulfide-row>span,.glycan-row>span{top:0}
 .disulfide-track{position:absolute;left:0;right:0;top:17px;height:14px}
 .disulfide-bridge{position:absolute;top:6px;height:2px;background:var(--accent);opacity:.9}
-.disulfide-endpoint{position:absolute;top:2px;transform:translateX(-50%);width:10px;height:10px;min-width:10px;padding:0;border:2px solid var(--surface);border-radius:50%;background:var(--accent);box-shadow:0 0 0 1px var(--ink)}
-.disulfide-endpoint:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.disulfide-endpoint,.glycan-endpoint{position:absolute;top:2px;transform:translateX(-50%);width:10px;height:10px;min-width:10px;padding:0;border:2px solid var(--surface);border-radius:50%;background:var(--accent);box-shadow:0 0 0 1px var(--ink)}
+.disulfide-endpoint:focus-visible,.glycan-endpoint:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 .workspace-tabs{margin-left:2px;flex:none}
 .workspace-tabs button{border-radius:4px 4px 0 0;padding:5px 11px}
 .workspace-tabs button[aria-pressed=true]{background:var(--active);border-color:var(--accent);color:var(--ink);font-weight:650}

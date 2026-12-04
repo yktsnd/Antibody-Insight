@@ -1,0 +1,84 @@
+{
+  "pass": true,
+  "source": {
+    "pdb": "1N8Z",
+    "coordinate_file": "1N8Z.cif",
+    "coordinate_bytes": 845613,
+    "coordinate_sha256": "9f22f02b6e514de56dab8a48bc31a16302a51397779e64c398ad3a7f05cb19a2",
+    "entity": "3",
+    "author_chain": "C",
+    "sequence_length": 607,
+    "experimental_method": "X-RAY DIFFRACTION",
+    "source_records": [
+      {
+        "source_record": "covale1",
+        "protein_author_residue": [
+          165,
+          ""
+        ],
+        "protein_residue": "ASN",
+        "sugar_author_chain": "C",
+        "sugar_author_residue": [
+          766,
+          ""
+        ],
+        "sugar_component": "NAG",
+        "chemical_type": "D-saccharide, beta linking"
+      },
+      {
+        "source_record": "covale2",
+        "protein_author_residue": [
+          237,
+          ""
+        ],
+        "protein_residue": "ASN",
+        "sugar_author_chain": "C",
+        "sugar_author_residue": [
+          738,
+          ""
+        ],
+        "sugar_component": "NAG",
+        "chemical_type": "D-saccharide, beta linking"
+      }
+    ],
+    "author_scheme_sequence_positions": [
+      165,
+      237
+    ],
+    "sequence_positions": [
+      [
+        165,
+        "NAG"
+      ],
+      [
+        237,
+        "NAG"
+      ]
+    ]
+  },
+  "checks": [
+    "mmCIF explicitly classifies the attached chemical component as a saccharide",
+    "two covalent protein-to-NAG records map to exact author and sequence coordinates",
+    "only the protein endpoint selects a residue; sugar residues are never mis-mapped as protein",
+    "source, experimental origin, and chemical type remain visible in the GUI",
+    "both annotation records and selected sequence state restore in a fresh process"
+  ],
+  "screenshots": [
+    "1n8z-glycan-links.png",
+    "reopened-1n8z-glycan-links.png"
+  ],
+  "runs": {
+    "initial": {
+      "pass": true,
+      "webview": "158.0.4370.45",
+      "errors": [],
+      "observations": {}
+    },
+    "reopen": {
+      "pass": true,
+      "webview": "158.0.4370.45",
+      "errors": [],
+      "observations": {}
+    }
+  }
+}
