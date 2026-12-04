@@ -84,6 +84,7 @@ async function setProject(data) {
   if(Number.isInteger(data?.view_revision))lastSharedRevision=Math.max(lastSharedRevision,data.view_revision);
   aligning=false;
   view = {component:null, position:1, reference:"", metric:"", model:"", style:"Stick", cameras:{}, note:"",
+    featureSpace:false,featureSpaceAxes:[],featureSpaceStatus:"__any_measured__",
     referenceDistribution:"",includeConditionMismatch:false,...data?.state};
   view.positionMetricByComponent ??={};
   view.rnaAnalysisIdByComponent ??={};
@@ -98,6 +99,7 @@ async function setProject(data) {
   window.libraryUI?.setHeaderTitle();
   by("import").disabled = by("note").disabled = by("bookmarks").disabled = by("addReference").disabled = !data;
   by("export").disabled = true; by("exportDataCsv").disabled = !data;
+  by("featureSpaceToggle").disabled=!data;
   by("filter").value = ""; by("count").textContent = data ? String(data.candidates.length) : "";
   prepareWorkspace();
   if (data && nativeWindowId === "main") await window.libraryUI?.refreshForProject();
@@ -156,7 +158,8 @@ async function applySharedView(event) {
     const rangeChanged = !equalStateValue(view.sequenceRange, previous.sequenceRange);
     const cameraChanged = !equalStateValue(view.cameras, previous.cameras);
     const plotChanged = ["metric", "xMetric", "measureView", "plotBars", "referenceDistribution",
-      "includeConditionMismatch"].some(key => view[key] !== previous[key]);
+      "includeConditionMismatch", "featureSpace", "featureSpaceStatus"].some(key => view[key] !== previous[key])
+      || !equalStateValue(view.featureSpaceAxes,previous.featureSpaceAxes);
     const sequenceChanged = ["alignRecords", "alignmentWindow", "cdsFeature", "codingLink", "windowSpans",
       "numberingOpen", "numberingScheme", "numberingRegion", "regionsOpen", "regions", "propertiesOpen",
       "propertiesScope", "positionMetric", "positionMetricByComponent", "positionMetricComponent",
@@ -1647,7 +1650,180 @@ async function showReferenceDetails(){
       pair.sources.map(item=>item.file+(item.row?" · row "+item.row:"")).join("; "),pair.sources.map(item=>item.sha256).join("; ")]));
   by("referenceDialog").showModal();
 }
+function featureSpaceAxisLabel(feature){
+  return [feature.metric,feature.unit,feature.region].filter(Boolean).join(" · ");
+}
+function featureSpaceChoiceLabel(row){
+  return [metricLabel(row),row.kind,row.region].filter(Boolean).join(" · ");
+}
+function featureSpaceInputs(){
+  const computedKinds=new Set(["Computed","Reference computed","Sequence computed","Structure computed"]);
+  const measuredKinds=new Set(["Measured","Reference measured"]);
+  const selected=new Set(Array.isArray(view.featureSpaceAxes)?view.featureSpaceAxes:[]);
+  const features=metricGroups.filter(([,rows])=>rows.length&&computedKinds.has(rows[0].kind));
+  const featureBox=by("featureSpaceFeatures");
+  featureBox.replaceChildren();
+  for(const [key,rows] of features){
+    const row=rows[0],label=node("label");label.className="feature-space-feature";
+    const checkbox=node("input");checkbox.type="checkbox";checkbox.value=key;
+    checkbox.checked=selected.has(key);checkbox.setAttribute("aria-label",fullMetricLabel(row));
+    const text=node("span",featureSpaceChoiceLabel(row));text.title=fullMetricLabel(row);
+    label.append(checkbox,text);featureBox.append(label);
+  }
+  if(!features.length)featureBox.append(node("span","No calculated metric series is available in this Project."));
+  view.featureSpaceAxes=[...selected].filter(key=>features.some(([available])=>available===key));
+
+  const status=by("featureSpaceMeasurement"), measured=metricGroups.filter(([,rows])=>
+    rows.length&&measuredKinds.has(rows[0].kind));
+  const options=[opt("Any measured value in this Project", "__any_measured__"),
+    ...measured.map(([key,rows])=>{
+      const option=opt(featureSpaceChoiceLabel(rows[0]),key);option.title=fullMetricLabel(rows[0]);return option;
+    })];
+  status.replaceChildren(...options);
+  if(!options.some(option=>option.value===view.featureSpaceStatus))view.featureSpaceStatus="__any_measured__";
+  status.value=view.featureSpaceStatus;
+}
+function showFeatureSpaceLegend(){
+  const entries=[
+    ["measured","Measured value recorded",themeColor("--accent"),"circle"],
+    ["unmeasured","No measurement record",themeColor("--text-muted"),"diamond"],
+    ["value_missing","Record has no numeric value",themeColor("--strong-line"),"square"],
+  ];
+  by("featureSpaceLegend").replaceChildren(...entries.map(([state,label,color,symbol])=>{
+    const key=node("span");key.className="feature-space-key";key.dataset.state=state;key.style.color=color;
+    const icon=node("i");icon.setAttribute("aria-hidden","true");icon.dataset.symbol=symbol;
+    key.append(icon,node("span",label));return key;
+  }));
+}
+function featureSpaceTable(host,headers,rows){
+  if(!rows.length){host.replaceChildren();return;}
+  const table=node("table"),head=node("tr");
+  for(const value of headers)head.append(node("th",value));
+  table.append(head);
+  for(const values of rows){
+    const tr=node("tr");
+    for(const value of values){
+      const td=node("td");
+      if(value&&typeof value==="object"&&"text" in value){td.textContent=value.text;td.title=value.title||"";}
+      else td.textContent=value==null?"—":String(value);
+      tr.append(td);
+    }
+    table.append(tr);
+  }
+  host.replaceChildren(table);
+}
+async function drawFeatureSpacePlot(){
+  const version=++plotTicket,session=project?.session,box=by("plot");
+  renderedPlot=null;by("exportPlot").disabled=true;by("exportComparison").disabled=true;
+  by("exportComparison").hidden=true;by("featureSpaceControls").hidden=false;by("plotAxes").hidden=true;
+  by("measurementControls").hidden=true;by("referenceControls").hidden=true;
+  by("featureSpaceToggle").setAttribute("aria-pressed","true");
+  featureSpaceInputs();showFeatureSpaceLegend();
+  by("featureSpaceLoadingsPanel").hidden=true;by("featureSpaceExcludedPanel").hidden=true;
+  const axes=(view.featureSpaceAxes||[]).map(key=>JSON.parse(key));
+  const clear=async()=>{
+    const grid=themeColor("--line");
+    const layout={autosize:true,margin:{l:55,r:12,t:8,b:42},
+      xaxis:{title:{text:"PC1"},automargin:true,gridcolor:grid,zerolinecolor:grid},
+      yaxis:{title:{text:"PC2"},automargin:true,gridcolor:grid,zerolinecolor:grid},
+      showlegend:false,dragmode:false,font:{color:themeColor("--text-main")},
+      paper_bgcolor:themeColor("--surface"),plot_bgcolor:themeColor("--subtle")};
+    plotDraw=plotDraw.catch(report).then(async()=>{
+      if(project?.session!==session||version!==plotTicket)return;
+      await Plotly.react(box,[],layout,{displayModeBar:false,responsive:true});
+    });
+    await plotDraw;
+  };
+  if(!project){by("plotInfo").textContent="Open a Project to inspect calculated feature space.";return;}
+  if(axes.length<2){
+    by("featureSpaceStatus").textContent="Select at least two calculated feature series. Experimental results are used only to label points.";
+    by("plotInfo").textContent="PCA does not use experimental values to calculate coordinates.";
+    await clear();return;
+  }
+  by("featureSpaceStatus").textContent="Calculating from saved computed values…";
+  by("plotInfo").textContent="PCA coordinates use calculated features only.";
+  try{
+    const statusAxis=view.featureSpaceStatus==="__any_measured__"?null:JSON.parse(view.featureSpaceStatus);
+    const result=await api().calculate_feature_space(session,axes,statusAxis);
+    if(project?.session!==session||version!==plotTicket)return;
+    const scores=result.scores;
+    const colors={measured:themeColor("--accent"),unmeasured:themeColor("--text-muted"),
+      value_missing:themeColor("--strong-line")};
+    const symbols={measured:"circle",unmeasured:"diamond-open",value_missing:"square-open"};
+    const unit=result.measurement_series?.unit||"";
+    const trace={type:"scatter",mode:"markers",name:"Candidates",x:scores.map(row=>row.pc1),y:scores.map(row=>row.pc2),
+      customdata:scores.map(row=>{
+        const outcome=row.measurement==="measured"
+          ?row.measured_value==null?"Measured values recorded · multiple values":"Measured value · "+row.measured_value+(unit?" "+unit:"")
+          :row.measurement==="value_missing"?"Measurement record has no numeric value":"No measurement record in this Project";
+        const featureValues=result.features.map((feature,index)=>[
+          safeLabel(feature.metric),Number(row.feature_values[index]).toPrecision(5),
+          safeLabel(feature.unit),safeLabel(row.feature_samples?.[index]),
+        ].filter(Boolean).join(" · ")).join("<br>");
+        return [row.candidate,safeLabel(row.label),row.measurement,safeLabel(outcome),featureValues];
+      }),
+      marker:{size:scores.map(row=>row.candidate===selectedComponent()?.candidate?12:9),
+        symbol:scores.map(row=>symbols[row.measurement]||symbols.unmeasured),
+        color:scores.map(row=>colors[row.measurement]||colors.unmeasured),
+        line:{width:scores.map(row=>row.candidate===selectedComponent()?.candidate?2:1),color:themeColor("--text-main")}},
+      hovertemplate:"%{customdata[1]}<br>PC1 %{x:.3f} · PC2 %{y:.3f}<br>%{customdata[3]}<br>%{customdata[4]}<extra></extra>"};
+    const grid=themeColor("--line"),pc1=100*result.explained_variance[0],pc2=100*result.explained_variance[1];
+    const layout={autosize:true,margin:{l:58,r:12,t:8,b:44},
+      xaxis:{title:{text:"PC1 · "+pc1.toFixed(1)+"% variance"},automargin:true,gridcolor:grid,zerolinecolor:grid},
+      yaxis:{title:{text:"PC2 · "+pc2.toFixed(1)+"% variance"},automargin:true,gridcolor:grid,zerolinecolor:grid},
+      showlegend:false,dragmode:false,font:{color:themeColor("--text-main")},
+      paper_bgcolor:themeColor("--surface"),plot_bgcolor:themeColor("--subtle")};
+    const description=["PCA · calculated features only",
+      "PC1 "+pc1.toFixed(1)+"% · PC2 "+pc2.toFixed(1)+"% of standardized feature variance",
+      result.features.map(feature=>featureSpaceAxisLabel(feature)).join("; "),
+      result.scaling,result.missing,"Experimental result status labels points only; it does not affect coordinates.",
+      "PCA is a projection, not clustering, prediction, or an activity ranking.",
+      result.excluded_candidates.length+" candidates excluded for missing or ambiguous feature values."];
+    plotDraw=plotDraw.catch(report).then(async()=>{
+      if(project?.session!==session||version!==plotTicket)return;
+      await Plotly.react(box,[trace],layout,{displayModeBar:false,responsive:true});
+      if(project?.session!==session||version!==plotTicket)return;
+      const counts={measured:0,unmeasured:0,value_missing:0};
+      for(const row of scores)counts[row.measurement]=(counts[row.measurement]||0)+1;
+      by("featureSpaceStatus").textContent=result.included_count+" of "+result.candidate_count+
+        " candidates plotted · "+counts.measured+" with measured values · "+counts.unmeasured+
+        " without a measurement record · "+counts.value_missing+" records without numeric values · PC1 "+
+        pc1.toFixed(1)+"% · PC2 "+pc2.toFixed(1)+"%"+
+        (result.excluded_features.length?" · "+result.excluded_features.length+" constant feature(s) excluded":"");
+      by("featureSpaceLoadingsTitle").textContent="Loadings · PC1 "+pc1.toFixed(1)+"% · PC2 "+pc2.toFixed(1)+"%";
+      featureSpaceTable(by("featureSpaceLoadings"),["Calculated feature","PC1 loading","PC2 loading"],
+        result.loadings.map(row=>[
+          {text:featureSpaceAxisLabel(row),title:fullMetricLabel(row)},row.pc1.toFixed(4),row.pc2.toFixed(4)]));
+      by("featureSpaceLoadingsPanel").hidden=false;
+      by("featureSpaceExcludedTitle").textContent="Candidates not plotted · "+result.excluded_candidates.length;
+      featureSpaceTable(by("featureSpaceExcluded"),["Candidate","Measurement","Reason"],
+        result.excluded_candidates.map(row=>[row.label,row.measurement,row.reason]));
+      by("featureSpaceExcludedPanel").hidden=!result.excluded_candidates.length;
+      by("plotInfo").textContent=description[1]+" · "+result.included_count+" candidates · status does not affect PCA";
+      displayAxes("PC2 · "+pc2.toFixed(1)+"%","PC1 · "+pc1.toFixed(1)+"%",scores.length);
+      renderedPlot={traces:[trace],layout,session,version,description,reference:false,scatter:true,featureSpace:true,
+        candidates:scores.map(row=>({name:row.label,x:row.pc1,y:row.pc2}))};
+      by("exportPlot").disabled=false;
+      box.removeAllListeners("plotly_click");
+      box.on("plotly_click",event=>{
+        if(project?.session!==session||version!==plotTicket)return;
+        const candidate=event.points?.[0]?.customdata?.[0];
+        const id=project?.components.find(component=>component.candidate===candidate)?.id;
+        if(id)select(id).catch(report);
+      });
+    });
+    await plotDraw;
+  }catch(error){
+    if(project?.session!==session||version!==plotTicket)return;
+    by("featureSpaceStatus").textContent=error?.message||String(error);
+    by("plotInfo").textContent="No PCA coordinates were generated.";
+    await clear();
+  }
+}
 function drawPlot(){
+  if(view?.featureSpace){drawFeatureSpacePlot().catch(report);return;}
+  by("featureSpaceControls").hidden=true;by("plotAxes").hidden=false;
+  by("featureSpaceToggle").setAttribute("aria-pressed","false");
   const version=++plotTicket;
   renderedPlot=null;
   by("exportPlot").disabled=true;
@@ -1900,6 +2076,52 @@ function drawPlot(){
 async function savePlot(){
   const snapshot=renderedPlot;
   if(!snapshot)return;
+  const featureLabelPositions=candidates=>{
+    const width=890,height=400,gap=6,labelHeight=12;
+    const xs=candidates.map(candidate=>candidate.x),ys=candidates.map(candidate=>candidate.y);
+    const xMin=Math.min(...xs),xMax=Math.max(...xs),yMin=Math.min(...ys),yMax=Math.max(...ys);
+    const xPad=(xMax-xMin||1)*.08,yPad=(yMax-yMin||1)*.08;
+    const points=candidates.map(candidate=>({
+      x:(candidate.x-xMin+xPad)/(xMax-xMin+2*xPad)*width,
+      y:(yMax-candidate.y+yPad)/(yMax-yMin+2*yPad)*height,
+    }));
+    const choices=[
+      ["top center",(x,y,w)=>({x0:x-w/2,x1:x+w/2,y0:y-labelHeight-gap,y1:y-gap})],
+      ["bottom center",(x,y,w)=>({x0:x-w/2,x1:x+w/2,y0:y+gap,y1:y+gap+labelHeight})],
+      ["middle left",(x,y,w)=>({x0:x-w-gap,x1:x-gap,y0:y-labelHeight/2,y1:y+labelHeight/2})],
+      ["middle right",(x,y,w)=>({x0:x+gap,x1:x+gap+w,y0:y-labelHeight/2,y1:y+labelHeight/2})],
+      ["top left",(x,y,w)=>({x0:x-w-gap,x1:x-gap,y0:y-labelHeight-gap,y1:y-gap})],
+      ["top right",(x,y,w)=>({x0:x+gap,x1:x+gap+w,y0:y-labelHeight-gap,y1:y-gap})],
+      ["bottom left",(x,y,w)=>({x0:x-w-gap,x1:x-gap,y0:y+gap,y1:y+gap+labelHeight})],
+      ["bottom right",(x,y,w)=>({x0:x+gap,x1:x+gap+w,y0:y+gap,y1:y+gap+labelHeight})],
+    ];
+    const neighbours=points.map((point,index)=>points.reduce((count,other,otherIndex)=>
+      count+(index!==otherIndex&&Math.hypot(point.x-other.x,point.y-other.y)<34?1:0),0));
+    const order=points.map((_,index)=>index).sort((a,b)=>neighbours[b]-neighbours[a]||a-b);
+    const boxes=[],positions=Array(candidates.length);
+    for(const index of order){
+      const point=points[index],textWidth=String(index+1).length*7+2;
+      let best=null;
+      for(const [position,rectangle] of choices){
+        const box=rectangle(point.x,point.y,textWidth);
+        let score=0;
+        for(const placed of boxes){
+          const overlapX=Math.max(0,Math.min(box.x1,placed.x1)-Math.max(box.x0,placed.x0));
+          const overlapY=Math.max(0,Math.min(box.y1,placed.y1)-Math.max(box.y0,placed.y0));
+          score+=overlapX*overlapY*4;
+        }
+        score+=Math.max(0,-box.x0,box.x1-width, -box.y0,box.y1-height)*1000;
+        for(let otherIndex=0;otherIndex<points.length;otherIndex++){
+          if(otherIndex===index)continue;
+          const other=points[otherIndex];
+          if(other.x>=box.x0-3&&other.x<=box.x1+3&&other.y>=box.y0-3&&other.y<=box.y1+3)score+=24;
+        }
+        if(!best||score<best.score)best={position,box,score};
+      }
+      positions[index]=best.position;boxes.push(best.box);
+    }
+    return positions;
+  };
   const wrap=(value,width=90)=>{
     const words=String(value).split(/\s+/), lines=[];let line="";
     for(const word of words){
@@ -1910,15 +2132,27 @@ async function savePlot(){
     return lines;
   };
   const candidateSummary=snapshot.scatter
-    ?snapshot.candidates?.length>12?"Candidate labels omitted above 12 markers; use Results CSV for candidate/value pairs.":""
+    ?snapshot.featureSpace
+      ?snapshot.candidates?.length>12?"Candidate labels omitted above 12 markers; identify candidates in the open Project.":
+        "Candidate key · "+snapshot.candidates.map((candidate,index)=>(index+1)+" = "+candidate.name).join(" · ")
+      :snapshot.candidates?.length>12?"Candidate labels omitted above 12 markers; use Results CSV for candidate/value pairs.":""
     :snapshot.candidates?.length<=24&&snapshot.candidates.length?
       "Candidates · "+snapshot.candidates.map(candidate=>candidate.name+" ("+candidate.value+")").join(" · "):
       snapshot.candidates?.length>24?"Candidate labels omitted above 24 markers; see the comparison workbook for the complete mapping.":"";
-  const lines=[...snapshot.description,...(candidateSummary?[candidateSummary]:[])].flatMap(line=>wrap(line)).map(safeLabel);
+  const exportDescription=snapshot.featureSpace?[
+    snapshot.description[0],snapshot.description[1],"Features · "+snapshot.description[2],
+    "Mean-centered sample-SD z-scores; listwise complete; no imputation; circle=measured, diamond=no record, square=no numeric value.",
+    "Status labels points only; a projection, not clustering, prediction, or activity ranking.",
+    snapshot.description[7].replace(" candidates excluded for missing or ambiguous feature values.",
+      " excluded for missing/ambiguous feature values")+"; PC signs are arbitrary.",
+  ]:snapshot.description;
+  const lines=[...exportDescription,...(candidateSummary?[candidateSummary]:[])]
+    .flatMap(line=>wrap(line,snapshot.featureSpace?160:90)).map(safeLabel);
   const top=24+16*lines.length, bottom=snapshot.layout.margin?.b||40;
   const plotHeight=600-top-bottom;
   const annotations=lines.map((text,index)=>({xref:"paper",yref:"paper",x:0.01,
-    y:1+(top-(20+16*index))/plotHeight,yanchor:"top",showarrow:false,align:"left",text,
+    y:1+(top-(20+16*index))/plotHeight,
+    yanchor:"top",showarrow:false,align:"left",text,
     font:{size:index===0?13:9,color:snapshot.layout.font?.color||"#1f2937"}}));
   const layout={...snapshot.layout,margin:{...snapshot.layout.margin,t:top},annotations};
   const traces=structuredClone(snapshot.traces);
@@ -1926,12 +2160,18 @@ async function savePlot(){
     ?traces.find(trace=>trace.type==="scatter"&&trace.mode==="markers"&&trace.x?.length===snapshot.candidates?.length)
     :snapshot.reference?traces.find(trace=>trace.name==="Candidates"):null;
   if(candidateTrace&&snapshot.scatter&&snapshot.candidates.length<=12){
-    const parts=snapshot.candidates.map(candidate=>candidate.name.split(" · "));
-    const shared=parts.length&&parts.every(item=>item[0]===parts[0][0]);
     candidateTrace.mode="markers+text";
-    candidateTrace.text=parts.map(item=>shared&&item.length>1?item.slice(1).join(" · "):item.join(" · "));
-    candidateTrace.textposition=snapshot.candidates.map((_,index)=>index%2?"bottom center":"top center");
-    candidateTrace.textfont={size:10};
+    if(snapshot.featureSpace){
+      candidateTrace.text=snapshot.candidates.map((_,index)=>String(index+1));
+      candidateTrace.textposition=featureLabelPositions(snapshot.candidates);
+      candidateTrace.textfont={size:8,color:snapshot.layout.font?.color||"#1f2937"};
+    }else{
+      const parts=snapshot.candidates.map(candidate=>candidate.name.split(" · "));
+      const shared=parts.length&&parts.every(item=>item[0]===parts[0][0]);
+      candidateTrace.text=parts.map(item=>shared&&item.length>1?item.slice(1).join(" · "):item.join(" · "));
+      candidateTrace.textposition=snapshot.candidates.map((_,index)=>index%2?"bottom center":"top center");
+      candidateTrace.textfont={size:10};
+    }
     candidateTrace.cliponaxis=false;
   }else if(candidateTrace&&snapshot.reference&&snapshot.candidates.length<=24){
     candidateTrace.mode="markers+text";
@@ -2228,6 +2468,16 @@ action("exportPlot",savePlot);
 action("exportSequence",saveSequenceDiagram);
 action("measureView",()=>{view.measureView=by("measureView").value;drawPlot();return save();},"change");
 action("plotBars",()=>{view.plotBars=!view.plotBars;drawPlot();return save();});
+action("featureSpaceToggle",()=>{view.featureSpace=!view.featureSpace;drawPlot();return save();});
+by("featureSpaceMeasurement").addEventListener("change",()=>{
+  view.featureSpaceStatus=by("featureSpaceMeasurement").value;drawPlot();save().catch(report);
+});
+by("featureSpaceFeatures").addEventListener("change",event=>{
+  if(!event.target.matches('input[type="checkbox"]'))return;
+  view.featureSpaceAxes=[...by("featureSpaceFeatures").querySelectorAll('input[type="checkbox"]:checked')]
+    .map(input=>input.value);
+  drawPlot();save().catch(report);
+});
 action("measurementDetails",showMeasurementRecords);
 action("pos",()=>at(Number(by("pos").value)),"change");action("prev",()=>at(Math.max(1,view.position-sequenceWindow().width)));action("next",()=>at(Math.min(detail.seq.length,view.position+sequenceWindow().width)));
 action("wholeRecord",()=>setWindow(detail.seq.length));
