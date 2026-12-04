@@ -488,13 +488,31 @@ function setWindow(width){
   drawSequence();
   save().catch(report);
 }
+function featureEvidenceStatus(feature){
+  const qualifiers=feature.qualifiers||{};
+  const values=key=>{
+    const raw=qualifiers[key];
+    return (Array.isArray(raw)?raw:raw==null?[]:[raw]).flat().map(value=>String(value).trim()).filter(Boolean);
+  };
+  const evidence=values("evidence").map(value=>value.toLowerCase());
+  const nonExperimental=/(?:non|not)[-_ ]experimental\b/;
+  const experimental=evidence.some(value=>/\bexperimental\b/.test(value)&&!nonExperimental.test(value))||
+    values("experiment").length>0||values("experimental").length>0;
+  const inferred=values("inference").length>0||evidence.some(value=>nonExperimental.test(value));
+  if(experimental&&inferred)return {label:"Mixed",code:"mixed",detail:"The source states both experimental evidence and inference."};
+  if(experimental)return {label:"Experimental",code:"experimental",detail:"The source explicitly reports experimental evidence."};
+  if(inferred)return {label:"Inferred",code:"inferred",detail:"The source explicitly reports inference or non-experimental evidence."};
+  return {label:"Status unknown",code:"unknown",detail:"The source does not specify a recognized evidence status."};
+}
 function featureTooltip(feature){
   const positions=(feature.parts||[]).map(([low,high])=>low===high?String(low):low+"–"+high).join(", ");
+  const evidence=featureEvidenceStatus(feature);
   const qualifiers=Object.entries(feature.qualifiers||{}).flatMap(([key,raw])=>
     (Array.isArray(raw)?raw:[raw]).map(value=>key+": "+String(value)));
   return [feature.label===feature.type?feature.type:feature.label+" · "+feature.type,
     positions?"Source positions "+positions:feature.location,
     detail?.filename?"Source file "+detail.filename:"Source file unavailable",
+    "Evidence status: "+evidence.label,
     ...qualifiers].filter(Boolean).join("\n");
 }
 function featuresAtRange(range){
@@ -519,8 +537,11 @@ function drawFeatureScale(body,start,end){
     const parts=feature.parts.filter(([low,high])=>high>start && low<=end);
     if(!parts.length)continue;
     const label=feature.label===feature.type?feature.type:feature.label+" · "+feature.type;
-    const row=node("div"), title=node("span",label);row.className="feature-row";
+    const evidence=featureEvidenceStatus(feature);
+    const row=node("div"), title=node("span",label);row.className="feature-row";title.className="feature-label";
     title.title=featureTooltip(feature);row.append(title);
+    const badge=node("small",evidence.label);badge.className="feature-evidence status-"+evidence.code;
+    badge.title=evidence.detail;badge.setAttribute("aria-label","Evidence status: "+evidence.label);row.append(badge);
     for(const [low,high,strand] of parts){
       const left=Math.max(start,low-1),right=Math.min(end,high);
       const bar=node("button");bar.className="feature-bar";bar.dataset.feature=index;bar.dataset.low=low;

@@ -319,6 +319,12 @@ footer {
 #activeContext .sequence-position{flex:none;font-family:Consolas,monospace}
 #activeContext .active-feature{max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:1px 5px;border-radius:3px;background:var(--active);color:var(--accent);font-size:11px}
 .feature-bar.selected-feature{outline:2px solid #d07928;outline-offset:1px}
+.feature-evidence{display:inline-block;margin-left:4px;padding:0 3px;border-radius:3px;font-size:9px;font-weight:600;vertical-align:1px;background:var(--active);color:var(--secondary)}
+.feature-evidence.status-experimental,.active-feature.status-experimental{color:var(--accent)}
+.feature-evidence.status-inferred,.active-feature.status-inferred{background:var(--diff);color:var(--text-main)}
+.feature-evidence.status-mixed,.active-feature.status-mixed{background:var(--cdr);color:var(--cdr-text)}
+.feature-evidence.status-unknown{border:1px dotted var(--line);background:transparent}
+.active-feature.status-unknown{border:1px dotted var(--line);background:transparent;color:var(--secondary)}
 .disulfide-row,.glycan-row{height:34px}
 .disulfide-row>span,.glycan-row>span{top:0}
 .disulfide-track{position:absolute;left:0;right:0;top:17px;height:14px}
