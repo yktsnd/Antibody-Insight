@@ -39,10 +39,18 @@ function presentation(){
 }
 function prepareWorkspace(){
   document.body.classList.toggle("detached-window",Boolean(detachedPaneId));
-  focusedPane=null;
+  const savedPane=presentation().maximizedPane;
+  focusedPane=!detachedPaneId&&Object.hasOwn(paneNames,savedPane)&&
+    !(presentation().hidden||[]).includes(savedPane)?savedPane:null;
+  if(!detachedPaneId&&savedPane&&!focusedPane)delete presentation().maximizedPane;
   applyLayout();
   applyTheme();
   by("columnsMenu").disabled=!project;
+  by("layoutMenu").disabled=!project||Boolean(detachedPaneId);
+}
+function clearFocusedPane(){
+  focusedPane=null;
+  if(!detachedPaneId)delete presentation().maximizedPane;
 }
 function applyTheme(){
   const dark=presentation().theme==="dark";
@@ -78,7 +86,7 @@ function applyLayout(){
   const prefs=presentation(), grid=by("workspace");
   const hidden=new Set(prefs.hidden||[]);
   const columns=paneColumns.map(col=>col.filter(id=>!hidden.has(id))).filter(col=>col.length);
-  if(focusedPane && hidden.has(focusedPane))focusedPane=null;
+  if(focusedPane && hidden.has(focusedPane))clearFocusedPane();
   for(const id of Object.keys(paneNames)){
     by(id).hidden=detachedPaneId?id!==detachedPaneId:hidden.has(id)||Boolean(focusedPane&&id!==focusedPane);
     paneButton(id);
@@ -116,7 +124,8 @@ function drawPaneVisibility(){
     check.disabled=check.checked&&hidden.length===Object.keys(paneNames).length-1;
     check.onchange=()=>{
       presentation().hidden=check.checked?hidden.filter(k=>k!==id):[...hidden,id];
-      focusedPane=null;applyLayout();drawPaneVisibility();
+      if(!check.checked&&focusedPane===id)clearFocusedPane();
+      applyLayout();drawPaneVisibility();
       parent.querySelectorAll("input")[[...Object.keys(paneNames)].indexOf(id)].focus();
       save().catch(report);
     };
@@ -147,7 +156,12 @@ function bindSplitter(id,field){
 for(const id of Object.keys(paneNames)){
   const button=node("button");button.className="pane-focus";
   by(id).querySelector(".pane-heading").append(button);
-  button.onclick=()=>{focusedPane=focusedPane===id?null:id;applyLayout();};
+  button.onclick=()=>{
+    focusedPane=focusedPane===id?null:id;
+    if(focusedPane)presentation().maximizedPane=focusedPane;
+    else delete presentation().maximizedPane;
+    applyLayout();save().catch(report);
+  };
   const windowButton=node("button");windowButton.className="pane-window";
   by(id).querySelector(".pane-heading").append(windowButton);
   windowButton.onclick=()=>{
@@ -165,8 +179,9 @@ bindSplitter("splitLeft","height");
 bindSplitter("splitRight","height");
 action("layoutMenu",()=>{drawPaneVisibility();by("layoutDialog").showModal();});
 action("resetLayout",()=>{
-  for(const key of ["width","height","hidden"])delete presentation()[key];
-  focusedPane=null;applyLayout();drawPaneVisibility();return save();
+  if(detachedPaneId)return;
+  for(const key of ["width","height","hidden","maximizedPane"])delete presentation()[key];
+  clearFocusedPane();applyLayout();drawPaneVisibility();return save();
 });
 by("plotMatrixSelection").addEventListener("click",()=>plotMatrixSelection().catch(report));
 by("clearPlotMatrixSelection").addEventListener("click",()=>clearPlotMatrixSelection().catch(report));
@@ -280,7 +295,7 @@ async function plotMatrixSelection(){
   by("metric").value=view.metric;
   view.referenceDistribution="";view.includeConditionMismatch=false;
   const hidden=presentation().hidden||[];
-  presentation().hidden=hidden.filter(id=>id!=="plots");focusedPane=null;applyLayout();
+  presentation().hidden=hidden.filter(id=>id!=="plots");clearFocusedPane();applyLayout();
   const refresh=prepareAxes();
   const current=selectedComponent();
   const target=current&&ids.includes(current.candidate)?current:
@@ -347,7 +362,7 @@ function matrixColumn(key){
   plot.onclick=()=>{
     if(by("plots").hidden){
       presentation().hidden=(presentation().hidden||[]).filter(id=>id!=="plots");
-      focusedPane=null;applyLayout();
+      clearFocusedPane();applyLayout();
     }
     by("metric").value=key;by("metric").dispatchEvent(new Event("change"));
   };

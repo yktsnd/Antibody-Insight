@@ -276,6 +276,13 @@ def verify(output, executable=None):
             page.get_by_role("checkbox", name="Plots", exact=True).uncheck()
             page.locator("#layoutDialog .close").click()
             expect(page.locator("#plots")).to_be_hidden()
+            page.get_by_role("button", name="Maximize Structures").click()
+            expect(page.locator("#sequences")).to_be_hidden()
+            expect(page.locator("#structures .pane-focus")).to_have_attribute("aria-label", "Restore Structures")
+            saved = page.evaluate("async()=>{await pendingSave;await save();await pendingSave;return (await window.pywebview.api.current()).state}")
+            assert saved["presentation"]["maximizedPane"] == "structures", saved["presentation"]
+            observations["maximized_pane_saved_before_restart"] = "structures"
+            page.screenshot(path=str(output.with_name("workspace-maximized-before-restart.png")))
 
         def reopen(page, _pid):
             expect(page.locator("#identity")).to_have_text("Example A / Peptide", timeout=20000)
@@ -284,6 +291,11 @@ def verify(output, executable=None):
             expect(page.locator("#style")).to_have_value("Cartoon")
             expect(page.locator("html")).to_have_attribute("data-theme", "dark")
             expect(page.locator("#plots")).to_be_hidden()
+            expect(page.locator("#sequences")).to_be_hidden()
+            expect(page.locator("#structures .pane-focus")).to_have_attribute("aria-label", "Restore Structures")
+            expect(page.locator("#structures .pane-focus")).to_have_attribute("aria-pressed", "true")
+            resumed = page.evaluate("async()=>{const data=await window.pywebview.api.current();return data.state}")
+            assert resumed["presentation"]["maximizedPane"] == "structures", resumed["presentation"]
             expect(page.locator("#splitColumns")).to_have_attribute("aria-valuenow", str(observations["left_width_percent"]))
             expect(page.locator("#tree .provenance")).to_have_text(["CALC", "EXP"])
             expect(page.locator("#tree .metric-sort")).to_have_text(["↓", "↕"])
@@ -301,15 +313,28 @@ def verify(output, executable=None):
             page.locator("#noteDialog .close").click()
             observations["restart_state"] = {"component": "Example A / Peptide", "position": 2,
                 "style": "Cartoon", "theme": "dark", "plot_hidden": True,
+                "maximized_pane": "structures",
                 "matrix_candidates": 2, "plot_candidates": 2, "camera_restored": True,
                 "bookmark_restored": True, "project_note_restored": True}
-            page.screenshot(path=str(output.with_name("workspace-reopened.png")))
-            observations["restart_state"]["screenshot"] = "workspace-reopened.png"
+            page.screenshot(path=str(output.with_name("workspace-maximized-after-restart.png")))
             page.get_by_role("button", name="View", exact=True).click()
+            page.get_by_role("checkbox", name="Structures", exact=True).uncheck()
+            expect(page.locator("#structures")).to_be_hidden()
+            state = page.evaluate("async()=>{const data=await window.pywebview.api.current();return data.state}")
+            assert "maximizedPane" not in state["presentation"], state["presentation"]
+            page.get_by_role("checkbox", name="Structures", exact=True).check()
+            expect(page.locator("#structures")).to_be_visible()
             page.get_by_role("checkbox", name="Plots", exact=True).check()
             page.get_by_role("button", name="Reset layout").click()
             page.locator("#layoutDialog .close").click()
+            state = page.evaluate("async()=>{const data=await window.pywebview.api.current();return data.state}")
+            assert "maximizedPane" not in state["presentation"], state["presentation"]
+            observations["maximized_pane_hidden_and_reset"] = True
             expect(page.locator("#plots")).to_be_visible()
+            expect(page.locator("#sequences")).to_be_visible()
+            expect(page.locator("#structures .pane-focus")).to_have_attribute("aria-label", "Maximize Structures")
+            page.screenshot(path=str(output.with_name("workspace-reopened.png")))
+            observations["restart_state"]["screenshot"] = "workspace-reopened.png"
             expect(page.locator("#plotInfo")).to_have_text("Pearson r (descriptive) not reported (<3 paired candidates) · 2 paired candidates · 0 excluded")
             expect(page.locator("#plot .point")).to_have_count(2)
             page.screenshot(path=str(output.with_name("matrix-selection-restored.png")))
