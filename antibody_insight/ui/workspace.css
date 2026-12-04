@@ -513,3 +513,9 @@ body.detached-window .splitter{display:none!important}
   #libraryCatalog{max-height:45vh}
   .library-empty{inset:70% 10% auto}
 }
+.feature-controls{display:grid;gap:4px;color:var(--secondary);font-size:11px}
+.feature-controls>label{display:grid;grid-template-columns:92px minmax(0,1fr);align-items:center;gap:6px}
+.feature-controls input,.feature-controls select{min-width:0;width:100%}
+#aaindexSourceStatus,#aaindexEntryDetails{display:block;margin-top:3px;font-size:10px;overflow-wrap:anywhere;color:var(--secondary)}
+#aaindexPcaNote{font-size:10px;color:var(--text-muted);margin:2px 0}
+#aaindexIssues{max-height:100px;overflow:auto;font-size:10px}

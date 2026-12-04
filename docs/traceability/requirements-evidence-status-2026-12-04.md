@@ -235,3 +235,14 @@ Q5・Q9・Q17・Q19・Q33・Q34、R-08・R-09、AC-17・AC-18、V-09・V-11・V-
 | V-11（部分） | Windows source runtime上のpywebview/WebView2、pane state保存・復元 | 同上 | WebView2 158.0.4370.45、JS例外0件。配布物性能・別ウィンドウ・V-11全体は未判定 |
 
 C:は再走後170,233,856 bytes空き。専用pytest一時領域は78 files・3,323,232 bytes。以前の自動レビュー拒否により削除は行っていない。今回の再走出力はプロセス終了時に自動消去されるPython一時領域に限定した。
+
+## 2026-12-05 Q30/R-28 AAindex1 CDR特徴の選択・保存・PCA
+
+| 対応 | 実測 | 証拠 | 判定・残り |
+|---|---|---|---|
+| Q30 / R-28 | ローカルAAindex1ファイルから2 entryを選択し、mean/median/sum、IMGT/Kabat、Heavy/Light、CDR1–3を指定できる。entry accession・説明・参照・SHA-256と残基別計算値を保存する。 | [再走記録](../evidence/windows/priority-two/aaindex-cdr-20261205/summary.json) | 合成尺度のみ。実AAindexデータベース実ファイルと目的別尺度の科学的妥当性は未確認。 |
+| AC-14 / V-08 | 合成配列3件×合成尺度2件から計算特徴だけでPCA。PC1 98.8%、PC2 1.2%。欠損値は補完しない。 | 同上<br>[PCA画面](../evidence/windows/priority-two/aaindex-cdr-20261205/aaindex-feature-space.png)<br>[特徴計算テスト](../../tests/test_aaindex.py) | PCA標準化と特徴選択・集約を確認。実験値との着色/未測定状態の同時評価、実研究候補は未確認。 |
+| AC-17 / V-12 | 別プロセスでProject再開後、同じSHA-256ソースを再読込。0 calculated/3 reused、選択した2軸と計算値を復元。 | 同上<br>[再開後画面](../evidence/windows/priority-two/aaindex-cdr-20261205/aaindex-feature-reopened.png) | 当該Projectと当該解析に限る。バックアップ/restoreやAC-17/V-12全体は未合格。 |
+| V-17 | 4ペイン表示とPCA系列までは確認。 | 上記PCA画面 | AAindex点から配列・構造の同一残基へ戻る選択往復は未実施。 |
+
+合成AAindex値は製品に同梱せず、画面上のfile inputから端末内で処理した。WebView2 158.0.4370.45、初回/再開ともJS例外0。今回のC:空きは最終測定342,192,128 bytes（326.3 MiB）。pytest専用Temp 78 files・3,323,232 bytes、Playwright artifact 60 directories・0 files、WebView2 Profile 0件。検証で作ったProject/source/Profileは自動消去された。空の既存Playwright directory削除は自動審査で拒否されたため実行せず、pytest領域も再試行・迂回していない。C:空きは作業中に大きく変動し、検証キャッシュの件数・サイズは増えていないため、変動元は特定できない。

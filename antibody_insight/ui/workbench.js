@@ -17,6 +17,7 @@ const opt = (label, value) => new Option(label, value);
 const safeLabel = text => String(text).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
 let project, view, detail, reference, coordinates, viewer, structureScript, packet;
 let aiWorkbook=null;
+let aaindexLoadedSource=null, aaindexSourceSession=null;
 let alignment=null, aligning=false;
 let sequenceRangeDrag=null, suppressRangeClick=false;
 let ticket = 0, modelTicket = 0, refTicket = 0, statusRevision=0, pendingSave = Promise.resolve();
@@ -77,7 +78,15 @@ function openCandidateDetails(candidate) {
   by("candidateDetailsDialog").showModal();
 }
 async function setProject(data) {
+  const keepAaindexPanelOpen=by("aaindexCdrPanel")?.open===true;
   ticket++; refTicket++; modelTicket++; referenceTicket++;
+  if(aaindexSourceSession!==data?.session){
+    aaindexSourceSession=data?.session||null;aaindexLoadedSource=null;
+    if(by("aaindexSourceFile"))by("aaindexSourceFile").value="";
+    if(by("aaindexAccession"))by("aaindexAccession").replaceChildren(opt("Load a local AAindex1 file",""));
+    if(by("aaindexEntryDetails"))by("aaindexEntryDetails").textContent="";
+    if(by("aaindexIssuesPanel"))by("aaindexIssuesPanel").hidden=true;
+  }
   comparison=null;referenceComparison=null;
   project = data; detail = reference = coordinates = alignment = null;
   clearAiWorkbook();
@@ -86,6 +95,8 @@ async function setProject(data) {
   view = {component:null, position:1, reference:"", metric:"", model:"", style:"Stick", cameras:{}, note:"",
     featureSpace:false,featureSpaceAxes:[],featureSpaceStatus:"__any_measured__",featureSpaceClusterCount:null,
     featureSpaceCdrMetric:"hydropathy",featureSpaceCdrPH:7.0,featureSpaceCdrResidue:"A",
+    aaindexCdrScheme:"imgt",aaindexCdrChain:"heavy",aaindexCdrRegion:"CDR3",
+    aaindexCdrAggregation:"mean",aaindexCdrSourceHash:"",aaindexCdrFileName:"",aaindexCdrAccession:"",
     featureSpaceCdrScheme:"imgt",featureSpaceCdrChain:"heavy",featureSpaceCdrRegion:"CDR3",
     referenceDistribution:"",includeConditionMismatch:false,...data?.state};
   view.positionMetricByComponent ??={};
@@ -102,6 +113,8 @@ async function setProject(data) {
   by("import").disabled = by("note").disabled = by("bookmarks").disabled = by("addReference").disabled = !data;
   by("export").disabled = true; by("exportDataCsv").disabled = !data;
   by("featureSpaceToggle").disabled=by("calculateCdrFeature").disabled=!data;
+  if(by("aaindexSourceFile"))by("aaindexSourceFile").disabled=!data;
+  updateAaindexControls();
   by("filter").value = ""; by("count").textContent = data ? String(data.candidates.length) : "";
   prepareWorkspace();
   if (data && nativeWindowId === "main") await window.libraryUI?.refreshForProject();
@@ -111,6 +124,7 @@ async function setProject(data) {
   if (data && nativeWindowId === "main") {
     await api().sync_pane_windows(project.session, view.presentation?.poppedPanes || []);
   }
+  if(keepAaindexPanelOpen&&by("aaindexCdrPanel"))by("aaindexCdrPanel").open=true;
   window.dispatchEvent(new CustomEvent("ai-project-loaded",{detail:{session:data?.session||null}}));
 }
 window.projectUI = {
@@ -1682,6 +1696,13 @@ function featureSpaceInputs(){
   by("cdrFeatureResidue").value=view.featureSpaceCdrResidue||"A";
   by("cdrFeaturePHWrap").hidden=by("cdrFeatureMetric").value!=="charge";
   by("cdrFeatureResidueWrap").hidden=by("cdrFeatureMetric").value!=="composition";
+  by("aaindexCdrScheme").value=view.aaindexCdrScheme||"imgt";
+  by("aaindexCdrChain").value=view.aaindexCdrChain||"heavy";
+  by("aaindexCdrRegion").value=view.aaindexCdrRegion||"CDR3";
+  by("aaindexAggregation").value=view.aaindexCdrAggregation||"mean";
+  if(!aaindexLoadedSource)by("aaindexSourceStatus").textContent=view.aaindexCdrSourceHash
+    ?`Previously selected source ${view.aaindexCdrFileName||""} is not loaded. Select it again to verify its hash.`:"Load a local AAindex1 file to choose a scale.";
+  updateAaindexControls();
   by("featureSpaceClusterCount").value=Number.isInteger(view.featureSpaceClusterCount)
     ?String(view.featureSpaceClusterCount):"";
 
@@ -1694,6 +1715,72 @@ function featureSpaceInputs(){
   status.replaceChildren(...options);
   if(!options.some(option=>option.value===view.featureSpaceStatus))view.featureSpaceStatus="__any_measured__";
   status.value=view.featureSpaceStatus;
+}
+function renderAaindexEntryDetails(){
+  const entry=aaindexLoadedSource?.entries.find(row=>row.accession===by("aaindexAccession").value);
+  const citation=entry?[entry.authors,entry.title,entry.journal,entry.reference_id].filter(Boolean).join(" · "):"";
+  by("aaindexEntryDetails").textContent=entry
+    ?`${entry.accession} · ${entry.description}${citation?` · ${citation}`:""}`:"";
+  updateAaindexControls();
+}
+function updateAaindexControls(){
+  if(!by("aaindexSourceFile"))return;
+  const hasProject=!!project,hasSource=!!aaindexLoadedSource;
+  by("aaindexSourceFile").disabled=!hasProject;
+  by("aaindexAccession").disabled=!hasSource;
+  by("calculateAaindexFeature").disabled=!hasProject||!hasSource||!by("aaindexAccession").value;
+}
+async function loadAaindexSource(event){
+  const file=event.target.files?.[0],status=by("aaindexSourceStatus");
+  if(!file||!project)return;
+  const session=project.session;status.textContent=`Reading ${file.name} locally…`;
+  try{
+    if(file.size>5*1024*1024)throw new Error("Choose an AAindex1 file no larger than 5 MiB.");
+    const dataUrl=await new Promise((resolve,reject)=>{
+      const reader=new FileReader();reader.onerror=()=>reject(reader.error||new Error("Could not read the selected file."));
+      reader.onload=()=>resolve(String(reader.result));reader.readAsDataURL(file);
+    });
+    const encoded=dataUrl.split(",",2)[1];
+    const result=await api().load_aaindex_source(session,file.name,encoded);
+    if(project?.session!==session)return;
+    const restore=view.aaindexCdrSourceHash===result.source_sha256?view.aaindexCdrAccession:"";
+    aaindexLoadedSource=result;
+    view.aaindexCdrSourceHash=result.source_sha256;view.aaindexCdrFileName=result.file_name;
+    if(!result.entries.some(row=>row.accession===restore))view.aaindexCdrAccession="";
+    by("aaindexAccession").replaceChildren(opt("Select an AAindex1 entry", ""),
+      ...result.entries.map(row=>{const option=opt(`${row.accession} · ${row.description}`,row.accession);option.title=row.description;return option;}));
+    by("aaindexAccession").value=view.aaindexCdrAccession||"";
+    by("aaindexIssuesPanel").hidden=!result.issues.length;
+    by("aaindexIssues").replaceChildren(...result.issues.map(issue=>node("li",
+      `Record ${issue.record}${issue.accession?` (${issue.accession})`:""}: ${issue.reason}`)));
+    const skipped=result.issues.length?` · ${result.issues.length} records skipped`:"";
+    status.textContent=`${result.entries.length} entries loaded · ${result.file_name} · SHA-256 ${result.source_sha256.slice(0,12)}${skipped}.`;
+    renderAaindexEntryDetails();await save();event.target.value="";
+  }catch(error){
+    aaindexLoadedSource=null;by("aaindexAccession").replaceChildren(opt("Load a local AAindex1 file",""));
+    status.textContent=error?.message||String(error);event.target.value="";updateAaindexControls();
+  }
+}
+async function calculateAaindexFeature(){
+  if(!project)return;
+  const session=project.session,button=by("calculateAaindexFeature"),status=by("aaindexSourceStatus");
+  const accession=by("aaindexAccession").value,sourceHash=aaindexLoadedSource?.source_sha256;
+  if(!accession||!sourceHash){status.textContent="Load a local AAindex1 file and choose one entry.";return;}
+  const aggregation=by("aaindexAggregation").value;
+  button.disabled=true;status.textContent=`Calculating ${accession} for numbered CDRs…`;
+  try{
+    await pendingSave;
+    const result=await api().calculate_cdr_feature(session,by("aaindexCdrScheme").value,
+      by("aaindexCdrChain").value,by("aaindexCdrRegion").value,"aaindex",null,"A",
+      sourceHash,accession,aggregation);
+    if(project?.session!==session)return;
+    await setProject(result.project);
+    if(project?.session!==session)return;
+    status.textContent=`${result.calculated_analyses} calculated · ${result.reused_analyses} reused · `+
+      `${result.usable_candidates} candidates with one usable ${result.metric} value · ${result.missing_candidates.length} missing or ambiguous. `+
+      "Select the saved series above to use it in PCA.";
+  }catch(error){status.textContent=error?.message||String(error);}
+  finally{if(project?.session===session)updateAaindexControls();}
 }
 async function calculateCdrFeature(){
   if(!project)return;
@@ -2575,6 +2662,15 @@ action("cdrFeaturePH",()=>{
   return save();
 },"change");
 action("calculateCdrFeature",calculateCdrFeature);
+by("aaindexSourceFile").addEventListener("change",loadAaindexSource);
+action("aaindexAccession",()=>{
+  view.aaindexCdrAccession=by("aaindexAccession").value;renderAaindexEntryDetails();return save();
+},"change");
+action("aaindexAggregation",()=>{view.aaindexCdrAggregation=by("aaindexAggregation").value;return save();},"change");
+action("aaindexCdrScheme",()=>{view.aaindexCdrScheme=by("aaindexCdrScheme").value;return save();},"change");
+action("aaindexCdrChain",()=>{view.aaindexCdrChain=by("aaindexCdrChain").value;return save();},"change");
+action("aaindexCdrRegion",()=>{view.aaindexCdrRegion=by("aaindexCdrRegion").value;return save();},"change");
+action("calculateAaindexFeature",calculateAaindexFeature);
 by("featureSpaceMeasurement").addEventListener("change",()=>{
   view.featureSpaceStatus=by("featureSpaceMeasurement").value;drawPlot();save().catch(report);
 });
