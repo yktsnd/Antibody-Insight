@@ -1,0 +1,70 @@
+{
+  "recorded_on": "2026-12-04",
+  "source_revision": "50963d03a3803a069b263550a624d66dacc9e302",
+  "tested_executable": "dist/AntibodyInsight/AntibodyInsight.exe",
+  "executable_sha256": "A7AD1C014A4F87490FCFB8B82978575A5D795A0C2C62F4A2D7ACFED9EDE07229",
+  "traceability": {
+    "interview": ["Q5", "Q9", "Q17", "Q19", "Q33", "Q34"],
+    "requirements": ["R-08", "R-09"],
+    "acceptance": ["AC-17 partial", "AC-18 partial"],
+    "technical": ["V-09", "V-11", "V-17"]
+  },
+  "public_inputs": {
+    "study_doi": "10.1038/s41467-020-20465-w",
+    "structures": {
+      "7DK4": {
+        "url": "https://files.rcsb.org/download/7DK4.cif",
+        "bytes": 3482871,
+        "sha256": "764a3dc4687020a933a1d0f359986234f1211bc601b63c4dfeed85ad3a23638a"
+      },
+      "7DCC": {
+        "url": "https://files.rcsb.org/download/7DCC.cif",
+        "bytes": 3556227,
+        "sha256": "c6ec0d3b5d7fd99869843cc690dd58a713f80fb7341f9867d14c2ebcece2e568"
+      }
+    }
+  },
+  "environment": {
+    "os": "Windows 11",
+    "webview2": "158.0.4370.45",
+    "display": "single monitor, 1536 x 976 work area"
+  },
+  "runs": {
+    "source_gui": {"passed": true, "javascript_errors": 0},
+    "packaged_gui": {"passed": true, "javascript_errors": 0}
+  },
+  "checks": {
+    "side_by_side_native_sequence_and_structure_windows": true,
+    "structure_click_updates_sequence_plot_and_main_view": true,
+    "author_residue_mapping_preserved": true,
+    "observed_mapping": "3C1 IMGT 58 -> sequence 53 -> 7DCC Chain A 53",
+    "unobserved_sequence_position_remains_unmapped": true,
+    "hidden_structure_not_reloaded_in_detached_sequence_window": true,
+    "all_eight_camera_values_match_in_both_directions": true,
+    "candidate_specific_camera_restored_after_switch": true,
+    "numbered_cdr3_range": {
+      "scheme": "IMGT",
+      "sequence_positions_1_based_inclusive": [96, 108],
+      "mapped_positions": 13,
+      "exact_range_selection_and_structure_highlight": true,
+      "unavailable_or_noncontiguous_assignments_leave_selection_unchanged": true
+    },
+    "selection_and_camera_restored_after_fresh_process": true,
+    "native_window_geometry_restored": true,
+    "sequence_pane_hide_restore_preserves_selection": true,
+    "all_thirteen_selected_residues_visible_after_restore": true,
+    "both_detached_windows_rejoin_four_pane_workspace": true,
+    "screenshots_visually_inspected": true
+  },
+  "packaged_ui_assets_match_source_sha256": {
+    "numbering.js": "3E4F0CE949D0C481FACD50E5D2F30A7B68AB5ED7A9E18942974B5ABD2609163F",
+    "workbench.js": "130C48A7433FA81A12052E14B251746AC9D533BE3DA2857501A9FA6604F60441",
+    "workspace.css": "CC128810CF111300B106E06A128E2B9F765D447689C4E3843E6491432A011DB3",
+    "workspace.js": "E7CCFCF3A5B918C7BACE057542E901283231EACE8DC53AB1179BCF64F3BF60AE"
+  },
+  "acceptance_boundary": {
+    "verified_for_this_public_workflow": ["R-08", "R-09", "AC-17", "AC-18", "V-09", "V-11", "V-17"],
+    "not_claimed": ["full requirement acceptance", "full product acceptance", "researcher acceptance", "AC-23 long-duration stability", "multi-monitor and DPI behavior"]
+  },
+  "local_run_artifacts": "Detailed replay JSON, projects, coordinates, measurements and screenshots remain in tmp/p3-detached-latest-20261204 for local verification."
+}
