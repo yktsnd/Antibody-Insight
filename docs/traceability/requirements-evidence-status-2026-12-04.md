@@ -189,3 +189,10 @@ Q5・Q9・Q17・Q19・Q33・Q34、R-08・R-09、AC-17・AC-18、V-09・V-11・V-
 | AC-17（部分） | 1N8Zの糖鎖・結合注釈とposition 237、配列表示範囲の保存・新プロセス復元 | 同上 | 該当した構造/表示状態のみ。AC-17全体は未合格 |
 | V-09（部分） | PDB著者番号、polymer scheme、配列番号、3D残基選択の一致 | 同上 | 一つの公開抗原chain・二つの位置で実測。V-09全体は未判定 |
 | V-10（部分） | 糖成分分類・source connectionを使う位置注釈の最小表現 | 同上 | 全糖鎖組成、糖鎖結合構造、占有率、他修飾等は未検証でV-10全体は未完了 |
+
+## 2026-12-04 Q22/R-23の注釈根拠状態表示
+
+| 対応 | 今回追加した確認 | 集約証拠 | 判定 |
+|---|---|---|---|
+| Q22・R-23（部分） | 明示された実験/推定 qualifier を配列feature上で区別し、不明な値をUnknownのまま表示 | [`feature-track-replay.json`](../evidence/windows/priority-four/q22-evidence-status-20261204/source/feature-track-replay.json)<br>[単一残基表示](../evidence/windows/priority-four/q22-evidence-status-20261204/source/single-residue-evidence-status.png)<br>[再開後](../evidence/windows/priority-four/q22-evidence-status-20261204/source/reopened-feature-range.png) | 合成GenBank fixtureのソースGUI初回/別プロセス再開で実測。実データ・配布版・他のQ22/R-23注釈要件は未確認 |
+| AC-17（部分） | 注釈範囲選択を保存し、別プロセスで選択と状態表示を復元 | 同上 | このfeature選択経路のみを確認。AC-17全体は未合格 |

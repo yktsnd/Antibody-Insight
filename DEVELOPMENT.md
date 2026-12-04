@@ -1698,3 +1698,21 @@ mmCIFの`_chem_comp.type`で`saccharide`と明記された成分と、`covale`�
 [1N8Z実測集約](docs/evidence/windows/priority-four/glycan-track-20261204/public-glycan-replay.json)、[初回画面](docs/evidence/windows/priority-four/glycan-track-20261204/1n8z-glycan-links.png)、[再開画面](docs/evidence/windows/priority-four/glycan-track-20261204/reopened-1n8z-glycan-links.png)、再走コード[`tests/public_glycan_replay.py`](tests/public_glycan_replay.py)。この作業は糖鎖化の明示位置表示と直接結合成分の識別の一部だけを確認した。分岐を含む糖鎖全組成、糖鎖占有率、配列sequonからの予測、PDB形式の糖鎖化学分類は未実装/未検証であり、R-23/V-10やQ22全体の合格ではない。配布版の再ビルドも未実施。
 
 前回の日時付き`tmp/`出力削除は実行ポリシーに拒否された。今回もその制約を迂回する削除は行わず、生成物を未削除のまま保持している。過去に測った繰り返し検証出力48フォルダー・865ファイル・91,794,333 bytes（約87.5 MiB）を含む`tmp/`、`dist/`、`.venv/`は未削除。今回増えたスクリーンショットは証拠フォルダーへ複製済みで、`tmp/`の原出力も残している。Cドライブ空きは検証前約264 MBから約247 MBへ減少しており、その差分はこの実行だけで原因を特定できていない。
+
+## 2026-12-04 R-23 注釈の実験/推定状態を表示（変更前スコープ）
+
+Q22/R-23の研究用途では、配列上の位置だけでなく、実験で確認された注釈と推定注釈を区別する必要がある。既に元qualifierを保持するGenBank/SnapGene featureを対象に、INSDCの`experiment`/`inference`、NCBI提出ガイドにある`experimental`、旧`evidence=experimental`/`evidence=not_experimental`だけを読み、配列トラックと選択中annotationに状態を示す。正常例はexperimental、inference、状態記述なしの3種類。境界例は実験/非実験証拠の併記、`not_experimental`のアンダースコア表記、未知値、自由記述だけであり、feature種別・ファイル名・注釈名から証拠状態を推測しない。根拠のない場合はUnknownのままにし、元qualifierの全文を保持・参照できる。出典定義は[NCBI Evidence Qualifiers](https://www.ncbi.nlm.nih.gov/genbank/evidence/)、[INSDC Feature Table](https://www.insdc.org/submitting-standards/feature-table/)、[NCBI Eukaryotic Genome Annotation Guide](https://www.ncbi.nlm.nih.gov/genbank/eukaryotic_genome_submission_annotation/)。
+
+## 2026-12-04 R-23 注釈の実験/推定状態（実装・GUI確認）
+
+配列上の各注釈行にExperimental / Inferred / Mixed / Status unknownを表示し、証拠詳細はツールチップへ、元qualifierは従来どおりsource tooltipへ残した。単一残基表示で注釈名と状態バッジが重ならないよう左右に分け、バッジへアクセシブル名を付けた。`experiment`、`inference`、NCBI提出資料で使われる`experimental`、旧形式`evidence=not_experimental`（アンダースコア）を扱う。未知の`evidence`値を推定へ読み替えずStatus unknownとする。ファイル名、feature種別、注釈名から状態を推測しない。
+
+`tests/sequence_feature_replay.py`で合成2残基GenBank featureを入力し、単一残基表示と全配列表示のバッジ内容・非重複、単一サイトから著者挿入コード付き3D残基への選択、範囲選択保存と別プロセス再開をソースGUIで実測した。初回・再開とも合格、WebView2 `158.0.4370.45`、JavaScript例外0件。合成座標・配列は実験データではない。記録は[feature-track-replay.json](docs/evidence/windows/priority-four/q22-evidence-status-20261204/source/feature-track-replay.json)、[単一残基での状態表示](docs/evidence/windows/priority-four/q22-evidence-status-20261204/source/single-residue-evidence-status.png)、[再開後の選択](docs/evidence/windows/priority-four/q22-evidence-status-20261204/source/reopened-feature-range.png)。
+
+この確認はR-23の注釈由来表示の一部、Q22の注釈表示の一部、AC-17のfeature範囲選択保存・復元の一部だけを補う。全注釈タイプ、実データ入力、配布版、R-23/Q22/AC-17全体は未判定。今回の差分では全回帰一式を再実行していない。Cドライブ空きが約0.23 GiBのため、配布物の再ビルドも未実施。
+
+## 2026-12-04 Cドライブ整理の確認
+
+`tmp/`は985ファイル・153,304,509 bytes。公開データ、既存開発記録が参照する検証出力、今回の証拠を除き、日付付き・未参照の生成出力23フォルダー（合計58,158,748 bytes）と、プロジェクト内`.pytest_cache`・Python bytecode cache（合計636,663 bytes）を整理対象にした。対象はすべてworkspace配下で実パスを照合し、追跡済みファイルからの参照がないことも確認した。
+
+上記26対象への直接削除は実行ポリシーに拒否され、1件も削除されなかった。別シェル/別経路で回避していない。確認後のCドライブ空きは237,481,984 bytes（約0.221 GiB）。`%TEMP%\pytest-of-yukis`の8,164,528 bytesはプロジェクト外の共有可能性がある一時領域として対象から外した。容量整理は未完了で、対象生成物と小さなcacheが残っている。

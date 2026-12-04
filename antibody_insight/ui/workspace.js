@@ -509,8 +509,10 @@ function updateActiveContext(){
     ?detail.features?.[view.featureSelection.feature]:null;
   const annotations=focused?[focused]:featuresAtRange(range);
   const badges=annotations.slice(0,2).map(feature=>{
-    const badge=node("span",feature.label===feature.type?feature.type:feature.label+" · "+feature.type);
-    badge.className="active-feature";badge.title=featureTooltip(feature);return badge;
+    const evidence=featureEvidenceStatus(feature);
+    const badge=node("span",(feature.label===feature.type?feature.type:feature.label+" · "+feature.type)+
+      " · "+evidence.label);
+    badge.className="active-feature status-"+evidence.code;badge.title=featureTooltip(feature);return badge;
   });
   if(annotations.length>2){
     const more=node("span","+"+(annotations.length-2));

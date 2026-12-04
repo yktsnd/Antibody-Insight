@@ -1,0 +1,96 @@
+{
+  "pass": true,
+  "fixture": "Synthetic two-residue protein and invented coordinates; not scientific evidence",
+  "source_features": [
+    {
+      "type": "Site",
+      "label": "Synthetic PTM site",
+      "part": [
+        2,
+        2
+      ],
+      "evidence": "experiment qualifier"
+    },
+    {
+      "type": "Region",
+      "label": "Synthetic split annotation",
+      "parts": [
+        [
+          1,
+          1
+        ],
+        [
+          2,
+          2
+        ]
+      ],
+      "evidence": "inference"
+    },
+    {
+      "type": "Region",
+      "label": "Synthetic domain",
+      "part": [
+        1,
+        2
+      ],
+      "evidence": "unknown"
+    },
+    {
+      "type": "Site",
+      "label": "Synthetic mixed evidence",
+      "part": [
+        1,
+        1
+      ],
+      "evidence": "mixed"
+    },
+    {
+      "type": "Region",
+      "label": "Synthetic legacy non-experimental evidence",
+      "part": [
+        1,
+        1
+      ],
+      "evidence": "legacy not_experimental"
+    }
+  ],
+  "coordinate_mapping": {
+    "sequence_positions": [
+      1,
+      2
+    ],
+    "author_residues": [
+      "10",
+      "10A"
+    ]
+  },
+  "checks": [
+    "feature evidence labels remain legible and non-overlapping at single-residue zoom",
+    "INSDC experiment/inference and legacy evidence=not_experimental qualifiers retain their meaning",
+    "explicit SSBOND track preserves author insertion code and source origin",
+    "each disulfide endpoint selects only its exact mapped residue",
+    "unmapped connection partners are not assigned to nearby sequence positions",
+    "nearby cysteines without a source connection are not inferred as bonded",
+    "source filename and original qualifiers are exposed in the feature tooltip",
+    "single-site click selects only its mapped author residue",
+    "range click maps both exact author residues",
+    "joined-part click selects only the clicked source interval",
+    "selected range is restored in a fresh process"
+  ],
+  "runs": {
+    "source": {
+      "initial": {
+        "pass": true,
+        "webview": "158.0.4370.45",
+        "errors": [],
+        "observations": {}
+      },
+      "reopen": {
+        "pass": true,
+        "webview": "158.0.4370.45",
+        "errors": [],
+        "observations": {}
+      }
+    }
+  }
+}
