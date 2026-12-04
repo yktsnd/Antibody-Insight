@@ -27,6 +27,8 @@ class LocalModel(BaseHTTPRequestHandler):
     selected_component = None
     selected_reference = None
     selected_reference_distribution = None
+    selected_structure_component = None
+    selected_structure_id = None
 
     def log_message(self, *_args):
         pass
@@ -71,7 +73,20 @@ class LocalModel(BaseHTTPRequestHandler):
             ]}
         elif last_tool.get("tool_name") == "get_project_overview":
             overview = json.loads(last_tool["content"])
-            if "recorded" in prompt:
+            if "structure" in prompt:
+                component = next(item for item in overview["components"]
+                                 if item["candidate"] == "Example A" and item["label"] == "Peptide")
+                structure = component["structures"][0]
+                assert 2 in [position for start, end in structure["mapped_ranges"]
+                             for position in range(start, end + 1)]
+                type(self).selected_structure_component = component["id"]
+                type(self).selected_structure_id = structure["id"]
+                response = {"role": "assistant", "content": "", "tool_calls": [
+                    {"function": {"name": "show_research_view", "arguments": {
+                        "component_id": component["id"], "structure_id": structure["id"], "position": 2,
+                    }}},
+                ]}
+            elif "recorded" in prompt:
                 candidate = next(item for item in overview["candidates"] if item["label"] == "Example B")
                 response = {"role": "assistant", "content": "", "tool_calls": [
                     {"function": {"name": "get_observations", "arguments": {
@@ -114,6 +129,8 @@ class LocalModel(BaseHTTPRequestHandler):
                 ]}
         else:
             response = {"role": "assistant", "content": (
+                "Example A Peptide is shown at sequence position 2; it maps to author residue 10A in registered chain A."
+                if "structure" in prompt else
                 "Example B has one recorded Example recovery value: 12.5% (sample Demo sample B; conditions synthetic condition; source Synthetic demonstration)."
                 if "recorded" in prompt else
                 "The local clinical-stage reference distribution is overlaid in Plots with its matching conditions."
@@ -141,7 +158,7 @@ def cleanup_temp(directory):
         try:
             directory.cleanup()
             return True
-        except PermissionError:
+        except OSError:
             if attempt == 11:
                 return False
             time.sleep(.25)
@@ -154,6 +171,8 @@ def replay(output: Path, executable=None):
     LocalModel.selected_component = None
     LocalModel.selected_reference = None
     LocalModel.selected_reference_distribution = None
+    LocalModel.selected_structure_component = None
+    LocalModel.selected_structure_id = None
     model_server = ThreadingHTTPServer(("127.0.0.1", 0), LocalModel)
     server_thread = threading.Thread(target=model_server.serve_forever, daemon=True)
     server_thread.start()
@@ -299,6 +318,21 @@ def replay(output: Path, executable=None):
                 12.5, "%", "Demo sample B", "synthetic condition", "Synthetic demonstration")
             consulted = page.evaluate("async()=>await window.pywebview.api.current()")
             assert before["observations"] == consulted["observations"]
+            page.locator("#assistantInput").fill(
+                "Show the registered structure for Example A's Peptide at residue 2.")
+            page.locator("#assistantSend").click()
+            expect(page.locator("#assistantMessages")).to_contain_text("author residue 10A", timeout=30000)
+            expect(page.locator("#identity")).to_contain_text("Example A / Peptide", timeout=20000)
+            expect(page.locator("#pos")).to_have_value("2")
+            expect(page.locator("#model")).to_have_value(LocalModel.selected_structure_id)
+            expect(page.locator("#coordinate")).to_contain_text("Chain A · 10A · sequence 2", timeout=20000)
+            assert page.locator("#molecule canvas").count() > 0
+            structure_view = page.evaluate("async()=>await window.pywebview.api.current()")
+            assert structure_view["state"]["component"] == LocalModel.selected_structure_component
+            assert structure_view["state"]["model"] == LocalModel.selected_structure_id
+            assert structure_view["state"]["position"] == 2
+            assert before["observations"] == structure_view["observations"]
+            page.screenshot(path=str(output / "ai-structure-residue.png"))
             expect(page.locator("#aiMapWorkbook")).to_be_enabled()
             page.locator("#import").click()
             expect(page.locator("#importDialog")).to_be_visible()
@@ -351,7 +385,7 @@ def replay(output: Path, executable=None):
             measurement_prompt = next(request["messages"][-1]["content"] for request in LocalModel.requests
                                       if '"worksheet": "Measurements"' in request["messages"][-1]["content"])
             assert "This worksheet must not be sent to the model" not in measurement_prompt
-            assert len(LocalModel.requests) == 14
+            assert len(LocalModel.requests) == 17
             assert all(request["model"] == "replay-local" for request in LocalModel.requests)
             assert all(request["stream"] is False for request in LocalModel.requests)
             page.screenshot(path=str(output / "assistant-workspace.png"), full_page=True)
@@ -362,6 +396,7 @@ def replay(output: Path, executable=None):
                        "reference_overlay": "local TAP Total CDR Length reference; matching axis selected in Plots",
                        "reference_condition_mismatch": "candidate value excluded by default in the GUI",
                        "recorded_observation_query": "exact Example B value and sample/conditions/source returned through get_observations",
+                       "structure_residue_selection": "registered synthetic chain A selected; sequence position 2 shown at author residue 10A",
                        "ai_excel_mapping": "sequence and measurement sheets mapped and saved separately after review",
                        "ai_excel_source_sha256_retained": True,
                        "other_worksheet_sent": False,
