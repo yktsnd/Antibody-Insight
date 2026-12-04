@@ -1,5 +1,25 @@
 # 開発記録
 
+## 要求・証拠の索引
+
+[R-01〜45、AC-01〜26、V-01〜18、Q1〜Q43の対応と個別証拠](docs/traceability/requirements-evidence-status-2026-12-04.md)。索引上の証拠パスやID記載だけでは受入合格とせず、各記録に残した実操作・科学的照合・制約を確認する。
+
+## 2026-12-04 AC-08/AC-24 出力プロットの判読性（変更前スコープ）
+
+対象はQ3・Q8・Q30・Q38・Q42、R-17・R-18・R-27・R-32・R-34・R-45、AC-08・AC-24、V-04・V-07・V-17。現行のPNG出力は軸選択肢の`title`に含まれる完全な条件・URLを全て改行して画像上部へ並べ、5点プロットの描画面を狭めている。また、散布点と候補名の対応が画像内で判別できない。
+
+入力は公開Courtois et al. Table 3の全長bevacizumab変異体5件のaggregation rateと、著者報告の外部MD-SAP値、WT Fabの公開1BJ1参照座標。出力対象はソース版・現行Windows配布版のPNG、比較Workbook、Results CSV、画面再起動後の同じPlotであり、Project・元資料・個別測定値・画像はローカル`tmp/`に置く。
+
+正常例は5候補の名前、軸名と単位、測定値、X側SEMとY側SD、`n`、記述統計である相関表記、引用情報の所在を保ちつつ、図の余白を抑え、プロットから候補を読めること。全条件・原出典はResults CSV/Recordsに引き続き完全に保持する。境界例は候補が3未満のとき相関係数を表示しない既存条件を壊さないこと、外部MD-SAPをアプリの静的SAPや実験値と表現しないこと。変更はPNGエクスポートのラベル構成と既存の実GUI再走検査に限定し、画面の観察値・相関の推論・他のグラフ要件は変更しない。
+
+## 実装・検証結果（ソース・配布GUI）
+
+PNG出力では完全な測定条件・URLをプロット上部へ重複表示せず、短い指標名、参照データ種別、記述統計、完全なRecords/Results CSVの所在を示す。散布図は12候補以下で候補名を点へ直接表示し、それを超える場合はResults CSVへの対応表案内を表示する。測定値、誤差種別、相関計算、軸単位は変更していない。
+
+公開Bevacizumab Table 3とRCSB 1BJ1を使い、ソースGUIで5候補、X側の報告SEMとY側の報告SD、軸単位、候補名、記述相関の表示を確認した。プロジェクトを別プロセスで再開して対象とプロットを復元し、比較Workbook内の10件について値・不確かさ・出典条件・外部SAPのn不明を入力と照合した。画面Recordsにも測定条件と出典URLが残る。PNGの図上部余白は104 px、サイズは960×600を2倍出力、SHA-256は`6c7beb3d4675e885e1f6a2734e22f599bbcb9c05dfca81f71821ac9e72746794`。画面、Project、個別値はローカル`tmp/ac08-bevacizumab-plot-source-final-20261204/`に置き、公開集約値と確認項目のみ[証拠要約](docs/evidence/windows/priority-two/ac08-bevacizumab-plot-export-20261204/summary.json)に残す。
+
+`node --check antibody_insight/ui/workbench.js`、比較回帰11件、全回帰241件が通過し、ソースと更新配布EXEの初回起動・別プロセス再開が通過した。WebView2は双方`158.0.4370.45`。5候補のPNGは両方で同じSHA-256になり、図を目視して点名・単位・誤差バーが読み取れることを確認した。EXE SHA-256は`003197a8f0df2fc68cd1e66839239a18918ef9062895705e72246c9c56fed656`、Windows ZIPは50,759,904 bytes、CRC検査通過、SHA-256は`5cd415d23d5b9ada037317156a9333bf189422f67578d3509313f801ce12603a`。内包`workbench.js`はソースとSHA-256一致。今回の個別シナリオではResults CSV出力と12件超のラベル境界は未検証。AC-08、AC-24全体または製品全体の合格とはしない。外部MD-SAPとaggregation rateの相関から因果・予測性能・統計的有意性は主張しない。
+
 ## 2026-12-04 AC-18 配列ペインの非表示・再表示（変更前スコープ）
 
 対象は聞き取りQ9・Q17・Q34、要求R-08・R-09、受入AC-17・AC-18、技術検証V-11・V-17。分離Sequences/Structuresの選択・再開・Dockを実GUIで確認済みだが、通常4ペインで選択中のペインをViewメニューから隠して戻す実操作は証拠がない。公開2H2/3C1の3C1重鎖IMGT CDR3 96–108を選択した状態でSequencesを非表示・再表示する。正常例は保存された候補・中央残基・範囲・構造座標が維持され、再表示後に13残基すべてがビュー内に見えること。境界例はSequencesが隠れた状態で配列クリックを要求せず、範囲を単一残基や別候補へ誤って変えないこと。既存UIを操作して実測し、製品コードの変更は不具合が確認された場合に限る。生データ・画面・Projectはローカルに留める。
@@ -1525,3 +1545,7 @@ FreeSASAによる独立SASA比較も評価したが、このWindows/Python 3.12�
 Cドライブの空きが85,741,568 bytesまで減少していることを確認した。`tmp/ac24-old-dist-20261204/`（旧配布フォルダー複製、96,351,311 bytes）、`tmp/ac24-old-dist-zip-20261204.zip`（同旧版の複製ZIP、37,628,651 bytes）、PyInstaller中間生成物`build/AntibodyInsight/`（46,847,803 bytes）、`.pytest_cache/`（26,259 bytes）を削除し、182,063,104 bytesを回収した。最新の`dist/AntibodyInsight/`と`dist/AntibodyInsight-Windows-x64.zip`は保持し、ZIP SHA-256 `b0cbd2bdae4a22a54704ce8bcd3d827827b7fcdc1bbdad6fc0563a17ab8b9ad8`を照合した。削除後のCドライブ空きは267,804,672 bytes。
 
 検証用の一時ファイルと公開データ取得物が誤ってGitへ入らないよう`.gitignore`に`tmp/`を追加した。`docs/evidence/`の集約証拠と配布物は削除していない。共有のpnpm/npm/Python/ブラウザーキャッシュとユーザーデータには触れていない。PyInstaller中間物は次の配布ビルドで再生成される。
+
+配布版再検証前に、中間AC-24コドンCSV再走3世代、優先④の旧ソース・診断再走3件、Design削除操作の旧再走4世代、修正前Bevacizumab図再走1件をローカル`tmp/`から除去した。計20,703,504 bytesの重複生成物を削除し、当時のCドライブ空きは298,496,000 bytesだった。最終AC-24再走、公開GDPa1/SnAggR入力、現行配布物、集約証拠は保持した。
+
+新しい配布版の全回帰とGUI再走が通った後、再生成可能な`build/AntibodyInsight/`（46,847,803 bytes）と`.pytest_cache/`（25,408 bytes）を除去した。配布EXE/ZIPを保持した状態でCドライブ空きは296,419,328 bytes。検証用最新GUI証拠と公開入力は無視対象のローカル`tmp/`へ残し、共有キャッシュやユーザーデータには触れていない。

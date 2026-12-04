@@ -1706,13 +1706,29 @@ function drawPlot(){
     if(version!==plotTicket)return;
     if(chartHasData){
       if(!referenceMode){
-        const selectedY=by("metric").selectedOptions[0];
-        const description=[selectedY?.title||selectedY?.text];
-        if(view.xMetric){const selectedX=by("xMetric").selectedOptions[0];description.push(selectedX?.title||selectedX?.text);}
-        else if(metric)description.push(by("measureView").selectedOptions[0].text);
-        description.push(by("plotInfo").textContent);
-        if(selected)description.push("Selected candidate · "+owner(selected));
-        renderedPlot={traces,layout,session,version,description:description.filter(Boolean),reference:false};
+        const yRow=metric?.[1]?.[0];
+        const yKind=yRow?kindBadge(yRow)[1]:"";
+        const candidates=view.xMetric?points.map(point=>({name:point.name,x:point.x,y:point.y})):null;
+        let description;
+        if(view.xMetric){
+          const xRow=metricGroups.find(([key])=>key===view.xMetric)?.[1]?.[0];
+          const metricName=row=>String(row?.metric||"Metric").split(" · ")[0];
+          const sections=points.map(point=>point.name.split(" · "));
+          const sharedName=sections.length&&sections.every(parts=>parts[0]===sections[0][0])?sections[0][0]:"";
+          const candidateScope=sharedName?sharedName+" · ":"";
+          description=[
+            metricName(yRow)+" vs. "+metricName(xRow),
+            candidateScope+"Y "+yKind+" · X "+(xRow?kindBadge(xRow)[1]:"metric"),
+            by("plotInfo").textContent,
+            "Full source records and conditions · Records / Results CSV",
+          ];
+        }else{
+          const selectedMetric=metric?metricLabel(yRow)+" · "+yKind:by("metric").selectedOptions[0]?.text;
+          description=[selectedMetric,by("measureView").selectedOptions[0]?.text,
+            by("plotInfo").textContent,"Full source records and conditions · Results CSV"];
+        }
+        renderedPlot={traces,layout,session,version,description:description.filter(Boolean),reference:false,
+          scatter:Boolean(view.xMetric),candidates};
       }
       by("exportPlot").disabled=false;
     }
@@ -1745,9 +1761,11 @@ async function savePlot(){
     if(line)lines.push(line);
     return lines;
   };
-  const candidateSummary=snapshot.candidates?.length<=24&&snapshot.candidates.length?
-    "Candidates · "+snapshot.candidates.map(candidate=>candidate.name+" ("+candidate.value+")").join(" · "):
-    snapshot.candidates?.length>24?"Candidate labels omitted above 24 markers; see the comparison workbook for the complete mapping.":"";
+  const candidateSummary=snapshot.scatter
+    ?snapshot.candidates?.length>12?"Candidate labels omitted above 12 markers; use Results CSV for candidate/value pairs.":""
+    :snapshot.candidates?.length<=24&&snapshot.candidates.length?
+      "Candidates · "+snapshot.candidates.map(candidate=>candidate.name+" ("+candidate.value+")").join(" · "):
+      snapshot.candidates?.length>24?"Candidate labels omitted above 24 markers; see the comparison workbook for the complete mapping.":"";
   const lines=[...snapshot.description,...(candidateSummary?[candidateSummary]:[])].flatMap(line=>wrap(line)).map(safeLabel);
   const top=24+16*lines.length, bottom=snapshot.layout.margin?.b||40;
   const plotHeight=600-top-bottom;
@@ -1756,8 +1774,18 @@ async function savePlot(){
     font:{size:index===0?13:9,color:snapshot.layout.font?.color||"#1f2937"}}));
   const layout={...snapshot.layout,margin:{...snapshot.layout.margin,t:top},annotations};
   const traces=structuredClone(snapshot.traces);
-  const candidateTrace=snapshot.reference?traces.find(trace=>trace.name==="Candidates"):null;
-  if(candidateTrace&&snapshot.candidates.length<=24){
+  const candidateTrace=snapshot.scatter
+    ?traces.find(trace=>trace.type==="scatter"&&trace.mode==="markers"&&trace.x?.length===snapshot.candidates?.length)
+    :snapshot.reference?traces.find(trace=>trace.name==="Candidates"):null;
+  if(candidateTrace&&snapshot.scatter&&snapshot.candidates.length<=12){
+    const parts=snapshot.candidates.map(candidate=>candidate.name.split(" · "));
+    const shared=parts.length&&parts.every(item=>item[0]===parts[0][0]);
+    candidateTrace.mode="markers+text";
+    candidateTrace.text=parts.map(item=>shared&&item.length>1?item.slice(1).join(" · "):item.join(" · "));
+    candidateTrace.textposition=snapshot.candidates.map((_,index)=>index%2?"bottom center":"top center");
+    candidateTrace.textfont={size:10};
+    candidateTrace.cliponaxis=false;
+  }else if(candidateTrace&&snapshot.reference&&snapshot.candidates.length<=24){
     candidateTrace.mode="markers+text";
     candidateTrace.text=snapshot.candidates.map(candidate=>candidate.name);
     candidateTrace.textposition="top center";
