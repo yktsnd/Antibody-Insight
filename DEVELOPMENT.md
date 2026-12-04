@@ -2031,3 +2031,9 @@ cleanup前316,669,952 bytes、回帰終了後311,050,240 bytes（5,619,712 bytes
 runner実行前のC:空き311,050,240 bytes、実行後313,933,824 bytes。増加2,883,584 bytesは専用tempが0件に戻った状態で観測され、増減の由来は特定できない。大規模負荷試験は行っていない。
 
 push後の最終追測は312,860,672 bytes（直前値から1,073,152 bytes減）。新しいpytest tempは0件、既存pytest Tempは78 files・3,323,232 bytes、venv bytecodeは4,751 files・57,031,947 bytesで容量不変。cache/tempの変化では約1MBの減少を説明できず、原因は未特定。
+
+### 2026-12-05 Clean前の再測定
+
+次の検証に入る前に、関連するAntibody Insight/pytestプロセスがないことを確認してから、対象を読み取り計測した。C:空きは307,294,208 bytes（0.286 GiB）。本プロジェクトのvenv全体の`.pyc/.pyo`は4,754 files・57,316,473 bytes、`tests/__pycache__`は10 files・193,800 bytes、`.pytest_cache`は4 files・1,069 bytes、このユーザーのpytest一時領域は78 files・3,323,232 bytes。合計60,834,574 bytesで、前回の概算よりvenv内bytecodeを広く数え直した。共有pip cacheは24 files・2,344,373 bytesで今回の削除対象から除外した。
+
+前回の限定削除コマンドは自動レビューに`blocked by policy`と拒否され、実行前に停止した。ファイルは削除されていない。この拒否を迂回する削除は行わない。現在測れた約60.8 MBの対象cacheはC:空きの逼迫に寄与するが、過去に観測した数GBの空き容量変動は説明しない。cache-free runnerは維持し、削除の阻害と残存量を未解決事項として記録する。
