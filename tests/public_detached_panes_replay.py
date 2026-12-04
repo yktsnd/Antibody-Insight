@@ -103,6 +103,34 @@ def select_sequence_residue(page, position, amino_acid):
     page.evaluate("async () => { await pendingSave; return true; }")
 
 
+def select_numbered_region(page, region, control):
+    band = page.locator("#numberingPanel .numbered-band").filter(has_text=region)
+    expect(band).to_have_count(1)
+    title = band.get_attribute("title") or ""
+    prefix = region + " · sequence "
+    assert title.startswith(prefix), title
+    start, end = [int(value) for value in title.removeprefix(prefix).split("–")]
+    if control == "go":
+        page.locator('#numberingPanel select[aria-label="Numbered region"]').select_option(region)
+        page.get_by_role("button", name="Go to region").click()
+    elif control == "band":
+        band.click()
+    else:
+        raise ValueError(f"Unknown numbered region control: {control}")
+    expect(page.locator("#numberedPosition")).to_contain_text(region)
+    expect(page.locator("#pos")).to_have_value(str(start))
+    page.evaluate("async () => { await pendingSave; return true; }")
+    return start, end
+
+
+def wait_numbered_range(pages, component, start, end):
+    expected = {"component": component, "start": start, "end": end}
+    for page in pages:
+        state = wait_page_view(page, lambda value: value.get("component") == component and
+                               value.get("position") == start and value.get("sequenceRange") == expected)
+        assert state["sequenceRange"] == expected, state
+
+
 def click_structure_residue(page, current_position):
     target = page.evaluate("""currentPosition => {
       if (!viewer || !fixedModel || !coordinates?.mapping) throw new Error("Structure is not ready");
@@ -359,6 +387,52 @@ def exercise(path, out, executable, setup):
         sequence_52 = sequences.locator('#sequenceBody .base[data-base="52"]').inner_text()
         select_sequence_residue(sequences, 52, sequence_52)
         select_sequence_residue(sequences, 53, expected["3C1"][0])
+        # Both existing region controls must select the same exact numbered span.
+        region_start, region_end = select_numbered_region(sequences, "CDR3", "go")
+        wait_numbered_range((main, sequences, structures), heavy_3c1, region_start, region_end)
+        span_length = region_end - region_start + 1
+        mapped_positions = structures.evaluate(
+            "([start,end]) => coordinates.mapping.slice(start-1,end).filter(Boolean).length",
+            [region_start, region_end])
+        coordinate_start = structures.evaluate("""position => {
+          const item=coordinates.mapping[position-1];
+          return item ? `Chain ${coordinates.chain} · ${item[0]}${item[1]||\"\"} · sequence ${position}`
+            : `Chain ${coordinates.chain} · sequence ${position} · no observed coordinates`;
+        }""", region_start)
+        range_label = f"Range {region_start}–{region_end} · {mapped_positions}/{span_length} positions with coordinates"
+        expect(sequences.locator(f'#sequenceBody .base[data-base="{region_start}"]')) \
+            .to_have_attribute("data-range-selected", "true")
+        expect(sequences.locator(f'#sequenceBody .base[data-base="{region_end}"]')) \
+            .to_have_attribute("data-range-selected", "true")
+        expect(structures.locator("#coordinate")).to_contain_text(coordinate_start)
+        expect(structures.locator("#coordinate")).to_contain_text(range_label)
+
+        # A single-position click clears the previous span; the numbered band then restores it.
+        select_sequence_residue(sequences, 53, expected["3C1"][0])
+        assert current_view(sequences).get("sequenceRange") is None
+        band_start, band_end = select_numbered_region(sequences, "CDR3", "band")
+        assert (band_start, band_end) == (region_start, region_end)
+        wait_numbered_range((main, sequences, structures), heavy_3c1, region_start, region_end)
+        expect(structures.locator("#coordinate")).to_contain_text(range_label)
+
+        before_invalid_region = current_view(sequences)
+        sequences.evaluate("""({start,end}) => {
+          selectNumberedRegion({residues:[]}, "CDR3");
+          selectNumberedRegion({residues:[{region:"CDR3",position:start},
+            {region:"CDR3",position:end+2}]}, "CDR3");
+        }""", {"start": region_start, "end": region_end})
+        assert current_view(sequences) == before_invalid_region, "Unavailable/noncontiguous assignment changed the selected range."
+        page_state = current_view(main)
+        assert page_state.get("sequenceRange") == before_invalid_region.get("sequenceRange")
+
+        numbered_position = sequences.locator("#numberedPosition").inner_text()
+        result["numbered_region_selection"] = {
+            "scheme": "IMGT", "region": "CDR3", "sequence_range": [region_start, region_end],
+            "mapped_structure_positions": mapped_positions, "total_sequence_positions": span_length,
+            "go_to_region_and_band_select_exact_same_span": True,
+            "main_sequence_and_structure_state_synchronized": True,
+            "unavailable_and_noncontiguous_assignments_leave_selection_unchanged": True,
+        }
         main_state = main.evaluate("async()=>{await pendingSave;return (await window.pywebview.api.current()).state}")
         assert main_state.get("presentation", {}).get("maximizedPane") == "antibodies", main_state.get("presentation")
         result["maximized_main_layout_with_detached_panes"] = {
@@ -366,27 +440,30 @@ def exercise(path, out, executable, setup):
             "detached_layout_menu_disabled": True,
             "sequence_navigation_preserves_main_maximized_pane": True,
         }
-        sequences.screenshot(path=str(out / "detached-sequences-3c1-y53.png"))
-        structures.screenshot(path=str(out / "detached-structures-3c1-y53.png"))
-        main.screenshot(path=str(out / "workspace-3c1-y53.png"))
+        sequences.screenshot(path=str(out / "detached-sequences-3c1-cdr3.png"))
+        structures.screenshot(path=str(out / "detached-structures-3c1-cdr3.png"))
+        main.screenshot(path=str(out / "workspace-3c1-cdr3.png"))
 
         # Save detached layout, candidate, residue, plot and camera; reopen as a new process.
         main.evaluate("async () => { await pendingSave; await save(); await pendingSave; return true; }")
         expected_open = {"sequences", "structures"}
         saved_in_window = wait_page_view(main, lambda state: expected_open.issubset(
             set(state.get("presentation", {}).get("poppedPanes", []))) and
-            state.get("component") == heavy_3c1 and state.get("position") == 53)
+            state.get("component") == heavy_3c1 and state.get("position") == region_start and
+            state.get("sequenceRange") == {"component": heavy_3c1, "start": region_start, "end": region_end})
         saved_model = structures.locator("#model").input_value()
         saved_camera = saved_in_window.get("cameras", {}).get(saved_model)
         assert saved_camera and same_camera(saved_camera, camera(structures)), (saved_camera, camera(structures))
         result["saved_before_restart"] = {"popped_panes": saved_in_window["presentation"]["poppedPanes"],
                                           "component": saved_in_window["component"], "position": saved_in_window["position"],
+                                          "sequence_range": [region_start, region_end],
                                           "model": saved_model, "camera": saved_camera}
         assert not result["errors"], result["errors"]
 
     saved = project.summary(path)["state"]
     assert expected_open.issubset(set(saved.get("presentation", {}).get("poppedPanes", [])))
-    assert saved.get("component") == heavy_3c1 and saved.get("position") == 53
+    assert saved.get("component") == heavy_3c1 and saved.get("position") == region_start
+    assert saved.get("sequenceRange") == {"component": heavy_3c1, "start": region_start, "end": region_end}
     assert saved.get("cameras", {}).get(saved_model) and same_camera(saved["cameras"][saved_model], saved_camera)
     print(f"[{mode}] saved state verified after process exit; restarting", flush=True)
 
@@ -397,17 +474,22 @@ def exercise(path, out, executable, setup):
         structures = wait_pane(browser, "structures")
         attach_errors(result, sequences)
         attach_errors(result, structures)
-        expect(main.locator("#pos")).to_have_value("53")
-        expect(sequences.locator("#pos")).to_have_value("53")
+        expect(main.locator("#pos")).to_have_value(str(region_start))
+        expect(sequences.locator("#pos")).to_have_value(str(region_start))
+        expect(structures.locator("#pos")).to_have_value(str(region_start))
         expect(structures.locator("#structureIdentity")).to_be_visible()
         expect(structures.locator("#structureIdentity")).to_contain_text("3C1 / Heavy chain")
-        expect(structures.locator("#coordinate")).to_have_text(expected["3C1"][1])
+        expect(structures.locator("#coordinate")).to_contain_text(coordinate_start)
+        expect(structures.locator("#coordinate")).to_contain_text(range_label)
         expect(main.locator("#axisContext")).to_contain_text(METRIC)
         expect(main.locator("#axisContext")).to_contain_text(UNIT)
         expect(main.locator("#tree .candidate").filter(has_text="2H2")).to_contain_text(str(IC50["2H2"]))
         expect(main.locator("#tree .candidate").filter(has_text="3C1")).to_contain_text(str(IC50["3C1"]))
-        expect(sequences.locator('#sequenceBody .base[data-base="53"]')).to_have_text("Y")
-        expect(sequences.locator("#numberedPosition")).to_contain_text("IMGT 58")
+        expect(sequences.locator(f'#sequenceBody .base[data-base="{region_start}"]')) \
+            .to_have_attribute("data-range-selected", "true")
+        expect(sequences.locator(f'#sequenceBody .base[data-base="{region_end}"]')) \
+            .to_have_attribute("data-range-selected", "true")
+        expect(sequences.locator("#numberedPosition")).to_have_text(numbered_position)
         reopened_camera = camera(structures)
         main_camera = camera(main)
         resumed = current_view(main)
@@ -415,7 +497,7 @@ def exercise(path, out, executable, setup):
                                                          .get("presentation", {}).get("poppedPanes", [])),
                                    "candidate": "3C1", "structure_identity": structures.locator("#structureIdentity").inner_text(),
                                    "value": IC50["3C1"], "unit": UNIT,
-                                   "imgt_58": "Y53", "coordinate": expected["3C1"][1],
+                                   "numbered_region": [region_start, region_end], "coordinate": structures.locator("#coordinate").inner_text(),
                                    "maximized_main_pane_restored": resumed.get("presentation", {}).get("maximizedPane") == "antibodies",
                                    "camera_matches_main": same_camera(reopened_camera, main_camera),
                                    "camera_matches_saved": same_camera(reopened_camera, saved_camera)}
@@ -430,6 +512,9 @@ def exercise(path, out, executable, setup):
         assert result["after_restart"]["window_geometry_restored"], json.dumps({
             "arranged": arrangement["windows"], "after_restart": result["after_restart"]["native_rectangles"]},
             ensure_ascii=False)
+        result["numbered_region_selection"]["restored_after_restart"] = \
+            resumed.get("sequenceRange") == {"component": heavy_3c1, "start": region_start, "end": region_end}
+        assert result["numbered_region_selection"]["restored_after_restart"], resumed
         sequences.screenshot(path=str(out / "detached-sequences-after-restart.png"))
         structures.screenshot(path=str(out / "detached-structures-after-restart.png"))
 
@@ -441,6 +526,7 @@ def exercise(path, out, executable, setup):
         wait_closed(sequences)
         expect(main.locator("#sequences .pane-window")).to_have_attribute("aria-pressed", "false")
         docked = wait_page_view(main, lambda state: not state.get("presentation", {}).get("poppedPanes", []))
+        assert docked.get("sequenceRange") == {"component": heavy_3c1, "start": region_start, "end": region_end}
         main.locator("#antibodies .pane-focus").click()
         expect(main.locator("#plots")).to_be_visible()
         expect(main.locator("#sequences")).to_be_visible()
@@ -450,6 +536,7 @@ def exercise(path, out, executable, setup):
                              "popped_panes_after_dock": docked.get("presentation", {}).get("poppedPanes", []),
                              "main_workspace_identity": main.locator("#identity").inner_text(),
                              "main_workspace_coordinate": main.locator("#coordinate").inner_text()}
+        result["numbered_region_selection"]["preserved_after_dock"] = True
         main.screenshot(path=str(out / "workspace-after-dock.png"))
         assert not result["errors"], result["errors"]
 
@@ -484,6 +571,7 @@ def verify(output, executable=None, public_data=None):
         record = {"public_sources": source_hashes, "runs": runs,
                   "acceptance_boundary": {"verified_for_this_public_workflow": [
                       "R-08 plot-to-sequence-to-structure candidate and residue synchronization",
+                      "R-08 exact numbered-region range selection in detached Sequence/Structure panes",
                       "R-09 native pane arrangement, persistence and rejoin", "AC-17 selected real-data view resume",
                       "AC-18 detached panes and workspace rejoin", "V-09 deposited residue correspondence",
                       "V-11 source/package GUI replay", "V-17 selected candidate/value synchronization"],

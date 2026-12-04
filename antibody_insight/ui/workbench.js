@@ -352,13 +352,16 @@ function paintSequenceRangePreview() {
 function clearSequenceRangePreview() {
   by("sequenceBody").querySelectorAll(".base.range-preview").forEach(base=>base.classList.remove("range-preview"));
 }
-function setSequenceRange(first,last) {
+function setSequenceRange(first,last,activePosition=last) {
   if(!detail) return;
   const start=Math.max(1,Math.min(detail.seq.length,Math.min(first,last)));
   const end=Math.max(1,Math.min(detail.seq.length,Math.max(first,last)));
   if(start===end){at(end);return;}
   view.sequenceRange={component:detail.id,start,end};
-  view.position=last;
+  view.position=Math.max(start,Math.min(end,activePosition));
+  view.windowSpans??={};
+  view.windowSpans[detail.id]=Math.min(detail.seq.length,
+    Math.max(sequenceWindow().width,end-start+1));
   if(view.codingLink)view.codingLink.sourceRange=null;
   view.alignmentWindow=null;
   drawSequence();highlight();save(residueViewFields).catch(report);
