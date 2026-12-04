@@ -1848,3 +1848,17 @@ CDR計算結果のsequence positionsをProject測定行とfeature seriesへ保�
 IMGT/Kabat CDR計算とPCA targetを扱う関連回帰25件は機能実装後に合格し、今回追加した再開GUI検査でも位置121・range 114–129・DOM選択16件を検証した。Kabatを含む実GUI、非連続CDRの実データ表示、欠測構造残基を含むGUI境界、配布版は未確認のため本機能とR-28/AC-17/V-12/V-17は部分確認に留める。GDPa1は公開benchmarkで、研究者本人による方法妥当性の受入ではない。
 
 この再走直後のC:空きは186,220,544 bytes。`%TEMP%\pytest-of-yukis`は78 files・3,323,232 bytesで、今回のGUI再走が新たに残したWebView/Project一時データはなかった。C:空きが乏しいため配布版再ビルドと全回帰は行っていない。既存pytest生成物の削除は以前の自動レビューで`blocked by policy`となったままであり、経路を変えた削除はしていない。依頼されたCleanは未完了。
+
+## 2026-12-05 AC-17 R-09 最大化状態の再開（変更前スコープ）
+
+対象はQ17、R-09、AC-17/18、V-11。特定ペインを最大化して作業を保存・終了し、次の起動でも最大化対象と、復帰可能な最大化ボタン状態が戻ることを実GUIで確認する。ソースでは`workspace.js`が`presentation.maximizedPane`を読み書きし、`workspace_replay.py`にも保存前/再開後の検査があるが、再走は最大化操作の前に候補順確認で失敗した。`candidate-identity`配下に候補選択ボタンと分子詳細ボタンが並ぶため、境界例は候補順 assertion が詳細ボタンを含めないこと。変更範囲は回帰セレクターだけで、製品UIは変えない。
+
+## 2026-12-05 AC-17 最大化状態の保存・再開（実装・GUI検証）
+
+製品側の最大化状態保存は既に実装済みだった。失敗原因は回帰ハーネスが`.candidate-identity button`で候補ボタンと分子詳細ボタンを同時に数えていたこと。候補選択ボタンの`aria-label`を指定するselectorへ3箇所を直し、製品挙動は変更しなかった。
+
+合成ProjectをソースGUIで開き、候補を並べ替え、pane stateを保存後にプロセスを終了。新プロセスで同じProjectを開き、Structures paneが最大化状態、Restore操作が可能なことを確認した。候補・位置・構造表示方式・theme・Plotsの表示状態・Plot候補数・matrix候補数・camera・bookmark・Project noteも保存状態に戻り、最大化解除と非表示/復帰が操作できた。WebView2 158.0.4370.45、初回と再開時のJavaScript例外0件。スクリーンショットは目視し、最大化した構造paneとRestore controlを確認した。集約証拠は[`summary.json`](docs/evidence/windows/priority-three/maximized-pane-restart-20261205/summary.json)、画面は[`workspace-maximized-after-restart.png`](docs/evidence/windows/priority-three/maximized-pane-restart-20261205/workspace-maximized-after-restart.png)。
+
+`workspace_replay.py`のPython ASTと`git diff --check`は別途確認する。今回の実GUI再生出力はPython一時ディレクトリに置き、終了時に自動削除した。測定時のC:空きは170,233,856 bytes、`%TEMP%\pytest-of-yukis`は78 files・3,323,232 bytes。専用pytest生成物の削除は過去に自動レビューで拒否されているため、削除経路を変えていない。したがって、依頼された既存生成物のCleanは未完了。workspace`tmp/`は公開データと参照/証拠を含むため一括削除対象にしていない。
+
+本確認は合成データのソースGUIに限る。AC-17、AC-18、R-09、V-11は部分確認のままであり、別ウィンドウの連動、配布版、性能、全レイアウト、研究者本人受入を証明しない。複数モニター/DPIとAC-23は依頼者指示により対象外。製品全体は開発継続中。

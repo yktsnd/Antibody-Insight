@@ -52,9 +52,11 @@ def verify(output, executable=None):
             expect(c.locator("summary .candidate-value").first).to_have_text("—")
             expect(table.locator(".provenance")).to_have_text(["EXP", "REF"])
             page.get_by_role("button", name="Sort by Example recovery", exact=False).click()
-            expect(table.locator(".candidate-identity button")).to_have_text(["Example B", "Example A", "Example C"])
+            expect(table.locator('.candidate-identity > button[aria-label^="Inspect candidate "]')).to_have_text(
+                ["Example B", "Example A", "Example C"])
             page.get_by_role("button", name="Sort by Example recovery", exact=False).click()
-            expect(table.locator(".candidate-identity button")).to_have_text(["Example A", "Example B", "Example C"])
+            expect(table.locator('.candidate-identity > button[aria-label^="Inspect candidate "]')).to_have_text(
+                ["Example A", "Example B", "Example C"])
             page.get_by_role("button", name="Columns", exact=True).click()
             page.get_by_role("checkbox", name="Reference signal", exact=False).uncheck()
             page.locator("#columnsDialog .close").click()
@@ -194,7 +196,8 @@ def verify(output, executable=None):
             columns_only(["X input", "Y output"])
             expect(c_row.locator(".candidate-value").first).to_have_text("2 values")
             page.get_by_role("button", name="Sort by X input", exact=False).click()
-            expect(table.locator(".candidate-identity button")).to_have_text(["Example B", "Example A", "Example C"])
+            expect(table.locator('.candidate-identity > button[aria-label^="Inspect candidate "]')).to_have_text(
+                ["Example B", "Example A", "Example C"])
             b_row = table.locator(".candidate").filter(has=page.get_by_role("button", name="Inspect candidate Example B", exact=True))
             x_cell, y_cell = b_row.locator(".candidate-value").nth(0), a_row.locator(".candidate-value").nth(1)
             extend_range(x_cell, y_cell)
