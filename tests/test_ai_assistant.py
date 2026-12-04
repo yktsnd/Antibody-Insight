@@ -150,7 +150,7 @@ def test_mcp_reads_exact_project_data_and_only_changes_workspace_view(tmp_path):
     overview = asyncio.run(call_tool(server, "get_project_overview"))
     assert overview["candidates"]
     assert overview["metric_series"]
-    assert {"get_project_overview", "get_component_sequence", "get_observations",
+    assert {"get_project_overview", "get_component_sequence", "get_component_numbering", "get_observations",
             "show_research_view"} == {tool.name for tool in asyncio.run(_list_tools(server))}
 
     component = next(row for row in overview["components"] if row["kind"] == "AA")
@@ -302,6 +302,98 @@ def test_reference_axis_requires_exact_metric_unit_kind_and_region(field, index,
     else:
         axis[index] = value
     assert ai_assistant._reference_axis_mismatches(axis, reference) == [field]
+
+
+def test_mcp_selects_exact_numbered_heavy_chain_region_and_reports_coordinate_coverage(
+        tmp_path, monkeypatch):
+    desktop = make_desktop(tmp_path)
+    initial = desktop.current()
+    candidate_id = next(item["id"] for item in initial["candidates"] if item["label"] == "Example A")
+    component = next(item for item in initial["components"]
+                     if item["candidate"] == candidate_id and item["label"] == "Peptide")
+    dna_component = next(item for item in initial["components"] if item["kind"] == "DNA")
+    structure = ai_assistant._project_structures(desktop._path, component["id"])[0]
+    domain = {"chain": "H", "scheme": "imgt", "score": 0.9, "complete": False,
+              "start": 1, "end": 2, "residues": [
+                  {"label": "111", "aa": "M", "position": 1, "region": "CDR3"},
+                  {"label": "112", "aa": "A", "position": 2, "region": "CDR3"},
+              ]}
+
+    def numbered_domains(session, component_id, scheme):
+        assert component_id == component["id"]
+        assert scheme == "imgt"
+        desktop._check(session)
+        return {"method": "IMGT fixture", "domains": [domain]}
+
+    monkeypatch.setattr(desktop, "numbered_domains", numbered_domains)
+    server = ai_assistant.build_mcp_server(desktop, initial["session"])
+    before = project.summary(desktop._path)
+    numbered = asyncio.run(call_tool(server, "get_component_numbering", {
+        "component_id": component["id"],
+    }))
+    assert numbered["scheme"] == "imgt"
+    assert numbered["domains"][0]["chain"] == "H"
+    assert numbered["domains"][0]["complete"] is False
+    assert numbered["domains"][0]["regions"] == [{
+        "name": "CDR3", "start": 1, "end": 2, "sequence": "MA",
+        "residues": [{"label": "111", "aa": "M", "position": 1},
+                     {"label": "112", "aa": "A", "position": 2}],
+    }]
+    non_protein = asyncio.run(_call_tool_result(server, "get_component_numbering", {
+        "component_id": dna_component["id"],
+    }))
+    assert non_protein.is_error
+
+    with project.connection(desktop._path) as db:
+        stored = db.execute("SELECT mapping FROM structure WHERE id=?", (structure["id"],)).fetchone()
+        mapping = json.loads(stored["mapping"])
+        mapping["positions"][1] = None
+        db.execute("UPDATE structure SET mapping=? WHERE id=?",
+                   (json.dumps(mapping), structure["id"]))
+
+    selected = asyncio.run(call_tool(server, "show_research_view", {
+        "component_id": component["id"], "structure_id": structure["id"],
+        "numbered_domain_index": 0, "numbered_region": "CDR3", "numbered_chain": "H",
+    }))
+    after = project.summary(desktop._path)
+    assert selected["selected_numbered_region"]["chain"] == "H"
+    assert selected["selected_numbered_region"]["domain_complete"] is False
+    assert selected["sequence_range"] == {"component_id": component["id"],
+                                           "start": 1, "end": 2, "sequence": "MA"}
+    assert selected["range_structure_mapping"] == {
+        "structure_id": structure["id"], "chain": "A", "mapped_sequence_positions": [1],
+        "unmapped_sequence_positions": [2], "mapped_count": 1, "total_count": 2,
+    }
+    assert after["state"]["sequenceRange"] == {"component": component["id"], "start": 1, "end": 2}
+    assert after["state"]["position"] == 1
+    assert after["state"]["numberingOpen"] is True
+    assert after["state"]["numberingScheme"] == "imgt"
+    assert after["state"]["numberingRegion"] == "CDR3"
+    assert after["observations"] == before["observations"]
+    assert after["summaries"] == before["summaries"]
+
+    for invalid in (
+        {"component_id": component["id"], "numbered_domain_index": 0,
+         "numbered_region": "CDR3"},
+        {"component_id": component["id"], "numbered_domain_index": 0,
+         "numbered_region": "CDR3", "numbered_chain": "L"},
+        {"component_id": component["id"], "numbered_domain_index": 0,
+         "numbered_region": "CDR2", "numbered_chain": "H"},
+        {"component_id": component["id"], "numbered_domain_index": True,
+         "numbered_region": "CDR3", "numbered_chain": "H"},
+        {"component_id": component["id"], "numbered_domain_index": 1,
+         "numbered_region": "CDR3", "numbered_chain": "H"},
+        {"component_id": dna_component["id"], "numbered_domain_index": 0,
+         "numbered_region": "CDR3", "numbered_chain": "H"},
+        {"component_id": component["id"], "numbered_domain_index": 0,
+         "numbered_region": "CDR3", "numbered_chain": "H", "position": 3},
+    ):
+        result = asyncio.run(_call_tool_result(server, "show_research_view", invalid))
+        assert result.is_error
+        unchanged = project.summary(desktop._path)
+        assert unchanged["state"] == after["state"]
+        assert unchanged["observations"] == before["observations"]
+        assert unchanged["summaries"] == before["summaries"]
 
 
 def test_mcp_selects_registered_structure_and_mapped_sequence_position(tmp_path, monkeypatch):
