@@ -145,6 +145,15 @@ def test_cdr_axes_keep_exact_sequence_components_for_pca_return_navigation(tmp_p
     for row in result["scores"]:
         assert [target["component"] for target in row["feature_targets"]] == [components[row["candidate"]]] * 2
         assert [target["feature_index"] for target in row["feature_targets"]] == [None, None]
+        sequence = next(sequence for name, sequence in zip(names, variants, strict=True)
+                        if candidates[name] == row["candidate"])
+        numbered = numbering.domains(sequence, "imgt")["domains"][0]["residues"]
+        for target, region in zip(row["feature_targets"], ("CDR1", "CDR3"), strict=True):
+            positions = [item["position"] for item in numbered if item["region"] == region]
+            assert positions == list(range(positions[0], positions[-1] + 1))
+            assert target["start"] == positions[0]
+            assert target["end"] == positions[-1]
+            assert target["position"] == positions[(len(positions) - 1) // 2]
     assert set(components.values()) == {target["component"] for score in result["scores"]
                                         for target in score["feature_targets"]}
 

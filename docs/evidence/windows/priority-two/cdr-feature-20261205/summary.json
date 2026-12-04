@@ -270,6 +270,72 @@
       "errors": [],
       "observations": {}
     },
+    "source_view_layout": {
+      "viewport": {
+        "width": 1234,
+        "height": 791,
+        "scrollX": 0,
+        "scrollY": 0
+      },
+      "panes": {
+        "antibodies": {
+          "x": 5,
+          "y": 79,
+          "width": 474.625,
+          "height": 297.875,
+          "display": "flex",
+          "visibility": "visible"
+        },
+        "sequences": {
+          "x": 486.625,
+          "y": 79,
+          "width": 742.375,
+          "height": 297.875,
+          "display": "flex",
+          "visibility": "visible"
+        },
+        "plots": {
+          "x": 5,
+          "y": 383.875,
+          "width": 474.625,
+          "height": 379.125,
+          "display": "flex",
+          "visibility": "visible"
+        },
+        "structures": {
+          "x": 486.625,
+          "y": 383.875,
+          "width": 742.375,
+          "height": 379.125,
+          "display": "flex",
+          "visibility": "visible"
+        },
+        "sequenceBody": {
+          "x": 496.625,
+          "y": 220,
+          "width": 722.375,
+          "height": 148.875,
+          "display": "block",
+          "visibility": "visible"
+        },
+        "coordinate": {
+          "x": 725.328125,
+          "y": 390.375,
+          "width": 423.515625,
+          "height": 16,
+          "display": "block",
+          "visibility": "visible"
+        },
+        "model": {
+          "x": 496.625,
+          "y": 447.875,
+          "width": 222,
+          "height": 27,
+          "display": "block",
+          "visibility": "visible"
+        }
+      }
+    },
     "selected_axes": [
       [
         "Mean CDR hydropathy",
@@ -316,15 +382,123 @@
       "ustekinumab": "measured"
     },
     "plot_return_target": {
-      "component": "3eb6df6600e247009699af5e7991beed",
-      "candidate": "3abab197769f44a8b60de45ffd1f14f7",
+      "component": "6e35f9d7b208492dab595bcd1e8789a3",
+      "candidate": "9eca24e584394453a68de39a1d0ebddb",
       "label": "Heavy chain",
       "structure": "7V5N.cif",
-      "author_chain": "B"
+      "author_chain": "B",
+      "position": 121,
+      "sequence_range": {
+        "start": 114,
+        "end": 129
+      }
+    },
+    "structure_selection": {
+      "sequence_positions": [
+        114,
+        115,
+        116,
+        117,
+        118,
+        119,
+        120,
+        121,
+        122,
+        123,
+        124,
+        125,
+        126,
+        127,
+        128,
+        129
+      ],
+      "selected_atom_count": 145
     },
     "source_feature_axis": "-0.91875 · Kyte-Doolittle index · IMGT CDR3 · Heavy (H)<br>-0.97778 · Kyte-Doolittle index · IMGT CDR3 · Light (K/L)",
     "hover_text_length": 172,
-    "screenshots_visually_inspected": true
+    "reopened_sequence_view": {
+      "position": 121,
+      "visible_range": "110–133 aa",
+      "selected_residue_count": 16
+    },
+    "reopened_view_layout": {
+      "viewport": {
+        "width": 1234,
+        "height": 791,
+        "scrollX": 0,
+        "scrollY": 0
+      },
+      "panes": {
+        "antibodies": {
+          "x": 5,
+          "y": 79,
+          "width": 474.625,
+          "height": 297.875,
+          "display": "flex",
+          "visibility": "visible"
+        },
+        "sequences": {
+          "x": 486.625,
+          "y": 79,
+          "width": 742.375,
+          "height": 297.875,
+          "display": "flex",
+          "visibility": "visible"
+        },
+        "plots": {
+          "x": 5,
+          "y": 383.875,
+          "width": 474.625,
+          "height": 379.125,
+          "display": "flex",
+          "visibility": "visible"
+        },
+        "structures": {
+          "x": 486.625,
+          "y": 383.875,
+          "width": 742.375,
+          "height": 379.125,
+          "display": "flex",
+          "visibility": "visible"
+        },
+        "sequenceBody": {
+          "x": 496.625,
+          "y": 220,
+          "width": 722.375,
+          "height": 148.875,
+          "display": "block",
+          "visibility": "visible"
+        },
+        "coordinate": {
+          "x": 725.328125,
+          "y": 390.375,
+          "width": 423.515625,
+          "height": 16,
+          "display": "block",
+          "visibility": "visible"
+        },
+        "model": {
+          "x": 496.625,
+          "y": 447.875,
+          "width": 222,
+          "height": 27,
+          "display": "block",
+          "visibility": "visible"
+        }
+      }
+    },
+    "screenshots_visually_inspected": true,
+    "visual_review": {
+      "reopened_screenshot": "cdr-feature-reopened.png",
+      "four_panes_visible": true,
+      "active_position": 121,
+      "sequence_range": [
+        114,
+        129
+      ],
+      "mapped_structure_positions": 16,
+      "initial_click_capture": "WebView snapshot was intermittent; first-run point selection is supported by GUI assertions and layout bounds, while the stable after-restart screenshot is the visual acceptance image."
+    }
   },
   "limits": [
     "GDPa1 is a public benchmark dataset, not a researcher-accepted study for this software.",

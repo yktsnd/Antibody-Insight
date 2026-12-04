@@ -91,11 +91,21 @@ def calculate(path, feature_axes, measured_axis=None):
                     by_candidate[candidate["id"]] = float(value)
         feature_values.append(by_candidate)
         feature_entries.append({candidate["id"]: values.get(candidate["id"], []) for candidate in candidates})
-        feature_targets.append({candidate["id"]: (
-            dict(component=values[candidate["id"]][0].get("component"),
-                 feature_index=values[candidate["id"]][0].get("feature_index"))
-            if len(values.get(candidate["id"], [])) == 1 else None)
-            for candidate in candidates})
+        def target(candidate_id):
+            entries=values.get(candidate_id,[])
+            if len(entries)!=1:
+                return None
+            source=entries[0]
+            result=dict(component=source.get("component"),feature_index=source.get("feature_index"))
+            positions=source.get("sequence_positions")
+            if (isinstance(positions,list) and positions
+                    and all(type(position) is int and position>0 for position in positions)
+                    and positions==sorted(set(positions))):
+                result["position"]=positions[(len(positions)-1)//2]
+                if positions==list(range(positions[0],positions[-1]+1)):
+                    result.update(start=positions[0],end=positions[-1])
+            return result
+        feature_targets.append({candidate["id"]:target(candidate["id"]) for candidate in candidates})
         feature_samples.append({
             candidate["id"]: [str(row.get("sample", "") or "").strip()
                               for row in rows if row["candidate"] == candidate["id"]]

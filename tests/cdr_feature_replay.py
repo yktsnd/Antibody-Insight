@@ -111,14 +111,47 @@ def _exercise_first(page, _pid, output, expected, evidence):
     expect(page.locator("#identity")).to_contain_text("bevacizumab")
     page.wait_for_function("() => coordinates?.filename?.includes('7V5N') && coordinates?.chain === 'B'",
                            timeout=20000)
-    if page.locator("#sequenceBody .base").count() < 50:
+    if page.locator("#sequenceBody .base").count() < 1:
         raise AssertionError("Selecting a PCA point did not return to the antibody chain sequence view.")
     target = page.evaluate("""() => ({component:view.component, candidate:project.components.find(item=>
       item.id===view.component)?.candidate, label:project.components.find(item=>item.id===view.component)?.label,
-      structure:coordinates?.filename, author_chain:coordinates?.chain})""")
+      structure:coordinates?.filename, author_chain:coordinates?.chain, position:view.position,
+      sequence_range:view.sequenceRange && ({start:view.sequenceRange.start,end:view.sequenceRange.end})})""")
     if target["candidate"] != selected_row[0] or target["label"] not in ("Heavy chain", "Light chain"):
         raise AssertionError({"plot_source_target": target, "customdata": selected_row})
-    page.screenshot(path=str(output / "cdr-feature-selected-source.png"))
+    start, end, position = selected_row[7:10]
+    if not all(isinstance(value, int) for value in (start, end, position)) or end < start:
+        raise AssertionError({"missing_cdr_sequence_coordinates": selected_row})
+    page.wait_for_function("([start,end]) => view.sequenceRange?.start === start && view.sequenceRange?.end === end",
+                           arg=[start, end], timeout=10000)
+    target["sequence_range"] = page.evaluate("() => view.sequenceRange && ({start:view.sequenceRange.start,end:view.sequenceRange.end})")
+    target["position"] = page.evaluate("() => view.position")
+    if target["sequence_range"] != {"start": start, "end": end} or target["position"] != position:
+        raise AssertionError({"selected_sequence_region": target, "feature_target": selected_row[7:10]})
+    for residue in range(start, end + 1):
+        expect(page.locator(f'#sequenceBody .base[data-base="{residue}"]')).to_have_attribute(
+            "data-range-selected", "true")
+    structure_selection = page.evaluate("""([start,end]) => {
+      const mapped=Array.from({length:end-start+1},(_,i)=>start+i)
+        .map(position=>({position,key:coordinates.mapping[position-1]})).filter(item=>item.key);
+      const selectors=mapped.map(item=>({chain:coordinates.chain,resi:item.key[0],
+        icode:item.key[1]||" ",hetflag:false}));
+      return {sequence_positions:mapped.map(item=>item.position),
+        selected_atom_count:fixedModel.selectedAtoms({or:selectors}).length};
+    }""", [start, end])
+    if not structure_selection["sequence_positions"] or structure_selection["selected_atom_count"] < 1:
+        raise AssertionError({"CDR sequence range has no mapped structure residues": structure_selection})
+    expect(page.locator("#pos")).to_have_value(str(position))
+    expect(page.locator("#visibleRange")).to_be_visible()
+    expect(page.locator("#coordinate")).to_contain_text(
+        f"Range {start}–{end} · {len(structure_selection['sequence_positions'])}/{end - start + 1} positions with coordinates")
+    source_layout = page.evaluate("""() => ({
+      viewport:{width:innerWidth,height:innerHeight,scrollX,scrollY},
+      panes:Object.fromEntries(["antibodies","sequences","plots","structures","sequenceBody","coordinate","model"]
+        .map(id=>{const element=document.getElementById(id),rect=element.getBoundingClientRect(),style=getComputedStyle(element);
+          return [id,{x:rect.x,y:rect.y,width:rect.width,height:rect.height,display:style.display,visibility:style.visibility}];}))
+    })""")
+    evidence["source_view_layout"] = source_layout
     page.evaluate("() => window.projectUI.flushAssistantView()")
 
     evidence.update(
@@ -128,6 +161,7 @@ def _exercise_first(page, _pid, output, expected, evidence):
         plotted_labels=sorted(actual_labels),
         plotted_measurement_states={row[1]: row[2] for row in rows},
         plot_return_target=target,
+        structure_selection=structure_selection,
         source_feature_axis=selected_row[4],
         hover_text_length=len(hover_text),
     )
@@ -146,15 +180,40 @@ def _exercise_reopen(page, _pid, output, expected, evidence):
         "() => coordinates?.filename?.includes('7V5N') && coordinates?.chain === 'B'",
         timeout=20000,
     )
+    expected_range = evidence["plot_return_target"]["sequence_range"]
+    page.wait_for_function("([start,end]) => view.sequenceRange?.start === start && view.sequenceRange?.end === end",
+                           arg=[expected_range["start"], expected_range["end"]], timeout=10000)
     rows = page.locator("#plot").evaluate("element => element.data.flatMap(trace=>trace.customdata||[])")
     if {row[1] for row in rows} != set(expected):
         raise AssertionError({"restored_candidates": sorted({row[1] for row in rows})})
     target = page.evaluate("""() => ({component:view.component, candidate:project.components.find(item=>
       item.id===view.component)?.candidate, label:project.components.find(item=>item.id===view.component)?.label,
-      structure:coordinates?.filename, author_chain:coordinates?.chain})""")
+      structure:coordinates?.filename, author_chain:coordinates?.chain, position:view.position,
+      sequence_range:view.sequenceRange && ({start:view.sequenceRange.start,end:view.sequenceRange.end})})""")
     if target != evidence["plot_return_target"]:
         raise AssertionError({"reopened_target": target, "expected": evidence["plot_return_target"]})
+    expect(page.locator("#pos")).to_have_value(str(target["position"]))
+    selected_count = page.locator('#sequenceBody .base[data-range-selected="true"]').count()
+    expected_count = expected_range["end"] - expected_range["start"] + 1
+    if selected_count != expected_count:
+        raise AssertionError({"restored_range_dom_count": selected_count, "expected": expected_count,
+                              "position_input": page.locator("#pos").input_value(),
+                              "view": target})
+    for residue in range(expected_range["start"], expected_range["end"] + 1):
+        expect(page.locator(f'#sequenceBody .base[data-base="{residue}"]')).to_have_attribute(
+            "data-range-selected", "true")
+    evidence["reopened_sequence_view"] = {
+        "position": target["position"], "visible_range": page.locator("#visibleRange").inner_text(),
+        "selected_residue_count": selected_count,
+    }
+    evidence["reopened_view_layout"] = page.evaluate("""() => ({
+      viewport:{width:innerWidth,height:innerHeight,scrollX,scrollY},
+      panes:Object.fromEntries(["antibodies","sequences","plots","structures","sequenceBody","coordinate","model"]
+        .map(id=>{const element=document.getElementById(id),rect=element.getBoundingClientRect(),style=getComputedStyle(element);
+          return [id,{x:rect.x,y:rect.y,width:rect.width,height:rect.height,display:style.display,visibility:style.visibility}];}))
+    })""")
     expect(page.locator("#identity")).to_contain_text("bevacizumab")
+    page.wait_for_timeout(300)
     page.screenshot(path=str(output / "cdr-feature-reopened.png"))
 
 

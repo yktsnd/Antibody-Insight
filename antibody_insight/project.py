@@ -462,7 +462,8 @@ def measurements(db):
                     filename=row["filename"],row_no=None,hash=row["hash"],imported=row["source_imported"],
                     statistic="Individual",replicate_set="",error_type=None,error=None,n=None,
                     component=row["component"],feature_index=row["feature_index"] if row["source_kind"]=="cds" else None,
-                    region=payload["series_region"],domain_sequence_sha256=domain["domain_sequence_sha256"])
+                    region=payload["series_region"],domain_sequence_sha256=domain["domain_sequence_sha256"],
+                    sequence_positions=domain.get("cdr_positions",[]))
                 identity=(item["candidate"],item["metric"],item["unit"],item["kind"],item["conditions"],
                           item["source"],item["region"],item["domain_sequence_sha256"])
                 if identity not in unique_domains:
