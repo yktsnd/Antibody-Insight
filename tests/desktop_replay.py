@@ -291,7 +291,11 @@ def run(path, out, restart, executable=None, exercise=None, window_size=None):
                 replay_details["rnafold"]={"region":"Selected DNA bases 8–9","source_cds":0,
                     "position_track":"RNAplfold u=1","plot_metric":"RNA MFE","reopen":"verified"}
             assert not errors,errors
-            return {"pass":True,"webview":browser.version,"errors":errors,"observations":replay_details}
+            webview_version=browser.version
+            # connect_over_cdp allocates a temporary artifacts directory; close the
+            # connection so Playwright removes it before the application is stopped.
+            browser.close()
+            return {"pass":True,"webview":webview_version,"errors":errors,"observations":replay_details}
     finally:
         try:
             if os.name == "nt":

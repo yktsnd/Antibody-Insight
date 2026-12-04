@@ -82,6 +82,12 @@ def test_pca_uses_only_selected_computed_features_and_labels_measurement_status(
     assert groups[candidate_ids["A"]] == groups[candidate_ids["B"]]
     assert groups[candidate_ids["C"]] != groups[candidate_ids["A"]]
 
+    with project.connection(db) as connection:
+        connection.execute("DELETE FROM observation WHERE candidate=? AND metric='Titer'", (candidate_ids["A"],))
+    unmeasured = feature_space.calculate(db, [axes["first"], axes["second"]], axes["measured"], 2)
+    assert unmeasured["measurement_statuses"][candidate_ids["A"]]["state"] == "unmeasured"
+    assert {row["candidate"]: row["cluster"] for row in unmeasured["scores"]} == groups
+
 
 def test_invalid_ward_group_count_keeps_pca_and_reports_no_grouping(tmp_path):
     db = tmp_path / "Invalid Ward group count.ais"

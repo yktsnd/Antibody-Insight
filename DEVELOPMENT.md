@@ -1906,3 +1906,17 @@ GDPa1公開データの異なるタンパク質候補3件（adalimumab、bevaciz
 この追加により実配列差を含む構造+配列のWard表示/連動は確認したが、R-28/AC-14/V-08は部分確認のまま。特に目的別AAindex/物性選択、未測定かつアミノ酸差を持つ実候補、群の生物学的妥当性、配布版での本経路は未確認。大規模負荷試験と配布再ビルドは行っていない。
 
 再走完了後のC:空きは170,131,456 bytes。既知の`%TEMP%\pytest-of-yukis`は78 files・3,323,232 bytesで増加せず、Replay/WebView2用の当該一時ディレクトリも残っていない。一方、今回の再走前178,438,144 bytesから約8.3 MB減っており、原因は特定できていない。以前専用pytest生成物の削除は自動レビューで拒否されているため、今回も既存Tempや`tmp/`を別経路で削除していない。容量清掃は未完了。
+
+## 2026-12-05 Q30/R-28 Ward群の測定状態独立性（変更前スコープ）
+
+Q30、R-28、AC-14、V-08に対し、計算特徴量だけで決まる群と実測状態表示が分離している境界を単体確認する。入力は既存の5候補合成fixtureの2つの計算軸とTiter測定系列。正常例ではTiter数値を変更してもPCA座標とWard割当が変わらないこと。境界例では一候補の測定行を削除してMeasuredからUnmeasuredへ変えてもWard割当が不変であること、他候補の測定値系列を保持して状態を判定可能にすること。機能コード・データ形式は変更せず、結果は既存のWard境界テストに追加する。
+
+既存の`tests/test_feature_space.py`へ境界を加えた。Titer数値変更で座標/群が不変、AのTiter行削除後はAがUnmeasuredになり群割当は候補ごとに不変であることを確認した。同テスト6件は`TemporaryDirectory`を使って1.46秒で合格。Python AST、JavaScript構文、`git diff --check`も合格。これは合成fixture上のユニット境界確認で、AC-14や科学的妥当性全体の受入ではない。
+
+## 2026-12-05 GUI検証ハーネスのPlaywright一時領域（変更前スコープ）
+
+開発ハーネス保守（製品コード変更なし）。`tests/desktop_replay.py`は既存WebView2へCDP接続して実GUIを操作する。PlaywrightのCDP接続時に`%TEMP%\playwright-artifacts-*`を作る仕様をローカル同梱版のコードと公式APIに照合した。再走直後は同名ディレクトリ60個・ファイル0件・内容0 bytes。接続Browserを正常終了時に明示closeし、生成ディレクトリをPlaywright側の通常cleanupへ渡す。正常例はGUIを1プロセス再走し、成功後に作成数が増えず、アプリ停止も従来どおり完了すること。境界例はリプレイ失敗時に製品データを変更せず、既存の過去artifactディレクトリを削除/清掃対象に含めないこと。
+
+Playwright公式APIの[`Browser.close()`](https://playwright.dev/python/docs/api/class-browser)は、接続済みBrowserでは生成contextを片付けてBrowser serverから切断する。合成Projectで1プロセスsource GUI smokeを実行し、WebView2 158.0.4370.45、GUI pass、JavaScript例外0件。`playwright-artifacts-*`は再走前後とも60個、ファイル0件・内容0 bytesで、新規残留なし。検証一時Project/Profileも終了後に残らない。既存artifactは削除していない。
+
+smoke終了後のC:空きは166,748,160 bytes。pytest専用Tempは78 files・3,323,232 bytesで変化なし。テスト中にもC:空きが約1.8 MB減ったが、該当するテスト生成物の増加は観測されず原因は特定できていない。過去に削除を拒否されたpytest Tempは今回も消去しておらず、代替経路での回避もしていないため、Clean依頼は未完了。
