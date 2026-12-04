@@ -16,9 +16,9 @@
 
 PNG出力では完全な測定条件・URLをプロット上部へ重複表示せず、短い指標名、参照データ種別、記述統計、完全なRecords/Results CSVの所在を示す。散布図は12候補以下で候補名を点へ直接表示し、それを超える場合はResults CSVへの対応表案内を表示する。測定値、誤差種別、相関計算、軸単位は変更していない。
 
-公開Bevacizumab Table 3とRCSB 1BJ1を使い、ソースGUIで5候補、X側の報告SEMとY側の報告SD、軸単位、候補名、記述相関の表示を確認した。プロジェクトを別プロセスで再開して対象とプロットを復元し、比較Workbook内の10件について値・不確かさ・出典条件・外部SAPのn不明を入力と照合した。画面Recordsにも測定条件と出典URLが残る。PNGの図上部余白は104 px、サイズは960×600を2倍出力、SHA-256は`6c7beb3d4675e885e1f6a2734e22f599bbcb9c05dfca81f71821ac9e72746794`。画面、Project、個別値はローカル`tmp/ac08-bevacizumab-plot-source-final-20261204/`に置き、公開集約値と確認項目のみ[証拠要約](docs/evidence/windows/priority-two/ac08-bevacizumab-plot-export-20261204/summary.json)に残す。
+公開Bevacizumab Table 3とRCSB 1BJ1を使い、ソース・配布GUIで5候補、X側の報告SEMとY側の報告SD、軸単位、候補名、記述相関の表示を確認した。別プロセス再開後に対象とPlotを復元し、比較Workbookの10件とResults CSVの観測10行・報告要約10行について値・不確かさ・条件・出典・外部SAPのn不明を照合した。Results CSVはソース版・配布版とも再開後の再出力がバイト一致した。画面Recordsにも測定条件と出典URLが残る。PNGの図上部余白は104 px、サイズは960×600を2倍出力、SHA-256は`6c7beb3d4675e885e1f6a2734e22f599bbcb9c05dfca81f71821ac9e72746794`。画面、Project、個別値はローカル`tmp/ac08-bevacizumab-plot-csv-verified2-20261204/`に置き、公開集約値と確認項目のみ[証拠要約](docs/evidence/windows/priority-two/ac08-bevacizumab-plot-export-20261204/summary.json)に残す。
 
-`node --check antibody_insight/ui/workbench.js`、比較回帰11件、全回帰241件が通過し、ソースと更新配布EXEの初回起動・別プロセス再開が通過した。WebView2は双方`158.0.4370.45`。5候補のPNGは両方で同じSHA-256になり、図を目視して点名・単位・誤差バーが読み取れることを確認した。EXE SHA-256は`003197a8f0df2fc68cd1e66839239a18918ef9062895705e72246c9c56fed656`、Windows ZIPは50,759,904 bytes、CRC検査通過、SHA-256は`5cd415d23d5b9ada037317156a9333bf189422f67578d3509313f801ce12603a`。内包`workbench.js`はソースとSHA-256一致。今回の個別シナリオではResults CSV出力と12件超のラベル境界は未検証。AC-08、AC-24全体または製品全体の合格とはしない。外部MD-SAPとaggregation rateの相関から因果・予測性能・統計的有意性は主張しない。
+`node --check antibody_insight/ui/workbench.js`、比較回帰11件、全回帰241件が通過し、ソースと更新配布EXEの初回起動・別プロセス再開が通過した。WebView2は双方`158.0.4370.45`。Results CSVは観測10行と報告要約10行の値・由来を照合し、どちらのGUIでも再開後にバイト一致した。5候補のPNGは両方で同じSHA-256になり、図を目視して点名・単位・誤差バーが読み取れることを確認した。EXE SHA-256は`003197a8f0df2fc68cd1e66839239a18918ef9062895705e72246c9c56fed656`、Windows ZIPは50,759,904 bytes、CRC検査通過、SHA-256は`5cd415d23d5b9ada037317156a9333bf189422f67578d3509313f801ce12603a`。内包`workbench.js`はソースとSHA-256一致。12件超の点ラベル境界は未検証。AC-08、AC-24全体または製品全体の合格とはしない。外部MD-SAPとaggregation rateの相関から因果・予測性能・統計的有意性は主張しない。
 
 ## 2026-12-04 AC-18 配列ペインの非表示・再表示（変更前スコープ）
 
@@ -1549,3 +1549,5 @@ Cドライブの空きが85,741,568 bytesまで減少していることを確認
 配布版再検証前に、中間AC-24コドンCSV再走3世代、優先④の旧ソース・診断再走3件、Design削除操作の旧再走4世代、修正前Bevacizumab図再走1件をローカル`tmp/`から除去した。計20,703,504 bytesの重複生成物を削除し、当時のCドライブ空きは298,496,000 bytesだった。最終AC-24再走、公開GDPa1/SnAggR入力、現行配布物、集約証拠は保持した。
 
 新しい配布版の全回帰とGUI再走が通った後、再生成可能な`build/AntibodyInsight/`（46,847,803 bytes）と`.pytest_cache/`（25,408 bytes）を除去した。配布EXE/ZIPを保持した状態でCドライブ空きは296,419,328 bytes。検証用最新GUI証拠と公開入力は無視対象のローカル`tmp/`へ残し、共有キャッシュやユーザーデータには触れていない。
+
+同じ公開GUI再走のResults CSVを照合した後、旧PNG再走3件、`tests/__pycache__/`（2,158,255 bytes）、実行中プロセスがないpytest一時領域`%LOCALAPPDATA%\Temp\pytest-of-yukis\`（20,123,287 bytes）を削除した。古い出力を計25,131,077 bytes整理し、最新のPlots・Workbook・CSV・再開後画面を含む`tmp/ac08-bevacizumab-plot-csv-verified2-20261204/`は残した。整理後のCドライブ空きは約284MB。
