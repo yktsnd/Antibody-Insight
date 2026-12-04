@@ -318,6 +318,7 @@ function kindBadge(row){
   if(row.kind.startsWith("Reference"))return ["REF",row.kind];
   if(row.kind==="Measured")return ["EXP","Experimental"];
   if(row.kind==="Structure computed")return ["EXT","External calculation · assigned representative structure"];
+  if(row.kind==="Sequence computed"||row.kind==="RNA computed")return ["CALC","Calculated in Antibody Insight"];
   return ["CALC","Imported calculation"];
 }
 function columnLabel(row){
@@ -325,11 +326,12 @@ function columnLabel(row){
   return [row.metric,row.unit,badge,row.conditions||"Conditions unknown",row.source,row.region].filter(Boolean).join(" · ");
 }
 function drawColumnOptions(){
-  const box=by("metricColumns"), selected=metricColumns();
+  const box=by("metricColumns");
   box.replaceChildren();
   for(const [key,[row]] of metricGroups){
-    const label=node("label"), check=node("input");check.type="checkbox";check.checked=selected.includes(key);
+    const label=node("label"), check=node("input");check.type="checkbox";check.checked=metricColumns().includes(key);
     check.onchange=()=>{
+      const selected=metricColumns();
       view.tableColumns=check.checked?[...selected,key]:selected.filter(k=>k!==key);
       drawTree();drawColumnOptions();
       box.querySelectorAll("input")[metricGroups.findIndex(([k])=>key===k)].focus();
@@ -384,10 +386,22 @@ function matrixColumn(key){
 function matrixValues(keys){
   const columns=new Map(keys.map(key=>[key,new Map()]));
   for(const row of [...project.summaries,...project.observations.filter(r=>r.statistic==="Individual"&&!r.replicate_set)]){
+    if(row.component)continue;
     const column=columns.get(seriesKey(row));
     if(!column)continue;
     const list=column.get(row.candidate)||[];
     list.push(row);column.set(row.candidate,list);
+  }
+  return columns;
+}
+function componentMatrixValues(keys){
+  const columns=new Map(keys.map(key=>[key,new Map()]));
+  for(const row of [...project.summaries,...project.observations.filter(r=>r.statistic==="Individual"&&!r.replicate_set)]){
+    if(!row.component)continue;
+    const column=columns.get(seriesKey(row));
+    if(!column)continue;
+    const list=column.get(row.component)||[];
+    list.push(row);column.set(row.component,list);
   }
   return columns;
 }
@@ -396,6 +410,27 @@ function matrixValueLabel(value){
   return Number.isFinite(numeric)?new Intl.NumberFormat("en-US",{
     maximumSignificantDigits:12,useGrouping:false,
   }).format(numeric):String(value);
+}
+function componentMatrixCell(rows,part,key){
+  const cell=node("span");cell.className="component-value";
+  cell.dataset.component=part.id;cell.dataset.metric=key;
+  const valid=(rows||[]).filter(row=>row.value!=null);
+  if(!valid.length){
+    cell.textContent="—";
+    cell.title=rows?.length?"Missing component value":"No value for this component";
+  }else if(valid.length>1){
+    cell.textContent=valid.length+" values";
+    cell.title=valid.map(row=>[matrixValueLabel(row.value)+" "+row.unit,row.feature,row.region,
+      row.conditions||"Conditions unknown",row.source,row.sample].filter(Boolean).join(" · ")).join("\n");
+  }else{
+    const row=valid[0];
+    cell.textContent=matrixValueLabel(row.value)+" "+row.unit;
+    cell.title=[columnLabel(row),part.label,row.feature,row.region,row.conditions||"Conditions unknown",
+      row.source,row.sample].filter(Boolean).join(" · ");
+  }
+  const name=metricGroups.find(([series])=>series===key)?.[1]?.[0]?.metric||"Metric";
+  cell.setAttribute("aria-label",`${part.label}; ${name}; ${cell.textContent}`);
+  return cell;
 }
 function matrixCell(rows,candidate,key,label){
   const cell=node("button");cell.type="button";cell.className="candidate-value";
@@ -448,6 +483,19 @@ function matrixSort(candidates,columns){
     const one=values.get(a.id), two=values.get(b.id);
     if(one==null || two==null)return Number(one==null)-Number(two==null);
     return (one-two)*(view.tableSort.desc?-1:1);
+  });
+}
+function componentMatrixSort(parts,columns,key,desc){
+  const column=columns.get(key);
+  if(!column||![...column.values()].some(rows=>rows.some(row=>row.value!=null)))return parts;
+  const value=part=>{
+    const rows=(column.get(part.id)||[]).filter(row=>row.value!=null);
+    return rows.length===1&&Number.isFinite(Number(rows[0].value))?Number(rows[0].value):null;
+  };
+  return [...parts].sort((a,b)=>{
+    const one=value(a),two=value(b);
+    if(one==null||two==null)return Number(one==null)-Number(two==null);
+    return (one-two)*(desc?-1:1);
   });
 }
 function updateActiveContext(){
