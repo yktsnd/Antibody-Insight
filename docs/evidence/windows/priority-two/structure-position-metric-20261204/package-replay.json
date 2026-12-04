@@ -1,0 +1,42 @@
+{
+  "source_gui": {
+    "pass": true,
+    "webview": "158.0.4370.45",
+    "errors": [],
+    "observations": {}
+  },
+  "reopen_gui": {
+    "pass": true,
+    "webview": "158.0.4370.45",
+    "errors": [],
+    "observations": {}
+  },
+  "coordinate_file": "6MXR.cif",
+  "coordinate_sha256": "cfa925a647a7cb97c07a4f13a7632ee7a6bdfdad1033d9f4a21c679f255a95b6",
+  "sequence_length": 236,
+  "structure_id": "1eb5f64548d44cc3b8a7ae3023054c56",
+  "other_structure_id": "ef56510fb4cc4180af9a515238226fab",
+  "author_chain": "H",
+  "author_residue": [
+    52,
+    "A"
+  ],
+  "sequence_position": 53,
+  "residue": "P",
+  "synthetic_metric": "Structure-linked fixture",
+  "values": [
+    0.25,
+    0.75
+  ],
+  "structure_specific_scope": true,
+  "boundary_errors": {
+    "wrong_chain": "Row 2: author chain does not match the selected structure.",
+    "unmapped_author_residue": "Row 2: author residue is unmapped or absent from the selected structure.",
+    "wrong_residue_symbol": "Row 2: residue symbol does not match the selected sequence mapping.",
+    "wrong_insertion_code": "Row 2: residue symbol does not match the selected sequence mapping."
+  },
+  "wrong_chain_and_residue_rejected": true,
+  "other_structure_track_hidden": true,
+  "source_bytes_match": true,
+  "external_network_requests": []
+}

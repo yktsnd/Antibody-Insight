@@ -1139,21 +1139,23 @@ function atomSelection(data,position){
 function setStructurePositionMetric(component,packet,range){
   const complete=range?.first===1&&range.last===range.length;
   activeStructurePositionMetric=packet?.selected&&complete?{
-    component,key:packet.selected.key,selected:packet.selected,values:packet.values||[],complete
+    component,key:packet.selected.key,selected:packet.selected,values:packet.values||[],
+    structureId:packet.selected.structure_id||null,complete
   }:null;
   if(coordinates&&detail?.id===component)highlight();
 }
 window.setStructurePositionMetric=setStructurePositionMetric;
 function loadStructurePositionMetric(){
-  const component=detail?.id,key=view?.positionMetric;
+  const component=detail?.id,key=view?.positionMetric,structureId=view?.model||"";
   if(!project||!component||detail.kind!=="AA"||!key||detail.seq.length>10001)return Promise.resolve(null);
-  if(activeStructurePositionMetric?.component===component&&activeStructurePositionMetric.key===key&&activeStructurePositionMetric.complete)
+  if(activeStructurePositionMetric?.component===component&&activeStructurePositionMetric.key===key&&
+     (!activeStructurePositionMetric.structureId||activeStructurePositionMetric.structureId===structureId)&&activeStructurePositionMetric.complete)
     return Promise.resolve(activeStructurePositionMetric);
-  const requestKey=component+"|"+key;
+  const requestKey=component+"|"+structureId+"|"+key;
   if(structurePositionMetricRequest?.key===requestKey)return structurePositionMetricRequest.promise;
   const request={key:requestKey};
-  request.promise=api().position_metrics(project.session,component,1,detail.seq.length,key).then(packet=>{
-    if(view?.component!==component||view.positionMetric!==key)return null;
+  request.promise=api().position_metrics(project.session,component,1,detail.seq.length,key,structureId).then(packet=>{
+    if(view?.component!==component||view?.model!==structureId||view.positionMetric!==key)return null;
     setStructurePositionMetric(component,packet,{first:1,last:detail.seq.length,length:detail.seq.length});
     if(!activeStructurePositionMetric){
       view.structureColor="default";
@@ -1892,25 +1894,33 @@ function openImport(kind=by("inputKind").value){
   by("measurementText").value="";by("importDialog").showModal();
 }
 function syncImportEntry(kind=by("inputKind").value){
-  const positionMetrics=kind==="Position metrics";
+  const positionMetrics=kind==="Position metrics"||kind==="Structure position metrics";
+  const structurePositionMetrics=kind==="Structure position metrics";
   by("manualEntry").hidden=["Structure","Reference"].includes(kind);
   by("measurementFields").hidden=positionMetrics;
   by("reviewEntry").hidden=positionMetrics;
   by("measurementPasteLabel").textContent=positionMetrics
-    ? "Paste tab-separated columns: position, symbol, metric, value, unit, conditions, source. Positions start at 1."
+    ? structurePositionMetrics
+      ? "Paste author coordinates: chain, residue_number, insertion_code, symbol, metric, value, unit, conditions, source. Use '.' for a blank chain or insertion code."
+      : "Paste tab-separated columns: position, symbol, metric, value, unit, conditions, source. Positions start at 1."
     : "Paste a tab-separated table with column headings";
   by("reviewPaste").textContent=positionMetrics?"Review position track":"Review table";
   by("measurementText").placeholder=positionMetrics
-    ? "position\tsymbol\tmetric\tvalue\tunit\tconditions\tsource\n1\tA\tSAP\t0.25\tscore\tchain H; pH 7.4\tExternal tool 1.2"
+    ? structurePositionMetrics
+      ? "chain\tresidue_number\tinsertion_code\tsymbol\tmetric\tvalue\tunit\tconditions\tsource\nH\t52\tA\tN\tpLDDT\t88\tconfidence\tmodel v1\tExternal predictor v1"
+      : "position\tsymbol\tmetric\tvalue\tunit\tconditions\tsource\n1\tA\tSAP\t0.25\tscore\tchain H; pH 7.4\tExternal tool 1.2"
     : "";
 }
 async function reviewMeasurement(paste){
   resetPreview();
   const content=paste?by("measurementText").value:Object.fromEntries(
     [...by("measurementFields").querySelectorAll("[name]")].map(el=>[el.name,el.value]));
-  const result=by("inputKind").value==="Position metrics"
+  const kind=by("inputKind").value;
+  const result=kind==="Position metrics"
     ? await api().preview_position_metrics(project.session,view.component,content)
-    : await api().preview_measurements(project.session,content);
+    : kind==="Structure position metrics"
+      ? await api().preview_structure_position_metrics(project.session,view.component,view.model,content)
+      : await api().preview_measurements(project.session,content);
   by("manualEntry").open=false;
   renderPreview(result);
 }
@@ -1949,9 +1959,11 @@ function renderPreview(result){
     const chains=node("select");chains.id="assignChain";chains.append(opt("Unmapped coordinates",""),...result.chains.map(c=>opt("Confirm exact sequence · chain "+c,c)));
     const origin=node("select");origin.id="origin";for(const s of ["Unknown","Experimental","Predicted","Reference"])origin.append(opt(s,s));
     box.append(node("label","Sequence mapping "),chains,node("label"," Origin "),origin);
-  }else if(result.mode==="position_metrics"){
+  }else if(result.mode==="position_metrics"||result.mode==="structure_position_metrics"){
     const target=result.target;
     box.append(node("p",target.candidate+" / "+target.component+" · "+target.kind+" · "+target.length+" positions"));
+    if(result.mode==="structure_position_metrics")box.append(node("p","Selected structure · "+target.structure+
+      " · chain "+target.chain+" · "+target.origin+" · coordinate SHA-256 "+target.coordinate_hash));
     const tracks=node("table"),trackHead=node("tr");
     for(const label of ["Metric","Unit","Conditions","Source","Positions","Missing","Range"])trackHead.append(node("th",label));
     tracks.append(trackHead);
@@ -1962,11 +1974,17 @@ function renderPreview(result){
     }
     box.append(tracks);
     const preview=node("table"),head=node("tr");
-    for(const label of ["Row","Position","Symbol","Metric","Value","Unit"])head.append(node("th",label));
+    const columns=result.mode==="structure_position_metrics"
+      ? ["Row","Chain","Author residue","Insertion code","Sequence position","Symbol","Metric","Value","Unit"]
+      : ["Row","Position","Symbol","Metric","Value","Unit"];
+    for(const label of columns)head.append(node("th",label));
     preview.append(head);
     for(const row of result.records){
       const tr=node("tr");
-      for(const value of [row.row_no,row.position,row.symbol,row.metric,row.value??"Missing",row.unit])tr.append(node("td",String(value)));
+      const values=result.mode==="structure_position_metrics"
+        ? [row.row_no,row.chain.trim()||"(blank)",row.residue_number,row.insertion_code||"(blank)",row.position,row.symbol,row.metric,row.value??"Missing",row.unit]
+        : [row.row_no,row.position,row.symbol,row.metric,row.value??"Missing",row.unit];
+      for(const value of values)tr.append(node("td",String(value)));
       preview.append(tr);
     }
     box.append(preview);
@@ -2019,7 +2037,7 @@ action("pos",()=>at(Number(by("pos").value)),"change");action("prev",()=>at(Math
 action("wholeRecord",()=>setWindow(detail.seq.length));
 action("sequenceZoom",()=>setWindow(Math.round(detail.seq.length**(1-Number(by("sequenceZoom").value)/1000))),"input");
 action("reference",async()=>{view.reference=by("reference").value;view.alignRecords=false;view.alignmentWindow=null;await Promise.all([readReference(),save()]);},"change");
-action("model",async()=>{view.model=by("model").value;await Promise.all([readModel(),save()]);},"change");
+action("model",async()=>{view.model=by("model").value;updateProperties();await Promise.all([readModel(),save()]);},"change");
 action("movingModel",async()=>{
   view.overlays??={};
   view.overlays[view.model]={target:by("movingModel").value,shown:true};

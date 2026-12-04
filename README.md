@@ -101,6 +101,8 @@ Select a coordinate file and pick a second mapped chain under **Overlay structur
 
 To attach externally calculated values, select their coordinate file, import a sheet matching the [structure values template](examples/structure-values.csv), and confirm the coordinate file and chain in preview. **Structure values** shows the selected model’s values. Choose **Use for candidate metrics** to make those values available in **Antibodies** and **Plots**. Choosing or comparing other display models leaves that assignment in place.
 
+To import an external residue-level result, select the target structure and choose **Import structure track** in **Properties**. The CSV or TSV headings are `chain`, `residue_number`, `insertion_code`, `symbol`, `metric`, `value`, `unit`, `conditions`, and `source`. Use `.` for a blank chain ID or insertion code; leave `value` blank when the source has no value. Preview shows the exact coordinate file hash and the mapped sequence position. A chain, author residue, insertion code, or residue mismatch is rejected. The saved track is available only while its registered structure is selected; another structure with the same sequence does not inherit it.
+
 Use **Bookmarks** to name and restore an observation, including the selected residue, comparison, plots and camera. Restoring a bookmark keeps the current project note and representative structure.
 
 ## Inspect sequence properties
