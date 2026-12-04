@@ -1886,3 +1886,23 @@ Windows source GUIで、公開GDPa1 10候補・CAI/tAI・k=3と、公開測定�
 再走後のC:空きは153,939,968 bytes、`%TEMP%\pytest-of-yukis`は78 files・3,323,232 bytesで、従来測定から一時領域の増加なし。再生用Project/WebViewデータは`TemporaryDirectory`で終了時に消去した。過去に専用pytest生成物の削除が自動レビューで拒否されたため、既存キャッシュを別経路で削除していない。`tmp/`も参照データ/既存証拠を含むため清掃対象にしていない。依頼された既存生成物のCleanは依然未完了。
 
 再開時の限定再検証では`tests/test_feature_space.py`が6/6合格し、Python AST 5ファイル、JavaScript構文、証拠JSON/画像存在チェック、`git diff --check`が合格した。新規テスト一時領域は`TemporaryDirectory`終了時に消え、pytest既存Tempは78 files・3,323,232 bytesで増加なし。測定時のC:空きは151,359,488 bytes。容量清掃は引き続き未完了。
+
+## 2026-12-05 Q30/R-28 実配列差を含む構造+配列Ward群（変更前スコープ）
+
+目的は、先のWardがコドン特徴のみの群化と同義配列の例に偏っていたため、既存の3抗体（adalimumab/bevacizumab/trastuzumab）の公開Light-chain SAP+CAI PCA上で、実配列差を含む群化を実GUIで確かめること。測定値Titerは点形状だけに使い、群入力には2つの計算特徴量のみを渡す。ユーザー操作はPlotsで2特徴とTiterを選び、Ward群数k=2を指定し、点から候補/配列/構造へ移り、PNGを保存し、別プロセス再開後に同じ軸・群数・候補を確認する。
+
+正常例は3候補すべてが同一のLight-chain SAP/CAI系列で描かれ、k=2群の色/hover/PNGとTiter状態が区別でき、再開後も状態とbevacizumabのLight-chain/7V5N構造が戻ること。境界例はSAP未登録の残り6候補を除外し、値を補完せず、静的SAPを実験凝集率、CAIを発現値、群を結合能・活性の証拠と解釈しないこと。変更・入力・出力範囲はこれに限定する。
+
+初回GUI再走では計算・群割当・再開が通過した一方、4ペインの初期表示で群色の凡例がスクロール下に隠れることを目視確認した。Group色を軸選択/群数欄の直下へ移し、k指定時の凡例可視性を同じ再走で確認する。
+
+凡例移動後の再走は、前回と同じPNG保存先を再使用したため上書き確認を通る保存完了表示を取得できず、集約結果を更新しなかった。画面では凡例を確認したが、再開/PNGの最新証拠としては採用せず、新しい出力先で再実測する。
+
+## 2026-12-05 Q30/R-28 構造+配列特徴上のWard群（実GUI再走・修正）
+
+GDPa1公開データの異なるタンパク質候補3件（adalimumab、bevacizumab、trastuzumab）で、Light-chain静的SAPとLight-chain CAIからPCA/Ward k=2を実測した。Group 1はadalimumab、Group 2はbevacizumabとtrastuzumab。Titerは全候補Measuredの表示状態だけに使い、群計算には含めない。SAP欠測の6候補は補完せず除外した。これは選択特徴上の探索群であり、生物学的クラスや活性/結合/凝集/発現結果を示さない。
+
+初回GUIと別プロセス再開はWindows source版/WebView2 158.0.4370.45で成功し、JavaScript例外0件。PCA点からbevacizumab Light chainと7V5N author chain Aへ移動し、再開後の対象/構造、2軸、Titer表示、Ward k=2を復元した。凡例位置を修正し、4ペイン初期画面で測定記号とGroup 1/2の色対応を目視確認した。hover、配列/構造遷移、再開画面、1920×1200 PNGも目視した。詳細と画像は[構造+配列Ward再走](docs/evidence/windows/priority-two/feature-space-structural-ward-final-20261205/summary.json)。前の出力先を上書きする再走は保存確認で完了表示を得られなかったため採用せず、新しい出力先を使った再走のみを証拠とする。
+
+この追加により実配列差を含む構造+配列のWard表示/連動は確認したが、R-28/AC-14/V-08は部分確認のまま。特に目的別AAindex/物性選択、未測定かつアミノ酸差を持つ実候補、群の生物学的妥当性、配布版での本経路は未確認。大規模負荷試験と配布再ビルドは行っていない。
+
+再走完了後のC:空きは170,131,456 bytes。既知の`%TEMP%\pytest-of-yukis`は78 files・3,323,232 bytesで増加せず、Replay/WebView2用の当該一時ディレクトリも残っていない。一方、今回の再走前178,438,144 bytesから約8.3 MB減っており、原因は特定できていない。以前専用pytest生成物の削除は自動レビューで拒否されているため、今回も既存Tempや`tmp/`を別経路で削除していない。容量清掃は未完了。

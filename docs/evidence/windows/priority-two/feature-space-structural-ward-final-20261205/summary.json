@@ -1,0 +1,203 @@
+{
+  "recorded_on": "2026-12-05",
+  "traceability": {
+    "questions": [
+      "Q30"
+    ],
+    "requirements": [
+      "R-28"
+    ],
+    "acceptance": [
+      "AC-14 partial",
+      "AC-17 partial"
+    ],
+    "technical": [
+      "V-08 partial",
+      "V-12 partial",
+      "V-17 partial"
+    ]
+  },
+  "dataset": {
+    "file": "GDPa1_v1.2_20250814.csv",
+    "url": "https://github.com/ginkgobioworks/abdev-benchmark/blob/main/data/GDPa1_v1.2_20250814.csv",
+    "sha256": "4fed9d17118d587a46b369e2dd40941f42506e40a7850d8d896de37742a29c37",
+    "study_method": "https://doi.org/10.1080/19420862.2025.2593055",
+    "reported_measurement_conditions": "Valita Titer kit (VAL013) on clarified supernatant, diluted in fresh cell-culture medium; 5 min incubation followed by fluorescence-polarization measurement. The source describes HEK Expi293F production for the 246-IgG dataset, but this CSV does not identify a candidate-specific production batch, physical sample, or replicate.",
+    "source_files_remain_local": true
+  },
+  "structural_samples": {
+    "adalimumab": {
+      "pdb": "4NYL",
+      "coordinate_sha256": "f2482f430919a5c3fbde4f2496eb13782271b0cb0519d93d24807b1bcdbadcdf",
+      "author_chain": "D",
+      "mapped_positions": 211,
+      "scored_positions": 192,
+      "region": "Mapped registered Light chain"
+    },
+    "bevacizumab": {
+      "pdb": "7V5N",
+      "coordinate_sha256": "17dcbe892483e8a9f269d4071dcdf58020ca8af5978852a770aad8939a1df5c3",
+      "author_chain": "A",
+      "mapped_positions": 212,
+      "scored_positions": 212,
+      "region": "Mapped registered Light chain"
+    },
+    "trastuzumab": {
+      "pdb": "1N8Z",
+      "coordinate_sha256": "9f22f02b6e514de56dab8a48bc31a16302a51397779e64c398ad3a7f05cb19a2",
+      "author_chain": "A",
+      "mapped_positions": 214,
+      "scored_positions": 213,
+      "region": "Mapped registered Light chain"
+    }
+  },
+  "features": [
+    {
+      "metric": "SAP positive atom-score sum",
+      "unit": "SAP score",
+      "kind": "Structure computed",
+      "conditions": "{\"context\":\"isolated selected registered chain\",\"context_chain_id\":null,\"method\":\"antibody-insight-sap-static/2\",\"neighbor_atoms\":\"complete standard side-chain heavy atoms in the selected coordinate context within radius\",\"neighbor_radius_A\":5.0,\"probe_radius_A\":1.4,\"reference\":\"extended ALA-X-ALA; central side-chain ASA; Gly-normalized Black-Mould\",\"reference_set_sha256\":\"987e19a865292ed2bc6d6f3ad5a7799fd0c3a586c01911d7258427282fae258d\",\"residue_score\":\"mean atomic SAP over the residue heavy atoms\",\"sasa\":\"Biopython 1.88 Shrake-Rupley; default atomic radii\",\"sha256\":\"21448c98e0732359ca70d254d998426dd053257c8bae9731fe6be2acb1c40988\",\"sphere_points\":960,\"structure_score\":\"sum of positive atomic SAP values\",\"target_atoms\":\"all observed heavy atoms of mapped residues with a complete standard side chain\"}",
+      "source": "Antibody Insight static SAP",
+      "region": "Mapped registered Light chain"
+    },
+    {
+      "metric": "CAI",
+      "unit": "index",
+      "kind": "Sequence computed",
+      "conditions": "Host: Human · CAI: RefSeq genome-wide (CoCoPUTs 537) · tAI: genomic tRNA copies (GtRNAdb R22 GRCh38/hg38) · genetic code 1 · whole CDS",
+      "source": "Antibody Insight sequence analysis",
+      "region": "Light chain DNA · Whole CDS"
+    }
+  ],
+  "method": {
+    "method": "PCA",
+    "scaling": "Mean-centered; each feature divided by its sample standard deviation (z-score).",
+    "missing": "Listwise complete for selected calculated features; no imputation.",
+    "component_sign": "Principal-component signs are arbitrary.",
+    "experimental_values_used_in_coordinates": false,
+    "candidate_count": 9,
+    "included_count": 3,
+    "excluded_count": 6,
+    "excluded_candidates": [
+      "cetuximab",
+      "omalizumab",
+      "ranibizumab",
+      "rituximab",
+      "tocilizumab",
+      "ustekinumab"
+    ],
+    "excluded_reason": "No representative Light chain SAP value; no imputation.",
+    "measurement_status_counts": {
+      "measured": 9,
+      "unmeasured": 0,
+      "value_missing": 0
+    },
+    "explained_variance": [
+      0.6014111038612903,
+      0.3985888961387098
+    ],
+    "loadings": [
+      {
+        "metric": "SAP positive atom-score sum",
+        "unit": "SAP score",
+        "kind": "Structure computed",
+        "conditions": "{\"context\":\"isolated selected registered chain\",\"context_chain_id\":null,\"method\":\"antibody-insight-sap-static/2\",\"neighbor_atoms\":\"complete standard side-chain heavy atoms in the selected coordinate context within radius\",\"neighbor_radius_A\":5.0,\"probe_radius_A\":1.4,\"reference\":\"extended ALA-X-ALA; central side-chain ASA; Gly-normalized Black-Mould\",\"reference_set_sha256\":\"987e19a865292ed2bc6d6f3ad5a7799fd0c3a586c01911d7258427282fae258d\",\"residue_score\":\"mean atomic SAP over the residue heavy atoms\",\"sasa\":\"Biopython 1.88 Shrake-Rupley; default atomic radii\",\"sha256\":\"21448c98e0732359ca70d254d998426dd053257c8bae9731fe6be2acb1c40988\",\"sphere_points\":960,\"structure_score\":\"sum of positive atomic SAP values\",\"target_atoms\":\"all observed heavy atoms of mapped residues with a complete standard side chain\"}",
+        "source": "Antibody Insight static SAP",
+        "region": "Mapped registered Light chain",
+        "pc1": -0.7071067811865475,
+        "pc2": -0.7071067811865477
+      },
+      {
+        "metric": "CAI",
+        "unit": "index",
+        "kind": "Sequence computed",
+        "conditions": "Host: Human · CAI: RefSeq genome-wide (CoCoPUTs 537) · tAI: genomic tRNA copies (GtRNAdb R22 GRCh38/hg38) · genetic code 1 · whole CDS",
+        "source": "Antibody Insight sequence analysis",
+        "region": "Light chain DNA · Whole CDS",
+        "pc1": 0.7071067811865477,
+        "pc2": -0.7071067811865475
+      }
+    ],
+    "clustering": {
+      "method": "Ward minimum-variance hierarchical clustering",
+      "distance": "Euclidean",
+      "preprocessing": "Same sample-SD z-score as PCA",
+      "group_count": 2,
+      "tie_breaker": "Stable linkage creation order; leaves follow Project candidate order",
+      "interpretation": "Exploratory only"
+    },
+    "group_assignments": {
+      "adalimumab": "Exploratory Ward group 1",
+      "bevacizumab": "Exploratory Ward group 2",
+      "trastuzumab": "Exploratory Ward group 2"
+    },
+    "experimental_values_used_in_groups": false
+  },
+  "gui": {
+    "source": {
+      "pass": true,
+      "webview": "158.0.4370.45",
+      "errors": [],
+      "observations": {}
+    },
+    "reopened": {
+      "pass": true,
+      "webview": "158.0.4370.45",
+      "errors": [],
+      "observations": {}
+    },
+    "selected_features": [
+      "Mapped registered Light chain",
+      "Light chain DNA · Whole CDS"
+    ],
+    "ward_group_count": 2,
+    "group_assignments": {
+      "adalimumab": "Exploratory Ward group 1",
+      "bevacizumab": "Exploratory Ward group 2",
+      "trastuzumab": "Exploratory Ward group 2"
+    },
+    "plot_to_candidate_sequence_and_structure": {
+      "candidate": "bevacizumab",
+      "candidate_id": "870a651be9784b7db43ebeac72de0b71",
+      "component": "dd81c130e1ff445c979c54edb0e43893",
+      "structure": "7V5N.cif",
+      "author_chain": "A",
+      "sequence_positions": 231
+    },
+    "reopened_component_and_structure": {
+      "candidate": "bevacizumab",
+      "candidate_id": "870a651be9784b7db43ebeac72de0b71",
+      "component": "dd81c130e1ff445c979c54edb0e43893",
+      "structure": "7V5N.cif",
+      "author_chain": "A"
+    },
+    "export_png_dimensions": [
+      1920,
+      1200
+    ],
+    "screenshots_visually_inspected": true,
+    "visual_review": {
+      "pca-structure-cai.png": "Four-pane source GUI shows the selected SAP and CAI axes, Titer status, k=2, and visible measured-status plus Group 1/2 legend.",
+      "pca-structure-cai-hover.png": "Hover identifies bevacizumab, Titer, SAP score and region, CAI and region, and Ward group 2.",
+      "pca-selected-sequence-structure.png": "Selecting the plotted candidate opens bevacizumab Light chain and mapped 7V5N author chain A in the structure pane.",
+      "pca-structure-cai-reopened.png": "Second source process restores the two feature axes, Titer status, Ward k=2 and selected sequence/structure.",
+      "pca-structure-cai-export.png": "1920x1200 PNG states Ward method, Euclidean/sample-SD preprocessing, group memberships, excluded candidates, and candidate key."
+    }
+  },
+  "screenshots": [
+    "pca-structure-cai.png",
+    "pca-structure-cai-hover.png",
+    "pca-selected-sequence-structure.png",
+    "pca-structure-cai-reopened.png",
+    "pca-structure-cai-export.png"
+  ],
+  "limits": [
+    "Ward groups use only selected static SAP and CAI values; measured Titer does not affect membership.",
+    "The groups are exploratory and do not establish biological classes, binding, activity, expression, or aggregation outcomes.",
+    "The three selected light-chain structures are public deposited constructs; static SAP is not an experimental aggregation measurement.",
+    "The six excluded candidates have no representative light-chain SAP in this Project; they are not imputed or ranked.",
+    "PCA is exploratory and does not establish antigen-binding similarity, developability, or experimental outcomes.",
+    "This focused structural feature path supplements the separate unmeasured-design PCA replay; it does not complete AC-14, AC-17, V-08, or product acceptance."
+  ],
+  "runtime_scope": "Windows source application only; reopened in a second process. The Windows distribution was not rebuilt or tested."
+}

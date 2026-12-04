@@ -124,11 +124,22 @@ def _exercise_first(page, pid, output, setup, feature_axes, evidence):
     measured = _measurement_key(page, "Titer")
     page.locator("#featureSpaceMeasurement").select_option(measured)
     page.wait_for_function("() => document.querySelectorAll('#plot .point').length === 3", timeout=60000)
+    cluster_input = page.locator("#featureSpaceClusterCount")
+    cluster_input.fill("2")
+    cluster_input.press("Tab")
+    page.wait_for_function("() => view.featureSpaceClusterCount === 2", timeout=10000)
+    page.wait_for_function("""() => document.querySelector('#featureSpaceClusterCount')?.value === '2'
+      && document.querySelector('#plot')?.data?.flatMap(trace=>trace.customdata||[])
+        .filter(row=>String(row[10]||'').startsWith('Exploratory Ward group ')).length === 3""", timeout=60000)
+    expect(page.locator("#featureSpaceLegend")).to_contain_text("Group 1")
+    expect(page.locator("#featureSpaceLegend")).to_contain_text("Group 2")
 
     points = page.locator("#plot").evaluate("element => element.data.flatMap(trace=>trace.customdata||[])")
     expected_labels = set(STRUCTURAL_CANDIDATES)
     actual_labels = {row[1] for row in points}
-    if actual_labels != expected_labels or any(row[2] != "measured" for row in points):
+    groups = {row[1]: row[10] for row in points}
+    if (actual_labels != expected_labels or any(row[2] != "measured" for row in points)
+            or set(groups.values()) != {"Exploratory Ward group 1", "Exploratory Ward group 2"}):
         raise AssertionError({"plotted_candidates": actual_labels, "points": points})
     feature_label_text = page.locator("#featureSpaceFeatures").inner_text()
     if any(metric not in feature_label_text for metric in FEATURES):
@@ -136,7 +147,8 @@ def _exercise_first(page, pid, output, setup, feature_axes, evidence):
 
     evidence.update(selected_feature_regions=["Mapped registered Light chain", f"{COMPONENT} DNA · Whole CDS"],
                     measurement_series=measured, plotted_labels=sorted(actual_labels),
-                    plotted_statuses={row[1]: row[2] for row in points})
+                    plotted_statuses={row[1]: row[2] for row in points},
+                    ward_group_count=2, group_assignments=groups)
     page.screenshot(path=str(output / "pca-structure-cai.png"))
 
     hover_index = next(index for index, row in enumerate(points) if row[1] == "bevacizumab")
@@ -181,11 +193,17 @@ def _exercise_first(page, pid, output, setup, feature_axes, evidence):
 def _exercise_reopen(page, _pid, output, setup, evidence):
     expect(page.locator("#featureSpaceToggle")).to_have_attribute("aria-pressed", "true")
     expect(page.locator("#featureSpaceFeatures input:checked")).to_have_count(2)
+    expect(page.locator("#featureSpaceClusterCount")).to_have_value("2")
     if set(page.locator("#featureSpaceFeatures input:checked").evaluate_all(
             "items=>items.map(item=>JSON.parse(item.value)[5])")) != set(evidence["selected_feature_regions"]):
         raise AssertionError("The chain-scoped feature axes did not restore after reopening.")
     expect(page.locator("#featureSpaceMeasurement")).to_have_value(evidence["measurement_series"])
     page.wait_for_function("() => document.querySelectorAll('#plot .point').length === 3", timeout=60000)
+    restored_points = page.locator("#plot").evaluate("element => element.data.flatMap(trace=>trace.customdata||[])")
+    restored_assignments = {row[1]: row[10] for row in restored_points}
+    if restored_assignments != evidence["group_assignments"]:
+        raise AssertionError({"restored_groups": restored_assignments,
+                              "expected_groups": evidence["group_assignments"]})
     light = setup["component_ids"]["bevacizumab / Light chain"]
     if page.evaluate("() => view.component") != light:
         raise AssertionError("The selected light-chain component did not restore after reopening.")
@@ -210,7 +228,7 @@ def verify(output, data_dir, executable=None):
         source_run = run(db, output, False, executable,
                          lambda page, pid: _exercise_first(page, pid, output, setup, build["axes"], evidence))
         measured_axis = evidence["measurement_series"]
-        calculation = feature_space.calculate(db, build["axes"], json.loads(measured_axis))
+        calculation = feature_space.calculate(db, build["axes"], json.loads(measured_axis), 2)
         expected_ids = {setup["candidate_ids"][name] for name in STRUCTURAL_CANDIDATES}
         included_ids = {row["candidate"] for row in calculation["scores"]}
         excluded_labels = {row["label"] for row in calculation["excluded_candidates"]}
@@ -219,11 +237,19 @@ def verify(output, data_dir, executable=None):
                 or any("Missing calculated value: " + FEATURES[0] not in row["reason"]
                        for row in calculation["excluded_candidates"])):
             raise AssertionError({"included": included_ids, "excluded": calculation["excluded_candidates"]})
+        calculated_groups = {row["label"]: f"Exploratory Ward group {row['cluster']}"
+                             for row in calculation["scores"]}
+        if (calculation["clustering"] is None or calculation["clustering"]["group_count"] != 2
+                or calculated_groups != evidence["group_assignments"]):
+            raise AssertionError({"calculated_groups": calculated_groups,
+                                  "gui_groups": evidence["group_assignments"],
+                                  "clustering": calculation["clustering"]})
         reopen_run = run(db, output, True, executable,
                          lambda page, pid: _exercise_reopen(page, pid, output, setup, evidence))
 
         results = {
             "recorded_on": "2026-12-05",
+            "runtime_scope": "Windows source application only; reopened in a second process. The Windows distribution was not rebuilt or tested.",
             "traceability": {"questions": ["Q30"], "requirements": ["R-28"],
                 "acceptance": ["AC-14 partial", "AC-17 partial"],
                 "technical": ["V-08 partial", "V-12 partial", "V-17 partial"]},
@@ -244,10 +270,14 @@ def verify(output, data_dir, executable=None):
                 "excluded_reason": "No representative Light chain SAP value; no imputation.",
                 "measurement_status_counts": {state: sum(1 for item in calculation["measurement_statuses"].values()
                     if item["state"] == state) for state in ("measured", "unmeasured", "value_missing")},
-                "explained_variance": calculation["explained_variance"], "loadings": calculation["loadings"]},
+                "explained_variance": calculation["explained_variance"], "loadings": calculation["loadings"],
+                "clustering": calculation["clustering"], "group_assignments": calculated_groups,
+                "experimental_values_used_in_groups": False},
             "gui": {"source": {key: source_run.get(key) for key in ("pass", "webview", "errors", "observations")},
                 "reopened": {key: reopen_run.get(key) for key in ("pass", "webview", "errors", "observations")},
                 "selected_features": evidence["selected_feature_regions"],
+                "ward_group_count": evidence["ward_group_count"],
+                "group_assignments": evidence["group_assignments"],
                 "plot_to_candidate_sequence_and_structure": evidence["plot_point_to_structure"],
                 "reopened_component_and_structure": evidence["reopened_component"],
                 "export_png_dimensions": evidence["export_png_dimensions"],
@@ -255,7 +285,9 @@ def verify(output, data_dir, executable=None):
             "screenshots": ["pca-structure-cai.png", "pca-structure-cai-hover.png",
                 "pca-selected-sequence-structure.png", "pca-structure-cai-reopened.png",
                 "pca-structure-cai-export.png"],
-            "limits": ["The three selected light-chain structures are public deposited constructs; static SAP is not an experimental aggregation measurement.",
+            "limits": ["Ward groups use only selected static SAP and CAI values; measured Titer does not affect membership.",
+                "The groups are exploratory and do not establish biological classes, binding, activity, expression, or aggregation outcomes.",
+                "The three selected light-chain structures are public deposited constructs; static SAP is not an experimental aggregation measurement.",
                 "The six excluded candidates have no representative light-chain SAP in this Project; they are not imputed or ranked.",
                 "PCA is exploratory and does not establish antigen-binding similarity, developability, or experimental outcomes.",
                 "This focused structural feature path supplements the separate unmeasured-design PCA replay; it does not complete AC-14, AC-17, V-08, or product acceptance."],
