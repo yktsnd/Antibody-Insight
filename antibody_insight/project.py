@@ -105,6 +105,14 @@ SEQUENCE_ANALYSIS_SCHEMA = """CREATE TABLE IF NOT EXISTS sequence_analysis(
  host TEXT NOT NULL CHECK(host IN ('human','mouse')), input_sha256 TEXT NOT NULL, reference_sha256 TEXT NOT NULL,
  method_version TEXT NOT NULL, software_version TEXT NOT NULL, payload TEXT NOT NULL, imported TEXT NOT NULL,
  UNIQUE(component,feature_index,host,input_sha256,reference_sha256,method_version,software_version))"""
+SEQUENCE_REGION_ANALYSIS_SCHEMA = """CREATE TABLE IF NOT EXISTS sequence_region_analysis(
+ id TEXT PRIMARY KEY, component TEXT NOT NULL REFERENCES component,
+ source_kind TEXT NOT NULL CHECK(source_kind IN ('protein','cds')), feature_index INTEGER NOT NULL,
+ input_sha256 TEXT NOT NULL, scheme TEXT NOT NULL CHECK(scheme IN ('imgt','kabat')),
+ chain_type TEXT NOT NULL CHECK(chain_type IN ('heavy','light')),
+ region TEXT NOT NULL CHECK(region IN ('CDR1','CDR2','CDR3')), metric TEXT NOT NULL,
+ method_version TEXT NOT NULL, software_version TEXT NOT NULL, payload TEXT NOT NULL, imported TEXT NOT NULL,
+ UNIQUE(component,source_kind,feature_index,input_sha256,scheme,chain_type,region,metric,method_version,software_version))"""
 RNA_ANALYSIS_SCHEMA = """CREATE TABLE IF NOT EXISTS rna_analysis(
  id TEXT PRIMARY KEY, component TEXT NOT NULL REFERENCES component, feature_index INTEGER NOT NULL CHECK(feature_index>=0),
  region_key TEXT NOT NULL, input_sha256 TEXT NOT NULL, rna_sequence_sha256 TEXT NOT NULL,
@@ -437,6 +445,42 @@ def measurements(db):
                     hash=row["hash"],imported=row["imported"],statistic="Individual",replicate_set="",
                     error_type=None,error=None,n=None,component=row["component"],
                     feature_index=row["feature_index"],region=row["component_label"]+" · Whole CDS"))
+    if has_table(db,"sequence_region_analysis"):
+        analyses=db.execute("""SELECT a.*,c.candidate,c.label AS component_label,c.filename,c.hash,c.imported AS source_imported
+            FROM sequence_region_analysis a JOIN component c ON c.id=a.component
+            ORDER BY c.rowid,CASE a.source_kind WHEN 'protein' THEN 0 ELSE 1 END,a.feature_index,a.imported""")
+        unique_domains={}
+        for row in analyses:
+            payload=json.loads(row["payload"])
+            source_label=payload.get("input_label",row["component_label"])
+            for domain in payload.get("domains",[]):
+                sample=(f"{source_label} · {row['scheme'].upper()} domain {domain['domain_index']+1} · "
+                        f"Chain {domain['chain']}")
+                item=dict(id=row["id"]+f":domain-{domain['domain_index']}",candidate=row["candidate"],
+                    metric=row["metric"],value=domain.get("value"),unit=payload["unit"],kind="Sequence computed",
+                    sample=sample,conditions=payload["conditions"],source=payload["source"],event_time="",
+                    filename=row["filename"],row_no=None,hash=row["hash"],imported=row["source_imported"],
+                    statistic="Individual",replicate_set="",error_type=None,error=None,n=None,
+                    component=row["component"],feature_index=row["feature_index"] if row["source_kind"]=="cds" else None,
+                    region=payload["series_region"],domain_sequence_sha256=domain["domain_sequence_sha256"])
+                identity=(item["candidate"],item["metric"],item["unit"],item["kind"],item["conditions"],
+                          item["source"],item["region"],item["domain_sequence_sha256"])
+                if identity not in unique_domains:
+                    item["source_samples"]=[sample]
+                    item["source_lineage"]=[dict(filename=row["filename"],sha256=row["hash"],component=row["component"])]
+                    unique_domains[identity]=item
+                else:
+                    existing=unique_domains[identity]
+                    if sample not in existing["source_samples"]:
+                        existing["source_samples"].append(sample)
+                    lineage=dict(filename=row["filename"],sha256=row["hash"],component=row["component"])
+                    if lineage not in existing["source_lineage"]:
+                        existing["source_lineage"].append(lineage)
+        for item in unique_domains.values():
+            item["sample"]="; ".join(item.pop("source_samples"))
+            item["filename"]="; ".join(dict.fromkeys(source["filename"] for source in item["source_lineage"]))
+            item["hash"]="; ".join(dict.fromkeys(source["sha256"] for source in item["source_lineage"]))
+            rows.append(item)
     if has_table(db,"rna_analysis"):
         analyses=db.execute("""SELECT a.*,c.candidate,c.label AS component_label,c.filename,c.hash
             FROM rna_analysis a JOIN component c ON c.id=a.component ORDER BY c.rowid,a.imported,a.feature_index""")
@@ -516,6 +560,72 @@ def commit_codon_analysis(path,component,payload):
         result["id"]=db.execute("""SELECT id FROM sequence_analysis WHERE component=? AND feature_index=?
             AND host=? AND input_sha256=? AND reference_sha256=? AND method_version=? AND software_version=?""",identity).fetchone()[0]
         return result
+
+
+def find_sequence_region_analysis(path, identity):
+    fields=("component","source_kind","feature_index","input_sha256","scheme","chain_type","region",
+            "metric","method_version","software_version")
+    if not isinstance(identity,dict) or any(key not in identity for key in fields):
+        raise ValueError("The CDR feature identity is incomplete.")
+    with connection(path) as db:
+        if not has_table(db,"sequence_region_analysis"):
+            return None
+        where=" AND ".join(f"{key}=?" for key in fields)
+        row=db.execute(f"SELECT id,payload,imported FROM sequence_region_analysis WHERE {where}",
+                       tuple(identity[key] for key in fields)).fetchone()
+    if row is None:
+        return None
+    result=json.loads(row["payload"])
+    result.update(id=row["id"],created=row["imported"],reused=True)
+    return result
+
+
+def commit_sequence_region_analysis(path, identity, payload):
+    fields=("component","source_kind","feature_index","input_sha256","scheme","chain_type","region",
+            "metric","method_version","software_version")
+    if not isinstance(identity,dict) or any(key not in identity for key in fields):
+        raise ValueError("The CDR feature identity is incomplete.")
+    payload_fields=("input_sha256","scheme","chain_type","region","metric","method_version","software_version")
+    if not isinstance(payload,dict) or any(payload.get(key)!=identity[key] for key in payload_fields):
+        raise ValueError("The CDR feature result does not match its calculation identity.")
+    if not isinstance(payload.get("domains"),list) or not all(isinstance(row,dict) for row in payload["domains"]):
+        raise ValueError("The CDR feature result is invalid.")
+    detail=component_detail(path,identity["component"])
+    source_kind,feature_index=identity["source_kind"],identity["feature_index"]
+    if source_kind=="protein" and detail["kind"]=="AA" and feature_index==-1:
+        sequence=detail["seq"]
+    elif (source_kind=="cds" and detail["kind"]=="DNA" and type(feature_index) is int
+          and 0<=feature_index<len(detail["features"])):
+        feature=detail["features"][feature_index]
+        sequence=feature.get("translation") if feature.get("type")=="CDS" and feature.get("coding") else None
+        if not isinstance(sequence,str):
+            raise ValueError("The selected DNA feature has no verified CDS translation.")
+    else:
+        raise ValueError("The selected protein or CDS source is unavailable.")
+    from .cdr_features import normalize_protein_sequence, sequence_digest
+    if sequence_digest(normalize_protein_sequence(sequence))!=identity["input_sha256"]:
+        raise ValueError("The numbered source changed; calculate the CDR feature again.")
+    for domain in payload["domains"]:
+        value=domain.get("value")
+        if (type(domain.get("domain_index")) is not int or domain["domain_index"]<0
+                or domain.get("chain") not in {"H","K","L"}
+                or not isinstance(domain.get("domain_sequence_sha256"),str)
+                or (value is not None and (type(value) not in (int,float) or not math.isfinite(value)))):
+            raise ValueError("The numbered CDR feature values are invalid.")
+    identity_values=tuple(identity[key] for key in fields)
+    with connection(path) as db:
+        db.execute(SEQUENCE_REGION_ANALYSIS_SCHEMA)
+        inserted=db.execute("""INSERT OR IGNORE INTO sequence_region_analysis
+            (id,component,source_kind,feature_index,input_sha256,scheme,chain_type,region,metric,method_version,
+             software_version,payload,imported) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+            (uid(),*identity_values,json.dumps(payload,ensure_ascii=False,allow_nan=False),now()))
+        where=" AND ".join(f"{key}=?" for key in fields)
+        row=db.execute(f"SELECT id,payload,imported FROM sequence_region_analysis WHERE {where}",identity_values).fetchone()
+    if row is None:
+        raise ValueError("The CDR feature result could not be saved.")
+    result=json.loads(row["payload"])
+    result.update(id=row["id"],created=row["imported"],reused=inserted.rowcount==0)
+    return result
 
 
 def rna_analysis(db,component,analysis_id):

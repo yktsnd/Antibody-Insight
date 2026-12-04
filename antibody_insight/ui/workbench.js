@@ -85,6 +85,7 @@ async function setProject(data) {
   aligning=false;
   view = {component:null, position:1, reference:"", metric:"", model:"", style:"Stick", cameras:{}, note:"",
     featureSpace:false,featureSpaceAxes:[],featureSpaceStatus:"__any_measured__",
+    featureSpaceCdrScheme:"imgt",featureSpaceCdrChain:"heavy",featureSpaceCdrRegion:"CDR3",
     referenceDistribution:"",includeConditionMismatch:false,...data?.state};
   view.positionMetricByComponent ??={};
   view.rnaAnalysisIdByComponent ??={};
@@ -99,7 +100,7 @@ async function setProject(data) {
   window.libraryUI?.setHeaderTitle();
   by("import").disabled = by("note").disabled = by("bookmarks").disabled = by("addReference").disabled = !data;
   by("export").disabled = true; by("exportDataCsv").disabled = !data;
-  by("featureSpaceToggle").disabled=!data;
+  by("featureSpaceToggle").disabled=by("calculateCdrFeature").disabled=!data;
   by("filter").value = ""; by("count").textContent = data ? String(data.candidates.length) : "";
   prepareWorkspace();
   if (data && nativeWindowId === "main") await window.libraryUI?.refreshForProject();
@@ -1672,6 +1673,9 @@ function featureSpaceInputs(){
   }
   if(!features.length)featureBox.append(node("span","No calculated metric series is available in this Project."));
   view.featureSpaceAxes=[...selected].filter(key=>features.some(([available])=>available===key));
+  by("cdrFeatureScheme").value=view.featureSpaceCdrScheme||"imgt";
+  by("cdrFeatureChain").value=view.featureSpaceCdrChain||"heavy";
+  by("cdrFeatureRegion").value=view.featureSpaceCdrRegion||"CDR3";
 
   const status=by("featureSpaceMeasurement"), measured=metricGroups.filter(([,rows])=>
     rows.length&&measuredKinds.has(rows[0].kind));
@@ -1682,6 +1686,27 @@ function featureSpaceInputs(){
   status.replaceChildren(...options);
   if(!options.some(option=>option.value===view.featureSpaceStatus))view.featureSpaceStatus="__any_measured__";
   status.value=view.featureSpaceStatus;
+}
+async function calculateCdrFeature(){
+  if(!project)return;
+  const session=project.session,button=by("calculateCdrFeature"),status=by("cdrFeatureStatus");
+  button.disabled=true;status.textContent="Numbering registered protein and verified CDS sequences…";
+  try{
+    await pendingSave;
+    const result=await api().calculate_cdr_feature(session,by("cdrFeatureScheme").value,
+      by("cdrFeatureChain").value,by("cdrFeatureRegion").value);
+    if(project?.session!==session)return;
+    await setProject(result.project);
+    if(project?.session!==session)return;
+    status.textContent=`${result.calculated_analyses} calculated · ${result.reused_analyses} reused · `+
+      `${result.usable_candidates} candidates with one usable value · ${result.missing_candidates.length} missing or ambiguous. `+
+      "Select the saved series above to use it in PCA.";
+  }catch(error){
+    status.textContent=error?.message||String(error);
+    throw error;
+  }finally{
+    if(project?.session===session)button.disabled=false;
+  }
 }
 function showFeatureSpaceLegend(){
   const entries=[
@@ -1757,10 +1782,12 @@ async function drawFeatureSpacePlot(){
           ?row.measured_value==null?"Measured values recorded · multiple values":"Measured value · "+row.measured_value+(unit?" "+unit:"")
           :row.measurement==="value_missing"?"Measurement record has no numeric value":"No measurement record in this Project";
         const featureValues=result.features.map((feature,index)=>[
-          safeLabel(feature.metric),Number(row.feature_values[index]).toPrecision(5),
-          safeLabel(feature.unit),safeLabel(row.feature_samples?.[index]),
+          Number(row.feature_values[index]).toPrecision(5),
+          safeLabel(feature.unit),safeLabel(feature.region),
         ].filter(Boolean).join(" · ")).join("<br>");
-        return [row.candidate,safeLabel(row.label),row.measurement,safeLabel(outcome),featureValues];
+        const target=row.feature_targets?.find(item=>item?.component);
+        return [row.candidate,safeLabel(row.label),row.measurement,safeLabel(outcome),featureValues,
+          target?.component||"",Number.isInteger(target?.feature_index)?target.feature_index:null];
       }),
       marker:{size:scores.map(row=>row.candidate===selectedComponent()?.candidate?12:9),
         symbol:scores.map(row=>symbols[row.measurement]||symbols.unmeasured),
@@ -1807,9 +1834,11 @@ async function drawFeatureSpacePlot(){
       box.removeAllListeners("plotly_click");
       box.on("plotly_click",event=>{
         if(project?.session!==session||version!==plotTicket)return;
-        const candidate=event.points?.[0]?.customdata?.[0];
-        const id=project?.components.find(component=>component.candidate===candidate)?.id;
-        if(id)select(id).catch(report);
+        const data=event.points?.[0]?.customdata,candidate=data?.[0];
+        const target=project?.components.find(component=>component.id===data?.[5]&&component.candidate===candidate);
+        const id=target?.id||project?.components.find(component=>component.candidate===candidate)?.id;
+        const feature=data?.[6];
+        if(id)select(id,false,1,Number.isInteger(feature)&&feature>=0?feature:null).catch(report);
       });
     });
     await plotDraw;
@@ -2469,6 +2498,10 @@ action("exportSequence",saveSequenceDiagram);
 action("measureView",()=>{view.measureView=by("measureView").value;drawPlot();return save();},"change");
 action("plotBars",()=>{view.plotBars=!view.plotBars;drawPlot();return save();});
 action("featureSpaceToggle",()=>{view.featureSpace=!view.featureSpace;drawPlot();return save();});
+action("cdrFeatureScheme",()=>{view.featureSpaceCdrScheme=by("cdrFeatureScheme").value;return save();},"change");
+action("cdrFeatureChain",()=>{view.featureSpaceCdrChain=by("cdrFeatureChain").value;return save();},"change");
+action("cdrFeatureRegion",()=>{view.featureSpaceCdrRegion=by("cdrFeatureRegion").value;return save();},"change");
+action("calculateCdrFeature",calculateCdrFeature);
 by("featureSpaceMeasurement").addEventListener("change",()=>{
   view.featureSpaceStatus=by("featureSpaceMeasurement").value;drawPlot();save().catch(report);
 });
