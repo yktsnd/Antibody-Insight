@@ -1392,3 +1392,20 @@ Windows WebView2再走では合成GenBank配列に既存のCAI/tAI計算を実�
 公開bH1抗体の6MXR/6MXSを含むWebView2実再走はループバックOllama protocol stubで行った。Q41相当の依頼から`get_project_overview`→`get_component_numbering`→`show_research_view`を呼び、IMGT 105–117（配列位置97–109）のH鎖CDR3を配列・構造で選択した。論文に記載されたH98置換部位は配列102/IMGT 110で、6MXRのMと6MXSのFを確認。各13残基すべてが各登録重鎖構造へ対応し、測定記録・集計値は不変だった。JavaScript例外・外部HTTP要求は0件。Projectを閉じた別プロセスで再開し、6MXS、H鎖、CDR3、配列範囲97–109、F/IMGT 110と13/13の座標対応が復元した。RCSB座標のURL/SHA-256、画面、操作結果は[CDR-H3再走証拠](docs/evidence/ai-q41-cdr3-real-20261204/replay.json)に記録し、[6MXR画面](docs/evidence/ai-q41-cdr3-real-20261204/ai-cdr-h3-6mxr.png)、[6MXS画面](docs/evidence/ai-q41-cdr3-real-20261204/ai-cdr-h3-6mxs.png)、[再開後画面](docs/evidence/ai-q41-cdr3-real-20261204/ai-cdr-h3-reopened.png)を目視した。局所MCP endpointは画像から除外した。
 
 対象AI/MCPとExcel試験は32件通過し、Python compile、JavaScript syntax、`git diff --check`も通過。これは公開6MXR/6MXSのCDR-H3選択・変異残基往復を示すが、R-38/AC-26全体の合格ではない。実Ollamaモデル、研究者本人のProject、配布EXE、他の番号付けschemeや部分・異常ドメインは未検証で、研究者受入とAC-23等は依頼者の除外指定を維持する。
+# 2026-12-04 AC-17 最大化ペインの保存・再開（変更前スコープ）
+
+対象は聞き取りQ9・Q17・Q34、要求R-09・R-10、受入AC-17/18、技術検証V-09・V-11・V-17。既存のソース確認で、ペイン最大化状態`focusedPane`はプロジェクト表示状態`view.presentation`へ保存されず、再開時の`prepareWorkspace()`で無条件に解除されることを確認した。最大化は一時操作だが、AC-17は表示状態・レイアウトの保存と再開を求めるため、ユーザーが保存して終了した最大化ペインを復元する。
+
+正常例はStructuresを最大化したままProjectを保存し、アプリを終了して新規プロセスで再開した後、Structuresだけが表示され、残基・構造・カメラ等の既存状態を保ち、「Restore Structures」から4ペインへ戻れること。境界例は最大化中のペインを非表示にする操作、Detach中のメインレイアウトの最大化状態、Reset layoutで古い最大化状態が残らないことである。入力は既存の合成AC-17 Project、出力はGUI状態・再開後画面・集約JSONで、科学データを加えない。変更は一つの`presentation`値の保存・復元と再走に限り、AC-23長時間安定性、研究者本人の受入、複数モニター/DPI、大規模負荷試験を追加しない。
+
+## 実装・検証結果
+
+`workspace.js`で最大化対象を`view.presentation.maximizedPane`へ保存し、Project再開時に復元するよう変更した。非表示にした最大化ペインと`Reset layout`では値を消し、別ウィンドウ側でメインWorkspaceの最大化状態を上書きしない。
+
+`tests/workspace_replay.py`をソース版と現行Windows配布版で実行し、Structuresを最大化して保存した後、新規プロセス再開でStructuresだけが表示されること、選択残基・構造カメラ・暗色テーマ・Plot非表示・比較対象が保たれることを確認した。再開後にStructuresを隠すと最大化状態が解除され、再表示とレイアウト初期化で4ペインへ戻った。両版ともWebView2 158.0.4370.45、JavaScript例外0件。再開後の最大化画面を目視確認した。集約証拠は[AC-17最大化保存・再開](docs/evidence/windows/priority-three/ac17-maximized-resume-20261204/summary.json)、画面は合成Exampleのため`tmp/p3-maximize-20261204/`に保持した。
+
+さらに公開2H2/3C1の分離窓再走でも、配列・構造窓を開いたままメインのAntibodiesペインを最大化し、分離配列から残基を選び直した後もメインレイアウトにその状態が保持されることを確認した。両版で分離窓のView操作を無効化し、別プロセス再開後のメイン最大化状態、分離窓の配置とカメラ、Dock後に4ペインへ復帰できることを確認した。測定値や配列を含む画面・実行ログはローカル`tmp/p3-maximize-detached-20261204/`に置き、集約JSONには含めていない。
+
+回帰試験は`pytest -q`で225件通過し、Python/JavaScript構文検査と`git diff --check`も通過した。配布フォルダーにソースと同一SHA-256の`workspace.js`を反映し、その配布版GUIを再走した。Python実行ファイルの再ビルドは不要な静的UI変更のみ。Windows ZIPも同じ配布フォルダーから再生成し、内包`workspace.js`のSHA-256一致を確認した。
+
+この実測は合成Projectの最大化保存・再開経路であり、AC-17/18全体や製品全体の合格を示さない。単一モニターのみを使い、研究者本人の受入、AC-23、複数モニター/DPI、大規模負荷試験は依頼者の除外指定を維持する。

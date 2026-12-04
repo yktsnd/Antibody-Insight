@@ -1,0 +1,80 @@
+{
+  "date": "2026-12-04",
+  "traceability": {
+    "Q": ["Q9", "Q17", "Q34"],
+    "R": ["R-09", "R-10"],
+    "AC": ["AC-17 partial", "AC-18 partial"],
+    "V": ["V-09", "V-11", "V-17"]
+  },
+  "change": "Persist the currently maximized pane in the project's presentation state and restore it on project reopen.",
+  "source_gui": {
+    "passed": true,
+    "webview2": "158.0.4370.45",
+    "javascript_errors": 0,
+    "maximized_pane_saved_before_restart": "structures",
+    "maximized_pane_restored_after_new_process": true,
+    "selected_residue_camera_theme_hidden_plot_and_comparison_restored": true,
+    "hiding_maximized_pane_clears_state": true,
+    "reset_layout_clears_state": true
+  },
+  "windows_package_gui": {
+    "passed": true,
+    "webview2": "158.0.4370.45",
+    "javascript_errors": 0,
+    "maximized_pane_saved_before_restart": "structures",
+    "maximized_pane_restored_after_new_process": true,
+    "selected_residue_camera_theme_hidden_plot_and_comparison_restored": true,
+    "hiding_maximized_pane_clears_state": true,
+    "reset_layout_clears_state": true,
+    "executable_sha256": "56D4C36A457876EEAEB03B4E1A86EFA201A4FD5651C227862030CE3083FA0FE6",
+    "packaged_workspace_js_sha256": "A8E28B26AE1CCE26E46DA83F6EA5437D2D0D13D440671E056E90E3B04B7BFC8F"
+  },
+  "public_detached_real_data_workflow": {
+    "source_gui": {
+      "passed": true,
+      "webview2": "158.0.4370.45",
+      "javascript_errors": 0,
+      "main_maximized_while_sequences_and_structures_detached": true,
+      "detached_window_layout_menu_disabled": true,
+      "sequence_selection_preserved_main_maximized_layout": true,
+      "maximized_layout_restored_after_new_process": true,
+      "dock_restored_four_pane_workspace": true
+    },
+    "windows_package_gui": {
+      "passed": true,
+      "webview2": "158.0.4370.45",
+      "javascript_errors": 0,
+      "main_maximized_while_sequences_and_structures_detached": true,
+      "detached_window_layout_menu_disabled": true,
+      "sequence_selection_preserved_main_maximized_layout": true,
+      "maximized_layout_restored_after_new_process": true,
+      "dock_restored_four_pane_workspace": true
+    },
+    "fixture": "Public 2H2/3C1 study and deposited structures 7DK4/7DCC; raw measurements and screenshots remain local.",
+    "replay": "tests/public_detached_panes_replay.py"
+  },
+  "distribution_zip": {
+    "path": "dist/AntibodyInsight-Windows-x64.zip",
+    "bytes": 38421286,
+    "sha256": "68F7053EAA2A7021118FE8FF019B6AAA2089FDE50DA65BB04DBE8A6D4887AFA8",
+    "packaged_workspace_js_matches_source": true
+  },
+  "regression": {
+    "pytest": "225 passed",
+    "python_compile": true,
+    "javascript_syntax": true,
+    "git_diff_check": true
+  },
+  "visually_inspected_screenshots_local_only": [
+    "tmp/p3-maximize-20261204/source/workspace-maximized-after-restart.png",
+    "tmp/p3-maximize-20261204/package/workspace-maximized-after-restart.png"
+  ],
+  "fixture": "Synthetic Example Project; no researcher data",
+  "not_claimed": [
+    "AC-17 or AC-18 product-wide acceptance",
+    "AC-23 long-duration memory stability",
+    "researcher acceptance",
+    "multi-monitor or DPI behavior",
+    "large-scale load testing"
+  ]
+}

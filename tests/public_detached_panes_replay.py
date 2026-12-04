@@ -351,6 +351,21 @@ def exercise(path, out, executable, setup):
                                  "main_to_detached": same_camera(after_main, detached_seen),
                                  "after_detached_drag": after_detached, "after_main_drag": after_main}
         print(f"[{mode}] bidirectional 3D camera sync verified", flush=True)
+        main.locator("#antibodies .pane-focus").click()
+        expect(main.locator("#plots")).to_be_hidden()
+        expect(main.locator("#antibodies .pane-focus")).to_have_attribute("aria-label", "Restore Antibodies")
+        expect(sequences.locator("#layoutMenu")).to_be_disabled()
+        expect(structures.locator("#layoutMenu")).to_be_disabled()
+        sequence_52 = sequences.locator('#sequenceBody .base[data-base="52"]').inner_text()
+        select_sequence_residue(sequences, 52, sequence_52)
+        select_sequence_residue(sequences, 53, expected["3C1"][0])
+        main_state = main.evaluate("async()=>{await pendingSave;return (await window.pywebview.api.current()).state}")
+        assert main_state.get("presentation", {}).get("maximizedPane") == "antibodies", main_state.get("presentation")
+        result["maximized_main_layout_with_detached_panes"] = {
+            "saved_while_both_panes_detached": True,
+            "detached_layout_menu_disabled": True,
+            "sequence_navigation_preserves_main_maximized_pane": True,
+        }
         sequences.screenshot(path=str(out / "detached-sequences-3c1-y53.png"))
         structures.screenshot(path=str(out / "detached-structures-3c1-y53.png"))
         main.screenshot(path=str(out / "workspace-3c1-y53.png"))
@@ -401,8 +416,11 @@ def exercise(path, out, executable, setup):
                                    "candidate": "3C1", "structure_identity": structures.locator("#structureIdentity").inner_text(),
                                    "value": IC50["3C1"], "unit": UNIT,
                                    "imgt_58": "Y53", "coordinate": expected["3C1"][1],
+                                   "maximized_main_pane_restored": resumed.get("presentation", {}).get("maximizedPane") == "antibodies",
                                    "camera_matches_main": same_camera(reopened_camera, main_camera),
                                    "camera_matches_saved": same_camera(reopened_camera, saved_camera)}
+        assert result["after_restart"]["maximized_main_pane_restored"], result["after_restart"]
+        expect(main.locator("#antibodies .pane-focus")).to_have_attribute("aria-label", "Restore Antibodies")
         result["after_restart"]["native_rectangles"] = {
             "sequences": native_window_rect("Sequences · Antibody Insight"),
             "structures": native_window_rect("Structures · Antibody Insight")}
@@ -423,7 +441,12 @@ def exercise(path, out, executable, setup):
         wait_closed(sequences)
         expect(main.locator("#sequences .pane-window")).to_have_attribute("aria-pressed", "false")
         docked = wait_page_view(main, lambda state: not state.get("presentation", {}).get("poppedPanes", []))
+        main.locator("#antibodies .pane-focus").click()
+        expect(main.locator("#plots")).to_be_visible()
+        expect(main.locator("#sequences")).to_be_visible()
+        expect(main.locator("#structures")).to_be_visible()
         result["rejoin"] = {"both_panes_docked": True,
+                             "four_pane_workspace_restored": True,
                              "popped_panes_after_dock": docked.get("presentation", {}).get("poppedPanes", []),
                              "main_workspace_identity": main.locator("#identity").inner_text(),
                              "main_workspace_coordinate": main.locator("#coordinate").inner_text()}
