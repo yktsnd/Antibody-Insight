@@ -1042,9 +1042,10 @@ class Desktop:
             self._check(session)
         return residue_hydropathy()
 
-    def position_metrics(self,session,component,first,last,selected=""):
+    def position_metrics(self,session,component,first,last,selected="",structure_id=None):
         if (type(first) is not int or type(last) is not int or first<1 or last<first
-                or last-first>10000 or not isinstance(selected,str)):
+                or last-first>10000 or not isinstance(selected,str)
+                or structure_id is not None and not isinstance(structure_id,str)):
             raise ValueError("Choose a valid sequence range for the external position track.")
         with self._lock:
             self._check(session)
@@ -1052,7 +1053,7 @@ class Desktop:
             if last>len(detail["seq"]):
                 raise ValueError("The selected track range is outside the registered sequence.")
             with project.connection(self._path) as db:
-                return project.position_metrics(db,component,first,last,selected)
+                return project.position_metrics(db,component,first,last,selected,structure_id)
 
     def protein_targets(self, session, dna_id, feature_index):
         with self._lock:
@@ -1351,6 +1352,8 @@ class Desktop:
             output = dict(chains=list(packet["mappings"]), source_chains=packet["chains"])
         elif kind == "Position metrics":
             packet,output=self._position_metric_preview(session,component,imports.parse_file(path))
+        elif kind == "Structure position metrics":
+            packet,output=self._structure_position_metric_preview(session,component,structure,imports.parse_file(path))
         else:
             packet = imports.parse_file(path, kind)
             if packet["mode"] == "sequence":
@@ -1384,6 +1387,14 @@ class Desktop:
         packet,output=self._position_metric_preview(session,component,packet)
         return self._preview_result(session,packet,output)
 
+    def preview_structure_position_metrics(self,session,component,structure,content):
+        with self._lock:
+            self._check(session)
+            self._pending=None
+        packet=imports.structure_position_metrics_input(content)
+        packet,output=self._structure_position_metric_preview(session,component,structure,packet)
+        return self._preview_result(session,packet,output)
+
     def _position_metric_preview(self,session,component,packet):
         if not component:
             raise ValueError("Select a registered sequence before importing a position track.")
@@ -1414,6 +1425,62 @@ class Desktop:
                 "records":packet["records"][:40],"record_count":len(packet["records"])}
         return packet,output
 
+    def _structure_position_metric_preview(self,session,component,structure,packet):
+        if not component or not structure:
+            raise ValueError("Select a registered protein structure before importing structure position metrics.")
+        if packet.get("mode")!="structure_position_metrics":
+            raise ValueError("Use the structure position track headings for this file.")
+        detail=self.inspect(session,component)
+        if detail["kind"]!="AA":
+            raise ValueError("Structure position metrics require a registered protein sequence.")
+        target=self.coordinates(session,component,structure)
+        if not target["chain"]:
+            raise ValueError("The selected structure has no exact registered protein chain mapping.")
+        with project.connection(self._path) as db:
+            source=db.execute("SELECT bytes FROM source WHERE hash=?",(target["hash"],)).fetchone()
+        if source is None:
+            raise ValueError("The coordinate source for the selected structure is unavailable.")
+        checked=structures.parse_coordinates(bytes(source["bytes"]),target["filename"],detail)
+        mapping=checked["mappings"].get(target["chain"])
+        if checked["sha"]!=target["hash"] or mapping is None or mapping!=target["mapping"]:
+            raise ValueError("The registered structure no longer has its exact saved sequence mapping.")
+        coordinate_positions={}
+        for position,key in enumerate(mapping,1):
+            if key:
+                identity=(key[0],key[1] or "")
+                if identity in coordinate_positions:
+                    raise ValueError("The selected structure maps one author residue to multiple sequence positions.")
+                coordinate_positions[identity]=position
+        groups={}
+        for row in packet["records"]:
+            if row["chain"]!=target["chain"]:
+                raise ValueError(f"Row {row['row_no']}: author chain does not match the selected structure.")
+            position=coordinate_positions.get((row["residue_number"],row["insertion_code"]))
+            if position is None:
+                raise ValueError(f"Row {row['row_no']}: author residue is unmapped or absent from the selected structure.")
+            if detail["seq"][position-1]!=row["symbol"]:
+                raise ValueError(f"Row {row['row_no']}: residue symbol does not match the selected sequence mapping.")
+            row["position"]=position
+            key=(row["metric"],row["unit"],row["conditions"],row["source"])
+            group=groups.setdefault(key,{"metric":row["metric"],"unit":row["unit"],"conditions":row["conditions"],
+                "source":row["source"],"first":position,"last":position,"rows":0,"missing":0})
+            group["first"]=min(group["first"],position)
+            group["last"]=max(group["last"],position)
+            group["rows"]+=1
+            group["missing"]+=row["value"] is None
+        with project.connection(self._path) as db:
+            candidate=db.execute("SELECT label FROM candidate WHERE id=?",(detail["candidate"],)).fetchone()
+        if candidate is None:
+            raise ValueError("The selected sequence candidate is unavailable.")
+        positions_json=json.dumps(mapping,separators=(",",":"),ensure_ascii=True)
+        packet.update(component=component,structure=structure,chain=target["chain"],coordinate_hash=target["hash"],
+                      mapping_sha256=hashlib.sha256(positions_json.encode("ascii")).hexdigest())
+        output={"target":{"candidate":candidate["label"],"component":detail["label"],"kind":detail["kind"],
+            "length":len(detail["seq"]),"structure":target["filename"],"chain":target["chain"].strip() or "(blank)",
+            "origin":target["origin"],"coordinate_hash":target["hash"]},"tracks":list(groups.values()),
+            "records":packet["records"][:40],"record_count":len(packet["records"])}
+        return packet,output
+
     def _preview_result(self,session,packet,output):
         with self._lock:
             self._check(session)
@@ -1436,13 +1503,15 @@ class Desktop:
                     project.commit_structure_metrics(self._path,packet,packet["structure"])
                 elif packet["mode"] == "position_metrics":
                     project.commit_position_metrics(self._path,packet,packet["component"])
+                elif packet["mode"] == "structure_position_metrics":
+                    project.commit_structure_position_metrics(self._path,packet,packet["component"],packet["structure"])
                 else:
                     bindings = options.get("bindings")
                     if bindings is not None and len(bindings) != len(packet["records"]):
                         raise ValueError("Every record needs a confirmed assignment.")
                     project.commit(self._path,packet,bindings)
             except sqlite3.IntegrityError as error:
-                raise ValueError("A component label or imported observation already exists. No rows were saved.") from error
+                raise ValueError("A component label, imported observation, or position metric already exists. No rows were saved.") from error
             self._pending = None
             self._comparison = None
             self._reference_comparison = None

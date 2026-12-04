@@ -15,7 +15,7 @@ function updateProperties(){
   const position=view.position, range=activeSequenceRange(), result=by("propertiesResult");
   by("propertiesScope").value=visible?"visible":"whole";
   by("propertiesRange").textContent=start+"–"+end+(detail.kind==="DNA"?" nt":" aa");
-  const key=[project.session,detail.id,start,end,position,range?.start??"",range?.end??"",view.positionMetric||"",
+  const key=[project.session,detail.id,view.model||"",start,end,position,range?.start??"",range?.end??"",view.positionMetric||"",
     view.codonHost||"human",view.codonFeature??"",view.rnaScope||"whole"].join("|");
   if(activePropertyRequest?.key===key)return;
   const rangeKey=[project.session,detail.id,start,end].join("|");
@@ -42,7 +42,7 @@ function updateProperties(){
   const metricEnd=completeMetricTrack?detail.seq.length:Math.min(detail.seq.length,position+12);
   Promise.all([
     api().sequence_properties(project.session,detail.id,start,end,position),
-    api().position_metrics(project.session,detail.id,metricStart,metricEnd,view.positionMetric||""),
+    api().position_metrics(project.session,detail.id,metricStart,metricEnd,view.positionMetric||"",view.model||""),
     detail.kind==="DNA"?api().codon_metric_options(project.session,detail.id):Promise.resolve(null),
     detail.kind==="DNA"?api().rna_metric_options(project.session,detail.id,view.rnaAnalysisId||""):Promise.resolve(null)
   ]).then(([data,external,codon,rna])=>{
@@ -175,6 +175,10 @@ function drawRnaMetricControls(data,ranges={}){
 function drawPositionMetricControls(tracks){
   const controls=by("positionMetricControls"),wrap=by("positionMetricSelectWrap"),select=by("positionMetric");
   controls.hidden=!project||!detail||!view.propertiesOpen;
+  const structureImport=by("importStructurePositionMetrics");
+  structureImport.hidden=detail?.kind!=="AA";
+  structureImport.disabled=!view?.model;
+  structureImport.title=view?.model?"Import values for the selected registered structure":"Select a registered structure first";
   const available=tracks.some(track=>track.key===view.positionMetric);
   if(view.positionMetric&&!available){
     view.positionMetric="";
@@ -184,7 +188,8 @@ function drawPositionMetricControls(tracks){
   wrap.hidden=!tracks.length;
   select.replaceChildren(node("option","Built-in property track"));select.lastChild.value="";
   for(const track of tracks){
-    const option=node("option",[track.metric,track.unit].filter(Boolean).join(" · "));
+    const scope=track.structure_id?"Structure · "+track.structure_file+" · chain "+(track.chain.trim()||"(blank)"):"";
+    const option=node("option",[track.metric,track.unit,scope].filter(Boolean).join(" · "));
     option.value=track.key;option.title=[track.conditions,track.source].filter(Boolean).join(" · ");select.append(option);
   }
   select.value=view.positionMetric||"";
@@ -210,7 +215,8 @@ function drawProperties(panel,data,position,methodOpen,range,external){
   }
   const focus=data.track.find(item=>item.position===position);
   const selected=external?.selected, externalRows=new Map((external?.values||[]).map(item=>[item.position,item]));
-  const title=selected?selected.metric+(selected.kind==="RNA computed"?" · RNA position track":" · Imported position track"):
+  const title=selected?selected.metric+(selected.kind==="RNA computed"?" · RNA position track":
+    selected.kind==="External structure"?" · Structure position track":" · Imported position track"):
     dna?"Local GC (21 nt)":"Residue hydropathy · Kyte–Doolittle";
   const externalValue=externalRows.get(position)?.value;
   const focusValue=selected?(externalValue==null?"No value recorded":formatTrackValue(externalValue)+" "+selected.unit):
@@ -261,7 +267,8 @@ function drawProperties(panel,data,position,methodOpen,range,external){
         " The GC window "+(data.track_circular?"wraps at the origin with each base counted once.":"is shortened at the ends.")
       : "Average mass, pI and charge model one unmodified chain with free termini. ε₂₈₀ assumes reduced cysteines. Hydropathy uses the Kyte–Doolittle scale.")),
     node("p","A dash marks an unavailable value. The position track follows the registered record."));
-  if(selected)method.append(node("p",(selected.kind==="RNA computed"?"Calculated track · ":"External track · ")+selected.metric+" · "+selected.unit+" · "+selected.conditions+" · "+selected.source+
+  if(selected)method.append(node("p",(selected.kind==="RNA computed"?"Calculated track · ":selected.kind==="External structure"?"External structure track · ":"External sequence track · ")+selected.metric+" · "+selected.unit+
+    (selected.structure_id?" · "+selected.structure_file+" · chain "+(selected.chain.trim()||"(blank)"):"")+" · "+selected.conditions+" · "+selected.source+
     " · "+selected.measured+" numeric values across "+selected.positions+" recorded positions · range "+
     (minimum==null||maximum==null?"unavailable":formatTrackValue(minimum)+"–"+formatTrackValue(maximum))));
   panel.append(list,readout,track,method);
@@ -295,6 +302,7 @@ function syncStructureColor(){
   const sapOption=option.querySelector('option[value="sap"]');
   const active=Boolean(activeStructurePositionMetric&&detail&&view?.positionMetric&&
     activeStructurePositionMetric.component===detail.id&&activeStructurePositionMetric.key===view.positionMetric&&
+    (!activeStructurePositionMetric.structureId||activeStructurePositionMetric.structureId===view?.model)&&
     activeStructurePositionMetric.complete);
   const sapActive=Boolean(activeStructureSAP&&detail?.kind==="AA"&&coordinates&&
     activeStructureSAP.component===detail.id&&activeStructureSAP.structureId===view?.model&&
@@ -347,8 +355,9 @@ function syncStructureColor(){
     const range=track.minimum==null||track.maximum==null?"No numeric values":
       formatTrackValue(track.minimum)+"–"+formatTrackValue(track.maximum)+" "+track.unit;
     legend.dataset.colorMode="positionMetric";
-    legend.title=[track.conditions,track.source].filter(Boolean).join(" · ");
-    legend.textContent=track.metric+" · "+range+" · Gray missing/unmapped"+
+    const scope=track.structure_id?" · "+track.structure_file+" · chain "+(track.chain.trim()||"(blank)"):"";
+    legend.title=[track.structure_id?"Structure-specific":null,track.conditions,track.source].filter(Boolean).join(" · ");
+    legend.textContent=track.metric+scope+" · "+range+" · Gray missing/unmapped"+
       (movingModel?" · Overlay uses candidate colors":"");
     return "positionMetric";
   }
@@ -481,6 +490,7 @@ action("calculateRnaMetrics",async()=>{
   }
 });
 action("importPositionMetrics",()=>openImport("Position metrics"));
+action("importStructurePositionMetrics",()=>openImport("Structure position metrics"));
 action("structureColor",()=>{
   view.structureColor=by("structureColor").value;
   highlight();return save();

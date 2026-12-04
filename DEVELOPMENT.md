@@ -644,7 +644,7 @@ Q1・Q3・Q5・Q7・Q27・Q28・Q33・Q35、R-13・R-17・R-27・R-32・R-34、A
 | AC-12 | IgG、VHH、多重特異性抗体、ADCを登録 | 実装中 | workspace.png | 親子行を確認。4形式の登録とADC分布を照合する。 |
 | AC-13 | 同一抗体の複数構造を比較 | 実装中 | representative.json・overlay.json | 同一候補で表示切替・再起動後も代表値を保持。明示変更でのみ値が変わる。実研究案件の受入が残る。 |
 | AC-14 | PCA等で未測定候補を観察 | 未確認 | — | 未測定候補を含む検証集合で座標を照合する。 |
-| AC-15 | 外部計算結果を取り込む | 実装中 | imports.py | 候補および構造別の外部スカラーを取り込み。残基単位の結果が残る。 |
+| AC-15 | 外部計算結果を取り込む | 一部検証（構造別残基のソース/配布GUI） | tests/test_structure_position_metrics.py・tests/structure_position_metrics_replay.py・docs/evidence/windows/priority-two/structure-position-metric-20261204/ | 既存の候補/構造スカラーに加え、構造ID・著者鎖/番号/挿入コード・残基記号を照合して残基別結果を配列ビューと同じ構造の色付けへ連動。保存/再開と別構造での非表示をソース/配布GUIで確認。合成値による操作検証であり、実際の外部計算出力を使った受入は未確認。 |
 | AC-16 | 改変配列の納品 | 実装中 | design.py・desktop.py・tests/test_design.py・priority-three/undo-redo-20261201/package/library-replay.json・priority-four/library-design-20261203/source/library-replay.json・priority-four/library-design-20261203/package/library-replay.json | 注釈DNAのCDS/成熟翻訳・フレーム/停止警告、Library領域を使った置換後FASTA全配列、Project登録と元Featureハッシュ履歴をソース/配布GUIで確認。合成fixtureであり、生物活性と研究者の検収は未確認。 |
 | AC-17 | プロジェクトを閉じて再開 | 実装中 | priority-three/ac17-resume-20261201/source・package/workspace-replay.json・package/panes/pane-replay.json・priority-three/undo-redo-20261201/package/library-replay.json・public-detached-20261202-run6/source・package/pane-replay.json・public-detached-20261203/summary.json・priority-four/library-design-20261203/source/library-replay.json・priority-four/library-design-20261203/package/library-replay.json | 合成案件のデータ、位置、比較範囲/軸、構造/カメラ、テーマ、レイアウト、ノートとBookmarkを再起動後に照合。公開2H2/3C1観察に加え、成熟領域欠失の配列・設計名・Library状態を復元。実研究者評価は未確認。 |
 | AC-18 | ペインを非表示・最大化・別ウィンドウ化 | 実装中 | priority-three/ac17-resume-20261201/source/panes・package/panes/pane-replay.json・priority-two/package/current/workspace-package-20261201/workspace-replay.json・public-detached-20261202-run6/source・package/pane-replay.json・public-detached-20261203/summary.json | 現行ソース/配布GUIで非表示/再表示、最大化/復帰、独立窓、候補/残基/カメラ同期、配置保存・再起動、Dockを照合。公開例は単一モニター。複数モニター/DPIと研究者受入は対象外。 |
@@ -1443,3 +1443,23 @@ SnapGeneのforward/reverse/both/unspecified方向情報は`/snapgene_direction`�
 公開入力の実行コマンドは`.venv\Scripts\python.exe tests\sap_independent_reference.py --dataset tmp\gdpa1\GDPa1_v1.2_20250814.csv --structure-dir tmp\gdpa1 --output docs\evidence\windows\priority-two\sap-independent-20261204.json`。この追加後に全回帰試験233件も通過した。
 
 これは同じBiopython Shrake–Rupley実装を共有した静的計算の算術照合であり、独立SASA実装との検証ではない。入力構造に測定凝集値は含まれず、予測性能・因果・実験的妥当性は示さない。AC-08全体、V-04全体の受入は継続する。
+
+FreeSASAによる独立SASA比較も評価したが、このWindows/Python 3.12環境では`pip download --only-binary=:all: freesasa`が対応wheelなしで失敗し、利用可能なC/C++ compilerもなかった。製品依存の追加やコンパイラー導入は行わず、SASAエンジン独立照合を未検証に残す。FreeSASAの[Python bindings documentation](https://freesasa.github.io/python/intro.html)はWindows wheelのPython対応範囲を3.7–3.11としている。
+
+# 2026-12-04 AC-15 構造座標に結び付く外部残基指標（変更前スコープ）
+
+対象は聞き取りQ4・Q7・Q32・Q33、要求R-23・R-26・R-30、受入AC-15、技術検証V-09・V-10・V-17。現行の外部位置トラックは登録配列の1始まり位置と残基記号を照合するが、構造由来の結果も同じコンポーネントへだけ保存され、どの登録構造・著者鎖・著者残基番号/挿入コードから得た値かを保持しない。そのままでは同じ配列の別構造へ同じ値を着色できる。
+
+構造別の位置依存結果を受け入れる専用の明示入力を追加する。行には著者鎖、著者残基番号、挿入コード、残基記号、指標、値、単位、条件、出典を含める。利用者が現在選択中の登録構造を選び、保存済みの完全一致配列マッピングを再検証してから各著者座標を配列位置へ写像する。プレビューには候補・成分・構造ファイル・座標ハッシュ・鎖・写像後の配列位置を示す。保存後は対象構造を選択中に限り、既存の配列プロパティと構造色付けで観察する。
+
+正常例は公開1IGTのように挿入コードを含む構造対応と、外部形式を模した合成値を使い、入力著者番号→配列残基→同じ構造上の色値→保存再開をGUIで照合する。これらの合成値を実験値・公開予測結果として扱わない。境界は別鎖、別構造、未マップ/欠損残基、挿入コード違い、残基記号不一致、重複行、欠測値であり、推定オフセットや別構造への転用を行わない。ファイル・DB・画面証拠はローカルに置く。
+
+変更は入力形式、プレビューと保存、構造単位のSQLite位置指標、既存トラック選択への表示連携、およびAC-15の専用GUI再走に限定する。既存の配列位置トラックは維持する。
+
+## 実装・検証結果
+
+「Position metrics for selected structure」を追加した。入力列は著者鎖、著者残基番号、挿入コード、残基記号、指標、値、単位、条件、出典。登録構造の座標原本をSHA-256で確認し、保存済みの厳密な配列マッピングを原本から再生成して一致照合した後、著者座標を1始まりの配列位置へ変換する。保存時にも構造ID・座標ハッシュ・鎖・配列マッピング・残基記号を再照合する。結果は構造IDに外部キー接続し、通常の位置トラック/配列選択と同じ構造の着色で表示する。現在選択中と異なる構造IDからの値は一覧に返さない。既存の配列位置指標は引き続き全ての厳密に対応する構造で使える。
+
+公開SnAggRの6MXR.cif（SHA-256 `cfa925a647a7cb97c07a4f13a7632ee7a6bdfdad1033d9f4a21c679f255a95b6`）をローカルから読込み、鎖Hの著者残基52A・Proが配列位置53へ対応することを使った。値0.25/0.75は入力経路を確認するための明示的な合成fixtureであり、論文値・実験値・公開計算結果ではない。別の登録構造ID、誤鎖、存在しない著者番号、挿入コード違い、残基記号違いの入力を拒否し、レビュー後の保存、構造色付け、別構造への切替、プロジェクト再開後の選択/色復元をソースGUIで確認した。WebView2は`158.0.4370.45`、再開後を含む両replay helper結果は`pass=true`、画面上の例外・外部ネットワーク要求は0。期待される無効入力の拒否は再走スクリプトの境界結果に保存する。
+
+入力パーサ/SQLite結合の回帰試験16件と製品全体の241件（17.81秒）、Python/JavaScript構文検査、`git diff --check`は通過した。ソース版とPyInstaller配布版で同じ公開構造GUI経路を実行し、WebView2 `158.0.4370.45`、保存再開、別構造での非表示、外部通信0件を確認した（[ソース版](docs/evidence/windows/priority-two/structure-position-metric-20261204/source-replay.json)、[配布版](docs/evidence/windows/priority-two/structure-position-metric-20261204/package-replay.json)、[画面](docs/evidence/windows/priority-two/structure-position-metric-20261204/structure-position-linked.png)）。更新ZIPはCRC errorなし、内包workspace.jsとREADMEはソースと一致。EXE SHA-256 `d9fd11deedc573d567e4b3d4c62fbd82a2e32b0436fc61042f6f726cc4b15873`、ZIP SHA-256 `53797ab91f12376b8cf8a1459cf16f38ba921e0c39d2098f6fb75757a402341c`。実際の外部計算出力での科学値照合と全体受入AC-15は残る。

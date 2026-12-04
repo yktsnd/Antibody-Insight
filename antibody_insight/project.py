@@ -80,6 +80,13 @@ POSITION_METRIC_SCHEMA = """CREATE TABLE IF NOT EXISTS position_metric(
  source TEXT NOT NULL, hash TEXT NOT NULL REFERENCES source(hash), filename TEXT NOT NULL,
  imported TEXT NOT NULL, row_no INTEGER NOT NULL,
  UNIQUE(component,position,metric,unit,conditions,source))"""
+STRUCTURE_POSITION_METRIC_SCHEMA = """CREATE TABLE IF NOT EXISTS structure_position_metric(
+ id TEXT PRIMARY KEY, structure_id TEXT NOT NULL REFERENCES structure(id), component TEXT NOT NULL REFERENCES component,
+ chain TEXT NOT NULL, residue_number INTEGER NOT NULL, insertion_code TEXT NOT NULL, position INTEGER NOT NULL CHECK(position>0),
+ symbol TEXT NOT NULL, metric TEXT NOT NULL, value REAL, unit TEXT NOT NULL, conditions TEXT NOT NULL,
+ source TEXT NOT NULL, hash TEXT NOT NULL REFERENCES source(hash), filename TEXT NOT NULL,
+ imported TEXT NOT NULL, row_no INTEGER NOT NULL,
+ UNIQUE(structure_id,position,metric,unit,conditions,source))"""
 SEQUENCE_ANALYSIS_SCHEMA = """CREATE TABLE IF NOT EXISTS sequence_analysis(
  id TEXT PRIMARY KEY, component TEXT NOT NULL REFERENCES component, feature_index INTEGER NOT NULL CHECK(feature_index>=0),
  host TEXT NOT NULL CHECK(host IN ('human','mouse')), input_sha256 TEXT NOT NULL, reference_sha256 TEXT NOT NULL,
@@ -190,8 +197,11 @@ def structure_metrics(db,where,value=None):
     return [dict(row) for row in rows]
 
 
-def position_track_key(metric,unit,conditions,source):
-    identity=json.dumps([metric,unit,conditions,source],ensure_ascii=False,separators=(",",":"))
+def position_track_key(metric,unit,conditions,source,structure_id=None):
+    identity=[metric,unit,conditions,source]
+    if structure_id is not None:
+        identity.append(structure_id)
+    identity=json.dumps(identity,ensure_ascii=False,separators=(",",":"))
     return hashlib.sha256(identity.encode("utf-8")).hexdigest()
 
 
@@ -259,7 +269,39 @@ def commit_position_metrics(path,packet,component):
                  row["conditions"],row["source"],packet["sha"],packet["filename"],stamp,row["row_no"]))
 
 
-def position_metrics(db,component,first,last,selected=""):
+def commit_structure_position_metrics(path,packet,component,structure_id):
+    with connection(path) as db:
+        db.execute("BEGIN")
+        target=db.execute("""SELECT s.hash,s.chain,s.mapping,c.seq,s.component
+            FROM structure s JOIN component c ON c.id=s.component WHERE s.id=?""",(structure_id,)).fetchone()
+        if target is None or target["component"]!=component or packet.get("structure")!=structure_id:
+            raise ValueError("The selected structure no longer belongs to the active sequence.")
+        if target["hash"]!=packet.get("coordinate_hash") or target["chain"]!=packet.get("chain"):
+            raise ValueError("The selected structure changed during position-track review.")
+        mapping=json.loads(target["mapping"])
+        positions=mapping.get("positions",[]) if isinstance(mapping,dict) else mapping
+        mapping_hash=hashlib.sha256(json.dumps(positions,separators=(",",":"),ensure_ascii=True).encode("ascii")).hexdigest()
+        if mapping_hash!=packet.get("mapping_sha256"):
+            raise ValueError("The registered residue mapping changed during position-track review.")
+        sequence=target["seq"]
+        for row in packet["records"]:
+            position=row.get("position")
+            if (row["chain"]!=target["chain"] or type(position) is not int or not 1<=position<=len(sequence)
+                    or sequence[position-1]!=row["symbol"]):
+                raise ValueError(f"Row {row['row_no']}: structure residue no longer matches the registered sequence.")
+            if positions[position-1]!=[row["residue_number"],row["insertion_code"]]:
+                raise ValueError(f"Row {row['row_no']}: author residue mapping changed during position-track review.")
+        db.execute(STRUCTURE_POSITION_METRIC_SCHEMA)
+        db.execute("INSERT OR IGNORE INTO source VALUES(?,?)",(packet["sha"],packet["raw"]))
+        stamp=now()
+        for row in packet["records"]:
+            db.execute("INSERT INTO structure_position_metric VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                (uid(),structure_id,component,row["chain"],row["residue_number"],row["insertion_code"],row["position"],
+                 row["symbol"],row["metric"],row["value"],row["unit"],row["conditions"],row["source"],
+                 packet["sha"],packet["filename"],stamp,row["row_no"]))
+
+
+def position_metrics(db,component,first,last,selected="",structure_id=None):
     groups=[]
     if has_table(db,"position_metric"):
         groups=db.execute("""SELECT metric,unit,conditions,source,MIN(value) AS minimum,MAX(value) AS maximum,
@@ -270,6 +312,19 @@ def position_metrics(db,component,first,last,selected=""):
         track=dict(row)
         track["key"]=position_track_key(track["metric"],track["unit"],track["conditions"],track["source"])
         tracks.append(track)
+    if structure_id and has_table(db,"structure_position_metric"):
+        target=db.execute("SELECT filename,chain FROM structure WHERE id=? AND component=?",(structure_id,component)).fetchone()
+        if target is not None:
+            rows=db.execute("""SELECT m.metric,m.unit,m.conditions,m.source,MIN(m.value) AS minimum,
+                MAX(m.value) AS maximum,COUNT(*) AS positions,COUNT(m.value) AS measured
+                FROM structure_position_metric m WHERE m.component=? AND m.structure_id=?
+                GROUP BY m.metric,m.unit,m.conditions,m.source ORDER BY MIN(m.rowid)""",(component,structure_id))
+            for row in rows:
+                track=dict(row,structure_id=structure_id,structure_file=target["filename"],chain=target["chain"],
+                           kind="External structure")
+                track["key"]=position_track_key(track["metric"],track["unit"],track["conditions"],
+                                                track["source"],structure_id)
+                tracks.append(track)
     analyses=[]
     if has_table(db,"rna_analysis") and has_table(db,"rna_position_metric"):
         analyses=db.execute("""SELECT a.id,a.payload,MIN(m.value) AS minimum,MAX(m.value) AS maximum,
@@ -298,6 +353,13 @@ def position_metrics(db,component,first,last,selected=""):
             FROM rna_position_metric WHERE analysis_id=? AND position BETWEEN ? AND ?
             ORDER BY transcript_position""",(analysis_id,first,last))]
         return dict(tracks=tracks,values=values,selected=track)
+    if active.get("structure_id"):
+        values=[dict(row) for row in db.execute("""SELECT position,symbol,value,row_no,chain,residue_number,insertion_code
+            FROM structure_position_metric WHERE structure_id=? AND component=? AND metric=? AND unit=?
+            AND conditions=? AND source=? AND position BETWEEN ? AND ? ORDER BY position""",
+            (active["structure_id"],component,active["metric"],active["unit"],active["conditions"],
+             active["source"],first,last))]
+        return dict(tracks=tracks,values=values,selected=active)
     values=[dict(row) for row in db.execute("""SELECT position,symbol,value,row_no FROM position_metric
         WHERE component=? AND metric=? AND unit=? AND conditions=? AND source=? AND position BETWEEN ? AND ?
         ORDER BY position""",(component,active["metric"],active["unit"],active["conditions"],active["source"],first,last))]
