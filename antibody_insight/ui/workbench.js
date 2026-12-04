@@ -169,6 +169,7 @@ async function applySharedView(event) {
     if (positionChanged || rangeChanged) {
       by("pos").value = String(view.position);
       drawSequence();
+      if(!by("sequences").hidden)revealSequenceSelection();
       highlight();
       updateActiveContext();
     } else if (sequenceChanged) {
@@ -287,6 +288,7 @@ async function select(id, restore=false, position=1, feature=null, compareWith="
   by("model").value=view.model; by("style").value=view.style;
   by("export").disabled=false;
   drawSequence();
+  revealSequenceSelection();
   if(statusRevision===messageAtStart)msg("");
   await Promise.all([readReference(),readModel(),save()]);
 }
@@ -361,17 +363,32 @@ function setSequenceRange(first,last,activePosition=last) {
   view.position=Math.max(start,Math.min(end,activePosition));
   view.windowSpans??={};
   view.windowSpans[detail.id]=Math.min(detail.seq.length,
-    Math.max(sequenceWindow().width,end-start+1));
+    Math.max(end-start+1,Math.min(sequenceWindow().width,24)));
   if(view.codingLink)view.codingLink.sourceRange=null;
   view.alignmentWindow=null;
-  drawSequence();highlight();save(residueViewFields).catch(report);
+  drawSequence();revealSequenceSelection();highlight();save(residueViewFields).catch(report);
 }
 function revealSequenceSelection(){
   if(!detail)return;
   const range=activeSequenceRange();
+  const body=by("sequenceBody");
+  if(range){
+    const first=body.querySelector('.base[data-base="'+range.start+'"]');
+    const last=body.querySelector('.base[data-base="'+range.end+'"]');
+    if(!first||!last)return;
+    let bodyRect=body.getBoundingClientRect();
+    const firstRect=first.getBoundingClientRect(),lastRect=last.getBoundingClientRect();
+    if(lastRect.bottom-firstRect.top<=body.clientHeight){
+      if(firstRect.top<bodyRect.top)body.scrollTop-=bodyRect.top-firstRect.top;
+      bodyRect=body.getBoundingClientRect();
+      const visibleLast=last.getBoundingClientRect();
+      if(visibleLast.bottom>bodyRect.bottom)body.scrollTop+=visibleLast.bottom-bodyRect.bottom;
+      return;
+    }
+  }
   const position=range?Math.floor((range.start+range.end)/2):view.position;
-  by("sequenceBody").querySelector('.base[data-base="'+position+'"]')
-    ?.scrollIntoView({block:"nearest",inline:"nearest"});
+  body.querySelector('.base[data-base="'+position+'"]')
+    ?.scrollIntoView({block:"center",inline:"nearest"});
 }
 document.addEventListener("pointermove",event=>{
   const drag=sequenceRangeDrag;

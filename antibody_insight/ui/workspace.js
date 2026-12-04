@@ -84,6 +84,7 @@ function paneWindowButton(id){
 function clampSplit(value){return Math.max(22,Math.min(78,Math.round(value)));}
 function applyLayout(){
   const prefs=presentation(), grid=by("workspace");
+  const sequencePaneWasHidden=by("sequences").hidden;
   const hidden=new Set(prefs.hidden||[]);
   const columns=paneColumns.map(col=>col.filter(id=>!hidden.has(id))).filter(col=>col.length);
   if(focusedPane && hidden.has(focusedPane))clearFocusedPane();
@@ -114,6 +115,8 @@ function applyLayout(){
     by(id).setAttribute("aria-valuemax","78");
     by(id).setAttribute("aria-valuenow",value);
   }
+  if(sequencePaneWasHidden&&!by("sequences").hidden)
+    requestAnimationFrame(()=>revealSequenceSelection());
 }
 function drawPaneVisibility(){
   const hidden=presentation().hidden||[], parent=by("paneVisibility");
