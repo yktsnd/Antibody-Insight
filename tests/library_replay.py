@@ -1,7 +1,7 @@
 """Exercise local Library creation, registration, sequence comparison and reuse in WebView2.
 
-Contract: Q1/Q2/Q6/Q15/Q19/Q26/Q27/Q34, R-06/R-09/R-12/R-14/R-19/R-22/R-33/R-36,
-AC-11/16/17 and V-07/09/12.
+Contract: Q1/Q2/Q6/Q15/Q18/Q19/Q26/Q27/Q34/Q37, R-06/R-09/R-11/R-12/R-14/R-19/R-22/R-33/R-36,
+AC-11/12/16/17 and V-07/09/12.
 Normal paths compare and reuse a synthetic Library part, recompute annotated
 DNA translation, detect a stop and frameshift, and export residue variants,
 including the terminal-residue deletion boundary and Project reopen.
@@ -108,8 +108,9 @@ def verify(output, executable=None, snapgene_directory=None):
             snapgene_library_path = root / "SnapGene components.ail"
             project.create_project(snapgene_project_path)
             example.populate(snapgene_project_path)
-        receipt = {"requirements": ["Q1", "Q2", "Q6", "Q15", "Q19", "Q26", "Q27", "Q34", "R-06", "R-09",
-                                     "R-12", "R-14", "R-19", "R-22", "R-33", "R-36", "AC-11", "AC-16", "AC-17",
+        receipt = {"requirements": ["Q1", "Q2", "Q6", "Q15", "Q18", "Q19", "Q26", "Q27", "Q34", "Q37",
+                                     "R-06", "R-09", "R-11", "R-12", "R-14", "R-19", "R-22", "R-33", "R-36",
+                                     "AC-11", "AC-12", "AC-16", "AC-17",
                                      "V-07", "V-09", "V-12"],
                    "fixture": ("synthetic baseline plus public SnapGene parser fixtures"
                                if snapgene_inputs is not None else "synthetic sequences and observations only"),
@@ -268,16 +269,20 @@ def verify(output, executable=None, snapgene_directory=None):
 
             page.locator("#libraryTab").click()
             expect(page.locator("#libraryPartTitle")).to_have_text("SP test fixture")
-            page.locator("#libraryTargetCandidate").select_option(candidate["id"])
+            target_candidate = next(row for row in before["candidates"] if row["id"] != candidate["id"])
+            assert target_candidate["id"] != candidate["id"]
+            page.locator("#libraryTargetCandidate").select_option(target_candidate["id"])
             page.locator("#libraryComponentLabel").fill("SP from Library")
             page.locator("#libraryUse").click()
             expect(page.locator("#workspace")).to_be_visible()
-            expect(page.locator("#identity")).to_contain_text("Example A / SP from Library")
+            expect(page.locator("#identity")).to_contain_text(target_candidate["label"] + " / SP from Library")
             expect(page.locator("#sequenceBody")).to_contain_text("Library adoption")
             updated = project.summary(project_path)
             assert len(updated["components"]) == len(before["components"]) + 1
             added_row = next(row for row in updated["components"] if row["label"] == "SP from Library")
-            assert added_row["candidate"] == candidate["id"]
+            assert added_row["candidate"] == target_candidate["id"]
+            assert len([row for row in updated["components"] if row["candidate"] == candidate["id"]]) == \
+                len([row for row in before["components"] if row["candidate"] == candidate["id"]])
             added = project.component_detail(project_path, added_row["id"])
             with project.connection(project_path) as db:
                 raw = bytes(db.execute("SELECT bytes FROM source WHERE hash=?", (added["hash"],)).fetchone()[0])
@@ -285,7 +290,12 @@ def verify(output, executable=None, snapgene_directory=None):
             assert updated["library_imports"][-1]["source_hash"] == added["hash"]
             assert updated["library_imports"][-1]["origin"] == "Synthetic replay fixture"
             page.screenshot(path=str(output / "project-reuse-provenance.png"))
-            receipt["reuse"] = {"target_candidate": candidate["label"], "component": added["label"],
+            receipt["reuse"] = {"source_candidate": candidate["label"],
+                                "target_candidate": target_candidate["label"],
+                                "target_candidate_id": target_candidate["id"],
+                                "component_id": added_row["id"],
+                                "cross_candidate": target_candidate["id"] != candidate["id"],
+                                "component": added["label"],
                                 "source_bytes_retained": True, "source_hash_linked": True,
                                 "origin_and_notes_retained": True}
 
@@ -1040,6 +1050,12 @@ def verify(output, executable=None, snapgene_directory=None):
             def resume(page, pid):
                 page.on("pageerror", lambda error: receipt["errors"].append(str(error)))
                 expect(page.locator("#identity")).to_contain_text("Example A / Terminal residue deletion")
+                reuse=receipt["reuse"]
+                reused_row=page.locator(
+                    f'.candidate[data-key="{reuse["target_candidate_id"]}"] '
+                    f'.component-row[data-key="{reuse["component_id"]}"]')
+                expect(reused_row).to_be_visible()
+                expect(reused_row).to_contain_text("SP from Library")
                 page.locator("#designTab").click()
                 expect(page.locator("#designForm")).to_be_visible()
                 expect(page.locator("#designName")).to_have_value("Terminal residue deletion")
