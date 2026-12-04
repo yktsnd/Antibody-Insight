@@ -27,6 +27,8 @@
     "scatter_hydropathy": "WebView2 selected existing Example recovery and Synthetic feature score series, displayed two paired candidate points, and showed the registered amino-acid van der Waals surface colored by existing Kyte-Doolittle hydropathy",
     "scatter_interpretation": "Descriptive two-candidate comparison; Pearson r is not reported for n < 3. Synthetic feature values are interface fixtures and do not explain aggregation.",
     "structure_display_validation": "Surface representation requires a registered structure; hydropathy requires a registered structure on an amino-acid component; unsupported SAP selection is rejected",
+    "computed_feature_missing_candidate": "The local model queried exact CAI Sequence computed records for all Project candidates and selected Example C's annotated CDS, which had no saved CAI result; Plots showed two existing computed values and one candidate without a plotted value",
+    "candidate_advice_boundary": "The assistant described the missing result as unscored and did not rank candidates or imply experimental performance",
     "incompatible_or_unavailable_reference_rejected": true,
     "workbook": "synthetic workbook with sequence, measurement, and unselected worksheets",
     "imported_sheets": ["sequence", "measurement"],
@@ -35,7 +37,8 @@
     "original_workbook_hash_retained": true,
     "source_rows_shown_in_preview": true,
     "javascript_errors": 0,
-    "screenshot": "docs/evidence/ai-q41-scatter-hydropathy.png (workbench crop without local MCP endpoint); full WebView2 screenshots visually inspected; workbook, project and coordinate fixture were synthetic"
+    "screenshots": ["docs/evidence/ai-q41-scatter-hydropathy.png", "docs/evidence/ai-q41-unmeasured-computed-feature.png"],
+    "screenshot_note": "WebView2 workbench crops omit the ephemeral local MCP endpoint; full screenshots were visually inspected; Project, coding sequences and coordinate fixture were synthetic"
   },
   "limits": {
     "real_ollama_model_tested": false,
