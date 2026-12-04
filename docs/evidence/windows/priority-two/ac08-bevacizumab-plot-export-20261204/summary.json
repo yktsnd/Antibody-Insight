@@ -1,0 +1,67 @@
+{
+  "date": "2026-12-04",
+  "scope": ["Q3", "Q8", "Q30", "Q38", "Q42", "R-17", "R-18", "R-27", "R-32", "R-34", "R-45", "AC-08", "AC-24", "V-04", "V-07", "V-17"],
+  "status": "partial evidence; source and updated package GUI passed; overall acceptance open",
+  "public_inputs": {
+    "study": "Courtois et al., mAbs 8(1):99-112 (2016), Table 3",
+    "study_url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC4966521/",
+    "reference_structure": "RCSB 1BJ1 WT Fab coordinates",
+    "structure_sha256": "48c431a465d467b1ca3ba092b4e3d875b70c10832a0bc8d866de5a38b7cc3d96"
+  },
+  "source_gui": {
+    "initial_run_pass": true,
+    "fresh_process_reopen_pass": true,
+    "webview2": "158.0.4370.45",
+    "candidate_count": 5,
+    "candidate_labels_visible": ["WT", "L118N", "Q160N*", "Q160S*", "E195N"],
+    "axis_units_preserved": true,
+    "measurement_sd_and_reported_sap_sem_preserved": true,
+    "unknown_external_sap_n_preserved": true,
+    "descriptive_correlation_labeled_as_descriptive": true,
+    "records_dialog_preserves_full_conditions_and_source": true,
+    "comparison_workbook_values_uncertainties_and_provenance_match": true,
+    "plot_top_margin_px": 104,
+    "plot_export": {
+      "width": 960,
+      "height": 600,
+      "scale": 2,
+      "bytes": 159460,
+      "sha256": "6c7beb3d4675e885e1f6a2734e22f599bbcb9c05dfca81f71821ac9e72746794"
+    }
+  },
+  "package_gui": {
+    "initial_run_pass": true,
+    "fresh_process_reopen_pass": true,
+    "webview2": "158.0.4370.45",
+    "executable_sha256": "003197a8f0df2fc68cd1e66839239a18918ef9062895705e72246c9c56fed656",
+    "candidate_labels_and_axis_units_pass": true,
+    "reported_sd_sem_and_unknown_n_preserved": true,
+    "records_and_comparison_workbook_provenance_pass": true,
+    "plot_sha256_matches_source_run": true,
+    "comparison_workbook_sha256": "b4d20cd538c7d70cf973f7dd8c64c3f31c03975a70288a3940c2ab870e5cf18e"
+  },
+  "distribution": {
+    "zip_bytes": 50759904,
+    "zip_sha256": "5cd415d23d5b9ada037317156a9333bf189422f67578d3509313f801ce12603a",
+    "zip_crc": "passed",
+    "bundled_workbench_js_sha256_matches_source": true
+  },
+  "verification": {
+    "javascript_syntax": "passed: node --check antibody_insight/ui/workbench.js",
+    "comparison_regression": "passed: 11 tests",
+    "windows_gui_replay": "passed on source and after fresh-process project reopen",
+    "visual_inspection": "passed: five candidate labels, axis units, and uncertainty bars are legible",
+    "updated_package_gui_replay": "passed on current EXE and after fresh-process project reopen",
+    "results_csv_in_this_scenario": "not verified",
+    "scatter_export_above_12_candidates": "not verified"
+  },
+  "limits": [
+    "This does not establish full AC-08, AC-24, or product acceptance.",
+    "Correlation is descriptive; no causal, predictive, or statistical-significance claim is made.",
+    "The dynamic MD-SAP values remain distinct from the application's static SAP calculation."
+  ],
+  "raw_local_evidence": [
+    "tmp/ac08-bevacizumab-plot-source-final-20261204/",
+    "tmp/ac08-bevacizumab-plot-package-final-20261204/"
+  ]
+}
