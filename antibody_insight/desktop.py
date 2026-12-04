@@ -1565,6 +1565,82 @@ class Desktop:
             self._check(session)
             return result
 
+    def calculate_cdr_feature(self,session,scheme,chain_type,region):
+        from . import cdr_features
+        cdr_features.validate(scheme,chain_type,region)
+        with self._lock:
+            self._check(session)
+            path=self._path
+        overview=project.summary(path)
+        candidate_labels={row["id"]:row["label"] for row in overview["candidates"]}
+        results_by_candidate={key:[] for key in candidate_labels}
+        missing_reasons={key:[] for key in candidate_labels}
+        calculated=reused=0
+        for component in overview["components"]:
+            detail=project.component_detail(path,component["id"])
+            sources=[]
+            if detail["kind"]=="AA":
+                sources.append(("protein",-1,detail["seq"],detail["label"]+" · amino acid sequence"))
+            elif detail["kind"]=="DNA":
+                for index,feature in enumerate(detail["features"]):
+                    translation=feature.get("translation")
+                    if feature.get("type")=="CDS" and feature.get("coding") and isinstance(translation,str) and translation:
+                        label=feature.get("label") or f"CDS {index+1}"
+                        sources.append(("cds",index,translation,detail["label"]+" · CDS "+label))
+            if not sources:
+                continue
+            for source_kind,feature_index,source_sequence,input_label in sources:
+                try:
+                    sequence=cdr_features.normalize_protein_sequence(source_sequence)
+                except ValueError as exc:
+                    missing_reasons[detail["candidate"]].append(str(exc))
+                    continue
+                identity=dict(component=detail["id"],source_kind=source_kind,feature_index=feature_index,
+                    input_sha256=cdr_features.sequence_digest(sequence),scheme=scheme,chain_type=chain_type,
+                    region=region,metric=cdr_features.METRIC,method_version=cdr_features.METHOD_VERSION,
+                    software_version=f"Immunum {cdr_features.immunum_version}; Biopython {cdr_features.biopython_version}")
+                saved=project.find_sequence_region_analysis(path,identity)
+                if saved is None:
+                    saved=cdr_features.calculate(sequence,scheme,chain_type,region)
+                    saved.update(identity)
+                    saved["input_label"]=input_label
+                    saved=project.commit_sequence_region_analysis(path,identity,saved)
+                    if saved.get("reused"):
+                        reused+=1
+                    else:
+                        calculated+=1
+                else:
+                    reused+=1
+                for domain in saved.get("domains",[]):
+                    results_by_candidate[detail["candidate"]].append((domain,saved))
+                reason=saved.get("missing_reason","")
+                if reason:
+                    missing_reasons[detail["candidate"]].append(reason)
+                missing_reasons[detail["candidate"]].extend(
+                    domain["missing_reason"] for domain in saved.get("domains",[]) if domain.get("missing_reason"))
+
+        usable=[]
+        missing=[]
+        for candidate,entries in results_by_candidate.items():
+            unique={}
+            for domain,payload in entries:
+                unique.setdefault(domain["domain_sequence_sha256"],domain)
+            if len(unique)==1 and next(iter(unique.values())).get("value") is not None:
+                usable.append(candidate)
+            else:
+                missing.append(dict(candidate=candidate,label=candidate_labels[candidate],
+                    reason=("Multiple distinct numbered domains for the selected chain type" if len(unique)>1 else
+                            "; ".join(dict.fromkeys(missing_reasons[candidate])) or
+                            "No complete numbered domain for the selected chain type")))
+
+        with self._lock:
+            self._check(session)
+            current=self.current()
+        self._broadcast_project_change(session)
+        return dict(project=current,metric=cdr_features.METRIC,unit=cdr_features.UNIT,
+            scheme=scheme,chain_type=chain_type,region=region,calculated_analyses=calculated,
+            reused_analyses=reused,usable_candidates=len(usable),missing_candidates=missing)
+
     def export_comparison(self,session,token):
         from .comparison import workbook
         with self._lock:

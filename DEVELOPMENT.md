@@ -1814,3 +1814,21 @@ GUI再走直後のC:空きは203,141,120 bytes。続く全回帰・Git記録後�
 最終対象回帰後に、専用pytest一時領域`%TEMP%\pytest-of-yukis`にはこのリポジトリの`pytest-23/24/25`計245ファイル・10,248,882 bytesと、最新セッションを指す`pytest-current`シンボリックリンクが残っていた。対象絶対パスが専用ルート内であること、3セッション名とリンク先、実行中pytestがないことを確認し、当該生成物の削除を試みたが、自動レビューに`blocked by policy`と拒否された。**今回も削除は1件も行われていない。**別シェル・別パス・別ツールでは回避していない。
 
 拒否後のC:空きは203,517,952 bytes。workspace`tmp/`は993ファイル・154,062,276 bytesで、過去に削除を拒否された日付付き検証出力も残る。誤った重鎖CAIを使った初回ハーネス出力`docs/evidence/windows/priority-two/feature-space-structural-20261205/`もローカルに残るが、使用しない。追跡・納品対象の正しい実測は`feature-space-structural-20261205-final/summary.json`だけである。自動レビュー拒否により今回のCleanは未完了。以後も削除経路を変えて回避しない。
+
+## 2026-12-05 R-28 CDR物性特徴をPCAに追加（変更前スコープ）
+
+対象は聞き取りQ30・Q31、要求R-28、受入AC-14・AC-17、技術検証V-08・V-12・V-17。聞き取りでは実験値をPCA座標に混ぜず、CDRのAA index等の計算指標から抗体間の特徴や次の実験候補を探索したいと述べている。現状のPCAは保存済み計算値しか選べず、合成テストに`CDR hydropathy`という仮の値があるだけで、登録配列の厳密な番号付けから作るGUI計算経路がない。また、PCAの点を押すと候補の先頭componentを選び、軸値を得た鎖/配列へ戻る保証がない。
+
+操作はPlotsのPCA feature spaceで番号付け方式、Heavy/Light鎖群、CDR1/2/3を明示して既存Biopython Kyte–Doolittle尺度の平均疎水性を計算・保存し、系列を軸に選ぶこと。入力は当該Projectに登録済みのアミノ酸配列と、source-annotated CDS translation。Immunumの完全variable-domain番号付け・一意な配列座標に基づき、計算結果は配列ダイジェスト、番号付け方式、鎖群、領域、実装/ライブラリ版を含めてローカルProjectに保存し、有効な同一結果を再利用する。PCA座標は計算値のみとし、実測値は状態表示に限る。
+
+正常例はIMGTまたはKabatの指定領域・鎖群ごとに単一の完全domain featureが系列として現れ、別の計算特徴とともにPCAへ使え、点選択で実際の配列componentへ移動し、別プロセスでも計算結果と軸が維持されること。Boundaryは番号付け不能/不完全、非標準残基、複数の異なるdomain、欠測、LightのK/L差、同一domain配列の複数表現である。同一完全domain配列を同一候補内で二重計上せず、異なるdomain値は平均せず複数値としてPCAから除外し、欠測や非標準残基は補完しない。AAindexの特定エントリ・自動特徴セット・候補ランキング・結合能推定は追加せず、既存の説明可能な疎水性尺度を研究者が選んだ1指標として出す。
+
+## 2026-12-05 R-28 CDR特徴の実装・実データGUI検証
+
+`cdr_features.py`でImmunumのIMGT/Kabat完全variable-domain番号付けと、既存Biopython Kyte–Doolittle尺度によるCDR平均を実装した。番号付け方式・H/K/L鎖群・CDR1/2/3をUIで明示し、値は`sequence_region_analysis`へ入力配列SHA-256、入力形態、CDS feature index、番号付け方式、領域、method/software versionとともにローカル保存する。保存時は登録配列またはverified CDS translationの実データと照合する。同一候補内で一致する完全domain sequenceは重複統合し、異なるdomain、非標準残基、欠測は補完・平均せずPCA対象から外す。CDS translationはsource annotationに基づき、未検証の塩基範囲から作らない。
+
+実GUIで公開GDPa1の9候補を開き、IMGT Heavy CDR3とLight CDR3を計算・選択してTiter状態を表示した。両系列とも9/9候補に一意な完全値があり、元のprotein sequenceとverified CDS translationの2系統を統合した18値を保存した。PCAはPC1 79.19%、PC2 20.81%。実験値をラベル表示した場合とラベルなしの場合で全9候補のPC座標が1e-12以内で一致した。bevacizumabの点選択からHeavy chain配列componentへ移動し、7V5N.cifのauthor chain Bが対応して表示された。アプリを別プロセスで開き直して選択軸・測定系列・対象component・構造chainを復元した。WebView 158.0.4370.45の初回/再開でJavaScript例外0件。吹き出しの重複provenanceで文字が欠ける表示を目視検出し、値・単位・CDR領域を保った簡潔な表示へ直して再走した。証拠と全候補の計算値は[`summary.json`](docs/evidence/windows/priority-two/cdr-feature-20261205/summary.json)、画像は同じフォルダに保存した。
+
+IMGT/Kabat、鎖群、terminal stop、internal stop、非標準残基、CDS translation、保存再利用、同一domain重複、PCA target、境界値を含む関連回帰25件が合格。`node --check antibody_insight/ui/workbench.js`、Python AST、`git diff --check`も合格。Q30/R-28、AC-14/17、V-08/12/17の一部だけを実測した。GDPa1は公開benchmarkであり、研究者本人の受入や特徴量の研究目的妥当性を代替しない。Kabatは単体計算で検証し、実GUI再走はIMGTのみ。配布物は容量不足を避けて再ビルドせず、配布版での実測は未了。製品全体と要求群の合格判定は継続中。
+
+今回の最終回帰後、C:空きは213,942,272 bytes。`%TEMP%\pytest-of-yukis`は59 files・2,500,108 bytes、workspace`tmp/`は993 files・154,062,276 bytes。GDPa1原データ、参照ファイル、既存の日時別証拠が混在する`tmp/`全体をキャッシュとは扱わない。今回の再生専用WebView/DB一時領域はプロセス終了で自動消失した。既存pytest/temp生成物の削除は以前の自動レビューで`blocked by policy`となり、今ターンも削除・別経路での回避はしていないため、ユーザー依頼のCドライブ清掃は未完了。

@@ -210,3 +210,12 @@ Q5・Q9・Q17・Q19・Q33・Q34、R-08・R-09、AC-17・AC-18、V-09・V-11・V-
 | R-23（部分） | 実NG_046887.1の15件`experiment` qualifierと2件status qualifierなしのfeatureを配列トラック表示 | [`public-annotation-evidence-replay.json`](../evidence/windows/priority-four/q22-evidence-status-20261204/public/public-annotation-evidence-replay.json)<br>[初回](../evidence/windows/priority-four/q22-evidence-status-20261204/public/ng-046887-experiment-track.png)<br>[再開](../evidence/windows/priority-four/q22-evidence-status-20261204/public/reopened-ng-046887-experiment-track.png) | GenBank importとソースGUI初回/再開を実測。人OPSIN-LCRの一般注釈であり抗体/Q22全体は未確認 |
 | AC-05・V-02（部分） | 実GenBank qualifier・配列・source filenameのimport/tooltip表示 | 同上 | NG_046887.1の一経路のみ。要求全体は未判定 |
 | AC-17（部分） | Experimental annotationの選択・状態・表示範囲を新プロセスで復元 | 同上 | 該当feature経路のみ。AC-17全体は未合格 |
+
+## 2026-12-05 Q30/R-28 CDR物性特徴の実データGUI確認
+
+| 対応 | 今回追加した確認 | 集約証拠 | 判定 |
+|---|---|---|---|
+| Q30・R-28（部分） | 公開GDPa1 9候補をIMGTで番号付けし、Heavy/Light CDR3のKyte–Doolittle平均を配列とverified CDS翻訳から保存。9候補すべて一意な値を得た | [`全候補値・データ出典・方法`](../evidence/windows/priority-two/cdr-feature-20261205/summary.json)<br>[PCA画面](../evidence/windows/priority-two/cdr-feature-20261205/cdr-feature-pca.png)<br>[値・単位・領域のhover](../evidence/windows/priority-two/cdr-feature-20261205/cdr-feature-pca-hover.png) | source版実GUI・公開benchmarkで確認。CDR平均疎水性は説明的特徴であり、aggregation/developabilityの実験値ではない。研究目的妥当性は未確認 |
+| AC-14（部分）・V-08（部分） | CDR計算値だけを軸にし、Titerを状態として表示。測定ラベル有無で全候補座標が不変。欠測を補完しないPCAを確認 | 同上 | この2軸・9候補経路のみ。特徴量選定/クラスタリングとAC-14全体は未完了 |
+| AC-17（部分）・V-12（部分） | 保存した特徴を別プロセスで再開し、選択軸・測定系列・bevacizumab Heavy chainと7V5N.cif author chain Bを復元 | [`再開後画面`](../evidence/windows/priority-two/cdr-feature-20261205/cdr-feature-reopened.png)<br>[回帰手順](../../tests/cdr_feature_replay.py)<br>[CDR計算試験](../../tests/test_cdr_features.py) | 該当機能のみ。backup/restore、配布版、AC-17/V-12全体は未確認 |
+| V-17（部分） | PCA点の選択で選んだ特徴軸の配列componentへ戻り、GUI hover値と対象候補を照合 | [`配列へ戻った画面`](../evidence/windows/priority-two/cdr-feature-20261205/cdr-feature-selected-source.png) | CDR feature PCAの点選択経路のみ。他の同期/UI操作は未完了 |

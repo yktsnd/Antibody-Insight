@@ -76,6 +76,7 @@ def calculate(path, feature_axes, measured_axis=None):
     feature_values = []
     feature_entries = []
     feature_samples = []
+    feature_targets = []
     feature_records = []
     for axis in axes:
         values, rows = comparison.series_values(observations, summaries, axis)
@@ -90,6 +91,11 @@ def calculate(path, feature_axes, measured_axis=None):
                     by_candidate[candidate["id"]] = float(value)
         feature_values.append(by_candidate)
         feature_entries.append({candidate["id"]: values.get(candidate["id"], []) for candidate in candidates})
+        feature_targets.append({candidate["id"]: (
+            dict(component=values[candidate["id"]][0].get("component"),
+                 feature_index=values[candidate["id"]][0].get("feature_index"))
+            if len(values.get(candidate["id"], [])) == 1 else None)
+            for candidate in candidates})
         feature_samples.append({
             candidate["id"]: [str(row.get("sample", "") or "").strip()
                               for row in rows if row["candidate"] == candidate["id"]]
@@ -162,6 +168,8 @@ def calculate(path, feature_axes, measured_axis=None):
                                    if feature_samples[column][candidate["id"]] else ""
                                    for column in active_columns
                                ],
+                               feature_targets=[feature_targets[column][candidate["id"]]
+                                                for column in active_columns],
                                measurement=status["state"], measured_value=status["value"],
                                measurement_basis=status["basis"]))
     return dict(method="PCA", scaling="Mean-centered; each feature divided by its sample standard deviation (z-score).",
