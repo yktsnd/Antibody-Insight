@@ -49,7 +49,7 @@ Keep the project on a local drive. Close the application before copying its `.ai
 
 ## Use the local research assistant
 
-Open **Assistant**, enter a loopback Ollama address, find a local model and connect. The assistant can read the open Project through its MCP tools, select an existing candidate or sequence position, align two same-type Project components in **Sequences**, and select plot series. It cannot add, edit, delete or export research records. Chat history stays in memory and is cleared when the Project changes.
+Open **Assistant**, enter a loopback Ollama address, find a local model and connect. The assistant can read the open Project through its MCP tools, select an existing candidate or sequence position, align two same-type Project components in **Sequences**, select plot series, and overlay a compatible local reference distribution in **Plots**. It cannot add, edit, delete or export research records. Chat history stays in memory and is cleared when the Project changes.
 
 To map a nonstandard Excel workbook, choose **Import → AI map a nonstandard workbook…**. Select one worksheet and review the proposed import type, heading row and field mapping. Up to 12 non-empty rows from the worksheet's first 20 rows are sent to the connected local model; all rows are mapped and validated on this device. The mapper currently expects one sequence or measurement record per row; wide or transposed layouts are not supported. Inspect the complete record preview and choose **Save reviewed records** to write the original workbook and records to the Project. An absent molecule type or measurement kind must be supplied explicitly. Formula cells, invalid values and unsupported mappings stop the import. Repeat the process for each worksheet you want to import.
 
@@ -78,6 +78,8 @@ Click a point to inspect its candidate. **Save plot PNG** writes a 1,920 × 1,20
 ## Compare a reference distribution
 
 In **Plots**, select a compatible metric and choose a reference distribution. The built-in TAP 2 package contains five published values for 664 clinical-stage Fv domains that reached at least Phase II. It is a pooled clinical-stage cohort, not an approved-only set; the published PSH, PPC, PNC and SFvCSP values use the paper's ABodyBuilder2 workflow and are not recalculated by this app. Metric, unit, value type and region must match. Candidates with different method conditions are excluded until you explicitly enable **Include candidates with different conditions**.
+
+The local Research Assistant can select the same distribution when its metric, unit, value type and region match the current plot series. It uses the existing Plots comparison and leaves candidates with different conditions excluded by default.
 
 Use **Source** to inspect the population, conditions, citation, checksum and license. **Export** saves the full reference member table, every candidate value and each inclusion or exclusion reason to Excel. **Save plot PNG** includes the cohort, method, source citation, license and candidate labels when the plot remains legible; the workbook always contains the complete candidate mapping. Use **Import reference** for a local `.aipref.json` file. Reference versions stay in `%LOCALAPPDATA%\AntibodyInsight\References`, separate from `.ais` projects; projects remember the selected version by SHA-256. The app does not fetch or update references over the network. See [reference package and data notes](examples/references/README.md).
 

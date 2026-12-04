@@ -1,4 +1,5 @@
 import asyncio
+import hashlib
 import json
 import logging
 import threading
@@ -6,7 +7,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import pytest
 
-from antibody_insight import ai_assistant, example, project
+from antibody_insight import ai_assistant, example, imports, project
 from antibody_insight.desktop import Desktop
 from mcp import Client
 
@@ -181,7 +182,10 @@ def test_mcp_reads_exact_project_data_and_only_changes_workspace_view(tmp_path):
     assert after["state"]["reference"] == reference["id"]
     assert after["state"]["alignRecords"] is True
     assert after["state"]["position"] == 6
-    assert after["state"]["metric"] == series["view_key"]
+    assert after["state"]["metric"] == ai_assistant._series_key({
+        "metric": series["metric"], "unit": series["unit"], "kind": series["data_kind"],
+        "conditions": series["conditions"], "source": series["source"], "region": series["region"],
+    })
     assert after["observations"] == before["observations"]
     assert after["summaries"] == before["summaries"]
     assert project.component_detail(desktop._path, comparison["id"])["seq"] == "ATGGCCTAA"
@@ -194,6 +198,105 @@ def test_mcp_reads_exact_project_data_and_only_changes_workspace_view(tmp_path):
     ):
         result = asyncio.run(_call_tool_result(server, "show_research_view", invalid))
         assert result.is_error
+
+
+def test_mcp_selects_local_reference_distribution_through_existing_plot(tmp_path, monkeypatch):
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "local-app-data"))
+    desktop = make_desktop(tmp_path)
+    initial = desktop.current()
+    reference = next(item for item in initial["reference_distributions"]
+                     if item["metric"] == "Total CDR Length")
+    candidate = initial["candidates"][0]["label"]
+    rows = [
+        [candidate, reference["metric"], "5", reference["unit"], reference["kind"],
+         "Synthetic fixture", reference["conditions"], "Synthetic fixture", ""],
+        [candidate, reference["metric"], "6", reference["unit"], reference["kind"],
+         "Synthetic fixture", reference["conditions"] + "; different handling", "Synthetic fixture", ""],
+    ]
+    raw = ("\t".join(imports.OBS_COLUMNS) + "\n" +
+           "\n".join("\t".join(row) for row in rows) + "\n").encode("utf-8")
+    mode, records = imports.structured(raw, ".tsv")
+    project.commit(desktop._path, {"mode": mode, "records": records,
+                                   "filename": "synthetic-reference.tsv",
+                                   "sha": hashlib.sha256(raw).hexdigest(), "raw": raw})
+
+    server = ai_assistant.build_mcp_server(desktop, desktop.current()["session"])
+    overview = asyncio.run(call_tool(server, "get_project_overview"))
+    listed = next(item for item in overview["reference_distributions"] if item["key"] == reference["key"])
+    assert listed["population"] == reference["population"]
+    assert listed["dataset"]["citation"]
+    assert "members" not in listed
+    matching_series = next(item for item in overview["metric_series"]
+                           if item["metric"] == reference["metric"]
+                           and item["unit"] == reference["unit"] and item["data_kind"] == reference["kind"]
+                           and item["conditions"] == reference["conditions"]
+                           and item["source"] == "Synthetic fixture")
+    mismatch_series = next(item for item in overview["metric_series"]
+                           if item["metric"] == reference["metric"]
+                           and item["unit"] == reference["unit"] and item["data_kind"] == reference["kind"]
+                           and item["conditions"] != reference["conditions"]
+                           and item["source"] == "Synthetic fixture")
+
+    before = project.summary(desktop._path)
+    matched = asyncio.run(call_tool(server, "show_research_view", {
+        "metric_key": matching_series["view_key"],
+        "reference_distribution_key": reference["key"],
+    }))
+    after_match = project.summary(desktop._path)
+    assert matched["reference_distribution"] == reference["label"]
+    assert matched["reference_conditions_match"] is True
+    assert matched["condition_mismatch_values_excluded"] is False
+    assert after_match["state"]["referenceDistribution"] == reference["key"]
+    assert after_match["state"]["metric"] == ai_assistant._series_key({
+        "metric": matching_series["metric"], "unit": matching_series["unit"],
+        "kind": matching_series["data_kind"], "conditions": matching_series["conditions"],
+        "source": matching_series["source"], "region": matching_series["region"],
+    })
+    assert after_match["state"]["includeConditionMismatch"] is False
+    assert after_match["observations"] == before["observations"]
+    assert after_match["summaries"] == before["summaries"]
+
+    state = desktop._read_view()
+    state["includeConditionMismatch"] = True
+    desktop._write_view(state)
+    mismatched = asyncio.run(call_tool(server, "show_research_view", {
+        "metric_key": mismatch_series["view_key"],
+        "reference_distribution_key": reference["key"],
+    }))
+    after_mismatch = project.summary(desktop._path)
+    assert mismatched["reference_conditions_match"] is False
+    assert mismatched["condition_mismatch_values_excluded"] is True
+    assert after_mismatch["state"]["includeConditionMismatch"] is False
+    assert after_mismatch["observations"] == before["observations"]
+    assert after_mismatch["summaries"] == before["summaries"]
+
+    for invalid in (
+        {"metric_key": matching_series["view_key"], "reference_distribution_key": "unknown:distribution"},
+        {"metric_key": next(item["view_key"] for item in overview["metric_series"]
+                            if item["metric"] != reference["metric"]),
+         "reference_distribution_key": reference["key"]},
+    ):
+        before_invalid = project.summary(desktop._path)
+        result = asyncio.run(_call_tool_result(server, "show_research_view", invalid))
+        assert result.is_error
+        after_invalid = project.summary(desktop._path)
+        assert after_invalid["state"] == before_invalid["state"]
+        assert after_invalid["observations"] == before_invalid["observations"]
+
+
+@pytest.mark.parametrize(("field", "index", "value"), [
+    ("metric", 0, "Other metric"), ("unit", 1, "nm"), ("kind", 2, "Measured"),
+    ("region", 5, "CDR1"),
+])
+def test_reference_axis_requires_exact_metric_unit_kind_and_region(field, index, value):
+    reference = {"metric": "Metric", "unit": "aa", "kind": "Computed", "region": ""}
+    axis = ["Metric", "aa", "Computed", "same conditions", "source"]
+    if index == 5:
+        axis.append(value)
+        reference["region"] = ""
+    else:
+        axis[index] = value
+    assert ai_assistant._reference_axis_mismatches(axis, reference) == [field]
 
 
 async def _call_tool_result(server, name, arguments):
