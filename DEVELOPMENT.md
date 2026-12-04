@@ -1,5 +1,17 @@
 # 開発記録
 
+## 2026-12-04 優先④ 現行配布版のLibrary/Design経路を再確認（変更前スコープ）
+
+対象は聞き取りQ1・Q2・Q6・Q15・Q19・Q26・Q27・Q34、要求R-06・R-09・R-12・R-14・R-19・R-22・R-33・R-36、受入AC-11・AC-16・AC-17、技術検証V-07・V-09・V-11・V-12。AC-24後の最新EXEで、公開Biopython SnapGene fixtureのProject取込→`.ail`登録/再開→Sequences比較→選択候補への再利用→Design差分→FASTA出力を実GUI再走する。正常例は原本バイト・注釈・Topology・SHA-256を保ち、Designの変更台帳/Feature座標、出力配列、Project保存が一致すること。境界例は原点をまたぐ環状Featureの順序を保つこと、未注釈CDSの翻訳を推測しないこと、範囲外編集を拒否すること。入力は公開parser fixtureと既存合成例に限定し、研究者由来配列は使わない。製品コードは変更せず、再走で見つかった検証側の非同期DOM評価順だけを直す。
+
+### 実測結果
+
+同じ修正済み`tests/library_replay.py`で、ソース版と現行Windows配布EXE版がいずれも完走した。WebView2 158.0.4370.45、JavaScript例外0件。Biopython 1.88公開SnapGeneの線状fixtureはProject/Library間で原本バイト、注釈、Topology、SHA-256が一致し、`.ail`を開き直した後もFeature qualifierを保持した。Sequences比較、選択した候補への由来付き再利用、1塩基挿入のBefore/After・座標・意図表示、Design結果と納品FASTA/Project配列の完全一致を確認した。循環fixtureの原点をまたぐFeature順も保った。未注釈CDSに翻訳を付与せず、停止/フレーム警告、Undo/Redo、Design draftの別プロセス復元も確認した。ソース版・配布版の画面を目視した。
+
+初回ソース再走では、Library交換直後に再描画完了前の配列を即時評価して失敗した。既存の翻訳・台帳更新を待ってから同じ配列を照合するよう検証順を直し、最終のソース版と配布版再走がともにpassした。独立した短いLibrary openおよび取込/保存ダイアログもソース版で通過した。実行ファイルSHA-256は`56D4C36A457876EEAEB03B4E1A86EFA201A4FD5651C227862030CE3083FA0FE6`、ZIPは38,421,170 bytes・SHA-256 `EC05D37EA12DA13E4E3AC675B65287A68EA9E9C285741B84459F5986EC13FF6A`。ZIP内EXEと検証対象EXEのハッシュは一致する。集約結果は[現行配布版Library/Design再走](docs/evidence/windows/priority-four/current-build-library-snapgene-20261204/summary.json)。Project、Library、FASTA、fixture、画面は`tmp/`に置いた。
+
+本経路は公開fixture/合成例での操作確認であり、研究用抗体配列の生物学的妥当性、発現効果、AC-11/16全体または製品全体の合格を示さない。AC-07は仕様v1.1の文言に照らした別の再評価を参照し、実測mRNAの欠如を単独の不合格理由にはしない。
+
 ## 2026-12-04 優先③ 分離ペインを現行配布版で再確認（変更前スコープ）
 
 対象は聞き取りQ5・Q9・Q17・Q19・Q33・Q34、要求R-08・R-09、受入AC-17・AC-18、技術検証V-09・V-11・V-17。AC-24後の現行Windows配布版で、公開2H2/3C1データを使い、Sequences/Structuresの分離・候補/残基選択・カメラ双方向同期・再起動後の配置復元・4ペイン再結合を実GUIで再走する。正常例はPlots、配列、実験構造の候補・残基が一致し、新規プロセス後も選択とカメラが保たれること。境界例は未観測の配列位置を構造残基に割り当てないこと、Structuresペインを隠したSequences窓から構造を重複ロードしないこと。入力はZhang et al. Fig. 1dとRCSB 7DK4/7DCC。製品コード、要求、外部データ区分は変更せず、数値・Project・座標・画面はローカルに保つ。

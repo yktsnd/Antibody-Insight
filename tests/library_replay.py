@@ -330,12 +330,12 @@ def verify(output, executable=None, snapgene_directory=None):
             page.locator("#designStart").fill("1")
             page.locator("#designEnd").fill("6")
             page.locator("#replaceLibraryPart").click()
-            assert page.locator("#designFinalSequence").evaluate(
-                "e=>e.textContent.replace(/[\\s\\d]/g,'')") == "ATGGCTATGGCTTAA"
             expect(page.locator("#designTranslationRows")).to_contain_text("MAMA")
             expect(page.locator("#designTranslationRows")).to_contain_text("Synthetic mature region · residues 3–4 · MA")
             expect(page.locator("#designLedger")).to_contain_text("Signal peptide annotation")
             expect(page.locator("#designLedger")).to_contain_text("SHA-256")
+            assert page.locator("#designFinalSequence").evaluate(
+                "e=>e.textContent.replace(/[\\s\\d]/g,'')") == "ATGGCTATGGCTTAA"
             page.screenshot(path=str(output / "design-signal-region-reuse.png"))
             receipt["annotated_region_design"] = {"base_component": signal_precursor_component["label"],
                 "explicit_source_regions": ["sig_peptide 1–6 (+)", "mat_peptide 7–12 (+)"],

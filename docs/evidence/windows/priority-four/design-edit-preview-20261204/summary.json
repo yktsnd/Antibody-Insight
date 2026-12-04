@@ -59,7 +59,7 @@
   "confidentiality": "Exact sequences, measurements, projects, screenshots and detailed logs remain in local temporary storage; this summary contains no sequence or measurement values.",
   "limits": [
     "This is partial GUI evidence for AC-11/16/17, not whole-product acceptance.",
-    "Researcher acceptance was excluded by the user; AC-07 remains unresolved.",
+    "AC-07 is assessed separately against the v1.1 wording; missing measured mRNA is not itself an AC-07 failure. See docs/evidence/windows/priority-two/ac07-acceptance-reassessment-20261204/summary.json.",
     "AC-23, researcher acceptance, multi-monitor/DPI and large stress testing were excluded by the user."
   ]
 }
