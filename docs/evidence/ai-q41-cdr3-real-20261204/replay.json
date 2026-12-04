@@ -1,0 +1,92 @@
+{
+  "pass": true,
+  "webview": "158.0.4370.45",
+  "ui": "Windows WebView2",
+  "model": "loopback Ollama protocol stub",
+  "observation": {
+    "candidate": "bH1-Fab H33W-H98M-H99M-L30bS",
+    "prompt": "Show the CDR-H3 region for the bH1 H98M variant in its sequence and registered structure.",
+    "numbering_method": "Immunum 2.1.0 \u00b7 IMGT \u00b7 computed",
+    "scheme": "imgt",
+    "numbered_region": "CDR3",
+    "chain": "H",
+    "sequence_range": [
+      97,
+      109
+    ],
+    "region_sequence": "SRWGGMMFYAMDY",
+    "imgt_labels": [
+      "105",
+      "106",
+      "107",
+      "108",
+      "109",
+      "110",
+      "111",
+      "112",
+      "113",
+      "114",
+      "115",
+      "116",
+      "117"
+    ],
+    "structure_id": "c091d90fe81f40d28b692ea7c73d85b0",
+    "author_chain": "H",
+    "mapped_positions": 13,
+    "range_positions": 13,
+    "tool_calls": [
+      "get_project_overview",
+      "get_component_numbering",
+      "show_research_view"
+    ],
+    "research_records_unchanged": true,
+    "javascript_errors": [],
+    "external_requests": [],
+    "variant_sequence_102": [
+      "M",
+      "F"
+    ],
+    "variant_imgt_label_102": [
+      "110",
+      "110"
+    ],
+    "variant_candidates": [
+      "bH1-Fab H33W-H98M-H99M-L30bS",
+      "bH1-Fab H33W-H98F-H99M-L30bS"
+    ],
+    "variant_coordinate_coverage": [
+      13,
+      13
+    ],
+    "screenshots": [
+      "ai-cdr-h3-6mxr.png",
+      "ai-cdr-h3-6mxs.png"
+    ],
+    "restart": {
+      "restored": true,
+      "component_id": "6274832bbceb41dfb81d47da8c61b2e9",
+      "structure_id": "c091d90fe81f40d28b692ea7c73d85b0",
+      "sequence_range": [
+        97,
+        109
+      ],
+      "numbering_region": "CDR3",
+      "position_102": "F",
+      "research_records_unchanged": true,
+      "javascript_errors": []
+    },
+    "source_study": "https://doi.org/10.1080/19420862.2019.1632114",
+    "coordinate_sources": {
+      "6MXR": {
+        "url": "https://files.rcsb.org/download/6MXR.cif",
+        "sha256": "cfa925a647a7cb97c07a4f13a7632ee7a6bdfdad1033d9f4a21c679f255a95b6",
+        "bytes": 838036
+      },
+      "6MXS": {
+        "url": "https://files.rcsb.org/download/6MXS.cif",
+        "sha256": "88e9f8264df702767a88d7653eef26dcf84fc9180793fc6c2d26e36a09a9685f",
+        "bytes": 854774
+      }
+    }
+  }
+}
