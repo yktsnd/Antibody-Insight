@@ -1948,3 +1948,5 @@ Windows source GUIでは公開GDPa1の9 IgGを初回/終了後の別プロセス
 ### 今回の検証生成物とC:容量
 
 GDPa1 Project、報告表、WebView2 Profileは`TemporaryDirectory`で終了時に消え、Replay後のWebView2専用Profile残留は0件。途中終了したGUI replayが作った空の`playwright-artifacts-*`を自分が作った3件だけ削除し、個数は63から60へ減った。残る60ディレクトリは内容0 files。pytest専用Tempは78 files・3,323,232 bytesで前回計測から変化なし。C:空きは実行後152,719,360 bytes、空フォルダー清掃後152,104,960 bytesで、削除後にむしろ614,400 bytes減った。Playwright失敗コールバックを意図的に発生させる再走も行い、例外伝播後の新規artifact 0件・Profile 0件・既存artifact総数60件を確認した。正常GUI再走でもartifact総数は60件のまま。最後の再走後C:空きは149,516,288 bytes、pytest専用Tempは78 files・3,323,232 bytes、Playwright artifactは60 directories・0 files。C:空きが変動する原因は特定できず、製品やReplayの生成物とは断定しない。過去にpytest専用Tempの削除は自動レビューで拒否されたため、再試行・別経路削除はしていない。既存`tmp/`・公開データ・証拠は維持した。C:の全体Cleanは未完了。
+
+先行コミット/pushの後に再測定すると、C:空きは141,930,496 bytesだった。直前GUI後から7,585,792 bytes減った一方、pytest専用Temp・Playwright artifact・WebView2 Profileの数と容量に変化はない。書き込み元は特定できず、Git操作や別プロセスのどれかに断定しない。全体Cleanは未完了として追跡する。
