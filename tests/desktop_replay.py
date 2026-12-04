@@ -44,6 +44,8 @@ def assert_visible_sequence_range(page,positions):
 
 def run(path, out, restart, executable=None, exercise=None, window_size=None):
     replay_details={}
+    temp_root=Path(tempfile.gettempdir()).resolve()
+    artifacts_before={item.resolve() for item in temp_root.glob("playwright-artifacts-*")}
     for _ in range(40):
         port=49152+secrets.randbelow(16384)
         try:
@@ -67,6 +69,7 @@ def run(path, out, restart, executable=None, exercise=None, window_size=None):
     except BaseException:
         webview_storage.cleanup()
         raise
+    browser=None
     try:
         with sync_playwright() as pw:
             deadline=time.monotonic()+40
@@ -295,9 +298,15 @@ def run(path, out, restart, executable=None, exercise=None, window_size=None):
             # connect_over_cdp allocates a temporary artifacts directory; close the
             # connection so Playwright removes it before the application is stopped.
             browser.close()
+            browser=None
             return {"pass":True,"webview":webview_version,"errors":errors,"observations":replay_details}
     finally:
         try:
+            if browser is not None:
+                try:
+                    browser.close()
+                except Exception:
+                    pass
             if os.name == "nt":
                 # Stop the full WebView2 process tree before cleaning its isolated profile.
                 subprocess.run(["taskkill", "/PID", str(child.pid), "/T", "/F"],
@@ -319,6 +328,17 @@ def run(path, out, restart, executable=None, exercise=None, window_size=None):
                     if attempt == 11:
                         raise
                     time.sleep(.25)
+            # Failed GUI assertions can bypass Playwright's normal empty-dir cleanup.
+            # Remove only empty artifact directories created during this replay.
+            for item in temp_root.glob("playwright-artifacts-*"):
+                resolved=item.resolve()
+                if resolved.parent!=temp_root or resolved in artifacts_before:
+                    continue
+                try:
+                    if not any(resolved.iterdir()):
+                        resolved.rmdir()
+                except OSError:
+                    pass
 
 if __name__=="__main__":
     parser=argparse.ArgumentParser()

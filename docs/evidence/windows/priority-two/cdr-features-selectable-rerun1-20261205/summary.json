@@ -1,0 +1,791 @@
+{
+  "recorded_on": "2026-12-05",
+  "traceability": {
+    "questions": [
+      "Q30"
+    ],
+    "requirements": [
+      "R-28"
+    ],
+    "acceptance": [
+      "AC-14 partial",
+      "AC-17 partial"
+    ],
+    "technical": [
+      "V-08 partial",
+      "V-12 partial",
+      "V-17 partial"
+    ]
+  },
+  "dataset": {
+    "file": "GDPa1_v1.2_20250814.csv",
+    "url": "https://github.com/ginkgobioworks/abdev-benchmark/blob/main/data/GDPa1_v1.2_20250814.csv",
+    "sha256": "4fed9d17118d587a46b369e2dd40941f42506e40a7850d8d896de37742a29c37",
+    "source_files_remain_local": true,
+    "candidate_count": 9
+  },
+  "numbering_and_feature": {
+    "scheme": "IMGT",
+    "region": "CDR3",
+    "features": [
+      {
+        "metric": "Mean CDR hydropathy",
+        "unit": "Kyte-Doolittle index",
+        "method": "Arithmetic mean over numbered CDR residue values"
+      },
+      {
+        "metric": "CDR residue count",
+        "unit": "aa",
+        "method": "Count of numbered CDR residues"
+      },
+      {
+        "metric": "CDR composition: W",
+        "unit": "%",
+        "method": "Selected residue count divided by all numbered CDR residues"
+      },
+      {
+        "metric": "Estimated CDR side-chain charge at pH 7.4",
+        "unit": "e",
+        "method": "Biopython ProtParam charge_at_pH with free N/C-terminal contributions removed"
+      }
+    ],
+    "source_sequence_lineages_per_value": 2,
+    "method_and_software_versions_saved": true
+  },
+  "pca": {
+    "method": "PCA",
+    "scaling": "Mean-centered; each feature divided by its sample standard deviation (z-score).",
+    "missing": "Listwise complete for selected calculated features; no imputation.",
+    "coordinates_use_experimental_values": false,
+    "measurement_status_is_annotation_only": true,
+    "measurement_labeled_coordinates_equal_unlabelled": true,
+    "candidate_count": 9,
+    "included_count": 9,
+    "excluded_candidates": [],
+    "explained_variance": [
+      0.7918829647036087,
+      0.2081170352963913
+    ]
+  },
+  "candidate_feature_values": [
+    {
+      "candidate": "adalimumab",
+      "features": [
+        {
+          "region": "IMGT CDR3 · Heavy (H)",
+          "value": 0.10714285714285712,
+          "unit": "Kyte-Doolittle index",
+          "source_forms": [
+            "registered amino acid sequence",
+            "verified CDS translation"
+          ]
+        },
+        {
+          "region": "IMGT CDR3 · Light (K/L)",
+          "value": -2.1222222222222222,
+          "unit": "Kyte-Doolittle index",
+          "source_forms": [
+            "registered amino acid sequence",
+            "verified CDS translation"
+          ]
+        }
+      ]
+    },
+    {
+      "candidate": "bevacizumab",
+      "features": [
+        {
+          "region": "IMGT CDR3 · Heavy (H)",
+          "value": -0.9187500000000001,
+          "unit": "Kyte-Doolittle index",
+          "source_forms": [
+            "registered amino acid sequence",
+            "verified CDS translation"
+          ]
+        },
+        {
+          "region": "IMGT CDR3 · Light (K/L)",
+          "value": -0.9777777777777779,
+          "unit": "Kyte-Doolittle index",
+          "source_forms": [
+            "registered amino acid sequence",
+            "verified CDS translation"
+          ]
+        }
+      ]
+    },
+    {
+      "candidate": "cetuximab",
+      "features": [
+        {
+          "region": "IMGT CDR3 · Heavy (H)",
+          "value": -0.4153846153846154,
+          "unit": "Kyte-Doolittle index",
+          "source_forms": [
+            "registered amino acid sequence",
+            "verified CDS translation"
+          ]
+        },
+        {
+          "region": "IMGT CDR3 · Light (K/L)",
+          "value": -2.3777777777777778,
+          "unit": "Kyte-Doolittle index",
+          "source_forms": [
+            "registered amino acid sequence",
+            "verified CDS translation"
+          ]
+        }
+      ]
+    },
+    {
+      "candidate": "omalizumab",
+      "features": [
+        {
+          "region": "IMGT CDR3 · Heavy (H)",
+          "value": -0.3214285714285715,
+          "unit": "Kyte-Doolittle index",
+          "source_forms": [
+            "registered amino acid sequence",
+            "verified CDS translation"
+          ]
+        },
+        {
+          "region": "IMGT CDR3 · Light (K/L)",
+          "value": -2.4000000000000004,
+          "unit": "Kyte-Doolittle index",
+          "source_forms": [
+            "registered amino acid sequence",
+            "verified CDS translation"
+          ]
+        }
+      ]
+    },
+    {
+      "candidate": "ranibizumab",
+      "features": [
+        {
+          "region": "IMGT CDR3 · Heavy (H)",
+          "value": -0.7937500000000001,
+          "unit": "Kyte-Doolittle index",
+          "source_forms": [
+            "registered amino acid sequence",
+            "verified CDS translation"
+          ]
+        },
+        {
+          "region": "IMGT CDR3 · Light (K/L)",
+          "value": -0.9777777777777779,
+          "unit": "Kyte-Doolittle index",
+          "source_forms": [
+            "registered amino acid sequence",
+            "verified CDS translation"
+          ]
+        }
+      ]
+    },
+    {
+      "candidate": "rituximab",
+      "features": [
+        {
+          "region": "IMGT CDR3 · Heavy (H)",
+          "value": -0.7000000000000001,
+          "unit": "Kyte-Doolittle index",
+          "source_forms": [
+            "registered amino acid sequence",
+            "verified CDS translation"
+          ]
+        },
+        {
+          "region": "IMGT CDR3 · Light (K/L)",
+          "value": -1.8666666666666667,
+          "unit": "Kyte-Doolittle index",
+          "source_forms": [
+            "registered amino acid sequence",
+            "verified CDS translation"
+          ]
+        }
+      ]
+    },
+    {
+      "candidate": "tocilizumab",
+      "features": [
+        {
+          "region": "IMGT CDR3 · Heavy (H)",
+          "value": -0.4083333333333334,
+          "unit": "Kyte-Doolittle index",
+          "source_forms": [
+            "registered amino acid sequence",
+            "verified CDS translation"
+          ]
+        },
+        {
+          "region": "IMGT CDR3 · Light (K/L)",
+          "value": -1.2666666666666666,
+          "unit": "Kyte-Doolittle index",
+          "source_forms": [
+            "registered amino acid sequence",
+            "verified CDS translation"
+          ]
+        }
+      ]
+    },
+    {
+      "candidate": "trastuzumab",
+      "features": [
+        {
+          "region": "IMGT CDR3 · Heavy (H)",
+          "value": -0.8076923076923077,
+          "unit": "Kyte-Doolittle index",
+          "source_forms": [
+            "registered amino acid sequence",
+            "verified CDS translation"
+          ]
+        },
+        {
+          "region": "IMGT CDR3 · Light (K/L)",
+          "value": -1.8666666666666667,
+          "unit": "Kyte-Doolittle index",
+          "source_forms": [
+            "registered amino acid sequence",
+            "verified CDS translation"
+          ]
+        }
+      ]
+    },
+    {
+      "candidate": "ustekinumab",
+      "features": [
+        {
+          "region": "IMGT CDR3 · Heavy (H)",
+          "value": -1.4000000000000001,
+          "unit": "Kyte-Doolittle index",
+          "source_forms": [
+            "registered amino acid sequence",
+            "verified CDS translation"
+          ]
+        },
+        {
+          "region": "IMGT CDR3 · Light (K/L)",
+          "value": -1.3555555555555554,
+          "unit": "Kyte-Doolittle index",
+          "source_forms": [
+            "registered amino acid sequence",
+            "verified CDS translation"
+          ]
+        }
+      ]
+    }
+  ],
+  "candidate_calculated_property_values": [
+    {
+      "candidate": "adalimumab",
+      "metric": "Estimated CDR side-chain charge at pH 7.4",
+      "region": "IMGT CDR3 · Heavy (H)",
+      "value": 0.043279136517674566,
+      "unit": "e",
+      "source_lineage_count": 2
+    },
+    {
+      "candidate": "bevacizumab",
+      "metric": "Estimated CDR side-chain charge at pH 7.4",
+      "region": "IMGT CDR3 · Heavy (H)",
+      "value": 0.1115208335351967,
+      "unit": "e",
+      "source_lineage_count": 2
+    },
+    {
+      "candidate": "cetuximab",
+      "metric": "Estimated CDR side-chain charge at pH 7.4",
+      "region": "IMGT CDR3 · Heavy (H)",
+      "value": -0.9581308134431403,
+      "unit": "e",
+      "source_lineage_count": 2
+    },
+    {
+      "candidate": "omalizumab",
+      "metric": "Estimated CDR side-chain charge at pH 7.4",
+      "region": "IMGT CDR3 · Heavy (H)",
+      "value": 1.1576980429920085,
+      "unit": "e",
+      "source_lineage_count": 2
+    },
+    {
+      "candidate": "ranibizumab",
+      "metric": "Estimated CDR side-chain charge at pH 7.4",
+      "region": "IMGT CDR3 · Heavy (H)",
+      "value": 0.07238879969186396,
+      "unit": "e",
+      "source_lineage_count": 2
+    },
+    {
+      "candidate": "rituximab",
+      "metric": "Estimated CDR side-chain charge at pH 7.4",
+      "region": "IMGT CDR3 · Heavy (H)",
+      "value": 0.04325401828430109,
+      "unit": "e",
+      "source_lineage_count": 2
+    },
+    {
+      "candidate": "tocilizumab",
+      "metric": "Estimated CDR side-chain charge at pH 7.4",
+      "region": "IMGT CDR3 · Heavy (H)",
+      "value": 1.0482400853854992,
+      "unit": "e",
+      "source_lineage_count": 2
+    },
+    {
+      "candidate": "trastuzumab",
+      "metric": "Estimated CDR side-chain charge at pH 7.4",
+      "region": "IMGT CDR3 · Heavy (H)",
+      "value": -1.3083678904491713,
+      "unit": "e",
+      "source_lineage_count": 2
+    },
+    {
+      "candidate": "ustekinumab",
+      "metric": "Estimated CDR side-chain charge at pH 7.4",
+      "region": "IMGT CDR3 · Heavy (H)",
+      "value": 2.0482149671521253,
+      "unit": "e",
+      "source_lineage_count": 2
+    },
+    {
+      "candidate": "adalimumab",
+      "metric": "CDR residue count",
+      "region": "IMGT CDR3 · Heavy (H)",
+      "value": 14,
+      "unit": "aa",
+      "source_lineage_count": 2
+    },
+    {
+      "candidate": "bevacizumab",
+      "metric": "CDR residue count",
+      "region": "IMGT CDR3 · Heavy (H)",
+      "value": 16,
+      "unit": "aa",
+      "source_lineage_count": 2
+    },
+    {
+      "candidate": "cetuximab",
+      "metric": "CDR residue count",
+      "region": "IMGT CDR3 · Heavy (H)",
+      "value": 13,
+      "unit": "aa",
+      "source_lineage_count": 2
+    },
+    {
+      "candidate": "omalizumab",
+      "metric": "CDR residue count",
+      "region": "IMGT CDR3 · Heavy (H)",
+      "value": 14,
+      "unit": "aa",
+      "source_lineage_count": 2
+    },
+    {
+      "candidate": "ranibizumab",
+      "metric": "CDR residue count",
+      "region": "IMGT CDR3 · Heavy (H)",
+      "value": 16,
+      "unit": "aa",
+      "source_lineage_count": 2
+    },
+    {
+      "candidate": "rituximab",
+      "metric": "CDR residue count",
+      "region": "IMGT CDR3 · Heavy (H)",
+      "value": 14,
+      "unit": "aa",
+      "source_lineage_count": 2
+    },
+    {
+      "candidate": "tocilizumab",
+      "metric": "CDR residue count",
+      "region": "IMGT CDR3 · Heavy (H)",
+      "value": 12,
+      "unit": "aa",
+      "source_lineage_count": 2
+    },
+    {
+      "candidate": "trastuzumab",
+      "metric": "CDR residue count",
+      "region": "IMGT CDR3 · Heavy (H)",
+      "value": 13,
+      "unit": "aa",
+      "source_lineage_count": 2
+    },
+    {
+      "candidate": "ustekinumab",
+      "metric": "CDR residue count",
+      "region": "IMGT CDR3 · Heavy (H)",
+      "value": 12,
+      "unit": "aa",
+      "source_lineage_count": 2
+    },
+    {
+      "candidate": "adalimumab",
+      "metric": "CDR composition: W",
+      "region": "IMGT CDR3 · Heavy (H)",
+      "value": 0.0,
+      "unit": "%",
+      "source_lineage_count": 2
+    },
+    {
+      "candidate": "bevacizumab",
+      "metric": "CDR composition: W",
+      "region": "IMGT CDR3 · Heavy (H)",
+      "value": 6.25,
+      "unit": "%",
+      "source_lineage_count": 2
+    },
+    {
+      "candidate": "cetuximab",
+      "metric": "CDR composition: W",
+      "region": "IMGT CDR3 · Heavy (H)",
+      "value": 0.0,
+      "unit": "%",
+      "source_lineage_count": 2
+    },
+    {
+      "candidate": "omalizumab",
+      "metric": "CDR composition: W",
+      "region": "IMGT CDR3 · Heavy (H)",
+      "value": 7.142857142857143,
+      "unit": "%",
+      "source_lineage_count": 2
+    },
+    {
+      "candidate": "ranibizumab",
+      "metric": "CDR composition: W",
+      "region": "IMGT CDR3 · Heavy (H)",
+      "value": 6.25,
+      "unit": "%",
+      "source_lineage_count": 2
+    },
+    {
+      "candidate": "rituximab",
+      "metric": "CDR composition: W",
+      "region": "IMGT CDR3 · Heavy (H)",
+      "value": 7.142857142857143,
+      "unit": "%",
+      "source_lineage_count": 2
+    },
+    {
+      "candidate": "tocilizumab",
+      "metric": "CDR composition: W",
+      "region": "IMGT CDR3 · Heavy (H)",
+      "value": 0.0,
+      "unit": "%",
+      "source_lineage_count": 2
+    },
+    {
+      "candidate": "trastuzumab",
+      "metric": "CDR composition: W",
+      "region": "IMGT CDR3 · Heavy (H)",
+      "value": 7.6923076923076925,
+      "unit": "%",
+      "source_lineage_count": 2
+    },
+    {
+      "candidate": "ustekinumab",
+      "metric": "CDR composition: W",
+      "region": "IMGT CDR3 · Heavy (H)",
+      "value": 0.0,
+      "unit": "%",
+      "source_lineage_count": 2
+    }
+  ],
+  "gui": {
+    "first_run": {
+      "pass": true,
+      "webview": "158.0.4370.45",
+      "errors": [],
+      "observations": {}
+    },
+    "reopened": {
+      "pass": true,
+      "webview": "158.0.4370.45",
+      "errors": [],
+      "observations": {}
+    },
+    "source_view_layout": {
+      "viewport": {
+        "width": 1234,
+        "height": 791,
+        "scrollX": 0,
+        "scrollY": 0
+      },
+      "panes": {
+        "antibodies": {
+          "x": 5,
+          "y": 79,
+          "width": 474.625,
+          "height": 297.875,
+          "display": "flex",
+          "visibility": "visible"
+        },
+        "sequences": {
+          "x": 486.625,
+          "y": 79,
+          "width": 742.375,
+          "height": 297.875,
+          "display": "flex",
+          "visibility": "visible"
+        },
+        "plots": {
+          "x": 5,
+          "y": 383.875,
+          "width": 474.625,
+          "height": 379.125,
+          "display": "flex",
+          "visibility": "visible"
+        },
+        "structures": {
+          "x": 486.625,
+          "y": 383.875,
+          "width": 742.375,
+          "height": 379.125,
+          "display": "flex",
+          "visibility": "visible"
+        },
+        "sequenceBody": {
+          "x": 496.625,
+          "y": 220,
+          "width": 722.375,
+          "height": 148.875,
+          "display": "block",
+          "visibility": "visible"
+        },
+        "coordinate": {
+          "x": 725.328125,
+          "y": 390.375,
+          "width": 423.515625,
+          "height": 16,
+          "display": "block",
+          "visibility": "visible"
+        },
+        "model": {
+          "x": 496.625,
+          "y": 447.875,
+          "width": 222,
+          "height": 27,
+          "display": "block",
+          "visibility": "visible"
+        }
+      }
+    },
+    "selected_axes": [
+      [
+        "Mean CDR hydropathy",
+        "Kyte-Doolittle index",
+        "Sequence computed",
+        "Numbering: IMGT · complete variable domain · chain group: Heavy (H) · region: CDR3 · arithmetic mean · Kyte-Doolittle (Biopython 1.88) · Immunum 2.1.0",
+        "Antibody Insight sequence analysis · Immunum 2.1.0 / Biopython 1.88",
+        "IMGT CDR3 · Heavy (H)"
+      ],
+      [
+        "Mean CDR hydropathy",
+        "Kyte-Doolittle index",
+        "Sequence computed",
+        "Numbering: IMGT · complete variable domain · chain group: Light (K/L) · region: CDR3 · arithmetic mean · Kyte-Doolittle (Biopython 1.88) · Immunum 2.1.0",
+        "Antibody Insight sequence analysis · Immunum 2.1.0 / Biopython 1.88",
+        "IMGT CDR3 · Light (K/L)"
+      ]
+    ],
+    "property_series": [
+      [
+        "Mean CDR hydropathy",
+        "Kyte-Doolittle index",
+        "Sequence computed",
+        "Numbering: IMGT · complete variable domain · chain group: Heavy (H) · region: CDR3 · arithmetic mean · Kyte-Doolittle (Biopython 1.88) · Immunum 2.1.0",
+        "Antibody Insight sequence analysis · Immunum 2.1.0 / Biopython 1.88",
+        "IMGT CDR3 · Heavy (H)"
+      ],
+      [
+        "Mean CDR hydropathy",
+        "Kyte-Doolittle index",
+        "Sequence computed",
+        "Numbering: IMGT · complete variable domain · chain group: Light (K/L) · region: CDR3 · arithmetic mean · Kyte-Doolittle (Biopython 1.88) · Immunum 2.1.0",
+        "Antibody Insight sequence analysis · Immunum 2.1.0 / Biopython 1.88",
+        "IMGT CDR3 · Light (K/L)"
+      ],
+      [
+        "Estimated CDR side-chain charge at pH 7.4",
+        "e",
+        "Sequence computed",
+        "Numbering: IMGT · complete variable domain · chain group: Heavy (H) · region: CDR3 · estimated side-chain charge · Biopython ProtParam pK values at pH 7.4 · free-peptide termini excluded · Immunum 2.1.0",
+        "Antibody Insight sequence analysis · Immunum 2.1.0 / Biopython 1.88",
+        "IMGT CDR3 · Heavy (H)"
+      ],
+      [
+        "CDR residue count",
+        "aa",
+        "Sequence computed",
+        "Numbering: IMGT · complete variable domain · chain group: Heavy (H) · region: CDR3 · count of numbered residues · Immunum 2.1.0",
+        "Antibody Insight sequence analysis · Immunum 2.1.0 / Biopython 1.88",
+        "IMGT CDR3 · Heavy (H)"
+      ],
+      [
+        "CDR composition: W",
+        "%",
+        "Sequence computed",
+        "Numbering: IMGT · complete variable domain · chain group: Heavy (H) · region: CDR3 · numbered CDR residue composition · W/all numbered residues · percent · Immunum 2.1.0",
+        "Antibody Insight sequence analysis · Immunum 2.1.0 / Biopython 1.88",
+        "IMGT CDR3 · Heavy (H)"
+      ]
+    ],
+    "measurement_series": "[\"Titer\",\"mg/L\",\"Reference measured\",\"Valita Titer kit (VAL013) on clarified supernatant, diluted in fresh cell-culture medium; 5 min incubation followed by fluorescence-polarization measurement. The source describes HEK Expi293F production for the 246-IgG dataset, but this CSV does not identify a candidate-specific production batch, physical sample, or replicate.\",\"https://github.com/ginkgobioworks/abdev-benchmark/blob/main/data/GDPa1_v1.2_20250814.csv; methods: https://doi.org/10.1080/19420862.2025.2593055\"]",
+    "calculation_status": {
+      "heavy": "36 calculated · 0 reused · 9 candidates with one usable Mean CDR hydropathy value · 0 missing or ambiguous. Select the saved series above to use it in PCA.",
+      "light": "36 calculated · 0 reused · 9 candidates with one usable Mean CDR hydropathy value · 0 missing or ambiguous. Select the saved series above to use it in PCA.",
+      "charge_pH_7_4": "36 calculated · 0 reused · 9 candidates with one usable Estimated CDR side-chain charge at pH 7.4 value · 0 missing or ambiguous. Select the saved series above to use it in PCA.",
+      "residue_count": "36 calculated · 0 reused · 9 candidates with one usable CDR residue count value · 0 missing or ambiguous. Select the saved series above to use it in PCA."
+    },
+    "composition_status": "36 calculated · 0 reused · 9 candidates with one usable CDR composition: W value · 0 missing or ambiguous. Select the saved series above to use it in PCA.",
+    "plotted_labels": [
+      "adalimumab",
+      "bevacizumab",
+      "cetuximab",
+      "omalizumab",
+      "ranibizumab",
+      "rituximab",
+      "tocilizumab",
+      "trastuzumab",
+      "ustekinumab"
+    ],
+    "plotted_measurement_states": {
+      "adalimumab": "measured",
+      "bevacizumab": "measured",
+      "cetuximab": "measured",
+      "omalizumab": "measured",
+      "ranibizumab": "measured",
+      "rituximab": "measured",
+      "tocilizumab": "measured",
+      "trastuzumab": "measured",
+      "ustekinumab": "measured"
+    },
+    "plot_return_target": {
+      "component": "3521afb506c34c7584b05716bbdbb08d",
+      "candidate": "fafe6edd5e1242e897a4f2f3061cc660",
+      "label": "Heavy chain",
+      "structure": "7V5N.cif",
+      "author_chain": "B",
+      "position": 121,
+      "sequence_range": {
+        "start": 114,
+        "end": 129
+      }
+    },
+    "structure_selection": {
+      "sequence_positions": [
+        114,
+        115,
+        116,
+        117,
+        118,
+        119,
+        120,
+        121,
+        122,
+        123,
+        124,
+        125,
+        126,
+        127,
+        128,
+        129
+      ],
+      "selected_atom_count": 145
+    },
+    "source_feature_axis": "Mean CDR hydropathy · -0.91875 · Kyte-Doolittle index · IMGT CDR3 · Heavy (H)<br>Mean CDR hydropathy · -0.97778 · Kyte-Doolittle index · IMGT CDR3 · Light (K/L)",
+    "hover_text_length": 235,
+    "cdr_controls_after_reopen": {
+      "property_restored": "composition",
+      "residue_restored": "W",
+      "charge_pH_restored": "7.4"
+    },
+    "reopened_sequence_view": {
+      "position": 121,
+      "visible_range": "110–133 aa",
+      "selected_residue_count": 16
+    },
+    "reopened_view_layout": {
+      "viewport": {
+        "width": 1234,
+        "height": 791,
+        "scrollX": 0,
+        "scrollY": 0
+      },
+      "panes": {
+        "antibodies": {
+          "x": 5,
+          "y": 79,
+          "width": 474.625,
+          "height": 297.875,
+          "display": "flex",
+          "visibility": "visible"
+        },
+        "sequences": {
+          "x": 486.625,
+          "y": 79,
+          "width": 742.375,
+          "height": 297.875,
+          "display": "flex",
+          "visibility": "visible"
+        },
+        "plots": {
+          "x": 5,
+          "y": 383.875,
+          "width": 474.625,
+          "height": 379.125,
+          "display": "flex",
+          "visibility": "visible"
+        },
+        "structures": {
+          "x": 486.625,
+          "y": 383.875,
+          "width": 742.375,
+          "height": 379.125,
+          "display": "flex",
+          "visibility": "visible"
+        },
+        "sequenceBody": {
+          "x": 496.625,
+          "y": 220,
+          "width": 722.375,
+          "height": 148.875,
+          "display": "block",
+          "visibility": "visible"
+        },
+        "coordinate": {
+          "x": 725.328125,
+          "y": 390.375,
+          "width": 423.515625,
+          "height": 16,
+          "display": "block",
+          "visibility": "visible"
+        },
+        "model": {
+          "x": 496.625,
+          "y": 447.875,
+          "width": 222,
+          "height": 27,
+          "display": "block",
+          "visibility": "visible"
+        }
+      }
+    },
+    "screenshots_visually_inspected": true,
+    "visual_review": {
+      "pca": "Nine GDPa1 candidates are visible; hover exposes candidate, measured status/value, selected CDR3 features, units, and numbering region.",
+      "reopened": "Four panes are visible. Bevacizumab Heavy-chain IMGT CDR3 114-129 maps to 16/16 sequence positions and 145 atoms in experimental 7V5N author chain B. Composition residue W and charge pH 7.4 were restored.",
+      "controls": "The calculated-feature list and CDR controls scroll within the compact Plots pane; selected controls remain available."
+    }
+  },
+  "limits": [
+    "GDPa1 is a public benchmark dataset, not a researcher-accepted study for this software.",
+    "Kyte-Doolittle hydropathy is a descriptive sequence feature, not an aggregation or developability measurement.",
+    "ProtParam charge is a sequence-based estimate at the displayed pH, not an experimental charge measurement.",
+    "PCA is exploratory, uses listwise-complete calculated features, and is not a prediction or candidate ranking.",
+    "This CDR feature workflow is partial evidence for R-28, AC-14/17 and V-08/12/17; it does not complete product acceptance."
+  ]
+}

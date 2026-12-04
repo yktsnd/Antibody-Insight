@@ -85,6 +85,7 @@ async function setProject(data) {
   aligning=false;
   view = {component:null, position:1, reference:"", metric:"", model:"", style:"Stick", cameras:{}, note:"",
     featureSpace:false,featureSpaceAxes:[],featureSpaceStatus:"__any_measured__",featureSpaceClusterCount:null,
+    featureSpaceCdrMetric:"hydropathy",featureSpaceCdrPH:7.0,featureSpaceCdrResidue:"A",
     featureSpaceCdrScheme:"imgt",featureSpaceCdrChain:"heavy",featureSpaceCdrRegion:"CDR3",
     referenceDistribution:"",includeConditionMismatch:false,...data?.state};
   view.positionMetricByComponent ??={};
@@ -1676,6 +1677,11 @@ function featureSpaceInputs(){
   by("cdrFeatureScheme").value=view.featureSpaceCdrScheme||"imgt";
   by("cdrFeatureChain").value=view.featureSpaceCdrChain||"heavy";
   by("cdrFeatureRegion").value=view.featureSpaceCdrRegion||"CDR3";
+  by("cdrFeatureMetric").value=view.featureSpaceCdrMetric||"hydropathy";
+  by("cdrFeaturePH").value=Number.isFinite(view.featureSpaceCdrPH)?String(view.featureSpaceCdrPH):"7.0";
+  by("cdrFeatureResidue").value=view.featureSpaceCdrResidue||"A";
+  by("cdrFeaturePHWrap").hidden=by("cdrFeatureMetric").value!=="charge";
+  by("cdrFeatureResidueWrap").hidden=by("cdrFeatureMetric").value!=="composition";
   by("featureSpaceClusterCount").value=Number.isInteger(view.featureSpaceClusterCount)
     ?String(view.featureSpaceClusterCount):"";
 
@@ -1692,16 +1698,20 @@ function featureSpaceInputs(){
 async function calculateCdrFeature(){
   if(!project)return;
   const session=project.session,button=by("calculateCdrFeature"),status=by("cdrFeatureStatus");
-  button.disabled=true;status.textContent="Numbering registered protein and verified CDS sequences…";
+  const feature=by("cdrFeatureMetric").value,pHText=by("cdrFeaturePH").value;
+  const residue=by("cdrFeatureResidue").value;
+  const pH=pHText===""?NaN:Number(pHText);
+  const label=by("cdrFeatureMetric").selectedOptions[0]?.textContent||feature;
+  button.disabled=true;status.textContent=`Calculating ${label} for numbered protein and verified CDS sequences…`;
   try{
     await pendingSave;
     const result=await api().calculate_cdr_feature(session,by("cdrFeatureScheme").value,
-      by("cdrFeatureChain").value,by("cdrFeatureRegion").value);
+      by("cdrFeatureChain").value,by("cdrFeatureRegion").value,feature,pH,residue);
     if(project?.session!==session)return;
     await setProject(result.project);
     if(project?.session!==session)return;
     status.textContent=`${result.calculated_analyses} calculated · ${result.reused_analyses} reused · `+
-      `${result.usable_candidates} candidates with one usable value · ${result.missing_candidates.length} missing or ambiguous. `+
+      `${result.usable_candidates} candidates with one usable ${result.metric} value · ${result.missing_candidates.length} missing or ambiguous. `+
       "Select the saved series above to use it in PCA.";
   }catch(error){
     status.textContent=error?.message||String(error);
@@ -2552,6 +2562,18 @@ action("featureSpaceToggle",()=>{view.featureSpace=!view.featureSpace;drawPlot()
 action("cdrFeatureScheme",()=>{view.featureSpaceCdrScheme=by("cdrFeatureScheme").value;return save();},"change");
 action("cdrFeatureChain",()=>{view.featureSpaceCdrChain=by("cdrFeatureChain").value;return save();},"change");
 action("cdrFeatureRegion",()=>{view.featureSpaceCdrRegion=by("cdrFeatureRegion").value;return save();},"change");
+action("cdrFeatureMetric",()=>{
+  view.featureSpaceCdrMetric=by("cdrFeatureMetric").value;
+  by("cdrFeaturePHWrap").hidden=view.featureSpaceCdrMetric!=="charge";
+  by("cdrFeatureResidueWrap").hidden=view.featureSpaceCdrMetric!=="composition";
+  return save();
+},"change");
+action("cdrFeatureResidue",()=>{view.featureSpaceCdrResidue=by("cdrFeatureResidue").value;return save();},"change");
+action("cdrFeaturePH",()=>{
+  const value=by("cdrFeaturePH").value;
+  view.featureSpaceCdrPH=value===""?null:Number(value);
+  return save();
+},"change");
 action("calculateCdrFeature",calculateCdrFeature);
 by("featureSpaceMeasurement").addEventListener("change",()=>{
   view.featureSpaceStatus=by("featureSpaceMeasurement").value;drawPlot();save().catch(report);
