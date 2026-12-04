@@ -2029,3 +2029,5 @@ cleanup前316,669,952 bytes、回帰終了後311,050,240 bytes（5,619,712 bytes
 新runnerの初回は実行ファイルの検索pathが`tests/`から始まり、`antibody_insight`をimportできずcollectionで停止した。project rootを`sys.path`とcwdへ追加して再実行し、全35 test modulesの294件が16.21秒で合格。今回の専用pytest tempは実行後0件。既存の`.pytest_cache`（4 files/1,069 bytes）、`tests/__pycache__`（10 files/193,800 bytes）、venv bytecode（4,751 files/57,031,947 bytes）は同じ量のまま残り、Playwright artifactは0件。自動レビュー拒否のため既存cacheの削除は未実施。
 
 runner実行前のC:空き311,050,240 bytes、実行後313,933,824 bytes。増加2,883,584 bytesは専用tempが0件に戻った状態で観測され、増減の由来は特定できない。大規模負荷試験は行っていない。
+
+push後の最終追測は312,860,672 bytes（直前値から1,073,152 bytes減）。新しいpytest tempは0件、既存pytest Tempは78 files・3,323,232 bytes、venv bytecodeは4,751 files・57,031,947 bytesで容量不変。cache/tempの変化では約1MBの減少を説明できず、原因は未特定。
