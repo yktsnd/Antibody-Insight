@@ -1,0 +1,45 @@
+{
+  "recorded_on": "2026-12-04",
+  "purpose": "Refresh detached-pane evidence against the current Windows distribution",
+  "traceability": {
+    "interview": ["Q5", "Q9", "Q17", "Q19", "Q33", "Q34"],
+    "requirements": ["R-08", "R-09"],
+    "acceptance": ["AC-17", "AC-18"],
+    "technical": ["V-09", "V-11", "V-17"]
+  },
+  "public_inputs": {
+    "study": "Zhang et al., Nature Communications 12:264 (2021), Fig. 1d; DOI 10.1038/s41467-020-20465-w",
+    "structures": {
+      "7DK4": {"url": "https://files.rcsb.org/download/7DK4.cif", "bytes": 3482871, "sha256": "764a3dc4687020a933a1d0f359986234f1211bc601b63c4dfeed85ad3a23638a"},
+      "7DCC": {"url": "https://files.rcsb.org/download/7DCC.cif", "bytes": 3556227, "sha256": "c6ec0d3b5d7fd99869843cc690dd58a713f80fb7341f9867d14c2ebcece2e568"}
+    }
+  },
+  "distribution": {
+    "executable_sha256": "56D4C36A457876EEAEB03B4E1A86EFA201A4FD5651C227862030CE3083FA0FE6",
+    "windows_zip_bytes": 38421170,
+    "windows_zip_sha256": "EC05D37EA12DA13E4E3AC675B65287A68EA9E9C285741B84459F5986EC13FF6A",
+    "archive_executable_matches_tested_executable": true
+  },
+  "environment": {"os": "Windows 11", "webview2": "158.0.4370.45", "display": "single monitor"},
+  "runs": {
+    "source": {"pass": true, "javascript_errors": 0},
+    "current_windows_executable": {"pass": true, "javascript_errors": 0}
+  },
+  "checks": {
+    "candidate_plot_sequence_structure_selection_synchronized": true,
+    "structure_click_updates_sequence_and_plot_selection": true,
+    "observed_mapping_verified": "IMGT 58 -> sequence position 53 -> 7DCC Chain A 53",
+    "unobserved_sequence_position_remains_unmapped": true,
+    "hidden_structure_is_not_reloaded_in_detached_sequences_window": true,
+    "eight_camera_values_synchronize_in_both_directions": true,
+    "candidate_specific_camera_restored_after_round_trip": true,
+    "candidate_residue_camera_and_window_geometry_restored_after_fresh_process": true,
+    "both_windows_dock_back_to_four_pane_workspace": true,
+    "reopen_and_rejoin_screenshots_visually_inspected": true
+  },
+  "evidence_storage": "Detailed replay JSON, measurement values, generated projects, structures, camera state, and screenshots remain in local tmp/. This file contains aggregate results only.",
+  "limits": [
+    "One public-data GUI workflow does not establish full product acceptance.",
+    "Researcher acceptance, AC-23 long-duration stability, and multi-monitor/DPI behavior were excluded by user instruction."
+  ]
+}
