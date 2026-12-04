@@ -1,0 +1,87 @@
+{
+  "date": "2026-12-04",
+  "purpose": "Independent direct-formula verification of static SAP implementation and spatial-cell prefilter.",
+  "dataset": {
+    "file": "GDPa1_v1.2_20250814.csv",
+    "sha256": "4fed9d17118d587a46b369e2dd40941f42506e40a7850d8d896de37742a29c37",
+    "source": "https://github.com/ginkgobioworks/abdev-benchmark"
+  },
+  "method": {
+    "source": "Chennamsetty et al., Predictive tools for stabilization of therapeutic proteins, mAbs 2009, doi:10.4161/mabs.1.6.9773",
+    "formula": "For each target heavy atom, sum within-radius neighbor side-chain SASA / fully exposed A-X-A side-chain SASA * Black-Mould hydrophobicity; sum positive atomic values for the selected chain.",
+    "neighbor_radius_angstrom": 5.0,
+    "glycine_zero_hydrophobicity": true,
+    "sasa_engine_shared_for_comparable_area_inputs": "Biopython Shrake-Rupley, 1.4 A probe, 960 points; this check independently re-evaluates the SAP neighbor sum, not the SASA engine.",
+    "reference_sasa_sha256": "987e19a865292ed2bc6d6f3ad5a7799fd0c3a586c01911d7258427282fae258d",
+    "independent_algorithm": "Exhaustive atom-to-sidechain-atom squared-distance checks; no production spatial cells or SAP calculation function.",
+    "tolerance_total_score": 1e-10,
+    "tolerance_per_residue": 1e-12
+  },
+  "cases": [
+    {
+      "candidate": "trastuzumab",
+      "dataset_record": "GDPa1-230",
+      "terminal_stop_removed_for_sequence_component": true,
+      "structure": "1N8Z",
+      "coordinate_sha256": "9f22f02b6e514de56dab8a48bc31a16302a51397779e64c398ad3a7f05cb19a2",
+      "chains": [
+        {
+          "chain": "B",
+          "mapped_sequence_interval": [
+            18,
+            237
+          ],
+          "mapped_positions": 220,
+          "scored_positions": 218,
+          "production_value": 76.30142570282928,
+          "independent_value": 76.30142570282925,
+          "absolute_difference": 2.842170943040401e-14,
+          "max_residue_absolute_difference": 1.1102230246251565e-16,
+          "values_match_within_tolerance": true
+        }
+      ]
+    },
+    {
+      "candidate": "bevacizumab",
+      "dataset_record": "GDPa1-023",
+      "terminal_stop_removed_for_sequence_component": true,
+      "structure": "7V5N",
+      "coordinate_sha256": "17dcbe892483e8a9f269d4071dcdf58020ca8af5978852a770aad8939a1df5c3",
+      "chains": [
+        {
+          "chain": "B",
+          "mapped_sequence_interval": [
+            18,
+            240
+          ],
+          "mapped_positions": 223,
+          "scored_positions": 223,
+          "production_value": 84.92977047112913,
+          "independent_value": 84.92977047112915,
+          "absolute_difference": 1.4210854715202004e-14,
+          "max_residue_absolute_difference": 1.1102230246251565e-16,
+          "values_match_within_tolerance": true
+        },
+        {
+          "chain": "F",
+          "mapped_sequence_interval": [
+            18,
+            240
+          ],
+          "mapped_positions": 216,
+          "scored_positions": 216,
+          "production_value": 86.12475377846968,
+          "independent_value": 86.12475377846957,
+          "absolute_difference": 1.1368683772161603e-13,
+          "max_residue_absolute_difference": 1.1102230246251565e-16,
+          "values_match_within_tolerance": true
+        }
+      ]
+    }
+  ],
+  "limits": [
+    "This is a static-coordinate arithmetic cross-check, not an independent SASA-engine validation.",
+    "No experimental aggregation measurements were supplied by these structures; this does not establish predictive or assay validity.",
+    "Each target is evaluated as an isolated selected chain; multi-chain context and molecular-dynamics averaging are separate calculations."
+  ]
+}
