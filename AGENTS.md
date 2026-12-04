@@ -6,6 +6,6 @@ Antibodies、Sequences、Structures、Plots を中心に、同じ対象を往復
 
 変更前に Q/R/AC/V、操作、入出力、対象、正常例と境界例を記す。科学計算・描画は既存ライブラリを優先し、対象・座標・単位・欠測・出典を独立の値と照合する。研究資料は端末内に保つ。確定要求、科学的意味、ライセンス区分の変更、外部共有、破壊的操作は依頼者に確認する。各変更で実行・GUI確認・修正を繰り返し、証拠と残課題を開発記録に残す。再開時は最新の実測から再走し、製品全体の合格には各受入条件の実測を要する。
 
-Windows の Python 3.12 用仮想環境に `requirements-dev.txt` を入れる。起動は `.\start.ps1`、回帰試験は `.\.venv\Scripts\python.exe -m pytest -q`、配布物は `.\build.ps1`。実画面の再走は `tests/desktop_replay.py` と操作別の再走スクリプトに出力先と `--executable dist/AntibodyInsight/AntibodyInsight.exe` を渡す。
+Windows の Python 3.12 用仮想環境に `requirements-dev.txt` を入れる。起動は `.\start.ps1`、回帰試験は `.\.venv\Scripts\python.exe -B .\tests\run_suite.py`（一時basetempを使用し、bytecodeとpytest cacheを残さない）、配布物は `.\build.ps1`。実画面の再走は `tests/desktop_replay.py` と操作別の再走スクリプトに出力先と `--executable dist/AntibodyInsight/AntibodyInsight.exe` を渡す。
 
 `antibody_insight/desktop.py` がローカルファイル操作、`project.py` がSQLite保存と集計、`imports.py`・`alignment.py`・`structures.py` が科学データの処理、`ui/` が4ペインの表示を担当する。`examples/` に英語の入力例、`tests/` に照合手順、`docs/evidence/` に実測を置く。

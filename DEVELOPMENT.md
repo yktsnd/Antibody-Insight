@@ -2015,3 +2015,17 @@ GUI再走は配布exeではなく現行Python sourceから起動した。`dist/A
 cleanup前316,669,952 bytes、回帰終了後311,050,240 bytes（5,619,712 bytes減）。新しい公開ソース/Project/profile領域0件、今回の一時pytest basetemp0件。以前からのpytest Tempは78 files・3,323,232 bytes、仮想環境のbytecodeは4,751 files・57,031,947 bytes。`.pytest_cache`と`tests/__pycache__`も残る。Playwright artifactは当初60の空directoryだったが最終再測で0件となり、こちらの削除操作は拒否されたため消失元は断定しない。Python/pytestによる新規bytecode・cache生成を避けて実行したが、C:使用量の減少要因は計測済み一時領域では説明できない。
 
 依頼された一時生成物・cacheの掃除に向け、Antibody Insight専用領域と実行中processを確認した。対象cacheとpytest一時領域だけを限定削除するPowerShell操作は自動レビューの`blocked by policy`で実行前に拒否され、cacheは削除されていない。迂回削除はしない。最終C:空きは311,050,240 bytes。Clean阻害要因は未解決。
+
+## 2026-12-05 検証cacheを再生成しない実行入口
+
+### 変更前スコープ
+
+関連するQ/R/AC/Vの製品機能変更なし。ローカル検証用の`tests/run_suite.py`、Python起動を行う`start.ps1`、手順を定める`AGENTS.md`のみを対象にする。既存テストを入力し、終了コードを出力する。通常・失敗どちらでもpytest basetempは一時ディレクトリから消え、Python bytecodeとpytest cacheを新規作成しないことを確認する。製品データや証拠は削除しない。
+
+### 実装と検証
+
+`tests/run_suite.py`はproject rootを明示してからpytestを起動し、`PYTHONDONTWRITEBYTECODE=1`、`sys.dont_write_bytecode`、`-p no:cacheprovider`、`TemporaryDirectory` basetempを適用する。`AGENTS.md`の標準回帰コマンドをこのrunnerへ切替え、`start.ps1`のPython起動にも`-B`を追加した。
+
+新runnerの初回は実行ファイルの検索pathが`tests/`から始まり、`antibody_insight`をimportできずcollectionで停止した。project rootを`sys.path`とcwdへ追加して再実行し、全35 test modulesの294件が16.21秒で合格。今回の専用pytest tempは実行後0件。既存の`.pytest_cache`（4 files/1,069 bytes）、`tests/__pycache__`（10 files/193,800 bytes）、venv bytecode（4,751 files/57,031,947 bytes）は同じ量のまま残り、Playwright artifactは0件。自動レビュー拒否のため既存cacheの削除は未実施。
+
+runner実行前のC:空き311,050,240 bytes、実行後313,933,824 bytes。増加2,883,584 bytesは専用tempが0件に戻った状態で観測され、増減の由来は特定できない。大規模負荷試験は行っていない。
