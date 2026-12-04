@@ -33,7 +33,7 @@ def test_explicit_replicates_contribute_one_mean_and_unknown_remains_missing():
     axis=["Signal","AU","Measured","buffer","Worksheet"]
     result,source=series_values(raw,summary,axis)
     assert result["A"]==[{"value":2,"basis":"Calculated mean","error_type":None,"error":None,"n":None,
-                          "component":None,"feature_index":None}]
+                          "component":None,"feature_index":None,"sequence_positions":None}]
     assert [r["value"] for r in source]==[0,2,4,None]
     raw.append(dict(context,value=3,statistic="Individual",replicate_set=""))
     result,_=series_values(raw,summary,axis)
