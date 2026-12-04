@@ -41,6 +41,25 @@
       "stop_frameshift_undo_redo_and_fresh_process_draft_resume_checked": true
     }
   },
+  "current_build_package_retest_after_priority_three": {
+    "runtime": "Windows package only; source UI files match package hashes",
+    "executable_sha256": "D9FD11DEEDC573D567E4B3D4D62FBD82A2E32B0436FC61042F6F726CC4B15873",
+    "windows_zip_bytes": 50760314,
+    "windows_zip_sha256": "B0CBD2BDAE4A22A54704CE8BCD3D827827B7FCDC1BBDAD6FC0563A17AB8B9AD8",
+    "passed": true,
+    "webview2": "158.0.4370.45",
+    "javascript_errors": 0,
+    "source_bytes_topology_annotations_and_hash_preserved": true,
+    "library_reopen_and_qualifiers_preserved": true,
+    "sequence_comparison_and_candidate_reuse_passed": true,
+    "design_coordinate_intent_and_base_hash_preserved": true,
+    "fasta_sequence_matches_1001_nt_design": true,
+    "genbank_sequence_features_topology_and_intent_roundtrip": true,
+    "circular_origin_feature_order_preserved": true,
+    "unannotated_translation_not_inferred": true,
+    "terminal_deletion_and_undo_redo_draft_restored_after_restart": true,
+    "package_screenshots_visually_inspected": true
+  },
   "test_harness_change": "翻訳行と変更台帳の更新をPlaywrightで待ってからDesign配列の一致を評価するよう変更。製品コードは変更していない。",
   "evidence_storage": "Projects, Library files, FASTA, exact fixture copies, screenshots and detailed replay JSON remain in local tmp/. This summary contains aggregate checks only.",
   "limits": [

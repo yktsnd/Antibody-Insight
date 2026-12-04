@@ -44,6 +44,14 @@ ViewメニューでSequencesを隠して戻す操作をソース版・Windows配
 
 本経路は公開fixture/合成例での操作確認であり、研究用抗体配列の生物学的妥当性、発現効果、AC-11/16全体または製品全体の合格を示さない。AC-07は仕様v1.1の文言に照らした別の再評価を参照し、実測mRNAの欠如を単独の不合格理由にはしない。
 
+## 2026-12-04 優先④ P3反映後の最新配布版でLibrary/Design回帰
+
+対象は聞き取りQ1・Q2・Q6・Q15・Q19・Q26・Q27・Q34、要求R-06・R-09・R-12・R-14・R-19・R-22・R-33・R-36、受入AC-11・AC-16・AC-17、技術検証V-07・V-09・V-11・V-12。P3の配列ビューワ変更を含む最新配布物で、以前成功したBiopython 1.88公開SnapGene fixtureのImport→Library登録/再開→Sequences比較→候補へ再利用→Design変更→納品を再走し、回帰有無を確認する。入力はローカルの公開fixtureと合成例のみ。製品コードは変更せず、配布EXEでの再走に限定する。
+
+`tests/library_replay.py`の現行EXE再走がpass、WebView2 158.0.4370.45、JavaScript例外0件だった。sample-d.dna 1000 nt・4注釈のImport/Libraryで原本バイト、Topology、SHA-256、注釈・Qualifierを保持し、`.ail`再開、Sequences 100%比較、明示候補への由来付き再利用を確認した。201番目への1 nt挿入後にFeature座標を移し、Before/After・元座標・設計意図を表示した。1001 nt FASTAとGenBankの配列/Feature/Topology/設計意図はProject配列と一致し、環状origin跨ぎFeature順も維持された。未注釈CDSの翻訳を推測せず、frameshift/stop警告、末端欠失、Undo/Redo Draftの別プロセス再開も通過した。`snapgene-library-reuse.png`、`snapgene-design-difference.png`、`snapgene-design-added-to-project.png`を目視した。
+
+この再走は`--executable dist/AntibodyInsight/AntibodyInsight.exe`による配布版の確認である。配布EXE SHA-256は`D9FD11DEEDC573D567E4B3D4D62FBD82A2E32B0436FC61042F6F726CC4B15873`、UI資産3点はソースとハッシュ一致。ZIPは50,760,314 bytes・SHA-256 `B0CBD2BDAE4A22A54704CE8BCD3D827827B7FCDC1BBDAD6FC0563A17AB8B9AD8`で、内包EXE一致とCRC成功は今回のbuild検証から維持される。集約証拠は[最新配布版の再走](docs/evidence/windows/priority-four/current-build-library-snapgene-20261204/summary.json)へ追記し、原本fixture、配列、Project、画面と再走データはローカル`tmp/p4-current-build-20261204/`に置く。これはAC-11/16/17のこの配布経路に対する部分証拠で、製品全体の合格ではない。
+
 ## 2026-12-04 優先③ 分離ペインを現行配布版で再確認（変更前スコープ）
 
 対象は聞き取りQ5・Q9・Q17・Q19・Q33・Q34、要求R-08・R-09、受入AC-17・AC-18、技術検証V-09・V-11・V-17。AC-24後の現行Windows配布版で、公開2H2/3C1データを使い、Sequences/Structuresの分離・候補/残基選択・カメラ双方向同期・再起動後の配置復元・4ペイン再結合を実GUIで再走する。正常例はPlots、配列、実験構造の候補・残基が一致し、新規プロセス後も選択とカメラが保たれること。境界例は未観測の配列位置を構造残基に割り当てないこと、Structuresペインを隠したSequences窓から構造を重複ロードしないこと。入力はZhang et al. Fig. 1dとRCSB 7DK4/7DCC。製品コード、要求、外部データ区分は変更せず、数値・Project・座標・画面はローカルに保つ。
