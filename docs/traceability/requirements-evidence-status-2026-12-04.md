@@ -166,4 +166,4 @@
 
 対象Q: Q3・Q8・Q30・Q38・Q42。対象R: R-17・R-18・R-27・R-32・R-34・R-45。対象AC: AC-08・AC-24。対象V: V-04・V-07・V-17。
 
-公開Bevacizumab Table 3を使ったソースおよび更新配布GUIの初回起動・別プロセス再開、PNG表示と比較Workbookの由来照合を実測した。[集約証拠](../evidence/windows/priority-two/ac08-bevacizumab-plot-export-20261204/summary.json)。同シナリオのResults CSV、12候補超の境界は未確認。この証拠はAC-08/24を含む各要求の一部を補うもので、全体合格を示さない。
+公開Bevacizumab Table 3を使ったソースおよび更新配布GUIの初回起動・別プロセス再開、PNG表示、比較WorkbookとResults CSVの由来を実測した。[集約証拠](../evidence/windows/priority-two/ac08-bevacizumab-plot-export-20261204/summary.json)。Results CSVの20行は再開後も一致。12候補超の境界は未確認。この証拠はAC-08/24を含む各要求の一部を補うもので、全体合格を示さない。

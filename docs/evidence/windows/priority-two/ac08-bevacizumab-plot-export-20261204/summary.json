@@ -20,6 +20,13 @@
     "descriptive_correlation_labeled_as_descriptive": true,
     "records_dialog_preserves_full_conditions_and_source": true,
     "comparison_workbook_values_uncertainties_and_provenance_match": true,
+    "results_csv_validation": {
+      "rows": 20,
+      "observations": 10,
+      "reported_summaries": 10,
+      "values_uncertainties_conditions_sources_and_unknown_n_match": true,
+      "byte_identical_after_fresh_process_reopen": true
+    },
     "plot_top_margin_px": 104,
     "plot_export": {
       "width": 960,
@@ -37,6 +44,13 @@
     "candidate_labels_and_axis_units_pass": true,
     "reported_sd_sem_and_unknown_n_preserved": true,
     "records_and_comparison_workbook_provenance_pass": true,
+    "results_csv_validation": {
+      "rows": 20,
+      "observations": 10,
+      "reported_summaries": 10,
+      "values_uncertainties_conditions_sources_and_unknown_n_match": true,
+      "byte_identical_after_fresh_process_reopen": true
+    },
     "plot_sha256_matches_source_run": true,
     "comparison_workbook_sha256": "b4d20cd538c7d70cf973f7dd8c64c3f31c03975a70288a3940c2ab870e5cf18e"
   },
@@ -52,7 +66,7 @@
     "windows_gui_replay": "passed on source and after fresh-process project reopen",
     "visual_inspection": "passed: five candidate labels, axis units, and uncertainty bars are legible",
     "updated_package_gui_replay": "passed on current EXE and after fresh-process project reopen",
-    "results_csv_in_this_scenario": "not verified",
+    "results_csv_in_this_scenario": "passed on source and package; 20 rows, provenance and uncertainties matched, byte-identical after fresh-process reopen",
     "scatter_export_above_12_candidates": "not verified"
   },
   "limits": [
@@ -60,8 +74,5 @@
     "Correlation is descriptive; no causal, predictive, or statistical-significance claim is made.",
     "The dynamic MD-SAP values remain distinct from the application's static SAP calculation."
   ],
-  "raw_local_evidence": [
-    "tmp/ac08-bevacizumab-plot-source-final-20261204/",
-    "tmp/ac08-bevacizumab-plot-package-final-20261204/"
-  ]
+  "raw_local_evidence": "tmp/ac08-bevacizumab-plot-csv-verified2-20261204/"
 }

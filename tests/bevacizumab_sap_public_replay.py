@@ -5,6 +5,7 @@ are generated in a temporary directory; screenshots are written only to the
 requested local output directory and must not be committed.
 """
 import argparse
+import csv
 import hashlib
 import json
 import math
@@ -238,6 +239,64 @@ def verify_comparison_export(path, candidate_ids):
         book.close()
 
 
+def verify_results_export(path, candidate_ids):
+    raw = path.read_bytes()
+    if not raw.startswith(b"\xef\xbb\xbf"):
+        raise AssertionError("The results CSV is missing its Excel-compatible UTF-8 signature.")
+    with path.open("r", newline="", encoding="utf-8-sig") as handle:
+        rows = list(csv.DictReader(handle))
+    expected = {}
+    for case in CASES:
+        for metric, value, error_type, error, n, kind, conditions in (
+            (RATE_METRIC, case["rate"], "SD", case["rate_sd"], case["n"], "Reference measured", RATE_CONDITIONS),
+            (SAP_METRIC, case["sap"], "SEM", case["sap_se"], None, "Reference computed", SAP_CONDITIONS),
+        ):
+            expected[(case["name"], metric)] = {
+                "value": value, "error_type": error_type, "error": error, "n": n,
+                "kind": kind, "conditions": conditions,
+                "source": ARTICLE + " · Table 3 · " + ARTICLE_URL,
+                "sd": error if error_type == "SD" else None,
+                "sem": error if error_type == "SEM" else None,
+                "candidate_id": candidate_ids[case["name"]],
+            }
+    selected = [row for row in rows if (row["Candidate"], row["Metric"]) in expected]
+    if len(selected) != 20:
+        raise AssertionError(f"Expected 20 observation/summary CSV rows for the paired records, found {len(selected)}.")
+    seen = set()
+    for row in selected:
+        key = (row["Candidate"], row["Metric"])
+        item = expected[key]
+        if (row["Candidate ID"] != item["candidate_id"] or row["Value"] == ""
+                or float(row["Value"]) != item["value"] or row["Unit"] != (RATE_UNIT if key[1] == RATE_METRIC else SAP_UNIT)
+                or row["Data kind"] != item["kind"] or row["Conditions"] != item["conditions"]
+                or row["Source"] != item["source"] or row["n"] != ("" if item["n"] is None else str(item["n"]))):
+            raise AssertionError(f"The results CSV changed value, identity, units, or provenance: {row}")
+        identity = (row["Record type"], *key)
+        if identity in seen or row["Statistic"] != "Mean":
+            raise AssertionError(f"The results CSV has a duplicate or unexpected record: {identity}")
+        seen.add(identity)
+        if row["Record type"] == "Observation":
+            if (row["Summary origin"] or row["Error type"] != item["error_type"]
+                    or float(row["Error"]) != item["error"] or row["SD"] or row["SEM"]):
+                raise AssertionError(f"The observation lost its reported uncertainty details: {row}")
+            if not row["Source file"] or len(row["Source file SHA-256"]) != 64:
+                raise AssertionError(f"The observation lost its imported-file provenance: {row}")
+        elif row["Record type"] == "Summary":
+            if (row["Summary origin"] != "Reported" or row["Error type"] or row["Error"]
+                    or (float(row["SD"]) if row["SD"] else None) != item["sd"]
+                    or (float(row["SEM"]) if row["SEM"] else None) != item["sem"]):
+                raise AssertionError(f"The reported summary lost its SD/SEM distinction: {row}")
+            if not row["Reading IDs"]:
+                raise AssertionError(f"The reported summary lost its links to source records: {row}")
+        else:
+            raise AssertionError(f"Unexpected results CSV record type: {row['Record type']}")
+    if len([key for key in seen if key[0] == "Observation"]) != 10 or len(seen) != 20:
+        raise AssertionError("The results CSV did not include one observation and reported summary for each record.")
+    return {"rows": len(selected), "observations": 10, "reported_summaries": 10,
+            "values_uncertainties_conditions_sources_and_unknown_n_match": True,
+            "excel_utf8_bom": True}
+
+
 def inspect_reference_site(page, candidate_name, component_id, wt_component_id, position, mutant, reference, chain,
                            return_to_candidate=True):
     page.locator(f'#tree .part[data-key="{component_id}"]').click()
@@ -266,6 +325,7 @@ def run_workflow(db_path, output_dir, executable, data, cif_path):
     state = {}
     plot_export = output_dir / "bevacizumab-rate-vs-md-sap.png"
     comparison_export = output_dir / "bevacizumab-rate-vs-md-sap.xlsx"
+    results_csv = output_dir / "bevacizumab-results.csv"
 
     def exercise(page, pid):
         import_file(page, pid, "AA", data["sequence_path"], "sequence")
@@ -438,12 +498,19 @@ def run_workflow(db_path, output_dir, executable, data, cif_path):
         choose_file(pid, comparison_export)
         expect(page.locator("#status")).to_contain_text("Comparison workbook exported", timeout=30000)
         comparison_validation = verify_comparison_export(comparison_export, candidate_ids)
+        expect(page.locator("#exportDataCsv")).to_be_enabled()
+        page.locator("#exportDataCsv").click()
+        choose_file(pid, results_csv)
+        expect(page.locator("#status")).to_contain_text("Project results saved as CSV", timeout=30000)
+        results_validation = verify_results_export(results_csv, candidate_ids)
+        results_sha256 = hashlib.sha256(results_csv.read_bytes()).hexdigest()
         page.evaluate("async () => { await save(); return true; }")
 
         state.update({
             "candidate_ids": candidate_ids, "component_ids": component_ids,
             "rate_axis": rate_axis, "sap_axis": sap_axis, "mutations": mutation_evidence,
             "descriptive_r": descriptive_r, "comparison_validation": comparison_validation,
+            "results_validation": results_validation, "results_sha256": results_sha256,
             "selected_resume_candidate": "Bevacizumab · Q160N*",
             "selected_resume_component": "Light chain", "selected_resume_position": 160,
         })
@@ -468,6 +535,14 @@ def run_workflow(db_path, output_dir, executable, data, cif_path):
         expect(page.locator("#recordsDialog")).to_contain_text("14.8")
         expect(page.locator("#recordsDialog")).to_contain_text("156")
         page.locator("#recordsDialog .close").click()
+        csv_after_restart = output_dir / "bevacizumab-results-after-restart.csv"
+        page.locator("#exportDataCsv").click()
+        choose_file(_pid, csv_after_restart)
+        expect(page.locator("#status")).to_contain_text("Project results saved as CSV", timeout=30000)
+        csv_validation = verify_results_export(csv_after_restart, state["candidate_ids"])
+        if hashlib.sha256(csv_after_restart.read_bytes()).hexdigest() != state["results_sha256"]:
+            raise AssertionError("The re-exported results CSV changed after fresh-process project reopen.")
+        state["results_after_restart_validation"] = csv_validation
         page.evaluate("async () => { await save(); return true; }")
 
     restart_run = run(db_path, output_dir, True, executable, resume, window_size=(1440, 930))
@@ -492,6 +567,8 @@ def run_workflow(db_path, output_dir, executable, data, cif_path):
         "error_bars": {"x_type": "SEM", "x_points": 5, "y_type": "SD", "y_points": 5,
                        "unknown_x_n_preserved": True},
         "comparison_export_validation": state["comparison_validation"],
+        "results_csv_validation": state["results_validation"],
+        "results_csv_after_restart_matches": state["results_after_restart_validation"],
         "selected_target_restored": True,
         "plot_export": {"bytes": plot_export.stat().st_size,
                         "sha256": hashlib.sha256(plot_export.read_bytes()).hexdigest()},
@@ -535,7 +612,7 @@ def verify(output, cif_path, executable=None):
             "WT author chain/residue correspondence",
             "source records and SD/n values",
             "project note, axes, selected target and aligned reference restored after restart",
-            "plot and comparison workbook export",
+            "plot, comparison workbook and Results CSV export",
             "source and packaged Windows GUI",
         ],
         "not_claimed": [
