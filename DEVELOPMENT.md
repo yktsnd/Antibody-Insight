@@ -691,8 +691,8 @@ Q1・Q3・Q5・Q7・Q27・Q28・Q33・Q35、R-13・R-17・R-27・R-32・R-34、A
 | R-24 | 配列着色・検索（Q5, Q24, Q36） | 実装中 | workspace.json・numbering.json・properties.png | 完全一致検索と選択の強調、CDR帯、差異、局所GC、残基疎水性を確認。指定区間だけの検索と他の着色方式が残る。 |
 | R-25 | 構造表示・比較（Q2, Q5, Q22, Q24, Q33） | 実装中 | overlay.json・properties.json・priority-two/static-sap-20261203/sap-gdpa1-replay.json | 公開1IGTの番号、Cα整列、範囲フィット、視点同期、疎水性表面に加え、公開mmCIF鎖のSAP色・位置選択同期を確認。表面電荷、複合体文脈、修飾の表示が残る。 |
 | R-26 | 複数構造と代表構造（Q33） | 実装中 | desktop.py・priority-two/static-sap-20261203/sap-gdpa1-replay.json・priority-two/ac15-freesasa-20261204/summary.json | 構造別SAPと明示した代表構造値を同一構造ID・配列・パラメータに結び、表示構造の切替だけでは代表値を変えず、6MXRの外部残基値も他の登録構造へ継承しないことを確認。複数構造を持つ同一抗体での研究比較評価は残る。 |
-| R-27 | 基本グラフ（Q3, Q5, Q20, Q27–Q30, Q38） | 実装中 | workspace.json・measurements.json・reference-replay.json | 個別点、平均とSD/SEM、2軸散布図とPearson r、候補ごとに値が一意な場合の縦棒を確認。参照ヒストグラムに単位付き指標・件数軸と候補値を重ね、点から候補へ戻り、出典付きExcel・候補名付きPNGを出力。追加の図種、実測研究案件での確認が残る。 |
-| R-28 | 多変量解析・候補選定支援（Q30, Q31） | 未確認 | — | 計算特徴量だけから座標を作る方法・欠測処理を検証する。 |
+| R-27 | 基本グラフ（Q3, Q5, Q20, Q27–Q30, Q38） | 実装中 | workspace.json・measurements.json・reference-replay.json・priority-two/feature-space-20261205-final7/replay.json | 個別点、平均とSD/SEM、2軸散布図とPearson r、候補ごとに値が一意な場合の縦棒を確認。参照ヒストグラムに単位付き指標・件数軸と候補値を重ね、点から候補へ戻り、出典付きExcel・候補名付きPNGを出力。追加の図種、実測研究案件での確認が残る。 |
+| R-28 | 多変量解析・候補選定支援（Q30, Q31） | 部分実装 | feature_space.py・test_feature_space.py・priority-two/feature-space-20261205-final7/replay.json | 計算済みCAI/tAIを明示選択するPCA、z-score、listwise欠測、負荷量、測定状態表示、選択連動、保存再開、PNGを実測。候補ごとに異なる構造sampleを扱うAPI境界テストを追加したが、実構造特徴をGUIで通す再走、真の未測定候補、目的別特徴の妥当性、クラスタリングは未確認。 |
 | R-29 | 内部計算（Q1–Q4, Q11, Q20, Q21, Q29, Q35, Q42） | 実装中 | test_project.py・test_properties.py・properties.json | 完全CDSの翻訳と配列基本量を照合。コドン・RNA、開発適性、参照系の検証が残る。 |
 | R-30 | 外部計算の連携（Q4, Q7, Q32, Q33） | 実装中 | imports.py・tests/generate_freesasa_structure_metrics.py・priority-two/ac15-freesasa-20261204/summary.json | 定型表に加え、公開FreeSASA RSAの残基結果を構造・著者座標に結び付けて登録、表示、保存再開。外部ジョブ実行は行わず、外部結果形式と実研究データの追加確認が残る。 |
 | R-31 | 基本的な検証（Q2, Q14, Q15, Q35） | 実装中 | native-files.json・public-cds.json | 重複、注釈成熟領域、推定禁止の境界、翻訳・構造への対応を確認。実納品ファイルの検証が残る。 |
@@ -723,7 +723,7 @@ Q1・Q3・Q5・Q7・Q27・Q28・Q33・Q35、R-13・R-17・R-27・R-32・R-34、A
 | AC-11 | Library内のSPを比較・再利用 | 実装中 | tests/library_replay.py・priority-four/library-design-20261203/source/library-replay.json・priority-four/library-design-20261203/package/library-replay.json | 注釈付き合成DNAから`sig_peptide`と元QualifierをLibraryへ抽出し、SP-only Project配列との83.3%比較、`.ail`保存/再開、明示SP領域のDesign置換、FASTA、Project登録をソース/配布GUIで確認。実受領SPと分泌効果は未確認。 |
 | AC-12 | IgG、VHH、多重特異性抗体、ADCを登録 | 実装中 | workspace.png | 親子行を確認。4形式の登録とADC分布を照合する。 |
 | AC-13 | 同一抗体の複数構造を比較 | 実装中 | representative.json・overlay.json | 同一候補で表示切替・再起動後も代表値を保持。明示変更でのみ値が変わる。実研究案件の受入が残る。 |
-| AC-14 | PCA等で未測定候補を観察 | 未確認 | — | 未測定候補を含む検証集合で座標を照合する。 |
+| AC-14 | PCA等で未測定候補を観察 | 部分確認 | priority-two/feature-space-20261205-final7/replay.json | Projectに測定行を取り込んでいない候補を表示したが、公開元にはTiterがある。真の未測定候補を用いた受入は未確認。 |
 | AC-15 | 外部計算結果を取り込む | 一部検証（公開FreeSASA出力をソース/ローカル`dist` GUIで登録・観察・再開） | tests/test_structure_position_metrics.py・tests/structure_position_metrics_replay.py・tests/generate_freesasa_structure_metrics.py・docs/evidence/windows/priority-two/ac15-freesasa-20261204/summary.json | 6MXRの実外部残基別ASA 219行を構造ID・著者鎖/番号/挿入コード・残基記号で配列位置へ写像し、配列ビュー、同構造の着色、保存再開、別構造での非表示をソースGUIとSHAを記録したローカル`dist` EXEで確認。別の記録済み配布ハッシュでの再走、他形式、AC-15全体は未確認。 |
 | AC-16 | 改変配列の納品 | 実装中 | design.py・desktop.py・tests/test_design.py・priority-three/undo-redo-20261201/package/library-replay.json・priority-four/library-design-20261203/source/library-replay.json・priority-four/library-design-20261203/package/library-replay.json | 注釈DNAのCDS/成熟翻訳・フレーム/停止警告、Library領域を使った置換後FASTA全配列、Project登録と元Featureハッシュ履歴をソース/配布GUIで確認。合成fixtureであり、生物活性と研究者の検収は未確認。 |
 | AC-17 | プロジェクトを閉じて再開 | 実装中 | priority-three/ac17-resume-20261201/source・package/workspace-replay.json・package/panes/pane-replay.json・priority-three/undo-redo-20261201/package/library-replay.json・public-detached-20261202-run6/source・package/pane-replay.json・public-detached-20261203/summary.json・numbered-region-20261204/summary.json・priority-four/library-design-20261203/source/library-replay.json・priority-four/library-design-20261203/package/library-replay.json | 合成/公開案件でデータ・位置・比較・構造/カメラ・レイアウト等を再開後に照合。公開3C1重鎖の番号付きCDR3範囲96–108も配列/構造窓で復元し、今回の範囲選択はソースGUIのみ。実研究者評価は未確認。 |
@@ -743,7 +743,7 @@ Q1・Q3・Q5・Q7・Q27・Q28・Q33・Q35、R-13・R-17・R-27・R-32・R-34、A
 | V-05 | SP切断、由来推定、G4、RNAi等の予測手法と内部/外部の境界 | 未確認 | — | SP切断等の根拠、対象範囲と外部境界を確認する。 |
 | V-06 | ヒト・マウス標準参照とCHO等の扱い、参照切り替えのライセンス境界 | 未確認 | — | 生物種と宿主の参照条件を別々に検証する。 |
 | V-07 | 配列一致度、CDR境界、Germline、tAI/CAI、局所RNA指標等の計算定義 | 実装中 | alignment.py・test_pairwise.py | 全長整列の採点・一致分母を明示し手計算で照合。公式IMGTとKabat境界・挿入順を1IGT・1MCP・2FB4で照合。Germline、宿主依存指標が残る。 |
-| V-08 | PCA・クラスタリングの特徴量選定、集約・正規化、欠測処理 | 未確認 | — | 特徴量・距離・正規化・欠測の判断を検証する。 |
+| V-08 | PCA・クラスタリングの特徴量選定、集約・正規化、欠測処理 | 部分検証 | feature_space.py・test_feature_space.py・priority-two/feature-space-20261205-final7/replay.json | 選択特徴、標本SD z-score、listwise欠測、定数特徴除外、PCA寄与率・負荷量を検証。候補別構造sampleのAPI境界は合成DBで検証。生物学的特徴選定、実構造値のGUI往復、クラスタリングは未検証。 |
 | V-09 | 塩基、翻訳残基、成熟配列、番号付け、構造座標の対応 | 実装中 | public-cds.json・public-structure.json・native-files.json・priority-three/public-detached-20261202-run6/source・package/pane-replay.json・public-detached-20261203/summary.json・numbered-region-20261204/summary.json・priority-four/library-design-20261203/source/library-replay.json・priority-four/library-design-20261203/package/library-replay.json・priority-two/static-sap-20261203/sap-gdpa1-replay.json・priority-two/ac15-freesasa-20261204/summary.json | 塩基→翻訳→成熟鎖、公開IMGT 58→配列53→構造53、CDR3 96–108→7DCC Chain Aの13/13対応、設計Feature座標、外部ASA位置色を照合。別schemeや他の不規則対応は残る。 |
 | V-10 | ADC、糖鎖、複合体、修飾、複数構造の必要なデータ表現範囲 | 未確認（限定確認あり） | structures.py・priority-two/ac15-freesasa-20261204/summary.json | 6MXRの1モデルで計算対象として報告されたタンパク質鎖H/L/A/Bを使い、H鎖値を構造別表示した。ADC、糖鎖・修飾の残基同定や複合体データ範囲は未検証。 |
 | V-11 | pywebview＋Mol*等の性能・配布・別ウィンドウ動作、既存コードとの適合 | 実装中 | priority-three/ac17-resume-20261201/source・package/panes/pane-replay.json・bundle-integrity.json・public-detached-20261202-run6/source・package/pane-replay.json・public-detached-20261203/summary.json・numbered-region-20261204/summary.json | 既存配布版の別窓・カメラ・再開・Dockを確認。今回のIMGT領域範囲はソースGUIで確認し、当該変更の配布EXE再走は容量制約で未確認。 |
@@ -1728,3 +1728,43 @@ NCBI RefSeq OPSIN-LCR `NG_046887.1`（Homo sapiens、6,760 nt）をfixtureとし
 合成fixture確認に続き、NCBI RefSeq OPSIN-LCR `NG_046887.1` の実GenBank feature qualifier を使って、出典のある実験記述と根拠記載のない注釈の表示をGUIで照合する。NCBIが直接実験証拠のあるfeatureに`/experiment` qualifierと文献を付けるレコード形式を対象にする。対象はQ20/R-23、受入AC-05/17、技術検証V-02の入力・注釈表示経路。
 
 正常例は実入力の15件の`experiment`付きfeatureがExperimental、qualifierのない2件がStatus unknownとなり、元のECO/PMID記述をtooltipから確認し、選択と表示状態を保存・別プロセスで復元できること。境界例は記録なしのfeatureをUnknownから推測へ変えないこと。出力は公開入力のSHA、GUI要約、初回/再開画像。OPSIN-LCRは抗体ではないため、これは一般feature表示・実GenBank importの確認に限り、抗体研究ワークフローの受入証拠へ拡張しない。source qualifierが実験を記述する範囲を超える評価もしない。
+
+## 2026-12-04 R-28/AC-14/V-08 計算特徴量に基づくPCA（変更前スコープ）
+
+聞き取りQ30では、PCA等の探索は明確な目的で設計し、実験値ではなくCDRのAAindexや計算指標を用いて、類似抗体の特徴や次に調べる候補を研究者自身が探索したいと述べている。仕様R-28はPCA座標を配列・構造・物性の計算特徴量から作り、実験値/測定状態は後から重ねること、使用特徴量・スケーリング・欠測処理・寄与率・負荷量を確認可能にすること、PCAをクラスタリングと混同しないことを定める。AC-14は未測定候補を計算特徴空間内で観察できることを受入対象とする。V-08は特徴量選択・集約・正規化・欠測の定義を確認対象とする。
+
+今回の操作はPlots上で保存済みの計算済み指標から2項目以上を明示選択し、PCAを表示する。任意の実験測定系列は点の状態表示にだけ使い、数値はPCA行列へ入れない。正常例は公開GDPa1 9候補の同一重鎖CDSから算出したCAI/tAI/RNA MFEを用い、Titer既報値あり/なしを表示し、点を選ぶと同じ候補へ戻り、選択状態をProject再開後に復元すること。境界例は計算特徴量の欠測・同一候補での複数値・定数特徴量を暗黙補完または任意集約せず表示し、3候補未満、または2次元の変動を持たない場合はPCA結果を生成しないこと。PCAは中心化後、特徴量ごとの標本標準偏差で標準化し、numpy SVDで計算する。主成分の符号は任意と表示し、クラスタ、予測、活性ランキングは生成しない。新しい依存関係やDBテーブルは追加しない。
+
+## PCA図の出力可読性修正（変更前スコープ）
+
+実GUIで出力した公開GDPa1のPNGを目視し、近接点で抗体名が重なり候補を識別できないことを確認した。対象はQ30/R-28の計算特徴量PCA、AC-14の候補観察、AC-24の図出力、V-08の解析定義表示。変更は計算座標・候補選択・測定状態の意味を変えず、12候補以下では図中に候補番号を置いて番号と候補名の対応表をPNGへ追加する。候補が13以上の場合は個別ラベルを省き、CSV/Projectの候補情報を参照する旨を表示する。正常例は今回の10候補が図中で識別でき、名前の対応をPNG内で確認できること。境界例は候補数が12を超えても番号を切り詰めずに全候補を誤表示せず、ラベルなしの旨を明示すること。入力は保存済みPCA座標・候補名、出力は保存PNGとGUI再走記録。
+
+PNG出力の再目視では候補対応表の追加で既存のPCA説明文が図外へ押し出されたため、説明欄を図内に予約して軸領域を下へ置く修正を行う。正常例は方法・使用特徴・寄与率・候補対応表の全文が図内に見え、散布点と軸ラベルが読めること。
+
+追加検証で、図内の上部領域予約は軸目盛の可視領域を狭めた。修正方針を見直し、要点を短い方法注記に集約し、既存軸レイアウトのまま候補番号と対応表を描画する。正常例では注記と候補対応を維持しつつPC1/PC2の目盛・軸名を残す。
+
+最終GUI出力で短い注記と番号自体は描画されたが、PCA用座標を旧余白レイアウトと併用し注記が散布図へ重なった。PNGの注記位置を既存の余白基準へ統一して再検証する。
+
+目視ではPNGの候補番号と名前は読めたが、点形状だけでは測定状態を判別できない。次の出力修正では3種類の記号の意味を図中に含める。
+
+再走で、GUI試験がProject読込前の初期ボタンを押すタイミング競合を検出した。対象Projectの候補数が描画されてからPCA操作を始めるよう再走手順に待機条件を加える。
+## 2026-12-05 R-28 計算特徴量PCAの部分実装・実測
+
+聞き取りQ30と仕様R-27/R-28、AC-14/17/24、V-08/12/17を対象とする。PlotsペインにPCA表示を追加し、Projectに保存済みの計算値から研究者が系列を明示選択する。測定系列の選択は点の状態表示にのみ使い、PCA座標へは入れない。標本SDによるz-score、listwise欠測、定数系列の除外、主成分寄与率・負荷量・任意符号を表示し、欠測/重複系列は暗黙集約・補完しない。DBスキーマ・新規依存は追加していない。
+
+公開GDPa1の同一重鎖CDSから保存したCAI/tAIを使う10候補のGUI再走を実施した。9候補にProject内Titer記録があり、1候補はProjectに記録行がない状態として表示された。PC1 94.834%、PC2 5.166%、全10点、定数/欠測特徴なし。点の選択から同一抗体の配列へ移動し、別プロセス再開後に特徴・測定系列・選択状態を復元した。PNG出力は1920×1200。GUI初回・再開・PNG・hover画面を目視し、候補番号、候補名対応、測定状態記号、軸、方法注記、hover内のCAI/tAI値・単位・サンプル表示を確認した。最終集約証拠は docs/evidence/windows/priority-two/feature-space-20261205-final7/replay.json。
+
+追加候補の公開元GDPa1にはTiter値があるため、今回示した「測定行なし」はProject内の取込状態だけを意味する。真の未測定候補を用いたAC-14の受入とは見なさない。実測はCAI/tAIの配列計算経路のみで、構造計算特徴、研究目的別の特徴セット妥当性、PCA以外のクラスタリング、配布版の再走は未確認。R-28/AC-14/V-08は部分実装・部分確認に留める。
+
+検証：Windowsソース版の実GUI再走はWebView 158.0.4370.45、JavaScriptエラー0件。通常回帰260件通過（17.51秒）。node --check、証拠JSON、git diff --checkも通過。大規模負荷・AC-23・研究者本人受入・複数モニター/DPIは依頼者指定により対象外。
+
+配布版は再ビルドしていない。C:空き約220,475,392 bytesに対し、既存dist/AntibodyInsightが約120,499,149 bytes、既存ZIPが約50,764,701 bytesであり、PyInstaller一時出力を含める余裕が乏しい。したがって現行distは今回のPCAを含む証拠ではない。
+
+依頼された検証生成物・キャッシュの清掃は未完了。今回再測定したtmp/は最上位88項目、ファイル合計154,062,276 bytes、C:空き221,372,416 bytes（約211 MiB）。前回の生成物削除は自動レビューで拒否され、その後も削除操作は行っていない。拒否を別手段で回避していない。
+### R-28 構造計算特徴量の軸統合と候補別ツールチップ（変更前スコープ）
+
+調査でStructure computedのsample値が構造ファイル名・鎖名で候補ごとに異なり、軸全体のsample一致を要求すると正当な代表構造比較まで拒否することを確認した。仕様R-28は配列・構造・物性特徴量を対象とする。各候補の代表構造から得た同一metric/unit/kind/conditions/source/regionの1値ずつを候補間で比較し、sample文字列は一致条件にしない。一方、同一候補に複数の特徴値があれば曖昧として除外する。Plotの点hoverに、選択した特徴値・単位・候補別sampleを表示する。正常例はsampleが候補ごとに異なるStructure computed軸2本でPCAが計算され、hoverで各値・構造名/鎖を読めること。境界例は同一候補に重複値があると除外理由を保持し、集約・補完しない。入力は保存済み代表構造計算値、出力はPCA座標・hover内容・GUI再走証拠。DBスキーマ・依存関係は追加しない。
+
+## 2026-12-05 R-28 構造sampleの候補別保持（実装・API境界検証）
+
+候補間でsample文字列が違っても、metric/unit/kind/conditions/source/regionが同じで各候補に値が一意なら軸を比較可能にした。各点のtooltipには特徴値・単位・候補別sampleを表示する。候補ごとの重複値は集約せず除外理由に残す。合成Project DBの境界テストで、異なるモデル名・鎖名を持つStructure computed値がPCA入力になり、重複候補が除外されることを確認した。公開GDPa1 GUI再走はCAI/tAIの配列特徴のみであり、実構造計算値の作成からPCA・構造選択までの実GUI往復は未確認。最終再走のhover画像では実データ上の値・単位・サンプル文字列を確認した。DBスキーマ・依存関係は追加していない。

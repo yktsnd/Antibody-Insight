@@ -1555,6 +1555,16 @@ class Desktop:
                 self._comparison=token,result
             return dict(token=token,**{k:v for k,v in result.items() if k!="records"})
 
+    def calculate_feature_space(self,session,feature_axes,measured_axis=None):
+        from . import feature_space
+        with self._lock:
+            self._check(session)
+            path=self._path
+        result=feature_space.calculate(path,feature_axes,measured_axis)
+        with self._lock:
+            self._check(session)
+            return result
+
     def export_comparison(self,session,token):
         from .comparison import workbook
         with self._lock:
