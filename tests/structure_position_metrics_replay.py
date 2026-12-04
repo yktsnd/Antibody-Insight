@@ -1,6 +1,8 @@
 """Replay structure-bound residue metrics in the Windows WebView2 workbench."""
 import argparse
+import csv
 import hashlib
+import io
 import json
 import sys
 import tempfile
@@ -26,7 +28,7 @@ def wait_for_js(page,predicate,timeout=20):
     raise AssertionError("Timed out waiting for browser state: "+predicate)
 
 
-def verify(public,output,executable=None):
+def verify(public,output,executable=None,metrics_path=None):
     cif_path=public/"6MXR.cif"
     raw=cif_path.read_bytes()
     chain=chains_from_cif(raw,cif_path.name)["H"]
@@ -61,12 +63,45 @@ def verify(public,output,executable=None):
         unit="fixture score"
         conditions="Synthetic fixture; not an experimental or published prediction"
         source="Local GUI replay"
+        if metrics_path:
+            content=Path(metrics_path).read_text(encoding="utf-8")
+            rows=list(csv.DictReader(io.StringIO(content),delimiter="\t"))
+            assert rows, "The external metric input is empty."
+            first_row=next(row for row in rows if row["chain"]=="H"
+                and int(row["residue_number"])==first_key[0]
+                and ("" if row["insertion_code"]=="." else row["insertion_code"])==first_key[1])
+            second_row=next(row for row in rows if row["chain"]=="H"
+                and int(row["residue_number"])==second_key[0]
+                and ("" if row["insertion_code"]=="." else row["insertion_code"])==second_key[1])
+            assert all(row["metric"]==first_row["metric"] and row["unit"]==first_row["unit"]
+                       and row["conditions"]==first_row["conditions"] and row["source"]==first_row["source"]
+                       for row in rows)
+            metric,unit,conditions,source=(first_row["metric"],first_row["unit"],
+                first_row["conditions"],first_row["source"])
+            first_value,second_value=float(first_row["value"]),float(second_row["value"])
+            expected_rows=len(rows)
+        else:
+            content=("chain\tresidue_number\tinsertion_code\tsymbol\tmetric\tvalue\tunit\tconditions\tsource\n"
+                f"H\t{first_key[0]}\t{first_key[1]}\t{sequence[insertion_position-1]}\t{metric}\t0.25\t{unit}\t{conditions}\t{source}\n"
+                f"H\t{second_key[0]}\t{second_key[1] or '.'}\t{sequence[second_position-1]}\t{metric}\t0.75\t{unit}\t{conditions}\t{source}\n")
+            first_value,second_value,expected_rows=0.25,0.75,2
         track_key=project.position_track_key(metric,unit,conditions,source,structure_id)
-        content=("chain\tresidue_number\tinsertion_code\tsymbol\tmetric\tvalue\tunit\tconditions\tsource\n"
-            f"H\t{first_key[0]}\t{first_key[1]}\t{sequence[insertion_position-1]}\t{metric}\t0.25\t{unit}\t{conditions}\t{source}\n"
-            f"H\t{second_key[0]}\t{second_key[1] or '.'}\t{sequence[second_position-1]}\t{metric}\t0.75\t{unit}\t{conditions}\t{source}\n")
         coordinate_hash=hashlib.sha256(raw).hexdigest()
         boundary_evidence={}
+        parsed_rows=list(csv.DictReader(io.StringIO(content),delimiter="\t"))
+        insertion_row=next(row for row in parsed_rows if row["chain"]=="H"
+            and int(row["residue_number"])==first_key[0]
+            and ("" if row["insertion_code"]=="." else row["insertion_code"])==first_key[1])
+        wrong_insertion_rows=[row for row in parsed_rows if not (
+            row["chain"]=="H" and int(row["residue_number"])==first_key[0]
+            and row["insertion_code"] in {".",first_key[1]})]
+        wrong_insertion_rows.append({**insertion_row,"insertion_code":"."})
+        wrong_insertion_stream=io.StringIO()
+        wrong_insertion_writer=csv.DictWriter(wrong_insertion_stream,
+            fieldnames=parsed_rows[0].keys(),delimiter="\t",lineterminator="\n")
+        wrong_insertion_writer.writeheader()
+        wrong_insertion_writer.writerows(wrong_insertion_rows)
+        wrong_insertion_content=wrong_insertion_stream.getvalue()
 
         def exercise(page,_pid):
             page.on("request",lambda request:web_requests.append(request.url)
@@ -87,12 +122,12 @@ def verify(public,output,executable=None):
                 "unmapped_author_residue":content.replace(f"H\t{first_key[0]}\t", "H\t99999\t",1),
                 "wrong_residue_symbol":content.replace(f"\t{sequence[insertion_position-1]}\t{metric}\t",
                     f"\t{incorrect_symbol}\t{metric}\t",1),
-                "wrong_insertion_code":content.replace(f"\t{first_key[1]}\t", "\t.\t",1),
+                "wrong_insertion_code":wrong_insertion_content,
             })
             assert "author chain does not match" in boundary_errors["wrong_chain"],boundary_errors
             assert "unmapped or absent" in boundary_errors["unmapped_author_residue"],boundary_errors
             assert "residue symbol does not match" in boundary_errors["wrong_residue_symbol"],boundary_errors
-            assert "accepted" not in boundary_errors["wrong_insertion_code"],boundary_errors
+            assert "residue symbol does not match" in boundary_errors["wrong_insertion_code"],boundary_errors
             boundary_evidence.update(boundary_errors)
             page.locator("#propertiesToggle").click()
             expect(page.locator("#importStructurePositionMetrics")).to_be_enabled()
@@ -115,17 +150,25 @@ def verify(public,output,executable=None):
             page.locator("#pos").press("Enter")
             page.locator(f'.property-track [data-source-position="{insertion_position}"]').click()
             expect(page.locator("#propertyReadout")).to_contain_text(
-                f"{metric} · Structure position track · {insertion_position} {sequence[insertion_position-1]} · 0.25 {unit}")
+                f"{metric} · Structure position track · {insertion_position} {sequence[insertion_position-1]} · {first_value:g} {unit}")
             page.locator("#structureColor").select_option("positionMetric")
-            expect(page.locator("#structurePalette")).to_contain_text("6MXR.cif · chain H · 0.25–0.75 fixture score",timeout=20000)
+            expect(page.locator("#structurePalette")).to_contain_text("6MXR.cif · chain H",timeout=20000)
             color=page.evaluate("""()=>{
               const key=coordinates.mapping[view.position-1];
               const atom=fixedModel.selectedAtoms({chain:coordinates.chain,resi:key[0],icode:key[1]||" ",atom:"CA"})[0];
               return {structureId:activeStructurePositionMetric.structureId,
                 author:[key[0],key[1]],color:structurePositionMetricColor(coordinates,activeStructurePositionMetric)(atom)};
             }""")
-            assert color=={"structureId":structure_id,"author":first_key,"color":"#76aec3"},color
+            assert color["structureId"]==structure_id and color["author"]==first_key,color
+            assert isinstance(color["color"],str) and color["color"].startswith("#"),color
             page.screenshot(path=str(output.with_name("structure-position-linked.png")))
+            page.locator("#style").select_option("Cartoon")
+            page.locator("#fit").click()
+            page.wait_for_timeout(250)
+            page.screenshot(path=str(output.with_name("structure-position-fit.png")))
+            page.locator("#focusResidue").click()
+            page.wait_for_timeout(250)
+            page.screenshot(path=str(output.with_name("structure-position-focused.png")))
 
             page.locator("#model").select_option(value=other_structure_id)
             expect(page.locator("#coordinate")).to_contain_text("Chain H",timeout=30000)
@@ -146,7 +189,7 @@ def verify(public,output,executable=None):
             page.locator("#propertiesToggle").click()
             expect(page.locator("#positionMetric")).to_have_value(track_key,timeout=20000)
             expect(page.locator("#propertyReadout")).to_contain_text(
-                f"{metric} · Structure position track · {insertion_position} {sequence[insertion_position-1]} · 0.25 {unit}")
+                f"{metric} · Structure position track · {insertion_position} {sequence[insertion_position-1]} · {first_value:g} {unit}")
             expect(page.locator("#structurePalette")).to_contain_text("6MXR.cif · chain H",timeout=20000)
 
         first=run(db,output.parent,False,executable,exercise)
@@ -157,18 +200,25 @@ def verify(public,output,executable=None):
             row=database.execute("SELECT hash FROM structure_position_metric WHERE structure_id=? LIMIT 1",
                                  (structure_id,)).fetchone()
             source_bytes=database.execute("SELECT bytes FROM source WHERE hash=?",(row["hash"],)).fetchone()[0]
-        assert [value["value"] for value in stored["values"]]==[0.25,0.75]
+        assert [value["value"] for value in stored["values"]]==[first_value,second_value]
         assert [value["position"] for value in stored["values"]]==[insertion_position,second_position]
         assert stored["values"][0]["insertion_code"]==first_key[1]
         assert other["selected"] is None and other["tracks"]==[]
         assert source_bytes==content.encode("utf-8")
+        with project.connection(db) as database:
+            imported_rows=database.execute("SELECT COUNT(*) FROM structure_position_metric WHERE structure_id=?",
+                                           (structure_id,)).fetchone()[0]
+        assert imported_rows==expected_rows,(imported_rows,expected_rows)
         external=[url for url in web_requests if urlsplit(url).hostname not in {"127.0.0.1","localhost","::1"}]
         assert not external,external
         output.write_text(json.dumps({"source_gui":first,"reopen_gui":second,"coordinate_file":cif_path.name,
             "coordinate_sha256":coordinate_hash,"sequence_length":len(sequence),"structure_id":structure_id,
             "other_structure_id":other_structure_id,"author_chain":"H","author_residue":first_key,
             "sequence_position":insertion_position,"residue":sequence[insertion_position-1],
-            "synthetic_metric":metric,"values":[0.25,0.75],"structure_specific_scope":True,
+            "metric":metric,"metric_unit":unit,"metric_row_count":imported_rows,
+            "metric_input_sha256":hashlib.sha256(content.encode("utf-8")).hexdigest(),
+            "real_external_output":bool(metrics_path),"synthetic_fixture":not bool(metrics_path),
+            "individual_metric_values_in_evidence":False,"structure_specific_scope":True,
             "boundary_errors":boundary_evidence,"wrong_chain_and_residue_rejected":True,
             "other_structure_track_hidden":True,"source_bytes_match":True,"external_network_requests":external},
             indent=2),encoding="utf-8")
@@ -179,5 +229,6 @@ if __name__=="__main__":
     parser.add_argument("public",type=Path)
     parser.add_argument("output",type=Path)
     parser.add_argument("--executable",type=Path)
+    parser.add_argument("--metrics-file",type=Path)
     args=parser.parse_args()
-    verify(args.public,args.output,args.executable)
+    verify(args.public,args.output,args.executable,args.metrics_file)

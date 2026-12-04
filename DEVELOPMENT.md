@@ -607,14 +607,14 @@ Q1・Q3・Q5・Q7・Q27・Q28・Q33・Q35、R-13・R-17・R-27・R-32・R-34、A
 | R-20 | 連続的な縮尺（Q20–Q23, Q35） | 実装中 | whole-record.png・zoomed-codon.png・workspace.json | 全長から1 ntまでの連続拡大、分割コドンの元位置、抗体番号の領域帯、環状マップへの位置反映を確認。 |
 | R-21 | プラスミド（Q1, Q2, Q21） | 実装中 | workspace.json・test_properties.py・properties.json | 環状マップ、逆鎖分割注釈、組成、GC、一本鎖質量を照合。発現カセットとその他のプラスミド指標が残る。 |
 | R-22 | アラインメントと一致度（Q1, Q2, Q5, Q19, Q29） | 実装中 | test_pairwise.py・aligned-reference.json・priority-four/library-design-20261203/source・package/library-replay.json | 全長整列、IMGT・Kabat比較、任意範囲の共通参照比較に加え、抽出FeatureをProject DNAと同じSequencesビューで比較。Germline参照と参照に依存しない多重整列が残る。 |
-| R-23 | 配列上の注釈・位置依存指標（Q20, Q22, Q24, Q32） | 実装中 | regions.json・properties.json・tests/test_mature_coordinates.py・priority-four/library-design-20261203/package/library-region-registered.png・priority-two/static-sap-20261203/sap-gdpa1-replay.json | 原本注釈、位置、Feature qualifierの複数値と出典、領域別集計、局所GC、残基疎水性、構造別SAP残基トラックを確認。外部位置指標の実データ候補間比較等が残る。 |
+| R-23 | 配列上の注釈・位置依存指標（Q20, Q22, Q24, Q32） | 実装中 | regions.json・properties.json・tests/test_mature_coordinates.py・priority-four/library-design-20261203/package/library-region-registered.png・priority-two/static-sap-20261203/sap-gdpa1-replay.json・priority-two/ac15-freesasa-20261204/summary.json | 原本注釈、位置、Feature qualifierの複数値と出典、領域別集計、局所GC、残基疎水性、構造別SAPに加え、6MXRの外部FreeSASA残基別ASAを配列トラックへ結合。候補間の比較や他指標の外部入力は残る。 |
 | R-24 | 配列着色・検索（Q5, Q24, Q36） | 実装中 | workspace.json・numbering.json・properties.png | 完全一致検索と選択の強調、CDR帯、差異、局所GC、残基疎水性を確認。指定区間だけの検索と他の着色方式が残る。 |
 | R-25 | 構造表示・比較（Q2, Q5, Q22, Q24, Q33） | 実装中 | overlay.json・properties.json・priority-two/static-sap-20261203/sap-gdpa1-replay.json | 公開1IGTの番号、Cα整列、範囲フィット、視点同期、疎水性表面に加え、公開mmCIF鎖のSAP色・位置選択同期を確認。表面電荷、複合体文脈、修飾の表示が残る。 |
-| R-26 | 複数構造と代表構造（Q33） | 実装中 | desktop.py・priority-two/static-sap-20261203/sap-gdpa1-replay.json | 構造別SAPと明示した代表構造値を同一構造ID・配列・パラメータに結び、代表選択・色切替・再起動後の値を公開2構造で照合。複数構造を持つ同一抗体での比較評価は残る。 |
+| R-26 | 複数構造と代表構造（Q33） | 実装中 | desktop.py・priority-two/static-sap-20261203/sap-gdpa1-replay.json・priority-two/ac15-freesasa-20261204/summary.json | 構造別SAPと明示した代表構造値を同一構造ID・配列・パラメータに結び、表示構造の切替だけでは代表値を変えず、6MXRの外部残基値も他の登録構造へ継承しないことを確認。複数構造を持つ同一抗体での研究比較評価は残る。 |
 | R-27 | 基本グラフ（Q3, Q5, Q20, Q27–Q30, Q38） | 実装中 | workspace.json・measurements.json・reference-replay.json | 個別点、平均とSD/SEM、2軸散布図とPearson r、候補ごとに値が一意な場合の縦棒を確認。参照ヒストグラムに単位付き指標・件数軸と候補値を重ね、点から候補へ戻り、出典付きExcel・候補名付きPNGを出力。追加の図種、実測研究案件での確認が残る。 |
 | R-28 | 多変量解析・候補選定支援（Q30, Q31） | 未確認 | — | 計算特徴量だけから座標を作る方法・欠測処理を検証する。 |
 | R-29 | 内部計算（Q1–Q4, Q11, Q20, Q21, Q29, Q35, Q42） | 実装中 | test_project.py・test_properties.py・properties.json | 完全CDSの翻訳と配列基本量を照合。コドン・RNA、開発適性、参照系の検証が残る。 |
-| R-30 | 外部計算の連携（Q4, Q7, Q32, Q33） | 実装中 | imports.py | 定型表で外部スカラーを登録。構造・残基単位の結果が残る。 |
+| R-30 | 外部計算の連携（Q4, Q7, Q32, Q33） | 実装中 | imports.py・tests/generate_freesasa_structure_metrics.py・priority-two/ac15-freesasa-20261204/summary.json | 定型表に加え、公開FreeSASA RSAの残基結果を構造・著者座標に結び付けて登録、表示、保存再開。外部ジョブ実行は行わず、外部結果形式と実研究データの追加確認が残る。 |
 | R-31 | 基本的な検証（Q2, Q14, Q15, Q35） | 実装中 | native-files.json・public-cds.json | 重複、注釈成熟領域、推定禁止の境界、翻訳・構造への対応を確認。実納品ファイルの検証が残る。 |
 | R-32 | 再現性と結果の再利用（Q11, Q35, Q38, Q42） | 実装中 | project.py・priority-two/static-sap-20261203/sap-gdpa1-replay.json | SAP結果に座標ファイル・配列・方法版・条件ハッシュを結び、同条件再要求で一度だけ保存・再利用し、プロジェクト再開後の値を照合。全計算の参照実装との再現比較は残る。 |
 | R-33 | インポート（Q1, Q7, Q14, Q28, Q32） | 実装中 | public-snapgene.json・native-files.json・priority-four/library-design-20261203/source・package/library-replay.json・priority-four/library-design-20261203/source・package/library-replay.json | 公開`.dna`とExcelをProjectへ取り込み、SnapGene全レコードと合成GenBank選択領域のLibrary出典・配列・SHAを照合。Excel定量表と委託先の実受領案件が残る。 |
@@ -644,7 +644,7 @@ Q1・Q3・Q5・Q7・Q27・Q28・Q33・Q35、R-13・R-17・R-27・R-32・R-34、A
 | AC-12 | IgG、VHH、多重特異性抗体、ADCを登録 | 実装中 | workspace.png | 親子行を確認。4形式の登録とADC分布を照合する。 |
 | AC-13 | 同一抗体の複数構造を比較 | 実装中 | representative.json・overlay.json | 同一候補で表示切替・再起動後も代表値を保持。明示変更でのみ値が変わる。実研究案件の受入が残る。 |
 | AC-14 | PCA等で未測定候補を観察 | 未確認 | — | 未測定候補を含む検証集合で座標を照合する。 |
-| AC-15 | 外部計算結果を取り込む | 一部検証（構造別残基のソース/配布GUI） | tests/test_structure_position_metrics.py・tests/structure_position_metrics_replay.py・docs/evidence/windows/priority-two/structure-position-metric-20261204/ | 既存の候補/構造スカラーに加え、構造ID・著者鎖/番号/挿入コード・残基記号を照合して残基別結果を配列ビューと同じ構造の色付けへ連動。保存/再開と別構造での非表示をソース/配布GUIで確認。合成値による操作検証であり、実際の外部計算出力を使った受入は未確認。 |
+| AC-15 | 外部計算結果を取り込む | 一部検証（公開FreeSASA出力をソース/配布GUIで登録・観察・再開） | tests/test_structure_position_metrics.py・tests/structure_position_metrics_replay.py・tests/generate_freesasa_structure_metrics.py・docs/evidence/windows/priority-two/ac15-freesasa-20261204/summary.json | 6MXRの実外部残基別ASA 219行を構造ID・著者鎖/番号/挿入コード・残基記号で配列位置へ写像し、配列ビュー、同構造の着色、保存再開、別構造での非表示をソース/配布GUIで確認。外部予測形式全般、実研究者データ、AC-15全体は未完了。 |
 | AC-16 | 改変配列の納品 | 実装中 | design.py・desktop.py・tests/test_design.py・priority-three/undo-redo-20261201/package/library-replay.json・priority-four/library-design-20261203/source/library-replay.json・priority-four/library-design-20261203/package/library-replay.json | 注釈DNAのCDS/成熟翻訳・フレーム/停止警告、Library領域を使った置換後FASTA全配列、Project登録と元Featureハッシュ履歴をソース/配布GUIで確認。合成fixtureであり、生物活性と研究者の検収は未確認。 |
 | AC-17 | プロジェクトを閉じて再開 | 実装中 | priority-three/ac17-resume-20261201/source・package/workspace-replay.json・package/panes/pane-replay.json・priority-three/undo-redo-20261201/package/library-replay.json・public-detached-20261202-run6/source・package/pane-replay.json・public-detached-20261203/summary.json・priority-four/library-design-20261203/source/library-replay.json・priority-four/library-design-20261203/package/library-replay.json | 合成案件のデータ、位置、比較範囲/軸、構造/カメラ、テーマ、レイアウト、ノートとBookmarkを再起動後に照合。公開2H2/3C1観察に加え、成熟領域欠失の配列・設計名・Library状態を復元。実研究者評価は未確認。 |
 | AC-18 | ペインを非表示・最大化・別ウィンドウ化 | 実装中 | priority-three/ac17-resume-20261201/source/panes・package/panes/pane-replay.json・priority-two/package/current/workspace-package-20261201/workspace-replay.json・public-detached-20261202-run6/source・package/pane-replay.json・public-detached-20261203/summary.json | 現行ソース/配布GUIで非表示/再表示、最大化/復帰、独立窓、候補/残基/カメラ同期、配置保存・再起動、Dockを照合。公開例は単一モニター。複数モニター/DPIと研究者受入は対象外。 |
@@ -664,15 +664,15 @@ Q1・Q3・Q5・Q7・Q27・Q28・Q33・Q35、R-13・R-17・R-27・R-32・R-34、A
 | V-06 | ヒト・マウス標準参照とCHO等の扱い、参照切り替えのライセンス境界 | 未確認 | — | 生物種と宿主の参照条件を別々に検証する。 |
 | V-07 | 配列一致度、CDR境界、Germline、tAI/CAI、局所RNA指標等の計算定義 | 実装中 | alignment.py・test_pairwise.py | 全長整列の採点・一致分母を明示し手計算で照合。公式IMGTとKabat境界・挿入順を1IGT・1MCP・2FB4で照合。Germline、宿主依存指標が残る。 |
 | V-08 | PCA・クラスタリングの特徴量選定、集約・正規化、欠測処理 | 未確認 | — | 特徴量・距離・正規化・欠測の判断を検証する。 |
-| V-09 | 塩基、翻訳残基、成熟配列、番号付け、構造座標の対応 | 実装中 | public-cds.json・public-structure.json・native-files.json・priority-three/public-detached-20261202-run6/source・package/pane-replay.json・public-detached-20261203/summary.json・priority-four/library-design-20261203/source/library-replay.json・priority-four/library-design-20261203/package/library-replay.json・priority-two/static-sap-20261203/sap-gdpa1-replay.json | 塩基→翻訳→成熟鎖、公開2H2/3C1のIMGT 58→配列53→構造53、設計時CDS/成熟領域、Feature向き・部品座標に加え、GDPa1配列53→1N8Z Chain B author 36→SAP色を照合。 |
-| V-10 | ADC、糖鎖、複合体、修飾、複数構造の必要なデータ表現範囲 | 未確認 | structures.py | 1モデルの正確な鎖を対象とする。ADC・糖鎖・修飾や部分構造は要検証。 |
+| V-09 | 塩基、翻訳残基、成熟配列、番号付け、構造座標の対応 | 実装中 | public-cds.json・public-structure.json・native-files.json・priority-three/public-detached-20261202-run6/source・package/pane-replay.json・public-detached-20261203/summary.json・priority-four/library-design-20261203/source/library-replay.json・priority-four/library-design-20261203/package/library-replay.json・priority-two/static-sap-20261203/sap-gdpa1-replay.json・priority-two/ac15-freesasa-20261204/summary.json | 塩基→翻訳→成熟鎖、公開2H2/3C1のIMGT 58→配列53→構造53、設計CDS/成熟領域、Feature/部品座標、GDPa1配列53→1N8Z Chain B author 36→SAP色に加え、6MXR author H 52A Pro→配列53→外部ASA色を照合。 |
+| V-10 | ADC、糖鎖、複合体、修飾、複数構造の必要なデータ表現範囲 | 未確認（限定確認あり） | structures.py・priority-two/ac15-freesasa-20261204/summary.json | 6MXRの1モデルで計算対象として報告されたタンパク質鎖H/L/A/Bを使い、H鎖値を構造別表示した。ADC、糖鎖・修飾の残基同定や複合体データ範囲は未検証。 |
 | V-11 | pywebview＋Mol*等の性能・配布・別ウィンドウ動作、既存コードとの適合 | 実装中 | priority-three/ac17-resume-20261201/source・package/panes/pane-replay.json・bundle-integrity.json・public-detached-20261202-run6/source・package/pane-replay.json・public-detached-20261203/summary.json | 現行Windows配布EXEで公開構造の別窓表示、8値カメラ同期/復元、配置保存、再起動、Dockを確認。DPI/複数モニター、他環境の配布検証が残る。 |
 | V-12 | SQLite・ファイル保存、参照データの更新・固定、バックアップ | 実装中 | project.py・references.py・test_project.py・test_references.py・priority-four/library-design-20261203/source/library-replay.json・priority-four/library-design-20261203/package/library-replay.json | SQLite取込と再起動、Library`.ail`のFeature配列・元qualifier・原本バイト/ハッシュ、SP領域の出典、設計削除とFeature置換のProject保存を確認。参照は案件外の端末内ライブラリでハッシュ固定。破損参照とバックアップ復元が残る。 |
 | V-13 | 基本版とDesign/Advancedの指標・編集境界、価格と認証 | 未確認 | GOAL.md | 仕様境界に従う。価格・認証方式は依頼者未決定。 |
 | V-14 | ローカルLLM接続、MCP、操作権限、承認と外部通信 | 未確認 | — | ローカル接続、対象・操作権限、確認要件を検証する。 |
 | V-15 | OS、インストール、配布・更新方式、企業ポリシー | 実装中 | build.ps1・windows/desktop.json | 同一Windows端末の配布物で再走。クリーン環境・企業ポリシーは未確認。 |
 | V-16 | 実データでの性能測定と受入基準 | 実装中 | catalog-performance.json | 合成3規模のSQLite実測。実データ・GUI・受入値を照合する。 |
-| V-17 | 着色同期、表示・プロット集合の操作、参照と選択状態のUI | 実装中 | priority-three/matrix-selection-20261201/source・package/workspace-replay.json・ac17-resume-20261201/source・package/panes/pane-replay.json・reference-replay.json・public-detached-20261202-run6/source・package/pane-replay.json・public-detached-20261203/summary.json・priority-two/static-sap-20261203/sap-gdpa1-replay.json | 表範囲→1/2指標プロット、欠測・公開2H2/3C1測定値、IMGT位置、構造、カメラ・選択に加え、計算済み構造固有SAP色と2候補Plotの保存再開を実GUIで照合。番号付け等の残る経路と研究者評価は未完了。 |
+| V-17 | 着色同期、表示・プロット集合の操作、参照と選択状態のUI | 実装中 | priority-three/matrix-selection-20261201/source・package/workspace-replay.json・ac17-resume-20261201/source・package/panes/pane-replay.json・reference-replay.json・public-detached-20261202-run6/source・package/pane-replay.json・public-detached-20261203/summary.json・priority-two/static-sap-20261203/sap-gdpa1-replay.json・priority-two/ac15-freesasa-20261204/summary.json | 表範囲→1/2指標Plot、測定値、IMGT位置、構造、カメラ・選択、計算SAP色に加え、外部FreeSASA値の実配列表示・同じ構造の色・Focus操作・保存再開をソース/配布GUIで照合。残る番号付け経路と研究者評価は未完了。 |
 | V-18 | 参考製品の正式な特定、英語UI・テーマ等のデザイン詳細 | 実装中 | SCIENTIFIC_UX.md | Jalview・IGVの一次資料を参照。外観の参照製品の正式名称とテーマは未確定。 |
 
 ## 2026-11-27 座標連動の検証
@@ -1463,3 +1463,17 @@ FreeSASAによる独立SASA比較も評価したが、このWindows/Python 3.12�
 公開SnAggRの6MXR.cif（SHA-256 `cfa925a647a7cb97c07a4f13a7632ee7a6bdfdad1033d9f4a21c679f255a95b6`）をローカルから読込み、鎖Hの著者残基52A・Proが配列位置53へ対応することを使った。値0.25/0.75は入力経路を確認するための明示的な合成fixtureであり、論文値・実験値・公開計算結果ではない。別の登録構造ID、誤鎖、存在しない著者番号、挿入コード違い、残基記号違いの入力を拒否し、レビュー後の保存、構造色付け、別構造への切替、プロジェクト再開後の選択/色復元をソースGUIで確認した。WebView2は`158.0.4370.45`、再開後を含む両replay helper結果は`pass=true`、画面上の例外・外部ネットワーク要求は0。期待される無効入力の拒否は再走スクリプトの境界結果に保存する。
 
 入力パーサ/SQLite結合の回帰試験16件と製品全体の241件（17.81秒）、Python/JavaScript構文検査、`git diff --check`は通過した。ソース版とPyInstaller配布版で同じ公開構造GUI経路を実行し、WebView2 `158.0.4370.45`、保存再開、別構造での非表示、外部通信0件を確認した（[ソース版](docs/evidence/windows/priority-two/structure-position-metric-20261204/source-replay.json)、[配布版](docs/evidence/windows/priority-two/structure-position-metric-20261204/package-replay.json)、[画面](docs/evidence/windows/priority-two/structure-position-metric-20261204/structure-position-linked.png)）。更新ZIPはCRC errorなし、内包workspace.jsとREADMEはソースと一致。EXE SHA-256 `d9fd11deedc573d567e4b3d4c62fbd82a2e32b0436fc61042f6f726cc4b15873`、ZIP SHA-256 `53797ab91f12376b8cf8a1459cf16f38ba921e0c39d2098f6fb75757a402341c`。実際の外部計算出力での科学値照合と全体受入AC-15は残る。
+
+## 2026-12-04 AC-15 FreeSASA実出力の構造位置連動
+
+対象は聞き取りQ4・Q7・Q32・Q33、要求R-23・R-26・R-30、受入AC-15、技術検証V-09・V-10・V-17。外部計算をアプリ内に抱え込まず、結果を再現可能な由来とともに読み込み、対象構造・残基・配列位置・色を行き来できることを検証した。絶対SASAを含むFreeSASA RSA形式とShrake–Rupleyの条件は[FreeSASA CLI documentation](https://freesasa.github.io/doxygen/CLI.html)に記載される。
+
+公開RCSB 6MXR座標（SHA-256 `cfa925a647a7cb97c07a4f13a7632ee7a6bdfdad1033d9f4a21c679f255a95b6`）からアプリが生成した登録表示座標PDB（SHA-256 `1a41d1d6490f5ba04c692525dd9fd159dec239e9254bece7bfe9663fde986402`）と完全一致する入力を、FreeSASA CLI 2.1.2で計算した。計算はShrake–Rupley、ProtOr半径、1.40 Åプローブ、960点、タンパク質鎖H/L/A/Bを含む座標文脈。取り込んだ指標はRSA出力の残基ごとのabsolute total SASA（Å²）であり、relative値、実験測定値、SAP、凝集予測として扱わない。FreeSASA CLIは評価用に一時取得し、製品依存や配布物には追加していない。
+
+重鎖の登録配列長236残基のうち座標で観測・対応した219位置に219値があり、対応済み位置での欠測は0、挿入コード付き位置は7。著者鎖Hの52A Proを配列位置53へ結び、配列プロパティ表示、同じ構造の残基着色、Cartoon/Fit/Focus、保存・再開で照合した。指標行は単位・条件・出典を保持し、別の登録構造へ切替えるとそのトラックは表示されない。
+
+ソース版と現行配布版のWindows GUI再走は両方で取込前後・再開後が通過し、WebView2は158.0.4370.45、予期しないJavaScript例外0、外部ネットワーク要求0。誤鎖、未対応の著者座標、誤残基記号、挿入コードを落として生じる座標/残基不一致はそれぞれ拒否された。挿入コード境界は他の同じ著者番号行を除いて試し、重複行拒否に紛れないことを確認した。集約結果は[AC-15証拠](docs/evidence/windows/priority-two/ac15-freesasa-20261204/summary.json)に記録した。座標原本、RSA、個別残基の値、Project、スクリーンショットはローカル`tmp/ac15-dssp-20261204/`に保持し、集約JSONには個別値を含めない。
+
+変更後の全回帰試験241件（17.47秒）、再走/生成スクリプトのPython構文、集約JSONの読込、`git diff --check`が通過した。製品実行コードと依存一覧は変更していない。
+
+この結果は一つの公開構造で外部結果の著者座標→配列位置→同構造上の表示/色を確認した部分証拠であり、別ツール形式、候補間の実研究比較、修飾・糖鎖を含む分子範囲、研究者による受入を検証していない。AC-15および製品全体の合格は宣言しない。製品コード・実行依存・ライセンス区分は変更していない。
