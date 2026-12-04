@@ -58,6 +58,15 @@
     "imported_source_bytes_match": true,
     "executable_sha256": "d9fd11deedc573d567e4b3d4c62fbd82a2e32b0436fc61042f6f726cc4b15873"
   },
+  "local_dist_distribution_integrity": {
+    "executable_path": "dist/AntibodyInsight/AntibodyInsight.exe",
+    "windows_zip_path": "dist/AntibodyInsight-Windows-x64.zip",
+    "windows_zip_bytes": 50760051,
+    "windows_zip_sha256": "53797ab91f12376b8cf8a1459cf16f38ba921e0c39d2098f6fb75757a402341c",
+    "zip_crc_check": "passed",
+    "bundled_executable_matches_replayed_executable": true,
+    "scope_note": "This AC-15 replay covers the local dist artifact, not the separate executable hash recorded in other current-build evidence."
+  },
   "rejected_boundary_inputs": {
     "wrong_chain": true,
     "unmapped_author_residue": true,
