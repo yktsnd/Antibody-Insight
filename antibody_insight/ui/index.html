@@ -116,6 +116,19 @@
 <textarea id="measurementText" rows="3"></textarea><button id="reviewPaste">Review table</button></details>
 <div id="preview"></div><div id="importError" role="alert"></div><button id="confirm" hidden>Save reviewed records</button></dialog>
 <dialog id="noteDialog"><form method="dialog"><button aria-label="Close" class="close">×</button></form><h2>Project note</h2><textarea id="noteText" rows="10"></textarea><button id="saveNote">Save note</button></dialog>
+<dialog id="candidateDetailsDialog" class="candidate-details-dialog"><form method="dialog"><button aria-label="Close" class="close">×</button></form><h2>Candidate molecular details</h2><p id="candidateDetailsName" class="candidate-details-name"></p>
+<div class="candidate-details-grid">
+<label>Candidate format<input id="candidateMoleculeFormat" maxlength="20000"></label>
+<label>Payload / drug<textarea id="candidatePayload" rows="2" maxlength="20000"></textarea></label>
+<label>Linker<textarea id="candidateLinker" rows="2" maxlength="20000"></textarea></label>
+<label>Drug conjugation / binding sites<textarea id="candidateConjugationSites" rows="3" maxlength="20000"></textarea></label>
+<label>DAR distribution<textarea id="candidateDarDistribution" rows="3" maxlength="20000"></textarea></label>
+<label>Source<textarea id="candidateDetailsSource" rows="2" maxlength="20000"></textarea></label>
+<label>Conditions<textarea id="candidateDetailsConditions" rows="2" maxlength="20000"></textarea></label>
+<label>Other reported details<textarea id="candidateDetailsNotes" rows="3" maxlength="20000"></textarea></label>
+</div>
+<p class="candidate-details-boundary">Descriptions are stored as reported. Residue sites are not mapped to sequence or structure here. DAR remains a distribution and is not represented as one molecular structure.</p>
+<p id="candidateDetailsError" role="alert"></p><button id="saveCandidateDetails">Save details</button></dialog>
 <dialog id="recordsDialog"><form method="dialog"><button aria-label="Close" class="close">×</button></form><h2>Measurement records</h2><div id="recordRows"></div></dialog>
 <dialog id="referenceDialog"><form method="dialog"><button aria-label="Close" class="close">×</button></form><h2 id="referenceTitle">Reference distribution</h2><div id="referenceMetadata"></div><h3>Published members</h3><div id="referenceMembers"></div><h3>Candidate values</h3><div id="referenceCandidates"></div></dialog>
 <dialog id="structureDialog"><form method="dialog"><button aria-label="Close" class="close">×</button></form><h2>Structure values</h2><p id="structureTarget"></p><p id="representativeStatus"></p>

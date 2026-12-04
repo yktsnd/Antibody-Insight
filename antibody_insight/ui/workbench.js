@@ -2,6 +2,12 @@
 const by = id => document.getElementById(id);
 const api = () => window.pywebview.api;
 let detachedPaneId=null, nativeWindowId="main";
+const candidateMetadataInputs=[
+  ["molecule_format","candidateMoleculeFormat"],["payload","candidatePayload"],
+  ["linker","candidateLinker"],["conjugation_sites","candidateConjugationSites"],
+  ["dar_distribution","candidateDarDistribution"],["source","candidateDetailsSource"],
+  ["conditions","candidateDetailsConditions"],["notes","candidateDetailsNotes"],
+];
 const node = (tag, text) => {
   const el = document.createElement(tag);
   if (text != null) el.textContent = text;
@@ -62,6 +68,14 @@ function save(forceFields=[]) {
 }
 function selectedComponent() {return project?.components.find(r => r.id === view.component);}
 function owner(id) {return project?.candidates.find(c => c.id === id)?.label || "";}
+function openCandidateDetails(candidate) {
+  const details=candidate.molecular_details||{};
+  by("candidateDetailsDialog").dataset.candidate=candidate.id;
+  by("candidateDetailsName").textContent=candidate.label;
+  by("candidateDetailsError").textContent="";
+  for(const [key,id] of candidateMetadataInputs)by(id).value=details[key]||"";
+  by("candidateDetailsDialog").showModal();
+}
 async function setProject(data) {
   ticket++; refTicket++; modelTicket++; referenceTicket++;
   comparison=null;referenceComparison=null;
@@ -233,7 +247,18 @@ function drawTree() {
       const target=parts.find(p=>p.id===view.component)||parts[0];
       if(target&&target.id!==view.component)select(target.id).catch(report);
     };
-    identity.append(candidateSwatch(c.id),selectCandidate);head.append(identity);
+    const detailsButton=node("button","i");detailsButton.className="candidate-details-button";
+    detailsButton.setAttribute("aria-label","Molecular details for "+c.label);
+    detailsButton.title=c.molecular_details?.molecule_format
+      ?"Molecular details · "+c.molecular_details.molecule_format:"Candidate molecular details";
+    detailsButton.dataset.hasDetails=String(Boolean(c.molecular_details&&
+      Object.values(c.molecular_details).some(value=>Boolean(value))));
+    detailsButton.onclick=event=>{
+      event.preventDefault();event.stopPropagation();
+      const current=project?.candidates.find(candidate=>candidate.id===c.id);
+      if(current)openCandidateDetails(current);
+    };
+    identity.append(candidateSwatch(c.id),selectCandidate,detailsButton);head.append(identity);
     head.append(...keys.map(key=>matrixCell(values.get(key).get(c.id),c.id,key,c.label)));
     group.append(head);
     for (const part of parts) {
@@ -2173,6 +2198,16 @@ action("setRepresentative",async()=>{
 });
 action("style",()=>{view.style=by("style").value;highlight();return save();},"change");action("fit",()=>{viewer.zoomTo();viewer.render();});
 action("note",()=>{by("noteText").value=view.note;by("noteDialog").showModal();});
+action("saveCandidateDetails",async()=>{
+  const session=project?.session,candidate=by("candidateDetailsDialog").dataset.candidate;
+  const metadata=Object.fromEntries(candidateMetadataInputs.map(([key,id])=>[key,by(id).value]));
+  by("candidateDetailsError").textContent="";
+  try{
+    const updated=await api().save_candidate_metadata(session,candidate,metadata);
+    if(project?.session!==session)return;
+    project=updated;drawTree();by("candidateDetailsDialog").close();msg("Candidate details saved.");
+  }catch(error){by("candidateDetailsError").textContent=error.message||String(error);}
+});
 action("bookmarks",async()=>{
   bookmarkList(await api().bookmarks(project.session));
   by("bookmarkName").value=by("bookmarkStatus").textContent="";
