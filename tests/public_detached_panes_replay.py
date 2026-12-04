@@ -565,15 +565,53 @@ def exercise(path, out, executable, setup):
         assert docked_range_visibility["selected"] == region_end-region_start+1 and \
             docked_range_visibility["visible"] == region_end-region_start+1, docked_range_visibility
         expect(main.locator("#coordinate")).to_contain_text(range_label)
+
+        # Hiding and restoring a pane must preserve the observation and reveal its full range.
+        main.locator("#layoutMenu").click()
+        dialog = main.locator("#layoutDialog")
+        expect(dialog).to_be_visible()
+        sequence_visibility = main.locator("#paneVisibility label").filter(
+            has_text="Sequences").locator('input[type="checkbox"]')
+        expect(sequence_visibility).to_be_checked()
+        sequence_visibility.uncheck()
+        expect(main.locator("#sequences")).to_be_hidden()
+        hidden_state = wait_page_view(main, lambda state:
+            "sequences" in state.get("presentation", {}).get("hidden", []) and
+            state.get("sequenceRange") == {"component": heavy_3c1, "start": region_start, "end": region_end})
+        assert hidden_state.get("position") == active_region_position, hidden_state
+        sequence_visibility.check()
+        expect(main.locator("#sequences")).to_be_visible()
+        main.locator('#layoutDialog button[aria-label="Close"]').click()
+        expect(dialog).to_be_hidden()
+        deadline = time.monotonic() + 8
+        restored_range_visibility = visible_selected_range(main)
+        while (restored_range_visibility["visible"] != region_end-region_start+1 and
+               time.monotonic() < deadline):
+            time.sleep(.1)
+            restored_range_visibility = visible_selected_range(main)
+        assert restored_range_visibility["selected"] == region_end-region_start+1 and \
+            restored_range_visibility["visible"] == region_end-region_start+1, restored_range_visibility
+        shown_state = wait_page_view(main, lambda state:
+            "sequences" not in state.get("presentation", {}).get("hidden", []) and
+            state.get("sequenceRange") == {"component": heavy_3c1, "start": region_start, "end": region_end})
+        assert shown_state.get("position") == active_region_position, shown_state
+        expect(main.locator("#coordinate")).to_contain_text(range_label)
+        result["pane_visibility"] = {"sequences_hidden_and_restored": True,
+                                     "selection_preserved_while_hidden": True,
+                                     "all_selected_residues_visible_after_restore": True,
+                                     "selected": restored_range_visibility["selected"],
+                                     "visible": restored_range_visibility["visible"]}
         result["rejoin"] = {"both_panes_docked": True,
                              "four_pane_workspace_restored": True,
                              "numbered_range_visible_in_sequence_pane": docked_range_visibility,
+                             "range_visible_after_hide_restore": restored_range_visibility,
                              "popped_panes_after_dock": docked.get("presentation", {}).get("poppedPanes", []),
                              "main_workspace_identity": main.locator("#identity").inner_text(),
                              "main_workspace_coordinate": main.locator("#coordinate").inner_text()}
         result["numbered_region_selection"]["preserved_after_dock"] = True
         result["numbered_region_selection"]["all_positions_visible_after_dock"] = True
         main.screenshot(path=str(out / "workspace-after-dock.png"))
+        main.screenshot(path=str(out / "workspace-after-pane-visibility-toggle.png"))
         assert not result["errors"], result["errors"]
 
     result["result"] = {"pass": True, "errors": result["errors"]}
