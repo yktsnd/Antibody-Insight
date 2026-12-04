@@ -4,6 +4,9 @@
   "source_worktree_changes": [
     "antibody_insight/ui/numbering.js",
     "antibody_insight/ui/workbench.js",
+    "antibody_insight/ui/workspace.js",
+    "tests/public_detached_panes_replay.py",
+    "DEVELOPMENT.md",
     "README.md"
   ],
   "traceability": {
@@ -38,6 +41,7 @@
     "scheme": "IMGT",
     "region": "CDR3",
     "sequence_range_1_based_inclusive": [96, 108],
+    "active_sequence_position": 102,
     "structure": "7DCC · Chain A",
     "mapped_positions": 13,
     "range_positions": 13,
@@ -46,17 +50,24 @@
     "both_region_controls_select_same_range": true,
     "unassigned_or_noncontiguous_assignments_leave_selection_unchanged": true,
     "range_restored_after_new_process": true,
-    "range_preserved_after_dock": true
+    "range_preserved_after_dock": true,
+    "range_visible_after_dock": {
+      "selected_positions": 13,
+      "visible_positions": 13,
+      "sequence_positions": [96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108]
+    }
   },
   "regression": {
-    "pytest": "241 passed in 18.12 s",
+    "pytest": "241 passed in 19.89 s",
     "python_compile": "passed",
     "javascript_syntax": "passed",
     "git_diff_check": "passed"
   },
   "distribution": {
     "tested_for_this_change": false,
-    "reason": "No dist folder was present; C: had 0.28 GiB free and G: had 0.26 GiB. A new package build was not attempted."
+    "reason": "An existing dist build predates this change; rebuilding was not attempted because C: had 0.24 GiB free and G: had 0.22 GiB.",
+    "baseline_executable_sha256": "D9FD11DEEDC573D567E4B3D4C62FBD82A2E32B0436FC61042F6F726CC4B15873",
+    "packaged_ui_assets_match_source": false
   },
   "artifacts": "Raw replay data, sequence, measurements, coordinates, and screenshots remain local under tmp/p3-numbered-region-20261204.",
   "not_assessed": [

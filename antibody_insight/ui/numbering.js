@@ -21,7 +21,7 @@ function selectNumberedRegion(domain,region) {
     msg("This numbered region does not map to one continuous sequence range.");return;
   }
   view.numberingRegion=region;
-  setSequenceRange(positions[0],positions.at(-1),positions[0]);
+  setSequenceRange(positions[0],positions.at(-1),Math.floor((positions[0]+positions.at(-1))/2));
 }
 
 function loadNumbering(id,scheme) {
