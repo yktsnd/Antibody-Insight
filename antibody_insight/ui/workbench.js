@@ -210,14 +210,15 @@ function drawTree() {
     if (!groups.has(component.candidate)) groups.set(component.candidate,[]);
     groups.get(component.candidate).push(component);
   }
-  const keys=metricColumns(), values=matrixValues(keys);
+  const keys=metricColumns(), values=matrixValues(keys), componentValues=componentMatrixValues(keys);
   tree.style.setProperty("--columns",keys.length?`minmax(133px,1.3fr) repeat(${keys.length},minmax(120px,1fr))`:"minmax(133px,1fr)");
   tree.style.setProperty("--matrix-min",133+120*keys.length+"px");
   const header=node("div");header.className="matrix-head";
   header.append(node("span","Candidate"),...keys.map(matrixColumn));
   tree.append(header);
   for (const c of matrixSort(project.candidates,values)) {
-    const parts = groups.get(c.id) || [];
+    const parts = componentMatrixSort(groups.get(c.id) || [],componentValues,
+      view.tableSort?.key,view.tableSort?.desc);
     if (![c.label,...parts.map(x=>x.label)].some(s => s.toLowerCase().includes(needle))) continue;
     const group = node("details"), head = node("summary");
     group.className = "candidate"; group.dataset.key = c.id;
@@ -236,11 +237,15 @@ function drawTree() {
     head.append(...keys.map(key=>matrixCell(values.get(key).get(c.id),c.id,key,c.label)));
     group.append(head);
     for (const part of parts) {
+      const row=node("div");row.className="component-row";row.dataset.key=part.id;
+      row.dataset.selected=String(part.id===view.component);
       const btn = node("button",part.label); btn.className="part"; btn.dataset.key=part.id;
       btn.setAttribute("aria-current",String(part.id===view.component));
       const badge=node("small",part.kind);badge.className="alphabet-badge";btn.prepend(badge);
       const size=node("small",part.size+" "+(part.kind==="DNA"?"nt":"aa"));size.className="component-size";btn.append(size);
-      btn.onclick = () => select(part.id).catch(report); group.append(btn);
+      btn.onclick = () => select(part.id).catch(report);
+      row.append(btn,...keys.map(key=>componentMatrixCell(componentValues.get(key).get(part.id),part,key)));
+      group.append(row);
     }
     tree.append(group);
   }

@@ -217,7 +217,10 @@ section {
 .candidate-value small{font-size:10px}
 .matrix-selection-tools{display:flex;align-items:center;gap:5px;min-height:27px}
 .matrix-selection-tools output{flex:1;min-width:0;color:var(--secondary);font-size:11px}
-.candidate .part{min-height:28px;justify-content:flex-start;gap:6px;border-radius:0}
+.component-row{display:grid;grid-template-columns:var(--columns);min-width:var(--matrix-min);align-items:stretch;border-top:1px solid var(--line)}
+.component-row[data-selected=true]{background:var(--active);color:var(--text-main)}
+.candidate .part{grid-column:1;width:100%;min-width:0;min-height:28px;justify-content:flex-start;gap:6px;border-radius:0}
+.component-value{display:grid;align-content:center;min-width:0;padding:4px 7px;border-left:1px solid var(--line);font-size:11px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .part .component-size{margin-left:auto;font-variant-numeric:tabular-nums}
 .alphabet-badge{font-size:10px;font-weight:650;border-radius:3px;padding:0 3px;border:1px solid var(--line)}
 .compact-dialog{width:min(420px,92vw)}

@@ -1553,3 +1553,33 @@ Cドライブの空きが85,741,568 bytesまで減少していることを確認
 同じ公開GUI再走のResults CSVを照合した後、旧PNG再走3件、`tests/__pycache__/`（2,158,255 bytes）、実行中プロセスがないpytest一時領域`%LOCALAPPDATA%\Temp\pytest-of-yukis\`（20,123,287 bytes）を削除した。古い出力を計25,131,077 bytes整理し、最新のPlots・Workbook・CSV・再開後画面を含む`tmp/ac08-bevacizumab-plot-csv-verified2-20261204/`は残した。整理後のCドライブ空きは約284MB。
 
 さらに`%LOCALAPPDATA%\Temp\`直下のAntibody Insight検証生成物92件を確認した。開発記録で端末内保管を指定した`antibody-insight-gdpa1-evidence`、`antibody-insight-gdpa1-public-data`、`antibody-insight-snaggr-sap-records-final-20261203`、`antibody-insight-bevacizumab-sap-final4-20261203`は保持した。記録参照がなく使用中プロセスもない旧再走87件を削除し、合計495,441,016 bytesを整理した。FreeSASA一時ソース複製`antibody-insight-ac08-freesasa-verify-20261203`だけは内部`.git`の隠し/読み取り専用属性に対する強制削除を自動ポリシーが拒否したため保持した。最後の確認時のCドライブ空きは776,916,992 bytes。現在のFreeSASA出力、製品配布物、最新のGUI生証拠には触れていない。
+
+# 2026-12-04 R-11/AC-12 構成要素別の指標表示（変更対象）
+
+根拠は本人のQ18・Q19・Q37、確定要求R-11、受入AC-12、データ表現範囲を調べるV-10。Q37では抗体を親行、可変数の構成要素を子行に展開する案Bを本人が選んでいる。R-11はIgGの固定HC/LC列を避け、候補ごとに任意個数の名称・種類・配列を扱うことを定める。
+
+変更前の実装照合では、SQLiteはcandidate→componentの一対多、一覧は親候補と構成要素子行を表示する一方、子行には種類・長さしかなく、component IDを持つCAI/tAI/RNA等の計算値は候補親行の集約に混ざっていた。列単位で値を選択・表示できても、どの構成要素に属するかを一覧から正しく確認できない。
+
+変更範囲は、既存の列選択を使い、候補由来の測定・集計値は親行に、component IDが記録された値は該当する子行に表示すること。データは既存SQLite集計から読み、英語GUIの一覧で表示する。分子形式用の固定列・IgG専用分岐・科学的数値の再計算は追加しない。
+
+表示後の数値ソートもQ18の操作条件に含むため、列ヘッダーでcomponent単位の指標を選んだときは、候補グループ内の子行だけを値で並べ替える。複数値・欠測値を単一値へ集約せず、曖昧な行は末尾に安定して残す。候補単位の値の既存ソートは維持する。
+
+正常例は1構成要素のVHH、2構成要素のIgG、3個以上の任意構成例で、異なる子要素に記録された計算値が各子行にのみ出ること。候補レベルの測定値は親行に残ること。境界例は計算値なし、値の欠測、同一要素の複数feature値、同一候補の別要素の値、および親行/子行選択の状態保持。payload/linker/conjugation-site/DARの保持・表示境界と、スナップショット/再開後の表示はV-10/AC-17の関連として別途受入条件に照合し、AC-12全体の合格をこの表示変更だけで宣言しない。
+
+## 実装・検証結果
+
+`antibody_insight/ui/workbench.js`で親候補行と構成要素行を分離し、`component` IDのあるCAI・tAI等は同じIDの子行だけへ、測定・集計値は候補の親行だけへ表示する。適用対象外・未計算は空欄のままにし、種類、長さ、単位、計算条件、出典の表示を維持した。構成要素指標のソートは親候補の順を変えず、各親内の子行を並べる。値が複数で順序を確定できない行と欠測は末尾に置く。`drawColumnOptions()`で列チェックを複数回変更すると前回のチェックが失われる既存問題も、現在状態を読み直してから更新するよう修正した。
+
+`tests/component_hierarchy_replay.py`で明示的な合成配列を作成し、IgG相当2要素、VHHアミノ酸配列1要素、多重特異性相当4要素、ADC相当2要素をGUIへ登録した。Human参照を用いたCAI/tAI値は既存計算コードが合成CDSから生成した表示試験値で、実験値や発現予測として扱わない。候補ごとの異なる合成親値、各componentの実値、VHHと未計算fragmentの欠測を照合し、別要素/親へ値が漏れないこと、子行ソートで親候補順が変わらないことを検証した。
+
+Windows 11 build 26200、Python 3.12.10、PyInstaller 6.22.3、WebView2 158.0.4370.45で、ソース版と配布版の初回起動・DB保存後の新プロセス再開を各1回ずつ実施した。4走すべて合格、JavaScript例外0件。列選択、選択component、ソート方向、子行順が再開後にも復元された。受入試験は全241件が15.33秒で通過し、JavaScript/Python構文検査と`git diff --check`も通過した。
+
+再現コマンドは`.venv\\Scripts\\python.exe tests\\component_hierarchy_replay.py docs\\evidence\\windows\\priority-four\\component-matrix-20261204 --executable dist\\AntibodyInsight\\AntibodyInsight.exe`。集約JSONとソース/配布版それぞれの初回・再開後画面は[component-matrix-20261204](docs/evidence/windows/priority-four/component-matrix-20261204/)に保存した。生成配布物のEXE SHA-256は`2ebaa7c4ce82a4bd4bead30938ed36f93b68c824a3284c0ec976ebd20222ab87`、ZIP SHA-256は`613bf9048d5acbdf4872c4f332fcf0e09ab96add8ff018f73a90b0753aa0166c`。ZIPは1,298項目すべて読込み検査に合格し、workspace.js、workbench.js、workspace.cssの各SHA-256がソースと一致した。
+
+この結果は構成要素別の親子表示と数値連動を合成データで実測した部分証拠であり、科学計算の独立妥当性を検証したものではない。AC-12/R-11全体は未合格。候補間でのLibrary構成要素再利用をこの再走では確認していない。また、ADCのlinker・payload・結合部位・DAR分布を候補へ関連付けて保持・表示する手段は未実装/未検証であり、V-10も完了していない。次はこの必要情報を化学構造エンジンなしで記録でき、DAR分布を単一分子構造に誤表示しない最小の候補別データ経路を実装・GUI再走する。
+
+# 2026-12-04 検証生成物とキャッシュの整理
+
+配布版と初回/再開GUIを照合した節目で、再生成可能なPyInstaller中間物`build/AntibodyInsight/`（46,847,803 bytes）、`.pytest_cache/`（25,408 bytes）、`tests/__pycache__/`（780,724 bytes）、`antibody_insight/__pycache__/`（521,430 bytes）、このAC-12再走の重複一時出力（512,291 bytes）、生成済み`AntibodyInsight.spec`（1,638 bytes）、および実行中pytestがないことを確認した`%LOCALAPPDATA%\Temp\pytest-of-yukis\`（15,033,358 bytes）を削除した。対象の計測合計は63,722,652 bytes。Cドライブ空きは整理前637,194,240 bytes、整理後700,145,664 bytesで、実測増加は62,951,424 bytesだった。
+
+利用者に渡す`dist/AntibodyInsight/AntibodyInsight.exe`とZIP、今回の集約JSON・4枚のGUI画面、要求対応用の既存証拠、ローカル公開データには触れていない。`docs/evidence/`は1,705ファイル/約156.7MBあるが、要求トレーサビリティの証拠なので保持した。%TEMP%のFreeSASA評価ソース複製`antibody-insight-ac08-freesasa-verify-20261203`（前回確認時31,328,285 bytes）は、内部`.git`属性のため過去の強制削除が自動承認レビューに拒否されており、回避せず残した。共有pip/pnpm/npm/ブラウザーキャッシュやユーザーデータは対象にしていない。
