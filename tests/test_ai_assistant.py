@@ -164,6 +164,11 @@ def test_mcp_reads_exact_project_data_and_only_changes_workspace_view(tmp_path):
     }))
     assert records["records"]
     assert {row["candidate_id"] for row in records["records"]} == {component["candidate_id"]}
+    observation = next(row for row in records["records"] if row["record_type"] == "observation")
+    assert observation["source_file"] == "observations.csv"
+    assert observation["conditions"] == "synthetic condition"
+    assert observation["source"] == "Synthetic demonstration"
+    assert len(observation["hash"]) == 64 and observation["row_no"] in {1, 2}
 
     comparison = next(row for row in overview["components"]
                       if row["candidate"] == "Example B" and row["label"] == "Reporter")
