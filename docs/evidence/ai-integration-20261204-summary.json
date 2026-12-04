@@ -1,0 +1,41 @@
+{
+  "date": "2026-12-04",
+  "traceability": {
+    "interview_questions": ["Q14", "Q40", "Q41"],
+    "requirements": ["R-33", "R-38"],
+    "acceptance": ["AC-26"],
+    "technical_verification": ["V-14"]
+  },
+  "automated": {
+    "command": ".venv/Scripts/python.exe -m pytest -q tests/test_ai_assistant.py tests/test_ai_workbook.py",
+    "result": "24 passed",
+    "python_compile": "passed",
+    "javascript_syntax": "passed",
+    "git_diff_check": "passed"
+  },
+  "gui": {
+    "platform": "Windows WebView2",
+    "build": "source run",
+    "model": "synthetic loopback Ollama stub",
+    "mcp": ["get_project_overview", "show_research_view"],
+    "workbook": "synthetic workbook with sequence, measurement, and unselected worksheets",
+    "imported_sheets": ["sequence", "measurement"],
+    "unselected_worksheet_sent": false,
+    "user_review_required_before_write": true,
+    "original_workbook_hash_retained": true,
+    "source_rows_shown_in_preview": true,
+    "javascript_errors": 0,
+    "screenshot": "kept in the local tmp replay directory; workbook and project were synthetic"
+  },
+  "limits": {
+    "real_ollama_model_tested": false,
+    "packaged_executable_rebuilt_or_tested": false,
+    "reason_packaging_not_attempted": "C: had 0.75 GiB free after verification; avoid a likely space-exhausting build",
+    "r38_ac26_whole_requirement_passed": false,
+    "remaining": [
+      "The assistant/import integration has not been tested with the researcher's actual local Ollama installation.",
+      "The AI import flow maps row-oriented tables; wide layouts and multi-record transforms remain unsupported.",
+      "The remaining R-38 research-advice and calculation interactions still need requirement-level verification."
+    ]
+  }
+}

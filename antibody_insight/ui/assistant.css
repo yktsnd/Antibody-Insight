@@ -1,0 +1,44 @@
+#assistantPanel {
+  position:fixed;z-index:50;inset:0 0 0 auto;width:var(--assistant-panel-width,min(360px,94vw));display:flex;flex-direction:column;
+  padding:12px;background:var(--surface);color:var(--text-main);border-left:1px solid var(--line);
+  box-shadow:-8px 0 28px #10242a35;min-height:0
+}
+#assistantPanel[hidden]{display:none}
+body.ai-assistant-open{--assistant-panel-width:min(360px,94vw)}
+body.ai-assistant-open>header,body.ai-assistant-open>#workspace,body.ai-assistant-open>#designWorkspace,
+body.ai-assistant-open>footer{width:calc(100vw - var(--assistant-panel-width))}
+.assistant-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;padding-bottom:10px;border-bottom:1px solid var(--line)}
+.assistant-heading h2{margin:0 0 4px;font-size:16px;color:var(--text-main)}
+.assistant-heading small{display:block;color:var(--secondary);font-size:11px;line-height:1.35}
+#assistantClose{font-size:20px;line-height:1;padding:2px 8px;background:var(--subtle);border-color:var(--line);color:var(--text-main)}
+#assistantSetup{padding:8px 0;border-bottom:1px solid var(--line)}
+#assistantSetup summary{font-weight:650;color:var(--text-main)}
+#assistantSetup label,#assistantForm label{display:grid;gap:4px;margin:7px 0;color:var(--secondary);font-size:12px}
+#assistantSetup input,#assistantSetup select{width:100%;background:var(--surface);color:var(--text-main);border-color:var(--strong-line)}
+#assistantSetup button,#assistantSend{margin:4px 5px 4px 0;background:var(--subtle);color:var(--text-main);border-color:var(--line)}
+#assistantSetup output{display:block;min-height:18px;margin:5px 0;color:var(--secondary);font-size:12px}
+#assistantSetup>small{display:block;color:var(--secondary);line-height:1.4}
+#assistantMcpDetails:not([hidden]){margin-top:8px;padding-top:7px;border-top:1px solid var(--line)}
+#assistantMcpEndpoint{font-size:11px}
+#assistantMcpDetails>small{display:block;margin-top:5px;color:var(--secondary);line-height:1.4}
+#assistantMessages{display:flex;flex:1;flex-direction:column;gap:8px;overflow:auto;min-height:80px;padding:10px 1px}
+.assistant-empty{margin:auto 8px;color:var(--secondary);text-align:center;font-size:12px;line-height:1.5}
+.assistant-message{max-width:96%;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--subtle);white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.45}
+.assistant-message[data-role="user"]{align-self:flex-end;background:var(--active);border-color:var(--strong-line)}
+.assistant-message strong{display:block;margin-bottom:3px;color:var(--secondary);font-size:10px;text-transform:uppercase;letter-spacing:.04em}
+#assistantForm{border-top:1px solid var(--line);padding-top:8px}
+#assistantInput{display:block;width:100%;resize:vertical;min-height:72px;background:var(--surface);color:var(--text-main);border-color:var(--strong-line)}
+#assistantSend{float:right;margin:5px 0 0;background:var(--accent);color:var(--pick-text);border-color:var(--accent)}
+#assistantStatus[data-state="error"]{color:#b64935}
+#assistantStatus[data-state="ready"]{color:var(--pick)}
+.ai-workbook-mapping{margin:10px 0;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--subtle);max-height:55vh;overflow:auto}
+.ai-workbook-mapping h3{margin:0 0 7px;font-size:14px}
+.ai-workbook-mapping p,.ai-workbook-mapping small{display:block;margin:6px 0;color:var(--secondary);line-height:1.4}
+.ai-workbook-mapping label{display:grid;gap:4px;margin:7px 0;font-size:12px}
+.ai-workbook-mapping select{min-width:0;max-width:100%;background:var(--surface);color:var(--text-main);border-color:var(--strong-line)}
+.ai-workbook-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:2px 10px}
+.ai-workbook-mapping details{overflow:auto;max-width:100%;margin:8px 0}
+.ai-workbook-mapping table{border-collapse:collapse;font-size:11px}
+.ai-workbook-mapping th,.ai-workbook-mapping td{padding:4px 6px;border:1px solid var(--line);white-space:pre-wrap;overflow-wrap:anywhere}
+.ai-workbook-mapping button{margin:5px 6px 5px 0}
+#aiWorkbookPrivacy{display:block;max-width:760px;margin:5px 0;color:var(--secondary);line-height:1.35}

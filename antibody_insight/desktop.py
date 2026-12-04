@@ -83,6 +83,8 @@ class Desktop:
         self._window_views = {}
         self._window_context = local()
         self._view_revision = 0
+        self._ai_mcp_bridge = None
+        self._ai_workbook_pending = None
 
     def _check(self, session):
         if self._path is None or session != self._session:
@@ -107,6 +109,94 @@ class Desktop:
                         reference_issues=reference_catalogue["issues"],
                         view_revision=self._view_revision)
 
+    def ai_settings(self):
+        from . import ai_assistant
+        return ai_assistant.settings()
+
+    def ai_models(self, endpoint):
+        from . import ai_assistant
+        return ai_assistant.available_models(endpoint)
+
+    def ai_connect(self, endpoint, model):
+        from . import ai_assistant
+        config = ai_assistant.connect_model(endpoint, model)
+        if self._ai_mcp_bridge is None:
+            bridge = ai_assistant.MCPBridge(self)
+            bridge.start()
+            self._ai_mcp_bridge = bridge
+        return dict(config, mcp_endpoint=self._ai_mcp_bridge.endpoint)
+
+    def ai_chat(self, session, messages):
+        from . import ai_assistant
+        bridge = self._ai_mcp_bridge
+        if bridge is None:
+            raise ValueError("Connect the local model to start the MCP workspace link.")
+        return ai_assistant.answer(self, session, messages, bridge.endpoint)
+
+    def ai_open_workbook(self, session):
+        """Select a local workbook for opt-in mapping with the connected local model."""
+        with self._lock:
+            self._check(session)
+            self._pending = None
+            if self._ai_mcp_bridge is None:
+                raise ValueError("Connect a local model in Research assistant before mapping a workbook.")
+        path = self._choose(False, ("Excel workbook (*.xlsx)",))
+        if path is None:
+            return None
+        if path.stat().st_size > imports.LIMIT:
+            raise ValueError("Workbook exceeds 24 MiB.")
+        data = path.read_bytes()
+        sheets = imports.workbook_sheet_names(data)
+        if not sheets:
+            raise ValueError("The selected workbook has no worksheets.")
+        token = uuid4().hex
+        self._ai_workbook_pending = dict(token=token, session=session, data=data, filename=path.name,
+                                         sha=hashlib.sha256(data).hexdigest(), sheets=sheets)
+        return dict(token=token, filename=path.name, sheets=sheets)
+
+    def ai_suggest_workbook(self, session, token, sheet_name):
+        from . import ai_assistant
+        pending = self._ai_workbook_pending
+        with self._lock:
+            self._check(session)
+            if not pending or pending["token"] != token or pending["session"] != session:
+                raise ValueError("Choose the workbook again before mapping its columns.")
+        if sheet_name not in pending["sheets"]:
+            raise ValueError("Choose a worksheet from the selected workbook.")
+        sample = imports.workbook_sample(pending["data"], sheet_name, limit=12)
+        proposal = ai_assistant.suggest_workbook_mapping(sheet_name, sample)
+        return dict(proposal, sample=sample, filename=pending["filename"], sheet=sheet_name,
+                    sha=pending["sha"])
+
+    def ai_cancel_workbook(self, token):
+        with self._lock:
+            if self._ai_workbook_pending and self._ai_workbook_pending["token"] == token:
+                self._ai_workbook_pending = None
+                return True
+        return False
+
+    def ai_preview_workbook(self, session, token, sheet_name, header_row, mode, columns,
+                            kind_default="", statistic_default=""):
+        pending = self._ai_workbook_pending
+        with self._lock:
+            self._check(session)
+            if not pending or pending["token"] != token or pending["session"] != session:
+                raise ValueError("Choose the workbook again before reviewing mapped records.")
+        packet = imports.mapped_workbook(pending["data"], pending["filename"], pending["sha"],
+            sheet_name, header_row, mode, columns, kind_default, statistic_default)
+        if mode == "sequence":
+            records = [dict(row_no=row["row_no"], candidate=row["candidate"], component=row["component"], kind=row["kind"],
+                            size=len(row["sequence"]), features=len(row["features"]),
+                            sequence=row["sequence"], annotations=[]) for row in packet["records"]]
+        else:
+            records = packet["records"]
+        output = dict(records=records, ai_mapping=dict(sheet=sheet_name, header_row=header_row,
+            mode=mode, columns=columns, kind_default=kind_default,
+            statistic_default=statistic_default, source_sha256=packet["sha"]))
+        result = self._preview_result(session, packet, output)
+        self._ai_workbook_pending = None
+        return result
+
     def open_project(self, mode):
         if mode not in {"open","new","example"}:
             raise ValueError("Unknown project action.")
@@ -124,6 +214,7 @@ class Desktop:
         with self._lock:
             self._session = uuid4().hex
             self._path, self._pending, self._inspected, self._alignment = file, None, None, None
+            self._ai_workbook_pending = None
             self._comparison = None
             self._reference_comparison = None
             self._reference_version += 1
@@ -713,6 +804,9 @@ class Desktop:
         self._broadcast_view(session, state, window_id)
 
     def _main_closed(self):
+        if self._ai_mcp_bridge is not None:
+            self._ai_mcp_bridge.stop()
+            self._ai_mcp_bridge = None
         self._close_pane_windows()
 
     def attach_window(self):
