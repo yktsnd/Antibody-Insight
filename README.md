@@ -85,7 +85,7 @@ Use **Source** to inspect the population, conditions, citation, checksum and lic
 
 ## Compare variable domains
 
-Open a registered protein and choose **Antibody domains**. The app numbers antibody variable domains locally using Immunum. Switch between **IMGT** and **Kabat** while tracking the same original residue. Use **Go to region** to jump to the first supported residue of a CDR or framework. The orange selection and author residue in a linked structure follow the original sequence position.
+Open a registered protein and choose **Antibody domains**. The app numbers antibody variable domains locally using Immunum. Switch between **IMGT** and **Kabat** while tracking the same original residue. Choose a CDR or framework and use **Go to region**, or select its numbered band, to highlight the exact supported sequence span in the linked structure. Unavailable or discontinuous assignments are not approximated; residues without observed coordinates remain unmapped.
 
 Add a domain to the comparison, then select another registered protein and add its domain. The matrix aligns domains of the same chain type within one numbering scheme. Select any residue to open its candidate at that position. Dashes indicate no residue at that label. The frequency row reports occupancy among the selected domains and shows observed residue counts when you hover. Domains lacking terminal numbering or key anchors can be inspected, and the comparison includes domains with supported coverage and anchors.
 

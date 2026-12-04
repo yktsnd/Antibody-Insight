@@ -13,6 +13,17 @@ function componentLabel(id) {
   return component ? owner(component.candidate)+" / "+component.label : "Unavailable component";
 }
 
+function selectNumberedRegion(domain,region) {
+  const positions=domain.residues.filter(residue=>residue.region===region)
+    .map(residue=>residue.position).sort((a,b)=>a-b);
+  if(!positions.length){msg("This region is unavailable in the selected domain.");return;}
+  if(positions.some((position,index)=>position!==positions[0]+index)){
+    msg("This numbered region does not map to one continuous sequence range.");return;
+  }
+  view.numberingRegion=region;
+  setSequenceRange(positions[0],positions.at(-1),positions[0]);
+}
+
 function loadNumbering(id,scheme) {
   const key=scheme+"|"+id;
   if(numberedCache.has(key))return;
@@ -68,9 +79,7 @@ function updateNumbering() {
     region.value=view.numberingRegion||"CDR1";
     const jump=node("button","Go to region");
     jump.onclick=()=>{
-      const residue=numbered.domains[Number(domains.value)].residues.find(r=>r.region===region.value);
-      if(residue)at(residue.position);
-      else msg("This region is unavailable in the selected domain.");
+      selectNumberedRegion(numbered.domains[Number(domains.value)],region.value);
     };
     const add=node("button","Add to comparison");
     function updateButtons(){
@@ -117,7 +126,7 @@ function drawDomainBands(box,domain){
     button.style.flex=residues.length+" 1 0";
     button.title=region+" · sequence "+first+"–"+last;
     button.setAttribute("aria-pressed",String(residues.some(r=>r.position===view.position)));
-    button.onclick=()=>{view.numberingRegion=region;at(first);};
+    button.onclick=()=>selectNumberedRegion(domain,region);
     box.append(button);
   }
 }

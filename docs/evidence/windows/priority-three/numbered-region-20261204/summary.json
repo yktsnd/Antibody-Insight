@@ -1,0 +1,70 @@
+{
+  "date": "2026-12-04",
+  "base_revision": "73ed6c2a7579e3d7f49cc21bac85f60c119eae8a",
+  "source_worktree_changes": [
+    "antibody_insight/ui/numbering.js",
+    "antibody_insight/ui/workbench.js",
+    "README.md"
+  ],
+  "traceability": {
+    "interview": ["Q5", "Q17", "Q19", "Q33", "Q34"],
+    "requirements": ["R-08", "R-09"],
+    "acceptance": ["AC-17 partial", "AC-18 partial"],
+    "technical": ["V-09", "V-11", "V-17"]
+  },
+  "public_inputs": {
+    "study_doi": "10.1038/s41467-020-20465-w",
+    "structures": [
+      {
+        "pdb": "7DK4",
+        "url": "https://files.rcsb.org/download/7DK4.cif",
+        "bytes": 3482871,
+        "sha256": "764a3dc4687020a933a1d0f359986234f1211bc601b63c4dfeed85ad3a23638a"
+      },
+      {
+        "pdb": "7DCC",
+        "url": "https://files.rcsb.org/download/7DCC.cif",
+        "bytes": 3556227,
+        "sha256": "c6ec0d3b5d7fd99869843cc690dd58a713f80fb7341f9867d14c2ebcece2e568"
+      }
+    ]
+  },
+  "source_gui": {
+    "passed": true,
+    "webview2": "158.0.4370.45",
+    "javascript_errors": 0,
+    "native_panes": ["Sequences", "Structures"],
+    "candidate_component": "3C1 / Heavy chain",
+    "scheme": "IMGT",
+    "region": "CDR3",
+    "sequence_range_1_based_inclusive": [96, 108],
+    "structure": "7DCC · Chain A",
+    "mapped_positions": 13,
+    "range_positions": 13,
+    "sequence_range_visible_and_highlighted": true,
+    "structure_range_and_coverage_displayed": true,
+    "both_region_controls_select_same_range": true,
+    "unassigned_or_noncontiguous_assignments_leave_selection_unchanged": true,
+    "range_restored_after_new_process": true,
+    "range_preserved_after_dock": true
+  },
+  "regression": {
+    "pytest": "241 passed in 18.12 s",
+    "python_compile": "passed",
+    "javascript_syntax": "passed",
+    "git_diff_check": "passed"
+  },
+  "distribution": {
+    "tested_for_this_change": false,
+    "reason": "No dist folder was present; C: had 0.28 GiB free and G: had 0.26 GiB. A new package build was not attempted."
+  },
+  "artifacts": "Raw replay data, sequence, measurements, coordinates, and screenshots remain local under tmp/p3-numbered-region-20261204.",
+  "not_assessed": [
+    "full R-08/09, AC-17/18, or V-09/11/17 acceptance",
+    "this change in the packaged executable",
+    "researcher acceptance",
+    "AC-23 long-duration memory stability",
+    "multi-monitor and DPI behavior",
+    "full product acceptance"
+  ]
+}
