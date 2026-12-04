@@ -1147,18 +1147,30 @@ class Desktop:
                 if isinstance(mapping, dict):
                     positions = mapping["positions"]
                     coverage = mapping.get("coverage")
+                    disulfides = mapping.get("disulfides")
+                    if disulfides is None:
+                        source = db.execute("SELECT bytes FROM source WHERE hash=?", (row["hash"],)).fetchone()
+                        if source is not None:
+                            detail = project.component_detail(self._path, component)
+                            checked = structures.parse_coordinates(bytes(source["bytes"]), row["filename"], detail)
+                            if checked["sha"] == row["hash"] and checked["mappings"].get(row["chain"], []) == positions:
+                                disulfides = checked.get("disulfides", {}).get(row["chain"], [])
+                    disulfides = disulfides or []
                 elif mapping:
                     raw = db.execute("SELECT bytes FROM source WHERE hash=?", (row["hash"],)).fetchone()[0]
                     detail = project.component_detail(self._path,component)
                     checked = structures.parse_coordinates(raw,row["filename"],detail)
                     positions = checked["mappings"].get(row["chain"],[])
                     coverage = checked.get("coverage",{}).get(row["chain"])
+                    disulfides = checked.get("disulfides",{}).get(row["chain"],[])
                 else:
                     positions = []
                     coverage = None
+                    disulfides = []
                 if coverage is None and positions:
                     coverage = [1, len(positions)]
-                return dict(dict(row), mapping=positions, coverage=coverage)
+                return dict(dict(row), component=component, mapping=positions,
+                            coverage=coverage, disulfides=disulfides)
 
     def overlay(self,session,component,fixed_key,moving_component,moving_key,bounds=None):
         from .alignment import align_pair

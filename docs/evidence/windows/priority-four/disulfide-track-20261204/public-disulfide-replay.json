@@ -1,0 +1,109 @@
+{
+  "pass": true,
+  "source": {
+    "pdb": "8J6F",
+    "coordinate_file": "8J6F.cif",
+    "coordinate_bytes": 596678,
+    "coordinate_sha256": "f51c6ab66afb92c32d433a232ab852246bc29e0c718d4b836200e3e2cd35778f",
+    "entity": "1",
+    "author_chain": "H",
+    "sequence_length": 226,
+    "experimental_method": "ELECTRON MICROSCOPY",
+    "source_records": [
+      "disulf1",
+      "disulf2"
+    ],
+    "sequence_positions": [
+      [
+        22,
+        96
+      ],
+      [
+        146,
+        202
+      ]
+    ],
+    "independent_deposited_records": [
+      {
+        "source_record": "disulf1",
+        "author_residues": [
+          [
+            "H",
+            22,
+            "",
+            "CYS"
+          ],
+          [
+            "H",
+            96,
+            "",
+            "CYS"
+          ]
+        ]
+      },
+      {
+        "source_record": "disulf2",
+        "author_residues": [
+          [
+            "H",
+            146,
+            "",
+            "CYS"
+          ],
+          [
+            "H",
+            202,
+            "",
+            "CYS"
+          ]
+        ]
+      }
+    ],
+    "author_positions": [
+      [
+        [
+          22,
+          ""
+        ],
+        [
+          96,
+          ""
+        ]
+      ],
+      [
+        [
+          146,
+          ""
+        ],
+        [
+          202,
+          ""
+        ]
+      ]
+    ]
+  },
+  "checks": [
+    "deposited _struct_conn disulfide records map to exact author chain and sequence positions",
+    "both endpoints select the mapped residue in the 3D structure",
+    "source filename, experimental origin, and no-inference status are visible",
+    "both links and their endpoints are restored after a fresh application process"
+  ],
+  "screenshots": [
+    "8j6f-disulfide-track.png",
+    "reopened-8j6f-disulfides.png"
+  ],
+  "runs": {
+    "initial": {
+      "pass": true,
+      "webview": "158.0.4370.45",
+      "errors": [],
+      "observations": {}
+    },
+    "reopen": {
+      "pass": true,
+      "webview": "158.0.4370.45",
+      "errors": [],
+      "observations": {}
+    }
+  }
+}
