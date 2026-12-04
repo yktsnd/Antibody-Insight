@@ -18,7 +18,7 @@ from playwright.sync_api import expect, sync_playwright
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "tests"))
-from antibody_insight import example, project
+from antibody_insight import example, imports, project, references
 from file_replay import choose_file
 
 
@@ -26,6 +26,7 @@ class LocalModel(BaseHTTPRequestHandler):
     requests = []
     selected_component = None
     selected_reference = None
+    selected_reference_distribution = None
 
     def log_message(self, *_args):
         pass
@@ -59,31 +60,58 @@ class LocalModel(BaseHTTPRequestHandler):
                 }}
             response = {"role": "assistant", "content": json.dumps(mapping)}
             return self.reply({"message": response})
-        last_tool = next((item for item in reversed(messages) if item.get("role") == "tool"), None)
-        if last_tool is None:
+        last_user_index = max((index for index, item in enumerate(messages) if item.get("role") == "user"), default=-1)
+        last_tool_index = max((index for index, item in enumerate(messages) if item.get("role") == "tool"), default=-1)
+        last_user = next((item for item in reversed(messages) if item.get("role") == "user"), {})
+        prompt = last_user.get("content", "").lower()
+        last_tool = messages[last_tool_index] if last_tool_index >= 0 else None
+        if last_tool is None or last_tool_index < last_user_index:
             response = {"role": "assistant", "content": "", "tool_calls": [
                 {"function": {"name": "get_project_overview", "arguments": {}}},
             ]}
         elif last_tool.get("tool_name") == "get_project_overview":
             overview = json.loads(last_tool["content"])
-            component = next(item for item in overview["components"]
-                             if item["kind"] == "DNA" and item["candidate"] == "Example B"
-                             and item["label"] == "Reporter")
-            reference = next(item for item in overview["components"]
-                             if item["kind"] == "DNA" and item["candidate"] == "Example A"
-                             and item["label"] == "Reporter")
-            type(self).selected_component = component["id"]
-            type(self).selected_reference = reference["id"]
-            series = overview["metric_series"][0]["view_key"]
-            response = {"role": "assistant", "content": "", "tool_calls": [
-                {"function": {"name": "show_research_view", "arguments": {
-                    "component_id": component["id"], "reference_component_id": reference["id"],
-                    "metric_key": series, "position": 6,
-                }}},
-            ]}
+            if "reference" in prompt:
+                distribution = next(item for item in overview["reference_distributions"]
+                                    if item["metric"] == "Total CDR Length")
+                series = next(item for item in overview["metric_series"]
+                              if item["metric"] == distribution["metric"]
+                              and item["unit"] == distribution["unit"]
+                              and item["data_kind"] == distribution["kind"]
+                              and ((item["conditions"] != distribution["conditions"])
+                                   if "different conditions" in prompt else
+                                   (item["conditions"] == distribution["conditions"]))
+                              and item["source"] == "Synthetic replay")
+                type(self).selected_reference_distribution = distribution["key"]
+                response = {"role": "assistant", "content": "", "tool_calls": [
+                    {"function": {"name": "show_research_view", "arguments": {
+                        "metric_key": series["view_key"],
+                        "reference_distribution_key": distribution["key"],
+                    }}},
+                ]}
+            else:
+                component = next(item for item in overview["components"]
+                                 if item["kind"] == "DNA" and item["candidate"] == "Example B"
+                                 and item["label"] == "Reporter")
+                reference = next(item for item in overview["components"]
+                                 if item["kind"] == "DNA" and item["candidate"] == "Example A"
+                                 and item["label"] == "Reporter")
+                type(self).selected_component = component["id"]
+                type(self).selected_reference = reference["id"]
+                series = overview["metric_series"][0]["view_key"]
+                response = {"role": "assistant", "content": "", "tool_calls": [
+                    {"function": {"name": "show_research_view", "arguments": {
+                        "component_id": component["id"], "reference_component_id": reference["id"],
+                        "metric_key": series, "position": 6,
+                    }}},
+                ]}
         else:
-            response = {"role": "assistant", "content":
-                        "Example B Reporter is aligned with Example A in Sequences; its current metric is in Plots."}
+            response = {"role": "assistant", "content": (
+                "The local clinical-stage reference distribution is overlaid in Plots with its matching conditions."
+                if "reference" in prompt else
+                "Example B Reporter is aligned with Example A in Sequences; its current metric is in Plots.")}
+            if "different conditions" in prompt:
+                response["content"] = "The method conditions differ, so the candidate value remains excluded."
         self.reply({"message": response})
 
 
@@ -116,6 +144,7 @@ def replay(output: Path, executable=None):
     LocalModel.requests = []
     LocalModel.selected_component = None
     LocalModel.selected_reference = None
+    LocalModel.selected_reference_distribution = None
     model_server = ThreadingHTTPServer(("127.0.0.1", 0), LocalModel)
     server_thread = threading.Thread(target=model_server.serve_forever, daemon=True)
     server_thread.start()
@@ -124,6 +153,23 @@ def replay(output: Path, executable=None):
     project_path = output / "Synthetic assistant replay.ais"
     project.create_project(project_path)
     example.populate(project_path)
+    reference_packet = references.parse_file(ROOT / "examples" / "references" / "tap2-clinical-stage.aipref.json")
+    distribution = next(item for item in reference_packet["distributions"]
+                        if item["id"] == "total-cdr-length")
+    observation_rows = [
+        ["Example B", distribution["metric"], "27", distribution["unit"], distribution["kind"],
+         "Synthetic replay", distribution["conditions"], "Synthetic replay", ""],
+        ["Example B", distribution["metric"], "28", distribution["unit"], distribution["kind"],
+         "Synthetic replay", distribution["conditions"] + "; synthetic condition difference",
+         "Synthetic replay", ""],
+    ]
+    raw_observations = ("\t".join(imports.OBS_COLUMNS) + "\n" +
+                        "\n".join("\t".join(row) for row in observation_rows) + "\n").encode("utf-8")
+    observation_mode, records = imports.structured(raw_observations, ".tsv")
+    project.commit(project_path, {"mode": observation_mode, "records": records,
+                                  "filename": "Synthetic TAP metric.tsv",
+                                  "sha": __import__("hashlib").sha256(raw_observations).hexdigest(),
+                                  "raw": raw_observations})
     workbook_path = output / "Synthetic nonstandard workbook.xlsx"
     workbook = Workbook()
     sheet = workbook.active
@@ -195,6 +241,39 @@ def replay(output: Path, executable=None):
             assert after["state"]["reference"] == LocalModel.selected_reference
             assert after["state"]["alignRecords"] is True
             assert before["observations"] == after["observations"]
+            assert page.locator("#metric").input_value() == after["state"]["metric"]
+            page.locator("#assistantInput").fill(
+                "Overlay the local clinical-stage reference distribution for Total CDR Length in Plots.")
+            page.locator("#assistantSend").click()
+            expect(page.locator("#assistantMessages")).to_contain_text(
+                "local clinical-stage reference distribution is overlaid", timeout=30000)
+            expect(page.locator("#referenceDistribution")).to_have_value(
+                LocalModel.selected_reference_distribution, timeout=10000)
+            expect(page.locator("#plotInfo")).to_contain_text("conditions match", timeout=15000)
+            expect(page.locator("#plotInfo")).to_contain_text("1 candidate values shown", timeout=10000)
+            assert page.locator("#plot .barlayer .trace").count() > 0
+            assert page.locator("#plot .scatterlayer .trace").count() > 0
+            overlaid = page.evaluate("async()=>await window.pywebview.api.current()")
+            assert overlaid["state"]["referenceDistribution"] == LocalModel.selected_reference_distribution
+            assert overlaid["state"]["includeConditionMismatch"] is False
+            assert page.evaluate("view.metric") == page.locator("#metric").input_value()
+            assert before["observations"] == overlaid["observations"]
+            page.screenshot(path=str(output / "ai-reference-overlay.png"))
+            page.locator("#assistantInput").fill(
+                "Select the same reference for the synthetic candidate series with different conditions, and leave those candidate values excluded.")
+            page.locator("#assistantSend").click()
+            expect(page.locator("#assistantMessages")).to_contain_text(
+                "candidate value remains excluded", timeout=30000)
+            expect(page.locator("#referenceMismatchWrap")).to_be_visible(timeout=10000)
+            expect(page.locator("#includeConditionMismatch")).not_to_be_checked()
+            expect(page.locator("#plotInfo")).to_contain_text("differing conditions excluded", timeout=15000)
+            expect(page.locator("#plotInfo")).to_contain_text("0 candidate values shown", timeout=10000)
+            assert page.locator("#plot .scatterlayer .trace").count() == 0
+            excluded = page.evaluate("async()=>await window.pywebview.api.current()")
+            assert excluded["state"]["includeConditionMismatch"] is False
+            assert excluded["state"]["referenceDistribution"] == LocalModel.selected_reference_distribution
+            assert before["observations"] == excluded["observations"]
+            page.screenshot(path=str(output / "ai-reference-condition-exclusion.png"))
             expect(page.locator("#aiMapWorkbook")).to_be_enabled()
             page.locator("#import").click()
             expect(page.locator("#importDialog")).to_be_visible()
@@ -247,7 +326,7 @@ def replay(output: Path, executable=None):
             measurement_prompt = next(request["messages"][-1]["content"] for request in LocalModel.requests
                                       if '"worksheet": "Measurements"' in request["messages"][-1]["content"])
             assert "This worksheet must not be sent to the model" not in measurement_prompt
-            assert len(LocalModel.requests) == 5
+            assert len(LocalModel.requests) == 11
             assert all(request["model"] == "replay-local" for request in LocalModel.requests)
             assert all(request["stream"] is False for request in LocalModel.requests)
             page.screenshot(path=str(output / "assistant-workspace.png"), full_page=True)
@@ -255,6 +334,8 @@ def replay(output: Path, executable=None):
                        "endpoint_host": "127.0.0.1", "cloud_model_filtered": True,
                        "mcp_tool_calls": ["get_project_overview", "show_research_view"],
                        "sequence_comparison": "Example B Reporter aligned to Example A Reporter; difference at position 6",
+                       "reference_overlay": "local TAP Total CDR Length reference; matching axis selected in Plots",
+                       "reference_condition_mismatch": "candidate value excluded by default in the GUI",
                        "ai_excel_mapping": "sequence and measurement sheets mapped and saved separately after review",
                        "ai_excel_source_sha256_retained": True,
                        "other_worksheet_sent": False,

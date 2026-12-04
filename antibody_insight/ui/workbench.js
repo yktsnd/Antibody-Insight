@@ -172,7 +172,9 @@ async function applySharedView(event) {
     }
     if (plotChanged) {
       by("includeConditionMismatch").checked = Boolean(view.includeConditionMismatch);
-      await drawPlot();
+      if (["metric", "xMetric", "referenceDistribution", "includeConditionMismatch"]
+          .some(key => view[key] !== previous[key])) await prepareAxes();
+      else await drawPlot();
     }
     drawTree();
     updateStructureContext(coordinates);

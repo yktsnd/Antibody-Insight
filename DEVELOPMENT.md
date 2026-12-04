@@ -1328,3 +1328,19 @@ MCPの既存`show_research_view`を拡張し、Project内の比較対象配列�
 既存の合成Example ProjectでExample B ReporterをExample A Reporterと同時表示し、Sequencesに8/9 paired columns、位置6のC/T差分、PlotsにExample recoveryを表示した。24件のAI/MCP・Excel単体試験を再通過し、WebView2ではループバックモデルstubからMCP clientを通した連動、JavaScript例外0件、観察記録・集計不変を確認した。MCP境界試験で未登録ID、DNA/AA不一致、同一component参照はすべて拒否した。ローカル画面は`tmp/ai-assistant-replay-*`、集約結果は[AI連携証拠](docs/evidence/ai-integration-20261204-summary.json)へ記録した。
 
 これはQ41の二配列比較とAC-26の一経路を補強する実測で、AI相談例全体、実Ollama、配布EXEを含むR-38/AC-26全体合格ではない。実研究データの送信・利用も行っていない。
+
+### R-38参照分布のMCP連動（Q13・Q40・Q41、AC-26、V-14）
+
+`get_project_overview`から端末内にある参照分布の由来・母集団・指標メタデータを提示し、`show_research_view`からPlotの縦軸と互換のある参照分布を選択できるようにする。MCPは参照値を再計算せず既存の`Desktop.compare_reference`/Plots経路を使う。参照のmetric・unit・kind・regionがPlot軸と一致することを確認する。conditionsの違いは結果に示すが自動承認せず、UI既定どおり候補値を除外する。
+
+正常例はProject内の同じ指標とローカルTAP参照を選び、母集団と参照点をPlotsに表示する。境界例は未登録参照、別metric/unit/kind/regionを拒否し、条件だけ異なる参照は明示的な不一致として候補値除外を保つ。MCP操作前後で測定・配列データは不変であることを確認する。
+
+#### 実装・実測結果
+
+`get_project_overview`はローカル参照カタログの出典・ライセンス・母集団・件数などのメタデータを返す。個別メンバー値は返さない。`show_research_view`へ`reference_distribution_key`を追加し、既存series IDをPlot内部キーへ解決してから、metric・unit・kind・region・ローカルカタログ登録を検証する。選択後は既存のview状態をbroadcastし、Plots側の軸・参照比較を再評価する。参照分布の独自計算は追加していない。
+
+初回の実画面再走で、MCPからのseries IDをviewへそのまま保存するとPlotのoption valueと一致せず、さらにshared-view経由では参照選択後に互換参照一覧と比較値を再取得しない不整合を検出した。MCPでは解決済みPlotキーを保存し、shared-viewはmetric・横軸・参照・条件除外の変更時に既存`prepareAxes`経路を再実行するよう修正した。
+
+正常例として、ローカルTAP 2のTotal CDR Length参照を、合成Projectの同metric/unit/kind/conditionsで選択し、WebView2のPlotsに664件の参照メンバーと候補値を表示した。条件差のあるseriesへ切り替えると不一致を画面表示し、候補値を除外した。単体境界試験ではmetric・unit・kind・regionの各不一致と未登録keyを拒否し、条件不一致のみは許容して除外状態を維持した。MCP操作前後で観察・集計は不変、JavaScript例外0件。29件のAI/MCP・Excel関連試験、Python構文、JavaScript構文、`git diff --check`を通過した。
+
+画面証拠はローカル`tmp/ai-assistant-ref-replay-20261204d/ai-reference-overlay.png`と`ai-reference-condition-exclusion.png`で目視確認した。集約証拠は[AI連携検証](docs/evidence/ai-integration-20261204-summary.json)に追記した。この再走は公開ローカルTAP参照と合成観察値、ループバックOllama stubによるもので、実Ollama、配布EXE、研究者データ、R-38/AC-26全体の合格は確認していない。

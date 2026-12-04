@@ -1,14 +1,14 @@
 {
   "date": "2026-12-04",
   "traceability": {
-    "interview_questions": ["Q14", "Q40", "Q41"],
-    "requirements": ["R-33", "R-38"],
+    "interview_questions": ["Q13", "Q14", "Q40", "Q41"],
+    "requirements": ["R-33", "R-38", "R-40"],
     "acceptance": ["AC-26"],
     "technical_verification": ["V-14"]
   },
   "automated": {
     "command": ".venv/Scripts/python.exe -m pytest -q tests/test_ai_assistant.py tests/test_ai_workbook.py",
-    "result": "24 passed",
+    "result": "29 passed",
     "python_compile": "passed",
     "javascript_syntax": "passed",
     "git_diff_check": "passed"
@@ -19,6 +19,9 @@
     "model": "synthetic loopback Ollama stub",
     "mcp": ["get_project_overview", "show_research_view"],
     "sequence_comparison": "Example B Reporter aligned to Example A Reporter; C/T difference displayed at position 6",
+    "reference_overlay": "Local TAP Total CDR Length distribution selected in Plots through MCP; matching candidate value shown",
+    "reference_condition_mismatch": "MCP selects a series with differing conditions; GUI marks mismatch and excludes candidate values by default",
+    "metric_key_round_trip": "MCP series IDs resolve to internal Plot keys; selected metric remains visible after GUI broadcast",
     "incompatible_or_unavailable_reference_rejected": true,
     "workbook": "synthetic workbook with sequence, measurement, and unselected worksheets",
     "imported_sheets": ["sequence", "measurement"],
@@ -27,16 +30,17 @@
     "original_workbook_hash_retained": true,
     "source_rows_shown_in_preview": true,
     "javascript_errors": 0,
-    "screenshot": "kept in the local tmp replay directory; workbook and project were synthetic"
+    "screenshot": "tmp/ai-assistant-ref-replay-20261204d; WebView2 screenshots visually inspected; workbook and project were synthetic"
   },
   "limits": {
     "real_ollama_model_tested": false,
     "packaged_executable_rebuilt_or_tested": false,
-    "reason_packaging_not_attempted": "C: had 0.75 GiB free after verification; avoid a likely space-exhausting build",
+    "reason_packaging_not_attempted": "This source-level change was verified in WebView2; packaged-build verification remains a separate open release check",
     "r38_ac26_whole_requirement_passed": false,
     "remaining": [
       "The assistant/import integration has not been tested with the researcher's actual local Ollama installation.",
       "The AI import flow maps row-oriented tables; wide layouts and multi-record transforms remain unsupported.",
+      "This reference selection verification used a public local TAP package and synthetic candidate observations only.",
       "The remaining R-38 research-advice and calculation interactions still need requirement-level verification."
     ]
   }
