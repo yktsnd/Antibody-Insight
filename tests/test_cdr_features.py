@@ -194,7 +194,7 @@ def test_estimated_charge_rejects_invalid_pH(pH):
 
 
 def test_unknown_feature_is_a_validation_error():
-    with pytest.raises(ValueError, match="Choose hydropathy"):
+    with pytest.raises(ValueError, match="Choose a supported CDR sequence feature"):
         cdr_features.feature_definition(["charge"])
 
 

@@ -1,0 +1,320 @@
+{
+  "確認範囲": "公開GDPa1配列、公式AAindex1、7V5N座標を使ったR-28 / AC-14・17 / V-08・12・17の実GUI再走。探索特徴の生物学的予測妥当性は評価しない。",
+  "traceability": {
+    "questions": [
+      "Q30"
+    ],
+    "requirements": [
+      "R-28"
+    ],
+    "acceptance": [
+      "AC-14 partial",
+      "AC-17 partial"
+    ],
+    "technical": [
+      "V-08 partial",
+      "V-12 partial",
+      "V-17 partial"
+    ]
+  },
+  "sources": {
+    "GDPa1": {
+      "url": "https://raw.githubusercontent.com/ginkgobioworks/abdev-benchmark/main/data/GDPa1_v1.2_20250814.csv",
+      "file": "GDPa1_v1.2_20250814.csv",
+      "sha256": "4fed9d17118d587a46b369e2dd40941f42506e40a7850d8d896de37742a29c37",
+      "selected_candidates": [
+        "adalimumab",
+        "bevacizumab",
+        "trastuzumab"
+      ]
+    },
+    "AAindex1": {
+      "url": "https://www.genome.jp/ftp/db/community/aaindex/aaindex1",
+      "file": "aaindex1",
+      "sha256": "560f102dbee8ca9837186c4b2b93e253ea6efc58c88617234cef4e54bd61f676",
+      "release": "9.2 (2017-02-13)",
+      "entry_count": 566,
+      "parse_issues": 0,
+      "selected_entries": [
+        {
+          "accession": "ARGP820101",
+          "description": "Hydrophobicity index (Argos et al., 1982)",
+          "reference_id": "PMID:7151796"
+        },
+        {
+          "accession": "BHAR880101",
+          "description": "Average flexibility indices (Bhaskaran-Ponnuswamy, 1988) R",
+          "reference_id": ""
+        }
+      ],
+      "bundled_or_transmitted_by_product": false
+    },
+    "structure": {
+      "url": "https://files.rcsb.org/download/7V5N.cif",
+      "file": "7V5N.cif",
+      "sha256": "17dcbe892483e8a9f269d4071dcdf58020ca8af5978852a770aad8939a1df5c3"
+    }
+  },
+  "independent_calculation_checks": [
+    {
+      "candidate": "adalimumab",
+      "accession": "ARGP820101",
+      "cdr_positions": [
+        114,
+        115,
+        116,
+        117,
+        118,
+        119,
+        120,
+        121,
+        122,
+        123,
+        124,
+        125,
+        126,
+        127
+      ],
+      "cdr_residues": 14,
+      "value": 0.8014285714285715,
+      "independent_mean": 0.8014285714285715,
+      "agreement": "exact within 1e-12"
+    },
+    {
+      "candidate": "adalimumab",
+      "accession": "BHAR880101",
+      "cdr_positions": [
+        114,
+        115,
+        116,
+        117,
+        118,
+        119,
+        120,
+        121,
+        122,
+        123,
+        124,
+        125,
+        126,
+        127
+      ],
+      "cdr_residues": 14,
+      "value": 0.43707142857142856,
+      "independent_mean": 0.43707142857142856,
+      "agreement": "exact within 1e-12"
+    },
+    {
+      "candidate": "bevacizumab",
+      "accession": "ARGP820101",
+      "cdr_positions": [
+        114,
+        115,
+        116,
+        117,
+        118,
+        119,
+        120,
+        121,
+        122,
+        123,
+        124,
+        125,
+        126,
+        127,
+        128,
+        129
+      ],
+      "cdr_residues": 16,
+      "value": 1.191875,
+      "independent_mean": 1.191875,
+      "agreement": "exact within 1e-12"
+    },
+    {
+      "candidate": "bevacizumab",
+      "accession": "BHAR880101",
+      "cdr_positions": [
+        114,
+        115,
+        116,
+        117,
+        118,
+        119,
+        120,
+        121,
+        122,
+        123,
+        124,
+        125,
+        126,
+        127,
+        128,
+        129
+      ],
+      "cdr_residues": 16,
+      "value": 0.42075,
+      "independent_mean": 0.42075,
+      "agreement": "exact within 1e-12"
+    },
+    {
+      "candidate": "trastuzumab",
+      "accession": "ARGP820101",
+      "cdr_positions": [
+        114,
+        115,
+        116,
+        117,
+        118,
+        119,
+        120,
+        121,
+        122,
+        123,
+        124,
+        125,
+        126
+      ],
+      "cdr_residues": 13,
+      "value": 0.9230769230769231,
+      "independent_mean": 0.9230769230769231,
+      "agreement": "exact within 1e-12"
+    },
+    {
+      "candidate": "trastuzumab",
+      "accession": "BHAR880101",
+      "cdr_positions": [
+        114,
+        115,
+        116,
+        117,
+        118,
+        119,
+        120,
+        121,
+        122,
+        123,
+        124,
+        125,
+        126
+      ],
+      "cdr_residues": 13,
+      "value": 0.44623076923076926,
+      "independent_mean": 0.44623076923076926,
+      "agreement": "exact within 1e-12"
+    }
+  ],
+  "structure_mapping": {
+    "mapped_chain": "B",
+    "mapped_positions": 223,
+    "component_sequence_length": 470,
+    "selected_feature_target": {
+      "candidate": "bevacizumab",
+      "sequence_position": 121,
+      "cdr_sequence_range": [
+        114,
+        129
+      ],
+      "residue": "G",
+      "7V5N_author_chain": "B",
+      "author_residue": [
+        104,
+        ""
+      ]
+    },
+    "independent_coordinate_check": {
+      "author_chain": "B",
+      "label_chain": "B",
+      "entity": "2",
+      "coverage": [
+        18,
+        248
+      ],
+      "polymer_length": 231,
+      "observed_positions": 223,
+      "mapping_matches_author_scheme": true
+    }
+  },
+  "temporary_project": {
+    "candidates": 3,
+    "components": 3,
+    "persistent_sources_copied": false
+  },
+  "GUI_link": {
+    "candidate_id": "e85a8c3d97f14ab0b2a35c7637a3aa8c",
+    "sequence_position": 121,
+    "cdr_sequence_range": [
+      114,
+      129
+    ],
+    "structure_identity": "bevacizumab / Heavy chain",
+    "structure_model": "7V5N.cif · Experimental · Chain B",
+    "sequence_title": "Sequences\nbevacizumab / Heavy chain",
+    "structure_coordinate": "Chain B · 104 · sequence 121 · Range 114–129 · 16/16 positions with coordinates"
+  },
+  "reopened_GUI_link": {
+    "candidate_id": "e85a8c3d97f14ab0b2a35c7637a3aa8c",
+    "sequence_position": 121,
+    "cdr_sequence_range": [
+      114,
+      129
+    ],
+    "structure_identity": "bevacizumab / Heavy chain",
+    "structure_model": "7V5N.cif · Experimental · Chain B",
+    "sequence_title": "Sequences\nbevacizumab / Heavy chain",
+    "structure_coordinate": "Chain B · 104 · sequence 121 · Range 114–129 · 16/16 positions with coordinates"
+  },
+  "PCA_axes": [
+    [
+      "Mean CDR AAindex · ARGP820101",
+      "ARGP820101 AAindex value",
+      "Sequence computed",
+      "Numbering: IMGT · complete variable domain · chain group: Heavy (H) · region: CDR3 · AAindex1 ARGP820101 · mean of numbered CDR residue values · no additional scaling · Immunum 2.1.0",
+      "Antibody Insight sequence analysis · Immunum 2.1.0 / Biopython 1.88",
+      "IMGT CDR3 · Heavy (H)"
+    ],
+    [
+      "Mean CDR AAindex · BHAR880101",
+      "BHAR880101 AAindex value",
+      "Sequence computed",
+      "Numbering: IMGT · complete variable domain · chain group: Heavy (H) · region: CDR3 · AAindex1 BHAR880101 · mean of numbered CDR residue values · no additional scaling · Immunum 2.1.0",
+      "Antibody Insight sequence analysis · Immunum 2.1.0 / Biopython 1.88",
+      "IMGT CDR3 · Heavy (H)"
+    ]
+  ],
+  "PCA_description": "PC1 89.1% · PC2 10.9% of standardized feature variance · 3 candidates · status does not affect PCA",
+  "reopen_status": "0 calculated · 3 reused · 3 candidates with one usable Mean CDR AAindex · BHAR880101 value · 0 missing or ambiguous. Select the saved series above to use it in PCA.",
+  "restored_axes": [
+    [
+      "Mean CDR AAindex · ARGP820101",
+      "ARGP820101 AAindex value",
+      "Sequence computed",
+      "Numbering: IMGT · complete variable domain · chain group: Heavy (H) · region: CDR3 · AAindex1 ARGP820101 · mean of numbered CDR residue values · no additional scaling · Immunum 2.1.0",
+      "Antibody Insight sequence analysis · Immunum 2.1.0 / Biopython 1.88",
+      "IMGT CDR3 · Heavy (H)"
+    ],
+    [
+      "Mean CDR AAindex · BHAR880101",
+      "BHAR880101 AAindex value",
+      "Sequence computed",
+      "Numbering: IMGT · complete variable domain · chain group: Heavy (H) · region: CDR3 · AAindex1 BHAR880101 · mean of numbered CDR residue values · no additional scaling · Immunum 2.1.0",
+      "Antibody Insight sequence analysis · Immunum 2.1.0 / Biopython 1.88",
+      "IMGT CDR3 · Heavy (H)"
+    ]
+  ],
+  "saved_series": 6,
+  "runs": [
+    {
+      "pass": true,
+      "webview": "158.0.4370.45",
+      "errors": [],
+      "observations": {}
+    },
+    {
+      "pass": true,
+      "webview": "158.0.4370.45",
+      "errors": [],
+      "observations": {}
+    }
+  ],
+  "product_limit": "CDR AAindex means and PCA are exploratory descriptors; no binding, activity, expression, or developability prediction is made."
+}

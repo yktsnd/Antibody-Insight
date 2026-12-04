@@ -1970,3 +1970,20 @@ GDPa1 Project、報告表、WebView2 Profileは`TemporaryDirectory`で終了時�
 ### 検証後のC:と一時生成物
 
 再走終了後はC:空き342,192,128 bytes（326.3 MiB）。pytest専用Tempは78 files・3,323,232 bytes、Playwright artifactは60ディレクトリ・0 files、専用WebView2 Profileは0件で、再走前からpytest/Playwright残量は増えていない。今回使ったProject/source/WebView2一時領域はスクリプト終了時に消去された。空の既存Playwrightディレクトリ削除は自動審査で拒否され、迂回せず残した。アプリのPython bytecodeは0.53 MiB。C:空きは今回の再走中に85 MiBから334 MiB付近まで変動し、該当キャッシュ件数・サイズでは説明できない。Clean対象の検証残量とC:の変動要因は未解決。
+
+## 2026-12-05 Q30/R-28 AAindex1の公開実データ照合と配列・構造往復
+
+公式AAindex1 release 9.2（2017-02-13、566 entries）をローカルで読み込み、GDPa1の公開配列からadalimumab、bevacizumab、trastuzumabの完全長Heavy chainを用意し、RCSB 7V5Nの実験座標をbevacizumabへ結合した。AAindex1、GDPa1 CSV、7V5N mmCIF、Project、WebView2 profileはTemporaryDirectory内だけで扱い、raw sourceをリポジトリ・配布物へ含めていない。再走スクリプトは入力ファイルを受け取り、ネットワーク取得は行わない。
+
+公式データで選んだARGP820101（疎水性）とBHAR880101（柔軟性）の平均を、IMGT Heavy CDR3について候補ごとに計算した。14、16、13残基の各位置と値を読み直し、直接平均を独立再計算して全6値が1e-12以内で一致した。3候補×2尺度のPCAはPC1 89.1%、PC2 10.9%。測定値はこの一時Projectへ入れておらず、機能・活性・発現の関連や尺度選定の生物学的妥当性は主張しない。
+
+実GUIでbevacizumabのPCA点をクリックすると、Heavy chainの配列位置121、IMGT CDR3範囲114–129へ移動し、7V5N作者鎖Bの残基104、16/16座標を表示した。GDPa1再走に使っている独立CIF author-scheme照合も通り、構造全体のsequence-to-author mappingが一致した。別プロセスで再開後もPCA表示、2軸、候補、位置、座標を復元し、同じAAindex source hashを再読込すると0 calculated・3 reused、JavaScript例外0。WebView2 158.0.4370.45。
+
+公式配布ファイルは拡張子なしのaaindex1名であるため、AAindex1 file inputのacceptへ.aaindex1とapplication/octet-streamを加えた。実GUIでは拡張子なしファイルをロードできた（ネイティブ選択ダイアログの候補表示は未確認）。再走と証拠は[aaindex_public_replay.py](tests/aaindex_public_replay.py)および[evidence summary](docs/evidence/windows/priority-two/aaindex-public-real-20261205/summary.json)。
+
+対象検証はtests/test_aaindex.pyとtests/test_cdr_features.pyの32件が合格。追加実GUI再走も初回・再開の両runがpass。全体要求についてはR-28、AC-14/17、V-08/12/17の部分確認に留まり、測定結果を用いた研究妥当性、他条件・尺度、研究者受入、保存全体は未完了。製品全体は開発中。
+
+### 検証生成物とC:容量
+
+今回作成した公開ソース、Project、WebView2 profile、pytest basetempはプロセス終了時に自動消去され、専用一時ディレクトリの残留は0件。証拠はsummaryと3画面だけ。GUI再走直後の測定はC:空き327,249,920 bytes。pytest専用Tempは78 files・3,323,232 bytes、Playwright artifactは60 directories・0 filesで、前回記録から件数・容量の増加はない。これら既存領域は前回の自動審査拒否を回避せず保持した。GUI再走直後から追測までの容量変化は計測済み一時領域では説明できず、原因は特定できない。
+追測時のC:空きは325,619,712 bytes。専用pytest/Playwright領域の件数・容量に変化はなく、GUI再走直後からの変化元は特定できない。

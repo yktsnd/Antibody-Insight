@@ -246,3 +246,15 @@ C:は再走後170,233,856 bytes空き。専用pytest一時領域は78 files・3,
 | V-17 | 4ペイン表示とPCA系列までは確認。 | 上記PCA画面 | AAindex点から配列・構造の同一残基へ戻る選択往復は未実施。 |
 
 合成AAindex値は製品に同梱せず、画面上のfile inputから端末内で処理した。WebView2 158.0.4370.45、初回/再開ともJS例外0。今回のC:空きは最終測定342,192,128 bytes（326.3 MiB）。pytest専用Temp 78 files・3,323,232 bytes、Playwright artifact 60 directories・0 files、WebView2 Profile 0件。検証で作ったProject/source/Profileは自動消去された。空の既存Playwright directory削除は自動審査で拒否されたため実行せず、pytest領域も再試行・迂回していない。C:空きは作業中に大きく変動し、検証キャッシュの件数・サイズは増えていないため、変動元は特定できない。
+
+## 2026-12-05 Q30/R-28 AAindex1公開実データ・座標往復の追補
+
+|対応|今回の実測|証拠|判定・残り|
+|---|---|---|---|
+|Q30 / R-28|公式AAindex1 release 9.2の566 entryから2尺度を読み込み、公開GDPa1 3候補のHeavy CDR3平均値を直接再計算して照合。PCA上のbevacizumab選択から配列位置121・CDR3 114–129・7V5N鎖B残基104へ移動。|[再走JSON](../evidence/windows/priority-two/aaindex-public-real-20261205/summary.json)<br>[PCA](../evidence/windows/priority-two/aaindex-public-real-20261205/public-aaindex-pca.png)<br>[配列・構造選択](../evidence/windows/priority-two/aaindex-public-real-20261205/public-aaindex-residue-structure.png)|部分確認。特徴尺度の研究目的適合性や機能との関連は未評価。|
+|AC-14 / V-08|選択した2つの実尺度だけから3候補PCAを作成し、PC1 89.1%、PC2 10.9%。座標が実験値を混ぜないことをGUIで確認。|同上|部分確認。このProjectに測定記録を入れていないため、測定/未測定識別を含むAC-14全体は未合格。|
+|AC-17 / V-12|別プロセス再開後に2軸、選択候補、位置121、構造鎖B/残基104を復元。同一source hash再読込で0 calculated・3 reused。|[再開後](../evidence/windows/priority-two/aaindex-public-real-20261205/public-aaindex-reopened.png)|当該Projectの保存・再開に限定。AC-17/V-12全体やバックアップ復元は未合格。|
+|V-17|PCA点から完全長配列のCDR3範囲と座標化された作者鎖残基まで実GUIで往復。16/16位置に座標があり、独立mmCIF author-scheme照合も一致。|同上<br>[再走コード](../../tests/aaindex_public_replay.py)|このAAindex CDR3シナリオの部分確認。全Plot型・他選択経路は未合格。|
+
+GDPa1、AAindex1、7V5Nのraw files、Project、WebView2 profile、pytest basetempは一時ディレクトリから終了時に消去。新規残留は0件。GUI再走直後のC:空き327,249,920 bytes。pytest専用Temp 78 files・3,323,232 bytes、空のPlaywright artifact 60 directoriesは件数・容量とも前回から不変。既存領域削除は前回の自動審査拒否を迂回せず、C:容量変動の要因は未特定。
+追測時のC:空きは325,619,712 bytes。専用pytest/Playwright領域の件数・容量に変化はなく、GUI再走直後からの変化元は特定できない。
