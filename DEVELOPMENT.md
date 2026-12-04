@@ -12,7 +12,7 @@
 
 公開Zhang et al. 2H2/3C1とRCSB 7DK4/7DCCを使った`tests/public_detached_panes_replay.py`のソースGUI再走で、3C1重鎖のIMGT CDR3 96–108を両方の領域操作から選択し、配列の13残基すべてが画面内で選択状態となること、StructuresとメインProjectに同じ候補・中央位置102・範囲が共有され、7DCC Chain Aの13/13位置が座標対応することを照合した。未割当/非連続の合成境界入力で状態が変わらず、保存・別プロセス再開・Dock後も範囲と選択が保たれ、Dock後の4ペインでも13残基すべてが配列ビュー内に見えることを実画面で確認した。初回の実GUI再走では範囲末端が旧表示窓の外に残り、続くDock再走では非表示ペイン復帰時の自動スクロールがなく選択範囲が見えない欠陥を検出した。範囲幅・位置と`applyLayout()`復帰処理を修正し、再走で解消した。WebView2 158.0.4370.45、JavaScript例外0。ソース画面と両構造の原本URL/SHAは[集約証拠](docs/evidence/windows/priority-three/numbered-region-20261204/summary.json)に記録し、配列・測定値・座標・スクリーンショットはローカル`tmp/p3-numbered-region-20261204/`に保管した。
 
-全回帰試験241件（19.89秒）、Python/JavaScript構文確認、`git diff --check`が通過した。`dist/`には既存配布物があるが、同梱UI資産のSHA-256が作業ツリーと異なり今回の修正前と確認した。C:の空き0.24 GiB、G:は0.22 GiBのため再構築せず、今回の変更を含む配布GUIは未確認である。本実測はR-08/09、AC-17/18、V-09/11/17の公開データ経路を補強する部分証拠であり、各項目全体や製品全体の合格を示さない。
+全回帰試験241件（19.89秒）、Python/JavaScript構文確認、`git diff --check`が通過した。`build.ps1`でWindows配布物を再構築し、ソース版と新しい配布EXE版の`tests/public_detached_panes_replay.py`を同じ公開Projectで再走した。両方pass、WebView2 158.0.4370.45、JavaScript例外0。両方のDock後画面を目視し、IMGT CDR3 96–108全13残基の選択表示を確認した。配布EXE SHA-256は`D9FD11DEEDC573D567E4B3D4C62FBD82A2E32B0436FC61042F6F726CC4B15873`（Python実行部に変更なし）、ZIPは50,760,314 bytes・SHA-256 `B0CBD2BDAE4A22A54704CE8BCD3D827827B7FCDC1BBDAD6FC0563A17AB8B9AD8`、CRC検査成功、内包EXEハッシュ一致。同梱された3つのUI資産は作業ツリーとハッシュ一致。PyInstallerは`pycparser.lextab`・`pycparser.yacctab`・`tzdata`のhidden import warningを出したが、ビルドは成功し、GUI再走で今回の経路に影響しないことを確認した。実測はR-08/09、AC-17/18、V-09/11/17の公開データ経路を補強する部分証拠であり、各項目全体や製品全体の合格を示さない。GUIの生ログ・画面・Projectは`tmp/p3-numbered-region-20261204/`に保持し、GitHubには集約証拠だけを含める。
 
 ## 2026-12-04 優先④ 現行配布版のLibrary/Design経路を再確認（変更前スコープ）
 
