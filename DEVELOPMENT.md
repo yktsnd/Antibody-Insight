@@ -1987,3 +1987,31 @@ GDPa1 Project、報告表、WebView2 Profileは`TemporaryDirectory`で終了時�
 
 今回作成した公開ソース、Project、WebView2 profile、pytest basetempはプロセス終了時に自動消去され、専用一時ディレクトリの残留は0件。証拠はsummaryと3画面だけ。GUI再走直後の測定はC:空き327,249,920 bytes。pytest専用Tempは78 files・3,323,232 bytes、Playwright artifactは60 directories・0 filesで、前回記録から件数・容量の増加はない。これら既存領域は前回の自動審査拒否を回避せず保持した。GUI再走直後から追測までの容量変化は計測済み一時領域では説明できず、原因は特定できない。
 追測時のC:空きは325,619,712 bytes。専用pytest/Playwright領域の件数・容量に変化はなく、GUI再走直後からの変化元は特定できない。
+
+## 2026-12-05 Q30/R-28 実測Titer重ね合わせと保存再開
+
+### 変更スコープ
+
+Q30/R-28の公開AAindex1 CDR特徴を、実測結果の状態表示と同じProjectで確認する。AC-14/V-08は測定記録をラベルに使っても計算特徴によるPCAを変えないこと、AC-17/V-12は表示設定を別プロセス再開後にも復元すること、V-17は候補点から配列・構造の同一残基に戻れることを観測対象とした。
+
+入力はGDPa1公開CSV、AAindex1 release 9.2、RCSB 7V5N mmCIF。4候補のHeavy chainをProjectへ入れ、GDPa1 Titerが数値である3候補だけにReference measuredの記録を追加する。空欄のnivolumab Titerから数値やサンプルを補作しない。正常例は3つの数値記録とその来歴が測定済みとして表示されること、境界例は空欄を「このProjectに測定記録なし」と表示し、実験が実施されなかったとの推論をしないこと。
+
+### 実測結果
+
+公式AAindex1の566 entryからARGP820101とBHAR880101を読み込み、4候補×2尺度のHeavy CDR3平均8値を配列残基別の値から独立再計算し、全て1e-12以内で一致した。計算特徴2軸のPCAはPC1 93.4%、PC2 6.6%。Titer表示を選ぶ前後で候補4件を維持し、全PC1/PC2座標が1e-12以内で不変であることを確認した。
+
+GDPa1のTiter 313.39、89.39、352.37 mg/Lをそれぞれadalimumab、bevacizumab、trastuzumabのReference measured値としてGUI表とpoint hoverに表示した。nivolumabの原CSVはTiterが空欄で、数値行を取り込まなかった。方法の由来とGDPa1条件をsource/conditionsへ記録したが、CSVは候補別の生産batch、物理sample、replicateを識別しない。TiterやAAindexを結合能・活性・発現・開発性の予測または順位として解釈しない。
+
+bevacizumabのPCA点をクリックし、Heavy chain配列位置121、IMGT CDR3範囲114–129、7V5N author chain B残基104へ移動した。16/16位置が構造座標化され、独立mmCIF author-scheme照合も一致した。別プロセス再開後は測定series、4点と同じ座標、候補・位置・構造選択を復元し、同一AAindex source再読込は0 calculated・4 reused。WebView2 158.0.4370.45、初回/再開JS例外0。対象再走は[JSON](docs/evidence/windows/priority-two/aaindex-public-overlay-20261205/summary.json)、[PCA](docs/evidence/windows/priority-two/aaindex-public-overlay-20261205/public-aaindex-pca.png)、[Titer状態表示](docs/evidence/windows/priority-two/aaindex-public-overlay-20261205/public-aaindex-measurement-overlay.png)、[配列・構造](docs/evidence/windows/priority-two/aaindex-public-overlay-20261205/public-aaindex-residue-structure.png)、[再開後](docs/evidence/windows/priority-two/aaindex-public-overlay-20261205/public-aaindex-reopened.png)。
+
+### 検証範囲と残課題
+
+標準回帰294件が16.00秒で合格。1件の失敗で比較APIにsequence_positionsフィールドが含まれる実装契約を確認し、値を変えずにテスト期待値へ`None`を追加した。35 test modulesを`python -B`、`PYTHONDONTWRITEBYTECODE=1`、pytest cache無効、TemporaryDirectory basetempで実行した。
+
+GUI再走は配布exeではなく現行Python sourceから起動した。`dist/AntibodyInsight/AntibodyInsight.exe`は2026-12-04のビルドで現行UI sourceより古く、AC-26の配布版一致・fresh buildは未検証。AC-14、AC-17、R-28、V-08、V-12、V-17の確認はこのデータ・系列・操作経路に限る部分合格。尺度の研究目的適合性、他公開測定データ・他尺度、実研究者受入、全要求は未完了。製品全体は開発中。
+
+### 検証後のC:容量と一時生成物
+
+cleanup前316,669,952 bytes、回帰終了後311,050,240 bytes（5,619,712 bytes減）。新しい公開ソース/Project/profile領域0件、今回の一時pytest basetemp0件。以前からのpytest Tempは78 files・3,323,232 bytes、仮想環境のbytecodeは4,751 files・57,031,947 bytes。`.pytest_cache`と`tests/__pycache__`も残る。Playwright artifactは当初60の空directoryだったが最終再測で0件となり、こちらの削除操作は拒否されたため消失元は断定しない。Python/pytestによる新規bytecode・cache生成を避けて実行したが、C:使用量の減少要因は計測済み一時領域では説明できない。
+
+依頼された一時生成物・cacheの掃除に向け、Antibody Insight専用領域と実行中processを確認した。対象cacheとpytest一時領域だけを限定削除するPowerShell操作は自動レビューの`blocked by policy`で実行前に拒否され、cacheは削除されていない。迂回削除はしない。最終C:空きは311,050,240 bytes。Clean阻害要因は未解決。

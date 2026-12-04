@@ -15,16 +15,22 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT), str(ROOT / "tests")]
+if __name__ == "__main__":
+    sys.dont_write_bytecode = True
 
 from playwright.sync_api import expect
 
 from antibody_insight import cdr_features, imports, project, structures
 from antibody_insight.aaindex import parse_source
 from desktop_replay import run
-from gdpa1_real_data_replay import independent_mapping_check
+from gdpa1_real_data_replay import (
+    DATA_URL, MEASUREMENT_CONDITIONS, METHOD_URL, independent_mapping_check,
+)
 
 
-CASES = ("adalimumab", "bevacizumab", "trastuzumab")
+CASES = ("adalimumab", "bevacizumab", "trastuzumab", "nivolumab")
+MEASURED_CASES = ("adalimumab", "bevacizumab", "trastuzumab")
+SOURCE_TITER_MISSING_CASES = ("nivolumab",)
 ACCESSIONS = ("ARGP820101", "BHAR880101")
 CHAIN_COLUMNS = (("Heavy chain", "hc_protein_sequence"),)
 
@@ -59,10 +65,39 @@ def _build_project(path, dataset_bytes, structure_path):
 
     project.create_project(path)
     project.commit(path, imports.parse_file(source))
+    measurement_path = path.with_name("selected-gdpa1-titer.tsv")
+    for name in MEASURED_CASES:
+        if not (rows[name].get("Titer") or "").strip():
+            raise AssertionError(f"GDPa1 {name} has no numeric Titer for the selected measured set.")
+    for name in SOURCE_TITER_MISSING_CASES:
+        if (rows[name].get("Titer") or "").strip():
+            raise AssertionError(f"GDPa1 {name} Titer is no longer blank in the selected source.")
+    with measurement_path.open("w", newline="", encoding="utf-8") as handle:
+        writer = csv.DictWriter(handle, imports.MEASUREMENT_COLUMNS, delimiter="\t")
+        writer.writeheader()
+        for name in MEASURED_CASES:
+            writer.writerow({"candidate": name, "metric": "Titer", "value": rows[name]["Titer"],
+                "unit": "mg/L", "kind": "Reference measured", "sample": "",
+                "conditions": MEASUREMENT_CONDITIONS["Titer"],
+                "source": f"{DATA_URL}; methods: {METHOD_URL}", "event_time": "",
+                "replicate_set": "", "statistic": "Reported", "error_type": "", "error": "", "n": ""})
+    project.commit(path, imports.parse_file(measurement_path))
     summary = project.summary(path)
     candidates = {row["label"]: row["id"] for row in summary["candidates"]}
-    if set(candidates) != set(CASES) or len(summary["components"]) != 3:
-        raise AssertionError("GDPa1 rows were not grouped into three antibodies with one heavy chain each.")
+    if set(candidates) != set(CASES) or len(summary["components"]) != len(CASES):
+        raise AssertionError("GDPa1 rows were not grouped into one heavy chain for each antibody.")
+    observation_rows = [row for row in summary["observations"] if row["metric"] == "Titer"]
+    expected_ids = {candidates[name] for name in MEASURED_CASES}
+    if len(observation_rows) != len(MEASURED_CASES) or {row["candidate"] for row in observation_rows} != expected_ids:
+        raise AssertionError("Only the three numeric GDPa1 Titer records should be imported.")
+    measurement_values = {}
+    for row in observation_rows:
+        name = next(label for label, candidate_id in candidates.items() if candidate_id == row["candidate"])
+        if (row["value"] is None or row["unit"] != "mg/L" or row["kind"] != "Reference measured"
+                or row["conditions"] != MEASUREMENT_CONDITIONS["Titer"]
+                or row["source"] != f"{DATA_URL}; methods: {METHOD_URL}"):
+            raise AssertionError(f"GDPa1 Titer provenance or numeric value is incomplete for {name}.")
+        measurement_values[name] = float(row["value"])
     components = {(row["candidate"], row["label"]): row["id"] for row in summary["components"]}
     heavy_id = components[(candidates["bevacizumab"], "Heavy chain")]
     detail = project.component_detail(path, heavy_id)
@@ -72,7 +107,7 @@ def _build_project(path, dataset_bytes, structure_path):
     mapping_audit = independent_mapping_check(structure_path, "B", detail["seq"],
                                               packet["mappings"]["B"], packet["coverage"]["B"])
     structures.save(path, packet, "B", "Experimental")
-    return rows, candidates, components, mapping_audit
+    return rows, candidates, components, mapping_audit, measurement_values
 
 
 def _entry_map(aaindex_bytes, file_name):
@@ -105,7 +140,8 @@ def _load_source_and_calculate(page, source_path, accession):
     page.locator("#aaindexCdrRegion").select_option("CDR3")
     page.locator("#aaindexAggregation").select_option("mean")
     page.locator("#calculateAaindexFeature").click()
-    expect(page.locator("#aaindexSourceStatus")).to_contain_text("3 candidates with one usable Mean CDR AAindex")
+    expect(page.locator("#aaindexSourceStatus")).to_contain_text(
+        f"{len(CASES)} candidates with one usable Mean CDR AAindex")
 
 
 def _select_plot_candidate(page, candidate_id):
@@ -119,6 +155,18 @@ def _select_plot_candidate(page, candidate_id):
     if not marker:
         raise AssertionError("The selected PCA point is not visible.")
     page.mouse.click(marker["x"] + marker["width"] / 2, marker["y"] + marker["height"] / 2)
+
+
+def _plot_snapshot(page):
+    return page.locator("#plot").evaluate("""el=>{
+      const points=[];
+      for(const trace of el.data||[])for(let i=0;i<(trace.customdata||[]).length;i++){
+        const data=trace.customdata[i];
+        if(data?.[0])points.push({candidate:data[0],label:data[1],measurement:data[2],
+          outcome:data[3],pc1:trace.x[i],pc2:trace.y[i]});
+      }
+      return points;
+    }""")
 
 
 def _assert_linked_target(page, candidate_id, target_position, target_range, evidence):
@@ -149,7 +197,7 @@ def verify(output, dataset_path, aaindex_path, structure_path, executable=None):
     structure_bytes = structure_path.read_bytes()
     source, entries = _entry_map(aaindex_bytes, aaindex_path.name)
     evidence = {
-        "確認範囲": "公開GDPa1配列、公式AAindex1、7V5N座標を使ったR-28 / AC-14・17 / V-08・12・17の実GUI再走。探索特徴の生物学的予測妥当性は評価しない。",
+        "確認範囲": "公開GDPa1配列・測定値、公式AAindex1、7V5N座標を使ったR-28 / AC-14・17 / V-08・12・17の実GUI再走。測定状態が表示ラベルだけに留まり、PCA座標を変えないことも照合する。探索特徴の生物学的予測妥当性は評価しない。",
         "traceability": {"questions": ["Q30"], "requirements": ["R-28"],
                         "acceptance": ["AC-14 partial", "AC-17 partial"],
                         "technical": ["V-08 partial", "V-12 partial", "V-17 partial"]},
@@ -171,7 +219,15 @@ def verify(output, dataset_path, aaindex_path, structure_path, executable=None):
     with tempfile.TemporaryDirectory(prefix="antibody-insight-aaindex-public-") as temp:
         root = Path(temp)
         db = root / "GDPa1 public AAindex.ais"
-        rows, candidates, components, structure_audit = _build_project(db, dataset_bytes, structure_path)
+        rows, candidates, components, structure_audit, measurement_values = _build_project(
+            db, dataset_bytes, structure_path)
+        evidence["GDPa1_Titer"] = {
+            "metric": "Titer", "unit": "mg/L", "conditions": MEASUREMENT_CONDITIONS["Titer"],
+            "source": f"{DATA_URL}; methods: {METHOD_URL}",
+            "imported_numeric_values": measurement_values,
+            "source_blank_candidates_not_imported": list(SOURCE_TITER_MISSING_CASES),
+            "interpretation": "A blank source field is not evidence that an assay was not performed; no numeric observation was fabricated.",
+        }
         calculation_checks = []
         for name in CASES:
             sequence = rows[name]["hc_protein_sequence"].rstrip("*")
@@ -234,13 +290,63 @@ def verify(output, dataset_path, aaindex_path, structure_path, executable=None):
                 page.locator("#featureSpaceFeatures input").evaluate_all(
                     "(items,value)=>{const i=items.find(x=>x.value===value);if(!i)throw Error('Missing feature');i.checked=true;i.dispatchEvent(new Event('change',{bubbles:true}));}", axis)
                 axis_values.append(json.loads(axis))
-            expect(page.locator("#plot .point")).to_have_count(3, timeout=30000)
-            expect(page.locator("#plotInfo")).to_contain_text("3 candidates")
+            expect(page.locator("#plot .point")).to_have_count(len(CASES), timeout=30000)
+            expect(page.locator("#plotInfo")).to_contain_text(f"{len(CASES)} candidates")
             evidence["PCA_axes"] = axis_values
             evidence["PCA_description"] = page.locator("#plotInfo").inner_text()
+            before_measurement = _plot_snapshot(page)
+            if len(before_measurement) != len(CASES):
+                raise AssertionError("Every antibody with calculated features must appear before measurement labeling.")
             page.screenshot(path=str(output / "public-aaindex-pca.png"))
+
+            measurement_options = page.locator("#featureSpaceMeasurement option").evaluate_all(
+                "items=>items.map(option=>({value:option.value,label:option.textContent.trim()}))")
+            selected_measurement = next((option for option in measurement_options
+                if option["value"] != "__any_measured__"
+                and (lambda axis: axis[0] == "Titer" and axis[1] == "mg/L"
+                     and axis[2] == "Reference measured")(json.loads(option["value"]))), None)
+            if selected_measurement is None:
+                raise AssertionError("The real GDPa1 Reference measured Titer series is unavailable for labeling.")
+            page.locator("#featureSpaceMeasurement").select_option(selected_measurement["value"])
+            expect(page.locator("#featureSpaceStatus")).to_contain_text(
+                "3 with measured values · 1 without a measurement record · 0 records without numeric values",
+                timeout=30000)
+            after_measurement = _plot_snapshot(page)
+            before_by_id = {row["candidate"]: row for row in before_measurement}
+            after_by_id = {row["candidate"]: row for row in after_measurement}
+            if set(after_by_id) != set(before_by_id) or len(after_by_id) != len(CASES):
+                raise AssertionError("Selecting a measured status axis changed the candidate set.")
+            for candidate_id, before in before_by_id.items():
+                after = after_by_id[candidate_id]
+                if (abs(before["pc1"] - after["pc1"]) > 1e-12
+                        or abs(before["pc2"] - after["pc2"]) > 1e-12):
+                    raise AssertionError("Experimental measurements changed calculated-feature PCA coordinates.")
+            for name in MEASURED_CASES:
+                point = after_by_id[candidates[name]]
+                expected = f"Measured value · {measurement_values[name]:g} mg/L"
+                if point["measurement"] != "measured" or point["outcome"] != expected:
+                    raise AssertionError(f"The plot does not display the sourced GDPa1 Titer for {name}.")
+            for name in SOURCE_TITER_MISSING_CASES:
+                point = after_by_id[candidates[name]]
+                if point["measurement"] != "unmeasured" or point["outcome"] != "No measurement record in this Project":
+                    raise AssertionError(f"The blank GDPa1 Titer field for {name} was not preserved as unmeasured.")
+            evidence["measurement_overlay"] = {
+                "selected_series": selected_measurement,
+                "candidates_before_and_after": len(after_by_id),
+                "plot_points": after_measurement,
+                "coordinate_comparison": "all candidate PC1 and PC2 values unchanged within 1e-12",
+                "status_counts": {"measured": len(MEASURED_CASES), "unmeasured": len(SOURCE_TITER_MISSING_CASES),
+                                  "value_missing": 0},
+                "source_blank_preserved": True,
+                "status_text": page.locator("#featureSpaceStatus").inner_text(),
+            }
+            page.locator("#featureSpaceMeasurement").scroll_into_view_if_needed()
+            page.screenshot(path=str(output / "public-aaindex-measurement-overlay.png"))
+            page.locator("#plot").scroll_into_view_if_needed()
+            page.evaluate("() => window.projectUI.flushAssistantView()")
             _select_plot_candidate(page, bev_id)
             _assert_linked_target(page, bev_id, target_position, target["cdr_sequence_range"], evidence["GUI_link"])
+            page.mouse.move(8, 8)
             page.wait_for_timeout(250)
             page.screenshot(path=str(output / "public-aaindex-residue-structure.png"))
             page.evaluate("() => window.projectUI.flushAssistantView()")
@@ -253,6 +359,12 @@ def verify(output, dataset_path, aaindex_path, structure_path, executable=None):
             expect(page.locator("#pos")).to_have_value(str(target_position), timeout=30000)
             _assert_linked_target(page, bev_id, target_position, target["cdr_sequence_range"], evidence["reopened_GUI_link"])
             expect(page.locator("#featureSpaceControls")).to_be_visible(timeout=30000)
+            expect(page.locator("#featureSpaceMeasurement")).to_have_value(
+                evidence["measurement_overlay"]["selected_series"]["value"])
+            restored_points = _plot_snapshot(page)
+            if restored_points != evidence["measurement_overlay"]["plot_points"]:
+                raise AssertionError("Reopening the Project did not restore the selected measurement labels and PCA points.")
+            evidence["restored_measurement_axis"] = page.locator("#featureSpaceMeasurement").input_value()
             page.locator("#aaindexCdrPanel summary").scroll_into_view_if_needed()
             if not page.locator("#aaindexCdrPanel").evaluate("node=>node.open"):
                 page.locator("#aaindexCdrPanel summary").click()
@@ -260,7 +372,7 @@ def verify(output, dataset_path, aaindex_path, structure_path, executable=None):
             expect(page.locator("#aaindexSourceStatus")).to_contain_text("566 entries loaded")
             expect(page.locator("#aaindexAccession")).to_have_value(ACCESSIONS[-1])
             page.locator("#calculateAaindexFeature").click()
-            expect(page.locator("#aaindexSourceStatus")).to_contain_text("0 calculated · 3 reused")
+            expect(page.locator("#aaindexSourceStatus")).to_contain_text(f"0 calculated · {len(CASES)} reused")
             page.screenshot(path=str(output / "public-aaindex-reopened.png"))
             evidence["reopen_status"] = page.locator("#aaindexSourceStatus").inner_text()
             evidence["restored_axes"] = page.locator("#featureSpaceFeatures input:checked").evaluate_all(
@@ -272,8 +384,9 @@ def verify(output, dataset_path, aaindex_path, structure_path, executable=None):
             analyses = connection.execute("SELECT payload FROM sequence_region_analysis "
                 "WHERE method_version LIKE 'cdr-aaindex1/1:%' ORDER BY metric,component").fetchall()
         payloads = [json.loads(row["payload"]) for row in analyses]
-        if len(payloads) != 6 or not all(payload["domains"][0].get("aaindex_residues") for payload in payloads):
-            raise AssertionError("Expected both real AAindex series with per-residue values for all three antibodies.")
+        if len(payloads) != len(CASES) * len(ACCESSIONS) or not all(
+                payload["domains"][0].get("aaindex_residues") for payload in payloads):
+            raise AssertionError("Expected both real AAindex series with per-residue values for all four antibodies.")
         evidence["saved_series"] = len(payloads)
         evidence["runs"] = [first, second]
         evidence["product_limit"] = "CDR AAindex means and PCA are exploratory descriptors; no binding, activity, expression, or developability prediction is made."

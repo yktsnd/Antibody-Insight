@@ -258,3 +258,14 @@ C:は再走後170,233,856 bytes空き。専用pytest一時領域は78 files・3,
 
 GDPa1、AAindex1、7V5Nのraw files、Project、WebView2 profile、pytest basetempは一時ディレクトリから終了時に消去。新規残留は0件。GUI再走直後のC:空き327,249,920 bytes。pytest専用Temp 78 files・3,323,232 bytes、空のPlaywright artifact 60 directoriesは件数・容量とも前回から不変。既存領域削除は前回の自動審査拒否を迂回せず、C:容量変動の要因は未特定。
 追測時のC:空きは325,619,712 bytes。専用pytest/Playwright領域の件数・容量に変化はなく、GUI再走直後からの変化元は特定できない。
+
+## 2026-12-05 優先② GDPa1 Titer重ね合わせ追補
+
+|対応|今回の実測|証拠|判定・残り|
+|---|---|---|---|
+|Q30 / R-28|公式AAindex1 566 entryから2尺度、GDPa1 4候補を使用。2尺度×4候補のCDR平均を独立値と照合し、PCA点からbevacizumab位置121・CDR3 114–129・7V5N鎖B残基104へ移動。|[再走JSON](../evidence/windows/priority-two/aaindex-public-overlay-20261205/summary.json)<br>[PCA](../evidence/windows/priority-two/aaindex-public-overlay-20261205/public-aaindex-pca.png)<br>[配列・構造](../evidence/windows/priority-two/aaindex-public-overlay-20261205/public-aaindex-residue-structure.png)|部分確認。2つの尺度の研究目的適合性や機能との関連は未評価。|
+|AC-14 / V-08|3件の公開TiterをReference measuredとして表示し、GDPa1空欄のnivolumabは記録なしと表示。Titer選択の前後で4候補の計算特徴PCA座標が1e-12以内で不変。|[Titer overlay画面](../evidence/windows/priority-two/aaindex-public-overlay-20261205/public-aaindex-measurement-overlay.png)<br>[同じデータ・座標](../evidence/windows/priority-two/aaindex-public-overlay-20261205/summary.json)|この測定seriesと1データセットに限る部分確認。空欄からassay未実施とは推論しない。|
+|AC-17 / V-12|別プロセス再開後に同じTiter series・PCA4点・配列位置・構造選択を復元。同じAAindex source再読込は0 calculated・4 reused。|[再開後](../evidence/windows/priority-two/aaindex-public-overlay-20261205/public-aaindex-reopened.png)|当該Project/解析に限定。AC-17/V-12全体、backup/restoreは未合格。|
+|V-17|bevacizumab PCA点から配列121、IMGT CDR3 114–129、7V5N作者鎖B残基104を選択し16/16座標化。|上記[再走JSON](../evidence/windows/priority-two/aaindex-public-overlay-20261205/summary.json)|このAAindex CDR3経路の部分確認。他Plot型・全選択経路は未合格。|
+
+標準回帰は35 test modules、294件全て合格。実GUIは現行sourceから起動し、配布exeは2026-12-04 buildのため現行sourceと同期した配布確認は未実施。GDPa1、AAindex1、7V5Nのraw filesとProject/profileはTemporaryDirectoryから消去、新規tempは0件。C:空き311,050,240 bytes。既存pytest Tempは78 files・3,323,232 bytes、仮想環境bytecodeは4,751 files・57,031,947 bytesとして残る。限定削除は自動レビューの`blocked by policy`で実行前に拒否され、迂回せず保持した。Playwright artifactは最終測定0件（先行測定時60件、消失元不明）。C:使用量の変動元は特定できない。
