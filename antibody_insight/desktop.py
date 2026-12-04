@@ -1565,9 +1565,10 @@ class Desktop:
             self._check(session)
             return result
 
-    def calculate_cdr_feature(self,session,scheme,chain_type,region):
+    def calculate_cdr_feature(self,session,scheme,chain_type,region,feature="hydropathy",pH=7.0,residue="A"):
         from . import cdr_features
-        cdr_features.validate(scheme,chain_type,region)
+        cdr_features.validate(scheme,chain_type,region,feature,pH,residue)
+        definition=cdr_features.feature_definition(feature,pH,residue)
         with self._lock:
             self._check(session)
             path=self._path
@@ -1582,10 +1583,10 @@ class Desktop:
             if detail["kind"]=="AA":
                 sources.append(("protein",-1,detail["seq"],detail["label"]+" · amino acid sequence"))
             elif detail["kind"]=="DNA":
-                for index,feature in enumerate(detail["features"]):
-                    translation=feature.get("translation")
-                    if feature.get("type")=="CDS" and feature.get("coding") and isinstance(translation,str) and translation:
-                        label=feature.get("label") or f"CDS {index+1}"
+                for index,cds_feature in enumerate(detail["features"]):
+                    translation=cds_feature.get("translation")
+                    if cds_feature.get("type")=="CDS" and cds_feature.get("coding") and isinstance(translation,str) and translation:
+                        label=cds_feature.get("label") or f"CDS {index+1}"
                         sources.append(("cds",index,translation,detail["label"]+" · CDS "+label))
             if not sources:
                 continue
@@ -1597,11 +1598,11 @@ class Desktop:
                     continue
                 identity=dict(component=detail["id"],source_kind=source_kind,feature_index=feature_index,
                     input_sha256=cdr_features.sequence_digest(sequence),scheme=scheme,chain_type=chain_type,
-                    region=region,metric=cdr_features.METRIC,method_version=cdr_features.METHOD_VERSION,
+                    region=region,metric=definition["metric"],method_version=definition["method_version"],
                     software_version=f"Immunum {cdr_features.immunum_version}; Biopython {cdr_features.biopython_version}")
                 saved=project.find_sequence_region_analysis(path,identity)
                 if saved is None:
-                    saved=cdr_features.calculate(sequence,scheme,chain_type,region)
+                    saved=cdr_features.calculate(sequence,scheme,chain_type,region,feature,pH,residue)
                     saved.update(identity)
                     saved["input_label"]=input_label
                     saved=project.commit_sequence_region_analysis(path,identity,saved)
@@ -1637,8 +1638,8 @@ class Desktop:
             self._check(session)
             current=self.current()
         self._broadcast_project_change(session)
-        return dict(project=current,metric=cdr_features.METRIC,unit=cdr_features.UNIT,
-            scheme=scheme,chain_type=chain_type,region=region,calculated_analyses=calculated,
+        return dict(project=current,metric=definition["metric"],unit=definition["unit"],feature=feature,
+            pH=definition["pH"],residue=definition.get("residue"),scheme=scheme,chain_type=chain_type,region=region,calculated_analyses=calculated,
             reused_analyses=reused,usable_candidates=len(usable),missing_candidates=missing)
 
     def export_comparison(self,session,token):

@@ -1920,3 +1920,31 @@ Q30、R-28、AC-14、V-08に対し、計算特徴量だけで決まる群と実�
 Playwright公式APIの[`Browser.close()`](https://playwright.dev/python/docs/api/class-browser)は、接続済みBrowserでは生成contextを片付けてBrowser serverから切断する。合成Projectで1プロセスsource GUI smokeを実行し、WebView2 158.0.4370.45、GUI pass、JavaScript例外0件。`playwright-artifacts-*`は再走前後とも60個、ファイル0件・内容0 bytesで、新規残留なし。検証一時Project/Profileも終了後に残らない。既存artifactは削除していない。
 
 smoke終了後のC:空きは166,748,160 bytes。pytest専用Tempは78 files・3,323,232 bytesで変化なし。テスト中にもC:空きが約1.8 MB減ったが、該当するテスト生成物の増加は観測されず原因は特定できていない。過去に削除を拒否されたpytest Tempは今回も消去しておらず、代替経路での回避もしていないため、Clean依頼は未完了。
+
+## 2026-12-05 Q30/R-28 CDRの明示選択計算特徴（変更前スコープ）
+
+Q30で研究者が優先した「どの物性値を取るか」を明示選択できるようにする。入力は登録済み完全可変ドメインのHeavy/Light配列または検証済みCDS翻訳、IMGT/Kabat、鎖群、CDR1/2/3、選んだ特徴量。追加候補は要求に挙がるCDR残基数と、Biopython ProtParam `charge_at_pH`の推定正味電荷。電荷のpHはUIで明示し0–14の範囲を保存する。既存Kyte–Doolittle平均疎水性も同じ選択UIに置く。各特徴を単位/条件/ソフトウェア版付きでローカル保存し、PCAで明示選択でき、点から正しい配列へ戻るようにする。R-28/AC-14/AC-17/V-08/V-12/V-17に対応する。
+
+正常例は特徴名/単位/条件が異なる別系列として候補毎に1値を保存し、同じ設定の再計算は再利用し、pH変更は別系列になること。境界例は番号付け不能/不完全/複数の異なる可変ドメインを平均せず、電荷/疎水性は非標準残基を補完せず欠測にし、残基数は番号付け済み位置のみを数え、pH範囲外を拒否すること。外部データ、追加依存、DBスキーマ、ランキングは追加しない。
+
+## 2026-12-05 Q30/R-28 CDR組成特徴の選択（変更前スコープ）
+
+Q30/R-28の特徴候補にある組成を、小規模候補でも情報量を無断で増やさない形で追加する。入力は既存の完全番号付けCDR、IMGT/Kabat、鎖群、領域、および利用者が選んだ標準アミノ酸1種。選んだ残基のCDR内構成比を百分率で計算し、特徴選択UIから一度に1系列を計算する。20残基を自動でPCAへ投入しない。計算済み系列には残基コード、単位、番号付け、領域、出典、ソフトウェア版を保持し、選択してPCA・候補/配列/構造間の移動に使えるようにする。出典/ライセンスを確認できるAAindexデータベースは追加しない。
+
+正常例は選んだ残基の数/番号付け済みCDR残基数×100を候補ごとにローカル保存し、同じ設定の再計算を再利用、異なる残基選択を別系列として保持すること。境界例はCDR残基が空、番号付けが不完全/曖昧、非標準残基を含む場合に値を補完せず欠測とすること。公開GDPa1の9候補を対象に、初回GUI、保存値、PCAから配列/構造への選択、終了後の再開を確かめる。対応はQ30/R-28/AC-14/AC-17/V-08/V-12/V-17。変更は既存CDR特徴計算器、状態、GUI、回帰手順に限定する。
+
+## 2026-12-05 Q30/R-28 CDR特徴の選択（実装・検証）
+
+既存CDR計算器に、平均Kyte–Doolittle疎水性、番号付け残基数、利用者が選んだ標準残基1種の構成比（%）、指定pHでの推定側鎖電荷を追加した。20種類すべての残基比率を自動で特徴空間に入れない。別々の保存系列とし、選択残基/pHを系列名に含め、同一設定は再利用する。構成比・電荷・疎水性は非標準残基を含む領域を欠測とし、構成比はCDR長を分母にする。残基数だけは番号付けされた全位置を数える。検証済みCDS翻訳と登録蛋白質配列は独立source lineageとして保持する。追加DB項目・依存・AAindex配布データは導入していない。
+
+電荷計算は初回設計の誤りをGUI再確認時に修正した。Biopython `ProteinAnalysis.charge_at_pH`はfree-peptide N/C terminiを含む。番号付けCDRは完全長鎖内の部分領域なので、「net CDR charge」と誤認させず、「estimated CDR side-chain charge」と明示し、ProtParam値からN-terminal positive項とC-terminal negative項を差し引く。pH 7.4なら式は`Qside = QProtParam − 1/(1+10^(7.4−7.5)) + 1/(1+10^(3.55−7.4))`。pKa表による近似で、抗体構造の局所環境・実測電荷を表すものではない。N/C-terminal groupをProtParamが加算する根拠は[Biopython公式実装](https://github.com/biopython/biopython/blob/master/Bio/SeqUtils/IsoelectricPoint.py)。pH表記は別系列を保つためround-trip可能な値とした。
+
+`tests/test_cdr_features.py`は22/22合格。正常・境界を含み、IMGT/Kabat、Heavy/Light、CDS翻訳照合、残基数、選択残基W構成比、側鎖電荷とpH、非標準残基欠測、設定別系列再利用、PCA navigation targetを確認した。JavaScript構文、Python AST、`git diff --check`も合格した。数値はBiopython ProtParamの結果と、同ライブラリのN/C端項を除く式から独立再計算して照合した。
+
+Windows source GUIでは公開GDPa1の9 IgGを初回/終了後の別プロセス再開で確認した。登録配列/verified CDSの各特徴値に2つのsource lineageを記録し、各系列9候補を取得した。Heavy/Light CDR3疎水性をPCAで選び、9候補を描画。Titer表示を追加しても計算座標は不変。Heavy CDR3の残基数、W構成比、pH 7.4側鎖電荷も保存し、再開後に組成対象W・電荷pH・プロット選択を復元した。bevacizumab Heavy-chain点からIMGT CDR3 114–129へ移動し、7V5N author chain Bの構造16/16配列位置・145 atomsを確認。WebView2 158.0.4370.45、初回/再開JavaScript例外0件。PCA、hover、再開4ペインのPNGを目視した。証拠は[GDPa1 CDR特徴GUI再走](docs/evidence/windows/priority-two/cdr-features-selectable-rerun1-20261205/summary.json)。
+
+結果はR-28/AC-14/AC-17/V-08/V-12/V-17の部分確認に限る。公開GDPa1 9候補は測定済みで、未測定の異配列候補に対する研究者の受入・特徴選択妥当性は確認していない。AAindexの任意尺度選択、同一条件の生物学的反復/活性結果と特徴の検証、目的別特徴量組は残る。組成は一度に1アミノ酸の比率を作るUIであり、20項目を自動選択しない。PCA/Ward群は探索表示で、結合能/活性/発現/Developabilityを予測・推薦しない。配布版は低容量のため今回再ビルド/再走していない。AC-23、研究者本人受入、複数モニター/DPI、大規模負荷試験は依頼者指定により対象外。
+
+### 今回の検証生成物とC:容量
+
+GDPa1 Project、報告表、WebView2 Profileは`TemporaryDirectory`で終了時に消え、Replay後のWebView2専用Profile残留は0件。途中終了したGUI replayが作った空の`playwright-artifacts-*`を自分が作った3件だけ削除し、個数は63から60へ減った。残る60ディレクトリは内容0 files。pytest専用Tempは78 files・3,323,232 bytesで前回計測から変化なし。C:空きは実行後152,719,360 bytes、空フォルダー清掃後152,104,960 bytesで、削除後にむしろ614,400 bytes減った。Playwright失敗コールバックを意図的に発生させる再走も行い、例外伝播後の新規artifact 0件・Profile 0件・既存artifact総数60件を確認した。正常GUI再走でもartifact総数は60件のまま。最後の再走後C:空きは149,516,288 bytes、pytest専用Tempは78 files・3,323,232 bytes、Playwright artifactは60 directories・0 files。C:空きが変動する原因は特定できず、製品やReplayの生成物とは断定しない。過去にpytest専用Tempの削除は自動レビューで拒否されたため、再試行・別経路削除はしていない。既存`tmp/`・公開データ・証拠は維持した。C:の全体Cleanは未完了。

@@ -5,6 +5,8 @@ import pytest
 from Bio.Seq import Seq
 from Bio.SeqFeature import FeatureLocation, SeqFeature
 from Bio.SeqRecord import SeqRecord
+from Bio.SeqUtils.IsoelectricPoint import negative_pKs, positive_pKs
+from Bio.SeqUtils.ProtParam import ProteinAnalysis
 from Bio.SeqUtils.ProtParamData import kd
 from Bio import SeqIO
 
@@ -16,11 +18,11 @@ HEAVY = "QVQLVQSGAEVKRPGSSVTVSCKASGGSFSTYALSWVRQAPGRGLEWMGGVIPLLTITNYAPRFQGRITIT
 LIGHT = "DIQMTQSPSSLSASVGDRVTITCRASQDVNTAVAWYQQKPGKAPKLLIYSASFLYSGVPSRFSGSRSGTDFTLTISSLQPEDFATYYCQQHYTTPPTFGQGTKVEIK"
 
 
-def _save_feature(db, component, sequence, region, label):
-    result = cdr_features.calculate(sequence, "imgt", "heavy", region)
+def _save_feature(db, component, sequence, region, label, feature="hydropathy", pH=7.0, residue="A"):
+    result = cdr_features.calculate(sequence, "imgt", "heavy", region, feature, pH, residue)
     identity = dict(component=component, source_kind="protein", feature_index=-1,
         input_sha256=result["input_sha256"], scheme="imgt", chain_type="heavy", region=region,
-        metric=cdr_features.METRIC, method_version=cdr_features.METHOD_VERSION,
+        metric=result["metric"], method_version=result["method_version"],
         software_version=result["software_version"])
     result.update(identity)
     result["input_label"] = label
@@ -86,6 +88,112 @@ def test_nonstandard_cdr_residue_is_missing_and_not_imputed():
 
     assert result["domains"][0]["value"] is None
     assert result["domains"][0]["missing_reason"] == "Non-standard amino acid in selected CDR"
+
+
+def test_cdr_charge_uses_numbered_residues_and_records_pH_and_unit():
+    residues = [row for row in numbering.domains(HEAVY, "imgt")["domains"][0]["residues"]
+                if row["region"] == "CDR3"]
+    sequence = "".join(row["aa"] for row in residues)
+    result = cdr_features.calculate(HEAVY, "imgt", "heavy", "CDR3", "charge", 7.4)
+
+    expected = ProteinAnalysis(sequence).charge_at_pH(7.4)
+    expected -= 1.0 / (10 ** (7.4 - positive_pKs["Nterm"]) + 1.0)
+    expected += 1.0 / (10 ** (negative_pKs["Cterm"] - 7.4) + 1.0)
+
+    assert result["metric"] == "Estimated CDR side-chain charge at pH 7.4"
+    assert result["unit"] == "e"
+    assert result["pH"] == 7.4
+    assert result["domains"][0]["value"] == pytest.approx(expected)
+    assert "free-peptide termini excluded" in result["conditions"]
+
+
+def test_cdr_length_counts_numbered_positions_even_with_nonstandard_residues():
+    positions = [row["position"] for row in numbering.domains(HEAVY, "imgt")["domains"][0]["residues"]
+                 if row["region"] == "CDR3"]
+    sequence = HEAVY[:positions[0]-1] + "X" + HEAVY[positions[0]:]
+    result = cdr_features.calculate(sequence, "imgt", "heavy", "CDR3", "length")
+
+    assert result["metric"] == "CDR residue count"
+    assert result["unit"] == "aa"
+    assert result["domains"][0]["value"] == len(positions)
+    assert result["domains"][0]["cdr_residue_count"] == len(positions)
+
+
+def test_cdr_composition_is_selected_residue_percent_of_numbered_positions():
+    residues = [row for row in numbering.domains(HEAVY, "imgt")["domains"][0]["residues"]
+                if row["region"] == "CDR3"]
+    result = cdr_features.calculate(HEAVY, "imgt", "heavy", "CDR3", "composition", residue="W")
+    expected = 100 * sum(row["aa"] == "W" for row in residues) / len(residues)
+
+    assert result["metric"] == "CDR composition: W"
+    assert result["unit"] == "%"
+    assert result["residue"] == "W"
+    assert result["domains"][0]["value"] == pytest.approx(expected)
+    assert "W/all numbered residues · percent" in result["conditions"]
+
+
+def test_cdr_composition_is_missing_for_nonstandard_residues():
+    positions = [row["position"] for row in numbering.domains(HEAVY, "imgt")["domains"][0]["residues"]
+                 if row["region"] == "CDR3"]
+    sequence = HEAVY[:positions[0]-1] + "X" + HEAVY[positions[0]:]
+    result = cdr_features.calculate(sequence, "imgt", "heavy", "CDR3", "composition", residue="W")
+
+    assert result["domains"][0]["value"] is None
+    assert result["domains"][0]["missing_reason"] == "Non-standard amino acid in selected CDR"
+
+
+def test_cdr_composition_rejects_nonstandard_target_residue():
+    with pytest.raises(ValueError, match="one standard amino acid"):
+        cdr_features.calculate(HEAVY, "imgt", "heavy", "CDR3", "composition", residue="X")
+
+
+@pytest.mark.parametrize("pH", [-0.1, 14.1, float("nan"), float("inf"), True, None])
+def test_estimated_charge_rejects_invalid_pH(pH):
+    with pytest.raises(ValueError, match="finite pH from 0 to 14"):
+        cdr_features.calculate(HEAVY, "imgt", "heavy", "CDR3", "charge", pH)
+
+
+def test_unknown_feature_is_a_validation_error():
+    with pytest.raises(ValueError, match="Choose hydropathy"):
+        cdr_features.feature_definition(["charge"])
+
+
+def test_charge_at_distinct_pH_values_is_saved_and_reused_as_distinct_series(tmp_path):
+    db = tmp_path / "CDR charge pH.ais"
+    candidates, components = _sequence_project(db, [("Example antibody", HEAVY)])
+    component = components[candidates["Example antibody"]]
+    first = _save_feature(db, component, HEAVY, "CDR3", "Heavy chain", "charge", 7.4)
+    reused = _save_feature(db, component, HEAVY, "CDR3", "Heavy chain", "charge", 7.4)
+    second_pH = _save_feature(db, component, HEAVY, "CDR3", "Heavy chain", "charge", 7.0)
+
+    assert first["reused"] is False
+    assert reused["reused"] is True
+    assert second_pH["reused"] is False
+    with project.connection(db) as connection:
+        observations, _ = project.measurements(connection)
+    rows = sorted((row for row in observations if row["metric"].startswith("Estimated CDR side-chain charge")),
+                  key=lambda row: row["metric"])
+    assert [row["metric"] for row in rows] == [
+        "Estimated CDR side-chain charge at pH 7.0", "Estimated CDR side-chain charge at pH 7.4"]
+    assert all(row["unit"] == "e" for row in rows)
+
+
+def test_cdr_composition_target_is_saved_as_part_of_series_identity(tmp_path):
+    db = tmp_path / "CDR composition.ais"
+    candidates, components = _sequence_project(db, [("Example antibody", HEAVY)])
+    component = components[candidates["Example antibody"]]
+    first = _save_feature(db, component, HEAVY, "CDR3", "Heavy chain", "composition", residue="W")
+    reused = _save_feature(db, component, HEAVY, "CDR3", "Heavy chain", "composition", residue="W")
+    other_residue = _save_feature(db, component, HEAVY, "CDR3", "Heavy chain", "composition", residue="A")
+
+    assert first["reused"] is False
+    assert reused["reused"] is True
+    assert other_residue["reused"] is False
+    with project.connection(db) as connection:
+        observations, _ = project.measurements(connection)
+    rows = {row["metric"]: row for row in observations if row["metric"].startswith("CDR composition:")}
+    assert set(rows) == {"CDR composition: A", "CDR composition: W"}
+    assert all(row["unit"] == "%" for row in rows.values())
 
 
 def test_kabat_scheme_uses_its_own_numbered_cdr_positions():

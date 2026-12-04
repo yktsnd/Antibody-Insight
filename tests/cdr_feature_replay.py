@@ -1,4 +1,4 @@
-"""Replay CDR hydropathy calculation and PCA with the local public GDPa1 dataset."""
+"""Replay selectable CDR feature calculation and PCA with the local GDPa1 dataset."""
 import argparse
 import hashlib
 import json
@@ -25,25 +25,32 @@ EXPECTED_CANDIDATES = ("adalimumab", "bevacizumab", "cetuximab", "omalizumab",
                        "ranibizumab", "rituximab", "tocilizumab", "trastuzumab", "ustekinumab")
 
 
-def _series_key(page, chain_label):
+def _series_key(page, chain_label, metric=METRIC):
     options = page.locator("#featureSpaceFeatures input").evaluate_all("""elements=>elements.map(input=>({
       value:input.value,series:JSON.parse(input.value)}))""")
     match = next((item["value"] for item in options
-                  if item["series"][0] == METRIC and item["series"][2] == "Sequence computed"
+                  if item["series"][0] == metric and item["series"][2] == "Sequence computed"
                   and len(item["series"]) == 6 and item["series"][5] == chain_label), None)
     if match is None:
         raise AssertionError({"missing_cdr_series": chain_label, "available": options})
     return match
 
 
-def _calculate_in_gui(page, chain, expected_label):
+def _calculate_in_gui(page, chain, expected_label, feature="hydropathy", pH=None, residue=None):
     page.locator("#cdrFeatureChain").select_option(chain)
     page.locator("#cdrFeatureRegion").select_option(REGION)
+    page.locator("#cdrFeatureMetric").select_option(feature)
+    if pH is not None:
+        page.locator("#cdrFeaturePH").fill(str(pH))
+    if residue is not None:
+        page.locator("#cdrFeatureResidue").select_option(residue)
     page.locator("#calculateCdrFeature").click()
     expect(page.locator("#cdrFeatureStatus")).to_contain_text("calculated")
     expect(page.locator("#cdrFeatureStatus")).to_contain_text("reused")
-    expect(page.locator("#cdrFeatureStatus")).to_contain_text("candidates with one usable value")
-    key = _series_key(page, expected_label)
+    expect(page.locator("#cdrFeatureStatus")).to_contain_text("candidates with one usable ")
+    metric = cdr_features.feature_definition(feature, 7.0 if pH is None else pH,
+                                               "A" if residue is None else residue)["metric"]
+    key = _series_key(page, expected_label, metric)
     return key, page.locator("#cdrFeatureStatus").inner_text()
 
 
@@ -67,6 +74,10 @@ def _exercise_first(page, _pid, output, expected, evidence):
 
     heavy, heavy_status = _calculate_in_gui(page, "heavy", "IMGT CDR3 · Heavy (H)")
     light, light_status = _calculate_in_gui(page, "light", "IMGT CDR3 · Light (K/L)")
+    charge, charge_status = _calculate_in_gui(page, "heavy", "IMGT CDR3 · Heavy (H)", "charge", 7.4)
+    length, length_status = _calculate_in_gui(page, "heavy", "IMGT CDR3 · Heavy (H)", "length")
+    composition, composition_status = _calculate_in_gui(
+        page, "heavy", "IMGT CDR3 · Heavy (H)", "composition", residue="W")
     for key in (heavy, light):
         values = page.locator("#featureSpaceFeatures input").evaluate_all("items=>items.map(i=>i.value)")
         page.locator("#featureSpaceFeatures input").nth(values.index(key)).check()
@@ -156,8 +167,11 @@ def _exercise_first(page, _pid, output, expected, evidence):
 
     evidence.update(
         selected_axes=[json.loads(heavy), json.loads(light)],
+        property_series=[json.loads(key) for key in (heavy, light, charge, length, composition)],
         measurement_series=measured,
-        calculation_status={"heavy": heavy_status, "light": light_status},
+        calculation_status={"heavy": heavy_status, "light": light_status,
+            "charge_pH_7_4": charge_status, "residue_count": length_status},
+        composition_status=composition_status,
         plotted_labels=sorted(actual_labels),
         plotted_measurement_states={row[1]: row[2] for row in rows},
         plot_return_target=target,
@@ -175,6 +189,18 @@ def _exercise_reopen(page, _pid, output, expected, evidence):
     if {item[5] for item in restored_axes} != {item[5] for item in evidence["selected_axes"]}:
         raise AssertionError({"restored_axes": restored_axes, "expected": evidence["selected_axes"]})
     expect(page.locator("#featureSpaceMeasurement")).to_have_value(evidence["measurement_series"])
+    restored_series = page.locator("#featureSpaceFeatures input").evaluate_all(
+        "items=>items.map(item=>JSON.parse(item.value))")
+    if any(key not in restored_series for key in evidence["property_series"]):
+        raise AssertionError({"restored_property_series": restored_series,
+                              "expected": evidence["property_series"]})
+    page.locator("#cdrFeatureControls summary").click()
+    expect(page.locator("#cdrFeatureMetric")).to_have_value("composition")
+    expect(page.locator("#cdrFeatureResidue")).to_have_value("W")
+    page.locator("#cdrFeatureMetric").select_option("charge")
+    expect(page.locator("#cdrFeaturePH")).to_have_value("7.4")
+    evidence["cdr_controls_after_reopen"] = {"property_restored": "composition", "residue_restored": "W",
+        "charge_pH_restored": page.locator("#cdrFeaturePH").input_value()}
     page.wait_for_function("() => document.querySelectorAll('#plot .point').length >= 3", timeout=60000)
     page.wait_for_function(
         "() => coordinates?.filename?.includes('7V5N') && coordinates?.chain === 'B'",
@@ -228,7 +254,11 @@ def verify(output, data_dir, executable=None):
                           lambda page, pid: _exercise_first(page, pid, output, EXPECTED_CANDIDATES, evidence))
         with project.connection(db) as connection:
             observations, _ = project.measurements(connection)
+        candidate_labels = {row["id"]: row["label"] for row in project.summary(db)["candidates"]}
         cdr_rows = [row for row in observations if row["metric"] == METRIC]
+        charge_rows = [row for row in observations if row["metric"] == "Estimated CDR side-chain charge at pH 7.4"]
+        length_rows = [row for row in observations if row["metric"] == "CDR residue count"]
+        composition_rows = [row for row in observations if row["metric"] == "CDR composition: W"]
         axes = evidence["selected_axes"]
         calculation = feature_space.calculate(db, axes, json.loads(evidence["measurement_series"]))
         unlabelled_calculation = feature_space.calculate(db, axes)
@@ -251,6 +281,12 @@ def verify(output, data_dir, executable=None):
             raise AssertionError("A saved CDR observation lost its calculated kind, unit, or source lineage.")
         if any(len(row["source_lineage"]) != 2 for row in cdr_rows):
             raise AssertionError("A protein sequence and matching verified CDS translation were not both traced.")
+        for rows, expected_metric, expected_unit in ((charge_rows, "Estimated CDR side-chain charge at pH 7.4", "e"),
+                                                      (length_rows, "CDR residue count", "aa"),
+                                                      (composition_rows, "CDR composition: W", "%")):
+            if len(rows) != 9 or any(row["metric"] != expected_metric or row["unit"] != expected_unit
+                                     or len(row.get("source_lineage", [])) != 2 for row in rows):
+                raise AssertionError({"invalid_saved_CDR_feature_series": expected_metric, "rows": len(rows)})
         reopen_run = run(db, output, True, executable,
                           lambda page, pid: _exercise_reopen(page, pid, output, EXPECTED_CANDIDATES, evidence))
 
@@ -262,8 +298,14 @@ def verify(output, data_dir, executable=None):
                 "technical": ["V-08 partial", "V-12 partial", "V-17 partial"]},
             "dataset": {"file": DATASET, "url": DATA_URL, "sha256": hashlib.sha256(raw).hexdigest(),
                 "source_files_remain_local": True, "candidate_count": len(setup["candidate_ids"])},
-            "numbering_and_feature": {"scheme": "IMGT", "region": REGION, "metric": METRIC,
-                "unit": "Kyte-Doolittle index", "method": "Arithmetic mean over numbered CDR residue values",
+            "numbering_and_feature": {"scheme": "IMGT", "region": REGION, "features": [
+                {"metric": METRIC, "unit": "Kyte-Doolittle index",
+                 "method": "Arithmetic mean over numbered CDR residue values"},
+                {"metric": "CDR residue count", "unit": "aa", "method": "Count of numbered CDR residues"},
+                {"metric": "CDR composition: W", "unit": "%",
+                 "method": "Selected residue count divided by all numbered CDR residues"},
+                {"metric": "Estimated CDR side-chain charge at pH 7.4", "unit": "e",
+                 "method": "Biopython ProtParam charge_at_pH with free N/C-terminal contributions removed"}],
                 "source_sequence_lineages_per_value": 2,
                 "method_and_software_versions_saved": True},
             "pca": {"method": calculation["method"], "scaling": calculation["scaling"],
@@ -278,11 +320,16 @@ def verify(output, data_dir, executable=None):
                  "source_forms": ["registered amino acid sequence", "verified CDS translation"]}
                 for index, feature in enumerate(calculation["features"])]}
                 for row in calculation["scores"]],
+            "candidate_calculated_property_values": [{"candidate": candidate_labels[row["candidate"]],
+                "metric": row["metric"], "region": row["region"], "value": row["value"],
+                "unit": row["unit"], "source_lineage_count": len(row.get("source_lineage", []))}
+                for row in charge_rows + length_rows + composition_rows],
             "gui": {"first_run": {key: initial_run.get(key) for key in ("pass", "webview", "errors", "observations")},
                 "reopened": {key: reopen_run.get(key) for key in ("pass", "webview", "errors", "observations")},
                 **evidence, "screenshots_visually_inspected": False},
             "limits": ["GDPa1 is a public benchmark dataset, not a researcher-accepted study for this software.",
                 "Kyte-Doolittle hydropathy is a descriptive sequence feature, not an aggregation or developability measurement.",
+                "ProtParam charge is a sequence-based estimate at the displayed pH, not an experimental charge measurement.",
                 "PCA is exploratory, uses listwise-complete calculated features, and is not a prediction or candidate ranking.",
                 "This CDR feature workflow is partial evidence for R-28, AC-14/17 and V-08/12/17; it does not complete product acceptance."],
         }
