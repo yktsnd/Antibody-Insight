@@ -1862,3 +1862,27 @@ IMGT/Kabat CDR計算とPCA targetを扱う関連回帰25件は機能実装後に
 `workspace_replay.py`のPython ASTと`git diff --check`は別途確認する。今回の実GUI再生出力はPython一時ディレクトリに置き、終了時に自動削除した。測定時のC:空きは170,233,856 bytes、`%TEMP%\pytest-of-yukis`は78 files・3,323,232 bytes。専用pytest生成物の削除は過去に自動レビューで拒否されているため、削除経路を変えていない。したがって、依頼された既存生成物のCleanは未完了。workspace`tmp/`は公開データと参照/証拠を含むため一括削除対象にしていない。
 
 本確認は合成データのソースGUIに限る。AC-17、AC-18、R-09、V-11は部分確認のままであり、別ウィンドウの連動、配布版、性能、全レイアウト、研究者本人受入を証明しない。複数モニター/DPIとAC-23は依頼者指示により対象外。製品全体は開発継続中。
+
+## 2026-12-05 Q30/R-28 計算特徴量の探索的グループ化（変更前スコープ）
+
+Q30の原文は、PCAとクラスタ分析を同じものとして扱わず、実験値ではなくCDR AA indexなど研究者が選ぶ計算指標で候補のまとまりを眺めたい、としている。R-28もPCAを低次元表示と定義し、必要なクラスタリングでは手法・特徴選択を検証事項としている。現行実装は明示選択した計算特徴だけでPCAを描くが、グループ化はない。
+
+今回の操作は同じ計算特徴系列を明示選択し、候補者がグループ数kを指定したときだけ、選択特徴空間上の探索的グループラベルをPCA点に重ねること。研究者が特徴を選ぶ前提を保ち、実験値は点形状の状態表示だけに使う。自動k選定、活性予測、候補順位付け、強制的な生物学的解釈は加えない。各候補を1観測として扱い、PCAと同じlistwise-complete候補、標本SDによるz-score、定数特徴の除外、選択済み全特徴からのユークリッド距離を使い、Ward最小分散階層法を適用する。Ward法の使用条件と定義をSciPy一次資料で確認する。依存追加はせず、既存NumPyで最小実装し、独立参照との比較で計算を検証する。
+
+正常例は公開候補のうちk=2または3を選ぶと、同一PCA座標にグループ色とMeasured/Unmeasured/Value missingの点形状が共存し、hover・Project再開・PNGにも方法とkが残ること。境界例は未選択、k<2または完全候補数以上、欠測/多値/定数特徴、候補順の変更で、無効な分割や測定値に基づく所属を作らないこと。未選択なら現在のPCA表示は従来通り。GUI、関連回帰と図の目視を行い、配布版は容量を測ってから判断する。
+
+公開GUI再走では3群表示まで成功したが、元からあったhover値が指標名を含まず、CAIとtAIを区別できないことも見つかった。各軸値の直前に指標名を加え、同一単位・領域の計算値を視覚的に識別する。
+
+## 2026-12-05 Q30/R-28 選択特徴量上の探索的Wardグループ（実装・検証）
+
+Plotsに任意のWard group countを追加した。既定はオフで、研究者が選んだ計算特徴のみを入力とし、PCAで有効な同一listwise-complete候補、定数列除外、標本SD z-scoreを共有する。Ward最小分散階層法はEuclidean距離を使い、kは利用者指定、群は探索的表示として明記する。実験値は従来通り座標から独立し、点形状にだけ測定状態を表示する。計算は既存NumPyを用い、依存は増やしていない。群数、選択特徴、測定系列を保存状態に加え、hoverで指標名/値/単位/領域/群、PNGで手法/前処理/群所属/候補キーを示す。群の自動数選定、活性推定、ランキングは追加していない。
+
+Wardの定義とEuclidean距離条件を[SciPy公式`linkage`資料](https://docs.scipy.org/doc/scipy/reference/generated/scipy.cluster.hierarchy.linkage.html)で確認した。独立照合ではSciPy 1.18.1 `linkage(method='ward')`と`cut_tree`に対し、3–10観測・4特徴の連続ランダム行列、k=2からn−1までの72 partitionを比較し、全て同じ候補分割を得た。単体/Project回帰の`tests/test_feature_space.py`は6件合格。Python AST、`node --check antibody_insight/ui/workbench.js`、`git diff --check`も合格。
+
+Windows source GUIで、公開GDPa1 10候補・CAI/tAI・k=3と、公開測定親+真の未測定同義コドン設計2件・k=2をそれぞれ初回/別プロセス再開で検証した。両経路でプロット・群設定・軸・候補選択を復元し、WebView2 158.0.4370.45、JavaScript例外0件。真の未測定設計では測定済み親がGroup 1、二つのUnmeasured設計がGroup 2になったが、三者は同一Heavy-chain蛋白質のため、これは選択したコドン計算値による分割であって結合/発現の差ではない。公開10候補の方もGroup 1に複数測定候補、Group 2に測定候補とProject未登録measurement候補が混在した。両PNGは1920×1200。hover、初回/再開4ペイン、PNGを目視した。集約証拠は[公開10候補](docs/evidence/windows/priority-two/feature-space-ward-20261205/replay.json)と[未測定同義設計](docs/evidence/windows/priority-two/feature-space-unmeasured-ward-20261205/replay.json)。source-onlyで、配布版はC:容量を考慮し再ビルド・再走していない。
+
+実験目的に適したAAindex/物性選択と実アミノ酸差を持つ候補集合での妥当性、群数選定の解釈は未検証のためR-28/AC-14/V-08は部分確認に留まる。CDR計算器は現時点でKyte–Doolittle平均のみ。Ward groupingは生物学的クラスの断定、活性予測、次実験の推薦に使えない。通常PCAや既存の他指標系列は従来通り選択できる。
+
+再走後のC:空きは153,939,968 bytes、`%TEMP%\pytest-of-yukis`は78 files・3,323,232 bytesで、従来測定から一時領域の増加なし。再生用Project/WebViewデータは`TemporaryDirectory`で終了時に消去した。過去に専用pytest生成物の削除が自動レビューで拒否されたため、既存キャッシュを別経路で削除していない。`tmp/`も参照データ/既存証拠を含むため清掃対象にしていない。依頼された既存生成物のCleanは依然未完了。
+
+再開時の限定再検証では`tests/test_feature_space.py`が6/6合格し、Python AST 5ファイル、JavaScript構文、証拠JSON/画像存在チェック、`git diff --check`が合格した。新規テスト一時領域は`TemporaryDirectory`終了時に消え、pytest既存Tempは78 files・3,323,232 bytesで増加なし。測定時のC:空きは151,359,488 bytes。容量清掃は引き続き未完了。

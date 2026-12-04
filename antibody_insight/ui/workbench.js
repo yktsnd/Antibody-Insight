@@ -84,7 +84,7 @@ async function setProject(data) {
   if(Number.isInteger(data?.view_revision))lastSharedRevision=Math.max(lastSharedRevision,data.view_revision);
   aligning=false;
   view = {component:null, position:1, reference:"", metric:"", model:"", style:"Stick", cameras:{}, note:"",
-    featureSpace:false,featureSpaceAxes:[],featureSpaceStatus:"__any_measured__",
+    featureSpace:false,featureSpaceAxes:[],featureSpaceStatus:"__any_measured__",featureSpaceClusterCount:null,
     featureSpaceCdrScheme:"imgt",featureSpaceCdrChain:"heavy",featureSpaceCdrRegion:"CDR3",
     referenceDistribution:"",includeConditionMismatch:false,...data?.state};
   view.positionMetricByComponent ??={};
@@ -1676,6 +1676,8 @@ function featureSpaceInputs(){
   by("cdrFeatureScheme").value=view.featureSpaceCdrScheme||"imgt";
   by("cdrFeatureChain").value=view.featureSpaceCdrChain||"heavy";
   by("cdrFeatureRegion").value=view.featureSpaceCdrRegion||"CDR3";
+  by("featureSpaceClusterCount").value=Number.isInteger(view.featureSpaceClusterCount)
+    ?String(view.featureSpaceClusterCount):"";
 
   const status=by("featureSpaceMeasurement"), measured=metricGroups.filter(([,rows])=>
     rows.length&&measuredKinds.has(rows[0].kind));
@@ -1708,17 +1710,37 @@ async function calculateCdrFeature(){
     if(project?.session===session)button.disabled=false;
   }
 }
-function showFeatureSpaceLegend(){
+function clusterColor(index){
+  const hue=(((Math.max(1,index)-1)*137.508)%360)/360,saturation=.64,lightness=.48;
+  const amplitude=saturation*Math.min(lightness,1-lightness);
+  const channel=n=>{
+    const k=(n+hue*12)%12;
+    const value=lightness-amplitude*Math.max(-1,Math.min(k-3,Math.min(9-k,1)));
+    return Math.round(value*255).toString(16).padStart(2,"0");
+  };
+  return "#"+channel(0)+channel(8)+channel(4);
+}
+function showFeatureSpaceLegend(groupCount=null){
   const entries=[
     ["measured","Measured value recorded",themeColor("--accent"),"circle"],
     ["unmeasured","No measurement record",themeColor("--text-muted"),"diamond"],
     ["value_missing","Record has no numeric value",themeColor("--strong-line"),"square"],
   ];
-  by("featureSpaceLegend").replaceChildren(...entries.map(([state,label,color,symbol])=>{
+  const grouped=Number.isInteger(groupCount)&&groupCount>=2;
+  const keys=entries.map(([state,label,color,symbol])=>{
     const key=node("span");key.className="feature-space-key";key.dataset.state=state;key.style.color=color;
+    if(grouped)key.style.color=themeColor("--text-muted");
     const icon=node("i");icon.setAttribute("aria-hidden","true");icon.dataset.symbol=symbol;
     key.append(icon,node("span",label));return key;
-  }));
+  });
+  if(grouped){
+    for(let group=1;group<=groupCount;group++){
+      const key=node("span");key.className="feature-space-key";key.dataset.kind="cluster";key.style.color=clusterColor(group);
+      const icon=node("i");icon.setAttribute("aria-hidden","true");
+      key.append(icon,node("span","Group "+group));keys.push(key);
+    }
+  }
+  by("featureSpaceLegend").replaceChildren(...keys);
 }
 function featureSpaceTable(host,headers,rows){
   if(!rows.length){host.replaceChildren();return;}
@@ -1743,7 +1765,7 @@ async function drawFeatureSpacePlot(){
   by("exportComparison").hidden=true;by("featureSpaceControls").hidden=false;by("plotAxes").hidden=true;
   by("measurementControls").hidden=true;by("referenceControls").hidden=true;
   by("featureSpaceToggle").setAttribute("aria-pressed","true");
-  featureSpaceInputs();showFeatureSpaceLegend();
+  featureSpaceInputs();showFeatureSpaceLegend(view.featureSpaceClusterCount);
   by("featureSpaceLoadingsPanel").hidden=true;by("featureSpaceExcludedPanel").hidden=true;
   const axes=(view.featureSpaceAxes||[]).map(key=>JSON.parse(key));
   const clear=async()=>{
@@ -1769,9 +1791,11 @@ async function drawFeatureSpacePlot(){
   by("plotInfo").textContent="PCA coordinates use calculated features only.";
   try{
     const statusAxis=view.featureSpaceStatus==="__any_measured__"?null:JSON.parse(view.featureSpaceStatus);
-    const result=await api().calculate_feature_space(session,axes,statusAxis);
+    const clusterCount=Number.isInteger(view.featureSpaceClusterCount)?view.featureSpaceClusterCount:null;
+    const result=await api().calculate_feature_space(session,axes,statusAxis,clusterCount);
     if(project?.session!==session||version!==plotTicket)return;
     const scores=result.scores;
+    showFeatureSpaceLegend(result.clustering?.group_count);
     const colors={measured:themeColor("--accent"),unmeasured:themeColor("--text-muted"),
       value_missing:themeColor("--strong-line")};
     const symbols={measured:"circle",unmeasured:"diamond-open",value_missing:"square-open"};
@@ -1782,20 +1806,21 @@ async function drawFeatureSpacePlot(){
           ?row.measured_value==null?"Measured values recorded · multiple values":"Measured value · "+row.measured_value+(unit?" "+unit:"")
           :row.measurement==="value_missing"?"Measurement record has no numeric value":"No measurement record in this Project";
         const featureValues=result.features.map((feature,index)=>[
-          Number(row.feature_values[index]).toPrecision(5),
+          safeLabel(feature.metric),Number(row.feature_values[index]).toPrecision(5),
           safeLabel(feature.unit),safeLabel(feature.region),
         ].filter(Boolean).join(" · ")).join("<br>");
         const target=row.feature_targets?.find(item=>item?.component);
         return [row.candidate,safeLabel(row.label),row.measurement,safeLabel(outcome),featureValues,
           target?.component||"",Number.isInteger(target?.feature_index)?target.feature_index:null,
           Number.isInteger(target?.start)?target.start:null,Number.isInteger(target?.end)?target.end:null,
-          Number.isInteger(target?.position)?target.position:null];
+          Number.isInteger(target?.position)?target.position:null,
+          Number.isInteger(row.cluster)?"Exploratory Ward group "+row.cluster:"No cluster selected"];
       }),
       marker:{size:scores.map(row=>row.candidate===selectedComponent()?.candidate?12:9),
         symbol:scores.map(row=>symbols[row.measurement]||symbols.unmeasured),
-        color:scores.map(row=>colors[row.measurement]||colors.unmeasured),
+        color:scores.map(row=>result.clustering?clusterColor(row.cluster):colors[row.measurement]||colors.unmeasured),
         line:{width:scores.map(row=>row.candidate===selectedComponent()?.candidate?2:1),color:themeColor("--text-main")}},
-      hovertemplate:"%{customdata[1]}<br>PC1 %{x:.3f} · PC2 %{y:.3f}<br>%{customdata[3]}<br>%{customdata[4]}<extra></extra>"};
+      hovertemplate:"%{customdata[1]}<br>PC1 %{x:.3f} · PC2 %{y:.3f}<br>%{customdata[3]}<br>%{customdata[10]}<br>%{customdata[4]}<extra></extra>"};
     const grid=themeColor("--line"),pc1=100*result.explained_variance[0],pc2=100*result.explained_variance[1];
     const layout={autosize:true,margin:{l:58,r:12,t:8,b:44},
       xaxis:{title:{text:"PC1 · "+pc1.toFixed(1)+"% variance"},automargin:true,gridcolor:grid,zerolinecolor:grid},
@@ -1806,7 +1831,9 @@ async function drawFeatureSpacePlot(){
       "PC1 "+pc1.toFixed(1)+"% · PC2 "+pc2.toFixed(1)+"% of standardized feature variance",
       result.features.map(feature=>featureSpaceAxisLabel(feature)).join("; "),
       result.scaling,result.missing,"Experimental result status labels points only; it does not affect coordinates.",
-      "PCA is a projection, not clustering, prediction, or an activity ranking.",
+      result.clustering
+        ?`Exploratory Ward minimum-variance groups (k=${result.clustering.group_count}) use Euclidean distance on all selected calculated features after sample-SD z-scoring; measurements do not affect group membership.`
+        :"PCA is a projection, not clustering, prediction, or an activity ranking.",
       result.excluded_candidates.length+" candidates excluded for missing or ambiguous feature values."];
     plotDraw=plotDraw.catch(report).then(async()=>{
       if(project?.session!==session||version!==plotTicket)return;
@@ -1818,7 +1845,9 @@ async function drawFeatureSpacePlot(){
         " candidates plotted · "+counts.measured+" with measured values · "+counts.unmeasured+
         " without a measurement record · "+counts.value_missing+" records without numeric values · PC1 "+
         pc1.toFixed(1)+"% · PC2 "+pc2.toFixed(1)+"%"+
-        (result.excluded_features.length?" · "+result.excluded_features.length+" constant feature(s) excluded":"");
+        (result.excluded_features.length?" · "+result.excluded_features.length+" constant feature(s) excluded":"")+
+        (result.clustering?" · "+result.clustering.group_count+" exploratory Ward groups":"")+
+        (result.clustering_error?" · "+result.clustering_error:"");
       by("featureSpaceLoadingsTitle").textContent="Loadings · PC1 "+pc1.toFixed(1)+"% · PC2 "+pc2.toFixed(1)+"%";
       featureSpaceTable(by("featureSpaceLoadings"),["Calculated feature","PC1 loading","PC2 loading"],
         result.loadings.map(row=>[
@@ -1828,10 +1857,12 @@ async function drawFeatureSpacePlot(){
       featureSpaceTable(by("featureSpaceExcluded"),["Candidate","Measurement","Reason"],
         result.excluded_candidates.map(row=>[row.label,row.measurement,row.reason]));
       by("featureSpaceExcludedPanel").hidden=!result.excluded_candidates.length;
-      by("plotInfo").textContent=description[1]+" · "+result.included_count+" candidates · status does not affect PCA";
+      by("plotInfo").textContent=description[1]+" · "+result.included_count+" candidates"+
+        (result.clustering?" · Ward k="+result.clustering.group_count+" (exploratory; color=group, shape=measurement)":" · status does not affect PCA");
       displayAxes("PC2 · "+pc2.toFixed(1)+"%","PC1 · "+pc1.toFixed(1)+"%",scores.length);
-      renderedPlot={traces:[trace],layout,session,version,description,reference:false,scatter:true,featureSpace:true,
-        candidates:scores.map(row=>({name:row.label,x:row.pc1,y:row.pc2}))};
+      renderedPlot={traces:[trace],layout,session,version,description,clustering:result.clustering,
+        reference:false,scatter:true,featureSpace:true,
+        candidates:scores.map(row=>({name:row.label,x:row.pc1,y:row.pc2,group:row.cluster}))};
       by("exportPlot").disabled=false;
       box.removeAllListeners("plotly_click");
       box.on("plotly_click",event=>{
@@ -2177,10 +2208,21 @@ async function savePlot(){
     :snapshot.candidates?.length<=24&&snapshot.candidates.length?
       "Candidates · "+snapshot.candidates.map(candidate=>candidate.name+" ("+candidate.value+")").join(" · "):
       snapshot.candidates?.length>24?"Candidate labels omitted above 24 markers; see the comparison workbook for the complete mapping.":"";
+  const groupMembership=[];
+  if(snapshot.featureSpace&&snapshot.clustering&&snapshot.candidates?.length<=12){
+    const groups=new Map();
+    for(const [index,candidate] of snapshot.candidates.entries()){
+      if(!groups.has(candidate.group))groups.set(candidate.group,[]);
+      groups.get(candidate.group).push(String(index+1));
+    }
+    for(const [group,candidates] of [...groups.entries()].sort((a,b)=>a[0]-b[0]))
+      groupMembership.push(`Group ${group} = candidates ${candidates.join(", ")}`);
+  }
   const exportDescription=snapshot.featureSpace?[
     snapshot.description[0],snapshot.description[1],"Features · "+snapshot.description[2],
-    "Mean-centered sample-SD z-scores; listwise complete; no imputation; circle=measured, diamond=no record, square=no numeric value.",
-    "Status labels points only; a projection, not clustering, prediction, or activity ranking.",
+    "Mean-centered sample-SD z-scores; listwise complete; no imputation; marker shape=candidate measurement status.",
+    snapshot.description[5],snapshot.description[6],
+    ...(groupMembership.length?["Ward group membership · "+groupMembership.join("; ")]:[]),
     snapshot.description[7].replace(" candidates excluded for missing or ambiguous feature values.",
       " excluded for missing/ambiguous feature values")+"; PC signs are arbitrary.",
   ]:snapshot.description;
@@ -2513,6 +2555,12 @@ action("cdrFeatureRegion",()=>{view.featureSpaceCdrRegion=by("cdrFeatureRegion")
 action("calculateCdrFeature",calculateCdrFeature);
 by("featureSpaceMeasurement").addEventListener("change",()=>{
   view.featureSpaceStatus=by("featureSpaceMeasurement").value;drawPlot();save().catch(report);
+});
+by("featureSpaceClusterCount").addEventListener("change",()=>{
+  const value=by("featureSpaceClusterCount").value;
+  view.featureSpaceClusterCount=value===""?null:Number(value);
+  if(!Number.isInteger(view.featureSpaceClusterCount))view.featureSpaceClusterCount=null;
+  drawPlot();save().catch(report);
 });
 by("featureSpaceFeatures").addEventListener("change",event=>{
   if(!event.target.matches('input[type="checkbox"]'))return;

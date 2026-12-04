@@ -1,0 +1,190 @@
+{
+  "traceability": {
+    "questions": [
+      "Q30"
+    ],
+    "requirements": [
+      "R-27",
+      "R-28"
+    ],
+    "acceptance": [
+      "AC-14",
+      "AC-17 partial"
+    ],
+    "technical": [
+      "V-08",
+      "V-12 partial",
+      "V-17 partial"
+    ]
+  },
+  "dataset": {
+    "name": "GDPa1_v1.2_20250814.csv",
+    "url": "https://github.com/ginkgobioworks/abdev-benchmark/blob/main/data/GDPa1_v1.2_20250814.csv",
+    "sha256": "4fed9d17118d587a46b369e2dd40941f42506e40a7850d8d896de37742a29c37",
+    "public_candidates_plotted": 9,
+    "additional_candidate": "public sequence, no measurement record imported into this Project",
+    "measurement_boundary": "The source dataset reports a Titer for the additional candidate; its omission here tests Project-level missingness and is not a claim that the study left it unmeasured."
+  },
+  "features": [
+    {
+      "metric": "CAI",
+      "unit": "index",
+      "kind": "Sequence computed",
+      "conditions": "Host: Human · CAI: RefSeq genome-wide (CoCoPUTs 537) · tAI: genomic tRNA copies (GtRNAdb R22 GRCh38/hg38) · genetic code 1 · whole CDS",
+      "source": "Antibody Insight sequence analysis",
+      "region": "Heavy chain DNA · Whole CDS"
+    },
+    {
+      "metric": "tAI",
+      "unit": "index",
+      "kind": "Sequence computed",
+      "conditions": "Host: Human · CAI: RefSeq genome-wide (CoCoPUTs 537) · tAI: genomic tRNA copies (GtRNAdb R22 GRCh38/hg38) · genetic code 1 · whole CDS",
+      "source": "Antibody Insight sequence analysis",
+      "region": "Heavy chain DNA · Whole CDS"
+    }
+  ],
+  "method": {
+    "method": "PCA",
+    "scaling": "Mean-centered; each feature divided by its sample standard deviation (z-score).",
+    "missing": "Listwise complete for selected calculated features; no imputation.",
+    "component_sign": "Principal-component signs are arbitrary.",
+    "experimental_values_used_in_coordinates": false,
+    "pca_is_clustering": false,
+    "clustering": {
+      "method": "Ward minimum-variance hierarchical clustering",
+      "distance": "Euclidean",
+      "preprocessing": "Same sample-SD z-score as PCA",
+      "group_count": 3,
+      "tie_breaker": "Stable linkage creation order; leaves follow Project candidate order",
+      "interpretation": "Exploratory only"
+    },
+    "experimental_values_used_in_groups": false,
+    "group_assignments": {
+      "adalimumab": 1,
+      "bevacizumab": 1,
+      "cetuximab": 1,
+      "omalizumab": 1,
+      "ranibizumab": 1,
+      "rituximab": 2,
+      "tocilizumab": 3,
+      "trastuzumab": 2,
+      "ustekinumab": 1,
+      "abagovomab": 2
+    },
+    "explained_variance": [
+      0.9483408807913126,
+      0.05165911920868732
+    ],
+    "loadings": [
+      {
+        "metric": "CAI",
+        "unit": "index",
+        "kind": "Sequence computed",
+        "conditions": "Host: Human · CAI: RefSeq genome-wide (CoCoPUTs 537) · tAI: genomic tRNA copies (GtRNAdb R22 GRCh38/hg38) · genetic code 1 · whole CDS",
+        "source": "Antibody Insight sequence analysis",
+        "region": "Heavy chain DNA · Whole CDS",
+        "pc1": 0.7071067811865475,
+        "pc2": -0.7071067811865477
+      },
+      {
+        "metric": "tAI",
+        "unit": "index",
+        "kind": "Sequence computed",
+        "conditions": "Host: Human · CAI: RefSeq genome-wide (CoCoPUTs 537) · tAI: genomic tRNA copies (GtRNAdb R22 GRCh38/hg38) · genetic code 1 · whole CDS",
+        "source": "Antibody Insight sequence analysis",
+        "region": "Heavy chain DNA · Whole CDS",
+        "pc1": 0.7071067811865477,
+        "pc2": 0.7071067811865475
+      }
+    ],
+    "candidate_count": 10,
+    "included_count": 10,
+    "excluded_candidates": []
+  },
+  "gui": {
+    "source_run": {
+      "pass": true,
+      "webview": "158.0.4370.45",
+      "errors": [],
+      "observations": {}
+    },
+    "reopened_run": {
+      "pass": true,
+      "webview": "158.0.4370.45",
+      "errors": [],
+      "observations": {}
+    },
+    "candidate_click_linked_to_sequence": true,
+    "feature_and_status_choices_restored": true,
+    "plot_snapshot": {
+      "toggle_debug": {
+        "before": {
+          "feature_space": false,
+          "pressed": "false"
+        },
+        "after_click": {
+          "feature_space": true,
+          "pressed": "true",
+          "status": "Select at least two calculated feature series. Experimental results are used only to label points."
+        }
+      },
+      "ward_groups": [
+        "Exploratory Ward group 1",
+        "Exploratory Ward group 1",
+        "Exploratory Ward group 1",
+        "Exploratory Ward group 1",
+        "Exploratory Ward group 1",
+        "Exploratory Ward group 2",
+        "Exploratory Ward group 3",
+        "Exploratory Ward group 2",
+        "Exploratory Ward group 1",
+        "Exploratory Ward group 2"
+      ],
+      "hover_feature_values": "CAI · 0.82692 · index · Heavy chain DNA · Whole CDS<br>tAI · 0.33328 · index · Heavy chain DNA · Whole CDS",
+      "hover_screenshot": "pca-public-gdpa1-hover.png",
+      "description": [
+        "PCA · calculated features only",
+        "PC1 94.8% · PC2 5.2% of standardized feature variance",
+        "CAI · index · Heavy chain DNA · Whole CDS; tAI · index · Heavy chain DNA · Whole CDS",
+        "Mean-centered; each feature divided by its sample standard deviation (z-score).",
+        "Listwise complete for selected calculated features; no imputation.",
+        "Experimental result status labels points only; it does not affect coordinates.",
+        "Exploratory Ward minimum-variance groups (k=3) use Euclidean distance on all selected calculated features after sample-SD z-scoring; measurements do not affect group membership.",
+        "0 candidates excluded for missing or ambiguous feature values."
+      ],
+      "featureSpace": true,
+      "candidate_count": 10,
+      "cluster_count": 3
+    },
+    "plot_png": "pca-public-gdpa1-export.png",
+    "plot_png_dimensions": [
+      1920,
+      1200
+    ],
+    "screenshots_visually_inspected": true,
+    "visual_review": {
+      "pca-public-gdpa1.png": "4-pane source GUI shows Ward k=3 colors and measurement-status shapes; plotInfo identifies k.",
+      "pca-public-gdpa1-reopened.png": "New source process restores selected feature axes, candidate link, and Ward k=3.",
+      "pca-public-gdpa1-hover.png": "Hover identifies metric names, values, units, measurement status, and Ward group.",
+      "pca-public-gdpa1-export.png": "PNG states Ward method, Euclidean/sample-SD preprocessing, group membership, and candidate key."
+    }
+  },
+  "limits": [
+    "The additional public sequence is intentionally missing from this Project only; the source study contains a reported Titer.",
+    "This replay validates the selected CAI/tAI feature path; it does not establish a universal biologically meaningful feature set or clustering validity.",
+    "Ward groups are exploratory and are not validated as biologically meaningful, predictive, or candidate-ranking output.",
+    "The full AC-14 acceptance and V-08 remain broader than this one real-data workflow."
+  ],
+  "runtime_scope": "Source application only; the same source runtime was opened in two separate processes. The Windows distribution was not rebuilt or tested.",
+  "method_reference": {
+    "title": "SciPy cluster.hierarchy.linkage reference",
+    "url": "https://docs.scipy.org/doc/scipy/reference/generated/scipy.cluster.hierarchy.linkage.html",
+    "checked": "Ward is variance-minimizing hierarchical linkage and is defined with Euclidean distance."
+  },
+  "independent_algorithm_check": {
+    "reference_implementation": "SciPy 1.18.1 linkage(method='ward') and cut_tree",
+    "comparisons": 72,
+    "fixtures": "Random continuous matrices with 3-10 observations and four features; every cut from 2 to n-1; no tied random values.",
+    "result": "The NumPy implementation produced the same candidate partitions."
+  }
+}

@@ -71,6 +71,28 @@ def test_pca_uses_only_selected_computed_features_and_labels_measurement_status(
     changed = feature_space.calculate(db, [axes["first"], axes["second"]], axes["measured"])
     assert [(row["pc1"], row["pc2"]) for row in changed["scores"]] == before
     assert changed["measurement_statuses"][candidate_ids["A"]]["value"] == 1000
+    before_groups = feature_space.calculate(db, [axes["first"], axes["second"]], axes["measured"], 2)
+    with project.connection(db) as connection:
+        connection.execute("UPDATE observation SET value=value/100 WHERE metric='Titer' AND value IS NOT NULL")
+    after_groups = feature_space.calculate(db, [axes["first"], axes["second"]], axes["measured"], 2)
+    assert [row["cluster"] for row in after_groups["scores"]] == [row["cluster"] for row in before_groups["scores"]]
+    assert before_groups["clustering"]["method"] == "Ward minimum-variance hierarchical clustering"
+    assert before_groups["clustering"]["distance"] == "Euclidean"
+    groups = {row["candidate"]: row["cluster"] for row in before_groups["scores"]}
+    assert groups[candidate_ids["A"]] == groups[candidate_ids["B"]]
+    assert groups[candidate_ids["C"]] != groups[candidate_ids["A"]]
+
+
+def test_invalid_ward_group_count_keeps_pca_and_reports_no_grouping(tmp_path):
+    db = tmp_path / "Invalid Ward group count.ais"
+    _candidate_ids, axes = _project(db)
+
+    result = feature_space.calculate(db, [axes["first"], axes["second"]], cluster_count=3)
+
+    assert result["included_count"] == 3
+    assert result["clustering"] is None
+    assert "Choose between 2 and 2" in result["clustering_error"]
+    assert all(row["cluster"] is None for row in result["scores"])
 
 
 def test_constant_feature_is_reported_and_not_used_as_a_dimension(tmp_path):
