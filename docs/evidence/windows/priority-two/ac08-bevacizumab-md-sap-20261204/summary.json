@@ -1,0 +1,40 @@
+{
+  "date": "2026-12-04",
+  "traceability": {
+    "interview": ["Q2-1", "Q3-1", "Q5"],
+    "requirements": ["R-18", "R-23", "R-25", "R-27", "R-34"],
+    "acceptance_scope": ["AC-08 external-score import and exploration", "AC-17 targeted save/reopen", "AC-24 plot and comparison export"],
+    "technical": ["V-07", "V-09", "V-12", "V-17"]
+  },
+  "sources": {
+    "primary_study_table": "Courtois et al. (2016), Table 3, https://pmc.ncbi.nlm.nih.gov/articles/PMC4966521/",
+    "wild_type_reference_structure": "RCSB PDB 1BJ1, https://www.rcsb.org/structure/1BJ1",
+    "structure_sha256": "48C431A465D467B1CA3BA092B4E3D875B70C10832A0BC8D866DE5A38B7CC3D96",
+    "structure_role": "Deposited wild-type Fab coordinates used only as an aligned residue reference; no variant structure is claimed."
+  },
+  "operation": "Import the five published full-length bevacizumab variant records into the local Project, plot measured aggregation rate against the authors' external MD-derived SAP score, compare each point with its exact mutation position in the wild-type reference chains, export the plot and comparison workbook, and reopen in a fresh process.",
+  "records": {
+    "variant_count": 5,
+    "measurement_records": 5,
+    "externally_reported_md_sap_records": 5,
+    "mutation_to_wild_type_reference_checks": 4,
+    "rate_uncertainty": "Source-reported SD and n retained; starred variants retain their reported n=2.",
+    "sap_uncertainty": "Source-reported SE retained as SEM; SAP sample count remains unknown.",
+    "external_md_sap_distinguished_from_internal_static_sap": true
+  },
+  "gui": {
+    "source_initial_and_reopen": "passed",
+    "windows_package_initial_and_reopen": "passed",
+    "webview2": "158.0.4370.45",
+    "source_javascript_errors": 0,
+    "package_javascript_errors": 0,
+    "final_distribution_executable_sha256": "56D4C36A457876EEAEB03B4E1A86EFA201A4FD5651C227862030CE3083FA0FE6",
+    "candidate_points_and_axes_restored": true,
+    "selected_wild_type_reference_and_mutation_position_restored": true,
+    "plot_png_exported": true,
+    "comparison_workbook_exported_and_checked": true,
+    "screenshots_visually_inspected": true
+  },
+  "evidence_storage": "The source study file, mmCIF, generated workbooks, Projects, row values and screenshots remain under local tmp/. This summary contains no per-variant values.",
+  "scope_limit": "This supplemental route validates labeled import and exploration of an external published MD-SAP score. It does not validate the application's internal static SAP numerically, and does not establish causation, statistical significance, or predictive validity. AC-08 product-wide acceptance is not inferred from this supplemental route."
+}

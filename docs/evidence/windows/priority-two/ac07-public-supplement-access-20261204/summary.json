@@ -1,6 +1,7 @@
 {
   "date": "2026-12-04",
-  "acceptance": "AC-07 remains unresolved",
+  "acceptance": "This source-access audit found no public matched measured-mRNA dataset. It is not an AC-07 failure: the v1.1 acceptance wording does not require measured mRNA; see the subsequent AC-07 requirement reassessment and GDPa1 workflow evidence.",
+  "reassessment_evidence": "docs/evidence/windows/priority-two/ac07-acceptance-reassessment-20261204/summary.json",
   "traceability": {
     "Q": ["Q1", "Q2", "Q3", "Q4", "Q11", "Q20", "Q35", "Q42"],
     "R": ["R-18", "R-23", "R-27", "R-29", "R-32"],
