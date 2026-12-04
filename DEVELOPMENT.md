@@ -1609,3 +1609,17 @@ Windows 11 build 26200、Python 3.12.10、PyInstaller 6.22.3、WebView2 158.0.43
 ビルド・全回帰・ソース/配布GUIの再開確認後、プロジェクト内の`build/AntibodyInsight/`（46,853,101 bytes）、`AntibodyInsight.spec`（1,638 bytes）、`.pytest_cache/`（25,619 bytes）、`tests/__pycache__/`（795,660 bytes）、`antibody_insight/__pycache__/`（525,661 bytes）、`tools/__pycache__/`（15,280 bytes）と、このプロジェクトの`%LOCALAPPDATA%\\Temp\\pytest-of-yukis\\`（8,319,500 bytes）を削除した。合計56,436,459 bytesの再生成物を対象にし、Cドライブ空きは633,229,312 bytesから684,961,792 bytesへ実測51,732,480 bytes増えた。後続で重複するソースのみの証拠フォルダ（474,718 bytes）も削除し、配布版とソース/配布版両方を含む一組の証拠に整理した。
 
 TempのFreeSASA評価複製は元の31,328,285 bytesから、通常の再帰削除で書込み可能な部分を除去した。隠し・読み取り専用の`freesasa-source/.git`がWindowsからアクセス拒否となり、3,633,792 bytes残る。以前`-Force`付きの削除は自動承認レビューで拒否されているため、属性変更や別経路での回避は行っていない。Cドライブ空きは最後の実測で712,937,472 bytes（約0.66 GB）。`dist/`、参照可能な要求証拠の画像/JSON、公開例データは残した。
+
+# 2026-12-04 AC-12 Library候補間再利用（実装前スコープ）
+
+前回のAC-12確認ではLibrary要素を別候補へ再利用する操作を試していない。R-11/AC-12/Q18/Q19/Q37に対し、Project内の候補A由来の構成要素をローカルLibraryへ登録し、Library画面で異なる候補Bを選び、Bの構成要素として採用する実GUI操作を確認する。入力は選択中Project componentとLibrary側の登録情報、出力は候補Bに属する追加componentと保持された元ファイル/ハッシュ/注釈である。正常例は候補IDがBとなり、既存Aの構成数を変えず、元バイト列と出典が維持され、新プロセス再開後にもBの要素を選択できること。境界はソース候補と採用先候補のIDが異なることを明示し、元候補への誤帰属を拒むか検出できるかである。
+
+## 実測結果
+
+`tests/library_replay.py`で既存の再利用経路を、componentの元候補とは異なる候補を指定するGUI操作に変更した。`Example A`に属するProject componentをLibraryへ登録し、Library画面で`Example B`を選び`SP from Library`として採用した。`Example A`のcomponent数は変化せず、追加行は`Example B`のIDを持つ。元ファイルのバイト列、SHA-256、Libraryのorigin/notesリンクが保持された。別プロセスでProjectを開き直したあとも、Example Bのcomponent行がツリーに表示されることを確認した。
+
+Windows配布版GUIでの再走は`pass: true`、JavaScript例外0件、WebView2 158.0.4370.45。再現結果は[`library-replay.json`](docs/evidence/windows/priority-four/candidate-library-reuse-20261204/library-replay.json)、画面は[Libraryから候補Bへの採用](docs/evidence/windows/priority-four/candidate-library-reuse-20261204/project-reuse-provenance.png)。この再走は既存のLibrary/Design経路も含み、入力は合成配列・合成観察値のみ。AC-12/R-11の構成要素再利用操作を部分検証したが、実研究データの妥当性やQ22の分子位置注釈は検証しておらず、要求全体の合格を意味しない。
+
+## GUI再走後の生成物整理
+
+再走終了後に`tests/__pycache__/`と`antibody_insight/__pycache__/`を削除し、pytest一時領域・PyInstaller中間物が残っていないことを確認した。Cドライブ空きは整理直前705,261,568 bytes、直後705,359,872 bytes。最終実測705,359,872 bytes（約0.66 GB）。配布物と要求証拠は保持した。FreeSASA評価複製の隠し・読み取り専用`.git`は3,633,792 bytes残存している。
