@@ -436,7 +436,7 @@ def measurements(db):
                     source=payload["source"],event_time="",filename=row["filename"],row_no=row["feature_index"]+1,
                     hash=row["hash"],imported=row["imported"],statistic="Individual",replicate_set="",
                     error_type=None,error=None,n=None,component=row["component"],
-                    feature_index=row["feature_index"],region="Whole CDS"))
+                    feature_index=row["feature_index"],region=row["component_label"]+" · Whole CDS"))
     if has_table(db,"rna_analysis"):
         analyses=db.execute("""SELECT a.*,c.candidate,c.label AS component_label,c.filename,c.hash
             FROM rna_analysis a JOIN component c ON c.id=a.component ORDER BY c.rowid,a.imported,a.feature_index""")

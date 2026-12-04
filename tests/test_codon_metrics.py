@@ -93,16 +93,40 @@ def test_saved_codon_indices_are_reusable_and_plot_linked_to_the_exact_component
     assert again["id"] == saved["id"]
     overview = project.summary(db)
     computed = [row for row in overview["observations"] if row["kind"] == "Sequence computed"]
+    scoped_region = f"{detail['label']} · Whole CDS"
     assert {(row["metric"], row["candidate"], row["component"], row["feature_index"], row["region"])
             for row in computed} == {
-                ("CAI", detail["candidate"], detail["id"], index, "Whole CDS"),
-                ("tAI", detail["candidate"], detail["id"], index, "Whole CDS"),
+                ("CAI", detail["candidate"], detail["id"], index, scoped_region),
+                ("tAI", detail["candidate"], detail["id"], index, scoped_region),
             }
     assert not [row for row in overview["summaries"] if row.get("kind") == "Sequence computed"]
     with project.connection(db) as connection:
         persisted = project.codon_analyses(connection, detail["id"])
     assert persisted[0]["reference"]["profile_sha256"] == result["reference"]["profile_sha256"]
     assert sum(row["count"] for row in persisted[0]["codon_usage"]) == result["codon_count"]
+
+
+def test_codon_feature_series_keep_heavy_and_light_chain_scopes_separate(tmp_path):
+    db = tmp_path / "paired chains.ais"
+    source = imports.parse_file(FIXTURES / "cds_plus.gb")
+    template = source["records"][0]
+    source["records"] = [dict(template, candidate="Paired antibody", component=label)
+                         for label in ("Heavy chain DNA", "Light chain DNA")]
+    project.create_project(db)
+    project.commit(db, source)
+
+    for component in project.summary(db)["components"]:
+        detail = project.component_detail(db, component["id"])
+        index = next(i for i, feature in enumerate(detail["features"]) if feature["type"] == "CDS")
+        result = codon_metrics.calculate(detail, index, "human")
+        project.commit_codon_analysis(db, detail["id"], result)
+
+    with project.connection(db) as connection:
+        observations, _summaries = project.measurements(connection)
+    cai_rows = [row for row in observations if row["metric"] == "CAI"]
+    assert len(cai_rows) == 2
+    assert {row["region"] for row in cai_rows} == {
+        "Heavy chain DNA · Whole CDS", "Light chain DNA · Whole CDS"}
 
 
 def test_desktop_reuses_exact_saved_analysis_before_calculation_and_separates_host(tmp_path, monkeypatch):
