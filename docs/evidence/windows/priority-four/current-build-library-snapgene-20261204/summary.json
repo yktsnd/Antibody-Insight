@@ -1,0 +1,51 @@
+{
+  "recorded_on": "2026-12-04",
+  "purpose": "公開SnapGene parser fixtureを使い、最新ソース版とWindows配布版でLibrary/Design GUI経路を再確認",
+  "traceability": {
+    "interview": ["Q1", "Q2", "Q6", "Q15", "Q19", "Q26", "Q27", "Q34"],
+    "requirements": ["R-06", "R-09", "R-12", "R-14", "R-19", "R-22", "R-33", "R-36"],
+    "acceptance": ["AC-11", "AC-16", "AC-17"],
+    "technical": ["V-07", "V-09", "V-11", "V-12"]
+  },
+  "fixture_source": {
+    "repository": "https://github.com/biopython/biopython",
+    "tag": "biopython-188",
+    "tag_commit": "d7e4b8b19399668b09442a5b35765d9186b5f665",
+    "directory": "Tests/SnapGene",
+    "fixtures": {
+      "sample-d.dna": {"bytes": 15730, "sha256": "9f2b69c06c2a49f23bd41d02672fbd4ee037ce8b575e754be79bac9834130fa3"},
+      "looped_feature.dna": {"bytes": 10715, "sha256": "4812fccc232c3d3b7874e70b92e2bf252d9cb2052d98e7f90348b73c03877e11"},
+      "looped_feature_origin.dna": {"bytes": 12770, "sha256": "984fafde845f599a1162386b3ea587ca5833a2c0f8ea5f74436602726289c6c4"}
+    }
+  },
+  "distribution": {
+    "executable_sha256": "56D4C36A457876EEAEB03B4E1A86EFA201A4FD5651C227862030CE3083FA0FE6",
+    "windows_zip_bytes": 38421170,
+    "windows_zip_sha256": "EC05D37EA12DA13E4E3AC675B65287A68EA9E9C285741B84459F5986EC13FF6A",
+    "archive_executable_matches_tested_executable": true
+  },
+  "environment": {"os": "Windows 11", "webview2": "158.0.4370.45"},
+  "gui_replay": {
+    "source": {"pass": true, "javascript_errors": 0},
+    "current_windows_package": {"pass": true, "javascript_errors": 0},
+    "screenshots_visually_inspected_in_both_runtimes": true,
+    "workflow_checks": {
+      "project_import_preserved_source_bytes_features_topology_and_sha256": true,
+      "library_registration_and_open_again_preserved_qualifiers_and_origin": true,
+      "existing_sequences_alignment_supported_comparison": true,
+      "reuse_into_explicit_candidate_preserved_library_provenance": true,
+      "design_diff_intent_feature_coordinates_and_project_commit_matched": true,
+      "delivery_fasta_matched_designed_sequence": true,
+      "circular_origin_spanning_feature_order_and_topology_preserved": true,
+      "unannotated_cds_translation_was_not_inferred": true,
+      "stop_frameshift_undo_redo_and_fresh_process_draft_resume_checked": true
+    }
+  },
+  "test_harness_change": "翻訳行と変更台帳の更新をPlaywrightで待ってからDesign配列の一致を評価するよう変更。製品コードは変更していない。",
+  "evidence_storage": "Projects, Library files, FASTA, exact fixture copies, screenshots and detailed replay JSON remain in local tmp/. This summary contains aggregate checks only.",
+  "limits": [
+    "Public parser fixtures and synthetic GUI examples do not represent a research antibody construct.",
+    "Biological function, expression effect, and cleavage position were not inferred.",
+    "This route is partial GUI evidence for AC-11/16/17 and does not establish whole-product acceptance."
+  ]
+}
