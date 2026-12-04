@@ -2037,3 +2037,9 @@ push後の最終追測は312,860,672 bytes（直前値から1,073,152 bytes減�
 次の検証に入る前に、関連するAntibody Insight/pytestプロセスがないことを確認してから、対象を読み取り計測した。C:空きは307,294,208 bytes（0.286 GiB）。本プロジェクトのvenv全体の`.pyc/.pyo`は4,754 files・57,316,473 bytes、`tests/__pycache__`は10 files・193,800 bytes、`.pytest_cache`は4 files・1,069 bytes、このユーザーのpytest一時領域は78 files・3,323,232 bytes。合計60,834,574 bytesで、前回の概算よりvenv内bytecodeを広く数え直した。共有pip cacheは24 files・2,344,373 bytesで今回の削除対象から除外した。
 
 前回の限定削除コマンドは自動レビューに`blocked by policy`と拒否され、実行前に停止した。ファイルは削除されていない。この拒否を迂回する削除は行わない。現在測れた約60.8 MBの対象cacheはC:空きの逼迫に寄与するが、過去に観測した数GBの空き容量変動は説明しない。cache-free runnerは維持し、削除の阻害と残存量を未解決事項として記録する。
+
+### 2026-12-05 検証証拠と優先②データ候補の棚卸し
+
+C:空きは306,311,168 bytes（0.285 GiB）。`docs/evidence/windows`は1,793 files・173,911,160 bytes（165.9 MiB）の論理サイズで、Offline/ReparsePoint属性は0 files。Git追跡済み672 files、未追跡1,121 files。受入要求と開発記録が参照する証拠を含むため一括削除しない。前項のcache 60,834,574 bytesと合わせ、調査対象の検証関連ファイルは約224 MiB相当。これは現在の逼迫に寄与するが、数GB規模の過去変動源は依然として特定できない。削除可能な重複・一時物の切り分けとcleanは、自動レビューによる削除拒否のため未完了。
+
+優先②の候補として、[AbBiBenchの1n8zデータ](https://huggingface.co/datasets/AbBibench/Antibody_Binding_Benchmark_Dataset/tree/main/binding_affinity)と[元論文](https://arxiv.org/html/2506.04235)を一次資料で確認した。trastuzumab–HER2系の419 Heavy-chain variant、直接Kd由来スコア（報告KdをMへ換算して`-log10(Kd [M])`化）、PDB 1N8Zが記載され、データセット全体のlicenseはCC-BY-4.0。論文の前処理では測定欠落行を除外しているため、このソースだけから未測定候補を主張することはできない。CSVは105 kBの個別ファイルで大規模負荷ではないが、まだダウンロード・製品投入していない。次の実データ検証では実測値と計算特徴を同じassay内で照合し、未測定状態はソースに記録がないこととassay未実施を区別する。
