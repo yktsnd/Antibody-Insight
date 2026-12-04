@@ -1950,3 +1950,23 @@ Windows source GUIでは公開GDPa1の9 IgGを初回/終了後の別プロセス
 GDPa1 Project、報告表、WebView2 Profileは`TemporaryDirectory`で終了時に消え、Replay後のWebView2専用Profile残留は0件。途中終了したGUI replayが作った空の`playwright-artifacts-*`を自分が作った3件だけ削除し、個数は63から60へ減った。残る60ディレクトリは内容0 files。pytest専用Tempは78 files・3,323,232 bytesで前回計測から変化なし。C:空きは実行後152,719,360 bytes、空フォルダー清掃後152,104,960 bytesで、削除後にむしろ614,400 bytes減った。Playwright失敗コールバックを意図的に発生させる再走も行い、例外伝播後の新規artifact 0件・Profile 0件・既存artifact総数60件を確認した。正常GUI再走でもartifact総数は60件のまま。最後の再走後C:空きは149,516,288 bytes、pytest専用Tempは78 files・3,323,232 bytes、Playwright artifactは60 directories・0 files。C:空きが変動する原因は特定できず、製品やReplayの生成物とは断定しない。過去にpytest専用Tempの削除は自動レビューで拒否されたため、再試行・別経路削除はしていない。既存`tmp/`・公開データ・証拠は維持した。C:の全体Cleanは未完了。
 
 先行コミット/pushの後に再測定すると、C:空きは141,930,496 bytesだった。直前GUI後から7,585,792 bytes減った一方、pytest専用Temp・Playwright artifact・WebView2 Profileの数と容量に変化はない。書き込み元は特定できず、Git操作や別プロセスのどれかに断定しない。全体Cleanは未完了として追跡する。
+
+## 2026-12-05 Q30/R-28 AAindex1の選択可能なCDR特徴（変更前スコープ）
+
+目的はQ30の「物性値を何取るか」を研究者が選べるようにし、固定されたKyte–Doolittle疎水性だけでは探索できないCDRのAAindex特徴を追加すること。仕様はR-28、Q30。評価対象はAC-14/V-08（計算特徴のみで特徴空間を作り、測定状態は座標に混ぜない）、AC-17/V-12（保存・再開）、V-17（選択対象をプロットから配列・構造へ追跡）との対応を保つ。
+
+操作はローカルAAindex1形式ファイルを読み込み、利用可能なエントリから1尺度、IMGT/Kabat・Heavy/Light・CDR1/2/3、平均・中央値・合計の集約を選び、プロジェクト配列とverified CDS翻訳から計算する。入力は選択したソースファイルの内容、SHA-256、accession、20標準アミノ酸値、番号付け結果。出力はCDR残基ごとの値、選択集約値、出典・参照・方法・入力hashを付けたローカル保存系列で、既存Plots/PCAの軸選択へ渡す。
+
+正常例はペア列順にエンコードされた標準20残基のAAindex1 entryを複数含むファイルから任意の1 entryを選び、同じCDR値を独立計算と照合し、保存後にプロット選択できること。境界例は破損形式、重複accession/残基、非標準または欠損index値、非標準CDR残基を欠測扱いにしてゼロ補完しないこと。選択ファイルはネットワーク送信せず、アプリ配布物にAAindexデータを同梱しない。集約値は記述特徴であり抗原結合能・活性を予測しない。配布・再配布のライセンスを推定せず、利用者提供データだけをそのProject内で処理する。
+
+## 2026-12-05 Q30/R-28 AAindex1 CDR特徴の実装・GUI確認
+
+公式AAindex資料の20残基値とI行のペア列順に従うローカル専用パーサーを追加した。source fileは5 MiBまで、UTF-8/ASCII、accession、残基集合、20値を検査し、不正・重複・欠損 entryは理由を返す。AAindexデータベースをアプリに同梱せず、読み込んだ値も外部送信しない。ユーザーは1 entry、IMGT/Kabat、Heavy/Light、CDR1–3、mean/median/sumを選べる。集計前の位置・アミノ酸・index値、source SHA-256、accession、記述、引用、集約方法を保存し、同じ尺度版を method identity に含める。Plot/PCAは既存の系列一覧から利用できる。
+
+対象変更は`antibody_insight/aaindex.py`、`cdr_features.py`、`desktop.py`、4ペインUI、計算テストと実GUI再走。未知または尺度側で欠ける残基は系列値を欠測にし、補完しない。PCAのz-scoreは現在の既存方法であり、選択した特徴間だけを標準化することをUIにも表示する。CDR尺度値・平均・中央値・合計は記述的比較で、結合能・活性・発現の予測ではない。
+
+検証: AAindexパーサーとCDR集約の対象テスト10/10合格、Python AST・JavaScript syntax・重複HTML ID・`git diff --check`合格。Windows WebView2 158.0.4370.45実GUIで合成配列3件・合成尺度2件を読み、各系列3値を保存、選択した2系列からPCA（PC1 98.8%、PC2 1.2%）を表示した。別プロセスで同じProjectを再開し、同一source hashを再読込して0 calculated/3 reused、保存値・2軸の復元、JS例外0を確認した。画面は[初回PCA](docs/evidence/windows/priority-two/aaindex-cdr-20261205/aaindex-feature-space.png)、[再開後](docs/evidence/windows/priority-two/aaindex-cdr-20261205/aaindex-feature-reopened.png)、[全記録](docs/evidence/windows/priority-two/aaindex-cdr-20261205/summary.json)。source fixtureは合成であり、実AAindexデータベースの実ファイル読込み・scaleの生物学的妥当性・研究者受入は未検証。R-28、AC-14/17、V-08/12は部分確認に留まり、AAindex点から配列・構造へ戻るV-17の本機能固有の再走は未実施。
+
+### 検証後のC:と一時生成物
+
+再走終了後はC:空き342,192,128 bytes（326.3 MiB）。pytest専用Tempは78 files・3,323,232 bytes、Playwright artifactは60ディレクトリ・0 files、専用WebView2 Profileは0件で、再走前からpytest/Playwright残量は増えていない。今回使ったProject/source/WebView2一時領域はスクリプト終了時に消去された。空の既存Playwrightディレクトリ削除は自動審査で拒否され、迂回せず残した。アプリのPython bytecodeは0.53 MiB。C:空きは今回の再走中に85 MiBから334 MiB付近まで変動し、該当キャッシュ件数・サイズでは説明できない。Clean対象の検証残量とC:の変動要因は未解決。

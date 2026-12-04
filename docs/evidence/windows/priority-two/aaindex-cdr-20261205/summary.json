@@ -1,0 +1,125 @@
+{
+  "traceability": {
+    "questions": [
+      "Q30"
+    ],
+    "requirements": [
+      "R-28"
+    ],
+    "acceptance": [
+      "AC-14 partial",
+      "AC-17 partial"
+    ],
+    "technical": [
+      "V-08 partial",
+      "V-12 partial",
+      "V-17 partial"
+    ]
+  },
+  "scope": "Synthetic antibody variants and synthetic scale values; UI and persistence only.",
+  "source": {
+    "file_name": "synthetic.aaindex",
+    "sha256": "8c3eb7320bc166e9e39c3f43660a37a271e0967d5df09c316bd9d636764077e0",
+    "bundled": false,
+    "network_transmission": false
+  },
+  "candidate_count": 3,
+  "pca_summary": "PC1 98.8% · PC2 1.2% of standardized feature variance · 3 candidates · status does not affect PCA",
+  "axes": [
+    [
+      "Mean CDR AAindex · TEST000001",
+      "TEST000001 AAindex value",
+      "Sequence computed",
+      "Numbering: IMGT · complete variable domain · chain group: Heavy (H) · region: CDR3 · AAindex1 TEST000001 · mean of numbered CDR residue values · no additional scaling · Immunum 2.1.0",
+      "Antibody Insight sequence analysis · Immunum 2.1.0 / Biopython 1.88",
+      "IMGT CDR3 · Heavy (H)"
+    ],
+    [
+      "Mean CDR AAindex · TEST000002",
+      "TEST000002 AAindex value",
+      "Sequence computed",
+      "Numbering: IMGT · complete variable domain · chain group: Heavy (H) · region: CDR3 · AAindex1 TEST000002 · mean of numbered CDR residue values · no additional scaling · Immunum 2.1.0",
+      "Antibody Insight sequence analysis · Immunum 2.1.0 / Biopython 1.88",
+      "IMGT CDR3 · Heavy (H)"
+    ]
+  ],
+  "calculation_status": "3 calculated · 0 reused · 3 candidates with one usable Mean CDR AAindex · TEST000002 value · 0 missing or ambiguous. Select the saved series above to use it in PCA.",
+  "reopen_status": "0 calculated · 3 reused · 3 candidates with one usable Mean CDR AAindex · TEST000002 value · 0 missing or ambiguous. Select the saved series above to use it in PCA.",
+  "restored_axes": [
+    [
+      "Mean CDR AAindex · TEST000001",
+      "TEST000001 AAindex value",
+      "Sequence computed",
+      "Numbering: IMGT · complete variable domain · chain group: Heavy (H) · region: CDR3 · AAindex1 TEST000001 · mean of numbered CDR residue values · no additional scaling · Immunum 2.1.0",
+      "Antibody Insight sequence analysis · Immunum 2.1.0 / Biopython 1.88",
+      "IMGT CDR3 · Heavy (H)"
+    ],
+    [
+      "Mean CDR AAindex · TEST000002",
+      "TEST000002 AAindex value",
+      "Sequence computed",
+      "Numbering: IMGT · complete variable domain · chain group: Heavy (H) · region: CDR3 · AAindex1 TEST000002 · mean of numbered CDR residue values · no additional scaling · Immunum 2.1.0",
+      "Antibody Insight sequence analysis · Immunum 2.1.0 / Biopython 1.88",
+      "IMGT CDR3 · Heavy (H)"
+    ]
+  ],
+  "saved_analyses": [
+    {
+      "metric": "Mean CDR AAindex · TEST000001",
+      "accession": "TEST000001",
+      "source_sha256": "8c3eb7320bc166e9e39c3f43660a37a271e0967d5df09c316bd9d636764077e0",
+      "candidate_value_count": 1,
+      "per_residue_values_saved": true
+    },
+    {
+      "metric": "Mean CDR AAindex · TEST000001",
+      "accession": "TEST000001",
+      "source_sha256": "8c3eb7320bc166e9e39c3f43660a37a271e0967d5df09c316bd9d636764077e0",
+      "candidate_value_count": 1,
+      "per_residue_values_saved": true
+    },
+    {
+      "metric": "Mean CDR AAindex · TEST000001",
+      "accession": "TEST000001",
+      "source_sha256": "8c3eb7320bc166e9e39c3f43660a37a271e0967d5df09c316bd9d636764077e0",
+      "candidate_value_count": 1,
+      "per_residue_values_saved": true
+    },
+    {
+      "metric": "Mean CDR AAindex · TEST000002",
+      "accession": "TEST000002",
+      "source_sha256": "8c3eb7320bc166e9e39c3f43660a37a271e0967d5df09c316bd9d636764077e0",
+      "candidate_value_count": 1,
+      "per_residue_values_saved": true
+    },
+    {
+      "metric": "Mean CDR AAindex · TEST000002",
+      "accession": "TEST000002",
+      "source_sha256": "8c3eb7320bc166e9e39c3f43660a37a271e0967d5df09c316bd9d636764077e0",
+      "candidate_value_count": 1,
+      "per_residue_values_saved": true
+    },
+    {
+      "metric": "Mean CDR AAindex · TEST000002",
+      "accession": "TEST000002",
+      "source_sha256": "8c3eb7320bc166e9e39c3f43660a37a271e0967d5df09c316bd9d636764077e0",
+      "candidate_value_count": 1,
+      "per_residue_values_saved": true
+    }
+  ],
+  "runs": [
+    {
+      "pass": true,
+      "webview": "158.0.4370.45",
+      "errors": [],
+      "observations": {}
+    },
+    {
+      "pass": true,
+      "webview": "158.0.4370.45",
+      "errors": [],
+      "observations": {}
+    }
+  ],
+  "scientific_validation": "Not assessed; synthetic scales are not biological evidence."
+}

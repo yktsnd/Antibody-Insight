@@ -1,5 +1,6 @@
 import csv
 import math
+import statistics
 
 import pytest
 from Bio.Seq import Seq
@@ -57,6 +58,45 @@ def test_cdr_hydropathy_uses_numbered_region_and_existing_scale():
     assert result["domains"][0]["cdr_residue_count"] == len(residues)
     assert result["domains"][0]["value"] == pytest.approx(expected)
     assert result["series_region"] == "IMGT CDR3 · Heavy (H)"
+
+
+@pytest.mark.parametrize("aggregation", ["mean", "median", "sum"])
+def test_aaindex1_cdr_aggregation_is_explicit_and_reproducible(aggregation):
+    scale = {aa: float(index * 2 - 7) for index, aa in enumerate(cdr_features.AA_RESIDUES)}
+    entry = {"accession": "TEST000001", "description": "Synthetic verification scale",
+             "reference_id": "PMID: 12345678", "authors": "Example, A.", "title": "Test",
+             "journal": "Test journal", "comment": "", "file_name": "synthetic.aaindex",
+             "source_sha256": "a" * 64, "values": scale}
+
+    result = cdr_features.calculate(HEAVY, "imgt", "heavy", "CDR3", "aaindex",
+                                    aaindex_entry=entry, aggregation=aggregation)
+    domain = result["domains"][0]
+    selected = [scale[row["aa"]] for row in domain["aaindex_residues"]]
+    expected = {"mean": math.fsum(selected) / len(selected),
+                "median": statistics.median(selected), "sum": math.fsum(selected)}[aggregation]
+
+    assert domain["value"] == pytest.approx(expected)
+    assert result["aggregation"] == aggregation
+    assert result["aaindex_source"]["source_sha256"] == "a" * 64
+    assert result["aaindex_source"]["accession"] == "TEST000001"
+    assert result["method_version"].endswith(f":{aggregation}:TEST000001:{'a' * 64}")
+    assert len(domain["aaindex_residues"]) == domain["cdr_residue_count"]
+
+
+def test_aaindex_missing_residue_scale_value_is_not_imputed():
+    numbered = numbering.domains(HEAVY, "imgt")["domains"][0]
+    selected = [row for row in numbered["residues"] if row["region"] == "CDR3"]
+    residue = selected[0]["aa"]
+    entry = {"accession": "TEST000001", "description": "Synthetic verification scale",
+             "source_sha256": "b" * 64, "values": {aa: 1.0 for aa in cdr_features.AA_RESIDUES}}
+    entry["values"][residue] = None
+
+    result = cdr_features.calculate(HEAVY, "imgt", "heavy", "CDR3", "aaindex",
+                                    aaindex_entry=entry)
+
+    assert result["domains"][0]["value"] is None
+    assert f"{residue}" in result["domains"][0]["missing_reason"]
+    assert result["domains"][0]["aaindex_residues"][0]["index_value"] is None
 
 
 def test_light_chain_k_is_selected_and_wrong_chain_is_not_relabelled():

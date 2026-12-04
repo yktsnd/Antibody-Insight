@@ -1,4 +1,6 @@
 """Local desktop bridge. File access is scoped to the open project and native pickers."""
+import base64
+import binascii
 import json
 import hashlib
 import os
@@ -85,6 +87,7 @@ class Desktop:
         self._view_revision = 0
         self._ai_mcp_bridge = None
         self._ai_workbook_pending = None
+        self._aaindex_source = None
 
     def _check(self, session):
         if self._path is None or session != self._session:
@@ -213,6 +216,7 @@ class Desktop:
         self._close_pane_windows()
         with self._lock:
             self._session = uuid4().hex
+            self._aaindex_source = None
             self._path, self._pending, self._inspected, self._alignment = file, None, None, None
             self._ai_workbook_pending = None
             self._comparison = None
@@ -1565,10 +1569,45 @@ class Desktop:
             self._check(session)
             return result
 
-    def calculate_cdr_feature(self,session,scheme,chain_type,region,feature="hydropathy",pH=7.0,residue="A"):
+    def load_aaindex_source(self,session,file_name,encoded_file):
+        from . import aaindex
+        with self._lock:
+            self._check(session)
+        if not isinstance(file_name,str) or not file_name.strip():
+            raise ValueError("Choose a local AAindex1 file.")
+        if not isinstance(encoded_file,str) or len(encoded_file)>7*1024*1024:
+            raise ValueError("Choose an AAindex1 file no larger than 5 MiB.")
+        try:
+            data=base64.b64decode(encoded_file,validate=True)
+        except (binascii.Error,ValueError) as exc:
+            raise ValueError("The selected AAindex1 file could not be read.") from exc
+        result=aaindex.parse_source(data,Path(file_name).name)
+        with self._lock:
+            self._check(session)
+            self._aaindex_source=dict(session=session,**result)
+        return dict(file_name=result["file_name"],source_sha256=result["source_sha256"],
+                    entries=[{key:entry[key] for key in ("accession","description","reference_id","authors","title","journal","comment")}
+                             for entry in result["entries"]],issues=result["issues"])
+
+    def calculate_cdr_feature(self,session,scheme,chain_type,region,feature="hydropathy",pH=7.0,residue="A",
+                              aaindex_source_sha256=None,aaindex_accession=None,aggregation="mean"):
         from . import cdr_features
-        cdr_features.validate(scheme,chain_type,region,feature,pH,residue)
-        definition=cdr_features.feature_definition(feature,pH,residue)
+        aaindex_entry=None
+        if feature=="aaindex":
+            with self._lock:
+                self._check(session)
+                source=self._aaindex_source
+                if (not source or source.get("session")!=session
+                        or source.get("source_sha256")!=aaindex_source_sha256):
+                    raise ValueError("Load the same local AAindex1 source before calculating this feature.")
+                aaindex_entry=next((dict(entry,source_sha256=source["source_sha256"],
+                                         file_name=source["file_name"])
+                                    for entry in source["entries"]
+                                    if entry["accession"]==aaindex_accession),None)
+            if aaindex_entry is None:
+                raise ValueError("Select one available AAindex1 entry.")
+        cdr_features.validate(scheme,chain_type,region,feature,pH,residue,aaindex_entry,aggregation)
+        definition=cdr_features.feature_definition(feature,pH,residue,aaindex_entry,aggregation)
         with self._lock:
             self._check(session)
             path=self._path
@@ -1602,7 +1641,8 @@ class Desktop:
                     software_version=f"Immunum {cdr_features.immunum_version}; Biopython {cdr_features.biopython_version}")
                 saved=project.find_sequence_region_analysis(path,identity)
                 if saved is None:
-                    saved=cdr_features.calculate(sequence,scheme,chain_type,region,feature,pH,residue)
+                    saved=cdr_features.calculate(sequence,scheme,chain_type,region,feature,pH,residue,
+                                                 aaindex_entry,aggregation)
                     saved.update(identity)
                     saved["input_label"]=input_label
                     saved=project.commit_sequence_region_analysis(path,identity,saved)
