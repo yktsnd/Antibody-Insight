@@ -143,12 +143,13 @@ async function applySharedView(event) {
     const sequenceChanged = ["alignRecords", "alignmentWindow", "cdsFeature", "codingLink", "windowSpans",
       "numberingOpen", "numberingScheme", "numberingRegion", "regionsOpen", "regions", "propertiesOpen",
       "propertiesScope", "positionMetric", "positionMetricByComponent", "positionMetricComponent",
-      "rnaScope", "rnaAnalysisId", "rnaAnalysisIdByComponent", "structureColor", "mapOpen", "mapFeatures"].some(key => !equalStateValue(view[key], previous[key]));
+      "rnaScope", "rnaAnalysisId", "rnaAnalysisIdByComponent", "structureColor", "style", "mapOpen", "mapFeatures"].some(key => !equalStateValue(view[key], previous[key]));
 
     if (referenceChanged) {
       by("reference").value = view.reference || "";
       await readReference();
     }
+    if (view.style !== previous.style) by("style").value = view.style || "Stick";
     if (modelChanged) {
       by("model").value = view.model || "";
       await readModel();
@@ -169,6 +170,7 @@ async function applySharedView(event) {
       updateActiveContext();
     } else if (sequenceChanged) {
       drawSequence();
+      if (view.structureColor !== previous.structureColor || view.style !== previous.style) highlight();
     }
     if (plotChanged) {
       by("includeConditionMismatch").checked = Boolean(view.includeConditionMismatch);

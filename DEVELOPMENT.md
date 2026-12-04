@@ -1362,3 +1362,13 @@ Project overviewに登録structureのcomponent所属、ファイル名、chain�
 30件の対象試験とWebView2チャット再走で、合成2残基Peptideのsequence position 2がStructures paneのchain A・author residue 10Aとして表示された。画面証拠はローカル`tmp/ai-assistant-structure-replay-20261204e/ai-structure-residue.png`で目視確認し、JavaScript例外0件、保存済み測定記録不変を確認した。再走ハーネスでWinError 145の一時WebView2プロファイル削除を再試行するよう修正し、再走全体は終了コード0で完了した。
 
 これはMCPから既存component・構造・残基対応を選ぶ経路の確認である。2残基は合成座標fixtureで、実抗体のCDR-H3や研究者データの残基対応を確認した証拠ではない。実Ollama、配布EXEとR-38/AC-26全体の合格も未確認である。
+
+### R-38散布図・構造HydropathyのMCP連動（Q41、R-40、AC-26、V-14）
+
+Q41の「凝集率の差を説明できそうな特徴は？」に対して、既存測定系列をPlotsのX/Y軸へ選び、対象の登録構造をStructuresで観察できる経路を加えた。新しい相関計算やHydropathy計算は追加せず、既存の`compare_metrics`とKyte–Doolittleの構造着色を利用する。Hydropathy指定は選択中componentに登録された構造とAA配列を要求し、`default`・`hydropathy`以外は拒否する。構造表現には既存の`Surface`・`Stick`・`Cartoon`・`Sphere`を公開し、表現変更も同じ登録構造が選ばれている場合だけ許可する。説明では散布図を記述的比較とし、n<3では相関係数が報告されないこと、Kyte–Doolittle着色がSAP・溶媒露出面積・凝集機構の証拠ではないことを明記する。
+
+変更前の確認では、GUIにSurfaceとHydropathyの各選択肢は既にあったが、MCPからPlots軸・Surface表現・構造着色を同時に選ぶ引数がなく、同一構造を維持して着色だけ共有変更した際に3D再描画も行われなかった。Q41原文の正常経路と、同一候補への二系列の記録値がそろうケースを先に固定し、この既存UI経路をAI操作から呼び出す範囲に絞った。
+
+正常例は合成Example ProjectでExample recoveryとSynthetic feature scoreの2候補を散布図にし、登録された合成Peptideのposition 2を保ちながらStructuresをSurface表現・Kyte–Doolittle着色へ変更すること。境界例は同じ系列のX/Y選択、未登録構造、AA以外へのHydropathy指定、構造のないcomponentへのSurface指定、未対応の表現名、SAPの直接指定を拒否し、研究記録を変えないこと。共有ビュー更新時に構造IDが変わらず色または表現だけ変わるケースでは、既存3Dビューを再描画する。
+
+31件のAI/MCP・Excel関連試験を通過した。Windows WebView2のループバックOllama stub再走では、X/Y選択、2候補のPlotly scatter、n<3の係数非表示、構造chain A・author residue 10A、van der Waals SurfaceとHydropathyの凡例、測定記録不変、JavaScript例外0件を照合し、画面を目視した。[4ペイン画面証拠](docs/evidence/ai-q41-scatter-hydropathy.png)。試験値は画面連動確認用の合成値であり、凝集率や実抗体の説明には使っていない。実Ollama、実研究Projectでの解釈、配布EXEでの連動、実抗体のCDR-H3対応は未検証であり、R-38/AC-26全体の合格とはしない。
