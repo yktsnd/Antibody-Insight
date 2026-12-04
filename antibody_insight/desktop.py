@@ -1632,6 +1632,14 @@ class Desktop:
         dest=self._choose(True,("PNG image (*.png)",),name)
         return dest is not None and self._write_export(session,dest,data,{".png"})
 
+    def save_candidate_metadata(self, session, candidate, metadata):
+        with self._lock:
+            self._check(session)
+            project.save_candidate_metadata(self._path, candidate, metadata)
+            result = self.current()
+        self._broadcast_project_change(session)
+        return result
+
     def save_view(self, session, state, force_fields=None):
         if not isinstance(state, dict):
             raise ValueError("Invalid workspace view.")

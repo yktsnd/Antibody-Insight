@@ -37,6 +37,16 @@ FORMATS = {
     ],
     "Synthetic ADC": [("Antibody heavy chain DNA", 2), ("Antibody light chain DNA", 1)],
 }
+ADC_DETAILS = {
+    "molecule_format": "Synthetic IgG ADC",
+    "payload": "Synthetic payload description; not experimental data",
+    "linker": "Synthetic linker description",
+    "conjugation_sites": "Heavy-chain K248 (numbering as reported)",
+    "dar_distribution": "DAR 0: 10%; DAR 2: 40%; DAR 4: 50%",
+    "source": "Synthetic replay fixture",
+    "conditions": "No experimental conditions; fixture only",
+    "notes": "Retain the reported notation verbatim.",
+}
 
 
 def coding_dna(variant):
@@ -98,6 +108,34 @@ def exercise_factory(candidate_ids, components, expected, parent_values, reopen,
         keys = metric_keys(page)
         assert all(name in keys for name in ("Fixture parent value", "CAI", "tAI")), keys
         selected = next(part for part in components["Synthetic IgG"] if part["label"] == "Heavy chain DNA")
+        adc_id=candidate_ids["Synthetic ADC"]
+        adc_group=page.locator(f'.candidate[data-key="{adc_id}"]')
+        details_button=adc_group.get_by_role("button",name="Molecular details for Synthetic ADC")
+        details_button.click()
+        expect(page.locator("#candidateDetailsName")).to_have_text("Synthetic ADC")
+        for key,value in ADC_DETAILS.items():
+            field=page.locator("#"+{
+                "molecule_format":"candidateMoleculeFormat","payload":"candidatePayload",
+                "linker":"candidateLinker","conjugation_sites":"candidateConjugationSites",
+                "dar_distribution":"candidateDarDistribution","source":"candidateDetailsSource",
+                "conditions":"candidateDetailsConditions","notes":"candidateDetailsNotes",
+            }[key])
+            if not reopen:
+                field.fill(value)
+            assert field.input_value()==value, (key,field.input_value(),value)
+        assert "not mapped to sequence or structure" in page.locator(".candidate-details-boundary").inner_text()
+        assert "DAR stays a distribution" in page.locator(".candidate-details-boundary").inner_text() or \
+            "DAR remains a distribution" in page.locator(".candidate-details-boundary").inner_text()
+        detail_screenshot=screenshot.with_name(screenshot.stem+"-molecular-details.png")
+        page.screenshot(path=str(detail_screenshot))
+        if not reopen:
+            page.get_by_role("button",name="Save details").click()
+            expect(page.locator("#candidateDetailsDialog")).not_to_be_visible()
+            page.wait_for_function("project.candidates.find(c=>c.label==='Synthetic ADC')?.molecular_details?.dar_distribution")
+        else:
+            page.locator("#candidateDetailsDialog .close").click()
+        observed={"candidate_molecular_details":ADC_DETAILS,"details_screenshot":detail_screenshot.name,
+                  "reopened":reopen}
         if reopen:
             assert page.evaluate("view.component") == selected["id"]
             assert set(page.evaluate("view.tableColumns")) == set(keys.values())
@@ -113,8 +151,8 @@ def exercise_factory(candidate_ids, components, expected, parent_values, reopen,
         expect(page.locator("#tree .metric-column")).to_have_count(3)
         assert page.evaluate("metricColumns().length") == 3
 
-        observed = {"candidate_rows": {}, "component_rows": {}, "metrics": keys,
-                    "synthetic_fixture": True, "reopened": reopen}
+        observed.update({"candidate_rows": {}, "component_rows": {}, "metrics": keys,
+                        "synthetic_fixture": True, "reopened": reopen})
         sort_state = page.evaluate("view.tableSort")
         sort_desc = sort_state.get("desc", True) if isinstance(sort_state, dict) else True
         def expected_order(label):
@@ -243,7 +281,11 @@ def verify(output, executable=None):
             "codon_metrics": {components[label][index]["id"]: values
                               for label, defs in FORMATS.items() for index, (_, variant) in enumerate(defs)
                               if variant != "AA" and (values := expected.get(components[label][index]["id"]))},
-            "limitations": ["ADC payload, linker, conjugation-site and DAR metadata are not exercised by this sequence-row replay."],
+            "candidate_molecular_details": ADC_DETAILS,
+            "limitations": ["All ADC text is a synthetic fixture, not evidence about a real antibody or ADC.",
+                            "Site numbering is retained as reported but is not mapped to sequence or structure.",
+                            "DAR is stored as descriptive distribution text; no chemical structure or DAR inference is performed.",
+                            "Q22 glycosylation, PTM, terminal processing, antigen and interaction annotations remain outside this replay."],
             "runs": all_results,
         }
         (output / "summary.json").write_text(json.dumps(result, indent=2), encoding="utf-8")

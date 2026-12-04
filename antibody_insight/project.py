@@ -30,6 +30,19 @@ CREATE TABLE structure(id TEXT PRIMARY KEY, component TEXT NOT NULL REFERENCES c
 CREATE INDEX by_component ON structure(component);
 INSERT INTO meta VALUES('format','antibody-insight-project/1');
 """
+
+CANDIDATE_METADATA_FIELDS = (
+    "molecule_format", "payload", "linker", "conjugation_sites", "dar_distribution",
+    "source", "conditions", "notes",
+)
+CANDIDATE_METADATA_SCHEMA = """CREATE TABLE IF NOT EXISTS candidate_metadata(
+ candidate TEXT PRIMARY KEY REFERENCES candidate(id) ON DELETE CASCADE,
+ molecule_format TEXT NOT NULL DEFAULT '', payload TEXT NOT NULL DEFAULT '',
+ linker TEXT NOT NULL DEFAULT '', conjugation_sites TEXT NOT NULL DEFAULT '',
+ dar_distribution TEXT NOT NULL DEFAULT '', source TEXT NOT NULL DEFAULT '',
+ conditions TEXT NOT NULL DEFAULT '', notes TEXT NOT NULL DEFAULT '', updated TEXT NOT NULL)"""
+
+
 def uid():
     return uuid4().hex
 
@@ -612,6 +625,15 @@ def summary(path):
         db.execute("BEGIN")
         if db.execute("SELECT value FROM meta WHERE key='format'").fetchone()[0] != "antibody-insight-project/1":
             raise ValueError("Unknown project format.")
+        db.execute(CANDIDATE_METADATA_SCHEMA)
+        candidates = [dict(r) for r in db.execute("SELECT id,label FROM candidate ORDER BY rowid")]
+        molecular_details = {
+            row["candidate"]: {field: row[field] for field in CANDIDATE_METADATA_FIELDS}
+            for row in db.execute("SELECT * FROM candidate_metadata")
+        }
+        for candidate in candidates:
+            candidate["molecular_details"] = molecular_details.get(
+                candidate["id"], dict.fromkeys(CANDIDATE_METADATA_FIELDS, ""))
         observations, summaries = measurements(db)
         linked_rows = db.execute("SELECT value FROM meta WHERE key='library_imports'").fetchone()
         library_imports = json.loads(linked_rows[0]) if linked_rows else []
@@ -619,10 +641,40 @@ def summary(path):
         design_history = [{key: value for key, value in record.items() if key != "base_sequence"}
                           for record in (json.loads(design_rows[0]) if design_rows else [])]
         return dict(title=Path(path).stem,
-                    candidates=[dict(r) for r in db.execute("SELECT id,label FROM candidate ORDER BY rowid")],
+                    candidates=candidates,
                     components=[dict(r) for r in db.execute("SELECT id,candidate,label,kind,length(seq) AS size FROM component ORDER BY rowid")],
                     observations=observations,summaries=summaries,representatives=representatives(db),
                     state=saved_view(db),library_imports=library_imports,design_history=design_history)
+
+
+def save_candidate_metadata(path, candidate, metadata):
+    """Store reported candidate-level descriptions without interpreting their scientific meaning."""
+    if not isinstance(candidate, str) or not candidate:
+        raise ValueError("Choose a candidate before saving molecular details.")
+    if not isinstance(metadata, dict) or set(metadata) - set(CANDIDATE_METADATA_FIELDS):
+        raise ValueError("Invalid candidate molecular details.")
+    values = {}
+    for field in CANDIDATE_METADATA_FIELDS:
+        value = metadata.get(field, "")
+        if not isinstance(value, str):
+            raise ValueError("Molecular detail fields must be text.")
+        if len(value) > 20000:
+            raise ValueError("Each molecular detail field must be 20,000 characters or fewer.")
+        values[field] = value
+    with connection(path) as db:
+        db.execute(CANDIDATE_METADATA_SCHEMA)
+        exists = db.execute("SELECT 1 FROM candidate WHERE id=?", (candidate,)).fetchone()
+        if exists is None:
+            raise ValueError("The selected candidate is unavailable.")
+        columns = ",".join(("candidate", *CANDIDATE_METADATA_FIELDS, "updated"))
+        placeholders = ",".join("?" for _ in range(len(CANDIDATE_METADATA_FIELDS) + 2))
+        assignments = ",".join(f"{field}=excluded.{field}" for field in CANDIDATE_METADATA_FIELDS)
+        db.execute(
+            f"INSERT INTO candidate_metadata({columns}) VALUES({placeholders}) "
+            f"ON CONFLICT(candidate) DO UPDATE SET {assignments},updated=excluded.updated",
+            (candidate, *(values[field] for field in CANDIDATE_METADATA_FIELDS), now()),
+        )
+    return values
 
 
 def results_csv(path):
