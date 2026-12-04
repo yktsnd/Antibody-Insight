@@ -269,3 +269,13 @@ GDPa1、AAindex1、7V5Nのraw files、Project、WebView2 profile、pytest basete
 |V-17|bevacizumab PCA点から配列121、IMGT CDR3 114–129、7V5N作者鎖B残基104を選択し16/16座標化。|上記[再走JSON](../evidence/windows/priority-two/aaindex-public-overlay-20261205/summary.json)|このAAindex CDR3経路の部分確認。他Plot型・全選択経路は未合格。|
 
 標準回帰は35 test modules、294件全て合格。実GUIは現行sourceから起動し、配布exeは2026-12-04 buildのため現行sourceと同期した配布確認は未実施。GDPa1、AAindex1、7V5Nのraw filesとProject/profileはTemporaryDirectoryから消去、新規tempは0件。C:空き311,050,240 bytes。既存pytest Tempは78 files・3,323,232 bytes、仮想環境bytecodeは4,751 files・57,031,947 bytesとして残る。限定削除は自動レビューの`blocked by policy`で実行前に拒否され、迂回せず保持した。Playwright artifactは最終測定0件（先行測定時60件、消失元不明）。C:使用量の変動元は特定できない。
+
+## 2026-12-05 優先② AbBiBench 1n8z Kd overlay GUI再走
+
+|対応|実測|証拠|判定・残り|
+|---|---|---|---|
+|Q30 / R-28|AbBiBench 1n8z assayの419 trastuzumab–HER2 paired variantsとsource Kd-derived scoreを同じProjectに取り込み、AAindex1 2尺度によるIMGT Heavy CDR3 PCAへ重ねた。419/419 measured scoreがsource rowへ対応し、追加のH-CDR3 G103A design候補1件はProject内記録なし。|[再走JSON](../evidence/windows/priority-two/abbibench-1n8z-20261205/summary.json)<br>[PCA overlay](../evidence/windows/priority-two/abbibench-1n8z-20261205/abbibench-1n8z-affinity-overlay.png)<br>[再開後画面](../evidence/windows/priority-two/abbibench-1n8z-20261205/abbibench-1n8z-reopened.png)|同assayの実測値と計算特徴のGUI照合。hypothetical variantのスコア予測・候補推薦は行っていない。構造表示なし。|
+|AC-14 / V-08|公式AAindex1 2尺度×420候補=840個のCDR3平均を独立再計算し、全て保存値と1e-12以内で一致。score overlay前後の全420 PCA座標不変、419 measured・0 value_missing・1 Project内recordなし。PC1 85.2742%、PC2 14.7258%。|上記JSONとoverlay画像|一assay・二尺度・一境界候補の部分確認。生物学的妥当性、他特徴・他assay、真のassay未実施状態は未判定。空欄・未登録から未実施を推論しない。|
+|AC-17 / V-12|別プロセスでProject再開後に420点、2 feature axes、Kd-derived series、design候補選択を復元。WebView2 158.0.4370.45、JavaScript例外0。|[再開後画面](../evidence/windows/priority-two/abbibench-1n8z-20261205/abbibench-1n8z-reopened.png)|当該Project/viewの部分確認。全永続化項目、backup/restoreは未合格。|
+
+一度目の再走失敗はテストハーネスのDOM更新後に古いcheckbox要素へeventを送ったためであり、製品UIの不具合ではなかった。実画面上の逐次checkbox操作に直して再実行し、描画と保存再開を確認。再走後のTemporaryDirectoryとPlaywright artifactは0件、追加証拠は284,605 bytes。C:空きは287,113,216 bytes（0.267 GiB）。既存cache 60,834,574 bytesの削除は自動レビューにblocked by policyと拒否されたまま未実施。検証証拠との重複切り分けも未完了。

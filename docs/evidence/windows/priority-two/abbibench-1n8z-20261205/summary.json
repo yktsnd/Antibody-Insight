@@ -1,0 +1,153 @@
+{
+  "traceability": {
+    "questions": [
+      "Q30"
+    ],
+    "requirements": [
+      "R-28"
+    ],
+    "acceptance": [
+      "AC-14 partial"
+    ],
+    "technical": [
+      "V-08 partial"
+    ]
+  },
+  "dataset": {
+    "url": "https://huggingface.co/datasets/AbBibench/Antibody_Binding_Benchmark_Dataset/resolve/main/binding_affinity/1n8z_benchmarking_data.csv",
+    "paper": "https://arxiv.org/html/2506.04235",
+    "license": "CC-BY-4.0",
+    "sha256": "2ca138b0c6324b3cfa074dfdaa9fced69d2777e7e90d384d1cfb2fb2bd720348",
+    "source_bytes": 104757,
+    "rows": 419,
+    "unique_heavy_sequences": 419,
+    "unique_pairs": 419,
+    "missing_binding_score_rows": 0,
+    "heavy_length": 121,
+    "light_length": 109,
+    "score_range": [
+      5.597927856364727,
+      9.2518119729938
+    ],
+    "score_definition": "−log10(Kd [M]) as harmonized by the source paper; not pooled across assays"
+  },
+  "AAindex1": {
+    "url": "https://www.genome.jp/ftp/db/community/aaindex/aaindex1",
+    "release": "9.2",
+    "entries": 566,
+    "accessions": [
+      "ARGP820101",
+      "BHAR880101"
+    ],
+    "sha256": "560f102dbee8ca9837186c4b2b93e253ea6efc58c88617234cef4e54bd61f676"
+  },
+  "interpretation": [
+    "PCA uses only calculated AAindex CDR3 means.",
+    "The measured affinity score annotates points and does not enter PCA coordinates.",
+    "The added design has no score in this Project; no claim is made about assays outside this Project.",
+    "This replay does not validate affinity prediction, biological clustering, or candidate ranking."
+  ],
+  "design_candidate": {
+    "label": "1n8z hypothetical H-CDR3 alanine design",
+    "parent": "1n8z variant 210",
+    "sequence_position": 103,
+    "change": "G103A",
+    "status_boundary": "No measurement record in this Project; this does not assert assay absence outside this Project.",
+    "parent_score": 7.397940008672037,
+    "measured_rows": 419,
+    "new_sequence_in_source_rows": false,
+    "numbered_cdr3_positions": [
+      97,
+      98,
+      99,
+      100,
+      101,
+      102,
+      103,
+      104,
+      105,
+      106,
+      107,
+      108,
+      109
+    ],
+    "added_sequence_sha256": "e2c8d6643f5357f5976fe9450260cf9143721030f929d95a2b0e04ed498406a4"
+  },
+  "measurement_series": {
+    "metric": "Kd-derived binding score",
+    "unit": "−log10(Kd [M])",
+    "kind": "Reference measured",
+    "source": "AbBiBench 1n8z CSV (CC BY 4.0); https://huggingface.co/datasets/AbBibench/Antibody_Binding_Benchmark_Dataset/resolve/main/binding_affinity/1n8z_benchmarking_data.csv; paper: https://arxiv.org/html/2506.04235",
+    "conditions": "Trastuzumab–HER2, 1n8z assay; source binding_score is direct Kd-derived and standardized as −log10(Kd [M]); assay-specific details not present in this CSV.",
+    "measured_candidates": 419,
+    "unrecorded_design_candidates": 1,
+    "score_status_counts": {
+      "measured": 419,
+      "without_project_record": 1,
+      "value_missing": 0
+    }
+  },
+  "features": [
+    {
+      "accession": "ARGP820101",
+      "metric": "Mean CDR AAindex · ARGP820101",
+      "region": "IMGT Heavy CDR3",
+      "aggregation": "arithmetic mean of numbered residue values"
+    },
+    {
+      "accession": "BHAR880101",
+      "metric": "Mean CDR AAindex · BHAR880101",
+      "region": "IMGT Heavy CDR3",
+      "aggregation": "arithmetic mean of numbered residue values"
+    }
+  ],
+  "PCA": {
+    "method": "PCA",
+    "scaling": "mean-centered sample-SD z-scores",
+    "measurement_values_used_in_coordinates": false,
+    "coordinates_unchanged_after_overlay": true,
+    "candidate_count": 420,
+    "feature_values_independently_recomputed": 840,
+    "explained_variance_ratio": [
+      0.8527422468734795,
+      0.14725775312652048
+    ]
+  },
+  "GUI": {
+    "source_run": {
+      "pass": true,
+      "webview": "158.0.4370.45",
+      "errors": []
+    },
+    "reopened_run": {
+      "pass": true,
+      "webview": "158.0.4370.45",
+      "errors": []
+    },
+    "state": {
+      "first_open": {
+        "status": "420 of 420 candidates plotted · 419 with measured values · 1 without a measurement record · 0 records without numeric values · PC1 85.3% · PC2 14.7%",
+        "points_before_overlay": 420,
+        "points_after_overlay": 420,
+        "selected_candidate": "1n8z hypothetical H-CDR3 alanine design",
+        "coordinates_unchanged": true,
+        "explained_variance": [
+          0.8527422468734795,
+          0.14725775312652048
+        ],
+        "direct_aaindex_means_verified": 840
+      },
+      "reopened": {
+        "feature_axes_restored": true,
+        "measurement_series_restored": true,
+        "plot_points": 420,
+        "design_candidate_restored": "1n8z hypothetical H-CDR3 alanine design",
+        "status": "420 of 420 candidates plotted · 419 with measured values · 1 without a measurement record · 0 records without numeric values · PC1 85.3% · PC2 14.7%"
+      }
+    },
+    "screenshots": [
+      "abbibench-1n8z-affinity-overlay.png",
+      "abbibench-1n8z-reopened.png"
+    ]
+  }
+}

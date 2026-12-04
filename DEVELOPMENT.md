@@ -2043,3 +2043,24 @@ push後の最終追測は312,860,672 bytes（直前値から1,073,152 bytes減�
 C:空きは306,311,168 bytes（0.285 GiB）。`docs/evidence/windows`は1,793 files・173,911,160 bytes（165.9 MiB）の論理サイズで、Offline/ReparsePoint属性は0 files。Git追跡済み672 files、未追跡1,121 files。受入要求と開発記録が参照する証拠を含むため一括削除しない。前項のcache 60,834,574 bytesと合わせ、調査対象の検証関連ファイルは約224 MiB相当。これは現在の逼迫に寄与するが、数GB規模の過去変動源は依然として特定できない。削除可能な重複・一時物の切り分けとcleanは、自動レビューによる削除拒否のため未完了。
 
 優先②の候補として、[AbBiBenchの1n8zデータ](https://huggingface.co/datasets/AbBibench/Antibody_Binding_Benchmark_Dataset/tree/main/binding_affinity)と[元論文](https://arxiv.org/html/2506.04235)を一次資料で確認した。trastuzumab–HER2系の419 Heavy-chain variant、直接Kd由来スコア（報告KdをMへ換算して`-log10(Kd [M])`化）、PDB 1N8Zが記載され、データセット全体のlicenseはCC-BY-4.0。論文の前処理では測定欠落行を除外しているため、このソースだけから未測定候補を主張することはできない。CSVは105 kBの個別ファイルで大規模負荷ではないが、まだダウンロード・製品投入していない。次の実データ検証では実測値と計算特徴を同じassay内で照合し、未測定状態はソースに記録がないこととassay未実施を区別する。
+
+#### 変更前スコープ：AbBiBench 1n8z優先②GUI再走
+
+- 対象: Q30、R-28、AC-14、V-08。製品コードの変更は、不具合が実測で見つかった場合に限定する。
+- 入力: CC-BY-4.0の公式`1n8z_benchmarking_data.csv`（105 kB、SHA-256 `2CA138B0C6324B3CFA074DFDAA9FCED69D2777E7E90D384D1CFB2FB2BD720348`）、公式AAindex1。
+- 操作: trastuzumab–HER2 1n8z assayのHeavy/Light paired sequenceと`binding_score`を同一Projectへ取り込み、Heavy CDR3の計算特徴2軸でPCAを行い、同じassayのKd由来scoreをoverlayする。描画前後の全座標、score値・単位・candidate対応を独立照合し、候補クリックと再開状態もGUIで確認する。
+- 正常例: sourceの419 unique paired variantsと419 numeric scoresが全て対応し、計算特徴のPCAへ同assayのscoreを重ねる。
+- 境界例: 公開variantのHeavy CDR3へ明示的な1残基置換を加えたhypothetical design candidateを1件だけ追加し、元419行との重複がないことと測定記録なし表示を確認する。これはProject内に値がないことの確認であり、他研究で未測定との主張やscore予測・候補推薦ではない。
+- 出力: SQLite ProjectとWebView profileは自動消去されるTemporaryDirectory内、保存証拠は`docs/evidence/windows/priority-two/abbibench-1n8z-20261205/`のsummary JSONとGUI screenshot。生CSVは保持・commitしない。構造連動はこの再走の対象外。
+
+実行前の追加条件: 一時Projectへ保存する前にsource CSVのSHA-256、419行・419 unique heavy/light pair・0 missing score・121-aa Heavy/109-aa Lightを検証する。PCAは`Mean CDR AAindex`計算値だけで作り、同assayのpKd値は色・状態表示だけに使う。設計候補を含む全420点とsourceのscore対応を検証し、scale選択前後の座標が1e-12以内で一致することを境界条件とする。
+
+#### 実測結果・評価
+
+最初のGUI走行はPlotlyに0点しか描かず失敗した。原因は再走スクリプトが複数checkboxへ合成`change` eventを順に投げ、最初の変更による入力再描画後に古いDOM要素を操作していたことだった。UIを変更せず、各軸を現在のcheckboxから実クリックで逐次選択するよう再走コードを修正した。次の実GUI走行では420点を描画し、PCA座標が確認できた。
+
+公式CSV 104,757 bytesをSHA-256 `2ca138b0c6324b3cfa074dfdaa9fced69d2777e7e90d384d1cfb2fb2bd720348`で特定。419行は全てnumeric scoreを持ち、Heavy/Light配列長121/109 aa、419 unique pair。PCA対象として公式AAindex1のARGP820101とBHAR880101を選び、IMGT Heavy CDR3の420候補×2指標=840個の平均値を残基値から独立算術再計算した結果、Project保存値と全て1e-12以内で一致した。PCAのPC1/PC2説明率は85.2742%/14.7258%。score overlay前後で420点全ての座標が1e-12以内で不変で、419 measured・0 numeric value missing・1 Project内記録なしのhypothetical G103A候補だった。全419 scoreをsource配列rowへ結びつけ、GUI pointから配列のG103A位置103へ移動した。
+
+別プロセスでProjectを再開し、2 feature axis、Kd-derived series、420点、design候補の選択を復元。source/reopen GUIはWebView2 158.0.4370.45、JavaScript例外0。画面を目視確認し、証拠は[JSON](docs/evidence/windows/priority-two/abbibench-1n8z-20261205/summary.json)、[重ね合わせ](docs/evidence/windows/priority-two/abbibench-1n8z-20261205/abbibench-1n8z-affinity-overlay.png)、[再開後](docs/evidence/windows/priority-two/abbibench-1n8z-20261205/abbibench-1n8z-reopened.png)。raw CSVは保持せず、TemporaryDirectory内のProject/WebView profileと今回のPlaywright artifactは終了後0件。証拠3 filesは合計284,605 bytes。実行後C:空き287,113,216 bytes（0.267 GiB）。venv bytecode・tests bytecode・`.pytest_cache`・既存pytest Tempは前回と同じサイズだった。
+
+判定はR-28/AC-14/V-08の一assay部分確認。design候補の「未測定」はこのProjectに記録がない意味に限定し、他研究で未測定との主張やKd予測をしていない。二つの計算尺度の選択が研究仮説に適するか、生物学的関連、別assay、全受入条件は未検証。priority 1/2の完成判定と製品全体の完了判定は行わない。
