@@ -502,8 +502,23 @@ function updateActiveContext(){
   const context=by("activeContext"), item=selectedComponent();
   context.hidden=!detail||!item;
   if(context.hidden)return;
+  const position=node("span",detail.seq[view.position-1]+" "+view.position);
+  position.className="sequence-position";
+  const range=activeSequenceRange()||{start:view.position,end:view.position};
+  const focused=view.featureSelection?.component===detail.id
+    ?detail.features?.[view.featureSelection.feature]:null;
+  const annotations=focused?[focused]:featuresAtRange(range);
+  const badges=annotations.slice(0,2).map(feature=>{
+    const badge=node("span",feature.label===feature.type?feature.type:feature.label+" · "+feature.type);
+    badge.className="active-feature";badge.title=featureTooltip(feature);return badge;
+  });
+  if(annotations.length>2){
+    const more=node("span","+"+(annotations.length-2));
+    more.className="active-feature";more.title=annotations.slice(2).map(feature=>featureTooltip(feature)).join("\n\n");
+    badges.push(more);
+  }
   context.replaceChildren(candidateSwatch(item.candidate),node("span",owner(item.candidate)+" / "+item.label),
-    node("span",detail.seq[view.position-1]+" "+view.position));
+    position,...badges);
 }
 function updateStructureContext(data){
   const box=by("structureContext");

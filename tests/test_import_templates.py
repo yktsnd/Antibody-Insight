@@ -2,6 +2,10 @@ import hashlib
 import io
 
 import pytest
+from Bio import SeqIO
+from Bio.Seq import Seq
+from Bio.SeqFeature import CompoundLocation, FeatureLocation, SeqFeature
+from Bio.SeqRecord import SeqRecord
 from openpyxl import load_workbook
 
 from antibody_insight import imports, project
@@ -45,6 +49,34 @@ def test_sequence_template_matches_supported_columns_and_parses_rows(tmp_path):
     assert all(item["sequence"] == sequences[0][3] for item in packet["records"])
     assert packet["raw"] == path.read_bytes()
     assert packet["sha"] == hashlib.sha256(packet["raw"]).hexdigest()
+
+
+def test_protein_genbank_retains_feature_coordinates_and_qualifiers(tmp_path):
+    path=tmp_path/"annotated-protein.gb"
+    record=SeqRecord(Seq("MA"),id="SYNTHETIC.1",name="SYNTHETIC",description="Synthetic protein fixture")
+    record.annotations.update({"molecule_type":"protein","data_file_division":"SYN",
+                               "date":"01-JAN-2020","organism":"Synthetic fixture"})
+    record.features=[
+        SeqFeature(FeatureLocation(1,2),type="Site",qualifiers={
+            "label":["Synthetic site"],"note":["Fixture only; not a scientific annotation"]}),
+        SeqFeature(CompoundLocation([FeatureLocation(0,1),FeatureLocation(1,2)],operator="join"),
+                   type="Region",qualifiers={"label":["Synthetic joined region"]}),
+        SeqFeature(FeatureLocation(0,2),type="CDS",qualifiers={"label":["Source protein feature"],
+                   "translation":["MA"]}),
+    ]
+    SeqIO.write(record,path,"genbank")
+
+    packet=imports.parse_file(path)
+    imported,=packet["records"]
+    assert imported["kind"]=="AA" and imported["sequence"]=="MA"
+    assert imported["features"][0]["parts"]==[[2,2,None]]
+    assert imported["features"][0]["qualifiers"]["note"]==[
+        "Fixture only; not a scientific annotation"]
+    assert imported["features"][1]["parts"]==[[1,1,None],[2,2,None]]
+    assert imported["features"][2]["translation"] is None
+    assert imported["features"][2]["qualifiers"]["translation"]==["MA"]
+    assert packet["raw"]==path.read_bytes()
+    assert packet["filename"]==path.name
 
 
 def test_measurement_template_matches_columns_and_keeps_unknowns_unknown(tmp_path):

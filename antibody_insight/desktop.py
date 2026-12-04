@@ -1644,7 +1644,7 @@ class Desktop:
         if not isinstance(state, dict):
             raise ValueError("Invalid workspace view.")
         force_fields = [] if force_fields is None else force_fields
-        allowed_force_fields = {"position", "sequenceRange", "alignmentWindow", "codingLink"}
+        allowed_force_fields = {"position", "sequenceRange", "alignmentWindow", "codingLink", "featureSelection"}
         if (not isinstance(force_fields, (list, tuple)) or
                 any(not isinstance(key, str) or key not in allowed_force_fields for key in force_fields)):
             raise ValueError("Invalid forced workspace fields.")
