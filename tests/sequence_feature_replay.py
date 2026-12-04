@@ -51,7 +51,7 @@ def distribution_check(executable):
 
 
 def annotated_source(path):
-    record=SeqRecord(Seq("MA"),id="SYNTHETIC.1",name="SYNTHETIC",
+    record=SeqRecord(Seq("CC"),id="SYNTHETIC.1",name="SYNTHETIC",
                      description="Synthetic protein position-feature fixture")
     record.annotations.update({"molecule_type":"protein","data_file_division":"SYN",
                                "date":"01-JAN-2020","organism":"Synthetic fixture"})
@@ -74,9 +74,18 @@ def build_project(path):
     project.commit(path,packet)
     component=next(row for row in project.summary(path)["components"] if row["label"]=="Annotated protein")
     detail=project.component_detail(path,component["id"])
-    coordinates=structures.preview(ROOT/"examples"/"synthetic-peptide.pdb",detail)
+    text=(ROOT/"examples"/"synthetic-peptide.pdb").read_text(encoding="ascii")
+    text=text.replace("MET", "CYS").replace("ALA", "CYS")
+    ssbond=[" "]*80
+    ssbond[0:6]="SSBOND";ssbond[7:10]=f"{1:3d}";ssbond[11:14]="CYS";ssbond[15]="A"
+    ssbond[17:21]=f"{10:4d}";ssbond[21]=" ";ssbond[25:28]="CYS";ssbond[29]="A"
+    ssbond[31:35]=f"{10:4d}";ssbond[35]="A"
+    lines=text.splitlines();lines.insert(2,"".join(ssbond))
+    coordinates=structures.parse_coordinates("\n".join(lines).encode("ascii"),"synthetic-disulfide.pdb",detail)
     if coordinates["mappings"]!={"A":[[10,""],[10,"A"]]}:
         raise AssertionError(f"Unexpected coordinate mapping: {coordinates['mappings']}")
+    if [endpoint["sequence_position"] for endpoint in coordinates["disulfides"]["A"][0]["endpoints"]] != [1,2]:
+        raise AssertionError(f"Synthetic SSBOND did not map to exact sequence positions: {coordinates['disulfides']}")
     structures.save(path,coordinates,"A","Unknown")
     return detail["id"]
 
@@ -103,6 +112,9 @@ def exercise_factory(component_id, output, reopen):
                 "data-range-selected","true")
             expect(page.locator('#sequenceBody .base[data-base="2"]')).to_have_attribute(
                 "data-range-selected","true")
+            expect(page.locator(".disulfide-row")).to_have_count(1)
+            expect(page.locator(".disulfide-endpoint")).to_have_count(2)
+            expect(page.locator(".disulfide-row span")).to_contain_text("seq 1 ↔ seq 2")
             expect(page.locator("#activeContext")).to_contain_text("Synthetic domain")
             assert selected_atoms(page,[1,2])==["10","10A"]
             page.screenshot(path=str(output/"reopened-feature-range.png"))
@@ -116,6 +128,27 @@ def exercise_factory(component_id, output, reopen):
         }""")
         expect(page.locator("#sequenceBody .base")).to_have_count(1)
         expect(page.locator("#sequenceBody .feature-scale")).to_be_visible()
+        bond=page.locator(".disulfide-row")
+        expect(bond).to_have_count(1)
+        expect(bond).to_contain_text("Disulfide · seq 1 ↔ seq 2")
+        bond_title=bond.locator("span").get_attribute("title") or ""
+        assert "synthetic-disulfide.pdb" in bond_title and "Unknown coordinates" in bond_title
+        assert "no geometry-based inference" in bond_title
+        for position,residue in ((1,"10"),(2,"10A")):
+            if position!=1:
+                page.locator("#pos").fill(str(position))
+                page.locator("#pos").press("Enter")
+            marker=page.locator(f'.disulfide-endpoint[data-position="{position}"]')
+            expect(marker).to_be_visible()
+            marker.click()
+            expect(page.locator("#pos")).to_have_value(str(position))
+            expect(page.locator("#coordinate")).to_contain_text(f"{residue} · sequence {position}")
+            assert page.evaluate("view.sequenceRange") is None
+            assert selected_atoms(page,[position])==[residue]
+        page.locator("#sequenceZoom").evaluate("element=>{element.value='0';element.dispatchEvent(new Event('input',{bubbles:true}));}")
+        expect(page.locator(".disulfide-endpoint")).to_have_count(2)
+        expect(page.locator(".disulfide-bridge")).to_be_visible()
+        page.screenshot(path=str(output/"source-defined-disulfide-selection.png"))
         page.locator("#pos").fill("2")
         page.locator("#pos").press("Enter")
 
@@ -180,6 +213,10 @@ def verify(output,executable=None):
             ],
             "coordinate_mapping":{"sequence_positions":[1,2],"author_residues":["10","10A"]},
             "checks":["feature bars remain visible at single-residue zoom",
+                      "explicit SSBOND track preserves author insertion code and source origin",
+                      "each disulfide endpoint selects only its exact mapped residue",
+                      "unmapped connection partners are not assigned to nearby sequence positions",
+                      "nearby cysteines without a source connection are not inferred as bonded",
                       "source filename and original qualifiers are exposed in the feature tooltip",
                       "single-site click selects only its mapped author residue",
                       "range click maps both exact author residues",

@@ -151,6 +151,82 @@ def pdb_mappings(text, sequence, model):
     return _pdb_mapping_data(text, sequence, model)[0]
 
 
+def _disulfide_links(text, filename, mappings):
+    """Read only explicit source records and attach exact mapped sequence positions."""
+    rows = []
+    if filename.lower().endswith((".cif", ".mmcif")):
+        data = MMCIF2Dict(io.StringIO(text))
+        names = (
+            "_struct_conn.conn_type_id", "_struct_conn.id",
+            "_struct_conn.ptnr1_auth_asym_id", "_struct_conn.ptnr1_auth_seq_id",
+            "_struct_conn.pdbx_ptnr1_PDB_ins_code", "_struct_conn.ptnr1_label_comp_id",
+            "_struct_conn.ptnr2_auth_asym_id", "_struct_conn.ptnr2_auth_seq_id",
+            "_struct_conn.pdbx_ptnr2_PDB_ins_code", "_struct_conn.ptnr2_label_comp_id",
+        )
+        columns = [data.get(name, []) for name in names]
+        if not columns or not columns[0] or len({len(column) for column in columns}) != 1:
+            return {chain: [] for chain in mappings}
+        for kind, record, chain1, residue1, insertion1, comp1, chain2, residue2, insertion2, comp2 in zip(*columns):
+            if "disulf" not in str(kind).casefold():
+                continue
+            rows.append((record, (chain1, residue1, insertion1, comp1),
+                         (chain2, residue2, insertion2, comp2)))
+    else:
+        for line in text.splitlines():
+            if not line.startswith("SSBOND") or len(line) < 36:
+                continue
+            record = line[7:10].strip() or "SSBOND"
+            rows.append((record,
+                         (line[15:16].strip(), line[17:21].strip(), line[21:22].strip(), line[11:14].strip()),
+                         (line[29:30].strip(), line[31:35].strip(), line[35:36].strip(), line[25:28].strip())))
+
+    def endpoint(raw, indexes):
+        chain, residue, insertion, comp = raw
+        residue = str(residue).strip()
+        if str(comp).strip().upper() not in {"CYS", "CYX"} or not residue.lstrip("-").isdigit():
+            return None
+        insertion = "" if str(insertion).strip() in {"", ".", "?"} else str(insertion).strip()
+        chain = "" if str(chain).strip() in {"", ".", "?"} else str(chain).strip()
+        position = indexes.get(chain, {}).get((int(residue), insertion))
+        return {"chain": chain, "author_residue": [int(residue), insertion],
+                "residue_name": str(comp).strip().upper(), "sequence_position": position}
+
+    indexes = {}
+    for chain, positions in mappings.items():
+        index = {}
+        duplicates = set()
+        for position, author in enumerate(positions, 1):
+            if not author:
+                continue
+            key = (int(author[0]), str(author[1] or "").strip())
+            if key in index:
+                duplicates.add(key)
+            else:
+                index[key] = position
+        indexes[chain] = {key: value for key, value in index.items() if key not in duplicates}
+
+    result = {chain: [] for chain in mappings}
+    seen = set()
+    for record, raw1, raw2 in rows:
+        left, right = endpoint(raw1, indexes), endpoint(raw2, indexes)
+        if left is None or right is None:
+            continue
+        identity = (left["chain"], tuple(left["author_residue"]),
+                    right["chain"], tuple(right["author_residue"]))
+        reverse = (right["chain"], tuple(right["author_residue"]),
+                   left["chain"], tuple(left["author_residue"]))
+        if identity in seen or reverse in seen:
+            continue
+        seen.add(identity)
+        connection = {"kind": "disulfide", "source_record": str(record),
+                      "endpoints": [left, right]}
+        for chain in mappings:
+            if any(item["chain"] == chain and item["sequence_position"] is not None
+                   for item in connection["endpoints"]):
+                result[chain].append(connection)
+    return result
+
+
 def parse_coordinates(raw, filename, component):
     if len(raw) > LIMIT:
         raise ValueError("Coordinate file exceeds 24 MiB.")
@@ -176,7 +252,8 @@ def parse_coordinates(raw, filename, component):
     writer.set_structure(model)
     writer.save(output)
     return dict(raw=raw, sha=hashlib.sha256(raw).hexdigest(), filename=filename, display=output.getvalue(),
-                component=component["id"], mappings=mappings, coverage=coverage, chains=[c.id for c in model])
+                component=component["id"], mappings=mappings, coverage=coverage,
+                disulfides=_disulfide_links(text, filename, mappings), chains=[c.id for c in model])
 
 
 def preview(path, component):
@@ -195,7 +272,8 @@ def save(path, packet, chain, origin):
         db.execute("INSERT INTO structure VALUES(?,?,?,?,?,?,?,?,?)",
                    (uid(),packet["component"],packet["filename"],packet["sha"],now(),chain or "",origin,
                     packet["display"],json.dumps({"positions":packet["mappings"].get(chain,[]),
-                        "coverage":packet.get("coverage",{}).get(chain),"version":3})))
+                        "coverage":packet.get("coverage",{}).get(chain),
+                        "disulfides":packet.get("disulfides",{}).get(chain,[]),"version":4})))
 
 
 def alpha_carbons(data):

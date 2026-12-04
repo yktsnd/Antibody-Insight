@@ -171,3 +171,12 @@ Q5・Q9・Q17・Q19・Q33・Q34、R-08・R-09、AC-17・AC-18、V-09・V-11・V-
 対象Q: Q3・Q8・Q30・Q38・Q42。対象R: R-17・R-18・R-27・R-32・R-34・R-45。対象AC: AC-08・AC-24。対象V: V-04・V-07・V-17。
 
 公開Bevacizumab Table 3を使ったソースおよび更新配布GUIの初回起動・別プロセス再開、PNG表示、比較WorkbookとResults CSVの由来を実測した。[集約証拠](../evidence/windows/priority-two/ac08-bevacizumab-plot-export-20261204/summary.json)。Results CSVの20行は再開後も一致。12候補超の境界は未確認。この証拠はAC-08/24を含む各要求の一部を補うもので、全体合格を示さない。
+
+## 2026-12-04 Q22/R-23の明示ジスルフィド位置連動
+
+| 対応 | 今回追加した確認 | 集約証拠 | 判定 |
+|---|---|---|---|
+| Q22・R-23 | mmCIFの明示disulfide記録を、由来と著者座標を保持して配列トラック表示し、配列/構造で選べること | [`public-disulfide-replay.json`](../evidence/windows/priority-four/disulfide-track-20261204/public-disulfide-replay.json)<br>[初回画面](../evidence/windows/priority-four/disulfide-track-20261204/8j6f-disulfide-track.png)<br>[再開画面](../evidence/windows/priority-four/disulfide-track-20261204/reopened-8j6f-disulfides.png) | 8J6Fの2記録・4端点とソースGUI操作を実測。R-23の他の注釈/指標、Q22の他の分子情報は未確認 |
+| AC-17（部分） | 表示範囲と残基選択の保存、新プロセスでの復元 | 同上 | 該当したビュー状態のみ。AC-17全体は未合格 |
+| V-09（部分） | 著者chain/residue番号から配列位置・3D構造残基までの対応 | 同上 | 一つの公開重鎖・二つのsource-defined linkで実測。全座標種・成熟配列等は未確認 |
+| V-10（部分） | 明示的ジスルフィド記録だけを位置依存表現に使う最小データ経路 | 同上 | 糖鎖、PTM、ADC、抗原、複合体、複数構造等は未検証でV-10全体は未完了 |

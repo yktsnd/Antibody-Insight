@@ -4,6 +4,12 @@
 
 [R-01〜45、AC-01〜26、V-01〜18、Q1〜Q43の対応と個別証拠](docs/traceability/requirements-evidence-status-2026-12-04.md)。索引上の証拠パスやID記載だけでは受入合格とせず、各記録に残した実操作・科学的照合・制約を確認する。
 
+## 2026-12-04 Q22/R-23 構造由来ジスルフィドの配列位置表示（変更前スコープ）
+
+聞き取りQ22、要求R-11・R-23・R-25、受入AC-12・AC-13・AC-17、技術検証V-09・V-10を参照する。構造ファイルに明示されたPDB `SSBOND` / mmCIF `_struct_conn` のみを既存の配列注釈トラックへ重ね、チェーン・著者残基番号・挿入コードから配列位置を厳密対応させる。距離しきい値や残基名から結合を推測しない。
+
+入力は既存登録構造の原本と保存済み配列対応、出力は配列ビューの接続線・両端選択・出典表示である。正常例は合成2残基配列でauthor residue 10/10Aの明示`SSBOND`を表示し、端点を一つずつ選ぶと同じ配列・構造残基へ移ること。境界例は挿入コード違い、他チェーン側が現配列へ対応しない結合、宣言のない近接Cysであり、曖昧端点は位置に割当てず、未宣言結合は描かない。構造のOriginがUnknown/Predictedの場合も保持し、source-defined linkと由来種別を区別する。新規計算器や化学構造モデルは導入せず、既存構造マッピングとFeature trackを使用する。
+
 ## 2026-12-04 優先③ 現行配布版の分離窓を再走
 
 対象は聞き取りQ5・Q9・Q17・Q19・Q33・Q34、要求R-08・R-09、受入AC-17・AC-18、技術検証V-09・V-11・V-17。Q22の配列位置注釈変更を含むソースrevision `50963d03a3803a069b263550a624d66dacc9e302` と、現行配布EXE（SHA-256 `A7AD1C014A4F87490FCFB8B82978575A5D795A0C2C62F4A2D7ACFED9EDE07229`）で、公開2H2/3C1とRCSB 7DK4/7DCCを使った同じ実GUI再走を行った。
@@ -1660,3 +1666,19 @@ Q22の「どこがどうなってるのか一目瞭然で配列・構造をみ�
 ## この節目の生成物整理
 
 本作業の最初の回帰後、端末Tempに残っていたpytest一時領域（8,484,603 bytes）、`.pytest_cache/`（25,721 bytes）、`tests/__pycache__/`（773,426 bytes）、`antibody_insight/__pycache__/`（525,963 bytes）を削除した。配布版GUIの再走後にはPyInstaller中間物`build/AntibodyInsight/`（46,853,413 bytes）、`AntibodyInsight.spec`（1,638 bytes）と再生成Python bytecodeを削除し、この整理で合計47,334,848 bytesを回収した。整理後のCドライブ空きは429,887,488 bytes（約0.40 GB）。配布物`dist/`と検証集約証拠は保持した。開発記録が端末内保管を指定する研究由来の既存一時データは今回削除していない。
+
+## 2026-12-04 Q22/R-23 明示ジスルフィドの配列・構造連動（実装・実測）
+
+聞き取りQ22では、ジスルフィド結合等について「どこがどうなってるのか一目瞭然で配列・構造をみたい」と述べている。R-23の位置注釈要求に対して、構造原本に明示されたPDB `SSBOND` とmmCIF `_struct_conn` のdisulfide記録だけを読み、著者チェーン・著者残基番号・挿入コードを保存済みの厳密な配列対応へ結ぶ。距離・残基近接性からの推定、記録のない結合の作成、曖昧な座標の割当てはしない。
+
+結果は既存の構造マッピングJSONへ保存する（version 4。DBスキーマ変更なし）。旧マッピングに結合情報がなければ、保存された構造原本のSHA-256と再計算した配列対応を一致確認して取得する。配列トラックには結合線・選択可能な端点を表示し、端点選択で該当配列残基と構造残基へ移動する。由来ファイル・構造Origin・著者座標を示し、source-definedであることと幾何推定をしていないことを明示する。構造を切替える読込み前後に配列トラックを再描画し、古い構造の結合表示が残らないようにした。
+
+## 照合結果
+
+`tests/test_structure_disulfides.py`は5件すべて合格（1.20秒）。PDBの挿入コード付き正確な一致、mmCIFの明示記録、片側未対応、誤った挿入コード、非ジスルフィド記録、近接Cysを結合扱いしない境界を照合した。JavaScript構文検査、Python構文検査、`git diff --check`も合格。
+
+公開RCSB 8J6F mmCIF（596,678 bytes、SHA-256 `f51c6ab66afb92c32d433a232ab852246bc29e0c718d4b836200e3e2cd35778f`、entity 1、author chain H、226 aa、実験手法ELECTRON MICROSCOPY）を入力に、原文`_struct_conn`の`disulf1` H:22–H:96 と`disulf2` H:146–H:202を独立に読み、製品出力と著者番号・配列位置を照合した。ソース版の実GUI初回と別プロセス再開は両方`pass: true`、WebView2 `158.0.4370.45`、JavaScript例外0件。4端点それぞれから3D構造の対応残基を選択し、配列範囲1–226 aaとposition 202を再開後にも確認した。画面は初回・再開の両方を目視した。[集約結果](docs/evidence/windows/priority-four/disulfide-track-20261204/public-disulfide-replay.json)、[初回画面](docs/evidence/windows/priority-four/disulfide-track-20261204/8j6f-disulfide-track.png)、[再開画面](docs/evidence/windows/priority-four/disulfide-track-20261204/reopened-8j6f-disulfides.png)。再走コードは[`tests/public_disulfide_replay.py`](tests/public_disulfide_replay.py)。
+
+この実測はR-23/Q22の明示的ジスルフィド注釈の一部、AC-17の構造・配列表示状態保存の一部、V-09の著者番号―配列位置―構造残基対応の一部、V-10の過剰推定を避けた一つの構造表現を確認した。Q22が列挙する糖鎖・PTM・末端処理・ADC・抗原・接触情報や、R-23/V-10全体を検証したものではない。製品全体の受入合格を意味しない。実行時のディスク空き容量が約0.27 GiBだったため、Windows配布版への再ビルド・同梱確認は行っていない。配布確認は空き容量を再測定してから行う。
+
+変更後に回帰一式を`.venv\Scripts\python.exe -B -m pytest -q -p no:cacheprovider`で実行し、249件すべて合格（19.17秒）。この実行ではpytestキャッシュとPython bytecodeの新規生成を抑止した。終了後のCドライブ空きは275,857,408 bytes（約0.257 GiB）。従前の日時付き`tmp/`出力はこの実行では削除していない。削除操作は前回、実行ポリシーにより拒否されているため、別手段で迂回しなかった。
