@@ -484,13 +484,19 @@ def coding_range_context(component, feature_index, start, end, active_position=N
 def read_feature(f, item):
     label = next((f.qualifiers[k][0] for k in ("label", "gene", "product") if f.qualifiers.get(k)), f.type)
     feat = dict(label=label, type=f.type, location=str(f.location), parts=[], translation=None, coding=None)
+    direction = getattr(f, "snapgene_direction", None)
+    if direction not in {"forward", "reverse", "both", "unspecified"}:
+        values = f.qualifiers.get("snapgene_direction", [])
+        direction = values[0] if len(values) == 1 else None
     if f.qualifiers:
         feat["qualifiers"] = {
             str(key): [str(value) for value in values] if isinstance(values, (list, tuple)) else [str(values)]
-            for key, values in f.qualifiers.items()
+            for key, values in f.qualifiers.items() if key != "snapgene_direction"
         }
-    if hasattr(f,"snapgene_direction"):
-        feat["snapgene_direction"] = f.snapgene_direction
+        if not feat["qualifiers"]:
+            feat.pop("qualifiers")
+    if direction in {"forward", "reverse", "both", "unspecified"}:
+        feat["snapgene_direction"] = direction
     if f.location is None:
         return feat
     partial_cds_start = False
@@ -513,13 +519,18 @@ def read_feature(f, item):
         partial_cds_end = partial_cds_end or partial_end
         if known_prefix:
             feat["open_peptide_end"] = True
-    feat["parts"] = [[int(p.start)+1, int(p.end), p.strand] for p in f.location.parts]
-    if f.type == "mat_peptide":
+    directional_strand = {"forward": 1, "reverse": -1}.get(direction)
+    feat["parts"] = [[int(p.start)+1, int(p.end),
+                       directional_strand if direction in {"forward", "reverse"}
+                       else None if direction in {"both", "unspecified"} else p.strand]
+                      for p in f.location.parts]
+    if f.type == "mat_peptide" or len(f.location.parts) > 1:
         feat["ordered"] = getattr(f.location, "operator", "join") == "join"
     if f.type != "CDS":
         return feat
     intervals = sorted((start,end) for start,end,_ in feat["parts"])
-    if (getattr(f.location, "operator", "join") != "join" or f.location.strand not in (-1,1)
+    if (direction in {"both", "unspecified"}
+            or getattr(f.location, "operator", "join") != "join" or f.location.strand not in (-1,1)
             or any(end >= next_start for (_,end),(next_start,_) in zip(intervals, intervals[1:]))
             or {"transl_except","exception","pseudo","pseudogene","ribosomal_slippage","trans_splicing","artificial_location"} & f.qualifiers.keys()):
         return feat

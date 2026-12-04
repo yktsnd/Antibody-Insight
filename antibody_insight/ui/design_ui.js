@@ -332,6 +332,8 @@
       by("replaceLibraryPart").disabled = draft.committedComponent != null || !by("designLibraryPart").value;
       renderResult();
       by("designExport").disabled = !draft.operations.length;
+      by("designExportGenbank").hidden = draft.base.kind !== "DNA";
+      by("designExportGenbank").disabled = !draft.operations.length;
       by("designAdd").disabled = !draft.operations.length || !by("designCandidate").value ||
         !by("designName").value.trim() || !by("designIntent").value.trim() || Boolean(draft.committedComponent);
       by("compareDesignBase").disabled = !draft.committedComponent;
@@ -342,6 +344,8 @@
       by("designCandidate").value = "";
       by("redoDesignEdit").disabled = true;
       by("designExport").disabled = true;
+      by("designExportGenbank").hidden = true;
+      by("designExportGenbank").disabled = true;
       by("designAdd").disabled = true;
       by("compareDesignBase").disabled = true;
       renderResult();
@@ -506,6 +510,15 @@
     } catch (error) { report(error); }
   }
 
+  async function exportGenbank() {
+    if (!draft || !result || draft.base.kind !== "DNA") return;
+    try {
+      const saved = await api().export_design_genbank(project.session, draft.base, draft.operations,
+        by("designIntent").value, by("designName").value);
+      if (saved) msg("Annotated DNA exported as GenBank with its source and design history.");
+    } catch (error) { report(error); }
+  }
+
   async function addToProject() {
     if (!draft || !result || !by("designCandidate").value) return;
     try {
@@ -586,6 +599,7 @@
   by("designIntent").addEventListener("input", () => { if (draft) draft.intent = by("designIntent").value; render(); });
   by("designIntent").addEventListener("change", persistDraft);
   by("designExport").addEventListener("click", exportFasta);
+  by("designExportGenbank").addEventListener("click", exportGenbank);
   by("designAdd").addEventListener("click", addToProject);
   by("designBaseStructure").addEventListener("click", openBaseStructure);
   by("compareDesignBase").addEventListener("click", () => window.libraryUI.setWorkspaceMode("project"));

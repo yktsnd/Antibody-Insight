@@ -1409,3 +1409,25 @@ Windows WebView2再走では合成GenBank配列に既存のCAI/tAI計算を実�
 回帰試験は`pytest -q`で225件通過し、Python/JavaScript構文検査と`git diff --check`も通過した。配布フォルダーにソースと同一SHA-256の`workspace.js`を反映し、その配布版GUIを再走した。Python実行ファイルの再ビルドは不要な静的UI変更のみ。Windows ZIPも同じ配布フォルダーから再生成し、内包`workspace.js`のSHA-256一致を確認した。
 
 この実測は合成Projectの最大化保存・再開経路であり、AC-17/18全体や製品全体の合格を示さない。単一モニターのみを使い、研究者本人の受入、AC-23、複数モニター/DPI、大規模負荷試験は依頼者の除外指定を維持する。
+
+# 2026-12-04 R-34 注釈付きDesign配列のGenBank納品（変更前スコープ）
+
+対象は聞き取りQ1・Q2・Q6・Q8・Q15・Q26・Q32、要求R-04・R-12・R-14・R-34・R-36、受入AC-01・AC-11・AC-16・AC-17・AC-24、技術検証V-07・V-09・V-12。現状のDesign出力はFASTAのみで、FASTAではCDS・Feature位置・配列トポロジー・注釈Qualifierを納品ファイルへ持ち越せない。R-34のプラスミドGenBank出力に対応し、編集後の注釈付きDNAを一つの標準ファイルで再利用できるようにする。
+
+正常例は公開Biopython SnapGene parser fixtureをImportし、Libraryへ登録・Project配列と比較・Designで塩基を挿入し、GenBankへ出力後に再Importすること。塩基配列、linear/circular topology、既存Feature/Qualifier、変更後Feature座標、Library出典SHA-256・編集数・設計意図が照合できること。別の合成CDS例は置換後の翻訳Qualifierが再計算値と一致すること。境界例は円環原点をまたぐcompound locationのpart順序を保ち、exact座標・strand・topologyを確定できないFeatureや古くなったCDS翻訳を無言で出力せず、理由を表示してFASTA等の代替を選べること。入力は公開parser fixtureと試験用合成配列、出力・Project・画像はローカルTempとし、公開研究配列・測定値を含めない。
+
+変更はDesign画面のGenBank出力、Feature演算子の保持、標準GenBankへの書出しと再Import試験に限定する。独自SnapGene writer、外部通信、未知のannotationからの予測生成は加えない。ソース版・配布版の実GUI再走、出力再Import後の値照合、回帰試験を行う。容量制約で現行実行ファイルを更新・再構築できない場合は配布版の未検証を明示する。
+
+## 実装・検証結果
+
+DesignのDNA編集結果を標準GenBankとして保存する操作を追加した。Project/Libraryの現在の配列・Feature・topology・SHA-256とDesign元を再照合してから書き出し、Project/Libraryファイル自体への上書きを防ぐ。Featureの`join`/`order`、Qualifier、linear/circular、検証可能なCDS翻訳、base出典SHA-256、編集数、設計意図を保持する。CDS翻訳は編集後の座標・frame・translation tableで再計算し、検証できない古い翻訳は削除して理由を注記する。fuzzy座標、失われた座標、未知topologyは推定せず、FASTA等を選ぶよう拒否する。
+
+SnapGeneのforward/reverse/both/unspecified方向情報は`/snapgene_direction`として出力し、アプリ再取込時に`parts`へ復元する。GenBankのflat-file位置記法だけではboth/unspecifiedを正確に表せないため、そのFeatureには標準`/note`でも制約を明記する。custom qualifierを無視する外部ソフトでは位置の`+`表記を方向と誤認する余地が残るので、そうしたソフト間での意味保持は未検証である。
+
+公開Biopython SnapGene fixture `sample-d.dna`（SHA-256 `9f2b69c06c2a49f23bd41d02672fbd4ee037ce8b575e754be79bac9834130fa3`）を用い、ソース版と新規配布EXEの実GUIでProject取込、Library登録・再開、配列比較、Library由来Design、FASTA/GenBank出力、出力再Import、Project登録まで再走した。両版でWebView2 `158.0.4370.45`、ブラウザー例外0件、100%一致、1塩基挿入後の1,001 nt、4 Featureの型・座標・既存Qualifier、出典SHA-256・設計意図を確認した。公開円環fixture `looped_feature.dna`でも円環topologyと原点をまたぐFeatureをGUIで登録し、合成GenBank試験ではpart順を再取込照合した。集約JSONと画面は[GenBank実測証拠](docs/evidence/windows/priority-four/genbank-design-20261204/summary.json)、ソース版は`source-cds-genbank-final/`、配布版は`package-cds-genbank-final/`に置いた。公開fixtureと合成入力以外の研究資料は使っていない。
+
+初回の再構築ではPyInstallerの`--collect-all mcp`が、製品実行に使わないMCP CLIの任意依存`typer`を要求して停止した。ビルド定義を、実際に利用する`mcp.server`と`mcp.client`の収集へ限定し、追加依存を入れず再構築できることを確認した。初回の配布GUI再走では比較描画の非同期待機、Windows保存ダイアログが閉じた後のUI Automation参照切れ、ダイアログ未検出が試験ハーネスの弱点として見つかった。画面更新待機、全可視ウィンドウの識別、閉じたダイアログの再列挙を加えた。初回のソースGUI再走は一度`StackOverflowException`で終了したが、別プロセスの再走ではソース版・配布版とも全経路が成功した。発生条件は特定できていない。
+
+最終`pytest -q`は233件通過（18.94秒）。未指定方向CDSは、同じfeature配列なら既存翻訳を保ち、塩基が変化した場合は未検証翻訳として削除する境界も確認した。CDS翻訳`MAMA`とsignal peptide翻訳`MA`を含む合成GenBankもソース版・配布版で一致した。Python構文、JavaScript構文、ファイルダイアログ試験ハーネス構文、`git diff --check`も通過した。Windows配布ZIPのCRC検証はエラーなし、内包`workspace.js`（SHA-256 `a8e28b26ae1cce26e46da83f6ea5437d2d0d13d440671e056e90e3b04b7bfc8f`）はソースと一致。EXE SHA-256 `1a1bf00e7051d365551220563fd7bb4313317b51fedeb1981d4838b1d33718ea`、ZIP SHA-256 `ed2022679b0225a670ad2eff094fee7dd5762e456f475d05c105864ddb6b9784`、ZIPサイズ50,753,325 bytes。READMEの配布同梱一致も確認し、最終再構築後のEXEでGenBank取込・確認保存、成熟配列FASTA出力、重複Import拒否を短いGUI再走で確認した（[配布EXEのダイアログ再走](docs/evidence/windows/priority-four/genbank-design-20261204/package-file-replay-final.json)）。
+
+この証拠はR-34のDNA GenBank納品と公開SnapGeneのLibrary/Design往復を対象とし、製品全体の全R/AC/V合格を示さない。AC-23長時間安定性、研究者本人の受入、複数モニター/DPI、大規模負荷試験は依頼者の除外指定どおり評価対象外。
