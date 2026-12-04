@@ -25,6 +25,7 @@ from file_replay import choose_file
 class LocalModel(BaseHTTPRequestHandler):
     requests = []
     selected_component = None
+    selected_reference = None
 
     def log_message(self, *_args):
         pass
@@ -66,17 +67,23 @@ class LocalModel(BaseHTTPRequestHandler):
         elif last_tool.get("tool_name") == "get_project_overview":
             overview = json.loads(last_tool["content"])
             component = next(item for item in overview["components"]
-                             if item["kind"] == "AA" and item["candidate"] == "Example B")
+                             if item["kind"] == "DNA" and item["candidate"] == "Example B"
+                             and item["label"] == "Reporter")
+            reference = next(item for item in overview["components"]
+                             if item["kind"] == "DNA" and item["candidate"] == "Example A"
+                             and item["label"] == "Reporter")
             type(self).selected_component = component["id"]
+            type(self).selected_reference = reference["id"]
             series = overview["metric_series"][0]["view_key"]
             response = {"role": "assistant", "content": "", "tool_calls": [
                 {"function": {"name": "show_research_view", "arguments": {
-                    "component_id": component["id"], "metric_key": series,
-                    "position": min(2, component["size"]),
+                    "component_id": component["id"], "reference_component_id": reference["id"],
+                    "metric_key": series, "position": 6,
                 }}},
             ]}
         else:
-            response = {"role": "assistant", "content": "Example B is now selected in Sequences and Plots."}
+            response = {"role": "assistant", "content":
+                        "Example B Reporter is aligned with Example A in Sequences; its current metric is in Plots."}
         self.reply({"message": response})
 
 
@@ -108,6 +115,7 @@ def replay(output: Path, executable=None):
     output.mkdir(parents=True, exist_ok=True)
     LocalModel.requests = []
     LocalModel.selected_component = None
+    LocalModel.selected_reference = None
     model_server = ThreadingHTTPServer(("127.0.0.1", 0), LocalModel)
     server_thread = threading.Thread(target=model_server.serve_forever, daemon=True)
     server_thread.start()
@@ -171,16 +179,21 @@ def replay(output: Path, executable=None):
             expect(page.locator("#assistantStatus")).to_contain_text("Connected to replay-local", timeout=10000)
             expect(page.locator("#assistantMcpDetails")).to_be_visible()
             assert "/mcp/" in page.locator("#assistantMcpEndpoint").input_value()
-            page.locator("#assistantInput").fill("Select Example B and show its current project measurements.")
+            page.locator("#assistantInput").fill(
+                "Show how Example B's Reporter sequence differs from Example A at the changed base, and keep its current metric in Plots.")
             page.locator("#assistantSend").click()
             expect(page.locator("#assistantMessages")).to_contain_text(
-                "Example B is now selected in Sequences and Plots.", timeout=30000)
-            expect(page.locator("#identity")).to_contain_text("Example B", timeout=10000)
-            expect(page.locator("#pos")).to_have_value("2")
+                "Example B Reporter is aligned with Example A in Sequences", timeout=30000)
+            expect(page.locator("#identity")).to_contain_text("Example B / Reporter", timeout=10000)
+            expect(page.locator("#pos")).to_have_value("6")
+            expect(page.locator("#reference")).to_have_value(LocalModel.selected_reference)
+            assert page.locator("#sequenceBody .base.diff").all_text_contents() == ["C", "T"]
             expect(page.locator("#assistantPanel")).to_be_visible()
             assert not errors, errors
             after = page.evaluate("async()=>await window.pywebview.api.current()")
             assert after["state"]["component"] == LocalModel.selected_component
+            assert after["state"]["reference"] == LocalModel.selected_reference
+            assert after["state"]["alignRecords"] is True
             assert before["observations"] == after["observations"]
             expect(page.locator("#aiMapWorkbook")).to_be_enabled()
             page.locator("#import").click()
@@ -241,6 +254,7 @@ def replay(output: Path, executable=None):
             details = {"source": "synthetic fixture", "ui": "WebView2", "local_model_stub": True,
                        "endpoint_host": "127.0.0.1", "cloud_model_filtered": True,
                        "mcp_tool_calls": ["get_project_overview", "show_research_view"],
+                       "sequence_comparison": "Example B Reporter aligned to Example A Reporter; difference at position 6",
                        "ai_excel_mapping": "sequence and measurement sheets mapped and saved separately after review",
                        "ai_excel_source_sha256_retained": True,
                        "other_worksheet_sent": False,

@@ -18,6 +18,8 @@
     "build": "source run",
     "model": "synthetic loopback Ollama stub",
     "mcp": ["get_project_overview", "show_research_view"],
+    "sequence_comparison": "Example B Reporter aligned to Example A Reporter; C/T difference displayed at position 6",
+    "incompatible_or_unavailable_reference_rejected": true,
     "workbook": "synthetic workbook with sequence, measurement, and unselected worksheets",
     "imported_sheets": ["sequence", "measurement"],
     "unselected_worksheet_sent": false,

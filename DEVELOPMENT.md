@@ -1316,3 +1316,15 @@ AI/MCPの単体試験と非定型Excelの科学入力変換を合わせて24件�
 Windows WebView2のソース版を合成ProjectとループバックOllama stubで操作した。Project概要の読取と既存Plot/位置の切替に加え、同じExcel内の配列シートと測定シートを1回ずつ選び、列提案、型・行対応の表示、全レコードのImport preview、既存のSave reviewed recordsを確認した。未選択シートの値はモデル要求に含まれず、保存前のProjectは変わらず、承認後に配列・測定値・行番号・原本SHA-256が一致した。JavaScript例外は0件で、取込プレビュー画面を目視した。集約証拠は[AI連携とExcel取込](docs/evidence/ai-integration-20261204-summary.json)、画面と合成Projectはローカル`tmp/`に置いた。
 
 このGUI実測はR-38/AC-26全体の合格ではない。実Ollamaモデル、配布EXE、研究者の実Excelでは再走していない。配布版のbuildはC:空きが0.75 GiBのため実行しなかった。対応済みExcel形状は行指向テーブルで、横持ち・転置データは未対応。相談例全体、許可計算、外部連携ポリシーを含む残るV-14/AC-26検証も必要である。
+
+### R-38配列比較のMCP連動（Q13・Q39–Q41、AC-26、V-14）
+
+MCPの既存`show_research_view`を拡張し、Project内の比較対象配列を選んで通常のSequences参照・アラインメントを表示できるようにする。入力はProject component ID、参照component ID、必要なら1-based位置とPlot指標。許可するのは同じ配列種の異なる2件のみ。異種、欠落ID、同一対象、範囲外位置は拒否する。出力は既存アラインメントと画面選択であり、MCP独自の比較アルゴリズムやProject書込みは行わない。
+
+正常例は合成ProjectのExample B ReporterをExample A Reporterと比較し、相違位置6を既存ペインに出し、Plot選択を併用しても記録が不変であること。境界例は未登録参照、異なる配列種、同一配列対象を選べず、他のProjectデータを変更しないこと。実GUIと合成MCP clientで確認する。
+
+#### 実測結果
+
+既存の合成Example ProjectでExample B ReporterをExample A Reporterと同時表示し、Sequencesに8/9 paired columns、位置6のC/T差分、PlotsにExample recoveryを表示した。24件のAI/MCP・Excel単体試験を再通過し、WebView2ではループバックモデルstubからMCP clientを通した連動、JavaScript例外0件、観察記録・集計不変を確認した。MCP境界試験で未登録ID、DNA/AA不一致、同一component参照はすべて拒否した。ローカル画面は`tmp/ai-assistant-replay-*`、集約結果は[AI連携証拠](docs/evidence/ai-integration-20261204-summary.json)へ記録した。
+
+これはQ41の二配列比較とAC-26の一経路を補強する実測で、AI相談例全体、実Ollama、配布EXEを含むR-38/AC-26全体合格ではない。実研究データの送信・利用も行っていない。

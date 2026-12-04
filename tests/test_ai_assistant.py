@@ -164,17 +164,41 @@ def test_mcp_reads_exact_project_data_and_only_changes_workspace_view(tmp_path):
     assert records["records"]
     assert {row["candidate_id"] for row in records["records"]} == {component["candidate_id"]}
 
+    comparison = next(row for row in overview["components"]
+                      if row["candidate"] == "Example B" and row["label"] == "Reporter")
+    reference = next(row for row in overview["components"]
+                     if row["candidate"] == "Example A" and row["label"] == "Reporter")
     before = project.summary(desktop._path)
     changed = asyncio.run(call_tool(server, "show_research_view", {
-        "component_id": component["id"], "metric_key": series["view_key"], "position": 1,
+        "component_id": comparison["id"], "reference_component_id": reference["id"],
+        "metric_key": series["view_key"], "position": 6,
     }))
     after = project.summary(desktop._path)
-    assert changed["selected_component"] == component["label"]
-    assert after["state"]["component"] == component["id"]
-    assert after["state"]["position"] == 1
+    assert changed["selected_component"] == comparison["label"]
+    assert changed["reference_component"] == reference["label"]
+    assert changed["sequence_alignment_requested"] is True
+    assert after["state"]["component"] == comparison["id"]
+    assert after["state"]["reference"] == reference["id"]
+    assert after["state"]["alignRecords"] is True
+    assert after["state"]["position"] == 6
     assert after["state"]["metric"] == series["view_key"]
     assert after["observations"] == before["observations"]
     assert after["summaries"] == before["summaries"]
+    assert project.component_detail(desktop._path, comparison["id"])["seq"] == "ATGGCCTAA"
+    assert project.component_detail(desktop._path, reference["id"])["seq"] == "ATGGCTTAA"
+
+    for invalid in (
+        {"component_id": comparison["id"], "reference_component_id": "not-in-project"},
+        {"component_id": comparison["id"], "reference_component_id": component["id"]},
+        {"component_id": comparison["id"], "reference_component_id": comparison["id"]},
+    ):
+        result = asyncio.run(_call_tool_result(server, "show_research_view", invalid))
+        assert result.is_error
+
+
+async def _call_tool_result(server, name, arguments):
+    async with Client(server) as client:
+        return await client.call_tool(name, arguments)
 
 
 def test_mcp_streamable_http_is_loopback_only_and_stops(tmp_path, caplog):
