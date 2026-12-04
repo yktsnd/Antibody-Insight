@@ -1344,3 +1344,5 @@ MCPの既存`show_research_view`を拡張し、Project内の比較対象配列�
 正常例として、ローカルTAP 2のTotal CDR Length参照を、合成Projectの同metric/unit/kind/conditionsで選択し、WebView2のPlotsに664件の参照メンバーと候補値を表示した。条件差のあるseriesへ切り替えると不一致を画面表示し、候補値を除外した。単体境界試験ではmetric・unit・kind・regionの各不一致と未登録keyを拒否し、条件不一致のみは許容して除外状態を維持した。MCP操作前後で観察・集計は不変、JavaScript例外0件。29件のAI/MCP・Excel関連試験、Python構文、JavaScript構文、`git diff --check`を通過した。
 
 画面証拠はローカル`tmp/ai-assistant-ref-replay-20261204d/ai-reference-overlay.png`と`ai-reference-condition-exclusion.png`で目視確認した。集約証拠は[AI連携検証](docs/evidence/ai-integration-20261204-summary.json)に追記した。この再走は公開ローカルTAP参照と合成観察値、ループバックOllama stubによるもので、実Ollama、配布EXE、研究者データ、R-38/AC-26全体の合格は確認していない。
+
+続けて、WebView2のチャットから`get_project_overview`と`get_observations`を使い、Example Bの記録値12.5%、sample、conditions、source、元ファイル、SHA-256を同じ内容で取得した。チャット応答でも値・sample・conditions・sourceを保持し、この相談中に記録が変わらないことを確認した。こちらも合成観察値によるMCP経路の実測で、モデルの科学的解釈品質や研究者実データでの受入評価を示すものではない。

@@ -71,7 +71,14 @@ class LocalModel(BaseHTTPRequestHandler):
             ]}
         elif last_tool.get("tool_name") == "get_project_overview":
             overview = json.loads(last_tool["content"])
-            if "reference" in prompt:
+            if "recorded" in prompt:
+                candidate = next(item for item in overview["candidates"] if item["label"] == "Example B")
+                response = {"role": "assistant", "content": "", "tool_calls": [
+                    {"function": {"name": "get_observations", "arguments": {
+                        "metric": "Example recovery", "candidate_ids": [candidate["id"]], "limit": 10,
+                    }}},
+                ]}
+            elif "reference" in prompt:
                 distribution = next(item for item in overview["reference_distributions"]
                                     if item["metric"] == "Total CDR Length")
                 series = next(item for item in overview["metric_series"]
@@ -107,6 +114,8 @@ class LocalModel(BaseHTTPRequestHandler):
                 ]}
         else:
             response = {"role": "assistant", "content": (
+                "Example B has one recorded Example recovery value: 12.5% (sample Demo sample B; conditions synthetic condition; source Synthetic demonstration)."
+                if "recorded" in prompt else
                 "The local clinical-stage reference distribution is overlaid in Plots with its matching conditions."
                 if "reference" in prompt else
                 "Example B Reporter is aligned with Example A in Sequences; its current metric is in Plots.")}
@@ -274,6 +283,22 @@ def replay(output: Path, executable=None):
             assert excluded["state"]["referenceDistribution"] == LocalModel.selected_reference_distribution
             assert before["observations"] == excluded["observations"]
             page.screenshot(path=str(output / "ai-reference-condition-exclusion.png"))
+            page.locator("#assistantInput").fill(
+                "What is the recorded Example recovery value for Example B and which sample, conditions, and source were recorded?")
+            page.locator("#assistantSend").click()
+            expect(page.locator("#assistantMessages")).to_contain_text("12.5%", timeout=30000)
+            expect(page.locator("#assistantMessages")).to_contain_text("Demo sample B")
+            expect(page.locator("#assistantMessages")).to_contain_text("Synthetic demonstration")
+            tool_rows = [message for request in LocalModel.requests for message in request.get("messages", [])
+                         if message.get("role") == "tool" and message.get("tool_name") == "get_observations"]
+            exact_records = [record for message in tool_rows for record in json.loads(message["content"])["records"]
+                             if record.get("record_type") == "observation"]
+            assert len(exact_records) == 1
+            assert (exact_records[0]["value"], exact_records[0]["unit"], exact_records[0]["sample"],
+                    exact_records[0]["conditions"], exact_records[0]["source"]) == (
+                12.5, "%", "Demo sample B", "synthetic condition", "Synthetic demonstration")
+            consulted = page.evaluate("async()=>await window.pywebview.api.current()")
+            assert before["observations"] == consulted["observations"]
             expect(page.locator("#aiMapWorkbook")).to_be_enabled()
             page.locator("#import").click()
             expect(page.locator("#importDialog")).to_be_visible()
@@ -326,16 +351,17 @@ def replay(output: Path, executable=None):
             measurement_prompt = next(request["messages"][-1]["content"] for request in LocalModel.requests
                                       if '"worksheet": "Measurements"' in request["messages"][-1]["content"])
             assert "This worksheet must not be sent to the model" not in measurement_prompt
-            assert len(LocalModel.requests) == 11
+            assert len(LocalModel.requests) == 14
             assert all(request["model"] == "replay-local" for request in LocalModel.requests)
             assert all(request["stream"] is False for request in LocalModel.requests)
             page.screenshot(path=str(output / "assistant-workspace.png"), full_page=True)
             details = {"source": "synthetic fixture", "ui": "WebView2", "local_model_stub": True,
                        "endpoint_host": "127.0.0.1", "cloud_model_filtered": True,
-                       "mcp_tool_calls": ["get_project_overview", "show_research_view"],
+                       "mcp_tool_calls": ["get_project_overview", "get_observations", "show_research_view"],
                        "sequence_comparison": "Example B Reporter aligned to Example A Reporter; difference at position 6",
                        "reference_overlay": "local TAP Total CDR Length reference; matching axis selected in Plots",
                        "reference_condition_mismatch": "candidate value excluded by default in the GUI",
+                       "recorded_observation_query": "exact Example B value and sample/conditions/source returned through get_observations",
                        "ai_excel_mapping": "sequence and measurement sheets mapped and saved separately after review",
                        "ai_excel_source_sha256_retained": True,
                        "other_worksheet_sent": False,
