@@ -230,7 +230,8 @@ def build_mcp_server(desktop, session: str | None):
     server = MCPServer(
         name="Antibody Insight",
         log_level="ERROR",
-        instructions="Read project evidence and update the Antibody Insight workspace view. "
+        instructions="Read project evidence and update the Antibody Insight workspace view, including the existing "
+                     "sequence comparison when two compatible Project components are specified. "
                      "Research records are read-only; do not infer missing scientific data.",
     )
 
@@ -341,11 +342,12 @@ def build_mcp_server(desktop, session: str | None):
                 "note": "Observation values are recorded data. Summary origin identifies reported or application-calculated summaries."}
 
     @server.tool()
-    def show_research_view(component_id: str | None = None, metric_key: str | None = None,
-                           x_metric_key: str | None = None, position: int | None = None) -> dict[str, Any]:
-        """Select an existing Project component, sequence position, or plot series in the current workspace."""
-        if all(value is None for value in (component_id, metric_key, x_metric_key, position)):
-            raise ValueError("Choose a component, metric series, or sequence position to show.")
+    def show_research_view(component_id: str | None = None, reference_component_id: str | None = None,
+                           metric_key: str | None = None, x_metric_key: str | None = None,
+                           position: int | None = None) -> dict[str, Any]:
+        """Select an existing sequence, optional same-type comparison, position, or plot series."""
+        if all(value is None for value in (component_id, reference_component_id, metric_key, x_metric_key, position)):
+            raise ValueError("Choose a component, compatible reference component, metric series, or sequence position to show.")
         with desktop._lock:
             active_session = session or desktop._session
             desktop._check(active_session)
@@ -356,6 +358,16 @@ def build_mcp_server(desktop, session: str | None):
             target_id = component_id or state.get("component")
             if component_id is not None and component_id not in components:
                 raise ValueError("Choose a component ID from the open Project.")
+            reference_component = None
+            if reference_component_id is not None:
+                if reference_component_id not in components:
+                    raise ValueError("Choose a reference component ID from the open Project.")
+                if not target_id or target_id not in components:
+                    raise ValueError("Choose a Project component before its reference sequence.")
+                if reference_component_id == target_id:
+                    raise ValueError("Choose a different component for sequence comparison.")
+                if components[reference_component_id]["kind"] != components[target_id]["kind"]:
+                    raise ValueError("Sequence comparison requires two components with the same DNA or AA type.")
             if position is not None:
                 if type(position) is not int or not target_id or target_id not in components:
                     raise ValueError("Choose an exact 1-based position on a selected Project component.")
@@ -378,7 +390,19 @@ def build_mcp_server(desktop, session: str | None):
             if new_x and new_x == new_metric:
                 raise ValueError("Choose different series for the horizontal and vertical plot axes.")
             if component_id is not None:
+                changed_component = component_id != state.get("component")
                 state["component"] = component_id
+                if changed_component:
+                    state["position"] = 1
+                    state["sequenceRange"] = None
+                    state["alignmentWindow"] = None
+                    state["reference"] = ""
+                    state["alignRecords"] = False
+                    state["model"] = ""
+            if reference_component_id is not None:
+                state["reference"] = reference_component_id
+                state["alignRecords"] = True
+                state["alignmentWindow"] = None
             if metric_key is not None:
                 state["metric"] = metric_key
             if x_metric_key is not None:
@@ -389,11 +413,14 @@ def build_mcp_server(desktop, session: str | None):
             desktop._window_views["main"] = deepcopy(state)
         desktop._broadcast_view(active_session, state)
         selected = components.get(state.get("component"))
+        selected_reference = components.get(state.get("reference"))
         selected_series = next(("series_" + str(index) for index, key in enumerate(series_map, 1)
                                 if series_map[key] == state.get("metric")), state.get("metric"))
         x_series = next(("series_" + str(index) for index, key in enumerate(series_map, 1)
                          if series_map[key] == state.get("xMetric")), state.get("xMetric"))
         return {"selected_component": selected["label"] if selected else None,
+                "reference_component": selected_reference["label"] if selected_reference else None,
+                "sequence_alignment_requested": bool(state.get("alignRecords") and selected_reference),
                 "sequence_position": state.get("position"), "plot_metric_key": selected_series,
                 "horizontal_metric_key": x_series,
                 "notice": "The workspace view changed. Research records were not modified."}
