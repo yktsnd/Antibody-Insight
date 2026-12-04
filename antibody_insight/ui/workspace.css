@@ -316,7 +316,9 @@ footer {
 }
 #activeContext{max-width:55%;padding-right:8px;border-right:1px solid var(--line);color:var(--text-main)}
 #activeContext span:nth-child(2),#status{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#activeContext span:last-child{flex:none;font-family:Consolas,monospace}
+#activeContext .sequence-position{flex:none;font-family:Consolas,monospace}
+#activeContext .active-feature{max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:1px 5px;border-radius:3px;background:var(--active);color:var(--accent);font-size:11px}
+.feature-bar.selected-feature{outline:2px solid #d07928;outline-offset:1px}
 .workspace-tabs{margin-left:2px;flex:none}
 .workspace-tabs button{border-radius:4px 4px 0 0;padding:5px 11px}
 .workspace-tabs button[aria-pressed=true]{background:var(--active);border-color:var(--accent);color:var(--ink);font-weight:650}

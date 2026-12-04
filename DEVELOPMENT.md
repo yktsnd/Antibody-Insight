@@ -1623,3 +1623,28 @@ Windows配布版GUIでの再走は`pass: true`、JavaScript例外0件、WebView2
 ## GUI再走後の生成物整理
 
 再走終了後に`tests/__pycache__/`と`antibody_insight/__pycache__/`を削除し、pytest一時領域・PyInstaller中間物が残っていないことを確認した。Cドライブ空きは整理直前705,261,568 bytes、直後705,359,872 bytes。最終実測705,359,872 bytes（約0.66 GB）。配布物と要求証拠は保持した。FreeSASA評価複製の隠し・読み取り専用`.git`は3,633,792 bytes残存している。
+
+# 2026-12-04 Q22/R-23 注釈から構造への位置連動（実装前スコープ）
+
+Q22で研究者は、修飾等の「どこがどうなってるのか一目瞭然で配列・構造をみたい」と述べた。R-23は配列座標に沿う注釈トラックを求め、実験確認済みと予測/推定を区別する。既存のインポート済みsequence featureと厳密な構造残基mappingを再利用し、新しい化学モデルは導入しない。
+
+対象操作は、由来ファイルに保持されたGenBank featureを全長表示・レター拡大の両方で見つけ、featureの一つの正確な区間を選択し、配列の選択区間と登録済みアミノ酸構造の対応残基を同時に強調すること。選択中featureの元ラベル/種類を既存コンテキスト行で示し、元qualifierはツールチップに保つ。入力はインポート済みfeatureの1-based inclusive source intervalと既存の構造mapping、出力は配列rangeと構造residue selection。正常例は合成注釈付き2残基ペプチドと合成座標を使い、1レター位置まで拡大した状態で区間・ラベル・著者残基番号を照合する。境界例は単一残基、compound featureの区間選択、featureの範囲外/座標未登録であり、複数区間を誤って連結したり、未対応位置へ構造残基を推定割当てしない。
+
+この変更はR-23/Q22のインポート済みfeatureの発見・選択・sequence/structure往復を改善する。ユーザー独自featureの新規作成、ADC自由記述からの自動座標対応、予測/実験の自動分類、複数候補間の注釈アラインメントは今回の証拠範囲外として残し、R-23全体やQ22全体の合格を宣言しない。
+
+
+# 2026-12-04 Q22/R-23 注釈トラックと構造位置連動（実装・検証）
+
+Q22の「どこがどうなってるのか一目瞭然で配列・構造をみたい」とR-23に対応し、GenBank protein recordをAAとして読み込み、feature位置とqualifierを元座標のまま保持するようにした。protein record上の`CDS`型featureはDNAコドンとして誤計算しない。配列feature trackをレター拡大時も表示し、選んだ区間だけを範囲選択する。compound featureはクリックした一つのpartだけを選び、選択feature名・種別・出典ファイル・元qualifierを表示する。選択中featureと配列範囲はProject viewへ保存し、新規プロセス再開時に復元する。登録構造へは既存の厳密なsequence mappingだけで連動する。
+
+変更前記録の正常例・境界例を`tests/sequence_feature_replay.py`で実行した。合成GenBankタンパク質`MA`のSite 2、compound Region、全長Regionを取り込み、単一残基・全長範囲・compoundの第二partを実画面から選択した。既知fixture構造との座標対応はsequence positions 1/2 → author residues 10/10A。single-siteは10Aのみ、全長範囲は10と10Aの両方、compoundの第二partは10Aのみを表示・強調する。出典ファイルとqualifier、feature focusとrangeの新規プロセス再開も確認した。ソース版・Windows配布版の初回と再開、計4回すべて`pass: true`、WebView2 158.0.4370.45、JavaScript例外0件。画面は目視した。合成座標・注釈はGUI検証用で、科学的な実験結果ではない。
+
+全回帰は`244 passed in 18.70s`。Windows 11 build 26200、Python 3.12.10、PyInstaller 6.22.3で配布物を再構築し、ZIP 1,298項目の`testzip`が`null`、EXE SHA-256 `a7ad1c014a4f87490fcfb8b82978575a5d795a0c2c62f4a2d7acfed9ede07229`、ZIP SHA-256 `5f218c8e4f287ab82bf6f51238122b69832e9ae2464c4d65451f410d51b66c07`。5 UI資源（HTML、JS 2件、CSS 2件）のソース/ZIP内SHA-256一致を確認した。集約結果・ハッシュは[feature-track-replay.json](docs/evidence/windows/priority-four/sequence-feature-track-20261204/feature-track-replay.json)、代表画面は[配列範囲と構造連動](docs/evidence/windows/priority-four/sequence-feature-track-20261204/feature-range-to-structure.png)。
+
+## 残る範囲
+
+この証拠はR-19/R-23/Q22の位置注釈フローの一部、AC-17の選択・feature focus復元、V-09の配列位置と著者座標の一部を検証したもので、各要求の合格ではない。AC-01の`.dna`+Excel一連、R-23の実験確認/予測区別、各種糖鎖・PTM・末端処理・抗原/相互作用情報の表現、複数候補間の同等領域注釈比較、ユーザーによる自由な注釈編集は残る。ADC自由記述の自動座標化や化学構造/DAR推定は行わない。実研究者データを使った科学的妥当性もこの合成fixtureでは判定しない。
+
+## この節目の生成物整理
+
+本作業の最初の回帰後、端末Tempに残っていたpytest一時領域（8,484,603 bytes）、`.pytest_cache/`（25,721 bytes）、`tests/__pycache__/`（773,426 bytes）、`antibody_insight/__pycache__/`（525,963 bytes）を削除した。配布版GUIの再走後にはPyInstaller中間物`build/AntibodyInsight/`（46,853,413 bytes）、`AntibodyInsight.spec`（1,638 bytes）と再生成Python bytecodeを削除し、この整理で合計47,334,848 bytesを回収した。整理後のCドライブ空きは429,887,488 bytes（約0.40 GB）。配布物`dist/`と検証集約証拠は保持した。開発記録が端末内保管を指定する研究由来の既存一時データは今回削除していない。

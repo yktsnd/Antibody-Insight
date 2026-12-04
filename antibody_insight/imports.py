@@ -36,7 +36,7 @@ def template_workbook(kind):
             "candidate": "Candidate name shared by this candidate's sequence and measurement rows.",
             "component": "Sequence part, such as Heavy chain or Light chain.",
             "kind": "Use DNA or AA. FASTA-like text is not auto-detected in this template.",
-            "sequence": "Sequence letters only. Use annotated .dna or GenBank for feature coordinates.",
+            "sequence": "Sequence letters only. Use annotated .dna or DNA/protein GenBank for feature coordinates.",
         }),
         "measurement": ("Measurement import", MEASUREMENT_COLUMNS, {
             "candidate": "Must match a candidate name in the Project.",
@@ -517,7 +517,7 @@ def coding_range_context(component, feature_index, start, end, active_position=N
                 outside_translated_codon_bases=end - start + 1 - len(mapped_bases))
 
 
-def read_feature(f, item):
+def read_feature(f, item, kind=None):
     label = next((f.qualifiers[k][0] for k in ("label", "gene", "product") if f.qualifiers.get(k)), f.type)
     feat = dict(label=label, type=f.type, location=str(f.location), parts=[], translation=None, coding=None)
     direction = getattr(f, "snapgene_direction", None)
@@ -562,7 +562,7 @@ def read_feature(f, item):
                       for p in f.location.parts]
     if f.type == "mat_peptide" or len(f.location.parts) > 1:
         feat["ordered"] = getattr(f.location, "operator", "join") == "join"
-    if f.type != "CDS":
+    if f.type != "CDS" or kind == "AA":
         return feat
     intervals = sorted((start,end) for start,end,_ in feat["parts"])
     if (direction in {"both", "unspecified"}
@@ -710,12 +710,18 @@ def annotated(data, ext, base):
         warnings.simplefilter("error")
         source = [snapgene_record(data)] if ext == ".dna" else SeqIO.parse(handle, fmt)
         for item in source:
-            if "DNA" not in item.annotations.get("molecule_type", "").upper():
-                raise ValueError("This importer requires an annotated DNA record.")
-            features = [read_feature(f, item) for f in item.features]
-            associate_mature_regions(features)
+            molecule_type = item.annotations.get("molecule_type", "").upper()
+            if "DNA" in molecule_type:
+                kind = "DNA"
+            elif ext != ".dna" and "PROTEIN" in molecule_type:
+                kind = "AA"
+            else:
+                raise ValueError("Use an annotated DNA record or a protein GenBank record.")
+            features = [read_feature(f, item, kind) for f in item.features]
+            if kind == "DNA":
+                associate_mature_regions(features)
             label = item.id if item.id not in ("<unknown id>", ".") else base
-            records.append(record(label, base, "DNA", str(item.seq), features, item.annotations.get("topology")))
+            records.append(record(label, base, kind, str(item.seq), features, item.annotations.get("topology")))
     return records
 
 

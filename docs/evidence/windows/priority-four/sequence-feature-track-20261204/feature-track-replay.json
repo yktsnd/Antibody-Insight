@@ -1,0 +1,119 @@
+{
+  "pass": true,
+  "fixture": "Synthetic two-residue protein and invented coordinates; not scientific evidence",
+  "source_features": [
+    {
+      "type": "Site",
+      "label": "Synthetic PTM site",
+      "part": [
+        2,
+        2
+      ]
+    },
+    {
+      "type": "Region",
+      "label": "Synthetic split annotation",
+      "parts": [
+        [
+          1,
+          1
+        ],
+        [
+          2,
+          2
+        ]
+      ]
+    },
+    {
+      "type": "Region",
+      "label": "Synthetic domain",
+      "part": [
+        1,
+        2
+      ]
+    }
+  ],
+  "coordinate_mapping": {
+    "sequence_positions": [
+      1,
+      2
+    ],
+    "author_residues": [
+      "10",
+      "10A"
+    ]
+  },
+  "checks": [
+    "feature bars remain visible at single-residue zoom",
+    "source filename and original qualifiers are exposed in the feature tooltip",
+    "single-site click selects only its mapped author residue",
+    "range click maps both exact author residues",
+    "joined-part click selects only the clicked source interval",
+    "selected range is restored in a fresh process"
+  ],
+  "runs": {
+    "source": {
+      "initial": {
+        "pass": true,
+        "webview": "158.0.4370.45",
+        "errors": [],
+        "observations": {}
+      },
+      "reopen": {
+        "pass": true,
+        "webview": "158.0.4370.45",
+        "errors": [],
+        "observations": {}
+      }
+    },
+    "package": {
+      "initial": {
+        "pass": true,
+        "webview": "158.0.4370.45",
+        "errors": [],
+        "observations": {}
+      },
+      "reopen": {
+        "pass": true,
+        "webview": "158.0.4370.45",
+        "errors": [],
+        "observations": {}
+      }
+    }
+  },
+  "distribution": {
+    "zip_entries": 1298,
+    "zip_testzip": null,
+    "zip_sha256": "5f218c8e4f287ab82bf6f51238122b69832e9ae2464c4d65451f410d51b66c07",
+    "zip_bytes": 50764701,
+    "executable_sha256": "a7ad1c014a4f87490fcfb8b82978575a5d795a0c2c62f4a2d7acfed9ede07229",
+    "executable_bytes": 13951498,
+    "ui_resource_comparisons": {
+      "index.html": {
+        "entry": "AntibodyInsight/_internal/antibody_insight/ui/index.html",
+        "sha256": "577a7284c3d5aa00f508104e823253c7252d8e434ce849931e34a09f412b5cc3",
+        "matches": true
+      },
+      "workbench.js": {
+        "entry": "AntibodyInsight/_internal/antibody_insight/ui/workbench.js",
+        "sha256": "130c48a7433fa81a12052e14b251746ac9d533be3da2857501a9fa6604f60441",
+        "matches": true
+      },
+      "workspace.js": {
+        "entry": "AntibodyInsight/_internal/antibody_insight/ui/workspace.js",
+        "sha256": "e7ccfcf3a5b918c7bace057542e901283231eace8dc53ab1179bcf64f3bf60ae",
+        "matches": true
+      },
+      "workspace.css": {
+        "entry": "AntibodyInsight/_internal/antibody_insight/ui/workspace.css",
+        "sha256": "cc128810cf111300b106e06a128e2b9f765d447689c4e3843e6491432a011db3",
+        "matches": true
+      },
+      "screen.css": {
+        "entry": "AntibodyInsight/_internal/antibody_insight/ui/screen.css",
+        "sha256": "f3c0d62ea4d0523f10ba4198893263ea053ab05c1b7b5a8231c8e0e5939ac2aa",
+        "matches": true
+      }
+    }
+  }
+}

@@ -45,7 +45,7 @@ const report = error => {
 function action(id, fn, event="click") {
   by(id).addEventListener(event, e => Promise.resolve().then(() => fn(e)).catch(report));
 }
-const residueViewFields=["position","sequenceRange","alignmentWindow","codingLink"];
+const residueViewFields=["position","sequenceRange","alignmentWindow","codingLink","featureSelection"];
 function save(forceFields=[]) {
   if (!project || (applyingSharedView && !forceFields.length)) return Promise.resolve();
   const session=project.session;
@@ -294,6 +294,7 @@ async function select(id, restore=false, position=1, feature=null, compareWith="
   view.rnaAnalysisId=view.rnaAnalysisIdByComponent[id]||"";
   if (!restore && previous !== id) {
     view.sequenceRange = null;
+    view.featureSelection = null;
     view.position=position;view.model="";view.reference=compareWith;view.cdsFeature=feature;
     view.alignRecords=Boolean(compareWith);view.alignmentWindow=null;view.referenceSource=referenceSource;
   }
@@ -355,6 +356,7 @@ async function alignRecords() {
 }
 function at(position) {
   if (!detail || !Number.isInteger(position) || position<1 || position>detail.seq.length) return;
+  clearFeatureSelectionOutside({start:position,end:position});
   view.position=position;view.sequenceRange=null;view.alignmentWindow=null;
   if(view.codingLink)view.codingLink.sourceRange=null;
   drawSequence();highlight();save(residueViewFields).catch(report);
@@ -367,6 +369,13 @@ function activeSequenceRange() {
   const low=Math.max(1,Math.min(detail.seq.length,Math.min(first,last)));
   const high=Math.max(1,Math.min(detail.seq.length,Math.max(first,last)));
   return {start:low,end:high};
+}
+function clearFeatureSelectionOutside(range){
+  const selected=view?.featureSelection;
+  if(!selected)return;
+  const part=selected.part;
+  if(selected.component!==detail?.id||!Array.isArray(part)||part.length!==2||
+      Number(part[0])>range.end||Number(part[1])<range.start)view.featureSelection=null;
 }
 function beginSequenceRange(event,position) {
   if(event.pointerType!=="mouse"||event.button!==0||!detail) return;
@@ -388,6 +397,7 @@ function setSequenceRange(first,last,activePosition=last) {
   if(!detail) return;
   const start=Math.max(1,Math.min(detail.seq.length,Math.min(first,last)));
   const end=Math.max(1,Math.min(detail.seq.length,Math.max(first,last)));
+  clearFeatureSelectionOutside({start,end});
   if(start===end){at(end);return;}
   view.sequenceRange={component:detail.id,start,end};
   view.position=Math.max(start,Math.min(end,activePosition));
@@ -478,6 +488,20 @@ function setWindow(width){
   drawSequence();
   save().catch(report);
 }
+function featureTooltip(feature){
+  const positions=(feature.parts||[]).map(([low,high])=>low===high?String(low):low+"–"+high).join(", ");
+  const qualifiers=Object.entries(feature.qualifiers||{}).flatMap(([key,raw])=>
+    (Array.isArray(raw)?raw:[raw]).map(value=>key+": "+String(value)));
+  return [feature.label===feature.type?feature.type:feature.label+" · "+feature.type,
+    positions?"Source positions "+positions:feature.location,
+    detail?.filename?"Source file "+detail.filename:"Source file unavailable",
+    ...qualifiers].filter(Boolean).join("\n");
+}
+function featuresAtRange(range){
+  if(!detail||!range)return [];
+  return (detail.features||[]).filter(feature=>(feature.parts||[]).some(part=>
+    Array.isArray(part)&&Number(part[0])<=range.end&&Number(part[1])>=range.start));
+}
 function drawFeatureScale(body,start,end){
   const pane=node("div");pane.className="feature-scale";
   const ruler=node("button");ruler.type="button";ruler.className="coordinate-ruler";
@@ -495,16 +519,28 @@ function drawFeatureScale(body,start,end){
     if(!parts.length)continue;
     const label=feature.label===feature.type?feature.type:feature.label+" · "+feature.type;
     const row=node("div"), title=node("span",label);row.className="feature-row";
-    title.title=feature.type;row.append(title);
+    title.title=featureTooltip(feature);row.append(title);
     for(const [low,high,strand] of parts){
       const left=Math.max(start,low-1),right=Math.min(end,high);
       const bar=node("button");bar.className="feature-bar";bar.dataset.feature=index;bar.dataset.low=low;
-      bar.title=feature.label+" · "+low+"–"+high+(strand===1?" (+)":strand===-1?" (−)":"");
+      bar.title=featureTooltip(feature)+"\nSelected segment "+low+"–"+high+
+        (strand===1?" (+)":strand===-1?" (−)":"");
       bar.setAttribute("aria-label",bar.title);
       bar.style.left=100*(left-start)/(end-start)+"%";bar.style.width=100*(right-left)/(end-start)+"%";
       if(feature.type==="CDS")bar.classList.add("cds-bar");
       if(view.position>=low && view.position<=high)bar.classList.add("at-position");
-      bar.onclick=()=>{if(feature.type==="CDS")view.cdsFeature=index;at(strand===-1?right:left+1);};
+      const activeFeature=view.featureSelection?.component===detail.id&&view.featureSelection?.feature===index&&
+        view.featureSelection?.part?.[0]===low&&view.featureSelection?.part?.[1]===high;
+      if(activeFeature)bar.classList.add("selected-feature");
+      bar.setAttribute("aria-pressed",String(Boolean(activeFeature)));
+      bar.onclick=event=>{
+        if(feature.type==="CDS")view.cdsFeature=index;
+        const rect=ruler.getBoundingClientRect();
+        const fraction=rect.width?Math.max(0,Math.min(.999999,(event.clientX-rect.left)/rect.width)):0;
+        const clicked=start+1+Math.floor(fraction*(end-start));
+        view.featureSelection={component:detail.id,feature:index,part:[low,high]};
+        setSequenceRange(low,high,Math.max(low,Math.min(high,clicked)));
+      };
       row.append(bar);
     }
     pane.append(row);
@@ -545,7 +581,7 @@ function drawSequence() {
     (detail.topology?" · "+detail.topology:"")+(reference && !alignment?" · differences at unaligned record positions":""));
   meta.className="sequence-meta";body.append(meta);
   const codingFeatures=detail.features.map((f,index)=>({f,index})).filter(({f})=>f.type==="CDS");
-  if(!alignment && width>96)drawFeatureScale(body,start,end);
+  if(!alignment && detail.features.length)drawFeatureScale(body,start,end);
   const zoomedLetters=!alignment && width<=96 && Boolean(view.windowSpans?.[detail.id]);
   if(codingFeatures.length && !zoomedLetters && (alignment||width<=96))drawCoding(body,codingFeatures);
   const row=(s,offset,other,isReference)=>{
