@@ -112,5 +112,36 @@
     "tests_test_sap_py": "12 passed",
     "replay_script_compile": "passed",
     "git_diff_check": "passed"
+  },
+  "current_distribution_rerun": {
+    "date": "2026-12-04",
+    "distribution": {
+      "executable_sha256": "56D4C36A457876EEAEB03B4E1A86EFA201A4FD5651C227862030CE3083FA0FE6",
+      "windows_zip_sha256": "EC05D37EA12DA13E4E3AC675B65287A68EA9E9C285741B84459F5986EC13FF6A"
+    },
+    "source_gui": {
+      "initial_and_fresh_process_reopen": "passed",
+      "webview2": "158.0.4370.45",
+      "javascript_errors": 0
+    },
+    "final_windows_package_gui": {
+      "initial_and_fresh_process_reopen": "passed",
+      "webview2": "158.0.4370.45",
+      "javascript_errors": 0,
+      "executable_path": "dist/AntibodyInsight/AntibodyInsight.exe"
+    },
+    "checks": {
+      "candidate_count": 4,
+      "reported_auc_measurement_rows": 4,
+      "exact_heavy_light_structure_mappings": 8,
+      "context_static_sap_candidate_pairs": 4,
+      "mutation_residue_navigation": ["H98", "L30b"],
+      "plot_points_restored_after_reopen": 4,
+      "selected_structure_and_static_sap_restored": true,
+      "plot_export": true,
+      "comparison_export": true,
+      "screenshots_visually_inspected": true
+    },
+    "evidence_storage": "Individual values, structures, projects, plots and screenshots remain under local tmp/. This update contains aggregate checks only."
   }
 }

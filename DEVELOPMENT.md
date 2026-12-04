@@ -32,6 +32,10 @@ Titerの出典・条件は論文のValita Titer kit法（清澄化上清、5分�
 
 SAP回帰`tests/test_sap.py`は12件成功し、再走スクリプトのcompileと`git diff --check`も成功した。
 
+その後、AC-24対応で更新した最終配布版を同じ4候補シナリオで再走した。最終EXE SHA-256は`56D4C36A457876EEAEB03B4E1A86EFA201A4FD5651C227862030CE3083FA0FE6`、Windows ZIP SHA-256は`EC05D37EA12DA13E4E3AC675B65287A68EA9E9C285741B84459F5986EC13FF6A`。ソース版・最終配布版とも初回と別プロセス再開が成功し、WebView2 158.0.4370.45、JavaScript例外0件。再開後の4点、選択候補、構造、静的SAPの保存状態を再確認した。最新配布再走の集約結果は[AC-08最終配布版再走](docs/evidence/windows/priority-two/ac08-snaggr-acceptance-20261204/summary.json)に追記した。
+
+補足として、[Courtois et al. Table 3](https://pmc.ncbi.nlm.nih.gov/articles/PMC4966521/)の5変異体について、実測凝集速度と著者らの外部MD-SAP値を別の指標区分として取り込み、ソース版・最終配布版GUIでPlot、記録詳細、4変異位置から野生型1BJ1参照座標への対応、Plot/比較ワークブック出力、新規プロセス再開を確認した。論文が報告する凝集速度SDと`n`を保持し、SAPのSEはSEM区分、SAP側の未報告`n`は空欄とした。これは外部MD-SAPを読み分ける追加経路であり、製品の静的SAPを数値検証した証拠ではない。試料データ、座標、生成Project、画像と個別値はローカル`tmp/`に保持し、集約結果のみ[外部MD-SAP再走](docs/evidence/windows/priority-two/ac08-bevacizumab-md-sap-20261204/summary.json)へ記録した。
+
 AC-08が求める探索操作、つまり凝集測定と静的表面疎水性指標/配列差を同じ候補に結び、散布図と記述相関で比較する経路はこの公開4候補で通過した。同一試料調製で構造測定を行ったか、候補別のロット・反復・誤差・`n`は論文行にないため不明のままとした。4点のPearson rは記述表示であり、有意性・因果・将来の予測妥当性を主張しない。論文自体もSnAggR上の構造ベース予測器の定量相関は弱いと報告している。SAPのこの4座標値を別実装で独立照合したとは主張しない。アルゴリズム側の独立実装検査は[既存V-04証拠](docs/evidence/windows/priority-two/sap-independent-verification-20261203/summary.json)を参照する。
 
 今回の実画面・個別SAP値・mmCIFはローカルTemp/`tmp`に留めた。集約証拠は[AC-08 SnAggR再評価](docs/evidence/windows/priority-two/ac08-snaggr-acceptance-20261204/summary.json)。これでAC-08の規定された探索GUI経路を実証したが、因果/予測性能の検証、研究者本人の受入、製品全体の合格とは扱わない。再走記録から、仕様にない「同一ロット・因果・予測精度」をAC-08の操作合格条件とする誤判定を除いた。製品コードは変更していない。
