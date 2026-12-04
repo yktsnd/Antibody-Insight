@@ -1,0 +1,271 @@
+"""Replay the local assistant in a real WebView2 window using synthetic project data."""
+import argparse
+import json
+import os
+import secrets
+import socket
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from openpyxl import Workbook
+
+from playwright.sync_api import expect, sync_playwright
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "tests"))
+from antibody_insight import example, project
+from file_replay import choose_file
+
+
+class LocalModel(BaseHTTPRequestHandler):
+    requests = []
+    selected_component = None
+
+    def log_message(self, *_args):
+        pass
+
+    def reply(self, body):
+        encoded = json.dumps(body).encode("utf-8")
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(encoded)))
+        self.end_headers()
+        self.wfile.write(encoded)
+
+    def do_GET(self):
+        self.reply({"models": [{"name": "replay-local"}, {"name": "cloud-only:cloud"}]})
+
+    def do_POST(self):
+        size = int(self.headers.get("Content-Length", "0"))
+        body = json.loads(self.rfile.read(size))
+        type(self).requests.append(body)
+        messages = body.get("messages", [])
+        if not body.get("tools"):
+            prompt = messages[-1].get("content", "")
+            if '"worksheet": "Measurements"' in prompt:
+                mapping = {"header_row": 1, "mode": "observation", "columns": {
+                    "candidate": "Antibody", "metric": "Assay", "value": "Result", "unit": "Units",
+                    "kind": "Class", "sample": "Sample", "conditions": "Conditions", "source": "Reference",
+                }}
+            else:
+                mapping = {"header_row": 2, "mode": "sequence", "columns": {
+                    "candidate": "Clone", "component": "Part", "kind": "Type", "sequence": "Residues",
+                }}
+            response = {"role": "assistant", "content": json.dumps(mapping)}
+            return self.reply({"message": response})
+        last_tool = next((item for item in reversed(messages) if item.get("role") == "tool"), None)
+        if last_tool is None:
+            response = {"role": "assistant", "content": "", "tool_calls": [
+                {"function": {"name": "get_project_overview", "arguments": {}}},
+            ]}
+        elif last_tool.get("tool_name") == "get_project_overview":
+            overview = json.loads(last_tool["content"])
+            component = next(item for item in overview["components"]
+                             if item["kind"] == "AA" and item["candidate"] == "Example B")
+            type(self).selected_component = component["id"]
+            series = overview["metric_series"][0]["view_key"]
+            response = {"role": "assistant", "content": "", "tool_calls": [
+                {"function": {"name": "show_research_view", "arguments": {
+                    "component_id": component["id"], "metric_key": series,
+                    "position": min(2, component["size"]),
+                }}},
+            ]}
+        else:
+            response = {"role": "assistant", "content": "Example B is now selected in Sequences and Plots."}
+        self.reply({"message": response})
+
+
+def reserve_port():
+    for _ in range(40):
+        port = 49152 + secrets.randbelow(16384)
+        with socket.socket() as sock:
+            try:
+                sock.bind(("127.0.0.1", port))
+                return port
+            except OSError:
+                continue
+    raise OSError("Could not reserve a loopback debugging port.")
+
+
+def cleanup_temp(directory):
+    for attempt in range(12):
+        try:
+            directory.cleanup()
+            return True
+        except PermissionError:
+            if attempt == 11:
+                return False
+            time.sleep(.25)
+    return False
+
+
+def replay(output: Path, executable=None):
+    output.mkdir(parents=True, exist_ok=True)
+    LocalModel.requests = []
+    LocalModel.selected_component = None
+    model_server = ThreadingHTTPServer(("127.0.0.1", 0), LocalModel)
+    server_thread = threading.Thread(target=model_server.serve_forever, daemon=True)
+    server_thread.start()
+    endpoint = "http://127.0.0.1:" + str(model_server.server_address[1])
+    port = reserve_port()
+    project_path = output / "Synthetic assistant replay.ais"
+    project.create_project(project_path)
+    example.populate(project_path)
+    workbook_path = output / "Synthetic nonstandard workbook.xlsx"
+    workbook = Workbook()
+    sheet = workbook.active
+    sheet.title = "Sequences"
+    for row in [["Researcher notes", "synthetic"], ["Clone", "Part", "Type", "Residues", "Unused"],
+                ["AI map fixture", "VHH", "AA", "ACDEFG", "retained"]]:
+        sheet.append(row)
+    private = workbook.create_sheet("Not selected")
+    private.append(["This worksheet must not be sent to the model"])
+    measured = workbook.create_sheet("Measurements")
+    for row in [["Antibody", "Assay", "Result", "Units", "Class", "Sample", "Conditions", "Reference"],
+                ["Example B", "Binding assay", "12.5", "nM", "Measured", "sample-ai-2", "Unknown", "Local fixture"]]:
+        measured.append(row)
+    workbook.save(workbook_path)
+    workbook.close()
+    local_data = tempfile.TemporaryDirectory(prefix="antibody-insight-assistant-settings-")
+    webview_storage = tempfile.TemporaryDirectory(prefix="antibody-insight-assistant-webview-")
+    env = os.environ.copy()
+    env["LOCALAPPDATA"] = str(Path(local_data.name) / "local")
+    env["ANTIBODY_INSIGHT_WEBVIEW_STORAGE_PATH"] = webview_storage.name
+    code = ("import sys,webview; webview.settings['REMOTE_DEBUGGING_PORT']=int(sys.argv[1]); "
+            "from antibody_insight.desktop import launch; launch(sys.argv[2])")
+    command = ([str(Path(executable).resolve()), str(project_path)] if executable else
+               [sys.executable, "-c", code, str(port), str(project_path)])
+    if executable:
+        env["WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS"] = "--remote-debugging-port=" + str(port)
+    child = subprocess.Popen(command, cwd=ROOT if executable is None else project_path.parent, env=env)
+    errors = []
+    try:
+        with sync_playwright() as pw:
+            deadline = time.monotonic() + 45
+            while time.monotonic() < deadline and child.poll() is None:
+                try:
+                    with socket.create_connection(("127.0.0.1", port), timeout=.4):
+                        break
+                except OSError:
+                    time.sleep(.2)
+            browser = pw.chromium.connect_over_cdp("http://127.0.0.1:" + str(port))
+            context = browser.contexts[0]
+            page = context.pages[0] if context.pages else context.wait_for_event("page")
+            page.on("pageerror", lambda error: errors.append(str(error)))
+            expect(page.locator("#assistantToggle")).to_be_enabled(timeout=30000)
+            expect(page.locator("#identity")).to_contain_text("Example", timeout=20000)
+            before = page.evaluate("async()=>await window.pywebview.api.current()")
+            page.locator("#assistantToggle").click()
+            expect(page.locator("#assistantPanel")).to_be_visible()
+            page.locator("#assistantEndpoint").fill(endpoint)
+            page.locator("#assistantFindModels").click()
+            expect(page.locator("#assistantModel option")).to_have_count(2, timeout=10000)
+            assert page.locator("#assistantModel option").all_text_contents() == ["Choose a local model", "replay-local"]
+            page.locator("#assistantModel").select_option("replay-local")
+            page.locator("#assistantConnect").click()
+            expect(page.locator("#assistantStatus")).to_contain_text("Connected to replay-local", timeout=10000)
+            expect(page.locator("#assistantMcpDetails")).to_be_visible()
+            assert "/mcp/" in page.locator("#assistantMcpEndpoint").input_value()
+            page.locator("#assistantInput").fill("Select Example B and show its current project measurements.")
+            page.locator("#assistantSend").click()
+            expect(page.locator("#assistantMessages")).to_contain_text(
+                "Example B is now selected in Sequences and Plots.", timeout=30000)
+            expect(page.locator("#identity")).to_contain_text("Example B", timeout=10000)
+            expect(page.locator("#pos")).to_have_value("2")
+            expect(page.locator("#assistantPanel")).to_be_visible()
+            assert not errors, errors
+            after = page.evaluate("async()=>await window.pywebview.api.current()")
+            assert after["state"]["component"] == LocalModel.selected_component
+            assert before["observations"] == after["observations"]
+            expect(page.locator("#aiMapWorkbook")).to_be_enabled()
+            page.locator("#import").click()
+            expect(page.locator("#importDialog")).to_be_visible()
+            page.locator("#aiMapWorkbook").click()
+            choose_file(child.pid, workbook_path)
+            expect(page.locator("#aiWorkbookMapping")).to_be_visible()
+            page.locator("#aiWorkbookSuggest").click()
+            expect(page.locator("#aiWorkbookReview")).to_be_visible(timeout=30000)
+            assert page.locator("#aiWorkbookMode").input_value() == "sequence"
+            page.locator("#aiWorkbookReview").click()
+            expect(page.locator("#preview")).to_contain_text("AI-assisted mapping")
+            expect(page.locator('#preview input[data-field="candidate"]')).to_have_value("AI map fixture")
+            page.screenshot(path=str(output / "ai-workbook-preview.png"))
+            before_save = page.evaluate("async()=>await window.pywebview.api.current()")
+            assert len(before_save["components"]) == len(before["components"])
+            page.locator("#confirm").click()
+            expect(page.locator("#importDialog")).not_to_be_visible()
+            imported = page.evaluate("async()=>await window.pywebview.api.current()")
+            target = next(item for item in imported["components"] if item["label"] == "VHH")
+            detail = page.evaluate("async id=>await window.pywebview.api.inspect("+
+                json.dumps(imported["session"])+",id)", target["id"])
+            assert detail["seq"] == "ACDEFG"
+            assert detail["filename"] == workbook_path.name
+            assert detail["hash"] == __import__("hashlib").sha256(workbook_path.read_bytes()).hexdigest()
+            assert imported["observations"] == before["observations"]
+            mapping_request = next(request for request in LocalModel.requests
+                                   if "Map source columns" in request["messages"][-1]["content"])
+            mapping_prompt = mapping_request["messages"][-1]["content"]
+            assert "This worksheet must not be sent to the model" not in mapping_prompt
+            assert "Binding assay" not in mapping_prompt
+            page.locator("#import").click()
+            page.locator("#aiMapWorkbook").click()
+            choose_file(child.pid, workbook_path)
+            page.locator("#aiWorkbookSheet").select_option(label="Measurements")
+            page.locator("#aiWorkbookSuggest").click()
+            expect(page.locator("#aiWorkbookReview")).to_be_visible(timeout=30000)
+            assert page.locator("#aiWorkbookMode").input_value() == "observation"
+            page.locator("#aiWorkbookReview").click()
+            expect(page.locator("#preview")).to_contain_text("Binding assay")
+            expect(page.locator("#preview")).to_contain_text("12.5")
+            before_measurement_save = page.evaluate("async()=>await window.pywebview.api.current()")
+            page.locator("#confirm").click()
+            expect(page.locator("#importDialog")).not_to_be_visible()
+            imported_measurement = page.evaluate("async()=>await window.pywebview.api.current()")
+            assert len(imported_measurement["observations"]) == len(before_measurement_save["observations"]) + 1
+            result = next(item for item in imported_measurement["observations"] if item["metric"] == "Binding assay")
+            assert (result["value"], result["unit"], result["sample"], result["source"], result["row_no"]) == (
+                12.5, "nM", "sample-ai-2", "Local fixture", 2)
+            assert result["hash"] == __import__("hashlib").sha256(workbook_path.read_bytes()).hexdigest()
+            measurement_prompt = next(request["messages"][-1]["content"] for request in LocalModel.requests
+                                      if '"worksheet": "Measurements"' in request["messages"][-1]["content"])
+            assert "This worksheet must not be sent to the model" not in measurement_prompt
+            assert len(LocalModel.requests) == 5
+            assert all(request["model"] == "replay-local" for request in LocalModel.requests)
+            assert all(request["stream"] is False for request in LocalModel.requests)
+            page.screenshot(path=str(output / "assistant-workspace.png"), full_page=True)
+            details = {"source": "synthetic fixture", "ui": "WebView2", "local_model_stub": True,
+                       "endpoint_host": "127.0.0.1", "cloud_model_filtered": True,
+                       "mcp_tool_calls": ["get_project_overview", "show_research_view"],
+                       "ai_excel_mapping": "sequence and measurement sheets mapped and saved separately after review",
+                       "ai_excel_source_sha256_retained": True,
+                       "other_worksheet_sent": False,
+                       "view_selection_updated": True, "research_records_unchanged": True,
+                       "javascript_errors": len(errors)}
+            (output / "replay.json").write_text(json.dumps(details, indent=2), encoding="utf-8")
+            browser.close()
+        return details
+    finally:
+        child.terminate()
+        try:
+            child.wait(timeout=8)
+        except subprocess.TimeoutExpired:
+            child.kill()
+            child.wait(timeout=3)
+        model_server.shutdown()
+        model_server.server_close()
+        server_thread.join(timeout=2)
+        cleanup_temp(local_data)
+        cleanup_temp(webview_storage)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--executable", type=Path)
+    args = parser.parse_args()
+    print(json.dumps(replay(args.output, args.executable), indent=2))

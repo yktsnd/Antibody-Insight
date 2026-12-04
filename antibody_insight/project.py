@@ -663,7 +663,8 @@ def commit(path, packet, bindings=None, design_record=None):
                 fields = [item[k] for k in ("metric","value","unit","kind","sample","conditions","source","event_time")]
                 observation_id = uid()
                 db.execute("INSERT INTO observation VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
-                           (observation_id,candidate,*fields,packet["sha"],packet["filename"],stamp,i+1))
+                           (observation_id,candidate,*fields,packet["sha"],packet["filename"],stamp,
+                            item.get("row_no", i+1)))
                 if "statistic" in item:
                     if i == 0:
                         db.execute(MEASUREMENT_SCHEMA)

@@ -1,12 +1,12 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; worker-src blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
-<title>Antibody Insight</title><link rel="stylesheet" href="screen.css"><link rel="stylesheet" href="workspace.css">
+<title>Antibody Insight</title><link rel="stylesheet" href="screen.css"><link rel="stylesheet" href="workspace.css"><link rel="stylesheet" href="assistant.css">
 <script defer src="vendor/plotly.js-basic-dist-min/plotly-basic.min.js"></script>
-<script defer src="workbench.js"></script><script defer src="library_ui.js"></script><script defer src="design_ui.js"></script><script defer src="numbering.js"></script><script defer src="regions.js"></script><script defer src="properties.js"></script><script defer src="workspace.js"></script><script defer src="maps.js"></script></head>
+<script defer src="workbench.js"></script><script defer src="library_ui.js"></script><script defer src="design_ui.js"></script><script defer src="numbering.js"></script><script defer src="regions.js"></script><script defer src="properties.js"></script><script defer src="workspace.js"></script><script defer src="maps.js"></script><script defer src="assistant.js"></script></head>
 <body><header><b class="brand">Antibody Insight</b>
 <nav class="workspace-tabs" aria-label="Workspace"><button id="projectTab" aria-pressed="true">Project</button><button id="libraryTab" aria-pressed="false">Library</button><button id="designTab" aria-pressed="false">Design <small>EXT</small></button></nav><span id="projectTitle">No project open</span>
-<nav id="projectActions" aria-label="Project"><button id="newProject">New</button><button id="openProject">Open</button><button id="example">Open example</button>
+<nav id="projectActions" aria-label="Project"><button id="newProject">New</button><button id="openProject">Open</button><button id="example">Open example</button><button id="assistantToggle" aria-controls="assistantPanel" aria-expanded="false" disabled>Assistant <small>EXT</small></button>
 <button id="import" disabled>Import…</button><button id="export" disabled>Export FASTA…</button><button id="exportDataCsv" disabled>Results CSV…</button><button id="bookmarks" disabled>Bookmarks…</button><button id="note" disabled>Project note</button>
 <button id="layoutMenu" aria-haspopup="dialog">View</button><button id="themeToggle" aria-label="Dark mode" aria-pressed="false" title="Dark mode">☾</button></nav>
 <nav id="libraryActions" aria-label="Library" hidden><button id="newLibrary">New library…</button><button id="openLibrary">Open library…</button>
@@ -86,12 +86,29 @@
 <div class="library-notes"><h2>Source and notes</h2><p id="librarySource"></p><div class="library-editor"><label>Part name <input id="libraryEditName" maxlength="120"></label><label>Category <input id="libraryEditCategory" maxlength="80"></label></div><textarea id="libraryNotes" rows="4" aria-label="Library part notes" placeholder="Notes (optional)"></textarea><div class="strip"><label>Origin / host <input id="libraryOrigin" maxlength="200" placeholder="Optional; do not infer"></label><button id="saveLibraryMetadata" disabled>Save details</button></div></div>
 <p id="libraryEmpty" class="library-empty">Create or open a local Library dataset to register reusable sequences and construct parts.</p>
 </section>
-</main><footer><span id="activeContext" hidden></span><span role="status" id="status">Open a project or explore the synthetic example.</span></footer>
+</main>
+<aside id="assistantPanel" aria-label="Research assistant" hidden>
+<div class="assistant-heading"><div><h2>Research assistant</h2><small>Local model · Project data stays on this device</small></div><button id="assistantClose" aria-label="Close assistant">×</button></div>
+<details id="assistantSetup" open><summary>Local model</summary>
+<label>Ollama address <input id="assistantEndpoint" type="url" value="http://127.0.0.1:11434" spellcheck="false"></label>
+<button id="assistantFindModels">Find local models</button>
+<label>Model <select id="assistantModel" disabled><option value="">Find models first</option></select></label>
+<button id="assistantConnect" disabled>Connect</button><output id="assistantStatus" role="status" aria-live="polite">No model connected.</output>
+<small>Only localhost or a loopback IP is allowed. Cloud-tagged models are excluded. For strict offline use, disable Ollama Cloud before starting Ollama.</small>
+</details>
+<div id="assistantMcpDetails" hidden><label>MCP endpoint <input id="assistantMcpEndpoint" type="text" readonly spellcheck="false"></label><button id="assistantMcpCopy" type="button">Copy MCP URL</button><small>This loopback-only Streamable HTTP link can read the current Project and change its workspace view while Antibody Insight is open. Share it only with a trusted local MCP client.</small></div>
+<div id="assistantMessages" aria-live="polite"><p class="assistant-empty">Open a Project and connect a local model to discuss its data and navigate the existing views.</p></div>
+<form id="assistantForm"><label for="assistantInput">Message</label><textarea id="assistantInput" rows="3" maxlength="6000" placeholder="Ask about a candidate, sequence, measurement, or plot" disabled></textarea><button id="assistantSend" disabled>Send</button></form>
+</aside>
+<footer><span id="activeContext" hidden></span><span role="status" id="status">Open a project or explore the synthetic example.</span></footer>
 <dialog id="layoutDialog" class="compact-dialog"><form method="dialog"><button aria-label="Close" class="close">×</button></form><h2>View</h2><div id="paneVisibility"></div><button id="resetLayout">Reset layout</button></dialog>
 <dialog id="columnsDialog" class="compact-dialog"><form method="dialog"><button aria-label="Close" class="close">×</button></form><h2>Metric columns</h2><div id="metricColumns"></div><button id="resetColumns">Automatic columns</button></dialog>
 <dialog id="importDialog"><form method="dialog"><button aria-label="Close" class="close">×</button></form><h2>Import data</h2>
 <label>File content <select id="inputKind"><option value="AA">Protein FASTA, annotated DNA or template</option><option value="DNA">DNA FASTA</option><option value="Structure">PDB / mmCIF for selected component</option><option value="Position metrics">Position metrics for selected sequence</option><option value="Reference">Reference distributions</option></select></label>
 <button id="chooseFile">Choose file…</button>
+<button id="aiMapWorkbook" type="button" disabled title="Connect a local model in Research assistant first">AI map a nonstandard workbook…</button>
+<small id="aiWorkbookPrivacy">Select an .xlsx worksheet, review the proposed column mapping and every imported record, then save. Only a small sample is sent to the connected local model.</small>
+<section id="aiWorkbookMapping" class="ai-workbook-mapping" aria-label="Workbook column mapping" hidden></section>
 <div class="strip"><button id="saveSequenceTemplate">Save sequence template…</button><button id="saveMeasurementTemplate">Save measurement template…</button></div>
 <details id="manualEntry"><summary>Enter or paste data</summary>
 <div id="measurementFields"></div><button id="reviewEntry">Review measurement</button>

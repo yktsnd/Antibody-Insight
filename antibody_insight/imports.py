@@ -18,6 +18,8 @@ from openpyxl.comments import Comment
 from openpyxl.styles import Font
 
 LIMIT = 24 * 1024 * 1024
+MAX_WORKBOOK_ROWS = 20_000
+MAX_WORKBOOK_COLUMNS = 64
 ALPHABETS = {"DNA": set("ACGTRYSWKMBDHVN"), "AA": set("ACDEFGHIKLMNPQRSTVWYBXZJUO*")}
 SEQ_COLUMNS = ("candidate", "component", "kind", "sequence")
 OBS_COLUMNS = ("candidate", "metric", "value", "unit", "kind", "sample", "conditions", "source", "event_time")
@@ -106,6 +108,162 @@ def rows(data, extension):
             workbook.close()
     else:
         yield from csv.reader(io.StringIO(data.decode("utf-8-sig")), delimiter="\t" if extension == ".tsv" else ",")
+
+
+def workbook_sheet_names(data):
+    """List worksheet names after applying the importer's archive limits."""
+    if len(data) > LIMIT:
+        raise ValueError("Workbook exceeds 24 MiB.")
+    with zipfile.ZipFile(io.BytesIO(data)) as archive:
+        if sum(info.file_size for info in archive.infolist()) > LIMIT:
+            raise ValueError("Workbook exceeds the expanded size limit.")
+        if len(archive.infolist()) > 1000:
+            raise ValueError("Too many workbook parts.")
+    workbook = load_workbook(io.BytesIO(data), read_only=True, data_only=False, keep_links=False)
+    try:
+        return list(workbook.sheetnames)
+    finally:
+        workbook.close()
+
+
+def workbook_rows(data, sheet_name, limit=None):
+    """Read bounded, explicit cell values from one worksheet without evaluating formulas."""
+    if len(data) > LIMIT:
+        raise ValueError("Workbook exceeds 24 MiB.")
+    with zipfile.ZipFile(io.BytesIO(data)) as archive:
+        if sum(info.file_size for info in archive.infolist()) > LIMIT:
+            raise ValueError("Workbook exceeds the expanded size limit.")
+        if len(archive.infolist()) > 1000:
+            raise ValueError("Too many workbook parts.")
+    workbook = load_workbook(io.BytesIO(data), read_only=True, data_only=False, keep_links=False)
+    try:
+        if sheet_name not in workbook.sheetnames:
+            raise ValueError("Choose a worksheet from the selected workbook.")
+        sheet = workbook[sheet_name]
+        sheet.reset_dimensions()
+        for number, cells in enumerate(sheet.iter_rows(max_col=MAX_WORKBOOK_COLUMNS + 1), 1):
+            if number > MAX_WORKBOOK_ROWS:
+                raise ValueError(f"Worksheet exceeds {MAX_WORKBOOK_ROWS} rows.")
+            if limit is not None and number > limit:
+                break
+            if cells[MAX_WORKBOOK_COLUMNS].value is not None:
+                raise ValueError(f"Worksheet exceeds {MAX_WORKBOOK_COLUMNS} columns.")
+            if any(cell.data_type in {"f", "e"} for cell in cells):
+                raise ValueError(f"Row {number}: replace formulas and spreadsheet errors with explicit values.")
+            yield number, ["" if cell.value is None else str(cell.value).strip()
+                           for cell in cells[:MAX_WORKBOOK_COLUMNS]]
+    finally:
+        workbook.close()
+
+
+def workbook_sample(data, sheet_name, limit=20):
+    """Return a small, numbered sample for the user's review and local column mapping."""
+    if type(limit) is not int or not 1 <= limit <= 20:
+        raise ValueError("Workbook sample size is outside the supported range.")
+    sample = []
+    for number, values in workbook_rows(data, sheet_name, max(limit, 20)):
+        if any(values):
+            sample.append({"row": number, "cells": [value[:160] for value in values]})
+            if len(sample) == limit:
+                break
+    if not sample:
+        raise ValueError("The selected worksheet is empty.")
+    width = max((index + 1 for row in sample for index, value in enumerate(row["cells"]) if value), default=0)
+    for row in sample:
+        row["cells"] = row["cells"][:width]
+    return sample
+
+
+def _workbook_headers(values):
+    headers = [value.strip() or f"Column {index + 1}" for index, value in enumerate(values)]
+    while headers and headers[-1].startswith("Column ") and not values[len(headers) - 1]:
+        headers.pop()
+    if not headers or not any(value.strip() for value in values):
+        raise ValueError("Choose a non-empty header row.")
+    if len(set(headers)) != len(headers):
+        raise ValueError("The selected header row has duplicate headings; rename them in Excel first.")
+    return headers
+
+
+def mapped_workbook(data, filename, sha, sheet_name, header_row, mode, columns,
+                    kind_default="", statistic_default=""):
+    """Map source columns into existing validated Project records without creating values."""
+    if mode not in {"sequence", "observation"}:
+        raise ValueError("Choose sequence or measurement data.")
+    if type(header_row) is not int or not 1 <= header_row <= 20:
+        raise ValueError("The selected header row is outside the reviewed workbook sample.")
+    if not isinstance(columns, dict):
+        raise ValueError("Review the proposed column mapping.")
+    targets = set(SEQ_COLUMNS if mode == "sequence" else MEASUREMENT_COLUMNS)
+    if set(columns) - targets or any(value is not None and not isinstance(value, str) for value in columns.values()):
+        raise ValueError("The proposed column mapping contains unsupported fields.")
+
+    source_rows = workbook_rows(data, sheet_name)
+    try:
+        header_values = None
+        for number, values in source_rows:
+            if number == header_row:
+                header_values = values
+                break
+        if header_values is None:
+            raise ValueError("The selected header row is not present in this worksheet.")
+        headers = _workbook_headers(header_values)
+        if any(name not in headers for name in columns.values() if name):
+            raise ValueError("A mapped source heading is no longer present. Suggest the mapping again.")
+        required = {"candidate", "component", "sequence"} if mode == "sequence" else {
+            "candidate", "metric", "value", "unit", "source"
+        }
+        if required - {key for key, value in columns.items() if value}:
+            raise ValueError("Map every required field: " + ", ".join(sorted(required - {
+                key for key, value in columns.items() if value
+            })) + ".")
+        if not columns.get("kind") and not kind_default:
+            raise ValueError("Choose a molecule type or measurement kind explicitly.")
+        if mode == "sequence" and kind_default not in {"", "DNA", "AA"}:
+            raise ValueError("Choose DNA or AA for sequence rows.")
+        if mode == "observation" and kind_default not in {
+            "", "Measured", "Computed", "Reference measured", "Reference computed"
+        }:
+            raise ValueError("Choose a supported measurement kind.")
+        extra_keys = set(MEASUREMENT_COLUMNS[9:])
+        has_measurement_details = bool(extra_keys.intersection(key for key, value in columns.items() if value)
+                                       or statistic_default)
+        if has_measurement_details and not columns.get("statistic") and statistic_default not in {
+            "Individual", "Mean", "Reported"
+        }:
+            raise ValueError("Choose a record statistic explicitly when mapping measurement details.")
+
+        records = []
+        for number, values in source_rows:
+            if number <= header_row or not any(values):
+                continue
+            row = {field: values[headers.index(source)].strip() if source else ""
+                   for field, source in columns.items()}
+            if mode == "sequence":
+                kind = row.get("kind") or kind_default
+                item = record(row.get("candidate", ""), row.get("component", ""), kind.upper(),
+                              row.get("sequence", ""))
+            else:
+                kind = row.get("kind") or kind_default
+                normalized = dict(candidate=row.get("candidate", ""), metric=row.get("metric", ""),
+                                  value=row.get("value", ""), unit=row.get("unit", ""), kind=kind,
+                                  sample=row.get("sample", ""), conditions=row.get("conditions", ""),
+                                  source=row.get("source", ""), event_time=row.get("event_time", ""))
+                if has_measurement_details:
+                    normalized.update(replicate_set=row.get("replicate_set", ""),
+                                      statistic=row.get("statistic") or statistic_default,
+                                      error_type=row.get("error_type", ""), error=row.get("error", ""),
+                                      n=row.get("n", ""))
+                item = observation(normalized)
+            item["row_no"] = number
+            records.append(item)
+        if not records:
+            raise ValueError("No data records were found below the selected header row.")
+    except ValueError as error:
+        raise ValueError(f"{sheet_name}: {error}") from error
+    finally:
+        source_rows.close()
+    return dict(mode=mode, records=records, filename=filename, sha=sha, raw=data)
 
 
 def observation(row):

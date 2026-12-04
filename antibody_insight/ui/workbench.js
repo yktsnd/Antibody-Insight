@@ -10,6 +10,7 @@ const node = (tag, text) => {
 const opt = (label, value) => new Option(label, value);
 const safeLabel = text => String(text).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
 let project, view, detail, reference, coordinates, viewer, structureScript, packet;
+let aiWorkbook=null;
 let alignment=null, aligning=false;
 let sequenceRangeDrag=null, suppressRangeClick=false;
 let ticket = 0, modelTicket = 0, refTicket = 0, statusRevision=0, pendingSave = Promise.resolve();
@@ -65,6 +66,7 @@ async function setProject(data) {
   ticket++; refTicket++; modelTicket++; referenceTicket++;
   comparison=null;referenceComparison=null;
   project = data; detail = reference = coordinates = alignment = null;
+  clearAiWorkbook();
   if(Number.isInteger(data?.view_revision))lastSharedRevision=Math.max(lastSharedRevision,data.view_revision);
   aligning=false;
   view = {component:null, position:1, reference:"", metric:"", model:"", style:"Stick", cameras:{}, note:"",
@@ -91,8 +93,18 @@ async function setProject(data) {
   if (data && nativeWindowId === "main") {
     await api().sync_pane_windows(project.session, view.presentation?.poppedPanes || []);
   }
+  window.dispatchEvent(new CustomEvent("ai-project-loaded",{detail:{session:data?.session||null}}));
 }
-window.projectUI = { setProject };
+window.projectUI = {
+  setProject,
+  assistantContext: () => ({session:project?.session||null,windowId:nativeWindowId,
+    selectedComponent:view?.component||null}),
+  flushAssistantView: async () => {
+    await pendingSave;
+    await save();
+    await pendingSave;
+  }
+};
 async function openProject(mode) {
   await pendingSave;
   const data = await api().open_project(mode);
@@ -1730,6 +1742,112 @@ async function savePlot(){
 function resetPreview(){
   packet=null;by("preview").replaceChildren();by("confirm").hidden=true;by("importError").textContent="";
 }
+function clearAiWorkbook(){
+  const token=aiWorkbook?.token;
+  aiWorkbook=null;
+  const panel=by("aiWorkbookMapping");
+  if(panel){panel.replaceChildren();panel.hidden=true;}
+  if(token&&window.pywebview?.api)api().ai_cancel_workbook(token).catch(()=>{});
+}
+async function openAiWorkbook(){
+  resetPreview();clearAiWorkbook();
+  const selected=await api().ai_open_workbook(project.session);
+  if(!selected)return;
+  aiWorkbook={...selected,proposal:null,sheet:selected.sheets[0],mode:null,headerRow:null,columns:{}};
+  const panel=by("aiWorkbookMapping");panel.hidden=false;panel.replaceChildren();
+  panel.append(node("h3","Map a local Excel worksheet"),node("p",selected.filename+
+    " · Up to 12 non-empty rows from the first 20 worksheet rows are sent to your connected local model. No records are saved until you review and confirm."));
+  const label=node("label","Worksheet "),sheet=node("select");sheet.id="aiWorkbookSheet";
+  for(const name of selected.sheets)sheet.add(opt(name,name));
+  label.append(sheet);panel.append(label);
+  const suggest=node("button","Suggest column mapping");suggest.type="button";suggest.id="aiWorkbookSuggest";
+  panel.append(suggest,node("output",""));
+  suggest.addEventListener("click",()=>suggestAiWorkbook().catch(report));
+}
+async function suggestAiWorkbook(){
+  if(!aiWorkbook)return;
+  const button=by("aiWorkbookSuggest"),output=by("aiWorkbookMapping").querySelector("output");
+  button.disabled=true;output.textContent="Reading a small worksheet sample with the local model…";
+  try{
+    aiWorkbook.sheet=by("aiWorkbookSheet").value;
+    const result=await api().ai_suggest_workbook(project.session,aiWorkbook.token,aiWorkbook.sheet);
+    aiWorkbook.proposal=result;aiWorkbook.mode=result.mode;aiWorkbook.headerRow=result.header_row;
+    aiWorkbook.columns={...result.columns};renderAiWorkbookMapping();
+  }finally{button.disabled=false;}
+}
+function renderAiWorkbookMapping(){
+  if(!aiWorkbook)return;
+  const proposal=aiWorkbook.proposal,panel=by("aiWorkbookMapping");
+  panel.replaceChildren(node("h3",proposal?"Review the proposed mapping":"Map a local Excel worksheet"),node("p",
+    "Select one worksheet. Up to 12 non-empty rows from its first 20 rows are sent to the connected local model. No records are saved until you review and confirm."));
+  const sheetLabel=node("label","Worksheet "),sheet=node("select");sheet.id="aiWorkbookSheet";
+  for(const name of aiWorkbook.sheets)sheet.add(opt(name,name));sheet.value=aiWorkbook.sheet;
+  sheet.addEventListener("change",()=>{aiWorkbook.sheet=sheet.value;aiWorkbook.proposal=null;renderAiWorkbookMapping();});
+  const suggest=node("button",proposal?"Suggest mapping again":"Suggest column mapping");suggest.type="button";suggest.id="aiWorkbookSuggest";
+  suggest.addEventListener("click",()=>suggestAiWorkbook().catch(report));
+  sheetLabel.append(sheet);const suggestionStatus=node("output","");
+  panel.append(sheetLabel,suggest,suggestionStatus);
+  if(!proposal)return;
+  panel.append(node("p","AI proposes source headings only. Review the mapping and sample, then inspect every normalized record before saving."));
+  const typeLabel=node("label","Import type "),type=node("select");type.id="aiWorkbookMode";
+  type.append(opt("Sequences","sequence"),opt("Measurements","observation"));type.value=aiWorkbook.mode;
+  type.addEventListener("change",()=>{aiWorkbook.mode=type.value;aiWorkbook.columns={};renderAiWorkbookMapping();});typeLabel.append(type);panel.append(typeLabel);
+  const headerLabel=node("label","Header row "),header=node("select");header.id="aiWorkbookHeaderRow";
+  for(const row of proposal.sample)header.add(opt("Row "+row.row+" · "+row.cells.filter(Boolean).slice(0,5).join(" | "),String(row.row)));
+  header.value=String(aiWorkbook.headerRow??proposal.header_row);headerLabel.append(header);panel.append(headerLabel);
+  const mode=aiWorkbook.mode,fields=mode==="sequence"
+    ? [["candidate","Candidate",true],["component","Component",true],["kind","Molecule type",false],["sequence","Sequence",true]]
+    : [["candidate","Candidate",true],["metric","Metric",true],["value","Value",true],["unit","Unit",true],
+      ["kind","Measurement kind",false],["sample","Sample",false],["conditions","Conditions",false],
+      ["source","Source",true],["event_time","Event time",false],["replicate_set","Replicate set",false],
+      ["statistic","Record statistic",false],["error_type","Error type",false],["error","Error",false],["n","Count (n)",false]];
+  const grid=node("div");grid.className="ai-workbook-fields";
+  const headers=proposal.sample.find(row=>row.row===Number(header.value))?.cells||[];
+  const names=headers.map((value,index)=>String(value||"").trim()||"Column "+(index+1));
+  for(const [key,title,required] of fields){
+    const label=node("label",title+(required?" *":"")),select=node("select");select.dataset.aiField=key;
+    select.append(opt("Not mapped", ""));
+    for(const name of names)select.add(opt(name,name));
+    const suggested=aiWorkbook.columns[key]||"";
+    if(suggested&&names.includes(suggested))select.value=suggested;
+    select.addEventListener("change",()=>{if(select.value)aiWorkbook.columns[key]=select.value;else delete aiWorkbook.columns[key];});
+    label.append(select);grid.append(label);
+  }
+  panel.append(grid);
+  const kindSelect=node("select");kindSelect.id="aiWorkbookKindDefault";
+  kindSelect.append(opt("Choose only if no type column is mapped", ""));
+  const kindOptions=mode==="sequence"?[["Protein (AA)","AA"],["DNA","DNA"]]:[
+    ["Measured","Measured"],["Computed","Computed"],["Reference measured","Reference measured"],
+    ["Reference computed","Reference computed"]];
+  for(const [label,value] of kindOptions)kindSelect.add(opt(label,value));
+  const kindLabel=node("label",mode==="sequence"?"Explicit type for every row without a type column ":
+    "Explicit measurement kind for every row without a kind column ");kindLabel.append(kindSelect);panel.append(kindLabel);
+  const statisticSelect=node("select");statisticSelect.id="aiWorkbookStatisticDefault";
+  statisticSelect.append(opt("Choose only if detail columns are mapped without a statistic column", ""),
+    opt("Individual", "Individual"),opt("Mean", "Mean"),opt("Reported (statistic not stated)", "Reported"));
+  const statisticLabel=node("label","Explicit record statistic fallback ");statisticLabel.append(statisticSelect);
+  if(mode==="observation")panel.append(statisticLabel);
+  const sampleTable=node("table"),thead=node("tr");thead.append(node("th","Excel row"));
+  for(const name of names)thead.append(node("th",name));sampleTable.append(thead);
+  for(const row of proposal.sample){const tr=node("tr");tr.append(node("th",String(row.row)));
+    for(let i=0;i<names.length;i++)tr.append(node("td",row.cells[i]||""));sampleTable.append(tr);}
+  const sampleDetails=node("details"),summary=node("summary","Local sample for mapping · "+aiWorkbook.sheet);
+  sampleDetails.append(summary,sampleTable);panel.append(sampleDetails);
+  panel.append(node("small","* Required source fields. Blank values stay blank; invalid rows stop the import. The original workbook is kept as the source."));
+  const review=node("button","Review mapped records");review.type="button";review.id="aiWorkbookReview";
+  review.addEventListener("click",()=>reviewAiWorkbook().catch(report));panel.append(review);
+  header.addEventListener("change",()=>{
+    aiWorkbook.headerRow=Number(header.value);aiWorkbook.columns={};renderAiWorkbookMapping();
+  });
+}
+async function reviewAiWorkbook(){
+  if(!aiWorkbook?.proposal)return;
+  const result=await api().ai_preview_workbook(project.session,aiWorkbook.token,
+    aiWorkbook.sheet,Number(by("aiWorkbookHeaderRow").value),by("aiWorkbookMode").value,aiWorkbook.columns,
+    by("aiWorkbookKindDefault").value,by("aiWorkbookStatisticDefault")?.value||"");
+  aiWorkbook=null;by("aiWorkbookMapping").replaceChildren();by("aiWorkbookMapping").hidden=true;
+  renderPreview(result);
+}
 function featureSpans(feature){
   return feature.parts.map(([start,end,strand])=>{
     const direction=strand===1?" (+)":strand===-1?" (−)":
@@ -1757,12 +1875,12 @@ function entryFields(){
   }
 }
 async function chooseFile(){
-  resetPreview();
+  resetPreview();clearAiWorkbook();
   const result=await api().preview(project.session,by("inputKind").value,view.component,view.model);
   renderPreview(result);
 }
 function openImport(kind=by("inputKind").value){
-  resetPreview();by("inputKind").value=kind;entryFields();by("manualEntry").open=false;
+  resetPreview();clearAiWorkbook();by("inputKind").value=kind;entryFields();by("manualEntry").open=false;
   syncImportEntry(kind);
   by("measurementText").value="";by("importDialog").showModal();
 }
@@ -1792,6 +1910,19 @@ async function reviewMeasurement(paste){
 function renderPreview(result){
   if(!result)return;
   packet=result;const box=by("preview");box.append(node("h3",result.filename));
+  if(result.ai_mapping){
+    const mapping=result.ai_mapping;
+    box.append(node("h4","AI-assisted mapping · review before saving"),node("p",mapping.sheet+
+      " · Header row "+mapping.header_row+" · "+(mapping.mode==="sequence"?"sequence records":"measurement records")+
+      " · Original source SHA-256 "+mapping.source_sha256));
+    const table=node("table"),head=node("tr");head.append(node("th","Project field"),node("th","Excel heading"));table.append(head);
+    for(const [key,value] of Object.entries(mapping.columns)){
+      const row=node("tr");row.append(node("td",key.replaceAll("_"," ")),node("td",value));table.append(row);
+    }
+    if(mapping.kind_default)box.append(node("p","Explicit fallback type: "+mapping.kind_default));
+    if(mapping.statistic_default)box.append(node("p","Explicit fallback statistic: "+mapping.statistic_default));
+    box.append(table);
+  }
   if(result.mode==="reference"){
     const source=result.dataset;
     for(const [label,value] of [["Dataset",source.title],["Version",source.version],["Citation",source.citation],
@@ -1835,18 +1966,22 @@ function renderPreview(result){
     if(result.record_count>result.records.length)box.append(node("p","Showing "+result.records.length+" of "+result.record_count+" rows. The source file is retained in the project."));
     by("confirm").hidden=false;return;
   }else{
-    const table=node("table"),head=node("tr");
+    const table=node("table"),head=node("tr");table.dataset.recordPreview="true";
     const seq=result.mode==="sequence";
     const obsKeys=result.mode==="structure_metrics"?["metric","value","unit","region","conditions","source"]:
       ["candidate","metric","value","unit","kind","sample","conditions","source","event_time"];
     if(result.target)box.append(node("p",owner(selectedComponent().candidate)+" / "+selectedComponent().label+
       " · "+result.target.filename+" · "+result.target.origin+" · "+(result.target.chain?"Chain "+result.target.chain:"Unmapped")));
     if(!seq&&result.records.some(r=>"statistic" in r))obsKeys.push("replicate_set","statistic","error_type","error","n");
-    for(const label of seq?["Candidate key","Component label","Type","Length","Sequence / annotations"]:obsKeys.map(k=>k[0].toUpperCase()+k.slice(1).replaceAll("_"," ")))head.append(node("th",label));
+    const sequenceKeys=seq?(result.ai_mapping?["Excel row","Candidate key","Component label","Type","Length","Sequence / annotations"]:
+      ["Candidate key","Component label","Type","Length","Sequence / annotations"]):null;
+    if(!seq&&result.ai_mapping)obsKeys.unshift("row_no");
+    for(const label of seq?sequenceKeys:obsKeys.map(k=>k==="row_no"?"Excel row":k[0].toUpperCase()+k.slice(1).replaceAll("_"," ")))head.append(node("th",label));
     table.append(head);
     for(const r of result.records){
       const tr=node("tr");
       if(seq){
+        if(result.ai_mapping)tr.append(node("td",r.row_no));
         for(const k of ["candidate","component"]){const td=node("td"),input=node("input");input.value=r[k];input.dataset.field=k;input.setAttribute("aria-label",k);td.append(input);tr.append(td);}
         tr.append(node("td",r.kind),node("td",r.size));const td=node("td"),details=node("details");
         details.append(node("summary","Sequence · "+r.features+" features"),node("pre",r.sequence));
@@ -1985,6 +2120,13 @@ action("reviewEntry",()=>reviewMeasurement(false));action("reviewPaste",()=>revi
 action("inputKind",()=>{resetPreview();syncImportEntry();},"change");
 action("manualEntry",resetPreview,"input");
 action("chooseFile",chooseFile);
+action("aiMapWorkbook",openAiWorkbook);
+by("importDialog").addEventListener("close",clearAiWorkbook);
+window.addEventListener("ai-local-model-state",event=>{
+  const connected=event.detail?.connected===true,button=by("aiMapWorkbook");
+  button.disabled=!connected;
+  button.title=connected?"Use the connected loopback-only local model":"Connect a local model in Research assistant first";
+});
 action("saveSequenceTemplate",async()=>{if(await api().save_import_template(project.session,"sequence"))msg("Sequence import template saved.");});
 action("saveMeasurementTemplate",async()=>{if(await api().save_import_template(project.session,"measurement"))msg("Measurement import template saved.");});
 action("referenceDistribution",async()=>{
@@ -2004,7 +2146,11 @@ action("confirm",async()=>{
   if(!packet)return;
   const importedMode=packet.mode;
   const options={};
-  if(packet.mode==="sequence")options.bindings=[...by("preview").querySelectorAll("tr")].slice(1).map(tr=>Object.fromEntries([...tr.querySelectorAll("input")].map(el=>[el.dataset.field,el.value])));
+  if(packet.mode==="sequence"){
+    const previewTable=by("preview").querySelector('table[data-record-preview]');
+    options.bindings=[...(previewTable?.querySelectorAll("tr")||[])].slice(1).map(tr=>
+      Object.fromEntries([...tr.querySelectorAll("input")].map(el=>[el.dataset.field,el.value])));
+  }
   if(packet.mode==="structure"){options.chain=by("assignChain").value||null;options.origin=by("origin").value;}
   await pendingSave;
   const data=await api().accept(project.session,packet.token,options);

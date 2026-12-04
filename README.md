@@ -47,6 +47,14 @@ Use **Import → Choose file**, review the assignments and choose **Save reviewe
 
 Keep the project on a local drive. Close the application before copying its `.ais` file for backup. Install dependencies before working offline. Project data and the viewer assets are local.
 
+## Use the local research assistant
+
+Open **Assistant**, enter a loopback Ollama address, find a local model and connect. The assistant can read the open Project through its MCP tools and select an existing candidate, sequence position or plot. It cannot add, edit, delete or export research records. Chat history stays in memory and is cleared when the Project changes.
+
+To map a nonstandard Excel workbook, choose **Import → AI map a nonstandard workbook…**. Select one worksheet and review the proposed import type, heading row and field mapping. Up to 12 non-empty rows from the worksheet's first 20 rows are sent to the connected local model; all rows are mapped and validated on this device. The mapper currently expects one sequence or measurement record per row; wide or transposed layouts are not supported. Inspect the complete record preview and choose **Save reviewed records** to write the original workbook and records to the Project. An absent molecule type or measurement kind must be supplied explicitly. Formula cells, invalid values and unsupported mappings stop the import. Repeat the process for each worksheet you want to import.
+
+The application only accepts a plain HTTP loopback address and filters cloud-tagged models. Ollama can separately route requests to its cloud service; for strict offline use, disable Ollama Cloud before connecting. Review your local Ollama configuration and model before sending confidential project data or worksheet samples.
+
 ## Reuse components in a local Library
 
 Choose **Library → New library** to create an independent `.ail` file, or open an existing one. Register sequence records from FASTA, GenBank, SnapGene `.dna`, CSV/TSV, or an Excel sequence table. Choose the alphabet for FASTA records and review each record before saving. You can also register the selected Project component; this carries its exact source file, sequence annotations, and topology into the Library. Add a category, origin or host, and notes as supplied. The Library keeps source bytes and a SHA-256 fingerprint on this device.
