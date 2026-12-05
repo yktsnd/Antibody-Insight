@@ -1,0 +1,3 @@
+candidate,metric,value,unit,kind,sample,conditions,source,event_time,replicate_set,statistic,error_type,error,n
+C098 · 1.3 months,SARS-CoV-2 pseudovirus neutralization IC50,1551,ng/mL,Reference measured,Wild Type (B),"HIV-1-based SARS-CoV-2 variant pseudotype; HT1080/ACE2cl.14 cells","Muecksch et al. Immunity 54 (2021), Figure 2A, DOI: 10.1016/j.immuni.2021.07.008; Stanford CoV-RDB, Muecksch (2021), Figure 2A",,,Mean,,,2
+C099 · 6.2 months,SARS-CoV-2 pseudovirus neutralization IC50,27,ng/mL,Reference measured,Wild Type (B),"HIV-1-based SARS-CoV-2 variant pseudotype; HT1080/ACE2cl.14 cells","Muecksch et al. Immunity 54 (2021), Figure 2A, DOI: 10.1016/j.immuni.2021.07.008; Stanford CoV-RDB, Muecksch (2021), Figure 2A",,,Mean,,,2

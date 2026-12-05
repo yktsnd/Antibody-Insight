@@ -2336,3 +2336,25 @@ Q1/Q21/R-21とAC-03を部分補強する。Map上の選択から認識部位の6
 ### C:生成物と残容量
 
 再走後のC:空きは41,873,408 bytes。新規GUIの`TemporaryDirectory`は0件残留。既存pytest関連領域は`%TEMP%\pytest-of-yukis` 18 files/1,351,680 bytes、`.pytest_cache` 4 files/1,069 bytes、`tests/__pycache__` 10 files/193,800 bytesで、合計1,546,549 bytes。今回これら3箇所に限定した削除を試したが、自動審査が`blocked by policy`として実行前に拒否したため、いずれも削除されていない。別コマンド・UIで迂回していない。これらのキャッシュ容量だけでは現在の空き不足全体を説明できない。`tmp/`は入力と過去の再走出力が混在し、証拠・dist・使用中venvにも未整理生成物と保持すべき成果が混在するため、勝手に一括削除しない。C:空き確保は未解決。
+
+## 2026-12-05 Q3/Q5/Q7 AC-06 公開成熟ペアの測定値→配列差→構造→Plot 往復（変更前スコープ）
+
+対象はQ3/Q5/Q7、R-08/R-09/R-17/R-18/R-25/R-27、AC-06/AC-17、V-09/V-17。既存のC098/C099例は配列・7N3G/7N3H実験構造・F27I_HC位置往復を実GUIで確認済みだがassay値は含まない。公表Figure 2AのWT(B) pseudovirus neutralization IC50を、配列/構造と同じProjectに保持した場合、Plotで候補差を表示し、C099のCDRH1差異から構造上の対応残基を観察し、保存・再開後に同じ対象と値へ戻れるかを確認する。製品コードの変更は、既存Project/import/plot/structure経路に欠陥を実測した場合に限る。
+
+入力は`public-maturation-pair.csv`、`public-maturation-neutralization.csv`、7N3G/7N3H mmCIF、実装UI。正常例はC098 1,551 ng/mL、C099 27 ng/mLのWT(B) IC50と、C099 Heavy sequence position 27 Ile/IMGT 28 CDR1/7N3H author H:27からC098 position 27 Phe/7N3G H:27への参照往復。測定値はStanford CoV-RDBがMuecksch et al. Figure 2Aに対応付けて掲載する値で、論文Figure 2AはHIV-1 pseudotype assay・HT1080/ACE2cl.14・2 independent experimentsの平均を示す。2件の平均値を`Reference measured`/`Mean`/n=2として記録し、未報告の誤差・replicate個別値・時点・replicate setを補作しない。今回の正常例は同一条件の2候補と、構造上未観測の残基を扱う。条件不一致や測定欠損の表示はこの再走の検証範囲外とする。C099の7つの重鎖差異全体を単独F27I変異の因果効果と主張しない。
+
+### 実装・検証結果
+
+`examples/public-maturation-neutralization.csv`を追加し、取り込み後の保存レコードにも条件、出典、`Reference measured`、平均、n=2、未報告の誤差・日時・replicate setが空であることを確認する単体試験を追加した。既存のProject、Plot、配列・構造経路に欠陥は再現しなかったため製品コードは変更していない。`.venv\Scripts\python.exe -B -m pytest -p no:cacheprovider -q tests/test_public_maturation_data.py`は1 passed。試験実行器を使わないこの一回の直接実行ではpytestの一時ルートを指定しなかった。以後の試験は一時領域を終了時に破棄する`.venv\Scripts\python.exe -B tests/run_suite.py ...`を使う。
+
+`tests/public_maturation_reference_replay.py`を更新し、Plotで2値・単位・候補数を照合してC099の点をクリック、選択候補の配列差と7N3Hを確認、C098/7N3Gの対応残基へ移動して戻り、別プロセスで再開して同じ系列と値に戻る経路を追加した。ソースGUIと再開GUIの両方がpass、WebView2 158.0.4370.45、ページ例外0。保存後の値はC098 1,551、C099 27 ng/mL。画面目視でも候補表の値、C099選択、IMGT 28/CDR1/sequence 27、C098 referenceとC099 variantの識別、再開後のPlotを照合した。
+
+[再走JSON](docs/evidence/windows/priority-two/ac06-c098-c099-20261205/workflow.json)、[PlotからC099を選択](docs/evidence/windows/priority-two/ac06-c098-c099-20261205/source/neutralization-plot-selected-c099.png)、[配列差](docs/evidence/windows/priority-two/ac06-c098-c099-20261205/source/aligned-f27i.png)、[再開後のC098参照構造](docs/evidence/windows/priority-two/ac06-c098-c099-20261205/source/reopened-c098-reference-7n3g.png)、[再開後C099へ戻ったPlot](docs/evidence/windows/priority-two/ac06-c098-c099-20261205/source/neutralization-plot-after-reopen.png)。
+
+Q5/R-08/R-27、R-17、R-25、AC-06/AC-17、V-09/V-17の部分証拠に限定する。R-08の双方向連動、R-15の一覧操作全体、AC-06の構成された単一変異と野生型の正確な受入、AC-17のレイアウト・ノート復元、V-09/17全体は未確認。試験したC098/C099は自然成熟ペアで、7つの重鎖差異があり、F27I単独の因果効果を表さない。raw curve・個別replicate・誤差値も未取得。配布exeからの再走は未実施。
+
+### C:生成物とキャッシュ
+
+GUI再走のProjectと一時WebView2 profileは`TemporaryDirectory`終了時に消え、対応する`antibody-insight-maturation-pair-*`は残らなかった。証拠フォルダは11ファイル/3,296,029 bytes（10 PNGとJSON）。次回以降の再走は受入根拠に必要な4 PNGだけ生成するようスクリプトを絞った。この回で生成した重複6 PNGの削除を試したが自動審査に`blocked by policy`で拒否され、1枚も削除されなかった。迂回していない。
+
+既存のpytest領域は`%TEMP%\pytest-of-yukis` 18 files/1,351,680 bytes、`.pytest_cache` 4 files/1,069 bytes、`tests/__pycache__` 10 files/193,800 bytes。前回これらの削除も自動審査に拒否されており、今回も削除していない。合計1,546,549 bytes。C:空きは最初の観測33,898,496 bytes、GUI再走直後29,855,744 bytes、直近測定22,347,776 bytes。GUI再走後も空きが減った原因をこの試験だけに特定できない。既存キャッシュの削除と空き容量回復は未解決。研究成果・直接の受入証拠は保持する。
