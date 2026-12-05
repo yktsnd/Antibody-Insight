@@ -2,12 +2,12 @@
 import argparse
 import csv
 import hashlib
-import io
 import json
 import struct
 import tempfile
 from pathlib import Path
 from urllib.request import Request, urlopen
+from xml.etree import ElementTree as ET
 
 from Bio.PDB.MMCIF2Dict import MMCIF2Dict
 from Bio.SeqUtils import seq1
@@ -350,6 +350,68 @@ def export_plot_png(page, pid, destination):
             "format": "PNG", "dimensions": list(dimensions)}
 
 
+def export_sequence_svg(page, pid, destination):
+    destination = Path(destination)
+    expect(page.locator("#exportSequence")).to_be_enabled()
+    state = page.evaluate("""() => ({unique:alignment.unique,columns:alignment.columns,
+      query:detail.seq,reference:reference.seq,position:view.position,window:view.alignmentWindow})""")
+    if not state["unique"] or state["position"] != 27:
+        raise AssertionError(f"The exported sequence comparison is not the selected unique CDR1 alignment: {state}")
+    page.locator("#exportSequence").click()
+    choose_file(pid, destination)
+    expect(page.locator("#status")).to_contain_text("Sequence SVG saved", timeout=30000)
+    raw = destination.read_bytes()
+    root = ET.fromstring(raw)
+    if root.tag != "{http://www.w3.org/2000/svg}svg" or not root.get("viewBox"):
+        raise AssertionError("The saved sequence comparison is not a usable SVG.")
+    svg_text = " ".join(root.itertext())
+    expected_labels = (ENTRIES["C099"]["candidate"] + " / Heavy chain",
+                       ENTRIES["C098"]["candidate"] + " / Heavy chain")
+    if (not all(label in svg_text for label in expected_labels)
+            or "Selected query position · 27" not in svg_text):
+        raise AssertionError("The sequence SVG lost candidate identity or the selected residue context.")
+    index = next((i for i, (query, _reference) in enumerate(state["columns"])
+                  if query == state["position"]), None)
+    if index is None:
+        raise AssertionError("The selected residue is absent from the displayed alignment columns.")
+    start = state["window"] if state["window"] is not None else (index // 24) * 24
+    visible = state["columns"][start:start + 24]
+    expected_rows = [
+        "".join("–" if query is None else state["query"][query - 1]
+                for query, _reference in visible),
+        "".join("–" if reference_position is None else state["reference"][reference_position - 1]
+                for _query, reference_position in visible),
+    ]
+    letter_rows = {}
+    for item in root.iter():
+        if item.tag.endswith("}text") and item.attrib.get("font-size") == "15":
+            letter_rows.setdefault(float(item.attrib["y"]), []).append(
+                (float(item.attrib["x"]), item.text or ""))
+    actual_rows = ["".join(text for _x, text in sorted(row))
+                   for _y, row in sorted(letter_rows.items())]
+    if actual_rows != expected_rows:
+        raise AssertionError("The exported SVG letters do not match the displayed alignment columns.")
+    return {"sha256": hashlib.sha256(raw).hexdigest(), "bytes": len(raw), "format": "SVG",
+            "view_box": root.get("viewBox"), "candidate_labels": list(expected_labels),
+            "selected_query_position": state["position"], "visible_alignment_matches": True}
+
+
+def export_structure_png(page, pid, destination):
+    destination = Path(destination)
+    expect(page.locator("#exportStructure")).to_be_enabled()
+    page.locator("#exportStructure").click()
+    choose_file(pid, destination)
+    expect(page.locator("#status")).to_contain_text("Structure image saved", timeout=30000)
+    raw = destination.read_bytes()
+    if not raw.startswith(b"\x89PNG\r\n\x1a\n") or len(raw) < 24:
+        raise AssertionError("The exported structure image is not a valid PNG.")
+    dimensions = struct.unpack(">II", raw[16:24])
+    if min(dimensions) <= 0:
+        raise AssertionError(f"The exported structure image has invalid dimensions: {dimensions}")
+    return {"sha256": hashlib.sha256(raw).hexdigest(), "bytes": len(raw),
+            "format": "PNG", "dimensions": list(dimensions)}
+
+
 def run_workflow(path, output_dir, executable, setup):
     output_dir = Path(output_dir).resolve()
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -496,6 +558,10 @@ def run_workflow(path, output_dir, executable, setup):
         export_evidence["csv_exactly_matches_after_reopen"] = True
         export_evidence["plot_png_after_reopen"] = export_plot_png(
             page, pid, export_root / "neutralization-plot-after-reopen.png")
+        export_evidence["sequence_svg_after_reopen"] = export_sequence_svg(
+            page, pid, export_root / "sequence-comparison-after-reopen.svg")
+        export_evidence["structure_png_after_reopen"] = export_structure_png(
+            page, pid, export_root / "structure-after-reopen.png")
         page.screenshot(path=str(output_dir / "neutralization-plot-after-reopen.png"))
 
     restarted = run(path, output_dir, True, executable, resume, window_size=(1360, 900))

@@ -44,7 +44,7 @@
               ],
               "amino_acid": "F"
             },
-            "structure_id": "5d8b866b8d2c4f8b84b8b50d01bf772f"
+            "structure_id": "8672619fa62d4c16bf389a21d40ad921"
           },
           "Light chain": {
             "entity": "2",
@@ -64,7 +64,7 @@
               ],
               "amino_acid": "Q"
             },
-            "structure_id": "d9855cce81a3460f90cbefda0fa23ac4"
+            "structure_id": "c45d73dedb694d789ecd7a9db91ff94f"
           }
         }
       },
@@ -110,7 +110,7 @@
               ],
               "amino_acid": "I"
             },
-            "structure_id": "571e9b1f901c4c87baf255ebf4b84669"
+            "structure_id": "70faecfe9d7e4c28b1f5d89dbcf9514f"
           },
           "Light chain": {
             "entity": "2",
@@ -131,7 +131,7 @@
               ],
               "amino_acid": "Q"
             },
-            "structure_id": "0b7ea7a6aa88428684445d43362353a6"
+            "structure_id": "7cb9da27b40f423caf5f9dddc986557d"
           }
         }
       }
@@ -319,7 +319,7 @@
       },
       "exports": {
         "csv_before_reopen": {
-          "sha256": "f3ef6c8297cb313429ba881e9f7d73867378301b4f8bea3ebeeb60a1dd62dddf",
+          "sha256": "a3bc8c0c3c2251b75fb1187c289178b11a7be5d42760f671e98c4b76619ae7d0",
           "bytes": 2112,
           "bom": true,
           "record_count": 4,
@@ -327,7 +327,7 @@
             {
               "Record type": "Observation",
               "Candidate": "C098 · 1.3 months",
-              "Candidate ID": "2fcad1e4401b435389a3bf83e71c3c15",
+              "Candidate ID": "0bf3f90341d644cea1523ec4596328da",
               "Metric": "SARS-CoV-2 pseudovirus neutralization IC50",
               "Value": "1551.0",
               "Unit": "ng/mL",
@@ -351,7 +351,7 @@
             {
               "Record type": "Observation",
               "Candidate": "C099 · 6.2 months",
-              "Candidate ID": "5528628fc32d47bebcb9a1078d4e1506",
+              "Candidate ID": "dcb0a450c42d462885824938c6e3e297",
               "Metric": "SARS-CoV-2 pseudovirus neutralization IC50",
               "Value": "27.0",
               "Unit": "ng/mL",
@@ -375,7 +375,7 @@
             {
               "Record type": "Summary",
               "Candidate": "C098 · 1.3 months",
-              "Candidate ID": "2fcad1e4401b435389a3bf83e71c3c15",
+              "Candidate ID": "0bf3f90341d644cea1523ec4596328da",
               "Metric": "SARS-CoV-2 pseudovirus neutralization IC50",
               "Value": "1551.0",
               "Unit": "ng/mL",
@@ -399,7 +399,7 @@
             {
               "Record type": "Summary",
               "Candidate": "C099 · 6.2 months",
-              "Candidate ID": "5528628fc32d47bebcb9a1078d4e1506",
+              "Candidate ID": "dcb0a450c42d462885824938c6e3e297",
               "Metric": "SARS-CoV-2 pseudovirus neutralization IC50",
               "Value": "27.0",
               "Unit": "ng/mL",
@@ -423,7 +423,7 @@
           ]
         },
         "csv_after_reopen": {
-          "sha256": "f3ef6c8297cb313429ba881e9f7d73867378301b4f8bea3ebeeb60a1dd62dddf",
+          "sha256": "a3bc8c0c3c2251b75fb1187c289178b11a7be5d42760f671e98c4b76619ae7d0",
           "bytes": 2112,
           "bom": true,
           "record_count": 4,
@@ -431,7 +431,7 @@
             {
               "Record type": "Observation",
               "Candidate": "C098 · 1.3 months",
-              "Candidate ID": "2fcad1e4401b435389a3bf83e71c3c15",
+              "Candidate ID": "0bf3f90341d644cea1523ec4596328da",
               "Metric": "SARS-CoV-2 pseudovirus neutralization IC50",
               "Value": "1551.0",
               "Unit": "ng/mL",
@@ -455,7 +455,7 @@
             {
               "Record type": "Observation",
               "Candidate": "C099 · 6.2 months",
-              "Candidate ID": "5528628fc32d47bebcb9a1078d4e1506",
+              "Candidate ID": "dcb0a450c42d462885824938c6e3e297",
               "Metric": "SARS-CoV-2 pseudovirus neutralization IC50",
               "Value": "27.0",
               "Unit": "ng/mL",
@@ -479,7 +479,7 @@
             {
               "Record type": "Summary",
               "Candidate": "C098 · 1.3 months",
-              "Candidate ID": "2fcad1e4401b435389a3bf83e71c3c15",
+              "Candidate ID": "0bf3f90341d644cea1523ec4596328da",
               "Metric": "SARS-CoV-2 pseudovirus neutralization IC50",
               "Value": "1551.0",
               "Unit": "ng/mL",
@@ -503,7 +503,7 @@
             {
               "Record type": "Summary",
               "Candidate": "C099 · 6.2 months",
-              "Candidate ID": "5528628fc32d47bebcb9a1078d4e1506",
+              "Candidate ID": "dcb0a450c42d462885824938c6e3e297",
               "Metric": "SARS-CoV-2 pseudovirus neutralization IC50",
               "Value": "27.0",
               "Unit": "ng/mL",
@@ -534,6 +534,27 @@
           "dimensions": [
             1920,
             1200
+          ]
+        },
+        "sequence_svg_after_reopen": {
+          "sha256": "e3cdbc0eb9222985855ac2f70dfd352ad9afd65997bc65f1a648329a9b1cffb1",
+          "bytes": 13793,
+          "format": "SVG",
+          "view_box": "0 0 1080 406",
+          "candidate_labels": [
+            "C099 · 6.2 months / Heavy chain",
+            "C098 · 1.3 months / Heavy chain"
+          ],
+          "selected_query_position": 27,
+          "visible_alignment_matches": true
+        },
+        "structure_png_after_reopen": {
+          "sha256": "0634f4a8efdadbfa7a69b5f682657548c4c8e25b26736c3acb84673f430f784d",
+          "bytes": 1113859,
+          "format": "PNG",
+          "dimensions": [
+            1598,
+            734
           ]
         }
       },
