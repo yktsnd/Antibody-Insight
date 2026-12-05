@@ -15,6 +15,16 @@ AC-14の追加経路として、GDPa1公開トラスツズマブ親にだけ公�
 
 さらに異なるタンパク質3候補でSAP+CAIの[構造+配列Ward k=2実GUI再走](../evidence/windows/priority-two/feature-space-structural-ward-final-20261205/summary.json)を確認した。GUIの群色凡例、点からbevacizumab Light chain/7V5N Chain Aへの移動、再開、PNGを目視した。Titerは状態表示のみで、SAP未登録6候補は非補完で除外した。群の生物学的意味やAAindex/物性特徴選択は未確認のためR-28/AC-14/V-08は部分のまま。
 
+## 2026-12-05 R-21 pH・primer Tm source GUI追加証拠
+
+| ID | 今回の対応 | 証拠 | 判定・限界 |
+|---|---|---|---|
+| Q21 / R-21 | `MA`のpH 5電荷と、プラスミド選択範囲3–11 ntのTmをsource GUIで操作・数値照合。 | [再走JSON](../evidence/windows/priority-two/r21-properties-20261205/source/summary.json)<br>[電荷値](../evidence/windows/priority-two/r21-properties-20261205/source/protein-charge-metric.png)<br>[Tm値](../evidence/windows/priority-two/r21-properties-20261205/source/selected-range-primer-tm-value.png)<br>[再走手順](../../tests/r21_properties_replay.py) | R-21の基本計算表示の部分確認。合成入力のみ。Viewer全機能・全指標の対応や実験Tmを示さない。 |
+| AC-17 | 別sourceプロセスで選択範囲とpH設定が復元されることを確認。 | [再開状態](../evidence/windows/priority-two/r21-properties-20261205/source/summary.json)<br>[再開後GUI](../evidence/windows/priority-two/r21-properties-20261205/source/charge-after-project-reopen.png) | 計算範囲・pH設定だけの部分確認。Project全状態・全入出力・backup/restoreを含むAC-17全体は未判定。 |
+| V-07 | GUIがBiopython計算結果を表示し、選択範囲・計算条件をTm APIへ渡すことを確認。 | 上記JSON、[`test_properties.py`](../../tests/test_properties.py) | 表示・bridgeの部分確認。GUI比較は同一の計算実装を参照し、独立科学検証、PCR条件、Viewer数値一致は未確認。 |
+| V-11 | WebView2 158.0.4370.45でsource GUIを2プロセス起動し、JavaScript例外0・外部HTTP要求0。 | 上記JSON、[`desktop_replay.py`](../../tests/desktop_replay.py) | source起動の部分確認。配布exe、性能、別ウィンドウ動作は未判定。 |
+| AC-01 / AC-03 / V-01 | 今回の合成GenBank例はSnapGene `.dna`を用いず、Viewer対照も行っていない。 | 今回の証拠はこれらの受入・技術検証には算入しない。 | 未合格・未確認のまま。 |
+
 ## 最新の優先③分離窓証拠
 
 Q5・Q9・Q17・Q19・Q33・Q34、R-08・R-09、AC-17・AC-18、V-09・V-11・V-17に対応する[Q22反映後の現行配布版再走](../evidence/windows/priority-three/post-q22-package-20261204/summary.json)。この公開データ経路ではソース版/配布版のGUIを確認済み。AC-17/18は当該経路の部分確認であり、要求全体の受入判定は未完了。AC-23、研究者本人受入、複数モニター/DPIは依頼者指定により対象外。
