@@ -2208,3 +2208,19 @@ Propertiesに蛋白質専用のCharge at pH入力を加え、計算値ラベル�
 2026-12-05に`tests/test_properties.py`と`tests/test_desktop_windows.py`を`-B -p no:cacheprovider`で実行し14件が2.42秒で成功。MAのpH 5では端末基式の期待値と一致し、pH 7既存値を維持する。範囲外、NaN/Inf、bool、文字列、float変換範囲外は拒否される。view stateをProject SQLiteへ保存して読み直す単体テストも成功した。`node --check`（properties.js/workbench.js）、Python AST、HTMLParser、`git diff --check`が成功した。
 
 実アプリのpH入力、候補変更をまたぐ選択同期、プロセス再起動後の操作確認は未実施であり、AC-02/17の合格には算入しない。実GUIはComputer Use初期化のpath error、空き容量は直近でC: 115,802,112 bytes、G: 110,010,368 bytesのため再走しない。
+
+## 2026-12-05 R-21 primer melting temperature
+
+### 変更前スコープ
+
+Q21のSnapGene Viewer相当の基本指標、R-21のprimer Tmを根拠とする。AC-01/03の`.dna`・プラスミド配列観察に関連し、現行SnapGeneの式・機能境界V-01と配列計算定義V-07は継続扱い。SequencesでDNA範囲を選択し、PropertiesのScopeをSelected rangeにしてPrimer Tmを計算する。入力は選択塩基、Na+濃度（mM）、primer濃度（nM）、出力は推定温度（°C）・長さ・計算条件。初期値は公式SnapGeneのPCR primer前提50 mM Na+、0.25 µMに合わせるが、実装はBiopythonの`Tm_NN`でありSnapGeneの算法一致とは主張しない。
+
+正常例は`ATGCGTACGTTAGCTAGCTAGG`、50 mM Na+、250 nM primerでBiopythonの最近接塩基対モデルを再現すること。境界は2–200 nt、ACGTのみ、有限正値の条件とし、配列中の曖昧塩基・長さ外・無効濃度を拒否する。選択塩基全体を完全にアニーリングする区間とみなし、ミスマッチ、5′非結合tail、loop、ヘアピン/二次構造はモデル化しない。SnapGeneが最近接塩基対法、50 mM Na+、0.25 µM PCR primerを示す出典は[公式Tm説明](https://support.snapgene.com/hc/en-us/articles/10242720294036-How-does-SnapGene-estimate-oligonucleotide-primer-melting-temperatures-Tm)、Biopython引数の濃度単位と最近接塩基対APIは[公式API](https://biopython.org/docs/dev/api/Bio.SeqUtils.MeltingTemp.html)。
+
+### 実装結果・評価
+
+DNA PropertiesにSelected rangeを追加し、該当範囲が選ばれた時だけPrimer Tm estimateを表示する。1-based start/endをDesktop bridgeが対象DNAへ照合し、結果に長さ・Na+・primer濃度を返す。固定既定値だけの出力ではなくNa+とprimer濃度を利用者が指定できる。プロダクト表示は英語。
+
+2026-12-05の`tests/test_properties.py`、`tests/test_desktop_windows.py`は16件が1.90秒で成功。22 nt例は57.7215789707 °C。条件変更でTmが変わり、不正配列・長さ外・非正値/非有限/範囲外条件は拒否。bridgeテストは1-based 3–24の選択が22 ntだけを計算し、範囲外・逆転・bool座標を拒否することを確認した。JavaScript構文検査と`git diff --check`も成功。
+
+実GUIで範囲選択→Selected range→Tm計算を操作した証拠、`.dna`に既存primer annotationがある実データ照合、SnapGene現行Viewerとの数値差分、PCR bufferのMg/dNTP条件を含む独立実験照合は未実施。これは最近接塩基対による局所Tm推定であり、primer design、最適annealing温度、SnapGene算法の再実装とは扱わない。AC-01/03、V-01/07は未合格のまま。GUI基盤はComputer Useのkernel assets path errorで起動できず、直近のC/G空きは115,834,880/110,010,368 bytes。

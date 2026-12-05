@@ -1,5 +1,7 @@
 import time
-from threading import local
+from threading import RLock, local
+
+import pytest
 
 from antibody_insight import desktop as desktop_module, project
 from antibody_insight.desktop import Desktop, WindowAPI, merge_view_changes
@@ -133,6 +135,22 @@ def test_property_ph_is_saved_with_the_workspace_view(tmp_path):
     desktop.save_view(desktop._session, {"component": "protein-a", "propertyPH": 5.25})
 
     assert project.summary(database)["state"]["propertyPH"] == 5.25
+
+
+def test_primer_tm_uses_selected_dna_coordinates_and_rejects_invalid_ranges():
+    desktop = object.__new__(Desktop)
+    desktop._lock = RLock()
+    desktop._path = object()
+    desktop._session = "session"
+    desktop._inspected = {"id": "dna", "kind": "DNA", "seq": "GGATGCGTACGTTAGCTAGCTAGGCC"}
+
+    result = desktop.calculate_primer_tm("session", "dna", 3, 24)
+
+    assert (result["start"], result["end"], result["length"]) == (3, 24, 22)
+    assert result["tm_c"] == pytest.approx(57.721578970710254)
+    for start, end in ((0, 1), (1, 27), (24, 3), (True, 3)):
+        with pytest.raises(ValueError):
+            desktop.calculate_primer_tm("session", "dna", start, end)
 
 
 def test_detached_window_uses_the_running_loopback_asset_server(monkeypatch):

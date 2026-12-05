@@ -7,6 +7,7 @@ from Bio import __version__ as biopython_version
 from Bio.Data.PDBData import protein_letters_3to1
 from Bio.SeqUtils import molecular_weight
 from Bio.SeqUtils.IsoelectricPoint import IsoelectricPoint
+from Bio.SeqUtils.MeltingTemp import Tm_NN
 from Bio.SeqUtils.ProtParam import ProteinAnalysis
 from Bio.SeqUtils.ProtParamData import kd
 
@@ -71,6 +72,33 @@ def dna_sample_amount(mass_ng,volume_ul,molecular_weight_da):
         raise ValueError("These inputs produce a result outside the supported numeric range.")
     return dict(mass_ng=mass_ng,volume_ul=volume_ul,concentration_ng_ul=concentration,copies=copies,
                 copies_per_ul=copies_per_ul,method="Avogadro constant · dsDNA average molecular mass")
+
+
+def estimate_primer_tm(sequence,sodium_mM=50.0,primer_nM=250.0):
+    """Estimate an annealed DNA oligo Tm with Biopython's nearest-neighbor model."""
+    if not isinstance(sequence,str):
+        raise ValueError("Select an unambiguous DNA range of 2–200 nt.")
+    sequence=sequence.upper()
+    if not 2<=len(sequence)<=200 or any(base not in "ACGT" for base in sequence):
+        raise ValueError("Select an unambiguous DNA range of 2–200 nt.")
+    values=(sodium_mM,primer_nM)
+    if any(isinstance(value,bool) or not isinstance(value,(int,float)) for value in values):
+        raise ValueError("Sodium and primer concentrations must be positive finite numbers.")
+    try:
+        sodium_mM,primer_nM=map(float,values)
+    except OverflowError as error:
+        raise ValueError("Sodium and primer concentrations must be positive finite numbers.") from error
+    if (not isfinite(sodium_mM) or not isfinite(primer_nM) or
+            not 0<sodium_mM<=1000 or not 0<primer_nM<=1_000_000):
+        raise ValueError("Sodium and primer concentrations are outside supported ranges.")
+    try:
+        temperature=float(Tm_NN(sequence,dnac1=primer_nM,dnac2=0,Na=sodium_mM,saltcorr=5))
+    except (OverflowError,ValueError,ZeroDivisionError) as error:
+        raise ValueError("The selected sequence and conditions do not yield a finite Tm.") from error
+    if not isfinite(temperature):
+        raise ValueError("The selected sequence and conditions do not yield a finite Tm.")
+    return dict(tm_c=temperature,length=len(sequence),sodium_mM=sodium_mM,primer_nM=primer_nM,
+                method="Biopython Tm_NN · salt correction 5")
 
 
 def dna_window(sequence,position,circular):
