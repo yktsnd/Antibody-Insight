@@ -1,0 +1,41 @@
+{
+  "source_gui": {
+    "pass": true,
+    "webview": "158.0.4370.45",
+    "errors": [],
+    "observations": {}
+  },
+  "reopen_gui": {
+    "pass": true,
+    "webview": "158.0.4370.45",
+    "errors": [],
+    "observations": {}
+  },
+  "input": "linear-restriction-test.gb",
+  "input_sha256": "241d8bce7c6c9e2e6b2a351359c55d2b00392871835112818bdaeebbaba9ae32",
+  "sequence_length": 46,
+  "topology": "linear",
+  "enzyme": "EcoRI",
+  "source_url": null,
+  "site_count": 1,
+  "external_http_requests": 0,
+  "observations": {
+    "selection": {
+      "enzyme": "EcoRI",
+      "sequence_range": [
+        21,
+        26
+      ],
+      "orientation": "forward",
+      "wraps_origin": false,
+      "cut_after": [
+        21
+      ],
+      "map_canvas_sites": 1
+    },
+    "resume": {
+      "enzyme_restored": true,
+      "sequence_selection_restored": true
+    }
+  }
+}

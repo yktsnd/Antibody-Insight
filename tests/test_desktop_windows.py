@@ -153,6 +153,27 @@ def test_primer_tm_uses_selected_dna_coordinates_and_rejects_invalid_ranges():
             desktop.calculate_primer_tm("session", "dna", start, end)
 
 
+def test_restriction_search_uses_registered_sequence_and_topology():
+    desktop = object.__new__(Desktop)
+    desktop._lock = RLock()
+    desktop._path = object()
+    desktop._session = "session"
+    desktop._inspected = {
+        "id": "dna", "kind": "DNA", "seq": "A" * 20 + "GAATTC" + "C" * 20,
+        "topology": "circular",
+    }
+
+    result = desktop.find_restriction_sites("session", "dna", "EcoRI")
+
+    assert result["component"] == "dna"
+    assert result["topology"] == "circular"
+    assert result["sites"][0]["start"] == 21
+    assert result["sites"][0]["cuts"] == [{"first_3prime_base": 22, "cut_after": 21}]
+    with pytest.raises(ValueError, match="DNA sequence"):
+        desktop._inspected["kind"] = "AA"
+        desktop.find_restriction_sites("session", "dna", "EcoRI")
+
+
 def test_detached_window_uses_the_running_loopback_asset_server(monkeypatch):
     class Event:
         def __iadd__(self, handler):
