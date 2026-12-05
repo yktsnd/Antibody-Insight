@@ -1,6 +1,6 @@
 import pytest
 
-from antibody_insight.properties import inspect, sequence_summary
+from antibody_insight.properties import dna_sample_amount, inspect, sequence_summary
 
 
 def test_ambiguous_dna_and_circular_gc_use_distinct_denominators():
@@ -8,7 +8,7 @@ def test_ambiguous_dna_and_circular_gc_use_distinct_denominators():
     result = inspect(detail, 1, 11, 1)
     assert result["summary"] == {
         "length": 11, "known": 10, "gc": 10, "counts": {"G": 10, "N": 1},
-        "mass": None, "circular": False,
+        "mass": None, "ds_mass": None, "circular": False,
     }
     assert result["track"][0] == {
         "position": 1, "letter": "G", "value": 50, "count": 21, "known": 20, "gc": 10,
@@ -30,6 +30,22 @@ def test_mass_and_ionization_match_known_small_molecules():
     assert summary["charge7"] == pytest.approx(.5 - 1 / (1 + 10 ** (3.55 - 7)))
     assert summary["extinction"] == 0
     assert sequence_summary("AWYCC", "AA")["extinction"] == 5500 + 1490
+
+
+def test_double_stranded_dna_mass_and_mass_derived_sample_estimates():
+    linear=sequence_summary("ACGT","DNA")
+    circular=sequence_summary("ACGT","DNA",True)
+    assert linear["mass"] == pytest.approx(1253.8027)
+    assert linear["ds_mass"] == pytest.approx(2507.6054)
+    assert circular["ds_mass"] == pytest.approx(2471.5748)
+    estimate=dna_sample_amount(100,10,20000)
+    assert estimate["concentration_ng_ul"] == pytest.approx(10)
+    assert estimate["copies"] == pytest.approx(3.01107038e12)
+    assert estimate["copies_per_ul"] == pytest.approx(3.01107038e11)
+    for values in ((0,10,20000),(100,0,20000),(100,10,float("inf")),(True,10,20000),
+                   (10**1000,1,20000),(1e308,1e-308,20000)):
+        with pytest.raises(ValueError):
+            dna_sample_amount(*values)
 
 
 def test_residue_track_retains_unknowns_and_original_positions():

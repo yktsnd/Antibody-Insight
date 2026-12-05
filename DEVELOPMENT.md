@@ -2172,3 +2172,23 @@ proxy-toolsはインストールMETADATAとPyPI 0.1.0がMITを示す一方、現
 ### 追記: proxy-toolsの手動出典通知
 
 upstream repositoryのLICENSE.txtをthird_party/manual-license-notices/proxy_tools-0.1.0-upstream-LICENSE.txtへ原文保存した。サイズ1,436 bytes、SHA-256 a428fb8a2e762af3eb0a6edbbb88e9b42ccfee80fd9b423958bcacf9b9abbfe4。出典、ハッシュ、version/tag未照合、MIT/BSD表記不一致をthird_party/runtime-license-supplements.jsonに記録し、collect_runtime_licenses.py --checkがファイルhashを検査する。配布物へのsource inclusionはthird_party既存のadd-data設定に含まれるが、現行ZIPは未再ビルド。
+
+## 2026-12-05 R-21 DNA基本指標・試料量換算
+
+### 根拠・範囲
+
+Q21の「SnapGene Viewerで算出できる指標は算出できるようにしたい」という本人発言と、R-21の基本指標候補（配列長、GC、塩基組成、分子量、質量・濃度・コピー数）を根拠とする。AC-01（`.dna`受領）とAC-03（プラスミド全体から個別コドンへの観察）は関連する実業務シナリオとして追跡する。V-01の現行SnapGene Viewerとの厳密な対応、V-02の`.dna`相互運用性は未確定のまま維持する。
+
+対象操作はSequencesペインでDNAを選び、Propertiesを開き、対象範囲を確認すること。入力は登録済みDNAの全体または表示範囲、topology、試料質量（ng）、試料体積（µL）。出力はA/C/G/T組成（既知塩基を分母とする割合）、既存ssDNA平均質量、新しいdsDNA平均分子量、質量から推定した濃度（ng/µL）・コピー数・コピー数/µL。製品表示は英語とする。
+
+### 科学的定義・境界
+
+Biopythonの`molecular_weight`は既定値が一本鎖であるため、既存ssDNA値を維持したまま`double_stranded=True`の別値を加えた。全長が環状DNAの場合だけdsDNA計算にも環状topologyを適用し、部分範囲は線状二本鎖として扱う。未確定塩基がある場合は分子量と試料換算を利用不可とする。試料換算は平均分子量（Da=g/mol）、Avogadro定数、質量・体積を使う理論推定であり、純度や実測コピー数を保証しない。部分範囲を入力した場合は、その範囲自体が精製二本鎖分子であるという仮定を画面に示す。配列分子量の定義は[Biopython公式API](https://biopython.org/docs/latest/api/Bio.SeqUtils.html)を参照。
+
+追加境界検査（Q21/R-21、AC-01/03関連、V-01/02未合格の扱いは維持）：入力値が個別には有限でも、極端な質量・体積比で派生する濃度またはコピー数が数値範囲を超える場合は結果を表示せず入力エラーとする。正常例は100 ng/10 µL、境界例は1e308 ng/1e-308 µLおよび整数float変換範囲外。
+
+### 実測・未検証
+
+`tests/test_properties.py`の局所回帰4件が成功（2026-12-05、0.11秒）。ACGT 4 ntの線状dsDNAは2507.6054 Da、環状dsDNAは2471.5748 Da。20,000 Daの分子を100 ng/10 µLとした計算例は10 ng/µL、3.01107038×10^12 copies、3.01107038×10^11 copies/µL。非正値・無限大・bool入力、派生値のoverflow、float変換範囲外を拒否する。`node --check antibody_insight/ui/properties.js`とPython AST検査は成功。pytestは`-B -p no:cacheprovider`で実行し、今回の実行によるbytecode・pytest cache生成を避けた。初回試験の2失敗は既存期待値の誤記と返却schema拡張による期待データ不足であり、期待値を修正後に再走した。
+
+実画面の操作、.dna実データでの算出照合、配布版、現行SnapGene Viewerとの指標差分、実測試料による濃度・コピー数の独立照合は未実施。Computer Use初期化もkernel assetsのパス不存在で失敗し、GUI操作は行っていない。AC-01/03、V-01/02の合格証拠には算入しない。記録時点のCドライブ空きは122,081,280 bytes、Gは115,974,144 bytesであり、ビルド・GUI再生は容量回復まで保留。以前のキャッシュ削除は自動審査で拒否され、今回も削除していない。原因未確認の空き容量減少をこの実装や小容量差分に帰属させない。

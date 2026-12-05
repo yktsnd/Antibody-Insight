@@ -974,6 +974,25 @@ class Desktop:
             self._check(session)
         return value
 
+    def dna_sample_amount(self,session,component,start,end,mass_ng,volume_ul):
+        from .properties import dna_sample_amount,inspect
+        with self._lock:
+            self._check(session)
+            detail=self._inspected
+            if not detail or detail["id"]!=component:
+                detail=project.component_detail(self._path,component)
+        if detail["kind"]!="DNA":
+            raise ValueError("Sample amount estimates require a DNA sequence.")
+        summary=inspect(detail,start,end,start)["summary"]
+        if summary["ds_mass"] is None:
+            raise ValueError("A complete, unambiguous DNA sequence is required for molecular mass.")
+        result=dna_sample_amount(mass_ng,volume_ul,summary["ds_mass"])
+        result.update(molecular_weight_da=summary["ds_mass"],start=start,end=end,
+                      topology="circular" if summary["circular"] else "linear")
+        with self._lock:
+            self._check(session)
+        return result
+
     def codon_metric_options(self,session,component):
         from . import codon_metrics
         with self._lock:
