@@ -2244,3 +2244,19 @@ DNA PropertiesにSelected rangeを追加し、該当範囲が選ばれた時だ�
 ### 検証生成物と空き容量
 
 再走用DBとWebView2プロファイルは`TemporaryDirectory`を用い、両プロセス終了後に自動削除された。実行後、`antibody-insight-r21-gui-*`と`antibody-insight-webview-replay-*`の残留はなかった。今回の再走は`-B`で起動し、pytestを実行していない。既存のpytest関連残量は、`%TEMP%\pytest-of-yukis`が18ファイル・1,351,680 bytes、`.pytest_cache`が4ファイル・1,069 bytes、`tests/__pycache__`が10ファイル・193,800 bytes。以前の再帰削除は自動レビューで拒否されており、これら既存物は削除・迂回操作をしていない。再走後の実測空き容量はC: 104,009,728 bytes、G: 98,807,808 bytes。証拠PNG・開発記録の追加分は合計239,662 bytes。
+
+## 2026-12-05 R-21 実SnapGeneバイナリ上のTm GUI照合（変更前スコープ）
+
+Q21/R-21のプライマーTm、AC-01のSnapGene `.dna`取り込み、V-01/07/11の機能境界・計算・source GUIに対し、既存のBiopython 1.88公開`sample-d.dna`（SHA-256 `9f2b69c06c2a49f23bd41d02672fbd4ee037ce8b575e754be79bac9834130fa3`）をimport dialog経由で取り込み、注釈付きFeatureA内の1-based範囲50–71を選択してTmを表示する。期待配列は`CATAGCTGCTGGAAGCTAACGA`、50 mM Na+・250 nM primerでPython参照値58.4148556928 °C。正常例は選択・注釈・source bytes/hash保持とGUI値の一致。長さ・塩基・条件の境界は既存`test_properties.py`の単体検査を参照する。公開parser fixtureは研究抗体・実験配列ではないため、AC-01/03全体、SnapGene Viewer数値対照、独立PCR妥当性の合格にはしない。ローカルsource版だけを使い、実験値を作らず、再走JSON/PNGを別の優先②証拠フォルダーに出力する。
+
+## 2026-12-05 R-21 実SnapGeneバイナリTm実GUI再走
+
+### 実測結果
+
+`tests/public_snapgene.py`を拡張し、Biopython 1.88公開`sample-d.dna`をアプリのimport dialogから読み込んだ。原本SHA-256は`9f2b69c06c2a49f23bd41d02672fbd4ee037ce8b575e754be79bac9834130fa3`、1,000 nt・linear。FeatureA promoter（50–150、forward）内の50–71（`CATAGCTGCTGGAAGCTAACGA`、22 nt）を選び、50 mM Na+・250 nM primerで画面Tm`58.41 °C`をBiopython参照値58.4148556928 °Cと照合した。source bytesとhashが取り込みProject内に保持され、別sourceプロセス再開後も範囲50–71を復元し、Tmを再計算して同じ表示値となった。WebView2 158.0.4370.45、JavaScript例外0、外部HTTP要求0。全画面と値切り出しPNG、集約JSONを`docs/evidence/windows/priority-two/r21-properties-20261205/public-dna/`へ保存し、目視確認した。
+
+### 判定と制約
+
+これは実SnapGeneバイナリ形式のsource GUI操作確認だが、入力はライブラリの公開parser fixtureで、研究者の抗体plasmidや実験データではない。Excel入力も独立に入力した長さ1,000 ntで、assayではない。よってAC-01の研究実務受入全体、AC-03の全プラスミドからコドンへの粒度往復、V-01の現行SnapGene Viewerとの数値/機能対照、V-02の書き出し互換、V-07の独立科学検証、配布exe受入を合格にしない。Tm計算は選択配列を完全アニーリング領域と仮定したBiopythonモデルであり、SnapGeneの値と同一とは主張しない。
+
+一時Projectと分離WebView2プロファイルはrun終了時に削除され、今回のprefixのTemp残留は0件。今回も`-B`で実行し、pytest cache/bytecodeを生成していない。終了直後のC:空き104,853,504 bytes、G:99,610,624 bytes。既存pytest関連残量と削除阻害は上の記録のまま。
