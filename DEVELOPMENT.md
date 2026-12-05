@@ -2098,3 +2098,21 @@ row 037/134は位置100のY/Gのみが互いに異なる。CSV値はそれぞれ
 ### 実装と検証
 
 tests/desktop_replay.pyのsource childへsys.dont_write_bytecodeとPYTHONDONTWRITEBYTECODE=1を設定した。変更後にAbBiBench参照構造GUI再走をTemporaryDirectory出力で再実行して合格し、venv bytecodeは前後とも4,754 files/57,316,473 bytes、Project/WebView/Playwright一時領域は終了後0件。標準回帰294件も21.57秒で合格し、現存のtests/__pycache__ 10 files/193,800 bytes、.pytest_cache 4 files/1,069 bytes、pytest Temp 78 files/3,323,232 bytesは変化なし。GUI一時実行中のC:空きは258,396,160から257,794,048 bytesへ602,112 bytes減ったが、計測したTemporaryDirectoryの残存は0で減少要因は特定できない。既存cache・証拠の削除は行っていない。
+
+## 2026-12-05 優先③ 分離Sequence/Structure窓の実データ再走
+
+### 変更前スコープ
+
+根拠はQ5、Q9、Q17、Q19、Q33、Q34、R-08、R-09、AC-17、AC-18、V-09、V-11、V-17。12月4日に記録された配布版確認はその時点のビルドに限定されるため、12月5日現在のsource GUIを別に再走する。製品コードはこの作業では変更しない。
+
+入力は公開2H2/3C1 pseudovirus neutralizationデータとPDB 7DK4/7DCC。正常例はPlot候補から3C1を選び、重鎖IMGT CDR3の96–108をSequenceとStructureの分離窓で同期し、構造クリック・双方向カメラ操作・別プロセス再開・4ペインへの再結合を行う。境界例は未観測の配列位置1を構造座標へ誤対応させないこと、非連続または座標未割当の範囲操作で既存選択を壊さないこと、分離中も隠した構造窓を不必要に再読込しないこと。対象環境は単一モニターであり、複数モニター/DPIとAC-23長時間安定性は依頼者指定により対象外。
+
+出力はsource GUIの再走JSONと、初回のSequence/Structure分離画面、再開後、再結合後の画面。公開構造、Project、WebView2 profile、その他の再走出力はTemporaryDirectory内に置き、画面証拠4枚と集約JSONのみ残す。
+
+### 実測結果・評価
+
+現在のHEAD `d67ab91`上で`tests/public_detached_panes_replay.py`のsource経路を実行。2H2は0.025 µg/mL、3C1は0.508 µg/mLとして表示され、3C1のIMGT 58は7DCC Chain A author residue 53へ対応した。構造を選ぶとPlot・Sequence・Structureの対象が揃い、位置1は座標未割当のまま、位置53では堆積座標へ戻る。IMGT CDR3 96–108の13位置全てが座標を持つこと、8カメラ値の双方向同期、候補固有カメラの復元、両窓の並列配置を確認した。別プロセス後も3C1・測定値・座標・カメラ・分離状態・ウィンドウ矩形を復元し、選択範囲を保ってSequence/Structure両窓をDockし、4ペイン状態へ戻せた。Structure非表示時は隠した構造窓を再読込しない。WebView2 158.0.4370.45、再走結果`pass=true`、`errors=[]`。4画面を目視確認した。
+
+保存証拠は[集約JSON](docs/evidence/windows/priority-three/detached-source-rerun-20261205/summary.json)、[分離Sequence](docs/evidence/windows/priority-three/detached-source-rerun-20261205/detached-sequences-3c1-cdr3.png)、[分離Structure](docs/evidence/windows/priority-three/detached-source-rerun-20261205/detached-structures-3c1-cdr3.png)、[再開後Sequence](docs/evidence/windows/priority-three/detached-source-rerun-20261205/detached-sequences-after-restart.png)、[再結合後4ペイン](docs/evidence/windows/priority-three/detached-source-rerun-20261205/workspace-after-dock.png)。PDBは7DK4が3,482,871 bytes、SHA-256 `764a3dc4687020a933a1d0f359986234f1211bc601b63c4dfeed85ad3a23638a`、7DCCが3,556,227 bytes、SHA-256 `c6ec0d3b5d7fd99869843cc690dd58a713f80fb7341f9867d14c2ebcece2e568`。初回走行はGUI自体が合格した後に記録ラッパーがJSONキーを誤認して証拠保存前に終了したため、判定キーを修正して再走した。これは製品障害ではない。今回の再走はsource GUIのみで、配布版の現行source同期は未検証。
+
+再走前C:空きは251,858,944 bytes、再走後249,761,792 bytes（2,097,152 bytes減）。その後の測定は248,905,728 bytes。venv bytecodeは4,754 files/57,316,473 bytes、tests bytecodeは10 files/193,800 bytesで直前の基準から変化なし。再走のTemporaryDirectoryは0件。今回の証拠は4 PNGとJSONに限定した。C:空きの減少要因は断定せず、既存cache・過去の証拠は削除していない。現状では配布再ビルドを開始せず、V-11 sourceのみの部分証拠として扱う。AC-17/18、R-08/09、V-09/11/17は当該公開データ経路の部分確認であり、要求全体の合格とはしない。
