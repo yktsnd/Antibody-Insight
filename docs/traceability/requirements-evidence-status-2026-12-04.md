@@ -361,3 +361,11 @@ GDPa1、AAindex1、7V5Nのraw files、Project、WebView2 profile、pytest basete
 |V-09|円環塩基位置[14,15,1]→翻訳残基1の座標連動を単体・実GUIで照合。|塩基から翻訳残基への一経路のみ。成熟配列、番号付け、構造座標との統合は未確認でV-09全体は未判定。|
 
 [再走JSON](../evidence/windows/priority-two/circular-cds-wrap-20261205/summary.json)<br>[codon GUI](../evidence/windows/priority-two/circular-cds-wrap-20261205/origin-wrapping-codon.png)<br>[reopen GUI](../evidence/windows/priority-two/circular-cds-wrap-20261205/origin-wrapping-after-reopen.png)<br>[再走スクリプト](../../tests/circular_cds_replay.py)<br>[合成GenBank](../../tests/fixtures/cds_circular_origin_wrap.gb)
+
+## 2026-12-05 公開成熟ペアの出力保存・再開後照合（追加証拠）
+
+|対応|実測|証拠|判定・残り|
+|---|---|---|---|
+|Q3/Q5/Q7・R-17・AC-06|C098/C099のReference measured IC50 1551/27 ng/mLをPlot・候補選択・配列差・7N3G/7N3H構造で往復。source/restart GUI pass、WebView2 158.0.4370.45、ページ例外0。|[再走JSON](../evidence/windows/priority-two/ac06-c098-c099-20261205/workflow.json)<br>[配列差](../evidence/windows/priority-two/ac06-c098-c099-20261205/source/aligned-f27i.png)|同一の自然成熟ペアと測定系列の部分確認。F27I単独因果効果やAC-06全体は主張しない。|
+|R-34・AC-24（部分）|GUIのResults CSVを再開前後に保存。各2,112 bytes、SHA-256一致。Observation 2行・Reported Summary 2行に値、単位、条件、出典、n、ファイル行/Hashを保持し、未報告誤差・時点・replicateは空欄。再開後GUIからPlot PNGを出力し1920×1200を確認。|[Plot PNG出力後](../evidence/windows/priority-two/ac06-c098-c099-20261205/source/neutralization-plot-after-reopen.png)<br>[Plot選択状態](../evidence/windows/priority-two/ac06-c098-c099-20261205/source/neutralization-plot-selected-c099.png)|当該CSV/PNGと当該データのみ。配列比較図、構造画像、計算結果等の全形式・全要件は未確認。|
+|AC-17（部分）・V-09/V-17（部分）|別プロセス再開後にreference contextからC099へ戻り、候補2件・同値・同単位を確認。IMGT 28/CDR1/sequence 27と構造参照も画面で照合。|[再開後参照](../evidence/windows/priority-two/ac06-c098-c099-20261205/source/reopened-c098-reference-7n3g.png)<br>[再開後候補Plot](../evidence/windows/priority-two/ac06-c098-c099-20261205/source/neutralization-plot-after-reopen.png)|当該Projectの系列・選択・reference contextだけ。layout、note、全永続化項目、配布exeは未確認。要求全体は未合格。|

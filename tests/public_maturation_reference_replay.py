@@ -1,7 +1,10 @@
 """Replay the C098/C099 measured-value-to-sequence-to-structure workflow in WebView2."""
 import argparse
+import csv
 import hashlib
+import io
 import json
+import struct
 import tempfile
 from pathlib import Path
 from urllib.request import Request, urlopen
@@ -11,6 +14,7 @@ from Bio.SeqUtils import seq1
 from playwright.sync_api import expect
 
 from desktop_replay import ROOT, run
+from file_replay import choose_file
 from antibody_insight import alignment, imports, project, structures
 from antibody_insight.numbering import domains
 
@@ -215,6 +219,9 @@ def build_project(path, source_dir, public_data=None):
         "measurement_series": {
             "metric": IC50_METRIC, "unit": "ng/mL", "kind": "Reference measured",
             "sample": "Wild Type (B)", "statistic": "Mean", "n": 2,
+            "conditions": measurement_rows[ENTRIES["C098"]["candidate"]]["conditions"],
+            "source": measurement_rows[ENTRIES["C098"]["candidate"]]["source"],
+            "source_rows": {label: row["row_no"] for label, row in measurement_rows.items()},
             "error_type": None, "error": None, "values": actual_measurements,
         },
         "pdb_entries": coordinate_entries,
@@ -270,6 +277,79 @@ def select_plot_candidate(page, candidate_id):
     return points[index]
 
 
+def export_assay_csv(page, pid, destination, setup):
+    destination = Path(destination)
+    expect(page.locator("#exportDataCsv")).to_be_enabled()
+    page.locator("#exportDataCsv").click()
+    choose_file(pid, destination)
+    expect(page.locator("#status")).to_contain_text("Project results saved as CSV", timeout=30000)
+    raw = destination.read_bytes()
+    if not raw.startswith(b"\xef\xbb\xbf"):
+        raise AssertionError("The exported results CSV is missing its UTF-8 BOM.")
+    with destination.open("r", newline="", encoding="utf-8-sig") as handle:
+        rows = list(csv.DictReader(handle))
+    records = [row for row in rows if row["Metric"] == IC50_METRIC]
+    observations = [row for row in records if row["Record type"] == "Observation"]
+    summaries = [row for row in records if row["Record type"] == "Summary"]
+    if len(records) != 4 or len(observations) != 2 or len(summaries) != 2:
+        raise AssertionError(f"The results CSV should contain two measured records and two reported summaries: {len(records)}")
+
+    expected = setup["measurement_series"]
+    candidate_labels = {key: ENTRIES[key]["candidate"] for key in ENTRIES}
+    candidate_ids = setup["candidate_ids"]
+    expected_values = expected["values"]
+    checked = []
+    for record_type, group in (("Observation", observations), ("Summary", summaries)):
+        by_candidate = {row["Candidate"]: row for row in group}
+        if set(by_candidate) != set(candidate_labels.values()):
+            raise AssertionError(f"The {record_type} export changed candidate identity: {sorted(by_candidate)}")
+        for key, label in candidate_labels.items():
+            row = by_candidate[label]
+            if (row["Candidate ID"] != candidate_ids[label]
+                    or float(row["Value"]) != expected_values[label]
+                    or row["Unit"] != expected["unit"]
+                    or row["Data kind"] != expected["kind"]
+                    or row["Statistic"] != expected["statistic"]
+                    or row["Conditions"] != expected["conditions"]
+                    or row["Source"] != expected["source"]
+                    or row["n"] != str(expected["n"])
+                    or row["Error type"] or row["Error"] or row["SD"] or row["SEM"]
+                    or row["Event time"] or row["Replicate set"]):
+                raise AssertionError(f"The {record_type} CSV row lost measured context or value for {label}: {row}")
+            if record_type == "Observation":
+                if (row["Summary origin"] or row["Sample"] != expected["sample"]
+                        or row["Source file"] != MEASUREMENTS.name
+                        or row["Source file SHA-256"] != setup["measurement_file"]["sha256"]
+                        or row["Source row"] != str(expected["source_rows"][label])
+                        or not row["Imported at"]):
+                    raise AssertionError(f"The observation CSV row lost its sample or file provenance for {label}: {row}")
+            elif (row["Summary origin"] != "Reported" or row["Sample"]
+                  or row["Source file"] or row["Source file SHA-256"] or row["Source row"]):
+                raise AssertionError(f"The reported-summary CSV row has unexpected provenance for {label}: {row}")
+            checked.append({field: row[field] for field in (
+                "Record type", "Candidate", "Candidate ID", "Metric", "Value", "Unit", "Data kind",
+                "Summary origin", "Statistic", "Sample", "Conditions", "Source", "Error type",
+                "Error", "SD", "SEM", "n", "Event time", "Replicate set", "Source file",
+                "Source row", "Source file SHA-256")})
+    return raw, {"sha256": hashlib.sha256(raw).hexdigest(), "bytes": len(raw),
+                 "bom": True, "record_count": len(records), "validated_records": checked}
+
+
+def export_plot_png(page, pid, destination):
+    destination = Path(destination)
+    page.locator("#exportPlot").click()
+    choose_file(pid, destination)
+    expect(page.locator("#status")).to_contain_text("Plot image saved", timeout=30000)
+    raw = destination.read_bytes()
+    if not raw.startswith(b"\x89PNG\r\n\x1a\n") or len(raw) < 24:
+        raise AssertionError("The exported assay plot is not a valid PNG.")
+    dimensions = struct.unpack(">II", raw[16:24])
+    if dimensions != (1920, 1200):
+        raise AssertionError(f"The exported assay plot has unexpected dimensions: {dimensions}")
+    return {"sha256": hashlib.sha256(raw).hexdigest(), "bytes": len(raw),
+            "format": "PNG", "dimensions": list(dimensions)}
+
+
 def run_workflow(path, output_dir, executable, setup):
     output_dir = Path(output_dir).resolve()
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -283,10 +363,14 @@ def run_workflow(path, output_dir, executable, setup):
     c099_structure = setup["structure_ids"][f"{c099} / Heavy chain"]
     interaction = {}
     reopened_plot = {}
+    export_evidence = {}
     measurement_option = None
+    csv_before_raw = None
+    exports = tempfile.TemporaryDirectory(prefix="antibody-insight-maturation-exports-")
+    export_root = Path(exports.name)
 
-    def exercise(page, _pid):
-        nonlocal measurement_option
+    def exercise(page, pid):
+        nonlocal measurement_option, csv_before_raw
         expect(page.locator("#tree .candidate")).to_have_count(2, timeout=30000)
         page.locator(f'#tree .part[data-key="{c098_heavy}"]').click()
         expect(page.locator("#identity")).to_contain_text("C098 · 1.3 months / Heavy chain")
@@ -305,6 +389,8 @@ def run_workflow(path, output_dir, executable, setup):
                             "plot_values": {"C098": values[c098_id], "C099": values[c099_id]},
                             "selected_from_plot": "C099 · 6.2 months / Heavy chain",
                             "selected_plot_value": selected["value"]})
+        csv_before_raw, export_evidence["csv_before_reopen"] = export_assay_csv(
+            page, pid, export_root / "results-before-reopen.csv", setup)
         page.screenshot(path=str(output_dir / "neutralization-plot-selected-c099.png"))
 
         page.locator(f'#tree .part[data-key="{c099_heavy}"]').click()
@@ -379,7 +465,7 @@ def run_workflow(path, output_dir, executable, setup):
 
     source = run(path, output_dir, False, executable, exercise, window_size=(1360, 900))
 
-    def resume(page, _pid):
+    def resume(page, pid):
         expect(page.locator("#identity")).to_contain_text("C098 · 1.3 months / Heavy chain", timeout=30000)
         expect(page.locator("#referenceScope")).to_have_text("Reference coordinates for C099 · 6.2 months / Heavy chain")
         expect(page.locator("#model")).to_have_value(c098_structure)
@@ -403,6 +489,13 @@ def run_workflow(path, output_dir, executable, setup):
             page, measurement_option, {"C098": c098_id, "C099": c099_id})
         reopened_plot["values_after_return_to_candidate"] = {
             "C098": returned_values[c098_id], "C099": returned_values[c099_id]}
+        after_raw, export_evidence["csv_after_reopen"] = export_assay_csv(
+            page, pid, export_root / "results-after-reopen.csv", setup)
+        if csv_before_raw is None or csv_before_raw != after_raw:
+            raise AssertionError("Results CSV bytes changed after closing and reopening the project.")
+        export_evidence["csv_exactly_matches_after_reopen"] = True
+        export_evidence["plot_png_after_reopen"] = export_plot_png(
+            page, pid, export_root / "neutralization-plot-after-reopen.png")
         page.screenshot(path=str(output_dir / "neutralization-plot-after-reopen.png"))
 
     restarted = run(path, output_dir, True, executable, resume, window_size=(1360, 900))
@@ -411,8 +504,10 @@ def run_workflow(path, output_dir, executable, setup):
         "values": {"C098": IC50_VALUES["C098"], "C099": IC50_VALUES["C099"]},
         "selected_candidate_from_plot": "C099 · 6.2 months / Heavy chain",
     }
+    exports.cleanup()
     return {"source_gui": source, "restart_gui": restarted, "interactive_checks": interaction,
             "reopened_plot": reopened_plot,
+            "exports": export_evidence,
             "screenshots": ["neutralization-plot-selected-c099.png", "aligned-f27i.png",
                             "reopened-c098-reference-7n3g.png",
                             "neutralization-plot-after-reopen.png"]}
