@@ -76,8 +76,9 @@ def test_protein_charge_tracks_requested_ph_and_rejects_invalid_values():
 
 def test_primer_tm_uses_nearest_neighbor_model_and_explicit_conditions():
     result=estimate_primer_tm("atgcgtacgttagctagctagg")
-    assert result["tm_c"] == pytest.approx(57.721578970710254)
+    assert result["tm_c"] == pytest.approx(57.65387878362111)
     assert (result["length"],result["sodium_mM"],result["primer_nM"]) == (22,50.0,250.0)
+    assert result["method"] == "DNA_NN4 · SantaLucia & Hicks 2004 · salt correction 5"
     assert estimate_primer_tm("ATGCGTACGTTAGCTAGCTAGG",100,500)["tm_c"] != pytest.approx(result["tm_c"])
     for values in (("N",50,250),("A",50,250),("A"*201,50,250),("ACGT",0,250),
                    ("ACGT",50,0),("ACGT",float("inf"),250),("ACGT",50,10**1000)):

@@ -36,7 +36,8 @@ def verify(output,executable=None):
         sequence=project.component_detail(database,dna["id"])["seq"]
         start,end=3,11
         selected=sequence[start-1:end]
-        expected_tm=estimate_primer_tm(selected)["tm_c"]
+        tm_reference=estimate_primer_tm(selected)
+        expected_tm=tm_reference["tm_c"]
         expected_charge=sequence_summary("MA","AA",ph=5)["charge_at_pH"]
         observed={}
 
@@ -71,7 +72,8 @@ def verify(output,executable=None):
             shown_tm=float(text.split(" °C",1)[0])
             assert shown_tm==round(expected_tm,2),(shown_tm,expected_tm,selected)
             observed["primer_tm"]={"sequence":selected,"start":start,"end":end,"length":len(selected),
-                                   "na_mM":50,"primer_nM":250,"tm_c":shown_tm}
+                                   "na_mM":50,"primer_nM":250,"tm_c":shown_tm,
+                                   "method":tm_reference["method"]}
             tm.locator("output").screenshot(path=str(output/"selected-range-primer-tm-value.png"))
             page.screenshot(path=str(output/"selected-range-primer-tm.png"))
             wait_for_save(page)
@@ -110,4 +112,4 @@ if __name__=="__main__":
     parser.add_argument("output",type=Path)
     parser.add_argument("--executable",type=Path)
     arguments=parser.parse_args()
-    print(json.dumps(verify(arguments.output,arguments.executable),ensure_ascii=False,indent=2))
+    print(json.dumps(verify(arguments.output,arguments.executable),ensure_ascii=True,indent=2))

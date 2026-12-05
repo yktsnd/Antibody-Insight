@@ -26,7 +26,8 @@
       "length": 9,
       "na_mM": 50,
       "primer_nM": 250,
-      "tm_c": 35.31
+      "tm_c": 35.06,
+      "method": "DNA_NN4 \u00b7 SantaLucia & Hicks 2004 \u00b7 salt correction 5"
     },
     "reopen": {
       "selected_range": [

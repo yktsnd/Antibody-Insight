@@ -7,7 +7,7 @@ from Bio import __version__ as biopython_version
 from Bio.Data.PDBData import protein_letters_3to1
 from Bio.SeqUtils import molecular_weight
 from Bio.SeqUtils.IsoelectricPoint import IsoelectricPoint
-from Bio.SeqUtils.MeltingTemp import Tm_NN
+from Bio.SeqUtils.MeltingTemp import DNA_NN4, Tm_NN
 from Bio.SeqUtils.ProtParam import ProteinAnalysis
 from Bio.SeqUtils.ProtParamData import kd
 
@@ -92,13 +92,14 @@ def estimate_primer_tm(sequence,sodium_mM=50.0,primer_nM=250.0):
             not 0<sodium_mM<=1000 or not 0<primer_nM<=1_000_000):
         raise ValueError("Sodium and primer concentrations are outside supported ranges.")
     try:
-        temperature=float(Tm_NN(sequence,dnac1=primer_nM,dnac2=0,Na=sodium_mM,saltcorr=5))
+        temperature=float(Tm_NN(sequence,nn_table=DNA_NN4,dnac1=primer_nM,dnac2=0,
+                                Na=sodium_mM,saltcorr=5))
     except (OverflowError,ValueError,ZeroDivisionError) as error:
         raise ValueError("The selected sequence and conditions do not yield a finite Tm.") from error
     if not isfinite(temperature):
         raise ValueError("The selected sequence and conditions do not yield a finite Tm.")
     return dict(tm_c=temperature,length=len(sequence),sodium_mM=sodium_mM,primer_nM=primer_nM,
-                method="Biopython Tm_NN · salt correction 5")
+                method="DNA_NN4 · SantaLucia & Hicks 2004 · salt correction 5")
 
 
 def dna_window(sequence,position,circular):

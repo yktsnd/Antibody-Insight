@@ -27,7 +27,8 @@ def verify(directory,output,executable=None):
     assert record["topology"]=="linear" and len(record["sequence"])==1000
     start,end=50,71
     primer_sequence=record["sequence"][start-1:end]
-    expected_tm=estimate_primer_tm(primer_sequence)["tm_c"]
+    tm_reference=estimate_primer_tm(primer_sequence)
+    expected_tm=tm_reference["tm_c"]
     circles={}
     for name,intervals in [("looped_feature",[(3,10),(1,2)]),("looped_feature_origin",[(1,10)])]:
         p=imports.parse_file(directory/(name+".dna"))
@@ -94,7 +95,8 @@ def verify(directory,output,executable=None):
             assert source_bytes==sample.read_bytes()
             page.screenshot(path=str(output.parent/"sample-d-primer-tm-source-gui.png"))
             tm_evidence.update(sequence=primer_sequence,start=start,end=end,length=len(primer_sequence),
-                               sodium_mM=50,primer_nM=250,tm_c=shown_tm,source_bytes_match=True)
+                               sodium_mM=50,primer_nM=250,tm_c=shown_tm,
+                               method=tm_reference["method"],source_bytes_match=True)
 
         def restore(page,pid):
             page.on("request",lambda request:web_requests.append(request.url)

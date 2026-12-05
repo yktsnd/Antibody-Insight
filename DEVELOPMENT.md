@@ -2260,3 +2260,21 @@ Q21/R-21のプライマーTm、AC-01のSnapGene `.dna`取り込み、V-01/07/11�
 これは実SnapGeneバイナリ形式のsource GUI操作確認だが、入力はライブラリの公開parser fixtureで、研究者の抗体plasmidや実験データではない。Excel入力も独立に入力した長さ1,000 ntで、assayではない。よってAC-01の研究実務受入全体、AC-03の全プラスミドからコドンへの粒度往復、V-01の現行SnapGene Viewerとの数値/機能対照、V-02の書き出し互換、V-07の独立科学検証、配布exe受入を合格にしない。Tm計算は選択配列を完全アニーリング領域と仮定したBiopythonモデルであり、SnapGeneの値と同一とは主張しない。
 
 一時Projectと分離WebView2プロファイルはrun終了時に削除され、今回のprefixのTemp残留は0件。今回も`-B`で実行し、pytest cache/bytecodeを生成していない。終了直後のC:空き104,853,504 bytes、G:99,610,624 bytes。既存pytest関連残量と削除阻害は上の記録のまま。
+
+## 2026-12-05 R-21 Tm最近接塩基対parameter table見直し（変更前スコープ）
+
+Q21/R-21のTm計算とAC-01/03の`.dna`範囲利用を、V-01/07の科学計算定義に沿って狭く見直す。公式SnapGene資料は最近接塩基対の「up-to-date parameters」とSantaLucia & Hicks 2004を引用し、Biopython 1.88公式APIはDNA_NN4を同論文のparameter tableと明記するため、完全一致DNA duplexの近似にDNA_NN4を明示指定するのが最も根拠に近いと推論する。これはSnapGene内部の完全再現ではない。同資料が記すprimer binding-site dynamic programming、mismatch/dangling-end/loop対応は実装対象にせず、現在の完全対合選択範囲モデルとsalt correction 5を明示する。
+
+入力・操作は公開sample-d.dnaの1-based 50–71 ntをGUI選択し、50 mM Na+・250 nMで再計算する。正常例はDNA_NN4参照値58.34469592099572 °C、既存DNA_NN3との差を記録する。別の22 nt単体例は57.65387878362111 °Cを期待し、無効配列・2–200 nt・濃度境界の既存検査を維持する。API値・UI説明・expected test値を一緒に更新し、実GUIを再走する。Viewer非搭載のため現行Viewerとの実数値照合はできず、V-01とR-21の逐項一致は未合格のままにする。出典: [SnapGene公式Tm説明](https://support.snapgene.com/hc/en-us/articles/10242720294036-How-does-SnapGene-estimate-oligonucleotide-primer-melting-temperatures-Tm)、[Biopython 1.88公式API](https://biopython.org/docs/1.88/api/Bio.SeqUtils.MeltingTemp.html)。
+
+## 2026-12-05 R-21 Tm parameter table更新・再検証結果
+
+### モデル選択
+
+現行SnapGeneの[公式Tm説明](https://support.snapgene.com/hc/en-us/articles/10242720294036-How-does-SnapGene-estimate-oligonucleotide-primer-melting-temperatures-Tm)は最近接塩基対法と50 mM Na+/0.25 µM PCR primerを示し、SantaLucia & Hicks 2004を参照している。[Biopython 1.88公式API](https://biopython.org/docs/1.88/api/Bio.SeqUtils.MeltingTemp.html)ではDNA_NN4が同2004年のparameter tableと明記されるため、完全対合範囲の近似にはDNA_NN4を選んだ。これは文献参照からの推論であり、SnapGene内部の式・自由エネルギーparameter set・数値を同一と確認したものではない。Biopython salt correction 5（SantaLucia 1998）は継続し、同記事に記載のないsalt補正式まで一致すると主張しない。SnapGene側のprimer-template最適結合探索、mismatch、dangling end、loopは未実装。UIに採用tableと対象外モデルを英語で明示した。
+
+### 実測・限界
+
+`properties.py`で`DNA_NN4`を明示し、単体/bridgeの期待値を更新。`test_properties.py`と`test_desktop_windows.py`は16件が2.42秒で成功。22 nt単体例は57.6538787836 °C。公開`.dna`の50–71範囲は58.3446959210 °C（GUI表示58.34）、合成9 nt範囲は35.0578843785 °C（GUI表示35.06）。直前のDNA_NN3値との差は各例で-0.068、-0.070、-0.255 °C。両GUI再走のWebView2は158.0.4370.45、JavaScript例外0、外部HTTP要求0。再開後も範囲・pH 5状態が復元され、再計算値も一致。画像とJSONは同じsource/public-dnaフォルダーへ再保存して目視確認した。node --check、Python AST、`git diff --check`成功。
+
+この機能変更はsource版のみ。SnapGene Viewerは端末の登録アプリ・コマンド一覧に見つからず、現行Viewer実数値との対照は未実施。現行ソースからの配布版再ビルド/GUIも未実施で、C:空き約97.3 MiB、G:約92.4 MiBを確認したため今回開始しない。研究試料の実験Tmは未照合。

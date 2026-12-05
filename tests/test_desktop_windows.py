@@ -147,7 +147,7 @@ def test_primer_tm_uses_selected_dna_coordinates_and_rejects_invalid_ranges():
     result = desktop.calculate_primer_tm("session", "dna", 3, 24)
 
     assert (result["start"], result["end"], result["length"]) == (3, 24, 22)
-    assert result["tm_c"] == pytest.approx(57.721578970710254)
+    assert result["tm_c"] == pytest.approx(57.65387878362111)
     for start, end in ((0, 1), (1, 27), (24, 3), (True, 3)):
         with pytest.raises(ValueError):
             desktop.calculate_primer_tm("session", "dna", start, end)

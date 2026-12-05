@@ -343,7 +343,7 @@ function drawDnaPrimerTm(data){
   calculate.disabled=!validLength;
   fields.append(sodiumLabel,primerLabel,calculate);
   const output=node("output");output.setAttribute("aria-live","polite");
-  const note=node("p","Selected bases are treated as the fully annealed primer region. Mismatches, 5′ extensions, loops and secondary structure are not modeled. Biopython nearest-neighbor estimate; defaults: 50 mM Na+ and 250 nM primer.");
+  const note=node("p","Biopython DNA_NN4 nearest-neighbor parameters (SantaLucia & Hicks 2004) with salt correction 5. Selected bases are treated as fully paired; mismatches, dangling ends, loops and binding-site search are not modeled. Defaults: 50 mM Na+ and 250 nM primer.");
   box.append(fields,note,output);
   const show=result=>{output.textContent=result.tm_c.toFixed(2)+" °C · "+result.length+" nt · "+
     result.sodium_mM+" mM Na+ · "+result.primer_nM+" nM primer";};
