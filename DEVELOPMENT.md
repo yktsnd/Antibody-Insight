@@ -2278,3 +2278,15 @@ Q21/R-21のTm計算とAC-01/03の`.dna`範囲利用を、V-01/07の科学計算�
 `properties.py`で`DNA_NN4`を明示し、単体/bridgeの期待値を更新。`test_properties.py`と`test_desktop_windows.py`は16件が2.42秒で成功。22 nt単体例は57.6538787836 °C。公開`.dna`の50–71範囲は58.3446959210 °C（GUI表示58.34）、合成9 nt範囲は35.0578843785 °C（GUI表示35.06）。直前のDNA_NN3値との差は各例で-0.068、-0.070、-0.255 °C。両GUI再走のWebView2は158.0.4370.45、JavaScript例外0、外部HTTP要求0。再開後も範囲・pH 5状態が復元され、再計算値も一致。画像とJSONは同じsource/public-dnaフォルダーへ再保存して目視確認した。node --check、Python AST、`git diff --check`成功。
 
 この機能変更はsource版のみ。SnapGene Viewerは端末の登録アプリ・コマンド一覧に見つからず、現行Viewer実数値との対照は未実施。現行ソースからの配布版再ビルド/GUIも未実施で、C:空き約97.3 MiB、G:約92.4 MiBを確認したため今回開始しない。研究試料の実験Tmは未照合。
+
+## 2026-12-05 C:空き容量と検証生成物の再監査
+
+### 測定
+
+C:空きは監査中に約68.9–73.6 MB（約66–70 MiB）の範囲で変動した。現行作業ツリー内の大きな領域は`tmp/` 146.9 MiB（993 files）、`docs/evidence/` 178.2 MiB（1,898 files）、`dist/` 163.3 MiB（1,299 files）、使用中の`.venv/` 309.3 MiB（11,380 files）。これは同一時点のPowerShell再帰集計であり、キャッシュ総量とは区別する。
+
+通常のpytest関連残量は`%TEMP%\pytest-of-yukis` 18 files/1,351,680 bytes、`.pytest_cache` 4 files/1,069 bytes、`tests/__pycache__` 10 files/193,800 bytes。`tmp/`には公開参照TSV、PDF、入力データ、複数回のGUI再生出力が混在し、全体を単純に破棄できる一時キャッシュとは確認できなかった。証拠、現行配布物、稼働中の仮想環境も保持対象とした。
+
+### 対応・残課題
+
+`AGENTS.md`の回帰試験手順は`tests/run_suite.py`を`-B`で起動し、pytest cache providerを無効化して、basetempを`TemporaryDirectory`で終了時に破棄する設定になっている。以後の試験はこの手順を使う。前回の再帰削除は自動レビューで`blocked by policy`となったため、別コマンドやUIによる迂回削除は行わない。今回は既存ファイルを削除しておらず、ディスク圧迫の主因を通常キャッシュとは断定しない。`tmp/`の再生出力と入力データを個別に分類し、安全な保持・整理範囲を決めること、配布再ビルドを実施できる空き容量を確保することが未解決。
