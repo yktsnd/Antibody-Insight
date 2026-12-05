@@ -2290,3 +2290,31 @@ C:空きは監査中に約68.9–73.6 MB（約66–70 MiB）の範囲で変動�
 ### 対応・残課題
 
 `AGENTS.md`の回帰試験手順は`tests/run_suite.py`を`-B`で起動し、pytest cache providerを無効化して、basetempを`TemporaryDirectory`で終了時に破棄する設定になっている。以後の試験はこの手順を使う。前回の再帰削除は自動レビューで`blocked by policy`となったため、別コマンドやUIによる迂回削除は行わない。今回は既存ファイルを削除しておらず、ディスク圧迫の主因を通常キャッシュとは断定しない。`tmp/`の再生出力と入力データを個別に分類し、安全な保持・整理範囲を決めること、配布再ビルドを実施できる空き容量を確保することが未解決。
+
+## 2026-12-05 Q21 制限酵素認識部位をプラスミドマップで観察（変更前スコープ）
+
+聞き取りQ1・Q21、要求R-21・R-29、受入AC-01・AC-03、技術検証V-01・V-07を対象とする。本人はSnapGene Viewerに寄せたプラスミド観察を希望し、制限酵素認識部位表示を候補機能に含めたうえで「SnapGene Viewerに寄せてもらえれば大丈夫」と回答している。現行アプリの既存Map/配列選択を拡張し、検索対象酵素を入力して認識位置・鎖方向・Biopythonが定義する切断位置を同じプラスミド上で確認し、認識部位の操作で配列へ移動・範囲選択できるようにする。消化シミュレーションやクローニング設計は追加しない。
+
+正常例は公式InvivoGen pFUSE-CHIg-hG1 TDSの環状4,426 bp配列を照合し、EcoRI 559、EcoRV 567、XhoI 570、NheI 577、PvuII 242、HindIII 246/2819、SgfI 11の認識位置直後の切断境界が資料のラベルと一致すること。BsaIの順方向・逆方向、複数一致、円環原点をまたぐ認識配列も単体検査する。境界例は線状配列端、円環境界、非ACGT IUPAC塩基、未登録酵素、認識部位なしで、曖昧塩基を含む場合は未検出の認識部位があり得ることを示し、完全な否定結果と誤認させない。UI操作は「Mapを開く→酵素名を検索→サイト行を選ぶ→同じ座標範囲をSequencesで確認」とする。Biopython 1.88既存依存を使い、他の入力形式・配列座標を変えない。
+
+試験は小さな単体・bridge回帰と既存Windows回帰手順で実施する。C:空きが直近約54 MBのため配布再ビルドや画像証拠の大量生成は行わない。実GUIでの同一サイト選択と配布版の操作は未確認とし、AC-01/03、R-21、V-01/07は今回のコード実装だけで合格にしない。
+
+### 実装・科学照合・実GUI結果
+
+`antibody_insight/restriction_sites.py`を追加し、既存Biopython 1.88の1,088酵素定義から入力名に一致するものだけを検索する。線状・環状・Topology unknownを分け、逆向き認識配列と原点をまたぐ一致を位置変換する。1-based inclusiveの認識範囲、向き、円環wrap、Biopythonの「3′ fragment先頭」切断座標を返す。曖昧IUPAC記号を含む配列では一致した完全部位のみ表示し、追加部位が見落とされ得る状態を返す。
+
+既存`desktop.py`のsession/component検証を通すbridgeと、Sequencesの既存Mapに英語の酵素名検索・環状/線状サイト目盛り・位置一覧を追加した。サイト行を選ぶと範囲内の塩基を選択し、原点をまたぐ範囲は偽の連続選択にせず開始位置だけを選ぶ。検索名は候補ごとの既存view stateへ保存し、結果は実配列から再計算する。Biopythonが報告する第一の3′ fragment境界を表示し、切断消化・フラグメント予測は行わない。初回GUI再走で検索件数が更新されても選択肢が空のままになるUI同期欠陥を検出し、検索応答後の結果revisionを更新して修正した。
+
+[公式InvivoGen pFUSE-CHIg-hG1 TDS](https://www.invivogen.com/sites/default/files/invivogen/products/files/pfuse_chig_hg1_tds.pdf)の4,426 bp円環配列を一時GenBank入力にし、製品資料上の切断境界と照合した。EcoRIの認識559–564/cut after 559、EcoRV 565–570/567、XhoI 570–575/570、NheI 577–582/577、PvuII 240–245/242、HindIII 246–251/246および2819–2824/2819、SgfI 7–14/11で一致した。Biopython公式[Restriction cookbook](https://biopython.org/DIST/docs/cookbook/Restriction.html)にある検索位置の意味（3′ fragment先頭）に従い、UIでcut-after位置へ変換した。これはvector配列上のサイト照合であり、全抗体pDNA・配列注釈の検証ではない。
+
+`tests/test_restriction_sites.py`はEcoRI 1-based位置、BsaI forward/reverseと複数一致、線状/円環境界、曖昧記号、未知酵素・不正入力を検査し、`test_desktop_windows.py`でDNA component bridgeを照合した。全309件の回帰試験は`.venv\Scripts\python.exe -B tests\run_suite.py`で24.19秒・309 passed。Python AST、`node --check`、`git diff --check`も成功。4,426 bp配列の初回検索は約459.6 ms（定義読み込みを含む）、同一プロセス再検索は10回中央値0.966 ms、最大1.352 ms。
+
+`tests/restriction_site_replay.py`でWebView2 158.0.4370.45のsource GUIを円環pFUSE・線状46 bp境界例・原点をまたぐ円環8 bp例について実操作した。酵素検索、未知酵素の検証エラー、サイト選択から塩基位置/範囲への移動、map表示、別sourceプロセス再開後の検索条件と選択復元を確認した。各ケースのページ例外0、外部HTTP要求0。検証対象は[円環pFUSE再走](docs/evidence/windows/priority-two/r21-restriction-20261205/source/summary.json)、[線状GUI再走](docs/evidence/windows/priority-two/r21-restriction-20261205/linear/summary.json)、[円環wrap再走](docs/evidence/windows/priority-two/r21-restriction-20261205/circular-wrap/summary.json)と各画面PNG。未知酵素を意図的に送った際、sourceコンソールにはbridgeのValueError stack traceが出たが、GUIにはエラーメッセージが出て古い候補サイトは無効になり、再検索が通ることを確認した。
+
+### 判定・未確認
+
+Q1/Q21/R-21とAC-03を部分補強する。Map上の選択から認識部位の6塩基へ移るが、全長から抗体CDS/個々のコドン・翻訳領域までの連続往復はこのデータで確認していない。入力は公式TDSからの配列転記であり、研究者の`.dna`、Excel、完全な抗体pDNAではないためAC-01/03を合格にしない。V-07は既存Biopythonモデルと独立TDSラベルの座標照合部分のみ。SnapGene Viewerの現行版との機能境界・数値一致は比較できておらずV-01未確認、R-21全体も未完了。配布exeからの画面再走も未実施。
+
+### C:一時領域の状態
+
+新しいpytest実行はcache provider/bytecodeを無効化し、実GUI再走はProject・隔離WebView2 profileを`TemporaryDirectory`で終了時に破棄した。再走後に対応する`antibody-insight-*`一時ディレクトリの残留はなく、C:空きは54,222,848 bytesだった。一方、以前からある`%TEMP%\pytest-of-yukis` 18 files/1,351,680 bytes、`.pytest_cache` 4 files/1,069 bytes、`tests/__pycache__` 10 files/193,800 bytesは残っている。現行測定の`tmp/`は154,349,211 bytes、`docs/evidence/`は187,125,482 bytes、`dist/`は171,263,850 bytes、`.venv/`は324,317,215 bytes。`tmp/`には入力・公開資料・過去の再走出力が混在し、証拠・配布物・使用中venvも保持する。前回自動レビューで再帰削除がblocked by policyだったため、今回も既存ファイルを削除せず迂回もしなかった。よって新規検証の一時領域は自動清掃できたが、以前からあるキャッシュ/証拠の手動整理と再ビルド可能な空き容量確保は未解決。今回distは再ビルドしていない。

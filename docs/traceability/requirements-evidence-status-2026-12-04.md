@@ -35,6 +35,19 @@ AC-14の追加経路として、GDPa1公開トラスツズマブ親にだけ公�
 | V-07 | 明示したBiopython DNA_NN4・SantaLucia 1998 salt correction 5の結果がUIに返り、範囲と濃度条件も表示。 | 上記JSON、[`test_properties.py`](../../tests/test_properties.py) | UI/bridge整合性の部分確認。同一実装による参照照合で、独立科学検証・PCR実験・Viewer一致は未確認。 |
 | AC-03 / V-01 | 今回は全プラスミドから個々のコドンへの連続観察、現行Viewerとの機能/数値比較を行っていない。 | 今回の証拠をこれらには算入しない。 | 未合格・未確認のまま。 |
 
+## 2026-12-05 Q21/R-21 制限酵素位置と配列選択の部分証拠
+
+| ID | 今回の対応 | 証拠 | 判定・限界 |
+|---|---|---|---|
+| Q1 / Q21 / R-21 | Biopython 1.88の酵素名検索から認識範囲・方向・切断座標を表示し、サイト選択で同じDNA範囲へ移動。公式pFUSE-CHIg-hG1 TDS配列4,426 bpのEcoRI/EcoRV/XhoI/NheI/PvuII/HindIII/SgfI座標をTDSの切断ラベルへ照合。 | [円環pFUSE GUIとhash](../evidence/windows/priority-two/r21-restriction-20261205/source/summary.json)<br>[pFUSE Map](../evidence/windows/priority-two/r21-restriction-20261205/source/restriction-map-selection.png)<br>[実装と座標表](../../DEVELOPMENT.md#2026-12-05-q21-制限酵素認識部位をプラスミドマップで観察変更前スコープ) | 1種類のpublic vector配列上の部分確認。研究抗体pDNAやSnapGene Viewer全機能・全指標の一致は示さない。 |
+| AC-03 | 円環全体Mapの制限部位選択からEcoRI 559–564 ntへ移り、配列上の位置・選択を再開後にも保持。 | [pFUSE source/reopen GUI](../evidence/windows/priority-two/r21-restriction-20261205/source/summary.json)<br>[線状46 nt GUI](../evidence/windows/priority-two/r21-restriction-20261205/linear/summary.json)<br>[円環原点wrap GUI](../evidence/windows/priority-two/r21-restriction-20261205/circular-wrap/summary.json) | plasmid→サイト範囲の連動と保存状態だけの部分証拠。抗体CDSから個々のコドン、翻訳・SP領域までの連続ズームは未検証。 |
+| V-07 | forward/reverse BsaI、複数部位、linear/circular境界、曖昧塩基とAPI境界を照合。4,426 bp実配列の初回459.6 ms、warm median 0.966 ms。 | [`test_restriction_sites.py`](../../tests/test_restriction_sites.py)<br>[全回帰309件](../../DEVELOPMENT.md) | Biopython search座標とTDS cut labelの部分照合。消化産物、相補鎖overhang全体、実験的切断、全計算定義の検証ではない。 |
+| V-01 | SnapGene Viewer現行版との再現性・切断部位表示を今回は比較していない。 | この証拠をViewer parity判定に用いない。 | 未確認。 |
+| AC-01 / V-02 | GenBank TDS転記を利用し、研究者`.dna`/Excelの取込経路は使っていない。 | 今回の証拠を`.dna`/Excel受入へ算入しない。 | 既存のparser fixture証拠は別記録を参照。 |
+| V-11 | source WebView2 158.0.4370.45で円環・線状・wrapを操作/再開。ページ例外0、外部HTTP 0。 | 上記3再走JSON、[`restriction_site_replay.py`](../../tests/restriction_site_replay.py) | source GUI部分確認。現行配布exe・性能保証・分離窓は未検証。 |
+
+実装と照合の詳細は[`DEVELOPMENT.md`](../../DEVELOPMENT.md)を参照。ここでのAC-03、R-21、V-07の記載は全体合格を意味しない。
+
 ## 最新の優先③分離窓証拠
 
 Q5・Q9・Q17・Q19・Q33・Q34、R-08・R-09、AC-17・AC-18、V-09・V-11・V-17に対応する[Q22反映後の現行配布版再走](../evidence/windows/priority-three/post-q22-package-20261204/summary.json)。この公開データ経路ではソース版/配布版のGUIを確認済み。AC-17/18は当該経路の部分確認であり、要求全体の受入判定は未完了。AC-23、研究者本人受入、複数モニター/DPIは依頼者指定により対象外。

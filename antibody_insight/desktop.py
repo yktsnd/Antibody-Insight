@@ -1011,6 +1011,22 @@ class Desktop:
             self._check(session)
         return result
 
+    def find_restriction_sites(self,session,component,enzyme_name):
+        from .restriction_sites import find_restriction_sites
+        with self._lock:
+            self._check(session)
+            detail=self._inspected
+            if not detail or detail["id"]!=component:
+                detail=project.component_detail(self._path,component)
+        if detail["kind"]!="DNA":
+            raise ValueError("Restriction-site search requires a DNA sequence.")
+        topology=detail.get("topology") or "unknown"
+        result=find_restriction_sites(detail["seq"],enzyme_name,topology)
+        result["component"]=component
+        with self._lock:
+            self._check(session)
+        return result
+
     def codon_metric_options(self,session,component):
         from . import codon_metrics
         with self._lock:

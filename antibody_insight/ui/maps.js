@@ -2,6 +2,8 @@
 
 let mapKey;
 const twoPi=2*Math.PI, origin=-Math.PI/2;
+let mapRestrictionKey=null, mapRestrictionQuery=null, mapRestrictionResult=null;
+let mapRestrictionError="", mapRestrictionLoading=false, mapRestrictionTicket=0, mapRestrictionRevision=0;
 
 function updatePlasmidMap(){
   const available=detail?.kind==="DNA", opened=Boolean(available&&view.mapOpen);
@@ -10,6 +12,7 @@ function updatePlasmidMap(){
   if(!opened){mapKey=null;return;}
   const key=project.session+"|"+detail.id;
   if(mapKey!==key){mapKey=key;mountPlasmidMap(panel);}
+  syncMapRestrictionSearch(key);
   const selected=view.mapFeatures?.[detail.id];
   by("mapFeature").value=selected??"";
   const feature=detail.features[selected];
@@ -31,7 +34,9 @@ function updatePlasmidMap(){
   else{
     const linear=by("linearMap");
     linear.replaceChildren();drawFeatureScale(linear,0,length);
+    drawLinearRestrictionTrack(linear);
   }
+  renderRestrictionControls(key);
 }
 
 function mountPlasmidMap(panel){
@@ -64,11 +69,137 @@ function mountPlasmidMap(panel){
     at(strand===-1?last:first);
   };
   const intervals=node("div");intervals.id="mapIntervals";
-  side.append(position,source,intervals);
+  const search=node("form");search.id="restrictionSearch";search.className="restriction-search";
+  const enzyme=node("input");enzyme.id="restrictionEnzyme";enzyme.type="search";
+  enzyme.placeholder="EcoRI";enzyme.autocomplete="off";enzyme.maxLength=64;
+  enzyme.setAttribute("aria-label","Restriction enzyme name");
+  const find=node("button","Find sites");find.type="submit";
+  search.append(enzyme,find);
+  search.onsubmit=event=>{event.preventDefault();searchRestrictionSites(enzyme.value);};
+  const status=node("output");status.id="restrictionStatus";status.setAttribute("role","status");
+  status.setAttribute("aria-live","polite");
+  const sites=node("select");sites.id="restrictionSites";sites.setAttribute("aria-label","Restriction sites");
+  sites.disabled=true;sites.onchange=()=>{if(sites.value!=="")selectRestrictionSite(Number(sites.value));};
+  side.append(position,source,intervals,search,status,sites);
   if(detail.topology!=="circular"){
     const linear=node("div");linear.id="linearMap";side.append(linear);
   }
   panel.append(side);
+}
+
+function syncMapRestrictionSearch(key){
+  view.restrictionEnzymeByComponent??={};
+  const enzyme=view.restrictionEnzymeByComponent[detail.id]||"";
+  if(mapRestrictionKey===key&&mapRestrictionQuery===enzyme)return;
+  mapRestrictionKey=key;mapRestrictionQuery=enzyme;mapRestrictionResult=null;
+  mapRestrictionError="";mapRestrictionLoading=false;mapRestrictionTicket++;mapRestrictionRevision++;
+  if(enzyme)queueMicrotask(()=>searchRestrictionSites(enzyme,key));
+}
+
+async function searchRestrictionSites(value,key=project.session+"|"+detail.id){
+  const session=project?.session,component=detail?.id;
+  if(!session||!component)return;
+  const enzyme=String(value||"").trim();
+  view.restrictionEnzymeByComponent??={};
+  if(enzyme)view.restrictionEnzymeByComponent[detail.id]=enzyme;
+  else delete view.restrictionEnzymeByComponent[detail.id];
+  mapRestrictionKey=key;mapRestrictionQuery=enzyme;mapRestrictionResult=null;
+  mapRestrictionError="";mapRestrictionLoading=Boolean(enzyme);
+  const ticket=++mapRestrictionTicket;mapRestrictionRevision++;
+  updatePlasmidMap();
+  await save();
+  if(!enzyme)return;
+  if(ticket!==mapRestrictionTicket||project?.session!==session||detail?.id!==component)return;
+  try{
+    const result=await api().find_restriction_sites(session,component,enzyme);
+    if(ticket!==mapRestrictionTicket||project?.session!==session||detail?.id!==component)return;
+    mapRestrictionResult=result;mapRestrictionRevision++;
+  }catch(error){
+    if(ticket!==mapRestrictionTicket||project?.session!==session||detail?.id!==component)return;
+    mapRestrictionError=error?.message||String(error);mapRestrictionRevision++;
+  }finally{
+    if(ticket===mapRestrictionTicket&&project?.session===session&&detail?.id===component){
+      mapRestrictionLoading=false;updatePlasmidMap();
+    }
+  }
+}
+
+function renderRestrictionControls(key){
+  const enzyme=view.restrictionEnzymeByComponent?.[detail.id]||"";
+  const input=by("restrictionEnzyme");
+  if(document.activeElement!==input)input.value=enzyme;
+  const status=by("restrictionStatus"),select=by("restrictionSites");
+  const result=mapRestrictionResult?.component===detail.id&&mapRestrictionResult.enzyme===enzyme
+    ?mapRestrictionResult:null;
+  const resultKey=key+"|"+mapRestrictionRevision;
+  if(select.dataset.resultKey!==resultKey){
+    select.replaceChildren(opt(result?.sites.length?"Choose a recognition site":"No sites", ""));
+    for(const [index,site] of (result?.sites||[]).entries()){
+      const interval=site.wraps_origin?site.start+"↻"+site.end:
+        site.start===site.end?String(site.start):site.start+"–"+site.end;
+      const cuts=site.cuts.length?site.cuts.map(cut=>cut.cut_after===null?
+        "cut outside record":"cut after "+cut.cut_after+" nt").join(", "):"cut not defined";
+      const choice=opt(interval+" · "+site.orientation+" · "+cuts,String(index));
+      choice.title="Cut coordinates use Biopython's first base of the 3′ fragment convention.";
+      select.append(choice);
+    }
+    select.dataset.resultKey=resultKey;
+  }
+  status.title="Cut coordinates use Biopython's first base of the 3′ fragment convention; no digest is simulated.";
+  select.disabled=!result?.sites.length;
+  if(mapRestrictionLoading)status.textContent="Searching…";
+  else if(mapRestrictionError)status.textContent=mapRestrictionError;
+  else if(!enzyme)status.textContent="";
+  else if(result){
+    const count=result.sites.length;
+    const pieces=[result.enzyme+" · "+count+" site"+(count===1?"":"s")];
+    if(!result.complete)pieces.push(result.ambiguous_symbols+" ambiguous base"+
+      (result.ambiguous_symbols===1?"":"s")+"; additional sites may be missed");
+    if(result.topology==="unknown")pieces.push("topology unknown; boundary-spanning sites not searched");
+    status.textContent=pieces.join(" · ");
+  }else status.textContent=enzyme+" · no results";
+}
+
+function selectRestrictionSite(index){
+  const site=mapRestrictionResult?.sites[index];
+  if(!site)return;
+  if(site.wraps_origin){
+    view.sequenceRange=null;view.position=site.start;drawSequence();save().catch(report);
+  }else setSequenceRange(site.start,site.end,site.start);
+}
+
+function drawLinearRestrictionTrack(container){
+  const sites=mapRestrictionResult?.component===detail.id?mapRestrictionResult.sites:[];
+  if(!sites.length)return;
+  const canvas=node("canvas");canvas.className="restriction-track";
+  canvas.width=640;canvas.height=28;
+  canvas.setAttribute("role","img");
+  canvas.setAttribute("aria-label",mapRestrictionResult.enzyme+" recognition and cut positions");
+  const ctx=canvas.getContext("2d"),width=canvas.width,length=detail.seq.length;
+  ctx.strokeStyle=themeColor("--accent");ctx.lineWidth=1.5;
+  for(const site of sites){
+    const x=(site.start-.5)*width/length;
+    ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,13);ctx.stroke();
+    ctx.strokeStyle=themeColor("--diff-mark");
+    for(const cut of site.cuts){
+      if(cut.first_3prime_base===null)continue;
+      const cutX=(cut.first_3prime_base-.5)*width/length;
+      ctx.beginPath();ctx.moveTo(cutX,14);ctx.lineTo(cutX,27);ctx.stroke();
+    }
+    ctx.strokeStyle=themeColor("--accent");
+  }
+  canvas.title=mapRestrictionResult.enzyme+" recognition sites (top) and cut positions (bottom)";
+  canvas.onclick=event=>{
+    const rect=canvas.getBoundingClientRect();
+    const position=Math.max(1,Math.min(length,Math.floor((event.clientX-rect.left)*length/rect.width)+1));
+    let closest=0,distance=Infinity;
+    sites.forEach((site,index)=>{
+      const next=Math.abs(site.start-position);
+      if(next<distance){distance=next;closest=index;}
+    });
+    selectRestrictionSite(closest);
+  };
+  container.append(canvas);
 }
 
 function drawCircularMap(canvas,selected){
@@ -96,6 +227,13 @@ function drawCircularMap(canvas,selected){
     ctx.lineTo(Math.cos(angle)*outer,Math.sin(angle)*outer);ctx.stroke();
   }
   tick(origin,131,140,line,3);
+  const sites=mapRestrictionResult?.component===detail.id?mapRestrictionResult.sites:[];
+  for(const site of sites){
+    tick(from(site.start-1),140,149,accent,2);
+    for(const cut of site.cuts){
+      if(cut.first_3prime_base!==null)tick(from(cut.first_3prime_base-.5),88,99,themeColor("--diff-mark"),1.5);
+    }
+  }
   tick(from(view.position-.5),85,140,themeColor("--diff-mark"),4);
   ctx.fillStyle=themeColor("--text-main");ctx.textAlign="center";ctx.textBaseline="middle";
   ctx.font="600 22px Segoe UI";
