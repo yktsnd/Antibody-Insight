@@ -302,3 +302,9 @@ GDPa1、AAindex1、7V5Nのraw files、Project、WebView2 profile、pytest basete
 |対応|実測|証拠|判定・残り|
 |---|---|---|---|
 |V-03 / Q1・Q21|ViennaRNA 2.8.0の仮想環境・リポジトリ・既存Windows ZIP内COPYING 4箇所のSHA-256が一致。ZIP内に第三者通知も収録。|[監査JSON](../evidence/license-audit-20261205/vienna-rna-package.json)|配布通知の収録を部分確認。料金付き再配布条件、商用製品前の著者連絡、naview.c、全依存・参照データのレビューは未解決。現HEADからの配布再ビルドも未確認。V-03は未完了。|
+
+## 2026-12-05 V-03 runtime通知収録の監査とsource修正
+
+|対応|実測|証拠|判定・残り|
+|---|---|---|---|
+|V-03|requirements.txtのWindows runtime依存閉包40配布物から77件・292,771 bytesのライセンス/著作者通知を収集。旧Windows bundleでは期待相対pathとhash一致27/77件。Biopython・openpyxl・defusedxml・pywebview等の原文通知が不足していたため、third_party/runtime-licensesへ固定snapshotを追加し、build.ps1で次回ビルド前の厳密照合を追加。|[依存通知監査JSON](../evidence/license-audit-20261205/runtime-dependency-inventory.json)<br>[snapshot manifest](../../third_party/runtime-licenses/runtime-licenses.json)|source収録とpreflight照合は確認済み。旧Windows ZIPは未再ビルド。proxy-toolsのupstream LICENSE.txt原文をsourceへ追加し、preflight hash確認したがMIT metadataとの不一致とversion/tag未照合、ViennaRNA条件、全transitive component/参照DBの商用配布レビューが残るためV-03は未完了。|

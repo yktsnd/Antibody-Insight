@@ -2154,3 +2154,21 @@ requirements.txtとインストール済みMETADATAはViennaRNA 2.8.0を示す�
 ### C:検証生成物の整理状態
 
 2026-12-05の再測定はC:空き293,830,656 bytes。pytest用一時ディレクトリは3,323,232 bytes、.pytest_cacheは1,069 bytes、tests/__pycache__は193,800 bytes。仮想環境324,317,215 bytes、docs/evidence 186,461,557 bytes、dist 171,263,850 bytesは実行環境・検証証拠・既存配布物としてキャッシュとは分けた。以前のローカル再帰削除は自動レビューでblocked by policyとなったため、今回も削除や別経路での迂回をしていない。以後のテストは-B -p no:cacheproviderを使い、不要なbytecode/pytest cacheの増加を抑える。現時点で安全に実行できたクリーンアップはなく、既存の一時物は残っている。空き容量では現行sourceからの配布再ビルドを開始しない。
+## 2026-12-05 V-03 runtime依存通知の不足とビルド前照合
+
+### 変更前スコープ
+
+現行Windows配布物に実際に含まれるPython依存と、各依存の元ライセンス文書を調べる。利用機能・依存を削らず、条項の分類を独断で変更しない。配布物に通知がないものは、現在の配布物で検証済みとみなさず、ソース側で次回ビルドへ反映する。
+
+### 実測結果・修正
+
+PyInstallerの再帰archive viewerで既存exe内のBio.SeqIO.SnapGeneIO、openpyxl、defusedxmlを確認し、展開済み配布物のwebviewコードも確認した。一方、Biopython 1.88のLICENSE.rst、openpyxl 3.1.5のLICENCE.rst、defusedxml 0.7.1のPSFライセンス、pywebview 6.2.1のBSDライセンスは、既存bundle内で期待位置・内容の一致を確認できなかった。requirements.txtからmarkerをWindows環境で評価して求めたruntime推移依存は40配布物であり、インストール済み配布物が供給する77件・292,771 bytesのライセンス/著作者通知をthird_party/runtime-licenses/へ正確な原文として収録した。集合とSHA-256は同フォルダのmanifestにある。proxy-tools 0.1.0だけはwheel配布物内に原ライセンス文書がなく、メタデータ表示を保持して未解決としている。
+
+再現確認用にtools/collect_runtime_licenses.pyを追加した。--checkは現在のrequirementsから再構成した依存閉包・package version・metadata・原文hash・ファイル集合をsnapshotと照合する。build.ps1はPyInstallerの前にこの照合を必須化した。すでにthird_party全体を配布へ含めているため、次回の配布ビルドは収録済みsnapshotをそのまま同梱する。source上の検査は成功し、40配布物・77ファイルを照合した。古いZIP内の期待pathとhashの完全一致は27/77件で、50件は未一致だった。今回のsource修正で旧ZIPが遡及修正されたとは扱わない。
+
+proxy-toolsはインストールMETADATAとPyPI 0.1.0がMITを示す一方、現在のupstream repository LICENSE.txtはBSD表記と未置換placeholderを含む。version/tagと配布元の対応も未確認のため、THIRD_PARTY.mdへ両方の一次情報を記し、分類は決めていない。全runtime依存の商用利用・再配布判断、参照DBデータの条件、ViennaRNA著者への連絡はなお未完了であり、V-03は未合格を維持する。
+
+ライセンス監査の記録時点C:空きは118,812,672 bytes。その後は118,710,272、123,396,096、123,486,208 bytesを観測した。監査開始時の293,236,736 bytesから大きく変動した区間の原因は未特定である。今回追加したruntime notice snapshotは292,771 bytes、upstream noticeは1,436 bytesで、差全量の原因とは断定しない。既存ZIPは2026-12-04作成のまま、配布再ビルドは空き容量のため開始していない。
+### 追記: proxy-toolsの手動出典通知
+
+upstream repositoryのLICENSE.txtをthird_party/manual-license-notices/proxy_tools-0.1.0-upstream-LICENSE.txtへ原文保存した。サイズ1,436 bytes、SHA-256 a428fb8a2e762af3eb0a6edbbb88e9b42ccfee80fd9b423958bcacf9b9abbfe4。出典、ハッシュ、version/tag未照合、MIT/BSD表記不一致をthird_party/runtime-license-supplements.jsonに記録し、collect_runtime_licenses.py --checkがファイルhashを検査する。配布物へのsource inclusionはthird_party既存のadd-data設定に含まれるが、現行ZIPは未再ビルド。
