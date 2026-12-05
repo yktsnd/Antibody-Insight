@@ -1,0 +1,17 @@
+LOCUS       origin_wrap_plasmid       15 bp    DNA     circular UNK 01-JAN-1980
+DEFINITION  Synthetic coordinate boundary fixture; not a functional construct.
+ACCESSION   origin_wrap_plasmid
+VERSION     origin_wrap_plasmid
+KEYWORDS    .
+SOURCE      .
+  ORGANISM  .
+            .
+FEATURES             Location/Qualifiers
+     CDS             join(14..15,1..13)
+                     /label="Origin-wrapping CDS"
+                     /codon_start=1
+                     /transl_table=1
+                     /translation="MAKF"
+ORIGIN
+        1 ggctaaattc taaat
+//

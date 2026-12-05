@@ -1,0 +1,94 @@
+{
+  "fixture": {
+    "length": 15,
+    "topology": "circular",
+    "translation": "MAKF",
+    "codon_1": "ATG",
+    "source_positions_in_translation_order": [
+      14,
+      15,
+      1
+    ]
+  },
+  "gui": {
+    "source": {
+      "pass": true,
+      "webview": "158.0.4370.45",
+      "errors": [],
+      "observations": {
+        "source_codon": {
+          "identity": "origin_wrap_plasmid / cds_circular_origin_wrap",
+          "position": 1,
+          "translation_row": "Translation 1 \u00b7 M \u00b7 ATG \u00b7 DNA 14, 15, 1",
+          "translation_row_visible": true,
+          "translation_row_bounds": {
+            "x": 496.625,
+            "y": 154,
+            "width": 707.375,
+            "height": 17
+          },
+          "highlighted_source_bases": [
+            1,
+            14,
+            15
+          ]
+        },
+        "translated_candidate": {
+          "identity": "origin_wrap_plasmid / origin_wrap_peptide",
+          "position": 1
+        },
+        "returned_to_source": {
+          "position": 1,
+          "coding_link": {
+            "dna": "ad5f3ccfa3bf4dbdb390f46b9e21179e",
+            "feature": 0,
+            "protein": "45913137f6fa4815a13d3958aa25c6c4",
+            "region": null,
+            "sourceRange": null,
+            "sourcePosition": 1,
+            "sourceProteinPosition": 1
+          }
+        }
+      }
+    },
+    "reopen": {
+      "pass": true,
+      "webview": "158.0.4370.45",
+      "errors": [],
+      "observations": {
+        "source_codon": {
+          "identity": "origin_wrap_plasmid / cds_circular_origin_wrap",
+          "position": 1,
+          "translation_row": "Translation 1 \u00b7 M \u00b7 ATG \u00b7 DNA 14, 15, 1",
+          "translation_row_visible": true,
+          "translation_row_bounds": {
+            "x": 496.625,
+            "y": 154,
+            "width": 707.375,
+            "height": 17
+          },
+          "highlighted_source_bases": [
+            1,
+            14,
+            15
+          ]
+        },
+        "returned_to_source": {
+          "position": 1,
+          "coding_link": {
+            "dna": "ad5f3ccfa3bf4dbdb390f46b9e21179e",
+            "feature": 0,
+            "protein": "45913137f6fa4815a13d3958aa25c6c4",
+            "region": null,
+            "sourceRange": null,
+            "sourcePosition": 1,
+            "sourceProteinPosition": 1
+          }
+        }
+      }
+    }
+  },
+  "limits": [
+    "Synthetic coordinate fixture only; not a functional plasmid or antibody construct."
+  ]
+}

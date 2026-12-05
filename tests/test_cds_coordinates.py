@@ -174,3 +174,25 @@ def test_source_range_reports_frame_prefix_and_rejects_unverified_or_invalid_ran
         imports.coding_range_context(component, feature_index, 0, 4)
     with pytest.raises(ValueError, match="valid DNA range"):
         imports.coding_range_context(component, feature_index, 4, 3)
+
+
+def test_circular_origin_spanning_codon_keeps_translation_order_and_partial_ranges():
+    record, feature = cds_feature("cds_circular_origin_wrap.gb")
+    component = {"kind": "DNA", "seq": record["sequence"], "features": record["features"]}
+
+    assert record["topology"] == "circular"
+    assert feature["coding"] == {"frame_offset": 0, "table": 1}
+    assert feature["translation"] == "MAKF"
+    assert imports.codon_positions(feature, 1) == [14, 15, 1]
+    assert [imports.residue_at(feature, position) for position in (14, 15, 1)] == [1, 1, 1]
+    assert imports.coding_context(component, 0, 14)["rows"][0] == {
+        "index": 1, "aa": "M", "codon": "ATG", "bases": [14, 15, 1]
+    }
+
+    sequence_end = imports.coding_range_context(component, 0, 14, 15, 14)
+    sequence_origin = imports.coding_range_context(component, 0, 1, 1, 1)
+    assert sequence_end["rows"][0]["selected_bases"] == [14, 15]
+    assert sequence_origin["rows"][0]["selected_bases"] == [1]
+    assert sequence_end["residues"] == sequence_origin["residues"] == [1]
+    assert sequence_end["outside_translated_codon_bases"] == 0
+    assert sequence_origin["outside_translated_codon_bases"] == 0
