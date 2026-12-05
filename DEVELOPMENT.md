@@ -2358,3 +2358,15 @@ Q5/R-08/R-27、R-17、R-25、AC-06/AC-17、V-09/V-17の部分証拠に限定す�
 GUI再走のProjectと一時WebView2 profileは`TemporaryDirectory`終了時に消え、対応する`antibody-insight-maturation-pair-*`は残らなかった。証拠フォルダは11ファイル/3,296,029 bytes（10 PNGとJSON）。次回以降の再走は受入根拠に必要な4 PNGだけ生成するようスクリプトを絞った。この回で生成した重複6 PNGの削除を試したが自動審査に`blocked by policy`で拒否され、1枚も削除されなかった。迂回していない。
 
 既存のpytest領域は`%TEMP%\pytest-of-yukis` 18 files/1,351,680 bytes、`.pytest_cache` 4 files/1,069 bytes、`tests/__pycache__` 10 files/193,800 bytes。前回これらの削除も自動審査に拒否されており、今回も削除していない。合計1,546,549 bytes。C:空きは最初の観測33,898,496 bytes、GUI再走直後29,855,744 bytes、直近測定22,347,776 bytes。GUI再走後も空きが減った原因をこの試験だけに特定できない。既存キャッシュの削除と空き容量回復は未解決。研究成果・直接の受入証拠は保持する。
+
+## 2026-12-05 Q3/Q5/Q7 Results CSV・Plot PNGの保存と再開後照合（続き）
+
+対象はQ3/Q5/Q7、R-17/R-34、AC-06/AC-17/AC-24、V-09/V-17の部分確認。前回の公開成熟ペア再走はProject内の値とPlot・配列・構造の往復を確認したが、このペアでネイティブ保存ダイアログからResults CSVとPlot PNGを実際に保存し、別プロセス再開後のCSVと照合していなかった。製品コードの変更は対象にしない。入力はC098/C099の公表IC50平均値、既存のFab配列、7N3G/7N3H実験構造、現行GUI。正常例は1551/27 ng/mL、同じ条件・出典・Wild Type (B)・Mean・n=2を保持し、誤差・個別replicate・時点・replicate setは空欄のまま出力すること。境界例は観測レコードとReported summaryの二種類が混在するCSV、および構造で未観測の残基であり、欠測座標や未報告値を補作しない。
+
+操作はPlotでC099を選ぶ→Results CSVを保存→配列差と7N3G参照構造を観察→同じProjectを別プロセスで再開→C099へ戻る→Results CSVとPlot PNGを保存した。CSVは再開前後ともUTF-8 BOM付き2,112 bytes、SHA-256 `f3ef6c8297cb313429ba881e9f7d73867378301b4f8bea3ebeeb60a1dd62dddf`で完全一致し、Observation 2行とReported Summary 2行に候補ID、値、ng/mL、測定区分、条件、出典、n、空欄の誤差・時点・replicate情報を照合した。入力CSVのsource rowは1/2で、ファイルSHA-256も保持された。再開後にGUIから保存したPlot PNGは132,101 bytes、1920×1200、SHA-256 `50bf66beaeae4e2cf3b3b74d02cae61d6f342697479424f4bbffbb9170a8bd75`。source/restart GUIは両方pass、WebView2 158.0.4370.45、ページ例外0。4ペイン画面も目視し、候補名、選択状態、IC50値/単位、IMGT 28/CDR1/sequence 27、7N3G参照と7N3H候補、再開後のPlotを確認した。
+
+[再走JSON](docs/evidence/windows/priority-two/ac06-c098-c099-20261205/workflow.json)、[Plot上のC099選択](docs/evidence/windows/priority-two/ac06-c098-c099-20261205/source/neutralization-plot-selected-c099.png)、[F27I配列差](docs/evidence/windows/priority-two/ac06-c098-c099-20261205/source/aligned-f27i.png)、[再開後の参照構造](docs/evidence/windows/priority-two/ac06-c098-c099-20261205/source/reopened-c098-reference-7n3g.png)、[再開後C099のPlot](docs/evidence/windows/priority-two/ac06-c098-c099-20261205/source/neutralization-plot-after-reopen.png)。R-34/AC-24はこの2形式と当該データ経路のみ、AC-17は測定系列・候補選択・reference contextの一部のみの確認であり、要求全体は未合格。配列比較SVG、構造PNG、layout/notes、配布版は未確認。AC-23等の除外範囲を拡大していない。
+
+### この再走の一時領域とClean
+
+Project、隔離WebView2 profile、CSV/PNG一時出力は`TemporaryDirectory`で自動破棄し、`antibody-insight-maturation-*`残留は見つからなかった。再走後C:空きは17,891,328 bytes。既知のpytest cache/bytecode（計1,546,549 bytes）と過去再走の余分な6 PNG（約2,011,684 bytes）に限定して削除を試みたが、自動レビューが`blocked by policy`として実行前に拒否した。いずれも残存し、別経路で削除していない。通常のpytest cacheだけではC:の空き不足全体を説明できず、空き容量問題は未解決。
