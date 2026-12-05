@@ -2224,3 +2224,19 @@ DNA PropertiesにSelected rangeを追加し、該当範囲が選ばれた時だ�
 2026-12-05の`tests/test_properties.py`、`tests/test_desktop_windows.py`は16件が1.90秒で成功。22 nt例は57.7215789707 °C。条件変更でTmが変わり、不正配列・長さ外・非正値/非有限/範囲外条件は拒否。bridgeテストは1-based 3–24の選択が22 ntだけを計算し、範囲外・逆転・bool座標を拒否することを確認した。JavaScript構文検査と`git diff --check`も成功。
 
 実GUIで範囲選択→Selected range→Tm計算を操作した証拠、`.dna`に既存primer annotationがある実データ照合、SnapGene現行Viewerとの数値差分、PCR bufferのMg/dNTP条件を含む独立実験照合は未実施。これは最近接塩基対による局所Tm推定であり、primer design、最適annealing温度、SnapGene算法の再実装とは扱わない。AC-01/03、V-01/07は未合格のまま。GUI基盤はComputer Useのkernel assets path errorで起動できず、直近のC/G空きは115,834,880/110,010,368 bytes。
+
+### 次のsource GUI再走（変更前スコープ）
+
+入力は既存の合成例`sequences.csv`と`coordinate-example.gb`だけ。SequencesでExample AのPeptideを開きpH 5の電荷表示を照合し、Example plasmidで1-based塩基3–11を選び、Properties scopeをSelected rangeとしてTmを計算する。正常例はAA `MA`、DNA 3–11 nt、50 mM Na+、250 nM primerであり、Python側の同じBiopython関数と画面値を照合する。Projectを閉じて新しいsourceプロセスで再開し、選択範囲とpH設定を照合する。JSON、画面PNGを`docs/evidence/windows/priority-two/r21-properties-20261205/source/`へ保持し、HTTP外部通信がないことも検査する。これは合成データのsource GUI検証であり、AC-01、AC-03、AC-17、V-01、V-07全体の合格や配布版の検証とはしない。大規模負荷、AC-23、研究者本人、複数モニター/DPIは試験しない。
+
+## 2026-12-05 R-21 pH・Tm source GUI再走
+
+### 実測・画面照合
+
+`tests/r21_properties_replay.py`を追加し、既存の`tests/desktop_replay.py`経由で実際のWebView2ウィンドウを操作した。2回のsourceプロセス起動（WebView2 158.0.4370.45）でページエラーはなく、外部HTTP要求は0件。Example Aの`MA`でpH 5を確定すると電荷は`0.02 e`となり、Python側の同じBiopython計算を小数第2位で再現した。Example plasmidの1-based範囲3–11（`AACCCGCCA`、9 nt）では、50 mM Na+・250 nM primerのTmは`35.31 °C`でPython側と一致した。Projectを閉じて新しいプロセスで再開し、DNA選択範囲とpH 5設定を復元した。JSONと全画面・値拡大のPNGを`docs/evidence/windows/priority-two/r21-properties-20261205/source/`に保存し、表示値を目視照合した。
+
+このGUI証拠は合成配列を使ったsource版の操作・保存・再開に限る。研究用`.dna`の取込、既存primer annotationとの照合、SnapGene現行Viewerとの数値一致、独立PCR条件の実験検証、配布exeでの再走はしていない。よってAC-01/03の実データ受入、AC-17全体、V-01/07の合格証拠には算入せず、未合格のままとする。
+
+### 検証生成物と空き容量
+
+再走用DBとWebView2プロファイルは`TemporaryDirectory`を用い、両プロセス終了後に自動削除された。実行後、`antibody-insight-r21-gui-*`と`antibody-insight-webview-replay-*`の残留はなかった。今回の再走は`-B`で起動し、pytestを実行していない。既存のpytest関連残量は、`%TEMP%\pytest-of-yukis`が18ファイル・1,351,680 bytes、`.pytest_cache`が4ファイル・1,069 bytes、`tests/__pycache__`が10ファイル・193,800 bytes。以前の再帰削除は自動レビューで拒否されており、これら既存物は削除・迂回操作をしていない。再走後の実測空き容量はC: 104,009,728 bytes、G: 98,807,808 bytes。証拠PNG・開発記録の追加分は合計239,662 bytes。

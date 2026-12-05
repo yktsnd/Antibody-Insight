@@ -1,0 +1,40 @@
+{
+  "source_gui": {
+    "pass": true,
+    "webview": "158.0.4370.45",
+    "errors": [],
+    "observations": {}
+  },
+  "reopen_gui": {
+    "pass": true,
+    "webview": "158.0.4370.45",
+    "errors": [],
+    "observations": {}
+  },
+  "synthetic_fixture": true,
+  "external_http_requests": 0,
+  "checks": {
+    "protein_charge": {
+      "sequence": "MA",
+      "pH": 5,
+      "charge_e": 0.02
+    },
+    "primer_tm": {
+      "sequence": "AACCCGCCA",
+      "start": 3,
+      "end": 11,
+      "length": 9,
+      "na_mM": 50,
+      "primer_nM": 250,
+      "tm_c": 35.31
+    },
+    "reopen": {
+      "selected_range": [
+        3,
+        11
+      ],
+      "pH": 5.0,
+      "restored": true
+    }
+  }
+}
