@@ -29,10 +29,10 @@ AC-14の追加経路として、GDPa1公開トラスツズマブ親にだけ公�
 
 | ID | 今回の対応 | 証拠 | 判定・限界 |
 |---|---|---|---|
-| Q21 / R-21 | 公開`sample-d.dna`のFeatureA内50–71塩基をGUI選択し、Tm 58.41 °Cを参照計算と照合。 | [集約JSON](../evidence/windows/priority-two/r21-properties-20261205/public-dna/summary.json)<br>[source GUI](../evidence/windows/priority-two/r21-properties-20261205/public-dna/sample-d-primer-tm-source-gui.png)<br>[Tm表示値](../evidence/windows/priority-two/r21-properties-20261205/public-dna/sample-d-primer-tm-value.png)<br>[再走手順](../../tests/public_snapgene.py) | 実バイナリ形式・注釈付き範囲の部分確認。公開parser fixtureであり研究抗体/実験データではない。ViewerのTmとは照合していない。 |
+| Q21 / R-21 | 公開`sample-d.dna`のFeatureA内50–71塩基をGUI選択し、DNA_NN4によるTm 58.34 °Cを参照計算と照合。 | [集約JSON](../evidence/windows/priority-two/r21-properties-20261205/public-dna/summary.json)<br>[source GUI](../evidence/windows/priority-two/r21-properties-20261205/public-dna/sample-d-primer-tm-source-gui.png)<br>[Tm表示値](../evidence/windows/priority-two/r21-properties-20261205/public-dna/sample-d-primer-tm-value.png)<br>[再走手順](../../tests/public_snapgene.py) | 実バイナリ形式・注釈付き範囲の部分確認。SantaLucia & Hicks 2004 tableの選択はSnapGene引用文献からの推論。公開parser fixtureであり研究抗体/実験データではない。ViewerのTmとは照合していない。 |
 | AC-01 / V-02 | import dialogで`.dna`とExcelを読み、元binary bytes/hash・配列・4 featureを保持することを確認。 | 上記JSON・replay | `.dna`読込の部分確認。Excel値はassayでなく長さ1,000 nt。研究者データ形式全体、Excel実験記録、SnapGene書き出しは未確認。 |
 | AC-17 / V-11 | 別sourceプロセスで選択範囲を復元し、同じTmを再計算。WebView2 158.0.4370.45、例外0、外部HTTP 0。 | [再開後GUI](../evidence/windows/priority-two/r21-properties-20261205/public-dna/sample-d-primer-tm-after-reopen.png)<br>[再開後Tm値](../evidence/windows/priority-two/r21-properties-20261205/public-dna/sample-d-primer-tm-after-reopen-value.png)<br>[再走JSON](../evidence/windows/priority-two/r21-properties-20261205/public-dna/summary.json) | 表示選択・再計算・source起動の部分確認。Project全状態、配布exe、性能、分離窓は未判定。 |
-| V-07 | 同じBiopython `Tm_NN`計算結果がUIに返り、長さ・塩濃度・primer濃度を表示。 | 上記JSON、[`test_properties.py`](../../tests/test_properties.py) | UI/bridge整合性の部分確認。同一実装による参照照合で、独立科学検証・PCR実験・Viewer一致は未確認。 |
+| V-07 | 明示したBiopython DNA_NN4・SantaLucia 1998 salt correction 5の結果がUIに返り、範囲と濃度条件も表示。 | 上記JSON、[`test_properties.py`](../../tests/test_properties.py) | UI/bridge整合性の部分確認。同一実装による参照照合で、独立科学検証・PCR実験・Viewer一致は未確認。 |
 | AC-03 / V-01 | 今回は全プラスミドから個々のコドンへの連続観察、現行Viewerとの機能/数値比較を行っていない。 | 今回の証拠をこれらには算入しない。 | 未合格・未確認のまま。 |
 
 ## 最新の優先③分離窓証拠

@@ -75,9 +75,10 @@
     "length": 22,
     "sodium_mM": 50,
     "primer_nM": 250,
-    "tm_c": 58.41,
+    "tm_c": 58.34,
+    "method": "DNA_NN4 \u00b7 SantaLucia & Hicks 2004 \u00b7 salt correction 5",
     "source_bytes_match": true,
-    "recalculated_after_reopen": 58.41
+    "recalculated_after_reopen": 58.34
   },
   "external_http_requests": 0,
   "public_parser_fixture": true,
