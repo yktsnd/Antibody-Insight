@@ -2138,3 +2138,19 @@ tests/desktop_replay.pyのsource childへsys.dont_write_bytecodeとPYTHONDONTWRI
 ## 2026-12-05 C:空き・検証キャッシュの再測定
 
 優先③のsource GUI再走は一時Project/profileをTemporaryDirectoryで扱い、終了後の再走専用Tempは0件。`tests/test_properties.py`は`-B -p no:cacheprovider`で3件合格し、venv bytecode 4,754件、tests bytecode 10件の増加はなかった。直後のC:空きは303,292,416 bytes、さらに後の確認では302,186,496 bytes。pytest Tempは78 files/3,323,232 bytes、`.pytest_cache`は4 files/1,069 bytes、`tests/__pycache__`は10 files/193,800 bytes。`docs/evidence`は1,885 files/186,461,557 bytes、`dist`は1,299 files/171,263,850 bytesで、これらは検証証拠・配布物でありcacheとは区別する。測定間でC:空きが約58 MB増えた区間の原因は不明で、今回のtestは前後8,192 bytes減。既存cacheや証拠は削除していない。現容量では配布再ビルドを開始しない。
+
+## 2026-12-05 V-03 ViennaRNA 2.8.0の配布通知監査
+
+### 変更前スコープ
+
+根拠は要求V-03とQ1/Q21、および全体ライセンス台帳です。RNAfold/RNAplfoldの実装や科学機能を削らず、既存wheel・原ライセンス・Windows配布ZIPの通知内容をハッシュで照合します。ライセンス条項の解釈や許諾取得を技術検証の合格へ読み替えません。
+
+### 実測結果・評価
+
+requirements.txtとインストール済みMETADATAはViennaRNA 2.8.0を示す。仮想環境のlicenses/COPYING、リポジトリのthird_party/ViennaRNA-2.8.0-COPYING、2026-12-04作成の既存Windows ZIP内にある原ライセンスとdist-infoライセンスのSHA-256はすべて7776cce4c6155eba82ea6bcb5c108f25b9fb0f604664421bfd6da94930028d8cで一致した。ZIP内のTHIRD_PARTY.mdもローカル版と同じSHA-256であり、第三者通知文書が配布物へ含まれることを確認した。ZIP全体のSHA-256は5f218c8e4f287ab82bf6f51238122b69832e9ae2464c4d65451f410d51b66c07。照合値は監査JSON docs/evidence/license-audit-20261205/vienna-rna-package.jsonに記録した。この既存ZIPは現HEADからの再ビルド品ではない。
+
+同梱COPYINGには研究・教育・商用利用と改変を許す文言がある一方、メディア費用を除く有償再配布の制限、著者・研究機関への謝辞、商用製品へ含める前の著者連絡の要請がある。naview.cの別著作権表示もある。公式のViennaRNA COPYINGと同じ条項を確認した。これは配布通知の技術監査であり、法的判断・商用許諾ではない。著者への連絡、naview.cのwheel内コード該当性、全runtime依存・参照データ・TAP/SAPの商用配布レビューは未確認である。したがってV-03は部分確認のまま開いておく。ANARCI名はruntime dependency/source監査範囲で見つからず、これをV-03全体の完了根拠にはしない。
+
+### C:検証生成物の整理状態
+
+2026-12-05の再測定はC:空き293,830,656 bytes。pytest用一時ディレクトリは3,323,232 bytes、.pytest_cacheは1,069 bytes、tests/__pycache__は193,800 bytes。仮想環境324,317,215 bytes、docs/evidence 186,461,557 bytes、dist 171,263,850 bytesは実行環境・検証証拠・既存配布物としてキャッシュとは分けた。以前のローカル再帰削除は自動レビューでblocked by policyとなったため、今回も削除や別経路での迂回をしていない。以後のテストは-B -p no:cacheproviderを使い、不要なbytecode/pytest cacheの増加を抑える。現時点で安全に実行できたクリーンアップはなく、既存の一時物は残っている。空き容量では現行sourceからの配布再ビルドを開始しない。

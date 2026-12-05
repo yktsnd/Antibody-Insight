@@ -1,0 +1,49 @@
+{
+  "audit_date": "2026-12-05",
+  "validation": "V-03",
+  "component": {
+    "distribution_name": "ViennaRNA",
+    "version": "2.8.0",
+    "requirement": "ViennaRNA==2.8.0",
+    "metadata_license_file": "COPYING"
+  },
+  "license_copy_sha256": "7776cce4c6155eba82ea6bcb5c108f25b9fb0f604664421bfd6da94930028d8c",
+  "copies_with_matching_hash": [
+    ".venv/Lib/site-packages/viennarna-2.8.0.dist-info/licenses/COPYING",
+    "third_party/ViennaRNA-2.8.0-COPYING",
+    "dist/AntibodyInsight-Windows-x64.zip:AntibodyInsight/_internal/third_party/ViennaRNA-2.8.0-COPYING",
+    "dist/AntibodyInsight-Windows-x64.zip:AntibodyInsight/_internal/viennarna-2.8.0.dist-info/licenses/COPYING"
+  ],
+  "third_party_manifest_sha256": "3a544ec3b90490e1b18ac448d6282f9f34528595ed050b6fe54c794fa9a029ee",
+  "windows_archive": {
+    "path": "dist/AntibodyInsight-Windows-x64.zip",
+    "size_bytes": 50764701,
+    "sha256": "5f218c8e4f287ab82bf6f51238122b69832e9ae2464c4d65451f410d51b66c07",
+    "last_write_local": "2026-12-04T21:39:56.7781734+09:00",
+    "scope_note": "既存配布物の通知同梱を検証。2026-12-05のHEADから再ビルドした配布物とは主張しない。"
+  },
+  "observed_license_terms": [
+    "研究・教育・商用利用および改変を許諾する文言がある。",
+    "メディア費用を除き、パッケージまたは派生物を有償再配布しない条件がある。",
+    "著者とUniversity of Vienna Institute for Theoretical Chemistryへの適切な謝辞が必要。",
+    "商用製品へ含める場合に著者への連絡を求めている。",
+    "src/ViennaRNA/plotting/naview.cには別の著作権表示がある。"
+  ],
+  "audit_limits": [
+    "通知文と現在の既存Windows ZIPの収録・一致を示す技術証拠であり、法律判断または商用配布許諾ではない。",
+    "著者への連絡は行っていない。naview.cが配布wheel内の実行コードに含まれるかは未判定。",
+    "V-03で求める全runtime依存、参照データ、TAP/SAP、商用拡張を含む全体レビューは未完了。",
+    "ANARCIという名称はrequirements.txt、requirements-dev.txt、antibody_insight、THIRD_PARTY.mdのruntime範囲で見つからず、これをV-03全体の完了根拠にはしない。"
+  ],
+  "workspace_capacity_observation": {
+    "c_free_bytes": 293830656,
+    "pytest_cache_bytes": 1069,
+    "tests_pycache_bytes": 193800,
+    "pytest_temp_bytes": 3323232,
+    "venv_bytes": 324317215,
+    "docs_evidence_bytes": 186461557,
+    "dist_bytes": 171263850,
+    "cleanup": "この監査では削除していない。以前のローカル再帰削除はポリシーで拒否されたため、別経路で迂回しない。"
+  },
+  "status": "partial; V-03 remains open"
+}

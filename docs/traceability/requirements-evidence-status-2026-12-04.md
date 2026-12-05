@@ -295,3 +295,10 @@ GDPa1、AAindex1、7V5Nのraw files、Project、WebView2 profile、pytest basete
 |---|---|---|---|
 |Q5/Q9/Q17/Q19/Q33/Q34・R-08/R-09・AC-17/18|公開2H2/3C1測定Plot、IMGT CDR3、7DK4/7DCC実験座標で候補・残基を同期。IMGT 58→sequence 53→7DCC author Chain A 53、重鎖CDR3 96–108の13/13座標化、構造クリック連動、未観測position 1の座標未割当をsource GUIで再走。|[集約JSON](../evidence/windows/priority-three/detached-source-rerun-20261205/summary.json)<br>[分離Sequence](../evidence/windows/priority-three/detached-source-rerun-20261205/detached-sequences-3c1-cdr3.png)<br>[分離Structure](../evidence/windows/priority-three/detached-source-rerun-20261205/detached-structures-3c1-cdr3.png)|当該公開データ経路の部分確認。選択範囲・カメラ・候補・値・native window geometryを新プロセスで復元し、両窓Dock後に4ペインへ復帰。要求全体は未合格。|
 |AC-17/18・V-09/11/17|単一モニターsource GUIで8カメラ値双方向同期、非連続/未割当範囲の境界、非表示窓の非再読込、終了・新規起動・再結合を確認。WebView2 158.0.4370.45、errors=[]。|[再開後Sequence](../evidence/windows/priority-three/detached-source-rerun-20261205/detached-sequences-after-restart.png)<br>[Dock後4ペイン](../evidence/windows/priority-three/detached-source-rerun-20261205/workspace-after-dock.png)|現行source GUIのみ。現行ソースからの配布再ビルドとGUIはC:空き不足のため未確認。複数モニター/DPI、AC-23、研究者本人受入は依頼者指定により対象外。|
+
+
+## 2026-12-05 V-03追加監査
+
+|対応|実測|証拠|判定・残り|
+|---|---|---|---|
+|V-03 / Q1・Q21|ViennaRNA 2.8.0の仮想環境・リポジトリ・既存Windows ZIP内COPYING 4箇所のSHA-256が一致。ZIP内に第三者通知も収録。|[監査JSON](../evidence/license-audit-20261205/vienna-rna-package.json)|配布通知の収録を部分確認。料金付き再配布条件、商用製品前の著者連絡、naview.c、全依存・参照データのレビューは未解決。現HEADからの配布再ビルドも未確認。V-03は未完了。|
