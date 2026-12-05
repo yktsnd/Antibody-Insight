@@ -279,3 +279,12 @@ GDPa1、AAindex1、7V5Nのraw files、Project、WebView2 profile、pytest basete
 |AC-17 / V-12|別プロセスでProject再開後に420点、2 feature axes、Kd-derived series、design候補選択を復元。WebView2 158.0.4370.45、JavaScript例外0。|[再開後画面](../evidence/windows/priority-two/abbibench-1n8z-20261205/abbibench-1n8z-reopened.png)|当該Project/viewの部分確認。全永続化項目、backup/restoreは未合格。|
 
 一度目の再走失敗はテストハーネスのDOM更新後に古いcheckbox要素へeventを送ったためであり、製品UIの不具合ではなかった。実画面上の逐次checkbox操作に直して再実行し、描画と保存再開を確認。再走後のTemporaryDirectoryとPlaywright artifactは0件、追加証拠は284,605 bytes。C:空きは287,113,216 bytes（0.267 GiB）。既存cache 60,834,574 bytesの削除は自動レビューにblocked by policyと拒否されたまま未実施。検証証拠との重複切り分けも未完了。
+
+## 2026-12-05 優先② AbBiBench変異・1N8Z参照構造の残基往復
+
+|対応|実測|証拠|判定・残り|
+|---|---|---|---|
+|Q5/Q17/Q19/Q20・R-08・AC-06・V-09|AbBiBench 1n8z rows 037/134はHeavy chain位置100のY/Gのみ異なる。Kd由来値のPlot点からvariant 037を選び、配列差、実験構造1N8Z Chain BのG100、reference scopeを表示。author residue 100と一致し、Chain AをHeavy chainへ割り当てる操作は拒否。|[再走JSON](../evidence/windows/priority-two/abbibench-reference-20261205/summary.json)<br>[配列差](../evidence/windows/priority-two/abbibench-reference-20261205/1n8z-variant-sequence-difference.png)<br>[参照構造](../evidence/windows/priority-two/abbibench-reference-20261205/1n8z-reference-residue-inspection.png)|部分確認。1N8Zは実験座標を提供する別のreference candidate。variant 037/134の他の置換と条件を保持し、Y100Gの因果効果・affinity prediction・rankは主張しない。|
+|R-09・AC-17・AC-24・AC-25|別プロセス再開後にreference scope・位置100・1N8Z Chain Bを復元し、variantへ戻って測定Plotを再選択。二測定値と単位を維持。Plot PNG 1920×1200、structure PNG 1598×752を出力。|[再開後GUI](../evidence/windows/priority-two/abbibench-reference-20261205/1n8z-reference-after-reopen.png)<br>[Plot export](../evidence/windows/priority-two/abbibench-reference-20261205/1n8z-measured-variants-5.png)<br>[Structure export](../evidence/windows/priority-two/abbibench-reference-20261205/1n8z-reference-residue-100-5.png)|当該Project・同一assayに限る部分確認。全状態・全入力型・全出力要件は未判定。|
+|V-11|現行source GUIで操作・再開、WebView2 158.0.4370.45、JavaScript例外0、UI発の外部HTTP要求0。|[summary JSON](../evidence/windows/priority-two/abbibench-reference-20261205/summary.json)|source GUIのみ。配布版同期・fresh build・別窓/性能は未検証。|
+|V-17|測定Plot pointから候補、配列位置、reference座標の同一sequence position 100へ往復。|上記再走JSON・GUI画面|候補/測定値/参照座標の一経路の部分確認。AAindex残基点からの完全な同一残基往復と他Plot経路は未確認。|
