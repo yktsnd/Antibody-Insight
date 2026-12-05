@@ -17,7 +17,8 @@ AVOGADRO_CONSTANT=6.02214076e23
 
 
 @lru_cache(maxsize=12)
-def sequence_summary(sequence,kind,circular=False):
+def sequence_summary(sequence,kind,circular=False,ph=7.0):
+    ph=_validated_ph(ph)
     counts=Counter(sequence)
     result=dict(length=len(sequence),counts=dict(sorted(counts.items())))
     if kind=="DNA":
@@ -28,14 +29,28 @@ def sequence_summary(sequence,kind,circular=False):
                       if known==len(sequence) else None)
     else:
         known=sum(counts[a] for a in PROTEIN_ALPHABET)
-        result.update(known=known,mass=None,pi=None,charge7=None,extinction=None,mean_hydropathy=None)
+        result.update(known=known,mass=None,pi=None,charge7=None,charge_at_pH=None,charge_pH=ph,
+                      extinction=None,mean_hydropathy=None)
         if known==len(sequence):
             model=ProteinAnalysis(sequence)
             ionization=IsoelectricPoint(sequence,model.count_amino_acids())
             pi=ionization.pi(min_=0,max_=14) if ionization.charge_at_pH(0)>=0>=ionization.charge_at_pH(14) else None
             result.update(mass=model.molecular_weight(),pi=pi,charge7=ionization.charge_at_pH(7),
+                          charge_at_pH=ionization.charge_at_pH(ph),
                           extinction=model.molar_extinction_coefficient()[0],mean_hydropathy=model.gravy())
     return result
+
+
+def _validated_ph(ph):
+    if isinstance(ph,bool) or not isinstance(ph,(int,float)):
+        raise ValueError("pH must be a finite number from 0 to 14.")
+    try:
+        ph=float(ph)
+    except OverflowError as error:
+        raise ValueError("pH must be a finite number from 0 to 14.") from error
+    if not isfinite(ph) or not 0<=ph<=14:
+        raise ValueError("pH must be a finite number from 0 to 14.")
+    return ph
 
 
 def dna_sample_amount(mass_ng,volume_ul,molecular_weight_da):
@@ -73,14 +88,14 @@ def dna_window(sequence,position,circular):
     return dict(known=known,count=len(inspected),gc=gc,value=(100*gc/known if known else None))
 
 
-def inspect(detail,start,end,position):
+def inspect(detail,start,end,position,ph=7.0):
     sequence,kind=detail["seq"],detail["kind"]
     if (any(type(n) is not int for n in (start,end,position)) or not 1<=start<=end<=len(sequence)
             or not 1<=position<=len(sequence)):
         raise ValueError("Choose coordinates inside the registered sequence.")
     circular=kind=="DNA" and detail["topology"]=="circular"
     whole=start==1 and end==len(sequence)
-    summary=sequence_summary(sequence[start-1:end],kind,circular and whole)
+    summary=sequence_summary(sequence[start-1:end],kind,circular and whole,ph)
     track=[]
     for p in range(max(1,position-12),min(len(sequence),position+12)+1):
         value=dna_window(sequence,p,circular) if kind=="DNA" else dict(value=kd.get(sequence[p-1]))

@@ -58,3 +58,17 @@ def test_residue_track_retains_unknowns_and_original_positions():
     for invalid in ((0, 1, 1), (2, 1, 1), (1, 4, 1), (1, 1, 4), (True, 1, 1)):
         with pytest.raises(ValueError):
             inspect(detail, *invalid)
+
+
+def test_protein_charge_tracks_requested_ph_and_rejects_invalid_values():
+    charge7=sequence_summary("MA","AA")
+    charge5=sequence_summary("MA","AA",ph=5)
+    expected5=1/(1+10**(5-7))-1/(1+10**(3.55-5))
+    assert charge7["charge7"] == pytest.approx(charge7["charge_at_pH"])
+    assert charge5["charge_at_pH"] == pytest.approx(expected5)
+    assert charge5["charge_at_pH"] != pytest.approx(charge7["charge_at_pH"])
+    unknown=sequence_summary("MX","AA",ph=5)
+    assert (unknown["charge_at_pH"],unknown["charge_pH"]) == (None,5.0)
+    for ph in (-0.01,14.01,float("nan"),float("inf"),True,"7",10**1000):
+        with pytest.raises(ValueError):
+            sequence_summary("MA","AA",ph=ph)

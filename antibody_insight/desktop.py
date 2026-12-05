@@ -962,14 +962,14 @@ class Desktop:
                 self._inspected = project.component_detail(self._path,component)
             return imports.coding_range_context(self._inspected,feature,start,end,active_position)
 
-    def sequence_properties(self,session,component,start,end,position):
+    def sequence_properties(self,session,component,start,end,position,ph=7.0):
         from .properties import inspect
         with self._lock:
             self._check(session)
             detail=self._inspected
             if not detail or detail["id"]!=component:
                 detail=project.component_detail(self._path,component)
-        value=inspect(detail,start,end,position)
+        value=inspect(detail,start,end,position,ph)
         with self._lock:
             self._check(session)
         return value
