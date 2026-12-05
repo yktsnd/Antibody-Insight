@@ -1,0 +1,198 @@
+{
+  "traceability": {
+    "questions": [
+      "Q5",
+      "Q17",
+      "Q19",
+      "Q20",
+      "Q30",
+      "Q35"
+    ],
+    "requirements": [
+      "R-08",
+      "R-09"
+    ],
+    "acceptance": [
+      "AC-06 partial",
+      "AC-17 partial",
+      "AC-24 partial",
+      "AC-25 partial"
+    ],
+    "technical": [
+      "V-09 partial",
+      "V-11 source GUI only",
+      "V-17 partial"
+    ]
+  },
+  "sources": {
+    "url": "https://huggingface.co/datasets/AbBibench/Antibody_Binding_Benchmark_Dataset/resolve/main/binding_affinity/1n8z_benchmarking_data.csv",
+    "sha256": "2ca138b0c6324b3cfa074dfdaa9fced69d2777e7e90d384d1cfb2fb2bd720348",
+    "selected_rows": [
+      37,
+      134
+    ],
+    "license": "CC-BY-4.0",
+    "pdb": {
+      "pdb_id": "1N8Z",
+      "url": "https://files.rcsb.org/download/1n8z.cif",
+      "sha256": "9f22f02b6e514de56dab8a48bc31a16302a51397779e64c398ad3a7f05cb19a2",
+      "bytes": 845613,
+      "title": "Crystal structure of extracellular domain of human HER2 complexed with Herceptin Fab",
+      "entity": "Herceptin Fab (antibody) - heavy chain",
+      "author_chain": "B",
+      "origin": "Experimental"
+    }
+  },
+  "assay": {
+    "metric": "Kd-derived binding score",
+    "unit": "−log10(Kd [M])",
+    "conditions": "Trastuzumab–HER2, 1n8z assay; source binding_score is direct Kd-derived and standardized as −log10(Kd [M]); assay-specific details not present in this CSV.",
+    "replicate_count": null,
+    "error": null
+  },
+  "selected_variants": [
+    {
+      "label": "1n8z variant 037",
+      "candidate_id": "9b059b9147124a2188f231050badfa2e",
+      "heavy_component_id": "f07d543672ce4a588b2a7eda323e6729",
+      "binding_score": 8.129011186239424,
+      "unit": "−log10(Kd [M])"
+    },
+    {
+      "label": "1n8z variant 134",
+      "candidate_id": "2676704bb2594bfda931052285c2f578",
+      "heavy_component_id": "eef030fe989f4a12aee0cabae8a5b377",
+      "binding_score": 7.686343653381969,
+      "unit": "−log10(Kd [M])"
+    }
+  ],
+  "reference_candidate": {
+    "label": "1N8Z reference",
+    "candidate_id": "63ac32ee8c0a46859777aaab220f690d",
+    "heavy_component_id": "c908b7fe936344f88a6a1900243ba2a8",
+    "structure_id": "e20e7a33538a4420a4f9a67922a7202f",
+    "measurement_record": null
+  },
+  "sequence_difference": {
+    "position": 100,
+    "region": "IMGT CDR3",
+    "variant_037": "Y",
+    "variant_134": "G",
+    "1n8z_reference": "G",
+    "source_pair_differences": [
+      100
+    ]
+  },
+  "coordinate_mapping": {
+    "reference_chain": "B",
+    "polymer_position": 100,
+    "author_residue": [
+      100,
+      ""
+    ],
+    "stored_position": [
+      100,
+      ""
+    ]
+  },
+  "boundary_checks": {
+    "reference_has_no_measurement": true,
+    "wrong_chain_rejected": "The selected chain lacks an exact sequence match."
+  },
+  "gui": {
+    "source": {
+      "runtime": {
+        "pass": true,
+        "webview": "158.0.4370.45",
+        "errors": [],
+        "observations": {}
+      },
+      "interaction": {
+        "external_http_requests": [],
+        "selected_plot_candidate": "1n8z variant 037",
+        "selected_plot_point_index": 0,
+        "selected_metric": "Kd-derived binding score",
+        "selected_value": 8.129011186239424,
+        "selected_unit": "−log10(Kd [M])",
+        "hover": "1n8z variant 037 · Reported value8.129011",
+        "variant_pair_difference": "sequence position 100: Y vs G",
+        "reference_scope": "Reference coordinates for 1n8z variant 037 / Heavy chain",
+        "reference_identity": "1N8Z reference / Heavy chain",
+        "selected_reference_coordinate": "Chain B · 100 · sequence 100",
+        "selected_reference_residue_context": "1N8Z reference / Heavy chain\nG 100",
+        "plot_export": {
+          "file": "1n8z-measured-variants-5.png",
+          "bytes": 111817,
+          "sha256": "08be70f32eaa73fe7dfd26a0706453c799453276fb25cce088ae5421cbc5092c",
+          "pixels": [
+            1920,
+            1200
+          ]
+        },
+        "structure_export": {
+          "file": "1n8z-reference-residue-100-5.png",
+          "bytes": 922691,
+          "sha256": "149ba7c91076dbe8080286f98ecec4f23c524f86f54d27ebfd4430cc060e0af4",
+          "pixels": [
+            1598,
+            752
+          ]
+        },
+        "candidate_points": 2
+      }
+    },
+    "reopen": {
+      "runtime": {
+        "pass": true,
+        "webview": "158.0.4370.45",
+        "errors": [],
+        "observations": {}
+      },
+      "interaction": {
+        "restored_reference": true,
+        "restored_query": "1n8z variant 037",
+        "returned_point_candidate": "1n8z variant 134",
+        "returned_point_index": 1,
+        "returned_value_hover": "1n8z variant 134 · Reported value7.686344"
+      }
+    }
+  },
+  "project_values_after_reopen": [
+    [
+      "1n8z variant 037",
+      8.12901118623942,
+      "−log10(Kd [M])"
+    ],
+    [
+      "1n8z variant 134",
+      7.68634365338197,
+      "−log10(Kd [M])"
+    ]
+  ],
+  "acceptance_boundary": {
+    "verified": [
+      "measurement point to candidate",
+      "variant sequence difference",
+      "explicit reference coordinates for the selected variant",
+      "reference residue 100 to author chain B residue 100",
+      "return to measured candidates",
+      "two measured values retained after reopen",
+      "reference candidate remains without a fabricated measurement",
+      "PNG plot and structure export"
+    ],
+    "not_claimed": [
+      "causal effect of Y100G on affinity",
+      "biological ranking or prediction",
+      "unmeasured wild-type affinity",
+      "AC-06 complete acceptance",
+      "packaged GUI",
+      "AC-23",
+      "researcher acceptance session"
+    ]
+  },
+  "temporary_materials": {
+    "project_database": "TemporaryDirectory",
+    "raw_dataset": "held only in memory and temporary project",
+    "raw_mmCIF": "TemporaryDirectory"
+  }
+}

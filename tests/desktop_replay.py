@@ -56,9 +56,11 @@ def run(path, out, restart, executable=None, exercise=None, window_size=None):
             continue
     else:
         raise OSError("Could not reserve a loopback replay port in the dynamic range.")
-    code=("import sys,webview; from antibody_insight.desktop import launch; "
+    code=("import sys; sys.dont_write_bytecode=True; import webview; "
+          "from antibody_insight.desktop import launch; "
           "webview.settings['REMOTE_DEBUGGING_PORT']=int(sys.argv[1]); launch(sys.argv[2])")
     env=os.environ.copy()
+    env["PYTHONDONTWRITEBYTECODE"]="1"
     webview_storage=tempfile.TemporaryDirectory(prefix="antibody-insight-webview-replay-")
     env["ANTIBODY_INSIGHT_WEBVIEW_STORAGE_PATH"]=webview_storage.name
     if executable:

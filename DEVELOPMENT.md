@@ -2064,3 +2064,37 @@ C:空きは306,311,168 bytes（0.285 GiB）。`docs/evidence/windows`は1,793 fi
 別プロセスでProjectを再開し、2 feature axis、Kd-derived series、420点、design候補の選択を復元。source/reopen GUIはWebView2 158.0.4370.45、JavaScript例外0。画面を目視確認し、証拠は[JSON](docs/evidence/windows/priority-two/abbibench-1n8z-20261205/summary.json)、[重ね合わせ](docs/evidence/windows/priority-two/abbibench-1n8z-20261205/abbibench-1n8z-affinity-overlay.png)、[再開後](docs/evidence/windows/priority-two/abbibench-1n8z-20261205/abbibench-1n8z-reopened.png)。raw CSVは保持せず、TemporaryDirectory内のProject/WebView profileと今回のPlaywright artifactは終了後0件。証拠3 filesは合計284,605 bytes。実行後C:空き287,113,216 bytes（0.267 GiB）。venv bytecode・tests bytecode・`.pytest_cache`・既存pytest Tempは前回と同じサイズだった。
 
 判定はR-28/AC-14/V-08の一assay部分確認。design候補の「未測定」はこのProjectに記録がない意味に限定し、他研究で未測定との主張やKd予測をしていない。二つの計算尺度の選択が研究仮説に適するか、生物学的関連、別assay、全受入条件は未検証。priority 1/2の完成判定と製品全体の完了判定は行わない。
+
+## 2026-12-05 優先② 1N8Z測定変異と実験参照構造の往復確認
+
+### 変更前スコープ
+
+根拠はQ5、Q17、Q19、Q20、Q30、Q35、R-08、R-09、AC-06、AC-17、AC-24、AC-25、V-09、V-11、V-17。配列比較・参照構造検査・Plot・Project再開の既存経路を優先し、製品コードは実GUIで不足が見つかった場合に限って変更する。
+
+入力はAbBiBench 1n8z公開affinity CSVのvariant行037/134と、RCSB PDB 1N8ZのmmCIF。variant 037/134はHeavy chain配列位置100のY/Gのみが互いに異なり、Kd由来スコアはそれぞれ8.129011186239424、7.686343653381969（−log10(Kd [M])）。両方とも1N8Z配列からは複数置換を持つため、因果効果・順位・予測の証拠にはしない。1N8ZはHerceptin Fab–HER2複合体のX線構造であり、参照候補の実験座標として登録する。variant構造と表示しない。
+
+操作は、2 variantと測定値を一時Projectへ取り込み、Project内に測定値のない別候補として1N8Zのfull Heavy chainを登録する。Plotでvariant 037を選び、variant 134との配列差を比較し、続けて1N8Z reference Heavy chainへalignしてIMGT CDR3の配列位置100を選択する。reference inspectionの範囲表示、author chain/residue対応、配列・構造画像出力、variantへの復帰、Project再開後の対象・値・座標を確認する。
+
+正常例は同じCSVの2測定点が各行の値・単位・出典と一致し、位置100 Y/G差が表示され、1N8Z Chain Bの著者残基100をquery variantの位置100から選べること。構造は原データどおりExperimental originとし、参照対象であることはreference inspectionの範囲表示で区別する。境界例は1N8Z参照候補に測定行を補作せず、Plotが2点のままであること、Heavy chain候補へ誤ったChain Aを割り当てられないこととする。
+
+出力はsummary JSON、実画面のPlot/配列差/参照構造/再開後画面とPNG export。生CSV、mmCIF、一時Project、WebView profileはTemporaryDirectory内だけで扱い、自動削除後に残存を測る。今回のソースGUI再走は配布版・全体受入の証明にしない。
+
+### 実測結果・評価
+
+row 037/134は位置100のY/Gのみが互いに異なる。CSV値はそれぞれ8.129011186239424、7.686343653381969、単位は−log10(Kd [M])。両者は1N8Z参照配列から6/5置換を持つため、Y100Gだけを値差の原因とする解釈はしない。1N8ZのPDB座標はRCSB配布mmCIF 845,613 bytes、SHA-256 9f22f02b6e514de56dab8a48bc31a16302a51397779e64c398ad3a7f05cb19a2。
+
+実GUIでvariant 037のPlot点から候補を選び、variant 134との位置100 Y/G差、次に実験構造1N8Z Chain BのG100を確認した。画面にはReference coordinates for 1n8z variant 037 / Heavy chainとChain B · 100 · sequence 100が表示され、variant 037の構造と誤認しない。誤ったChain AのHeavy chainへの割当は拒否され、測定値のない参照候補はプロット2点の外に保たれた。別プロセス再開後も参照範囲・位置100・構造を復元し、variantへ戻ると座標未登録が明示された。両測定値を維持し、variant 134のPlot点へ戻った。
+
+プロットPNGは1920×1200、構造PNGは1598×752で出力。1N8Z reference inspectionとPlotの対象・値・来歴をGUI画面で目視確認した。WebView2 158.0.4370.45、source/reopenともJavaScript例外0、UIからの外部HTTP要求0。初回の数値精度・SVG tooltip・参照画面状態に対する再走ハーネスの誤判定を修正して完走したもので、製品コードの変更はない。保存証拠は[summary JSON](docs/evidence/windows/priority-two/abbibench-reference-20261205/summary.json)、[配列差](docs/evidence/windows/priority-two/abbibench-reference-20261205/1n8z-variant-sequence-difference.png)、[参照構造](docs/evidence/windows/priority-two/abbibench-reference-20261205/1n8z-reference-residue-inspection.png)、[再開後](docs/evidence/windows/priority-two/abbibench-reference-20261205/1n8z-reference-after-reopen.png)、[Plot export](docs/evidence/windows/priority-two/abbibench-reference-20261205/1n8z-measured-variants-5.png)、[structure export](docs/evidence/windows/priority-two/abbibench-reference-20261205/1n8z-reference-residue-100-5.png)。
+
+本件はAC-06/17/24/25、R-08/09、V-09/11/17の部分証拠であり、AC-06を含む要求全体の合格にはしない。異なるassay・変異群・配列長、別種の挿入欠失を含む対応、配布版、研究者受入、AAindex残基点からの全往復は未検証。実データ処理ではvariant 037と134の測定差は記述値に留め、因果・予測・順位づけに使わない。
+
+## 2026-12-05 GUI再走子プロセスのbytecode生成防止
+
+### 変更前スコープ
+
+製品Q/R/AC/V機能変更なし。変更対象はtests/desktop_replay.pyのsource GUI起動環境だけとする。既存記録にある4,751件は12月4日の古い測定値で、今回の標準回帰・実GUI再走の比較基準は4,754 files/57,316,473 bytes。今回開始時の新規bytecode増加は確認されていない。親Pythonの-Bは子プロセスに自動継承されないため、再走ハーネスへPYTHONDONTWRITEBYTECODEを明示して予防する。正常例はGUI起動・再開後もbytecode件数・容量不変、pytest cacheとTemp replay領域不変、一時Project/profileが終了後0件。境界例はGUI異常終了時も再利用Projectや既存cacheを削除しないこと。出力はbytecode件数、cache/Temp容量、C:空きとGUI再走結果で確認する。cache削除や一括削除は対象にしない。
+
+### 実装と検証
+
+tests/desktop_replay.pyのsource childへsys.dont_write_bytecodeとPYTHONDONTWRITEBYTECODE=1を設定した。変更後にAbBiBench参照構造GUI再走をTemporaryDirectory出力で再実行して合格し、venv bytecodeは前後とも4,754 files/57,316,473 bytes、Project/WebView/Playwright一時領域は終了後0件。標準回帰294件も21.57秒で合格し、現存のtests/__pycache__ 10 files/193,800 bytes、.pytest_cache 4 files/1,069 bytes、pytest Temp 78 files/3,323,232 bytesは変化なし。GUI一時実行中のC:空きは258,396,160から257,794,048 bytesへ602,112 bytes減ったが、計測したTemporaryDirectoryの残存は0で減少要因は特定できない。既存cache・証拠の削除は行っていない。
