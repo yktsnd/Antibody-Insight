@@ -1,4 +1,4 @@
-"""Replay the C098/C099 mutation-to-germline-reference workflow in WebView2."""
+"""Replay the C098/C099 measured-value-to-sequence-to-structure workflow in WebView2."""
 import argparse
 import hashlib
 import json
@@ -33,6 +33,9 @@ CHAIN_INFO = {
     "Light chain": {"description": "light", "author": "L"},
 }
 EXAMPLE = ROOT / "examples" / "public-maturation-pair.csv"
+MEASUREMENTS = ROOT / "examples" / "public-maturation-neutralization.csv"
+IC50_METRIC = "SARS-CoV-2 pseudovirus neutralization IC50"
+IC50_VALUES = {"C098": 1551.0, "C099": 27.0}
 
 
 def fetch_entry(pdb, directory, public_data=None):
@@ -90,14 +93,35 @@ def observed_positions(data, entity, author_chain):
 def build_project(path, source_dir, public_data=None):
     if not EXAMPLE.is_file():
         raise FileNotFoundError(EXAMPLE)
+    if not MEASUREMENTS.is_file():
+        raise FileNotFoundError(MEASUREMENTS)
     packet = imports.parse_file(EXAMPLE)
     if packet["mode"] != "sequence" or len(packet["records"]) != 4:
         raise AssertionError("The public maturation example must contain four deposited Fab chains.")
     sequence_rows = {(row["candidate"], row["component"]): row["sequence"] for row in packet["records"]}
+    measurement_packet = imports.parse_file(MEASUREMENTS)
+    if measurement_packet["mode"] != "observation" or len(measurement_packet["records"]) != 2:
+        raise AssertionError("The published C098/C099 assay example must contain two reference measurements.")
     project.create_project(path)
     project.commit(path, packet)
+    project.commit(path, measurement_packet)
     summary = project.summary(path)
     candidate_ids = {row["label"]: row["id"] for row in summary["candidates"]}
+    observation_rows = [row for row in summary["observations"] if row["metric"] == IC50_METRIC]
+    labels_by_id = {identifier: label for label, identifier in candidate_ids.items()}
+    measurement_rows = {labels_by_id[row["candidate"]]: row for row in observation_rows}
+    expected_measurements = {
+        ENTRIES[key]["candidate"]: IC50_VALUES[key] for key in ENTRIES
+    }
+    actual_measurements = {label: row["value"] for label, row in measurement_rows.items()}
+    if actual_measurements != expected_measurements:
+        raise AssertionError(f"The published reference values changed during import: {actual_measurements}")
+    if any(row["unit"] != "ng/mL" or row["kind"] != "Reference measured"
+           or row["sample"] != "Wild Type (B)" or row["statistic"] != "Mean"
+           or row["n"] != 2 or row["error_type"] or row["error"] is not None
+           or row["replicate_set"] not in ("", None) or row["event_time"] not in ("", None)
+           for row in measurement_rows.values()):
+        raise AssertionError("The assay import lost its units, provenance class, or reported summary limits.")
     component_ids = {
         (candidate_label, row["label"]): row["id"]
         for candidate_label, candidate_id in candidate_ids.items()
@@ -186,6 +210,13 @@ def build_project(path, source_dir, public_data=None):
     return {
         "example_file": EXAMPLE.name,
         "example_sha256": hashlib.sha256(EXAMPLE.read_bytes()).hexdigest(),
+        "measurement_file": {"path": MEASUREMENTS.relative_to(ROOT).as_posix(),
+                             "sha256": hashlib.sha256(MEASUREMENTS.read_bytes()).hexdigest()},
+        "measurement_series": {
+            "metric": IC50_METRIC, "unit": "ng/mL", "kind": "Reference measured",
+            "sample": "Wild Type (B)", "statistic": "Mean", "n": 2,
+            "error_type": None, "error": None, "values": actual_measurements,
+        },
         "pdb_entries": coordinate_entries,
         "candidate_ids": candidate_ids,
         "component_ids": {f"{candidate} / {component}": key
@@ -206,19 +237,76 @@ def build_project(path, source_dir, public_data=None):
     }
 
 
+def plot_points(page):
+    return page.locator("#plot").evaluate("""element => (element.data||[]).flatMap(trace =>
+      (trace.customdata||[]).map((row,index)=>({candidate_id:row[0],label:row[1],
+        measurement:row[2],detail:row[3],value:Number(trace.y[index])})))""")
+
+
+def assert_measurement_plot(page, metric_option, candidate_ids):
+    if page.locator("#metric").input_value() != metric_option:
+        raise AssertionError("The published IC50 series is not the selected Plot metric.")
+    expect(page.locator("#axisContext")).to_contain_text(IC50_METRIC)
+    expect(page.locator("#axisContext")).to_contain_text("ng/mL")
+    expect(page.locator("#plot .point")).to_have_count(2, timeout=30000)
+    points = plot_points(page)
+    values = {point["candidate_id"]: point["value"] for point in points}
+    expected = {candidate_ids["C098"]: IC50_VALUES["C098"],
+                candidate_ids["C099"]: IC50_VALUES["C099"]}
+    if values != expected:
+        raise AssertionError(f"Plotted IC50 values differ from the imported reference records: {values}")
+    expect(page.locator("#plotInfo")).to_contain_text("2 summary values")
+    return points, values
+
+
+def select_plot_candidate(page, candidate_id):
+    points = plot_points(page)
+    index = next(i for i, point in enumerate(points) if point["candidate_id"] == candidate_id)
+    marker = page.locator("#plot .point").nth(index)
+    bounds = marker.bounding_box()
+    if not bounds:
+        raise AssertionError("The selected measured candidate is not visible in Plots.")
+    page.mouse.click(bounds["x"] + bounds["width"] / 2, bounds["y"] + bounds["height"] / 2)
+    return points[index]
+
+
 def run_workflow(path, output_dir, executable, setup):
     output_dir = Path(output_dir).resolve()
     output_dir.mkdir(parents=True, exist_ok=True)
     c098 = ENTRIES["C098"]["candidate"]
     c099 = ENTRIES["C099"]["candidate"]
+    c098_id = setup["candidate_ids"][c098]
+    c099_id = setup["candidate_ids"][c099]
     c098_heavy = setup["component_ids"][f"{c098} / Heavy chain"]
     c099_heavy = setup["component_ids"][f"{c099} / Heavy chain"]
     c098_structure = setup["structure_ids"][f"{c098} / Heavy chain"]
     c099_structure = setup["structure_ids"][f"{c099} / Heavy chain"]
     interaction = {}
+    reopened_plot = {}
+    measurement_option = None
 
     def exercise(page, _pid):
+        nonlocal measurement_option
         expect(page.locator("#tree .candidate")).to_have_count(2, timeout=30000)
+        page.locator(f'#tree .part[data-key="{c098_heavy}"]').click()
+        expect(page.locator("#identity")).to_contain_text("C098 · 1.3 months / Heavy chain")
+        measurement_option = page.locator("#metric").evaluate(
+            "(select, metric) => [...select.options].find(option => option.text.includes(metric))?.value",
+            IC50_METRIC)
+        if not measurement_option:
+            raise AssertionError("The published neutralization measurements are missing from Plots.")
+        page.locator("#metric").select_option(measurement_option)
+        _points, values = assert_measurement_plot(page, measurement_option,
+                                                  {"C098": c098_id, "C099": c099_id})
+        selected = select_plot_candidate(page, c099_id)
+        expect(page.locator("#identity")).to_contain_text("C099 · 6.2 months / Heavy chain")
+        expect(page.locator(f'#tree .candidate[data-key="{c099_id}"]')).to_have_attribute("data-selected", "true")
+        interaction.update({"plot_metric": IC50_METRIC, "plot_unit": "ng/mL",
+                            "plot_values": {"C098": values[c098_id], "C099": values[c099_id]},
+                            "selected_from_plot": "C099 · 6.2 months / Heavy chain",
+                            "selected_plot_value": selected["value"]})
+        page.screenshot(path=str(output_dir / "neutralization-plot-selected-c099.png"))
+
         page.locator(f'#tree .part[data-key="{c099_heavy}"]').click()
         expect(page.locator("#identity")).to_contain_text("C099 · 6.2 months / Heavy chain")
         expect(page.locator("#model")).to_have_value(c099_structure)
@@ -239,7 +327,6 @@ def run_workflow(path, output_dir, executable, setup):
         expect(page.locator("#activeContext")).to_contain_text("I 27")
         expect(page.locator("#coordinate")).to_have_text("Chain H · 27 · sequence 27")
         page.locator("#focusResidue").click()
-        page.screenshot(path=str(output_dir / "variant-cdr1-7n3h.png"))
 
         page.locator("#pos").fill("230")
         page.locator("#pos").press("Enter")
@@ -264,7 +351,6 @@ def run_workflow(path, output_dir, executable, setup):
         expect(page.locator("#activeContext")).to_contain_text("F 27")
         assert page.locator("#molecule canvas").count() > 0
         page.locator("#focusResidue").click()
-        page.screenshot(path=str(output_dir / "germline-reference-cdr1-7n3g.png"))
         interaction.update({"variant": "C099", "reference": "C098", "mutation": "F27I_HC",
                             "product_numbering": "IMGT 28 · CDR1 · sequence 27",
                             "reference_structure": "7N3G Chain H", "reference_author_residue": 27,
@@ -278,7 +364,15 @@ def run_workflow(path, output_dir, executable, setup):
         expect(page.locator("#model option:checked")).to_contain_text("7N3H.cif · Experimental · Chain H")
         expect(page.locator("#pos")).to_have_value("27")
         expect(page.locator("#sequenceBody")).to_contain_text("Query 27 I → reference 27 F")
-        page.screenshot(path=str(output_dir / "returned-to-c099-7n3h.png"))
+        returned_points = plot_points(page)
+        returned_values = {point["candidate_id"]: point["value"] for point in returned_points}
+        if returned_values != {c098_id: IC50_VALUES["C098"], c099_id: IC50_VALUES["C099"]}:
+            raise AssertionError("Returning from the reference structure changed the assay plot values.")
+        assert_measurement_plot(page, measurement_option, {"C098": c098_id, "C099": c099_id})
+        expect(page.locator(f'#tree .candidate[data-key="{c099_id}"]'))\
+            .to_have_attribute("data-selected", "true")
+        interaction["plot_values_after_structure_return"] = {
+            "C098": returned_values[c098_id], "C099": returned_values[c099_id]}
         page.get_by_role("button", name="Inspect aligned reference", exact=True).click()
         expect(page.locator("#referenceScope")).to_contain_text("Reference coordinates for C099")
         page.evaluate("async () => { await save(); return true; }")
@@ -293,19 +387,35 @@ def run_workflow(path, output_dir, executable, setup):
         expect(page.locator("#pos")).to_have_value("27")
         expect(page.locator("#coordinate")).to_have_text("Chain H · 27 · sequence 27")
         expect(page.locator("#activeContext")).to_contain_text("F 27")
+        _points, resumed_values = assert_measurement_plot(
+            page, measurement_option, {"C098": c098_id, "C099": c099_id})
+        reopened_plot["values_after_process_restart"] = {
+            "C098": resumed_values[c098_id], "C099": resumed_values[c099_id]}
         page.screenshot(path=str(output_dir / "reopened-c098-reference-7n3g.png"))
         page.get_by_role("button", name="Return to aligned candidate", exact=True).click()
         expect(page.locator("#identity")).to_contain_text("C099 · 6.2 months / Heavy chain")
         expect(page.locator("#model")).to_have_value(c099_structure)
         expect(page.locator("#model option:checked")).to_contain_text("7N3H.cif · Experimental · Chain H")
         expect(page.locator("#pos")).to_have_value("27")
-        page.screenshot(path=str(output_dir / "reopened-return-to-c099.png"))
+        expect(page.locator(f'#tree .candidate[data-key="{c099_id}"]'))\
+            .to_have_attribute("data-selected", "true")
+        _points, returned_values = assert_measurement_plot(
+            page, measurement_option, {"C098": c098_id, "C099": c099_id})
+        reopened_plot["values_after_return_to_candidate"] = {
+            "C098": returned_values[c098_id], "C099": returned_values[c099_id]}
+        page.screenshot(path=str(output_dir / "neutralization-plot-after-reopen.png"))
 
     restarted = run(path, output_dir, True, executable, resume, window_size=(1360, 900))
+    interaction["measurement_plot"] = {
+        "metric": IC50_METRIC, "unit": "ng/mL",
+        "values": {"C098": IC50_VALUES["C098"], "C099": IC50_VALUES["C099"]},
+        "selected_candidate_from_plot": "C099 · 6.2 months / Heavy chain",
+    }
     return {"source_gui": source, "restart_gui": restarted, "interactive_checks": interaction,
-            "screenshots": ["variant-cdr1-7n3h.png", "aligned-f27i.png", "germline-reference-cdr1-7n3g.png",
-                            "returned-to-c099-7n3h.png", "reopened-c098-reference-7n3g.png",
-                            "reopened-return-to-c099.png"]}
+            "reopened_plot": reopened_plot,
+            "screenshots": ["neutralization-plot-selected-c099.png", "aligned-f27i.png",
+                            "reopened-c098-reference-7n3g.png",
+                            "neutralization-plot-after-reopen.png"]}
 
 
 def verify(output, executable=None, public_data=None):
@@ -329,24 +439,35 @@ def verify(output, executable=None, public_data=None):
             "source_data_license": "CC0 1.0 for PDB archive data",
             "sources": {
                 "article": "https://doi.org/10.1016/j.immuni.2021.07.008",
-            "PDB": setup["pdb_entries"],
+                "stanford_covdb": "https://covdb.stanford.edu/search-drdb/?host=human&position=S%3A446",
+                "PDB": setup["pdb_entries"],
                 "example_file": {"path": "examples/public-maturation-pair.csv",
                                  "sha256": setup["example_sha256"]},
+                "measurement_file": setup["measurement_file"],
             },
+            "measurement_series": setup["measurement_series"],
             "derived": {"heavy_chain_alignment": setup["heavy_chain_alignment"],
                         "selected_mutation": setup["selected_mutation"]},
             "runs": results,
             "acceptance_boundary": {
-                "verified": ["AC-06: C099 CDRH1 difference maps to C098 reference residue and its deposited structure",
-                             "R-08: candidate, sequence alignment and structure selection remain linked",
-                             "R-09: reference selection and return link survive project reopen",
-                             "V-09: deposited sequence to author residue mapping and IMGT mapping",
-                             "V-11: source and packaged Windows GUI replay",
-                             "V-17: reference and variant identities stay distinct in the visible UI"],
-                "not_claimed": ["C099 is a clonally related naturally matured antibody, not an engineered single F27I mutant",
-                                "the sequence/structure comparison does not establish a mutation's causal effect",
-                                "no assay value or missing experimental condition is supplied by this example",
-                                "the software is not complete across all R, AC or V requirements"],
+                "partially_verified": [
+                    "Q5/R-08/R-27: selecting the C099 Plot point selects the same candidate in the Antibodies pane; values and unit remain visible through the sequence and structure workflow",
+                    "Q3/Q7/R-18: two public reference-measured IC50 means import and plot with their candidate identities and ng/mL units; no raw curve is present",
+                    "R-17: imported values retain Reference measured classification, conditions, source, summary statistic and n; unreported errors, replicate set and event time stay empty",
+                    "R-09: the saved reference context and return-to-candidate action were available after process restart; only this observed state was tested",
+                    "R-25/AC-06: the related C098/C099 mutation maps to distinct deposited structures and the reference structure can be inspected; this is not an engineered mutant-versus-wild-type acceptance case",
+                    "AC-17: selected metric, reference context, candidate return and two values were checked after process restart; layout and notes were not tested",
+                    "V-09: this pair's sequence 27, IMGT 28/CDR1, author H:27 and observed-coordinate mapping were checked",
+                    "V-17: the source GUI reflects one Plot-point selection in the Antibodies pane while keeping the two plotted candidates distinct",
+                ],
+                "not_claimed": [
+                    "complete bidirectional R-08 selection behavior, full R-15 antibody-table acceptance, or complete AC-06/AC-17/V-09/V-17 coverage",
+                    "C099 is a clonally related naturally matured antibody, not an engineered single F27I mutant",
+                    "the sequence/structure comparison does not establish the isolated causal effect of F27I",
+                    "raw dose-response curves, individual replicates, error values, or mismatched-condition behavior",
+                    "packaged distribution replay unless an executable was explicitly supplied",
+                    "the software is complete across all R, AC or V requirements",
+                ],
             },
         }
         output.write_text(json.dumps(record, indent=2, ensure_ascii=False), encoding="utf-8")
