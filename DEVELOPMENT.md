@@ -2116,3 +2116,25 @@ tests/desktop_replay.pyのsource childへsys.dont_write_bytecodeとPYTHONDONTWRI
 保存証拠は[集約JSON](docs/evidence/windows/priority-three/detached-source-rerun-20261205/summary.json)、[分離Sequence](docs/evidence/windows/priority-three/detached-source-rerun-20261205/detached-sequences-3c1-cdr3.png)、[分離Structure](docs/evidence/windows/priority-three/detached-source-rerun-20261205/detached-structures-3c1-cdr3.png)、[再開後Sequence](docs/evidence/windows/priority-three/detached-source-rerun-20261205/detached-sequences-after-restart.png)、[再結合後4ペイン](docs/evidence/windows/priority-three/detached-source-rerun-20261205/workspace-after-dock.png)。PDBは7DK4が3,482,871 bytes、SHA-256 `764a3dc4687020a933a1d0f359986234f1211bc601b63c4dfeed85ad3a23638a`、7DCCが3,556,227 bytes、SHA-256 `c6ec0d3b5d7fd99869843cc690dd58a713f80fb7341f9867d14c2ebcece2e568`。初回走行はGUI自体が合格した後に記録ラッパーがJSONキーを誤認して証拠保存前に終了したため、判定キーを修正して再走した。これは製品障害ではない。今回の再走はsource GUIのみで、配布版の現行source同期は未検証。
 
 再走前C:空きは251,858,944 bytes、再走後249,761,792 bytes（2,097,152 bytes減）。その後の測定は248,905,728 bytes。venv bytecodeは4,754 files/57,316,473 bytes、tests bytecodeは10 files/193,800 bytesで直前の基準から変化なし。再走のTemporaryDirectoryは0件。今回の証拠は4 PNGとJSONに限定した。C:空きの減少要因は断定せず、既存cache・過去の証拠は削除していない。現状では配布再ビルドを開始せず、V-11 sourceのみの部分証拠として扱う。AC-17/18、R-08/09、V-09/11/17は当該公開データ経路の部分確認であり、要求全体の合格とはしない。
+
+## 2026-12-05 V-01 SnapGene Viewer機能境界の確認
+
+### 変更前スコープ
+
+根拠はQ1、Q21、R-21、V-01と製品要求v1.1第5.1節。現行のSnapGene free Viewer modeを無料の独立アプリと誤認しないこと、Antibody Insightの観察・計算・Design機能とSnapGene固有機能を混同しないことを確認する。製品の機能範囲や要求を削減せず、機能追加もしない。
+
+### 実測結果・評価
+
+2026-12-05にSnapGene公式の[Viewerページ](https://www.snapgene.com/snapgene-viewer/)と[Viewer Modeサポート記事](https://support.snapgene.com/hc/en-us/articles/30921331709076-SnapGene-Viewer-Mode)を確認した。公式説明では、version 7.2.1以前はViewerと有償版が別アプリだったが、version 8.0以降は単一アプリ内のfree Viewer modeである。free modeはplasmid mapの閲覧、feature注釈、配列共有を提供し、sequence editing/alignment/cloning等はunrestricted modeの機能として区別されている。
+
+現行ソースでは`.dna`読み込みにBiopython 1.88の`SnapGeneIO`を使用し、`requirements.txt`にSnapGene SDK依存はなく、UIでSnapGene製品機能やfeature parityを名乗っていない。Antibody Insight Designの配列編集はQ/R要求に基づく独自機能として`Design EXT`内に置かれ、SnapGene free modeの機能とは説明していない。公開parser fixtureを使う[source/配布GUI実測](docs/evidence/windows/priority-four/current-build-library-snapgene-20261204/summary.json)と[SnapGene importの照合](docs/evidence/windows/public-snapgene.json)がある。
+
+関連するV-02では、公開`.dna` fixtureの入力・annotation・Topology・原本SHA保持をソース/配布GUIで確認した。一方、コード上はSnapGene writerがなく、sequence deliveryはFASTA/GenBankであり、native `.dna` re-exportには対応しない。原本のバイト列を保持する入力経路は確認できたが、`.dna`への書き戻し・SnapGeneでの再読込を含む相互運用性は未検証である。これをV-02の部分証拠として記録する。
+
+基本指標コードの監査では、DNAの長さ・塩基組成・GC数・既知塩基だけを分母にしたGC%、21 bp局所GC、線状/環状DNA分子量と、蛋白質の残基数・分子量・pI・pH 7電荷・吸光係数・平均疎水性を確認した。`tests/test_properties.py`をcache生成なしで再実行し、既知分子量/pKa、未知塩基・残基の扱い、環状境界と元座標を含む3件が0.10秒で合格した。venv bytecode 4,754件、tests bytecode 10件は変化しなかった。これはR-21候補の一部指標の数値検証であり、全指標のViewer対応を意味しない。
+
+この確認で無料Viewerと有償SnapGeneの大枠の境界、製品コードの依存・表示境界を部分確認した。ただしV-01が求める現行Viewerの全観察機能と指標の厳密な対応表、R-21に列挙した各指標の計算式・単位・入力条件の対応、実Viewer画面とAntibody Insight画面の逐項GUI比較は未完了であり、V-01/R-21を合格扱いにしない。
+
+## 2026-12-05 C:空き・検証キャッシュの再測定
+
+優先③のsource GUI再走は一時Project/profileをTemporaryDirectoryで扱い、終了後の再走専用Tempは0件。`tests/test_properties.py`は`-B -p no:cacheprovider`で3件合格し、venv bytecode 4,754件、tests bytecode 10件の増加はなかった。直後のC:空きは303,292,416 bytes、さらに後の確認では302,186,496 bytes。pytest Tempは78 files/3,323,232 bytes、`.pytest_cache`は4 files/1,069 bytes、`tests/__pycache__`は10 files/193,800 bytes。`docs/evidence`は1,885 files/186,461,557 bytes、`dist`は1,299 files/171,263,850 bytesで、これらは検証証拠・配布物でありcacheとは区別する。測定間でC:空きが約58 MB増えた区間の原因は不明で、今回のtestは前後8,192 bytes減。既存cacheや証拠は削除していない。現容量では配布再ビルドを開始しない。
