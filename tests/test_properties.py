@@ -1,6 +1,6 @@
 import pytest
 
-from antibody_insight.properties import dna_sample_amount, inspect, sequence_summary
+from antibody_insight.properties import dna_sample_amount, estimate_primer_tm, inspect, sequence_summary
 
 
 def test_ambiguous_dna_and_circular_gc_use_distinct_denominators():
@@ -72,3 +72,14 @@ def test_protein_charge_tracks_requested_ph_and_rejects_invalid_values():
     for ph in (-0.01,14.01,float("nan"),float("inf"),True,"7",10**1000):
         with pytest.raises(ValueError):
             sequence_summary("MA","AA",ph=ph)
+
+
+def test_primer_tm_uses_nearest_neighbor_model_and_explicit_conditions():
+    result=estimate_primer_tm("atgcgtacgttagctagctagg")
+    assert result["tm_c"] == pytest.approx(57.721578970710254)
+    assert (result["length"],result["sodium_mM"],result["primer_nM"]) == (22,50.0,250.0)
+    assert estimate_primer_tm("ATGCGTACGTTAGCTAGCTAGG",100,500)["tm_c"] != pytest.approx(result["tm_c"])
+    for values in (("N",50,250),("A",50,250),("A"*201,50,250),("ACGT",0,250),
+                   ("ACGT",50,0),("ACGT",float("inf"),250),("ACGT",50,10**1000)):
+        with pytest.raises(ValueError):
+            estimate_primer_tm(*values)

@@ -993,6 +993,24 @@ class Desktop:
             self._check(session)
         return result
 
+    def calculate_primer_tm(self,session,component,start,end,sodium_mM=50.0,primer_nM=250.0):
+        from .properties import estimate_primer_tm
+        with self._lock:
+            self._check(session)
+            detail=self._inspected
+            if not detail or detail["id"]!=component:
+                detail=project.component_detail(self._path,component)
+        if detail["kind"]!="DNA":
+            raise ValueError("Primer Tm requires a DNA sequence.")
+        if (type(start) is not int or type(end) is not int or
+                not 1<=start<=end<=len(detail["seq"])):
+            raise ValueError("Select a DNA range inside the registered sequence.")
+        result=estimate_primer_tm(detail["seq"][start-1:end],sodium_mM,primer_nM)
+        result.update(start=start,end=end)
+        with self._lock:
+            self._check(session)
+        return result
+
     def codon_metric_options(self,session,component):
         from . import codon_metrics
         with self._lock:

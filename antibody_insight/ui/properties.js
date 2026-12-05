@@ -4,6 +4,7 @@ let activePropertyRequest;
 let kdScale, kdRequest;
 const surfaceJobs=new Map();
 const dnaSampleAmounts=new Map();
+const dnaPrimerTmResults=new Map();
 
 function updateProperties(){
   const open=Boolean(detail&&view.propertiesOpen);
@@ -11,13 +12,17 @@ function updateProperties(){
   by("propertiesToggle").setAttribute("aria-expanded",String(open));
   by("propertiesPanel").hidden=!open;
   if(!open){activePropertyRequest=null;return;}
-  const window=sequenceWindow(), visible=view.propertiesScope==="visible";
-  const start=visible?window.start+1:1, end=visible?window.end:detail.seq.length;
+  const window=sequenceWindow(), range=activeSequenceRange();
+  if(view.propertiesScope==="selection"&&!range)view.propertiesScope="visible";
+  const scope=view.propertiesScope||"whole", selectedRange=scope==="selection"?range:null, visible=scope==="visible";
+  const start=selectedRange?selectedRange.start:visible?window.start+1:1;
+  const end=selectedRange?selectedRange.end:visible?window.end:detail.seq.length;
   const requestedChargePH=detail.kind==="AA"?Number(view.propertyPH??7):7;
   const chargePH=Number.isFinite(requestedChargePH)&&requestedChargePH>=0&&requestedChargePH<=14?requestedChargePH:7;
   if(detail.kind==="AA"&&chargePH!==requestedChargePH)view.propertyPH=chargePH;
-  const position=view.position, range=activeSequenceRange(), result=by("propertiesResult");
-  by("propertiesScope").value=visible?"visible":"whole";
+  const position=view.position, result=by("propertiesResult");
+  by("propertiesScope").value=scope;
+  by("propertiesScope").querySelector('option[value="selection"]').disabled=!range;
   by("propertiesRange").textContent=start+"–"+end+(detail.kind==="DNA"?" nt":" aa");
   by("proteinChargeControls").hidden=detail.kind!=="AA";
   by("proteinChargePH").value=String(chargePH);
@@ -279,7 +284,7 @@ function drawProperties(panel,data,position,methodOpen,range,external){
     (selected.structure_id?" · "+selected.structure_file+" · chain "+(selected.chain.trim()||"(blank)"):"")+" · "+selected.conditions+" · "+selected.source+
     " · "+selected.measured+" numeric values across "+selected.positions+" recorded positions · range "+
     (minimum==null||maximum==null?"unavailable":formatTrackValue(minimum)+"–"+formatTrackValue(maximum))));
-  panel.append(list,...(dna?[drawDnaSampleAmount(data)]:[]),readout,track,method);
+  panel.append(list,...(dna?[drawDnaSampleAmount(data),drawDnaPrimerTm(data)]:[]),readout,track,method);
 }
 
 function drawDnaSampleAmount(data){
@@ -315,6 +320,48 @@ function drawDnaSampleAmount(data){
     try{
       const result=await api().dna_sample_amount(project.session,detail.id,data.start,data.end,massValue,volumeValue);
       if(state.mass!==mass.value||state.volume!==volume.value)return;
+      state.result=result;show(result);
+    }catch(error){output.textContent=error.message;}
+  });
+  return box;
+}
+
+function drawDnaPrimerTm(data){
+  const key=[project.session,detail.id,data.start,data.end].join("|");
+  const state=dnaPrimerTmResults.get(key)||{sodium:"50",primer:"250",result:null,open:false};
+  dnaPrimerTmResults.set(key,state);
+  const box=node("details");box.className="dna-primer-tm";box.hidden=view.propertiesScope!=="selection";box.open=state.open;
+  box.addEventListener("toggle",()=>{state.open=box.open;});
+  box.append(node("summary","Primer Tm estimate"));
+  const fields=node("div");fields.className="strip";
+  const sodiumLabel=node("label","Na+ (mM)"),sodium=node("input");
+  sodium.type="number";sodium.min="0";sodium.step="any";sodium.value=state.sodium;sodium.setAttribute("aria-label","Sodium concentration in millimolar");sodiumLabel.append(sodium);
+  const primerLabel=node("label","Primer (nM)"),primer=node("input");
+  primer.type="number";primer.min="0";primer.step="any";primer.value=state.primer;primer.setAttribute("aria-label","Primer concentration in nanomolar");primerLabel.append(primer);
+  const calculate=node("button","Calculate Tm");calculate.type="button";
+  const validLength=data.summary.length>=2&&data.summary.length<=200;
+  calculate.disabled=!validLength;
+  fields.append(sodiumLabel,primerLabel,calculate);
+  const output=node("output");output.setAttribute("aria-live","polite");
+  const note=node("p","Selected bases are treated as the fully annealed primer region. Mismatches, 5′ extensions, loops and secondary structure are not modeled. Biopython nearest-neighbor estimate; defaults: 50 mM Na+ and 250 nM primer.");
+  box.append(fields,note,output);
+  const show=result=>{output.textContent=result.tm_c.toFixed(2)+" °C · "+result.length+" nt · "+
+    result.sodium_mM+" mM Na+ · "+result.primer_nM+" nM primer";};
+  if(!validLength)output.textContent="Select 2–200 DNA bases to estimate Tm.";
+  else if(state.result&&state.sodium===sodium.value&&state.primer===primer.value)show(state.result);
+  else output.textContent="Select DNA scope and calculate the annealed-range Tm.";
+  const changed=()=>{state.sodium=sodium.value;state.primer=primer.value;state.result=null;
+    output.textContent="Recalculate for the entered conditions.";};
+  sodium.addEventListener("input",changed);primer.addEventListener("input",changed);
+  calculate.addEventListener("click",async()=>{
+    const sodiumValue=Number(sodium.value),primerValue=Number(primer.value);
+    if(!sodium.value||!primer.value||!Number.isFinite(sodiumValue)||!Number.isFinite(primerValue)||sodiumValue<=0||primerValue<=0){
+      output.textContent="Enter positive finite sodium and primer concentrations.";return;
+    }
+    state.sodium=sodium.value;state.primer=primer.value;state.result=null;output.textContent="Calculating…";
+    try{
+      const result=await api().calculate_primer_tm(project.session,detail.id,data.start,data.end,sodiumValue,primerValue);
+      if(state.sodium!==sodium.value||state.primer!==primer.value)return;
       state.result=result;show(result);
     }catch(error){output.textContent=error.message;}
   });
