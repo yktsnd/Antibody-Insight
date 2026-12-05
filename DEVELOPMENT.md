@@ -2192,3 +2192,19 @@ Biopythonの`molecular_weight`は既定値が一本鎖であるため、既存ss
 `tests/test_properties.py`の局所回帰4件が成功（2026-12-05、0.11秒）。ACGT 4 ntの線状dsDNAは2507.6054 Da、環状dsDNAは2471.5748 Da。20,000 Daの分子を100 ng/10 µLとした計算例は10 ng/µL、3.01107038×10^12 copies、3.01107038×10^11 copies/µL。非正値・無限大・bool入力、派生値のoverflow、float変換範囲外を拒否する。`node --check antibody_insight/ui/properties.js`とPython AST検査は成功。pytestは`-B -p no:cacheprovider`で実行し、今回の実行によるbytecode・pytest cache生成を避けた。初回試験の2失敗は既存期待値の誤記と返却schema拡張による期待データ不足であり、期待値を修正後に再走した。
 
 実画面の操作、.dna実データでの算出照合、配布版、現行SnapGene Viewerとの指標差分、実測試料による濃度・コピー数の独立照合は未実施。Computer Use初期化もkernel assetsのパス不存在で失敗し、GUI操作は行っていない。AC-01/03、V-01/02の合格証拠には算入しない。記録時点のCドライブ空きは122,081,280 bytes、Gは115,974,144 bytesであり、ビルド・GUI再生は容量回復まで保留。以前のキャッシュ削除は自動審査で拒否され、今回も削除していない。原因未確認の空き容量減少をこの実装や小容量差分に帰属させない。
+
+## 2026-12-05 R-21 pH依存の蛋白質電荷
+
+### 変更前スコープ
+
+Q21の基本指標要望とR-21の「pHに応じた電荷」、R-29の計算定義を根拠とする。AC-02の候補比較とAC-17の表示状態再開に関係し、配列由来計算のV-07を継続扱いとする。Sequencesペインで蛋白質を選択しPropertiesを開き、pH入力を変えた際に、現在の配列範囲に対する推定正味電荷（e）が変わる操作を対象にする。入力は登録済みAA配列/選択範囲と明示されたpH、出力は当該pHの電荷と同じ値を示すラベル。旧`charge7` API値は保持する。
+
+正常例はMAのpH 7と5でBiopythonの端末基pKaに基づく計算値が変わること。pHは0–14の有限実数に限定し、範囲外・非数値・NaN/Inf・boolは拒否する。未対応/曖昧残基を既知残基として補完しない。電荷は自由なN/C末端を持つ未修飾鎖として計算し、構造環境や実測電荷を表すとは解釈しない。pH設定はProjectのview stateへ保存し、再開後も同値を復元する。候補利用者試験ではなく、後続の実GUI受入に必要な最小機能と単体境界試験を先に行う。
+
+### 実装結果・評価
+
+Propertiesに蛋白質専用のCharge at pH入力を加え、計算値ラベルと入力値を連動させた。Project view stateへpHを保存し、他ウィンドウから届くview更新時にも再描画する。旧`charge7`値は維持し、曖昧残基を含む配列ではpH依存電荷を欠測にする。数値モデルはBiopython `IsoelectricPoint.charge_at_pH`を使用する（[公式API](https://biopython.org/docs/1.83/api/Bio.SeqUtils.IsoelectricPoint.html)）。
+
+2026-12-05に`tests/test_properties.py`と`tests/test_desktop_windows.py`を`-B -p no:cacheprovider`で実行し14件が2.42秒で成功。MAのpH 5では端末基式の期待値と一致し、pH 7既存値を維持する。範囲外、NaN/Inf、bool、文字列、float変換範囲外は拒否される。view stateをProject SQLiteへ保存して読み直す単体テストも成功した。`node --check`（properties.js/workbench.js）、Python AST、HTMLParser、`git diff --check`が成功した。
+
+実アプリのpH入力、候補変更をまたぐ選択同期、プロセス再起動後の操作確認は未実施であり、AC-02/17の合格には算入しない。実GUIはComputer Use初期化のpath error、空き容量は直近でC: 115,802,112 bytes、G: 110,010,368 bytesのため再走しない。

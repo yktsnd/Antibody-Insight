@@ -13,13 +13,18 @@ function updateProperties(){
   if(!open){activePropertyRequest=null;return;}
   const window=sequenceWindow(), visible=view.propertiesScope==="visible";
   const start=visible?window.start+1:1, end=visible?window.end:detail.seq.length;
+  const requestedChargePH=detail.kind==="AA"?Number(view.propertyPH??7):7;
+  const chargePH=Number.isFinite(requestedChargePH)&&requestedChargePH>=0&&requestedChargePH<=14?requestedChargePH:7;
+  if(detail.kind==="AA"&&chargePH!==requestedChargePH)view.propertyPH=chargePH;
   const position=view.position, range=activeSequenceRange(), result=by("propertiesResult");
   by("propertiesScope").value=visible?"visible":"whole";
   by("propertiesRange").textContent=start+"–"+end+(detail.kind==="DNA"?" nt":" aa");
+  by("proteinChargeControls").hidden=detail.kind!=="AA";
+  by("proteinChargePH").value=String(chargePH);
   const key=[project.session,detail.id,view.model||"",start,end,position,range?.start??"",range?.end??"",view.positionMetric||"",
-    view.codonHost||"human",view.codonFeature??"",view.rnaScope||"whole"].join("|");
+    view.codonHost||"human",view.codonFeature??"",view.rnaScope||"whole",chargePH].join("|");
   if(activePropertyRequest?.key===key)return;
-  const rangeKey=[project.session,detail.id,start,end].join("|");
+  const rangeKey=[project.session,detail.id,start,end,chargePH].join("|");
   const previous=activePropertyRequest;
   const codonKey=detail.kind==="DNA"?[detail.id,view.codonHost||"human",view.codonFeature??""].join("|"):"";
   const request={key,rangeKey,codonKey};
@@ -42,7 +47,7 @@ function updateProperties(){
   const metricStart=completeMetricTrack?1:Math.max(1,position-12);
   const metricEnd=completeMetricTrack?detail.seq.length:Math.min(detail.seq.length,position+12);
   Promise.all([
-    api().sequence_properties(project.session,detail.id,start,end,position),
+    api().sequence_properties(project.session,detail.id,start,end,position,chargePH),
     api().position_metrics(project.session,detail.id,metricStart,metricEnd,view.positionMetric||"",view.model||""),
     detail.kind==="DNA"?api().codon_metric_options(project.session,detail.id):Promise.resolve(null),
     detail.kind==="DNA"?api().rna_metric_options(project.session,detail.id,view.rnaAnalysisId||""):Promise.resolve(null)
@@ -208,7 +213,7 @@ function drawProperties(panel,data,position,methodOpen,range,external){
     ["Average dsDNA mass",quantity(stats.ds_mass,2," Da")]
   ]:[
     ["Average mass",quantity(stats.mass,2," Da")],["pI",quantity(stats.pi,2)],
-    ["Charge at pH 7",quantity(stats.charge7,2," e")],
+    ["Charge at pH "+stats.charge_pH,quantity(stats.charge_at_pH,2," e")],
     ["ε₂₈₀ (reduced)",quantity(stats.extinction,0," M⁻¹ cm⁻¹")],
     ["Mean hydropathy",quantity(stats.mean_hydropathy,2)],
     ["Known residues",stats.known+"/"+stats.length]
@@ -463,6 +468,15 @@ action("propertiesToggle",()=>{
 });
 action("propertiesScope",()=>{
   view.propertiesScope=by("propertiesScope").value;
+  updateProperties();return save();
+},"change");
+action("proteinChargePH",()=>{
+  const value=by("proteinChargePH").value,ph=Number(value);
+  if(!value||!Number.isFinite(ph)||ph<0||ph>14){
+    by("proteinChargePHStatus").textContent="Enter a finite pH from 0 to 14.";
+    by("proteinChargePH").value=String(view.propertyPH??7);return;
+  }
+  view.propertyPH=ph;by("proteinChargePHStatus").textContent="";
   updateProperties();return save();
 },"change");
 action("positionMetric",()=>{

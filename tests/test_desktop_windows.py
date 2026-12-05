@@ -122,6 +122,19 @@ def test_explicit_residue_change_overrides_a_stale_window_baseline(tmp_path):
     assert detached.messages == []
 
 
+def test_property_ph_is_saved_with_the_workspace_view(tmp_path):
+    database = tmp_path / "Charge view.ais"
+    project.create_project(database)
+    desktop = Desktop(database)
+    baseline = {"component": "protein-a", "propertyPH": 7.0}
+    desktop._write_view(baseline)
+    desktop._window_views = {"main": baseline}
+
+    desktop.save_view(desktop._session, {"component": "protein-a", "propertyPH": 5.25})
+
+    assert project.summary(database)["state"]["propertyPH"] == 5.25
+
+
 def test_detached_window_uses_the_running_loopback_asset_server(monkeypatch):
     class Event:
         def __iadd__(self, handler):

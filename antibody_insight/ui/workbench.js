@@ -92,7 +92,7 @@ async function setProject(data) {
   clearAiWorkbook();
   if(Number.isInteger(data?.view_revision))lastSharedRevision=Math.max(lastSharedRevision,data.view_revision);
   aligning=false;
-  view = {component:null, position:1, reference:"", metric:"", model:"", style:"Stick", cameras:{}, note:"",
+  view = {component:null, position:1, reference:"", metric:"", model:"", style:"Stick", cameras:{}, note:"",propertyPH:7.0,
     featureSpace:false,featureSpaceAxes:[],featureSpaceStatus:"__any_measured__",featureSpaceClusterCount:null,
     featureSpaceCdrMetric:"hydropathy",featureSpaceCdrPH:7.0,featureSpaceCdrResidue:"A",
     aaindexCdrScheme:"imgt",aaindexCdrChain:"heavy",aaindexCdrRegion:"CDR3",
@@ -178,7 +178,7 @@ async function applySharedView(event) {
       || !equalStateValue(view.featureSpaceAxes,previous.featureSpaceAxes);
     const sequenceChanged = ["alignRecords", "alignmentWindow", "cdsFeature", "codingLink", "windowSpans",
       "numberingOpen", "numberingScheme", "numberingRegion", "regionsOpen", "regions", "propertiesOpen",
-      "propertiesScope", "positionMetric", "positionMetricByComponent", "positionMetricComponent",
+      "propertiesScope", "propertyPH", "positionMetric", "positionMetricByComponent", "positionMetricComponent",
       "rnaScope", "rnaAnalysisId", "rnaAnalysisIdByComponent", "structureColor", "style", "mapOpen", "mapFeatures"].some(key => !equalStateValue(view[key], previous[key]));
 
     if (referenceChanged) {
