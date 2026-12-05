@@ -28,6 +28,12 @@
 #positionMetricSelectWrap select{width:min(360px,45vw);max-width:min(360px,45vw)}
 .property-method{margin-top:6px}
 .property-method p{margin:5px 0}
+.dna-sample-calculator{padding-top:4px;border-top:1px solid var(--line);font-size:12px}
+.dna-sample-calculator .strip{flex-wrap:wrap;gap:5px}
+.dna-sample-calculator label{display:flex;align-items:center;gap:4px}
+.dna-sample-calculator input{width:7rem;min-width:5rem}
+.dna-sample-calculator p{margin:4px 0;color:#50676c;font-size:11px}
+.dna-sample-calculator output{display:block;font-size:12px;font-variant-numeric:tabular-nums}
 .rna-metric-summary{font-weight:650;font-variant-numeric:tabular-nums;margin:6px 0}
 .rna-structure{max-height:190px;overflow:auto;padding:7px;background:#eaf1ef;color:#183c3d;font:11px/1.5 Consolas,monospace;white-space:pre}
 #structurePalette::before{content:"";display:inline-block;width:38px;height:8px;margin-right:6px;border:1px solid #a1b5b6;background:linear-gradient(to right,#5ca5d0,#e0e6e7,#dc9e62)}

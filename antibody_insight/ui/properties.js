@@ -3,6 +3,7 @@
 let activePropertyRequest;
 let kdScale, kdRequest;
 const surfaceJobs=new Map();
+const dnaSampleAmounts=new Map();
 
 function updateProperties(){
   const open=Boolean(detail&&view.propertiesOpen);
@@ -200,9 +201,11 @@ function drawProperties(panel,data,position,methodOpen,range,external){
   const list=node("dl");list.className="property-values";
   const quantity=(value,precision,unit="")=>value==null?"—":value.toFixed(precision)+unit;
   const fraction=stats.known?100*stats.gc/stats.known:null;
+  const baseComposition=["A","C","G","T"].map(base=>base+" "+quantity(stats.known?100*(stats.counts[base]||0)/stats.known:null,1,"%")).join(" · ");
   const entries=dna?[
-    ["GC",quantity(fraction,1,"%")],["Known bases",stats.known+"/"+stats.length],
-    ["Average ssDNA mass",quantity(stats.mass,2," Da")]
+    ["GC",quantity(fraction,1,"%")],["Known bases",stats.known+"/"+stats.length],["A/C/G/T · % known",baseComposition],
+    ["Average ssDNA mass",quantity(stats.mass,2," Da")],
+    ["Average dsDNA mass",quantity(stats.ds_mass,2," Da")]
   ]:[
     ["Average mass",quantity(stats.mass,2," Da")],["pI",quantity(stats.pi,2)],
     ["Charge at pH 7",quantity(stats.charge7,2," e")],
@@ -263,15 +266,54 @@ function drawProperties(panel,data,position,methodOpen,range,external){
   method.append(node("summary","Composition and method"),
     node("p",Object.entries(stats.counts).map(([letter,n])=>letter+" "+n).join(" · ")),
     node("p",data.method+" · "+(dna
-      ? "GC uses A, C, G and T as its denominator. Average mass models one "+(stats.circular?"circular strand.":"linear 5′-phosphorylated strand.")+
-        " The GC window "+(data.track_circular?"wraps at the origin with each base counted once.":"is shortened at the ends.")
+      ? "GC uses A, C, G and T as its denominator; ambiguous symbols remain in base counts. ssDNA mass models one "+(stats.circular?"circular strand.":"linear 5′-phosphorylated strand.")+
+        " dsDNA mass models both strands and uses circular topology only for the complete circular record. The GC window "+(data.track_circular?"wraps at the origin with each base counted once.":"is shortened at the ends.")
       : "Average mass, pI and charge model one unmodified chain with free termini. ε₂₈₀ assumes reduced cysteines. Hydropathy uses the Kyte–Doolittle scale.")),
     node("p","A dash marks an unavailable value. The position track follows the registered record."));
   if(selected)method.append(node("p",(selected.kind==="RNA computed"?"Calculated track · ":selected.kind==="External structure"?"External structure track · ":"External sequence track · ")+selected.metric+" · "+selected.unit+
     (selected.structure_id?" · "+selected.structure_file+" · chain "+(selected.chain.trim()||"(blank)"):"")+" · "+selected.conditions+" · "+selected.source+
     " · "+selected.measured+" numeric values across "+selected.positions+" recorded positions · range "+
     (minimum==null||maximum==null?"unavailable":formatTrackValue(minimum)+"–"+formatTrackValue(maximum))));
-  panel.append(list,readout,track,method);
+  panel.append(list,...(dna?[drawDnaSampleAmount(data)]:[]),readout,track,method);
+}
+
+function drawDnaSampleAmount(data){
+  const key=[project.session,detail.id,data.start,data.end].join("|");
+  const state=dnaSampleAmounts.get(key)||{mass:"",volume:"",result:null,open:false};
+  dnaSampleAmounts.set(key,state);
+  const box=node("details");box.className="dna-sample-calculator";box.open=state.open;
+  box.addEventListener("toggle",()=>{state.open=box.open;});
+  box.append(node("summary","DNA sample amount"));
+  const fields=node("div");fields.className="strip";
+  const massLabel=node("label","Sample mass (ng)"),mass=node("input");
+  mass.type="number";mass.min="0";mass.step="any";mass.value=state.mass;mass.setAttribute("aria-label","DNA sample mass in nanograms");massLabel.append(mass);
+  const volumeLabel=node("label","Sample volume (µL)"),volume=node("input");
+  volume.type="number";volume.min="0";volume.step="any";volume.value=state.volume;volume.setAttribute("aria-label","DNA sample volume in microliters");volumeLabel.append(volume);
+  const calculate=node("button","Calculate");calculate.type="button";
+  fields.append(massLabel,volumeLabel,calculate);
+  const output=node("output");output.setAttribute("aria-live","polite");
+  const note=node("p","Assumes the displayed range is a purified double-stranded DNA molecule. The full record's circular topology is used when applicable; copies are estimates from sequence-derived average molecular mass.");
+  box.append(fields,note,output);
+  const show=result=>{output.textContent="Estimated concentration "+result.concentration_ng_ul.toPrecision(3)+" ng/µL · "+
+    result.copies.toExponential(2)+" copies · "+result.copies_per_ul.toExponential(2)+" copies/µL";};
+  if(state.result&&state.mass===mass.value&&state.volume===volume.value)show(state.result);
+  else output.textContent="Enter mass and volume to estimate concentration and copy number.";
+  const changed=()=>{state.mass=mass.value;state.volume=volume.value;state.result=null;
+    output.textContent="Recalculate for the entered mass and volume.";};
+  mass.addEventListener("input",changed);volume.addEventListener("input",changed);
+  calculate.addEventListener("click",async()=>{
+    const massValue=Number(mass.value),volumeValue=Number(volume.value);
+    if(!mass.value||!volume.value||!Number.isFinite(massValue)||!Number.isFinite(volumeValue)||massValue<=0||volumeValue<=0){
+      output.textContent="Enter positive finite mass and volume values.";return;
+    }
+    state.mass=mass.value;state.volume=volume.value;state.result=null;output.textContent="Calculating…";
+    try{
+      const result=await api().dna_sample_amount(project.session,detail.id,data.start,data.end,massValue,volumeValue);
+      if(state.mass!==mass.value||state.volume!==volume.value)return;
+      state.result=result;show(result);
+    }catch(error){output.textContent=error.message;}
+  });
+  return box;
 }
 
 function formatTrackValue(value){return Number(value).toPrecision(8).replace(/(?:\.0+|(?:(\.\d*?)0+))$/,"$1");}

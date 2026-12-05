@@ -1,6 +1,7 @@
 """Sequence-derived measurements, scoped to the original registered coordinates."""
 from collections import Counter
 from functools import lru_cache
+from math import isfinite
 
 from Bio import __version__ as biopython_version
 from Bio.Data.PDBData import protein_letters_3to1
@@ -12,6 +13,7 @@ from Bio.SeqUtils.ProtParamData import kd
 
 GC_WINDOW=21
 PROTEIN_ALPHABET=frozenset(kd)
+AVOGADRO_CONSTANT=6.02214076e23
 
 
 @lru_cache(maxsize=12)
@@ -21,7 +23,9 @@ def sequence_summary(sequence,kind,circular=False):
     if kind=="DNA":
         known=sum(counts[b] for b in "ACGT")
         result.update(known=known,gc=counts["G"]+counts["C"],circular=circular,
-                      mass=molecular_weight(sequence,"DNA",circular=circular) if known==len(sequence) else None)
+                      mass=molecular_weight(sequence,"DNA",circular=circular) if known==len(sequence) else None,
+                      ds_mass=molecular_weight(sequence,"DNA",double_stranded=True,circular=circular)
+                      if known==len(sequence) else None)
     else:
         known=sum(counts[a] for a in PROTEIN_ALPHABET)
         result.update(known=known,mass=None,pi=None,charge7=None,extinction=None,mean_hydropathy=None)
@@ -32,6 +36,26 @@ def sequence_summary(sequence,kind,circular=False):
             result.update(mass=model.molecular_weight(),pi=pi,charge7=ionization.charge_at_pH(7),
                           extinction=model.molar_extinction_coefficient()[0],mean_hydropathy=model.gravy())
     return result
+
+
+def dna_sample_amount(mass_ng,volume_ul,molecular_weight_da):
+    """Estimate dsDNA concentration and molecule counts from sample mass and volume."""
+    values=(mass_ng,volume_ul,molecular_weight_da)
+    if any(isinstance(value,bool) or not isinstance(value,(int,float)) for value in values):
+        raise ValueError("Mass, volume, and molecular weight must be positive finite numbers.")
+    try:
+        mass_ng,volume_ul,molecular_weight_da=map(float,values)
+    except OverflowError as error:
+        raise ValueError("Mass, volume, and molecular weight must be positive finite numbers.") from error
+    if any(not isfinite(value) or value<=0 for value in (mass_ng,volume_ul,molecular_weight_da)):
+        raise ValueError("Mass, volume, and molecular weight must be positive finite numbers.")
+    concentration=mass_ng/volume_ul
+    copies=mass_ng*1e-9/molecular_weight_da*AVOGADRO_CONSTANT
+    copies_per_ul=copies/volume_ul
+    if any(not isfinite(value) for value in (concentration,copies,copies_per_ul)):
+        raise ValueError("These inputs produce a result outside the supported numeric range.")
+    return dict(mass_ng=mass_ng,volume_ul=volume_ul,concentration_ng_ul=concentration,copies=copies,
+                copies_per_ul=copies_per_ul,method="Avogadro constant · dsDNA average molecular mass")
 
 
 def dna_window(sequence,position,circular):
