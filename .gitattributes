@@ -3,3 +3,6 @@ docs/requirements/** -text
 antibody_insight/ui/vendor/** -text
 *.pdb -text
 *.png binary
+third_party/runtime-licenses/** -text !eol
+third_party/manual-license-notices/** -text !eol
+third_party/ViennaRNA-2.8.0-COPYING -text !eol

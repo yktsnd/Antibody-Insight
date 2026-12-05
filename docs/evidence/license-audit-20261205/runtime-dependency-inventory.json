@@ -1,0 +1,78 @@
+{
+  "audit_date": "2026-12-05",
+  "validation": "V-03",
+  "scope": "Windows runtime dependency license-notice coverage",
+  "runtime_closure": {
+    "input": "requirements.txt, recursively resolved by installed Requires-Dist markers for Windows",
+    "distribution_count": 40,
+    "provided_license_and_author_notice_file_count": 77,
+    "snapshot_bytes": 292771,
+    "snapshot": "third_party/runtime-licenses/runtime-licenses.json",
+    "generator": "tools/collect_runtime_licenses.py",
+    "missing_package_supplied_text": [
+      {
+        "name": "proxy_tools",
+        "version": "0.1.0",
+        "installed_metadata_license": "MIT",
+        "pypi_metadata": "MIT",
+        "upstream_repository_license_label": "BSD",
+        "status": "unresolved metadata/source conflict; no classification selected"
+      }
+    ],
+    "supplemental_manual_notices": [
+      {
+        "package": "proxy_tools",
+        "version": "0.1.0",
+        "path": "third_party/manual-license-notices/proxy_tools-0.1.0-upstream-LICENSE.txt",
+        "size_bytes": 1436,
+        "sha256": "a428fb8a2e762af3eb0a6edbbb88e9b42ccfee80fd9b423958bcacf9b9abbfe4",
+        "source_url": "https://github.com/jtushman/proxy_tools/blob/master/LICENSE.txt",
+        "source_version_linkage": "not verified against release tag",
+        "conflict": "PyPI and installed metadata say MIT; upstream file labels BSD",
+        "status": "preserved for inspection; no license classification selected"
+      }
+    ]
+  },
+  "existing_windows_archive": {
+    "path": "dist/AntibodyInsight-Windows-x64.zip",
+    "size_bytes": 50764701,
+    "sha256": "5f218c8e4f287ab82bf6f51238122b69832e9ae2464c4d65451f410d51b66c07",
+    "last_write_local": "2026-12-04T21:39:56.7781734+09:00",
+    "bundled_modules_verified": [
+      "Bio.SeqIO.SnapGeneIO in PyInstaller PYZ.pyz",
+      "openpyxl in PyInstaller PYZ.pyz",
+      "defusedxml in PyInstaller PYZ.pyz",
+      "webview directory in the expanded bundle"
+    ],
+    "license_file_path_and_hash_matches": 27,
+    "license_file_path_or_hash_not_matched": 50,
+    "examples_not_matched": [
+      "biopython-1.88.dist-info/licenses/LICENSE.rst",
+      "openpyxl-3.1.5.dist-info/LICENCE.rst",
+      "defusedxml-0.7.1.dist-info/LICENSE",
+      "pywebview-6.2.1.dist-info/licenses/LICENSE",
+      "pythonnet-3.2.1.dist-info/licenses/LICENSE",
+      "pywin32-312.dist-info/licenses/win32/License.txt"
+    ],
+    "scope_note": "既存bundle内の期待相対pathと内容hashの照合。新snapshotを含む再ビルドは行っていない。"
+  },
+  "source_changes": {
+    "snapshot_added_under": "third_party/runtime-licenses/",
+    "build_preflight": "build.ps1 runs tools/collect_runtime_licenses.py --check",
+    "bundle_data_rule": "build.ps1 already includes third_party via PyInstaller --add-data",
+    "preflight_result": "40 distributions and 77 package-supplied texts (292771 bytes) verified; 1 supplemental source notice hash verified"
+  },
+  "limitations": [
+    "技術的な通知収録・hash照合であり、法的判断または商用再配布許可ではない。",
+    "proxy_tools 0.1.0 metadata and upstream source license conflict remains unresolved.",
+    "ViennaRNA terms, all components and reference datasets still require complete commercial redistribution review.",
+    "Current Windows ZIP remains from 2026-12-04 and does not contain this source snapshot."
+  ],
+  "capacity_observations_bytes": [
+    293236736,
+    118710272,
+    123396096,
+    123486208
+  ],
+  "capacity_note": "Large change not attributed; the recorded notices total about 0.3 MB. No deletion or cache cleanup was performed."
+}

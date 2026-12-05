@@ -1,0 +1,14 @@
+{
+  "manual_notices": [
+    {
+      "source_version_linkage": "current upstream branch; release-tag equivalence not verified",
+      "path": "manual-license-notices/proxy_tools-0.1.0-upstream-LICENSE.txt",
+      "package": "proxy_tools",
+      "sha256": "a428fb8a2e762af3eb0a6edbbb88e9b42ccfee80fd9b423958bcacf9b9abbfe4",
+      "conflict": "installed and PyPI metadata report MIT; upstream file labels itself BSD and contains an unresolved placeholder",
+      "source_url": "https://github.com/jtushman/proxy_tools/blob/master/LICENSE.txt",
+      "version": "0.1.0",
+      "classification": "unresolved; no classification selected"
+    }
+  ]
+}
