@@ -2318,3 +2318,21 @@ Q1/Q21/R-21とAC-03を部分補強する。Map上の選択から認識部位の6
 ### C:一時領域の状態
 
 新しいpytest実行はcache provider/bytecodeを無効化し、実GUI再走はProject・隔離WebView2 profileを`TemporaryDirectory`で終了時に破棄した。再走後に対応する`antibody-insight-*`一時ディレクトリの残留はなく、C:空きは54,222,848 bytesだった。一方、以前からある`%TEMP%\pytest-of-yukis` 18 files/1,351,680 bytes、`.pytest_cache` 4 files/1,069 bytes、`tests/__pycache__` 10 files/193,800 bytesは残っている。現行測定の`tmp/`は154,349,211 bytes、`docs/evidence/`は187,125,482 bytes、`dist/`は171,263,850 bytes、`.venv/`は324,317,215 bytes。`tmp/`には入力・公開資料・過去の再走出力が混在し、証拠・配布物・使用中venvも保持する。前回自動レビューで再帰削除がblocked by policyだったため、今回も既存ファイルを削除せず迂回もしなかった。よって新規検証の一時領域は自動清掃できたが、以前からあるキャッシュ/証拠の手動整理と再ビルド可能な空き容量確保は未解決。今回distは再ビルドしていない。
+
+## 2026-12-05 Q1/Q21 AC-03 円環原点をまたぐCDSコドン対応（変更前スコープ）
+
+対象はQ1/Q21、R-21、AC-03、V-09。既存検査は線状CDS、reverse strand、イントロン接合、codon_startを扱うが、環状プラスミドの原点をまたぐCDSと、その境界を一つのコドンがまたぐケースのGUI再開証拠がない。現在のimports.read_feature・codon_positions・coding_range_contextのままで正しい対応を返すかを先に確認し、失敗した場合だけ必要最小限を修正する。
+
+正常例は15 bpの合成円環GGCTAAATTCTAAATとCDS join(14..15,1..13)で、翻訳MAKF、第1コドンATGの元DNA座標は翻訳順に[14,15,1]。DNA位置1または14から同じ第1残基へ移り、対応塩基の根拠と翻訳を表示し、source codonへ戻れることを期待する。範囲14–15または1–1はコドンの選択部分として扱い、原点をまたぐ偽の連続DNA範囲は作らない。入力・出力は小さなGenBank/FASTAとそのCDS座標、正常/境界例は円環joinとcodon-splitである。
+
+実GUIはDNAを選ぶ→コドン同定→同一候補の翻訳配列へ移る→source codonへ戻る→Projectを別プロセスで再開し対象と座標を照合する。合成配列のみで実験的・抗体配列の証拠ではないためAC-03全体を合格にはせず、全プラスミドから構造残基までの実データ往復とも区別する。画面表示に欠けがあれば現物を確認してから対応範囲を決める。
+
+### 実装・検証結果
+
+`imports.read_feature`、`codon_positions`、`coding_range_context`の既存処理は期待する翻訳順・元座標を返したため、製品コードは変更せず、GenBank/FASTA合成fixtureと境界回帰試験だけを追加した。全回帰310件は`.venv\Scripts\python.exe -B tests\run_suite.py`で24.72秒・310 passed。GUI再走`tests/circular_cds_replay.py`はsourceプロセスと新プロセス再開の両方でpass、WebView2 158.0.4370.45、ページ例外0。Translation rowが画面表示されること、`Translation 1 · M · ATG · DNA 14, 15, 1`、元塩基1/14/15の強調、同じ候補の翻訳配列への移動・復帰、新プロセス再開後の位置1・候補・コドン対応を照合した。
+
+[集約JSON](docs/evidence/windows/priority-two/circular-cds-wrap-20261205/summary.json)、[コドン画面](docs/evidence/windows/priority-two/circular-cds-wrap-20261205/origin-wrapping-codon.png)、[再開後画面](docs/evidence/windows/priority-two/circular-cds-wrap-20261205/origin-wrapping-after-reopen.png)。15 bpの合成例のみであり、実プラスミド・抗体構築物、全プラスミドからの連続ズーム、構造座標までの往復は検証していない。したがってQ1/Q21・R-21・AC-03・V-09を部分証拠として追記し、要求全体は未合格のままとする。
+
+### C:生成物と残容量
+
+再走後のC:空きは41,873,408 bytes。新規GUIの`TemporaryDirectory`は0件残留。既存pytest関連領域は`%TEMP%\pytest-of-yukis` 18 files/1,351,680 bytes、`.pytest_cache` 4 files/1,069 bytes、`tests/__pycache__` 10 files/193,800 bytesで、合計1,546,549 bytes。今回これら3箇所に限定した削除を試したが、自動審査が`blocked by policy`として実行前に拒否したため、いずれも削除されていない。別コマンド・UIで迂回していない。これらのキャッシュ容量だけでは現在の空き不足全体を説明できない。`tmp/`は入力と過去の再走出力が混在し、証拠・dist・使用中venvにも未整理生成物と保持すべき成果が混在するため、勝手に一括削除しない。C:空き確保は未解決。

@@ -341,3 +341,13 @@ GDPa1、AAindex1、7V5Nのraw files、Project、WebView2 profile、pytest basete
 |対応|実測|証拠|判定・残り|
 |---|---|---|---|
 |V-03|requirements.txtのWindows runtime依存閉包40配布物から77件・292,771 bytesのライセンス/著作者通知を収集。旧Windows bundleでは期待相対pathとhash一致27/77件。Biopython・openpyxl・defusedxml・pywebview等の原文通知が不足していたため、third_party/runtime-licensesへ固定snapshotを追加し、build.ps1で次回ビルド前の厳密照合を追加。|[依存通知監査JSON](../evidence/license-audit-20261205/runtime-dependency-inventory.json)<br>[snapshot manifest](../../third_party/runtime-licenses/runtime-licenses.json)|source収録とpreflight照合は確認済み。旧Windows ZIPは未再ビルド。proxy-toolsのupstream LICENSE.txt原文をsourceへ追加し、preflight hash確認したがMIT metadataとの不一致とversion/tag未照合、ViennaRNA条件、全transitive component/参照DBの商用配布レビューが残るためV-03は未完了。|
+
+## 2026-12-05 Q1/Q21 円環origin跨ぎCDSコドンのGUI往復
+
+|対応|追加証拠|判定・残り|
+|---|---|---|
+|Q1/Q21・R-21|15 bp合成円環でCDS `join(14..15,1..13)`を選び、コドンATGの翻訳順座標[14,15,1]と同一候補内の翻訳配列への往復をsource GUIで確認。|部分証拠。SnapGene相当のプラスミド観察・基本指標全体、実研究pDNAとの照合は未完了。|
+|AC-03|位置1の選択で翻訳残基M・コドンATG・DNA位置14,15,1を画面に表示し、3塩基を強調。翻訳配列へ進みsource codonへ戻った後、別プロセス再開で同じ対象と位置を復元。|合成fixtureのcodon境界経路のみ。実プラスミド全長からコドンまでの連続縮尺、他の複合feature・境界条件は未確認のためAC-03全体は未合格。|
+|V-09|円環塩基位置[14,15,1]→翻訳残基1の座標連動を単体・実GUIで照合。|塩基から翻訳残基への一経路のみ。成熟配列、番号付け、構造座標との統合は未確認でV-09全体は未判定。|
+
+[再走JSON](../evidence/windows/priority-two/circular-cds-wrap-20261205/summary.json)<br>[codon GUI](../evidence/windows/priority-two/circular-cds-wrap-20261205/origin-wrapping-codon.png)<br>[reopen GUI](../evidence/windows/priority-two/circular-cds-wrap-20261205/origin-wrapping-after-reopen.png)<br>[再走スクリプト](../../tests/circular_cds_replay.py)<br>[合成GenBank](../../tests/fixtures/cds_circular_origin_wrap.gb)
