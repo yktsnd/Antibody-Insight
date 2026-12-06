@@ -68,7 +68,8 @@ def assert_visible_sequence_range(page,positions):
         assert box and body["y"]-1<=box["y"] and box["y"]+box["height"]<=body["y"]+body["height"]+1,(position,body,box)
 
 
-def run(path, out, restart, executable=None, exercise=None, window_size=None, *, evidence=False):
+def run(path, out, restart, executable=None, exercise=None, window_size=None, *,
+        evidence=False, close_window=None):
     check_replay_space(out)
     replay_details={}
     temp_root=Path(tempfile.gettempdir()).resolve()
@@ -83,7 +84,8 @@ def run(path, out, restart, executable=None, exercise=None, window_size=None, *,
             continue
     else:
         raise OSError("Could not reserve a loopback replay port in the dynamic range.")
-    code=("import sys; sys.dont_write_bytecode=True; import webview; "
+    code=("import os, sys; sys.dont_write_bytecode=True; from pathlib import Path; "
+          "Path(sys.argv[3]).write_text(str(os.getpid()), encoding='ascii'); import webview; "
           "from antibody_insight.desktop import launch; "
           "webview.settings['REMOTE_DEBUGGING_PORT']=int(sys.argv[1]); launch(sys.argv[2])")
     env=os.environ.copy()
@@ -92,7 +94,10 @@ def run(path, out, restart, executable=None, exercise=None, window_size=None, *,
     env["ANTIBODY_INSIGHT_WEBVIEW_STORAGE_PATH"]=webview_storage.name
     if executable:
         env["WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS"]=f"--remote-debugging-port={port}"
-    command=[str(executable.resolve()),str(path)] if executable else [sys.executable,"-c",code,str(port),str(path)]
+    # On Windows the venv executable can be a launcher for the process owning the window.
+    pid_file = Path(webview_storage.name) / "application.pid"
+    command = ([str(executable.resolve()), str(path)] if executable else
+               [sys.executable, "-c", code, str(port), str(path), str(pid_file)])
     try:
         child=subprocess.Popen(command,cwd=path.parent if executable else ROOT,env=env)
     except BaseException:
@@ -109,6 +114,7 @@ def run(path, out, restart, executable=None, exercise=None, window_size=None, *,
             browser=pw.chromium.connect_over_cdp(f"http://127.0.0.1:{port}")
             context=browser.contexts[0]
             page=context.pages[0] if context.pages else context.wait_for_event("page")
+            native_pid = child.pid if executable else int(pid_file.read_text(encoding="ascii"))
             diagnostics.enter_context(capture_replay_failure(page, out, restart))
             if window_size:
                 cdp=context.new_cdp_session(page)
@@ -121,7 +127,7 @@ def run(path, out, restart, executable=None, exercise=None, window_size=None, *,
             if exercise is None and not restart:
                 expect(page.locator("#coordinate")).to_contain_text("Chain A",timeout=20000)
             if exercise is not None:
-                exercise(page,child.pid)
+                exercise(page,native_pid)
             elif restart:
                 expect(page.locator("#identity")).to_contain_text("Example plasmid")
                 expect(page.locator("#pos")).to_have_value("9")
@@ -332,8 +338,12 @@ def run(path, out, restart, executable=None, exercise=None, window_size=None, *,
                     "position_track":"RNAplfold u=1","plot_metric":"RNA MFE","reopen":"verified"}
             assert not errors,errors
             webview_version=browser.version
-            # connect_over_cdp allocates a temporary artifacts directory; close the
-            # connection so Playwright removes it before the application is stopped.
+            if close_window is not None:
+                close_window(native_pid)
+                exit_code = child.wait(timeout=15)
+                assert exit_code == 0, f"The application exited with code {exit_code} after closing its window."
+                replay_details["closed_normally"] = True
+            # Release Playwright's temporary artifacts after the GUI checks.
             browser.close()
             browser=None
             return {"pass":True,"webview":webview_version,"errors":errors,"observations":replay_details}
@@ -344,12 +354,12 @@ def run(path, out, restart, executable=None, exercise=None, window_size=None, *,
                     browser.close()
                 except Exception:
                     pass
-            if os.name == "nt":
+            if child.poll() is None and os.name == "nt":
                 # Stop the full WebView2 process tree before cleaning its isolated profile.
                 subprocess.run(["taskkill", "/PID", str(child.pid), "/T", "/F"],
                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                                check=False, timeout=15)
-            else:
+            elif child.poll() is None:
                 child.terminate()
             try:
                 child.wait(timeout=15)

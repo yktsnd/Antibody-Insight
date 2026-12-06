@@ -21,6 +21,30 @@ from desktop_replay import ROOT, run
 from antibody_insight import project
 
 
+def close_project_window(pid):
+    user32 = ctypes.windll.user32
+    callback_type = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+    windows = []
+
+    @callback_type
+    def collect(handle, _):
+        handle = wintypes.HWND(handle)
+        owner = wintypes.DWORD()
+        user32.GetWindowThreadProcessId(handle, ctypes.byref(owner))
+        if owner.value == pid and user32.IsWindowVisible(handle):
+            title = ctypes.create_unicode_buffer(256)
+            user32.GetWindowTextW(handle, title, len(title))
+            windows.append((handle, title.value))
+        return True
+
+    user32.EnumWindows(collect, 0)
+    matching = [handle for handle, title in windows if title == "Antibody Insight"]
+    if len(matching) != 1:
+        raise AssertionError(f"Expected one native application window; process windows: {[title for _, title in windows]}")
+    if not user32.PostMessageW(matching[0], 0x0010, 0, 0):  # WM_CLOSE, the standard window close request
+        raise OSError("The application window could not be closed.")
+
+
 def choose_file(pid, path):
     user32 = ctypes.windll.user32
     callback_type = ctypes.WINFUNCTYPE(wintypes.BOOL,wintypes.HWND,wintypes.LPARAM)
@@ -28,13 +52,16 @@ def choose_file(pid, path):
     visible = []
     @callback_type
     def collect(handle, _):
+        if not user32.IsWindowVisible(handle):
+            return True
         cls = ctypes.create_unicode_buffer(128)
         user32.GetClassNameW(handle,cls,len(cls))
-        if user32.IsWindowVisible(handle):
-            owner = wintypes.DWORD()
-            user32.GetWindowThreadProcessId(handle, ctypes.byref(owner))
-            visible.append((int(handle), cls.value, owner.value))
-        if cls.value=="#32770" and user32.IsWindowVisible(handle):
+        owner = wintypes.DWORD()
+        user32.GetWindowThreadProcessId(wintypes.HWND(handle), ctypes.byref(owner))
+        if owner.value != pid:
+            return True
+        visible.append((int(handle), cls.value, owner.value))
+        if cls.value == "#32770":
             try:
                 dialogs.append(Element.FromHandle(IntPtr(handle)))
             except Exception:
