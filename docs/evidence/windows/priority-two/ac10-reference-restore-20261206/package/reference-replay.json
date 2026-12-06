@@ -1,0 +1,49 @@
+{
+  "damaged_reference_reported_without_blocking_project": true,
+  "initial_plot_ready_ms": 699.6,
+  "condition_mismatch_default_filter_ms": 118.1,
+  "explicit_override_plot_update_ms": 100.6,
+  "reference_count": 664,
+  "displayed_candidate_values": [
+    80,
+    90
+  ],
+  "selected_from_plot": "Example C",
+  "mismatched_conditions_excluded_by_default": true,
+  "condition_override_explicit": true,
+  "detail_member_rows": 664,
+  "registered_from_native_picker": true,
+  "workbook": "TAP2 reference comparison.xlsx",
+  "png": "TAP2 reference comparison.png",
+  "result": {
+    "pass": true,
+    "webview": "158.0.4370.45",
+    "errors": [],
+    "observations": {}
+  },
+  "resumed": {
+    "pass": true,
+    "webview": "158.0.4370.45",
+    "errors": [],
+    "observations": {}
+  },
+  "restored": {
+    "pass": true,
+    "webview": "158.0.4370.45",
+    "errors": [],
+    "observations": {}
+  },
+  "project_has_reference_payload": false,
+  "reference_package_sha256": "5975066511c5d4bfa62eee29200052bfe46dddc9d4fb04e1b59026cde261652f",
+  "selected_distribution": "total-cdr-length",
+  "backup_package_bytes": 131397,
+  "backup_is_byte_identical": true,
+  "different_version_remained_available": true,
+  "restored_condition_override": true,
+  "restored_cohort_members": 664,
+  "restored_values_aa": [
+    80,
+    90
+  ],
+  "synthetic_fixture": true
+}

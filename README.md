@@ -84,6 +84,8 @@ The local Research Assistant can select the same distribution when its metric, u
 
 Use **Source** to inspect the population, conditions, citation, checksum and license. **Export** saves the full reference member table, every candidate value and each inclusion or exclusion reason to Excel. **Save plot PNG** includes the cohort, method, source citation, license and candidate labels when the plot remains legible; the workbook always contains the complete candidate mapping. Use **Import reference** for a local `.aipref.json` file. Reference versions stay in `%LOCALAPPDATA%\AntibodyInsight\References`, separate from `.ais` projects; projects remember the selected version by SHA-256. The app does not fetch or update references over the network. See [reference package and data notes](examples/references/README.md).
 
+To back up the comparison, open **Source → Save reference file…** and keep the saved `.aipref.json` alongside your `.ais` backup. On another device, open the Project and use **Import reference** to register that exact file. The saved comparison becomes available again when its reference version is present.
+
 ## Compare variable domains
 
 Open a registered protein and choose **Antibody domains**. The app numbers antibody variable domains locally using Immunum. Switch between **IMGT** and **Kabat** while tracking the same original residue. Choose a CDR or framework and use **Go to region**, or select its numbered band, to highlight the exact supported sequence span in the linked structure. Unavailable or discontinuous assignments are not approximated; residues without observed coordinates remain unmapped.
