@@ -376,3 +376,10 @@ GDPa1、AAindex1、7V5Nのraw files、Project、WebView2 profile、pytest basete
 |---|---|---|
 | Q17・Q34 / R-09 / AC-17 / V-11・V-12・V-17 | ソース版・新規配布EXEとも、画面で研究ノートを保存し、Structuresを最大化して終了。別プロセスでノート全文、最大化、参照残基を復元し、4ペインに戻って候補と測定値1551/27 ng/mLを照合。[共通の再走JSON](../evidence/windows/priority-two/ac17-public-restart-20261206/workflow.json)・[配布版の最大化再開](../evidence/windows/priority-two/ac17-public-restart-20261206/package/reopened-c098-reference-7n3g.png) | 当該公開Projectの経路を確認。全永続化項目、全レイアウト、バックアップ復元、配布環境全体は未判定。 |
 | Q8 / R-34 / AC-24 | ソース版・配布版とも、再開前後のResults CSVは完全一致。再開後はSequence SVG、Structure PNG、Plot PNGを保存して照合。[配布版の4ペイン](../evidence/windows/priority-two/ac17-public-restart-20261206/package/neutralization-plot-after-reopen.png) | このCSVと3画像形式の証拠。研究資料出力全体は未判定。 |
+
+## 2026-12-06 Projectバックアップ・破損入力
+
+| 対応 | 確認した操作と証拠 | 残り |
+|---|---|---|
+| Q34 / R-09・R-43 / AC-17 / V-12 | ソース版と配布EXEで合成Projectを通常終了し、`.ais` 単体を別フォルダに復元。復元前後のハッシュ、原本6件と構造1件、ノート、選択とPlot上の0・12.5 %を確認。[ソース版JSON](../evidence/windows/priority-two/ac22-backup-20261206/source.json)・[配布版JSON](../evidence/windows/priority-two/ac22-backup-20261206/package.json)・[復元後画面](../evidence/windows/priority-two/ac22-backup-20261206/restored-local-workspace.png) | 合成Projectの終了後コピー。全保存対象、稼働中バックアップ、別保存のライブラリ・参照データは未判定。 |
+| Q12・Q35 / R-43 / AC-22 / V-11 | 両版で取り込み中断後の回復、破損 `.ais` 拒否後の現行Project維持、WebViewの外部遮断下の操作を確認。証拠は上の再走JSON。 | 破損形式、強制終了の時点、OSやネイティブ層を含めた通信動作全体は未判定。 |
