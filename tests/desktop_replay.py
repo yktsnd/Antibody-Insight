@@ -3,11 +3,13 @@ import argparse
 import json
 import os
 import secrets
+import shutil
 import socket
 import subprocess
 import sys
 import tempfile
 import time
+from contextlib import ExitStack, contextmanager
 from pathlib import Path
 
 from playwright.sync_api import expect, sync_playwright
@@ -15,6 +17,30 @@ from playwright.sync_api import expect, sync_playwright
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
 from antibody_insight import example, project
+
+
+def check_replay_space(output):
+    minimum = 256 * 1024**2
+    output = Path(output).resolve()
+    existing_output_parent = next(path for path in (output, *output.parents) if path.is_dir())
+    for location in (Path(tempfile.gettempdir()), existing_output_parent):
+        if shutil.disk_usage(location).free < minimum:
+            raise OSError(f"GUI replay requires at least 256 MiB free at {location}.")
+
+
+@contextmanager
+def capture_replay_failure(page, output, restart):
+    try:
+        yield
+    except Exception:
+        try:
+            output = Path(output)
+            output.mkdir(parents=True, exist_ok=True)
+            name = "failure-reopen.png" if restart else "failure-start.png"
+            page.screenshot(path=str(output / name), timeout=3000)
+        except Exception as screenshot_error:
+            print(f"Could not capture the failed GUI: {screenshot_error}", file=sys.stderr)
+        raise
 
 
 def drag_sequence_range(page,start,end):
@@ -42,7 +68,8 @@ def assert_visible_sequence_range(page,positions):
         assert box and body["y"]-1<=box["y"] and box["y"]+box["height"]<=body["y"]+body["height"]+1,(position,body,box)
 
 
-def run(path, out, restart, executable=None, exercise=None, window_size=None):
+def run(path, out, restart, executable=None, exercise=None, window_size=None, *, evidence=False):
+    check_replay_space(out)
     replay_details={}
     temp_root=Path(tempfile.gettempdir()).resolve()
     artifacts_before={item.resolve() for item in temp_root.glob("playwright-artifacts-*")}
@@ -73,7 +100,7 @@ def run(path, out, restart, executable=None, exercise=None, window_size=None):
         raise
     browser=None
     try:
-        with sync_playwright() as pw:
+        with sync_playwright() as pw, ExitStack() as diagnostics:
             deadline=time.monotonic()+40
             while time.monotonic()<deadline and child.poll() is None:
                 try:
@@ -82,6 +109,7 @@ def run(path, out, restart, executable=None, exercise=None, window_size=None):
             browser=pw.chromium.connect_over_cdp(f"http://127.0.0.1:{port}")
             context=browser.contexts[0]
             page=context.pages[0] if context.pages else context.wait_for_event("page")
+            diagnostics.enter_context(capture_replay_failure(page, out, restart))
             if window_size:
                 cdp=context.new_cdp_session(page)
                 target=cdp.send("Browser.getWindowForTarget")
@@ -114,13 +142,15 @@ def run(path, out, restart, executable=None, exercise=None, window_size=None):
                 page.locator(".base").nth(1).click()
                 assert "10A" in page.locator("#coordinate").inner_text()
                 assert page.locator("#molecule canvas").count()>0
-                page.screenshot(path=str(out/"workspace.png"))
+                if evidence:
+                    page.screenshot(path=str(out/"workspace.png"))
                 page.get_by_role("button",name="Example plasmid",exact=False).click()
                 expect(page.locator("#codonIdentity")).to_contain_text("Stop codon")
                 page.locator('[data-base="8"]').click()
                 expect(page.locator("#codonIdentity")).to_have_text("Translation 2 · A · GCT · DNA 9, 8, 4")
                 assert page.locator(".in-codon").count()==3
-                page.screenshot(path=str(out/"cds-coordinates.png"))
+                if evidence:
+                    page.screenshot(path=str(out/"cds-coordinates.png"))
                 page.get_by_role("button",name="Inspect Peptide").click()
                 expect(page.locator("#coordinate")).to_contain_text("10A · sequence 2")
                 page.get_by_role("button",name="Go to source codon").click()
@@ -133,7 +163,8 @@ def run(path, out, restart, executable=None, exercise=None, window_size=None):
                 for index in (1,2,3):
                     expect(page.locator(f'.codons button[data-codon="{index}"]')).to_have_attribute(
                         "data-range-selected","true")
-                page.screenshot(path=str(out/"dna-range-codons.png"))
+                if evidence:
+                    page.screenshot(path=str(out/"dna-range-codons.png"))
                 page.get_by_role("button",name="Inspect Peptide · residues 1–2",exact=True).click()
                 expect(page.locator("#identity")).to_contain_text("Peptide")
                 expect(page.locator('#sequenceBody .base[data-base="1"]')).to_have_attribute("data-range-selected","true")
@@ -151,7 +182,8 @@ def run(path, out, restart, executable=None, exercise=None, window_size=None):
                     "source_dna_range":[1,12],"outside_translated_codon_bases":3,
                     "translated_protein_range":[1,2],"coordinate_mapping":mapped,
                 }
-                page.screenshot(path=str(out/"dna-range-mapped-structure.png"))
+                if evidence:
+                    page.screenshot(path=str(out/"dna-range-mapped-structure.png"))
                 page.get_by_role("button",name="Go to source DNA selection",exact=True).click()
                 expect(page.locator("#identity")).to_contain_text("Example plasmid")
                 expect(page.locator("#pos")).to_have_value("1")
@@ -193,7 +225,8 @@ def run(path, out, restart, executable=None, exercise=None, window_size=None):
                 page.get_by_role("button",name="Go to source codon").click()
                 expect(page.locator("#pos")).to_have_value("7")
                 expect(page.locator(".mature-region")).to_contain_text("position 1")
-                page.screenshot(path=str(out/"mature-coordinates.png"))
+                if evidence:
+                    page.screenshot(path=str(out/"mature-coordinates.png"))
                 page.locator("#tree .part").first.click()
                 expect(page.locator("#identity")).to_contain_text("Reporter")
                 assert "No coordinates" in page.locator("#coordinate").inner_text()
@@ -237,7 +270,8 @@ def run(path, out, restart, executable=None, exercise=None, window_size=None):
                 page.get_by_role("button",name="Inspect Peptide",exact=True).click()
                 expect(page.locator("#coordinate")).to_contain_text("10A · sequence 2")
                 assert page.locator("#molecule canvas").count()>0
-                page.screenshot(path=str(out/"rna-base-to-structure.png"))
+                if evidence:
+                    page.screenshot(path=str(out/"rna-base-to-structure.png"))
                 page.get_by_role("button",name="Go to source codon",exact=True).click()
                 expect(page.locator("#identity")).to_contain_text("Example plasmid")
                 expect(page.locator("#pos")).to_have_value("8")
@@ -289,7 +323,8 @@ def run(path, out, restart, executable=None, exercise=None, window_size=None):
                       status:document.querySelector('#rnaMetricStatus').textContent})""")
                     raise AssertionError({"rna_replay_state":state,"cause":str(error)}) from error
                 assert page.evaluate("view.positionMetric.startsWith('rna:')")
-                page.screenshot(path=str(out/"rna-folding-and-local-track.png"))
+                if evidence:
+                    page.screenshot(path=str(out/"rna-folding-and-local-track.png"))
                 expect(page.locator("#translationRange")).to_contain_text("DNA 8–9 · translated residues 2–2")
                 assert page.evaluate("save()") is None
                 replay_details["dna_range_saved_for_restart"]={"source_bases":[8,9],"active_position":9}
@@ -346,10 +381,13 @@ if __name__=="__main__":
     parser=argparse.ArgumentParser()
     parser.add_argument("output",type=Path)
     parser.add_argument("--executable",type=Path)
-    args=parser.parse_args();args.output.mkdir(parents=True,exist_ok=True)
+    parser.add_argument("--evidence", action="store_true", help="Keep GUI evidence screenshots on success.")
+    args=parser.parse_args()
+    check_replay_space(args.output)
+    args.output.mkdir(parents=True,exist_ok=True)
     with tempfile.TemporaryDirectory() as tmp:
         path=Path(tmp)/"Synthetic comparison.ais"
         project.create_project(path);example.populate(path)
-        result=[run(path,args.output,r,args.executable) for r in (False,True)]
+        result=[run(path,args.output,r,args.executable,evidence=args.evidence) for r in (False,True)]
         (args.output/"desktop.json").write_text(json.dumps(result,indent=2),encoding="utf-8")
         print(json.dumps(result,ensure_ascii=True))

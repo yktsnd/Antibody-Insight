@@ -13,7 +13,7 @@ from Bio.PDB.MMCIF2Dict import MMCIF2Dict
 from Bio.SeqUtils import seq1
 from playwright.sync_api import expect
 
-from desktop_replay import ROOT, run
+from desktop_replay import ROOT, check_replay_space, run
 from file_replay import choose_file
 from antibody_insight import alignment, imports, project, structures
 from antibody_insight.numbering import domains
@@ -412,9 +412,9 @@ def export_structure_png(page, pid, destination):
             "format": "PNG", "dimensions": list(dimensions)}
 
 
-def run_workflow(path, output_dir, executable, setup):
+def run_workflow(path, output_dir, executable, setup, export_root, *, evidence=False):
     output_dir = Path(output_dir).resolve()
-    output_dir.mkdir(parents=True, exist_ok=True)
+    screenshots = []
     c098 = ENTRIES["C098"]["candidate"]
     c099 = ENTRIES["C099"]["candidate"]
     c098_id = setup["candidate_ids"][c098]
@@ -426,10 +426,15 @@ def run_workflow(path, output_dir, executable, setup):
     interaction = {}
     reopened_plot = {}
     export_evidence = {}
+    project_note = ("C098/C099 are related public samples with seven heavy-chain differences. "
+                    "F27I is not an isolated single-mutant causal comparison.")
     measurement_option = None
     csv_before_raw = None
-    exports = tempfile.TemporaryDirectory(prefix="antibody-insight-maturation-exports-")
-    export_root = Path(exports.name)
+    def screenshot(page, filename):
+        if evidence:
+            output_dir.mkdir(parents=True, exist_ok=True)
+            page.screenshot(path=str(output_dir / filename))
+            screenshots.append(filename)
 
     def exercise(page, pid):
         nonlocal measurement_option, csv_before_raw
@@ -453,7 +458,7 @@ def run_workflow(path, output_dir, executable, setup):
                             "selected_plot_value": selected["value"]})
         csv_before_raw, export_evidence["csv_before_reopen"] = export_assay_csv(
             page, pid, export_root / "results-before-reopen.csv", setup)
-        page.screenshot(path=str(output_dir / "neutralization-plot-selected-c099.png"))
+        screenshot(page, "neutralization-plot-selected-c099.png")
 
         page.locator(f'#tree .part[data-key="{c099_heavy}"]').click()
         expect(page.locator("#identity")).to_contain_text("C099 · 6.2 months / Heavy chain")
@@ -488,7 +493,7 @@ def run_workflow(path, output_dir, executable, setup):
         page.get_by_role("button", name="Align sequences", exact=True).click()
         expect(page.locator("#sequenceBody")).to_contain_text("223/230 paired columns · 0 gap columns")
         expect(page.locator("#sequenceBody")).to_contain_text("Query 27 I → reference 27 F")
-        page.screenshot(path=str(output_dir / "aligned-f27i.png"))
+        screenshot(page, "aligned-f27i.png")
         page.get_by_role("button", name="Inspect aligned reference", exact=True).click()
         expect(page.locator("#identity")).to_contain_text("C098 · 1.3 months / Heavy chain")
         expect(page.locator("#referenceScope")).to_have_text("Reference coordinates for C099 · 6.2 months / Heavy chain")
@@ -523,23 +528,53 @@ def run_workflow(path, output_dir, executable, setup):
             "C098": returned_values[c098_id], "C099": returned_values[c099_id]}
         page.get_by_role("button", name="Inspect aligned reference", exact=True).click()
         expect(page.locator("#referenceScope")).to_contain_text("Reference coordinates for C099")
-        page.evaluate("async () => { await save(); return true; }")
+        page.locator("#note").click()
+        page.locator("#noteText").fill(project_note)
+        page.locator("#saveNote").click()
+        expect(page.locator("#status")).to_contain_text("Project note saved.")
+        page.get_by_role("button", name="Maximize Structures").click()
+        expect(page.locator("#sequences")).to_be_hidden()
+        expect(page.locator("#plots")).to_be_hidden()
+        page.wait_for_function(
+            """async note => {
+                const {state} = await window.pywebview.api.current();
+                return state.presentation?.maximizedPane === 'structures' && state.note === note;
+            }""",
+            arg=project_note,
+        )
+        interaction["project_note_before_restart"] = True
+        interaction["maximized_pane_before_restart"] = "structures"
 
     source = run(path, output_dir, False, executable, exercise, window_size=(1360, 900))
 
     def resume(page, pid):
-        expect(page.locator("#identity")).to_contain_text("C098 · 1.3 months / Heavy chain", timeout=30000)
         expect(page.locator("#referenceScope")).to_have_text("Reference coordinates for C099 · 6.2 months / Heavy chain")
         expect(page.locator("#model")).to_have_value(c098_structure)
         expect(page.locator("#model option:checked")).to_contain_text("7N3G.cif · Experimental · Chain H")
-        expect(page.locator("#pos")).to_have_value("27")
         expect(page.locator("#coordinate")).to_have_text("Chain H · 27 · sequence 27")
+        assert page.locator("#molecule canvas").count() > 0
+        expect(page.locator("#sequences")).to_be_hidden()
+        expect(page.locator("#plots")).to_be_hidden()
+        expect(page.locator("#structures .pane-focus")).to_have_attribute(
+            "aria-label", "Restore Structures")
+        resumed_state = page.evaluate("async()=>{const data=await window.pywebview.api.current();return data.state}")
+        if resumed_state.get("presentation", {}).get("maximizedPane") != "structures":
+            raise AssertionError("The Structures pane maximum state did not survive process restart.")
+        page.locator("#note").click()
+        expect(page.locator("#noteText")).to_have_value(project_note)
+        page.locator("#noteDialog .close").click()
+        reopened_plot["layout_and_note_after_process_restart"] = {
+            "maximized_pane": "structures", "sequences_hidden": True,
+            "plots_hidden": True, "project_note_restored": True}
+        screenshot(page, "reopened-c098-reference-7n3g.png")
+        page.get_by_role("button", name="Restore Structures").click()
+        expect(page.locator("#identity")).to_contain_text("C098 · 1.3 months / Heavy chain", timeout=30000)
+        expect(page.locator("#pos")).to_have_value("27")
         expect(page.locator("#activeContext")).to_contain_text("F 27")
         _points, resumed_values = assert_measurement_plot(
             page, measurement_option, {"C098": c098_id, "C099": c099_id})
         reopened_plot["values_after_process_restart"] = {
             "C098": resumed_values[c098_id], "C099": resumed_values[c099_id]}
-        page.screenshot(path=str(output_dir / "reopened-c098-reference-7n3g.png"))
         page.get_by_role("button", name="Return to aligned candidate", exact=True).click()
         expect(page.locator("#identity")).to_contain_text("C099 · 6.2 months / Heavy chain")
         expect(page.locator("#model")).to_have_value(c099_structure)
@@ -562,7 +597,7 @@ def run_workflow(path, output_dir, executable, setup):
             page, pid, export_root / "sequence-comparison-after-reopen.svg")
         export_evidence["structure_png_after_reopen"] = export_structure_png(
             page, pid, export_root / "structure-after-reopen.png")
-        page.screenshot(path=str(output_dir / "neutralization-plot-after-reopen.png"))
+        screenshot(page, "neutralization-plot-after-reopen.png")
 
     restarted = run(path, output_dir, True, executable, resume, window_size=(1360, 900))
     interaction["measurement_plot"] = {
@@ -570,17 +605,15 @@ def run_workflow(path, output_dir, executable, setup):
         "values": {"C098": IC50_VALUES["C098"], "C099": IC50_VALUES["C099"]},
         "selected_candidate_from_plot": "C099 · 6.2 months / Heavy chain",
     }
-    exports.cleanup()
     return {"source_gui": source, "restart_gui": restarted, "interactive_checks": interaction,
             "reopened_plot": reopened_plot,
             "exports": export_evidence,
-            "screenshots": ["neutralization-plot-selected-c099.png", "aligned-f27i.png",
-                            "reopened-c098-reference-7n3g.png",
-                            "neutralization-plot-after-reopen.png"]}
+            "screenshots": screenshots}
 
 
-def verify(output, executable=None, public_data=None):
+def verify(output, executable=None, public_data=None, *, evidence=False):
     output = Path(output)
+    check_replay_space(output.parent)
     output.parent.mkdir(parents=True, exist_ok=True)
     if not output.parent.is_dir():
         raise FileNotFoundError(output.parent)
@@ -594,7 +627,9 @@ def verify(output, executable=None, public_data=None):
                 continue
             database = root / f"{name}.ais"
             setup = build_project(database, source_dir, public_data)
-            results[name] = run_workflow(database, output.parent / name, binary, setup)
+            with tempfile.TemporaryDirectory(dir=root, prefix="exports-") as exports:
+                results[name] = run_workflow(
+                    database, output.parent / name, binary, setup, Path(exports), evidence=evidence)
         record = {
             "study": ARTICLE,
             "source_data_license": "CC0 1.0 for PDB archive data",
@@ -617,7 +652,7 @@ def verify(output, executable=None, public_data=None):
                     "R-17: imported values retain Reference measured classification, conditions, source, summary statistic and n; unreported errors, replicate set and event time stay empty",
                     "R-09: the saved reference context and return-to-candidate action were available after process restart; only this observed state was tested",
                     "R-25/AC-06: the related C098/C099 mutation maps to distinct deposited structures and the reference structure can be inspected; this is not an engineered mutant-versus-wild-type acceptance case",
-                    "AC-17: selected metric, reference context, candidate return and two values were checked after process restart; layout and notes were not tested",
+                    "AC-17: selected metric, reference context, candidate return, two values, Structures-pane maximization and project note were checked after process restart in this public-data scenario",
                     "V-09: this pair's sequence 27, IMGT 28/CDR1, author H:27 and observed-coordinate mapping were checked",
                     "V-17: the source GUI reflects one Plot-point selection in the Antibodies pane while keeping the two plotted candidates distinct",
                 ],
@@ -639,5 +674,6 @@ if __name__ == "__main__":
     parser.add_argument("output", type=Path)
     parser.add_argument("--executable", type=Path, help="Also run the current Windows distribution.")
     parser.add_argument("--public-data", type=Path, help="Use a directory containing 7N3G.cif and 7N3H.cif.")
+    parser.add_argument("--evidence", action="store_true", help="Keep GUI evidence screenshots on success.")
     args = parser.parse_args()
-    verify(args.output, args.executable, args.public_data)
+    verify(args.output, args.executable, args.public_data, evidence=args.evidence)
