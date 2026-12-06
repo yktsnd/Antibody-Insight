@@ -2374,3 +2374,34 @@ Project、隔離WebView2 profile、CSV/PNG/SVG一時出力は`TemporaryDirectory
 ### 2026-12-05 Temp検証生成物の再監査
 
 `%TEMP%`のAntibody Insight関連5ディレクトリは合計117,762,328 bytes（`gdpa1-evidence` 82,565,310、`gdpa1-public-data` 24,892,930、`snaggr-sap-records-final` 5,037,148、`bevacizumab-sap-final4` 1,633,148、`ac08-freesasa-verify` 3,633,792）。各ディレクトリの過去の開発記録には、配列を含むGUI証拠・公開構造原本・ライセンス制約のため端末内だけで保持すると記録されている。`gdpa1-evidence`内で`docs/evidence/`に同名・同サイズ・同SHA-256のファイルがあるものは123件/21,257,666 bytes、残り440ファイルは同じ条件で一致する保存先が見つからなかった。完全一致分だけの削除を試みたが、自動レビューが`blocked by policy`として実行前に拒否したため、対象はすべて残存する。固有データの削除や別経路での迂回は行っていない。C:空きは監査後5,062,656 bytes。Tempの既存証拠と製品再ビルド可能な空き容量の問題は未解決。
+
+### 2026-12-05 C:容量・一時領域再確認
+
+対象はQ3/Q5/Q7、R-17/R-34、AC-17/AC-24、V-09/V-17の部分証拠と検証一時データの保全。操作は固定ドライブの空き容量と、対象5ディレクトリのファイル数・合計サイズを読み取り確認すること。入力は現行ローカル作業領域と%TEMP%\antibody-insight-*、出力はこの記録と次の検証可否。正常境界はSHA-256まで一致する既存証拠複製だけを整理候補として扱い、保存先が一致しない構造・研究資料は維持する。
+
+2026-12-05 15:41:45 +09:00 の実測でC:空きは2854912 bytes。対象5ディレクトリは114128536 bytes（antibody-insight-gdpa1-evidence 82565310 bytes、antibody-insight-gdpa1-public-data 24892930 bytes、antibody-insight-snaggr-sap-records-final-20261203 5037148 bytes、antibody-insight-bevacizumab-sap-final4-20261203 1633148 bytes、antibody-insight-ac08-freesasa-verify-20261203 0 bytes）。gdpa1-evidence内の完全一致複製は123 files/21,257,666 bytes、未照合は440 files。完全一致複製の削除は前回の試行で自動レビューに拒否されており、本確認では削除を再試行していない。試験キャッシュを残さない既存	ests/run_suite.py設定を確認したが、再ビルドや実GUI再走は空き容量不足のため未実施。R-34のFASTA出力経路は既存実装と以前のGUI再走証拠を確認できる一方、AC-17/AC-24は全要求ではなく部分確認に留まる。
+15:42:15 +09:00の追測でC:空きは2,543,616 bytesだった。15:41:45の実測から30秒で310,272 bytes減少したが、発生元は特定していない。
+### 2026-12-05 Q3/Q5/Q7 AC-17 公開実データ再開カバレッジ拡張
+
+対象はQ3/Q5/Q7/Q17/Q34、R-09/R-17/R-34、AC-17/AC-24、V-09/V-11/V-17。既存`public_maturation_reference_replay.py`はC098/C099の測定値、候補・残基選択、参照構造、CSV/画像出力を新プロセス後に確認するが、同じ公開データで研究ノートと4ペインレイアウトの復元は確認していない。`workspace_replay.py`の合成データ再開にはその2項目の確認があるため、公開測定ペア側にも保存操作を追加する。
+
+操作はC098/C099測定ペアを通常の4ペインで観察し、Project noteを保存、Structuresを最大化してProjectを閉じ、新プロセスでC098の7N3G参照表示・Plot値・位置27・ノート・Structures最大化を確認する。その後ペインを復帰して、既存のCSV/PNG/SVG出力再開照合を続ける。入力は例示の公開測定CSVと7N3G/7N3H mmCIF、出力は既存`ac06-c098-c099-20261205`の再走JSONと再開後スクリーンショット。正常例は1551/27 ng/mLと同じ候補/残基/構造/レイアウト/ノートの復元、境界例は7つの重鎖差がある自然成熟ペアであり、F27I単独の因果効果と主張しないこと。C:空きは2026-12-05 15:48時点で1,425,408 bytes。再走と配布ビルドは未実施。スクリプト変更後も、実行されるまではAC-17/AC-24の追加受入証拠に数えない。
+更新結果（2026-12-05 15:52:01 +09:00）：	ests/public_maturation_reference_replay.pyに公開ペアのProject note保存、Structures最大化、別プロセス再開後の復元確認を追加し、再開後にペインを復帰して既存のCSV/PNG/SVG照合へ進む順序にした。Python AST parseとgit diff --checkは成功。pytest/GUI/配布版の再走は未実施のため受入証拠は増えていない。コード変更は検証スクリプトのみ。変更前のC:空きは1032192 bytes。
+### 2026-12-05 優先度②の小規模回帰結果
+
+`python -B tests/run_suite.py tests/test_project.py tests/test_desktop_windows.py` は20 passed（3.68秒）、`python -B tests/run_suite.py tests/test_public_maturation_data.py tests/test_mature_coordinates.py` は8 passed（0.90秒）。SQLiteのProject保存と複数ペイン状態merge、C098/C099公開測定値の出典・単位・未報告値保持、成熟ペプチド座標の境界fixtureを確認した。いずれもpytest/bytecode cacheを無効にした一時basetempを使用し、実行後の`antibody-insight-pytest-*`は0件。15:57:55 +09:00時点のC:空きは2,560,000 bytes。これは単体・データ照合であり、GUI再開、実データでのレイアウト/ノート、配布版の検証証拠には数えない。
+### 2026-12-05 Computer UseによるCleanの実行可否
+
+ユーザーは`%TEMP%\antibody-insight-gdpa1-evidence`内の完全一致複製123 files/21,257,666 bytesの削除を明示承認し、未照合440 filesと他の研究資料は対象外とした。Computer Use skillの手順・削除確認規則を読み、確認を得た後にnode_replと専用CUAの初期化を試したが、両方とも「failed to write kernel assets: 指定されたパスが見つかりません」でUI state取得前に失敗した。CUA reset後の再試行も同じ結果で、Explorer操作・削除は一切実行されていない。C:空きは2026-12-05 16:44:27 +09:00に2,719,744 bytes。ユーザー指定のComputer UseでCleanする経路は未完了。ツールが復旧したら同じ承認範囲だけをExplorerで処理し、対象0件と空き容量を確認する。
+
+## 2026-12-06 保存・再開の確認と検証出力の抑制
+
+Q5・Q8・Q17・Q34、R-09・R-34、AC-17・AC-24、V-11・V-12・V-17。入力は既存の合成Projectと公開測定例、操作は保存、別プロセスでの再開、出力の照合。成功した定例再走はJSON、明示的に証拠を採取する場合は必要なスクリーンショット、画面取得後に失敗した場合は診断画像1枚を保存する。空き容量不足の場合はGUI起動・ビルド前に停止する。正常例は再開結果を維持して生成物を抑えること、境界例は画像取得前の失敗と、元のエラーを覆わずに診断を試みること。製品のデータ・画像出力仕様は従来どおり。着手時のC:空きは5,038,886,912 bytes。
+
+回帰は311件成功（27.87秒）。合成GUIの定例再走は開始・再開とも成功し、出力は `desktop.json` 1件（1,942 bytes）。空き容量ゼロで処理を拒否すること、画像取得エラーが元の検証例外を置き換えないことを模擬入力で確認した。
+
+公開Projectの再走は画面操作によるノートと最大化状態の保存をSQLiteに反映した後、ソース版と再生成した配布EXEの両方で新プロセスを開いた。両版でStructuresの最大化、ノートの全文、参照構造の鎖と残基、4ペインへの復帰、測定値1551/27 ng/mLを照合した。Results CSV（各2,112 bytes）は各版の再開前後で完全一致し、Sequence SVG、Structure PNG、Plot PNGもGUIのファイル出力から検査した。WebView2 158.0.4370.45、ページ例外0。証拠を指定して保存した [再走JSON](docs/evidence/windows/priority-two/ac17-public-restart-20261206/workflow.json) と画像8枚の計は3,398,508 bytes。再開したソース版の最大化画面と配布版の4ペイン画面を目視した。今回のProjectに限った部分証拠で、全永続化項目、バックアップ復元、全出力形式、全配布回帰は未検証。
+
+配布ZIPは51,109,675 bytes（SHA-256 `bdf550cb9571d8cd493dc85ae566094605e6998a84e59efc960e5c5bea316856`）。ZIPの1,379ファイルは展開済み配布フォルダとハッシュが一致し、英語UIの17ファイル、README、ライセンス文書はソースと一致した。実GUIの起動確認には同じ内容の展開済みEXE（SHA-256 `775a8639000fee08e3c12d90390a232383d9d46467b35d26befdfa15611f91f1`）を使用した。
+
+pytest、隔離WebView2、公開Projectの今回の一時ディレクトリは再走後0件。PyInstallerの中間ファイルは固定の `build/` に1組（47,484,633 bytes）残る。再走後のC:空きは2,319,630,336 bytesで、観測された空きの減少全体はこれらの生成物だけでは説明できない。
