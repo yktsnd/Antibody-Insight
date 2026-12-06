@@ -855,7 +855,7 @@ def results_csv(path):
     return output.getvalue()
 
 
-def commit(path, packet, bindings=None, design_record=None):
+def commit(path, packet, bindings=None, design_record=None, *, library_record=None):
     if packet["mode"] not in {"sequence","observation"}:
         raise ValueError("Choose the record target before saving.")
     stamp = now()
@@ -903,6 +903,14 @@ def commit(path, packet, bindings=None, design_record=None):
             history.append(dict(design_record, component=created_components[0]))
             db.execute("INSERT OR REPLACE INTO meta VALUES('design_history',?)",
                        (json.dumps(history, ensure_ascii=False, allow_nan=False),))
+        if library_record is not None:
+            if len(created_components) != 1:
+                raise ValueError("Library reuse must create exactly one sequence component.")
+            row = db.execute("SELECT value FROM meta WHERE key='library_imports'").fetchone()
+            links = json.loads(row[0]) if row else []
+            links.append(dict(library_record, component=created_components[0], imported=stamp))
+            db.execute("INSERT OR REPLACE INTO meta VALUES('library_imports',?)",
+                       (json.dumps(links, ensure_ascii=False, allow_nan=False),))
     return created_components
 
 

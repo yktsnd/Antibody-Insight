@@ -1,5 +1,6 @@
 import csv
 import json
+import sqlite3
 from pathlib import Path
 
 import pytest
@@ -122,3 +123,20 @@ def test_preview_rejects_non_sequence_packet(workspace, tmp_path, monkeypatch):
     monkeypatch.setattr(desktop, "_choose", lambda *_args, **_kwargs: observations)
     with pytest.raises(ValueError, match="sequence file"):
         desktop.library_preview("AA")
+
+
+def test_library_reuse_rolls_back_when_provenance_cannot_be_saved(workspace):
+    desktop, path, library_path, part_id = workspace
+    source_hash = library.detail(library_path, part_id)["source_hash"]
+    before = project.summary(path)
+    candidate = before["candidates"][0]["id"]
+    with project.connection(path) as db:
+        db.execute("""CREATE TRIGGER reject_library_provenance BEFORE INSERT ON meta
+                   WHEN NEW.key = 'library_imports' BEGIN
+                       SELECT RAISE(ABORT, 'test provenance write failure');
+                   END""")
+    with pytest.raises(sqlite3.IntegrityError, match="test provenance write failure"):
+        desktop.library_use(desktop._session, part_id, candidate, "Incomplete copy")
+    assert project.summary(path) == before
+    with project.connection(path) as db:
+        assert db.execute("SELECT 1 FROM source WHERE hash=?", (source_hash,)).fetchone() is None

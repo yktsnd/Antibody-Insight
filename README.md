@@ -62,6 +62,8 @@ Choose **Library → New library** to create an independent `.ail` file, or open
 
 Search by name, category, source, notes, or sequence. Selecting an annotated DNA part shows its feature names, source coordinates, strand, and qualifiers alongside the original sequence and source fingerprint. **Compare in Sequences** opens a same-alphabet Library part in the existing sequence comparison without copying it into the Project. Ambiguous optimal alignments remain visible and do not enable residue transfer. To reuse a part, choose a Project candidate and component name, then select **Use in Project**. The Project retains Library provenance. **Export FASTA** writes the selected sequence with its Library identifier and source hash.
 
+After closing the app, copy the `.ail` file along with your `.ais` backup if you want to keep comparing against the Library. Open the restored `.ail` from **Library → Open library**. Parts already added to a Project retain their source and annotations inside that Project.
+
 ## Inspect and edit a sequence in Design
 
 Choose **Design → New design**, select a Project or Library sequence as the base, and open it. Select the target Project candidate, give the sequence a component name, and record why it is being changed. **Replace range**, **Insert before position**, and **Delete range** use one-based coordinates. The before/after view and change ledger show each edit; use **Undo last** or **Reset changes** to revise the draft. A same-alphabet Library part can replace a selected range or be inserted at a position; the ledger retains its Library identifier and source hash.
