@@ -1779,6 +1779,21 @@ class Desktop:
         dest = self._choose(True, ("Excel workbook (*.xlsx)",), "Reference distribution comparison.xlsx")
         return dest is not None and self._write_export(session, dest, references.workbook(result), {".xlsx"})
 
+    def export_reference_package(self, session, token):
+        with self._lock:
+            result = self.reference_details(session, token)
+            key = result["reference"]["key"]
+            filename = result["reference"]["hash"] + ".aipref.json"
+        dest = self._choose(True, ("Antibody Insight reference (*.aipref.json)",), filename)
+        if dest is None:
+            return False
+        with self._lock:
+            self.reference_details(session, token)
+            if not dest.name.lower().endswith(".aipref.json") or dest.resolve().is_relative_to(self._reference_dir.resolve()):
+                raise ValueError("Save a .aipref.json file outside the local reference library.")
+            data = references.package_bytes(key, self._reference_dir)
+            return self._write_export(session, dest, data, {".json"})
+
     def export_plot(self,session,image):
         return self._write_image(session,image,"Plot.png")
 

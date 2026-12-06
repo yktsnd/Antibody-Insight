@@ -383,3 +383,10 @@ GDPa1、AAindex1、7V5Nのraw files、Project、WebView2 profile、pytest basete
 |---|---|---|
 | Q34 / R-09・R-43 / AC-17 / V-12 | ソース版と配布EXEで合成Projectを通常終了し、`.ais` 単体を別フォルダに復元。復元前後のハッシュ、原本6件と構造1件、ノート、選択とPlot上の0・12.5 %を確認。[ソース版JSON](../evidence/windows/priority-two/ac22-backup-20261206/source.json)・[配布版JSON](../evidence/windows/priority-two/ac22-backup-20261206/package.json)・[復元後画面](../evidence/windows/priority-two/ac22-backup-20261206/restored-local-workspace.png) | 合成Projectの終了後コピー。全保存対象、稼働中バックアップ、別保存のライブラリ・参照データは未判定。 |
 | Q12・Q35 / R-43 / AC-22 / V-11 | 両版で取り込み中断後の回復、破損 `.ais` 拒否後の現行Project維持、WebViewの外部遮断下の操作を確認。証拠は上の再走JSON。 | 破損形式、強制終了の時点、OSやネイティブ層を含めた通信動作全体は未判定。 |
+
+## 2026-12-06 参照版を保った比較の復元
+
+| 対応 | 確認した操作と証拠 | 残り |
+|---|---|---|
+| Q7・Q27・Q34 / R-09・R-13 / AC-10・AC-17 / V-12・V-17 | 元の参照版がない場合、ソース版・配布版とも別版を自動選択しない。保存した原本の再登録で664件の分布、合成値80・90 aa、明示した条件差の設定を復元。[ソース版JSON](../evidence/windows/priority-two/ac10-reference-restore-20261206/source/reference-replay.json)・[配布版JSON](../evidence/windows/priority-two/ac10-reference-restore-20261206/package/reference-replay.json)・[復元画面](../evidence/windows/priority-two/ac10-reference-restore-20261206/package/reference-restored.png) | 当該参照分布と設定に限る。全参照種類、外部Library、科学的な適用範囲全体は未判定。 |
+| Q8 / R-34 / AC-24 | 選択した参照データを英語GUIからローカルへ出力し、入力とのバイト一致と再登録を確認。原本が変更された場合の出力拒否も回帰試験で確認した。 | 当該参照パッケージ形式の証拠。全出力形式は未判定。 |

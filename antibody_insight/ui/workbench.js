@@ -1514,12 +1514,15 @@ function prepareReferenceOptions(){
   const select=by("referenceDistribution"), metric=metricGroups.find(([key])=>key===view.metric)?.[1]?.[0];
   const references=project?.reference_distributions||[];
   const issues=project?.reference_issues||[];
-  by("referenceStatus").textContent=issues.length?"Some local reference files are unavailable · "+issues.join(" · "):"";
-  by("referenceStatus").hidden=!issues.length;
+  const known=references.find(r=>r.key===view.referenceDistribution);
+  const missing=Boolean(view.referenceDistribution&&!known);
+  const messages=missing?["Import the original reference file to restore this comparison."]:[];
+  if(issues.length)messages.push("Some local reference files are unavailable · "+issues.join(" · "));
+  by("referenceStatus").textContent=messages.join(" · ");
+  by("referenceStatus").hidden=!messages.length;
   const compatible=metric?references.filter(r=>r.metric===metric.metric&&r.unit===metric.unit&&r.kind===metric.kind&&r.region===(metric.region||"")):[];
   const options=[opt("None", ""),...compatible.map(r=>opt(r.label+" · n="+r.n+"/"+r.members_total+" · "+r.dataset.version+(r.conditions===metric.conditions?"":" · conditions differ"),r.key))];
   if(view.referenceDistribution&&!compatible.some(r=>r.key===view.referenceDistribution)){
-    const known=references.find(r=>r.key===view.referenceDistribution);
     options.push(opt(known?"Unavailable for this metric · "+known.label:"Unavailable reference version · "+view.referenceDistribution.slice(0,12),view.referenceDistribution));
   }
   select.replaceChildren(...options);select.value=view.referenceDistribution||"";
@@ -1527,7 +1530,7 @@ function prepareReferenceOptions(){
   const mismatch=Boolean(selected&&metric&&selected.conditions!==metric.conditions);
   by("referenceMismatchWrap").hidden=!mismatch;
   by("includeConditionMismatch").checked=Boolean(mismatch&&view.includeConditionMismatch);
-  if(!mismatch)view.includeConditionMismatch=false;
+  if(!mismatch&&!missing)view.includeConditionMismatch=false;
   by("referenceDetails").disabled=!selected||!referenceComparison||referenceComparison.reference.key!==selected.key;
   by("exportReference").disabled=!selected||!referenceComparison||referenceComparison.reference.key!==selected.key;
 }
@@ -1641,6 +1644,8 @@ async function showReferenceDetails(){
   if(project?.session!==session||referenceComparison?.token!==token)return;
   const ref=result.reference, source=ref.dataset;
   by("referenceTitle").textContent=ref.label;
+  by("saveReferencePackage").dataset.token=token;
+  by("referenceSaveStatus").textContent="";
   const metadata=by("referenceMetadata");metadata.replaceChildren();
   for(const [label,value] of [
     ["Population",ref.population],["Metric",ref.metric+" · "+ref.unit+" · "+ref.kind],
@@ -2638,7 +2643,7 @@ function renderPreview(result){
   by("confirm").hidden=false;
 }
 action("newProject",()=>openProject("new"));action("openProject",()=>openProject("open"));action("example",()=>openProject("example"));
-action("filter",drawTree,"input");action("metric",()=>{view.metric=by("metric").value;const axes=prepareAxes();drawTree();drawPlot();return Promise.all([axes,save()]);},"change");
+action("filter",drawTree,"input");action("metric",()=>{view.metric=by("metric").value;view.includeConditionMismatch=false;const axes=prepareAxes();drawTree();drawPlot();return Promise.all([axes,save()]);},"change");
 action("xMetric",()=>{view.xMetric=by("xMetric").value;const result=refreshComparison();drawTree();drawPlot();return Promise.all([result,save()]);},"change");
 action("exportComparison",async()=>{if(comparison && await api().export_comparison(project.session,comparison.token))msg("Comparison workbook exported.");});
 action("exportPlot",savePlot);
@@ -2828,6 +2833,14 @@ action("includeConditionMismatch",async()=>{
   const result=refreshReference();await Promise.all([result,save()]);
 },"change");
 action("referenceDetails",showReferenceDetails);
+action("saveReferencePackage",async()=>{
+  const status=by("referenceSaveStatus");
+  status.textContent="";
+  try{
+    const token=by("saveReferencePackage").dataset.token;
+    if(await api().export_reference_package(project.session,token))status.textContent="Reference file saved.";
+  }catch(error){status.textContent=error?.message||String(error);}
+});
 action("exportReference",async()=>{
   if(referenceComparison&&await api().export_reference_comparison(project.session,referenceComparison.token))msg("Reference comparison workbook exported.");
 });

@@ -219,3 +219,36 @@ def test_damaged_local_reference_is_reported_without_blocking_project_open(tmp_p
     assert data["components"]
     assert data["reference_distributions"] == []
     assert any("checksum does not match" in issue for issue in data["reference_issues"])
+
+
+def test_reference_backup_exports_exact_package_and_rejects_replaced_bytes(tmp_path, monkeypatch):
+    library = tmp_path / "library"
+    monkeypatch.setenv("ANTIBODY_INSIGHT_REFERENCE_HOME", str(library))
+    fixture = small_package()
+    fixture["distributions"][0].update(metric="Example recovery", unit="%", kind="Measured",
+                                       conditions="synthetic condition")
+    packet = references.parse_bytes(json.dumps(fixture).encode())
+    stored = references.save(packet, library)
+    path = tmp_path / "Test project.ais"
+    project.create_project(path)
+    example.populate(path)
+    app = desktop.Desktop(path)
+    session = app.current()["session"]
+    key = packet["sha"] + ":test"
+    axis = ["Example recovery", "%", "Measured", "synthetic condition", "Synthetic demonstration"]
+    comparison = app.compare_reference(session, key, axis)
+    exported = tmp_path / "saved.aipref.json"
+    monkeypatch.setattr(app, "_choose", lambda *_: exported)
+    assert app.export_reference_package(session, comparison["token"])
+    assert exported.read_bytes() == packet["raw"]
+    monkeypatch.setattr(app, "_choose", lambda *_: stored)
+    with pytest.raises(ValueError, match="outside the local reference library"):
+        app.export_reference_package(session, comparison["token"])
+
+    changed = json.loads(packet["raw"])
+    changed["dataset"]["version"] = "Changed bytes"
+    stored.write_bytes(json.dumps(changed).encode())
+    monkeypatch.setattr(app, "_choose", lambda *_: exported)
+    with pytest.raises(ValueError, match="Re-import the exact file"):
+        app.export_reference_package(session, comparison["token"])
+    assert exported.read_bytes() == packet["raw"]

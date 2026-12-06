@@ -204,13 +204,24 @@ def _resolve(key, default_dir=None, directory=None):
     digest, distribution_id = key.split(":", 1)
     if not SHA256.fullmatch(digest):
         raise ValueError("The selected reference version is unavailable.")
-    available = catalogue(default_dir, directory)
-    if not any(item["key"] == key for item in available):
-        raise ValueError("The selected reference version is unavailable. Re-import the exact file or choose another version.")
     path = _stored_path(directory or library_dir(), digest)
-    packet = parse_file(path)
-    distribution = next(item for item in packet["distributions"] if item["id"] == distribution_id)
+    if not path.is_file() and default_dir:
+        catalogue_status(default_dir, directory)
+    unavailable = "The selected reference version is unavailable. Re-import the exact file or choose another version."
+    try:
+        packet = parse_file(path)
+    except (ValueError, OSError) as error:
+        raise ValueError(unavailable) from error
+    distribution = next((item for item in packet["distributions"] if item["id"] == distribution_id), None)
+    if packet["sha"] != digest or distribution is None:
+        raise ValueError(unavailable)
     return packet, distribution
+
+
+def package_bytes(key, directory=None):
+    """Return the verified bytes of the exact package used in the comparison."""
+    packet, _ = _resolve(key, directory=directory)
+    return packet["raw"]
 
 
 def preview(packet):

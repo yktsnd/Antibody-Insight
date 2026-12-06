@@ -3,6 +3,7 @@ import argparse
 import csv
 import json
 import os
+import shutil
 import struct
 import tempfile
 import time
@@ -11,12 +12,13 @@ from pathlib import Path
 from openpyxl import load_workbook
 from playwright.sync_api import expect
 
-from desktop_replay import ROOT, run
+from desktop_replay import ROOT, check_replay_space, run
 from file_replay import choose_file
 from antibody_insight import example, imports, project, references
 
 
-def verify(output, executable=None):
+def verify(output, executable=None, *, evidence=False):
+    check_replay_space(output)
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
         output.mkdir(parents=True, exist_ok=True)
@@ -28,7 +30,13 @@ def verify(output, executable=None):
         path = root / "Reference comparison.ais"
         project.create_project(path)
         example.populate(path)
-        packet = references.parse_file(ROOT / "examples" / "references" / "tap2-clinical-stage.aipref.json")
+        published = references.parse_file(ROOT / "examples" / "references" / "tap2-clinical-stage.aipref.json")
+        test_version = json.loads(published["raw"])
+        test_version["dataset"]["version"] = "Test-only local snapshot · " + published["dataset"]["version"]
+        fixture = root / "Local TAP 2 fixture.aipref.json"
+        fixture.write_text(json.dumps(test_version, ensure_ascii=False), encoding="utf-8")
+        packet = references.parse_file(fixture)
+        references.save(packet, library)
         length = next(dist for dist in packet["distributions"] if dist["id"] == "total-cdr-length")
         alternate_conditions = "TAP 2; alternate CDR definition"
         sequences = root / "Synthetic candidates.csv"
@@ -62,8 +70,9 @@ def verify(output, executable=None):
             view.update(component=component["id"], position=2, metric=axis_key, xMetric="",
                         referenceDistribution=reference_key, includeConditionMismatch=False)
             db.execute("INSERT OR REPLACE INTO meta VALUES('view',?)", (json.dumps(view, allow_nan=False),))
-        workbook_path = output / "TAP2 reference comparison.xlsx"
-        plot_path = output / "TAP2 reference comparison.png"
+        workbook_path = root / "TAP2 reference comparison.xlsx"
+        plot_path = root / "TAP2 reference comparison.png"
+        saved_reference = root / "Reference backup.aipref.json"
         receipts = {}
 
         def exercise(page, pid):
@@ -73,19 +82,18 @@ def verify(output, executable=None):
             page.wait_for_function("()=>{const d=document.getElementById('plot').data;return d?.[0]?.type==='bar' && d[0].y.reduce((a,b)=>a+b,0)===664}", timeout=30000)
             receipts["initial_plot_ready_ms"] = round((time.perf_counter() - started) * 1000, 1)
             expect(page.locator("#plotInfo")).to_contain_text("664 numeric / 664 reference members · 0 missing")
-            expect(page.locator("#axisContext")).to_contain_text("X Total CDR Length (aa)")
+            expect(page.locator("#axisContext")).to_contain_text("X Total CDR Length · aa")
             expect(page.locator("#axisContext")).to_contain_text("Y Reference members per bin")
             assert page.evaluate("()=>document.getElementById('plot').data[1].x.join(',')==='70'")
             assert page.evaluate("()=>document.getElementById('plot').data[1].yaxis==='y2'")
             assert page.locator("#referenceDistribution").input_value()==reference_key
             assert page.locator("#includeConditionMismatch").is_checked() is False
-            page.screenshot(path=str(output / "tap2-reference-plot.png"))
 
-            # Register the bundled file through the same review/confirm UI used for a custom dataset.
+            # Register the local fixture through the usual review and confirmation controls.
             page.locator("#addReference").click()
             expect(page.locator("#inputKind")).to_have_value("Reference")
             page.locator("#chooseFile").click()
-            choose_file(pid, ROOT / "examples" / "references" / "tap2-clinical-stage.aipref.json")
+            choose_file(pid, fixture)
             expect(page.locator("#preview")).to_contain_text("664 / 664")
             expect(page.locator("#preview")).to_contain_text("CC BY 4.0")
             page.locator("#confirm").click()
@@ -103,7 +111,6 @@ def verify(output, executable=None):
             page.wait_for_function("()=>document.getElementById('plot').data?.[1]?.x.join(',')==='80,90'")
             receipts["explicit_override_plot_update_ms"] = round((time.perf_counter() - started) * 1000, 1)
             expect(page.locator("#plotInfo")).to_contain_text("differing conditions included")
-            page.screenshot(path=str(output / "tap2-condition-override.png"))
 
             markers=page.locator("#plot .scatterlayer .trace .points path")
             expect(markers).to_have_count(2)
@@ -117,6 +124,10 @@ def verify(output, executable=None):
             expect(page.locator("#referenceMetadata")).to_contain_text("Differ · explicitly included")
             expect(page.locator("#referenceMembers tr")).to_have_count(665)
             expect(page.locator("#referenceCandidates")).to_contain_text("Example C")
+            page.locator("#saveReferencePackage").click()
+            choose_file(pid, saved_reference)
+            expect(page.locator("#referenceSaveStatus")).to_have_text("Reference file saved.")
+            assert saved_reference.read_bytes() == packet["raw"]
             page.locator("#referenceDialog .close").click()
 
             page.locator("#exportReference").click()
@@ -141,9 +152,45 @@ def verify(output, executable=None):
                 expect(page.locator("#referenceStatus")).to_contain_text("broken.aipref.json")
                 expect(page.locator("#identity")).to_contain_text("Example C")
                 page.wait_for_function("()=>document.getElementById('plot').data?.[1]?.x.join(',')==='80,90'")
-                page.screenshot(path=str(output / "tap2-reference-resumed.png"))
 
             resumed = run(path, output, True, executable, resume)
+            moved = root / "Recovered Project.ais"
+            shutil.copy2(path, moved)
+            other_library = root / "new-reference-library"
+            os.environ["ANTIBODY_INSIGHT_REFERENCE_HOME"] = str(other_library)
+
+            def restore_snapshot(page, pid):
+                expect(page.locator("#referenceDistribution")).to_have_value(reference_key)
+                expect(page.locator("#referenceStatus")).to_contain_text("Import the original reference file")
+                expect(page.locator("#referenceDistribution").locator("option:checked")).to_contain_text(
+                    "Unavailable reference version")
+                assert page.locator("#referenceDistribution option").evaluate_all(
+                    "(items,key)=>items.some(item=>item.value===key)", published["sha"] + ":" + length["id"])
+                expect(page.locator("#referenceDetails")).to_be_disabled()
+                page.locator("#note").click()
+                page.locator("#noteText").fill("The original reference file is in the comparison backup.")
+                page.locator("#saveNote").click()
+                expect(page.locator("#noteDialog")).not_to_be_visible()
+                page.locator("#addReference").click()
+                page.locator("#chooseFile").click()
+                choose_file(pid, saved_reference)
+                expect(page.locator("#preview")).to_contain_text("Test-only local snapshot")
+                page.locator("#confirm").click()
+                expect(page.locator("#referenceStatus")).to_be_hidden()
+                expect(page.locator("#referenceDistribution")).to_have_value(reference_key)
+                expect(page.locator("#includeConditionMismatch")).to_be_checked()
+                expect(page.locator("#axisContext")).to_contain_text("X Total CDR Length · aa")
+                page.wait_for_function("""()=>{
+                    const traces=document.getElementById('plot').data;
+                    return traces?.[0]?.y.reduce((total,value)=>total+value,0)===664 &&
+                        traces?.[1]?.x.join(',')==='80,90';
+                }""")
+                if evidence:
+                    page.screenshot(path=str(output / "reference-restored.png"))
+
+            restored = run(moved, output, True, executable, restore_snapshot)
+            restored_package = other_library / (packet["sha"] + ".aipref.json")
+            assert restored_package.read_bytes() == saved_reference.read_bytes()
         finally:
             if previous is None:
                 os.environ.pop("ANTIBODY_INSIGHT_REFERENCE_HOME", None)
@@ -168,8 +215,11 @@ def verify(output, executable=None):
         png = plot_path.read_bytes()
         assert png[:8] == b"\x89PNG\r\n\x1a\n" and png[12:16] == b"IHDR"
         assert struct.unpack(">II", png[16:24]) == (1920, 1200)
-        receipts.update(result=result, resumed=resumed, project_has_reference_payload=False,
+        receipts.update(result=result, resumed=resumed, restored=restored, project_has_reference_payload=False,
                         reference_package_sha256=packet["sha"], selected_distribution="total-cdr-length",
+                        backup_package_bytes=saved_reference.stat().st_size, backup_is_byte_identical=True,
+                        different_version_remained_available=True, restored_condition_override=True,
+                        restored_cohort_members=664, restored_values_aa=[80, 90],
                         synthetic_fixture=True)
         (output / "reference-replay.json").write_text(json.dumps(receipts, indent=2), encoding="utf-8")
 
@@ -178,5 +228,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
     parser.add_argument("--executable", type=Path)
+    parser.add_argument("--evidence", action="store_true", help="Keep the restored comparison screenshot.")
     args = parser.parse_args()
-    verify(args.output, args.executable)
+    verify(args.output, args.executable, evidence=args.evidence)
