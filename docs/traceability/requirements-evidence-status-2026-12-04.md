@@ -404,3 +404,10 @@ GDPa1、AAindex1、7V5Nのraw files、Project、WebView2 profile、pytest basete
 |---|---|---|
 | Q5・Q17・Q26・Q34 / R-08・R-09・R-12・R-13 / AC-11・AC-17・AC-18 / V-09・V-11・V-17 | ソース版と配布EXEで、分離Sequencesの復元、正しいLibrary接続後の15列整列、塩基4・7の双方向同期、Dock後の保存を確認。[配布版JSON](../evidence/windows/priority-three/detached-library-20261206/package.json)・[分離Sequences画面](../evidence/windows/priority-three/detached-library-20261206/library-comparison-restored.png) | 合成GenBankの単一モニター操作。全データ・全組み合わせの判定には拡張しない。 |
 | Q17・Q34 / R-09 / AC-17・AC-18 / V-11・V-17 | 新配布EXEの定例回帰で、カメラ8値の双方向一致と再開、サイズ変更、Dock・標準閉じるボタンを確認。[定例回帰JSON](../evidence/windows/priority-three/detached-library-20261206/pane-routine.json) | 合成Projectの単一モニター操作。 |
+
+## 2026-12-06 Design下書きの復元と案件切り替え
+
+| 対応 | 確認した操作と証拠 | 残り |
+|---|---|---|
+| Q15・Q26・Q34 / R-06・R-09・R-12・R-14 / AC-11・AC-16・AC-17 / V-09・V-12 | 合成のLibrary部品から作った設計のRedoと意図を復元。ソース版・配布EXEとも、正しいLibraryで部品の由来を保ってProjectへ登録し、別Projectに切り替えると前の設計画面を解除。[配布版JSON](../evidence/windows/priority-four/design-draft-restore-20261206/package.json)・[復元画面](../evidence/windows/priority-four/design-draft-restore-20261206/design-after-restore.png) | 合成GenBankの挿入・置換と通常終了後のコピー。全データ型や実案件は未判定。 |
+| Q8・Q15 / R-06・R-34 / AC-16・AC-24 | 復元前後のFASTAはバイト一致。再出力したGenBankをBiopythonで読んでCDS `MPAMA` と成熟領域10–15の `MA` を照合。[ソース版JSON](../evidence/windows/priority-four/design-draft-restore-20261206/source.json) | 当該配列と該当する二つの出力形式に限る。 |

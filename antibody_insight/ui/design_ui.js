@@ -388,10 +388,14 @@
     try {
       const sourceId = by("designBase").value;
       if (!sourceId) return;
-      const base = await api().design_source(project.session, sourceId);
+      const session = project.session, ticket = ++previewTicket;
+      const base = await api().design_source(session, sourceId);
+      if (project?.session !== session || ticket !== previewTicket) return;
+      const calculated = await api().design_preview(session, base, []);
+      if (project?.session !== session || ticket !== previewTicket) return;
       draft = {base, operations: [], redoOperations: [], intent: "", name: base.label + " design", candidate: ""};
       sources();
-      result = await api().design_preview(project.session, base, []);
+      result = calculated;
       view.designDraft = {base, operations: [], redoOperations: [], intent: "", name: draft.name, candidate: ""};
       await save();
       render();
@@ -494,6 +498,7 @@
 
   async function newDesign() {
     if (draft?.operations.length && !draft.committedComponent && !confirm("Discard the current unsaved sequence changes?")) return;
+    previewTicket++;
     draft = null; result = null;
     sources();
     view.designDraft = null;
@@ -554,17 +559,18 @@
   }
 
   function setProjectData(data) {
-    candidates(); sources();
+    previewTicket++;
+    result = null;
+    focusLatestEditOnRender = false;
     const saved = data?.state?.designDraft;
     if (saved?.base && typeof saved.base.seq === "string") {
       draft = {...saved, operations: Array.isArray(saved.operations) ? saved.operations : [],
         redoOperations: Array.isArray(saved.redoOperations) ? saved.redoOperations : []};
       focusLatestEditOnRender = draft.operations.length > 0;
-      sources();
-      preview().catch(report);
-    } else if (!draft?.committedComponent) {
-      draft = null; result = null; sources(); render();
-    }
+    } else draft = null;
+    sources();
+    render();
+    if (draft) preview().catch(report);
   }
 
   function setLibraryParts(parts) {

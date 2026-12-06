@@ -1,0 +1,34 @@
+{
+  "initial": {
+    "pass": true,
+    "webview": "158.0.4370.45",
+    "errors": [],
+    "observations": {
+      "closed_normally": true
+    }
+  },
+  "restored": {
+    "pass": true,
+    "webview": "158.0.4370.45",
+    "errors": [],
+    "observations": {
+      "closed_normally": true
+    }
+  },
+  "synthetic_fixture": true,
+  "base_sha256": "ba12d8aa2922b393ca4ff96ec4dd4fb5de38e2a05aaadb9a6f220511f9f971d1",
+  "inserted_part_sha256": "cfc6f35255ad171342748d49726a4ae3309240164b4a35ec3cf90f5660386d77",
+  "fasta_sha256": "907911b8e9dc8209cd4b3f5c14d009eec7a5ddd2006bca4fa73985c3ba0c15ca",
+  "fasta_identical_after_move": true,
+  "redo_restored": true,
+  "intent_retained": true,
+  "missing_and_wrong_library_rejected": true,
+  "cds_translation": "MPAMA",
+  "mature_positions": [
+    10,
+    15
+  ],
+  "mature_translation": "MA",
+  "operations_saved": 2,
+  "unrelated_project_cleared_design": true
+}
