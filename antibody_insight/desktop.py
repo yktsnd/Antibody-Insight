@@ -365,25 +365,14 @@ class Desktop:
                               kind=part["kind"], sequence=part["seq"], features=part["features"],
                               topology=part["topology"])])
             try:
-                project.commit(self._path, packet, [{"candidate": candidate["label"],
-                                                     "component": component_label.strip()}])
+                component_id, = project.commit(self._path, packet, library_record=dict(
+                    library_part=part_id, library_file=self._library_path.name, library_name=part["label"],
+                    category=part["category"], source_hash=part["source_hash"], origin=part["origin"],
+                    notes=part["notes"]))
             except sqlite3.IntegrityError as error:
-                raise ValueError("That component name already exists for the chosen candidate. No rows were saved.") from error
-            with project.connection(self._path) as db:
-                created = db.execute("""SELECT c.id FROM component c JOIN candidate a ON a.id=c.candidate
-                                         WHERE a.id=? AND c.label=?""",
-                                     (candidate["id"], component_label.strip())).fetchone()
-                if created is None:
-                    raise ValueError("The Library part was saved, but its Project component could not be reloaded.")
-                component_id = created["id"]
-                meta = db.execute("SELECT value FROM meta WHERE key='library_imports'").fetchone()
-                links = json.loads(meta[0]) if meta else []
-                links.append(dict(component=component_id, library_part=part_id,
-                                  library_file=self._library_path.name, library_name=part["label"],
-                                  category=part["category"], source_hash=part["source_hash"],
-                                  origin=part["origin"], notes=part["notes"], imported=project.now()))
-                db.execute("INSERT OR REPLACE INTO meta VALUES('library_imports',?)",
-                           (json.dumps(links, ensure_ascii=False, allow_nan=False),))
+                if error.sqlite_errorcode == sqlite3.SQLITE_CONSTRAINT_UNIQUE:
+                    raise ValueError("That component name already exists for the chosen candidate. No rows were saved.") from error
+                raise
             self._comparison = None
             self._reference_comparison = None
             self._comparison_version += 1

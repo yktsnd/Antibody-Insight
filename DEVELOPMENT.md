@@ -2425,3 +2425,13 @@ Sourceに **Save reference file…** を追加した。読み出したバイト�
 ソース版と新しい配布版のWindows GUIで、通常比較、再開、別参照ライブラリへの復元の3段階を確認した。元の版がない間は同梱の別版を選ばず、元のファイルの取り込みを案内した。ノートを編集してから保存原本を再登録すると、同じ版の664件、合成候補の80・90 aa、条件差を含める設定が復元された。出力原本は131,397 bytesで入力と完全一致。SHA-256は `5975066511c5d4bfa62eee29200052bfe46dddc9d4fb04e1b59026cde261652f`。配布版の復元画面を目視し、両版ともページ例外0。回帰312件通過。既存再走の軸表記とテスト版の表示期待値を現行画面に合わせた後に再走した。
 
 定例再走は [ソース版JSON](docs/evidence/windows/priority-two/ac10-reference-restore-20261206/source/reference-replay.json) のみ。配布版は [JSON](docs/evidence/windows/priority-two/ac10-reference-restore-20261206/package/reference-replay.json) と [復元画面1枚](docs/evidence/windows/priority-two/ac10-reference-restore-20261206/package/reference-restored.png) を保存した。検査用ワークブック・Plot出力・Projectを含む一時領域は終了時に破棄した。ZIPは51,110,840 bytes、SHA-256 `e8db72da9ec0012793cd314f3b3e0ea032866a845f1b847095f1ecf223b2751a`。同梱された変更対象のUIとREADMEはソースと同一。終了時のC:空きは2,316,615,680 bytes。この証拠は指定した参照版と比較条件に限り、別保存のLibraryや全種類の参照データは未検証。
+
+## 2026-12-06 Libraryの移動とProject内の由来保存
+
+Q19・Q26・Q27・Q34、R-09・R-12・R-13・R-43、AC-11・AC-17・AC-22、V-09・V-12。入力は注釈付き合成GenBankと既存Project。Library部品をProjectに再利用し、同じ部品を比較した状態で終了する。`.ail` と `.ais` を別のフォルダにコピーし、Libraryが開いていない場合も再利用済み部品と由来が表示されること、対応する `.ail` を開くと比較が戻ることを確認する。境界例は別のLibraryしかない場合と、由来の書き込みが失敗した場合。Project部品と由来を同一トランザクションで保存し、比較状態は部品IDで維持する。
+
+Project再開時にLibraryがないと比較先を空にしていたため、部品IDと比較状態を保持し、対応するLibraryを開くようSequencesに示すように変更した。Libraryを開いた時点で、対象IDが存在する場合に比較を再表示する。Projectへの採用時は、配列・注釈・入力原本と由来行を同一SQLiteトランザクションで登録する。由来保存を拒否するテスト用トリガーでは、部品・由来・入力原本がすべてロールバックされた。
+
+ソース版と再生成したWindows配布版で、15 ntの合成GenBank部品を再利用・比較して通常終了した。`.ail` と `.ais` のバイト一致コピーを、元のパスがない新規プロファイルから開いた。Libraryを開かずにProject側の部品・由来・原本・注釈2件を確認した。同名・同原本でも別IDのLibraryでは比較が戻らず、対応する `.ail` で同じ15列と100%の整列が再表示された。両版ともWebView2 158.0.4370.45、ページ例外0。回帰は313件通過（27.11秒）。初回の証拠画像にLibrary画面が写ったため、再走では表示中のタブを確認してからProject画面を撮影し、配布版を目視した。
+
+[ソース版JSON](docs/evidence/windows/priority-four/library-restore-20261206/source.json)、[配布版JSON](docs/evidence/windows/priority-four/library-restore-20261206/package.json)、[比較復元画面](docs/evidence/windows/priority-four/library-restore-20261206/library-comparison-restored.png)。配布ZIPは51,109,780 bytes、SHA-256 `713ff12045d371ac39c44c91e63bf07fad6759b0099dd60eb35df685e448434f`。変更した英語UI・READMEはZIPとソースで一致した。保存した比較画面は配布版1枚。終了時のC:空きは2,314,883,072 bytes。対象は合成GenBankの部品とProject比較で、別形式の実研究LibraryやDesign下書きの移動検証は未実施。

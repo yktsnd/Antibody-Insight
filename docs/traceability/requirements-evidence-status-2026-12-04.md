@@ -390,3 +390,10 @@ GDPa1、AAindex1、7V5Nのraw files、Project、WebView2 profile、pytest basete
 |---|---|---|
 | Q7・Q27・Q34 / R-09・R-13 / AC-10・AC-17 / V-12・V-17 | 元の参照版がない場合、ソース版・配布版とも別版を自動選択しない。保存した原本の再登録で664件の分布、合成値80・90 aa、明示した条件差の設定を復元。[ソース版JSON](../evidence/windows/priority-two/ac10-reference-restore-20261206/source/reference-replay.json)・[配布版JSON](../evidence/windows/priority-two/ac10-reference-restore-20261206/package/reference-replay.json)・[復元画面](../evidence/windows/priority-two/ac10-reference-restore-20261206/package/reference-restored.png) | 当該参照分布と設定に限る。全参照種類、外部Library、科学的な適用範囲全体は未判定。 |
 | Q8 / R-34 / AC-24 | 選択した参照データを英語GUIからローカルへ出力し、入力とのバイト一致と再登録を確認。原本が変更された場合の出力拒否も回帰試験で確認した。 | 当該参照パッケージ形式の証拠。全出力形式は未判定。 |
+
+## 2026-12-06 Library移動後の比較復元
+
+| 対応 | 確認した操作と証拠 | 残り |
+|---|---|---|
+| Q19・Q26・Q27・Q34 / R-09・R-12・R-13 / AC-11・AC-17 / V-09・V-12 | ソース版と配布EXEで合成GenBank部品を再利用し、移動先のProjectで由来と注釈を確認。別IDのLibraryでは比較が戻らず、正しい `.ail` から15列を復元。[ソース版JSON](../evidence/windows/priority-four/library-restore-20261206/source.json)・[配布版JSON](../evidence/windows/priority-four/library-restore-20261206/package.json)・[復元画面](../evidence/windows/priority-four/library-restore-20261206/library-comparison-restored.png) | LibraryとProjectのコピー後の操作に限る。全入力形式、Design下書きの移動、全保存項目は未判定。 |
+| R-43 / AC-22 / V-12 | Libraryの由来書き込みが失敗した場合、Projectの部品と入力原本もロールバックされることを回帰試験で確認。 | 一つの障害注入経路の証拠。全障害時点・媒体は未判定。 |

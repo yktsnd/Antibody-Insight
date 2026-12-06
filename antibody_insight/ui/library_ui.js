@@ -449,6 +449,9 @@
       selectedPart = null;
       setWorkspaceMode("library");
       await refreshForProject();
+      if(project && view.reference?.startsWith("library:") && selectedComponent()) {
+        await select(view.component,true);
+      }
       if (visibleParts.length) await openPart(visibleParts[0].id);
       msg(result.count ? result.count + " parts in local Library." : "Empty Library ready for reusable sequences.");
     } catch (error) { report(error); }

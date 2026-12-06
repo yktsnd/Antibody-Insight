@@ -329,8 +329,14 @@ async function select(id, restore=false, position=1, feature=null, compareWith="
     ...libraryParts.map(c=>opt("Library / "+c.category+" · "+c.label,"library:"+c.id))];
   const designBase = (project.design_history || []).find(record=>record.component===item.id);
   if (designBase) referenceOptions.push(opt("Design base / "+designBase.base_label,"design:"+item.id));
+  if (!referenceOptions.some(option=>option.value===view.reference)) {
+    if(view.reference?.startsWith("library:")) {
+      const unavailable=opt("Open the Library to restore comparison",view.reference);
+      unavailable.dataset.unavailable="true";
+      referenceOptions.push(unavailable);
+    } else view.reference="";
+  }
   by("reference").replaceChildren(opt("None",""),...referenceOptions);
-  if (!referenceOptions.some(option=>option.value===view.reference)) view.reference="";
   by("reference").value=view.reference;
   const files=detail.structures;
   if (!files.some(r=>r.id===view.model)) view.model=files[0]?.id || "";
@@ -345,7 +351,7 @@ async function select(id, restore=false, position=1, feature=null, compareWith="
 async function readReference() {
   const version=++refTicket, key=view.reference;
   reference=alignment=null;aligning=false;
-  if(key) {
+  if(key && by("reference").selectedOptions[0]?.dataset.unavailable!=="true") {
     const result=key.startsWith("library:")
       ? await api().inspect_library_part(project.session,key.slice(8))
       : key.startsWith("design:")
