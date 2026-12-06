@@ -2445,3 +2445,13 @@ Q5・Q17・Q19・Q26・Q34、R-08・R-09・R-12・R-13、AC-11・AC-17・AC-18�
 ソース版と新Windows配布EXEで、分離時、別プロセス再開後の別窓、別IDのLibraryを開いた場合、正しい `.ail` を開いた後、Dock後を操作した。正しいLibraryで15列・100%の整列が戻り、別窓の塩基4はメインへ、メインの塩基7は別窓へ反映された。Dock後のSQLite状態でも塩基7と比較先が一致した。WebView2 158.0.4370.45、別窓のページ例外0。最初の再走ではアラインメント表示に通常配列用のDOM選択子を使って待機が失敗したため、実際のアラインメント列の座標ラベルに合わせて再走した。回帰試験313件通過（22.56秒）。[ソース版JSON](docs/evidence/windows/priority-three/detached-library-20261206/source.json)・[配布版JSON](docs/evidence/windows/priority-three/detached-library-20261206/package.json)・[分離Sequencesの目視確認画面](docs/evidence/windows/priority-three/detached-library-20261206/library-comparison-restored.png)。合成GenBankと単一モニターで検証した。
 
 同じ配布EXEで既存の分離窓回帰も再走した。構造カメラ8値のメイン・別窓間の双方向一致、820×600の別窓、配列範囲、再開時のカメラ一致、Dock、標準の閉じるボタンを確認し、ページ例外0。[定例回帰JSON](docs/evidence/windows/priority-three/detached-library-20261206/pane-routine.json)だけを保存した。ZIPは51,111,056 bytes、SHA-256 `7753a75265be062fd38afa9511e1840be677492d5000e05cac1fc7e983545922`。終了時のC:空きは2,308,452,352 bytes、今回の隔離WebView2と再走用一時領域は残留0件。
+
+## 2026-12-06 Design下書きの移動と案件切り替え
+
+Q6・Q8・Q15・Q26・Q34、R-06・R-09・R-12・R-14・R-34、AC-11・AC-16・AC-17・AC-24、V-09・V-12。Libraryから作った合成配列の設計を下書きで保存し、同じ `.ais` を移動して編集内容、Redo、意図、元配列と部品の識別を照合する。入力は局所検証用の合成配列で、正常例は同じ編集結果のFASTA出力と由来付きのProject登録。境界例はLibrary未接続、別Library、登録直後に下書きのない別Projectへ切り替える場合。別Projectに元の設計内容が残る既存の状態処理を修正対象とする。
+
+案件を切り替えるとDesign画面の下書き・計算結果を開いたProjectの保存状態から作り直すようにした。元配列の読込とプレビューが遅れて戻った場合も、開始時点と同じProject・同じ要求かを確認してから反映する。保存済みDesignを含むProjectを開き直したときは、そのProject自身の下書きを表示する。
+
+ソース版と配布EXEで、明示的に線状とした15 ntの合成GenBankを元に、Library部品追加と1塩基置換を適用した。Undoして通常終了し、移動したProjectからRedoして得たFASTAが移動前と完全一致した（SHA-256 `907911b8e9dc8209cd4b3f5c14d009eec7a5ddd2006bca4fa73985c3ba0c15ca`）。Library未接続・別Libraryでは登録を拒否した。正しいLibraryを開いてGenBankを保存し、Biopythonで読み直して全CDS `MPAMA`、成熟領域10–15、翻訳 `MA` を照合した。Project登録後に元配列・追加部品の原本SHA-256、意図、編集2件が残り、別Projectに切り替えると元の下書きが表示されず、別Projectの保存状態にも残らないことを確認した。初回のGenBank出力試行は雛形のトポロジーが未記載のため、製品が出力を拒否した。線状指定をテスト用ファイルに記録して再走した。
+
+回帰313件通過（19.65秒）。Windows GUI両版でページ例外0。故意のLibrary不一致テストではソース版のコンソールに橋渡し層の例外を出す。出力したFASTAとGenBankは一時領域で照合し、終了時に破棄した。[ソース版JSON](docs/evidence/windows/priority-four/design-draft-restore-20261206/source.json)・[配布版JSON](docs/evidence/windows/priority-four/design-draft-restore-20261206/package.json)・[復元画面](docs/evidence/windows/priority-four/design-draft-restore-20261206/design-after-restore.png)。配布ZIPは51,110,377 bytes、SHA-256 `022bd1120def2ca54b906b69b65572e7cc757ae5eb34e8ae3de42e012d002000`、収録したDesign UIはソースと一致。今回の一時領域は残留0件、C:空きは2,304,360,448 bytes。対象は合成データとこの設計操作に限り、研究者の実案件と全出力形式は未検証。
