@@ -12,6 +12,7 @@ from playwright.sync_api import expect
 
 from desktop_replay import ROOT, check_replay_space, run
 from file_replay import choose_file, close_project_window
+from panes_replay import wait_closed, wait_pane
 from antibody_insight import example, imports, library, project
 
 
@@ -42,6 +43,7 @@ def verify(output, executable=None, *, evidence=False):
 
     with tempfile.TemporaryDirectory(prefix="antibody-insight-library-restore-") as temp:
         root = Path(temp)
+        pane_errors = []
         moved_dir = root / "復元"
         moved_dir.mkdir()
         moved_library = moved_dir / "Restored parts.ail"
@@ -77,6 +79,12 @@ def verify(output, executable=None, *, evidence=False):
                     const {state}=await window.pywebview.api.current();
                     return state.reference===key && state.alignRecords===true;
                 }""", arg=reference_key)
+                page.locator("#sequences .pane-window").click()
+                detached = wait_pane(page.context.browser, "sequences")
+                detached.on("pageerror", lambda error: pane_errors.append(str(error)))
+                expect(detached.locator("#reference")).to_have_value(reference_key)
+                expect(detached.locator("#sequenceBody")).to_contain_text("100.0% letter identity")
+                expect(detached.get_by_role("button", name="Open Library part")).to_have_count(0)
 
             with patch.dict(os.environ, {"ANTIBODY_INSIGHT_REFERENCE_HOME": str(root / "Original profile" / "References")}):
                 initial = run(original_project, output.parent, False, executable, adopt_and_compare,
@@ -100,11 +108,15 @@ def verify(output, executable=None, *, evidence=False):
             expect(page.locator("#identity")).to_contain_text(COMPONENT)
             expect(page.locator("#reference option:checked")).to_have_text("Open the Library to restore comparison")
             expect(page.locator("#sequenceBody")).to_contain_text("Library adoption")
+            detached = wait_pane(page.context.browser, "sequences")
+            detached.on("pageerror", lambda error: pane_errors.append(str(error)))
+            expect(detached.locator("#reference option:checked")).to_have_text("Open the Library to restore comparison")
             open_library(page, pid, other_library)
             page.locator("#projectTab").click()
             expect(page.locator("#workspace")).to_be_visible()
             expect(page.locator("#reference")).to_have_value(reference_key)
             expect(page.locator("#reference option:checked")).to_have_text("Open the Library to restore comparison")
+            expect(detached.locator("#reference option:checked")).to_have_text("Open the Library to restore comparison")
             open_library(page, pid, moved_library)
             expect(page.locator("#librarySource")).to_contain_text(part["source_hash"])
             expect(page.locator("#libraryNotes")).to_have_value(NOTE)
@@ -113,16 +125,37 @@ def verify(output, executable=None, *, evidence=False):
             expect(page.locator("#reference")).to_have_value(reference_key)
             expect(page.locator("#reference option:checked")).to_contain_text(PART)
             expect(page.locator("#sequenceBody")).to_contain_text("100.0% letter identity")
+            expect(detached.locator("#reference option:checked")).to_contain_text(PART)
+            expect(detached.locator("#sequenceBody")).to_contain_text("100.0% letter identity")
+            query = detached.locator("#sequenceBody .sequence-line").first
+            query.locator('button[title*=" · query 4 ·"]').click()
+            expect(page.locator("#pos")).to_have_value("4")
+            page.locator("#pos").fill("7")
+            page.locator("#pos").press("Enter")
+            expect(detached.locator("#pos")).to_have_value("7")
             if evidence:
-                page.locator("#workspace").screenshot(path=str(output.with_name("library-comparison-restored.png")))
+                detached.locator("#sequences").screenshot(path=str(output.with_name("library-comparison-restored.png")))
+            detached.locator("#sequences .pane-window").click()
+            wait_closed(detached)
+            expect(page.locator("#sequences .pane-window")).to_have_attribute("aria-pressed", "false")
+            expect(page.locator("#pos")).to_have_value("7")
+            expect(page.locator("#reference")).to_have_value(reference_key)
+            expect(page.locator("#sequenceBody")).to_contain_text("100.0% letter identity")
 
         with patch.dict(os.environ, {"ANTIBODY_INSIGHT_REFERENCE_HOME": str(root / "New profile" / "References")}):
             reopened = run(moved_project, output.parent, True, executable, restore, close_window=close_project_window)
+        assert not pane_errors, pane_errors
+        docked_state = project.summary(moved_project)["state"]
+        assert docked_state["position"] == 7 and docked_state["reference"] == reference_key
+        assert "sequences" not in docked_state["presentation"].get("poppedPanes", [])
         output.write_text(json.dumps(dict(initial=initial, reopened=reopened, copied_files_match=True,
                               library_sha256=hashlib.sha256(moved_library.read_bytes()).hexdigest(),
                               annotations=len(part["features"]), original_source_sha256=part["source_hash"],
                               wrong_library_not_substituted=True, provenance_without_library=True,
-                              alignment_identity_percent=100, synthetic_fixture=True), indent=2), encoding="utf-8")
+                              alignment_identity_percent=100, synthetic_fixture=True,
+                              detached_restored=True, detached_page_errors=pane_errors,
+                              detached_to_main_position=4, main_to_detached_position=7,
+                              docked_position=docked_state["position"]), indent=2), encoding="utf-8")
 
 
 if __name__ == "__main__":

@@ -397,3 +397,10 @@ GDPa1、AAindex1、7V5Nのraw files、Project、WebView2 profile、pytest basete
 |---|---|---|
 | Q19・Q26・Q27・Q34 / R-09・R-12・R-13 / AC-11・AC-17 / V-09・V-12 | ソース版と配布EXEで合成GenBank部品を再利用し、移動先のProjectで由来と注釈を確認。別IDのLibraryでは比較が戻らず、正しい `.ail` から15列を復元。[ソース版JSON](../evidence/windows/priority-four/library-restore-20261206/source.json)・[配布版JSON](../evidence/windows/priority-four/library-restore-20261206/package.json)・[復元画面](../evidence/windows/priority-four/library-restore-20261206/library-comparison-restored.png) | LibraryとProjectのコピー後の操作に限る。全入力形式、Design下書きの移動、全保存項目は未判定。 |
 | R-43 / AC-22 / V-12 | Libraryの由来書き込みが失敗した場合、Projectの部品と入力原本もロールバックされることを回帰試験で確認。 | 一つの障害注入経路の証拠。全障害時点・媒体は未判定。 |
+
+## 2026-12-06 分離SequencesでのLibrary比較復元
+
+| 対応 | 確認した操作と証拠 | 残り |
+|---|---|---|
+| Q5・Q17・Q26・Q34 / R-08・R-09・R-12・R-13 / AC-11・AC-17・AC-18 / V-09・V-11・V-17 | ソース版と配布EXEで、分離Sequencesの復元、正しいLibrary接続後の15列整列、塩基4・7の双方向同期、Dock後の保存を確認。[配布版JSON](../evidence/windows/priority-three/detached-library-20261206/package.json)・[分離Sequences画面](../evidence/windows/priority-three/detached-library-20261206/library-comparison-restored.png) | 合成GenBankの単一モニター操作。全データ・全組み合わせの判定には拡張しない。 |
+| Q17・Q34 / R-09 / AC-17・AC-18 / V-11・V-17 | 新配布EXEの定例回帰で、カメラ8値の双方向一致と再開、サイズ変更、Dock・標準閉じるボタンを確認。[定例回帰JSON](../evidence/windows/priority-three/detached-library-20261206/pane-routine.json) | 合成Projectの単一モニター操作。 |

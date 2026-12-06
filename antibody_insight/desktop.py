@@ -249,7 +249,9 @@ class Desktop:
         self._library_preference.parent.mkdir(parents=True, exist_ok=True)
         self._library_preference.write_text(json.dumps({"path": str(self._library_path)}, ensure_ascii=False),
                                             encoding="utf-8")
-        return dict(library_data.summary(self._library_path), open=True)
+        result = dict(library_data.summary(self._library_path), open=True)
+        self._broadcast_project_change(self._session, pane="sequences")
+        return result
 
     def library_summary(self, query="", category=None):
         if self._library_path is None:
@@ -293,6 +295,7 @@ class Desktop:
             raise ValueError("Review the source file again before registering it.")
         part_id = library_data.add_packet(self._library_path, packet, index, metadata, feature_index)
         self._library_pending.pop(token, None)
+        self._broadcast_project_change(self._session, pane="sequences")
         return part_id
 
     def library_register_component(self, session, component, metadata, feature_index=None):
@@ -306,8 +309,10 @@ class Desktop:
                 if row is None:
                     raise ValueError("The original component source is unavailable.")
                 raw = bytes(row["bytes"])
-            return library_data.add_component(self._library_path, detail, raw, detail["filename"], metadata,
-                                              feature_index)
+            part_id = library_data.add_component(self._library_path, detail, raw, detail["filename"], metadata,
+                                                 feature_index)
+        self._broadcast_project_change(session, pane="sequences")
+        return part_id
 
     def library_update(self, part_id, metadata):
         if self._library_path is None:
@@ -315,12 +320,15 @@ class Desktop:
         detail = library_data.update(self._library_path, part_id, metadata)
         detail["size"] = len(detail["seq"])
         detail.pop("source_bytes", None)
+        self._broadcast_project_change(self._session, pane="sequences")
         return detail
 
     def library_remove(self, part_id):
         if self._library_path is None:
             raise ValueError("Open a Library dataset first.")
-        return library_data.remove(self._library_path, part_id)
+        removed = library_data.remove(self._library_path, part_id)
+        self._broadcast_project_change(self._session, pane="sequences")
+        return removed
 
     def inspect_library_part(self, session, part_id):
         with self._lock:
@@ -743,13 +751,14 @@ class Desktop:
                 # A window may be closing while another pane is being updated.
                 pass
 
-    def _broadcast_project_change(self, session):
+    def _broadcast_project_change(self, session, *, pane=None):
         source_id = getattr(self._window_context, "window_id", "main")
         with self._lock:
-            recipients = [(key, window) for key, window in self._windows.items() if key != source_id]
+            recipients = [window for key, window in self._windows.items()
+                          if key != source_id and (pane is None or self._window_panes.get(key) == pane)]
         message = json.dumps({"session": session}, ensure_ascii=True)
         script = "window.dispatchEvent(new CustomEvent('ai-project-changed', {detail:" + message + "}));"
-        for _, window in recipients:
+        for window in recipients:
             try:
                 window.evaluate_js(script)
             except Exception:

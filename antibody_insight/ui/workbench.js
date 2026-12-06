@@ -117,7 +117,7 @@ async function setProject(data) {
   updateAaindexControls();
   by("filter").value = ""; by("count").textContent = data ? String(data.candidates.length) : "";
   prepareWorkspace();
-  if (data && nativeWindowId === "main") await window.libraryUI?.refreshForProject();
+  if (data && (nativeWindowId === "main" || detachedPaneId === "sequences")) await window.libraryUI?.refreshForProject();
   prepareMetric(); drawTree(); drawSequence(); clearModel(); drawPlot();
   if (data && selectedComponent()) await select(view.component, true);
   else msg(data ? "Choose a component or import local data." : "Open a project or explore the synthetic example.");
@@ -351,7 +351,9 @@ async function select(id, restore=false, position=1, feature=null, compareWith="
 async function readReference() {
   const version=++refTicket, key=view.reference;
   reference=alignment=null;aligning=false;
-  if(key && by("reference").selectedOptions[0]?.dataset.unavailable!=="true") {
+  const libraryVisibleHere=!detachedPaneId||detachedPaneId==="sequences";
+  if(key && (!key.startsWith("library:")||libraryVisibleHere) &&
+      by("reference").selectedOptions[0]?.dataset.unavailable!=="true") {
     const result=key.startsWith("library:")
       ? await api().inspect_library_part(project.session,key.slice(8))
       : key.startsWith("design:")
@@ -857,7 +859,8 @@ function drawAlignment(body) {
       if(reference.dataset==="Library")window.libraryUI?.openPart(reference.id.replace(/^library:/,""),r);
       else select(reference.id,false,r,null,"",{query:detail.id,reference:reference.id}).catch(report);
     };
-    body.append(node("span","Query "+view.position+" "+detail.seq[view.position-1]+" → reference "+r+" "+reference.seq[r-1]+" "),inspect);
+    body.append(node("span","Query "+view.position+" "+detail.seq[view.position-1]+" → reference "+r+" "+reference.seq[r-1]+" "));
+    if(reference.dataset!=="Library"||nativeWindowId==="main")body.append(inspect);
   }
   const methods=node("details");methods.append(node("summary","Alignment method"),node("p",a.method),
     node("p","Identity counts exact letter matches in columns containing two letters. Ambiguous letters retain their input symbols."));
