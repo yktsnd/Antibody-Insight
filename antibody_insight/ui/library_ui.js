@@ -180,20 +180,23 @@
   }
 
   async function refreshForProject() {
-    if (nativeWindowId !== "main") return;
+    const main = nativeWindowId === "main";
+    if (!main && detachedPaneId !== "sequences") return;
     const ticket = ++projectRefreshTicket;
-    updateProjectChoices();
+    if (main) updateProjectChoices();
     try {
       const all = await api().library_summary("", null);
       if (ticket !== projectRefreshTicket) return;
       alignmentParts = all?.open ? all.parts || [] : [];
+      if (!main) return;
       window.designUI?.setLibraryParts(alignmentParts);
       await refresh();
     } catch (error) {
       if (ticket !== projectRefreshTicket) return;
+      alignmentParts = [];
+      if (!main) return;
       dataset = null;
       visibleParts = [];
-      alignmentParts = [];
       window.designUI?.setLibraryParts([]);
       by("libraryWorkspace").classList.remove("has-library");
       renderList();

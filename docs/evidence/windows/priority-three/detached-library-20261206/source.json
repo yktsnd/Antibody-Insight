@@ -1,0 +1,31 @@
+{
+  "initial": {
+    "pass": true,
+    "webview": "158.0.4370.45",
+    "errors": [],
+    "observations": {
+      "closed_normally": true
+    }
+  },
+  "reopened": {
+    "pass": true,
+    "webview": "158.0.4370.45",
+    "errors": [],
+    "observations": {
+      "closed_normally": true
+    }
+  },
+  "copied_files_match": true,
+  "library_sha256": "992d02adcf0ebd9a52c8b9b343fcfc34cde5c77a4987300d99a8f826378b1803",
+  "annotations": 2,
+  "original_source_sha256": "9e851cd30038d11d994e7a9e9e15db0fc0bbf68714946642d6796b81c33e91d5",
+  "wrong_library_not_substituted": true,
+  "provenance_without_library": true,
+  "alignment_identity_percent": 100,
+  "synthetic_fixture": true,
+  "detached_restored": true,
+  "detached_page_errors": [],
+  "detached_to_main_position": 4,
+  "main_to_detached_position": 7,
+  "docked_position": 7
+}

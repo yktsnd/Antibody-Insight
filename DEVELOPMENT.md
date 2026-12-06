@@ -2435,3 +2435,13 @@ Project再開時にLibraryがないと比較先を空にしていたため、部
 ソース版と再生成したWindows配布版で、15 ntの合成GenBank部品を再利用・比較して通常終了した。`.ail` と `.ais` のバイト一致コピーを、元のパスがない新規プロファイルから開いた。Libraryを開かずにProject側の部品・由来・原本・注釈2件を確認した。同名・同原本でも別IDのLibraryでは比較が戻らず、対応する `.ail` で同じ15列と100%の整列が再表示された。両版ともWebView2 158.0.4370.45、ページ例外0。回帰は313件通過（27.11秒）。初回の証拠画像にLibrary画面が写ったため、再走では表示中のタブを確認してからProject画面を撮影し、配布版を目視した。
 
 [ソース版JSON](docs/evidence/windows/priority-four/library-restore-20261206/source.json)、[配布版JSON](docs/evidence/windows/priority-four/library-restore-20261206/package.json)、[比較復元画面](docs/evidence/windows/priority-four/library-restore-20261206/library-comparison-restored.png)。配布ZIPは51,109,780 bytes、SHA-256 `713ff12045d371ac39c44c91e63bf07fad6759b0099dd60eb35df685e448434f`。変更した英語UI・READMEはZIPとソースで一致した。保存した比較画面は配布版1枚。終了時のC:空きは2,314,883,072 bytes。対象は合成GenBankの部品とProject比較で、別形式の実研究LibraryやDesign下書きの移動検証は未実施。
+
+## 2026-12-06 分離SequencesでのLibrary比較復元と再結合
+
+Q5・Q17・Q19・Q26・Q34、R-08・R-09・R-12・R-13、AC-11・AC-17・AC-18、V-09・V-11・V-17。合成GenBank部品の保存済み比較を別のSequences窓で表示して終了する。移動したProjectを再開し、メインでLibraryを開き直したときに、同じ別窓で比較が戻り、塩基選択が双方向に同期し、Dock後も選択を維持することをGUIで検証する。境界例はLibraryが未接続、または同名でIDの違うLibraryが接続された場合。検証の既定出力はJSONのみ。長時間、複数モニター、DPIは対象外。
+
+分離SequencesがLibrary部品の一覧を読まず、メインで比較できる部品が別窓で対象外になる問題を修正した。別窓で部品を表示し、メインでLibraryを開く・登録する・編集する場合は分離Sequencesに更新を通知する。Library全体をProjectへ複製しない。Libraryの管理画面に移る操作はメイン側に置く。
+
+ソース版と新Windows配布EXEで、分離時、別プロセス再開後の別窓、別IDのLibraryを開いた場合、正しい `.ail` を開いた後、Dock後を操作した。正しいLibraryで15列・100%の整列が戻り、別窓の塩基4はメインへ、メインの塩基7は別窓へ反映された。Dock後のSQLite状態でも塩基7と比較先が一致した。WebView2 158.0.4370.45、別窓のページ例外0。最初の再走ではアラインメント表示に通常配列用のDOM選択子を使って待機が失敗したため、実際のアラインメント列の座標ラベルに合わせて再走した。回帰試験313件通過（22.56秒）。[ソース版JSON](docs/evidence/windows/priority-three/detached-library-20261206/source.json)・[配布版JSON](docs/evidence/windows/priority-three/detached-library-20261206/package.json)・[分離Sequencesの目視確認画面](docs/evidence/windows/priority-three/detached-library-20261206/library-comparison-restored.png)。合成GenBankと単一モニターで検証した。
+
+同じ配布EXEで既存の分離窓回帰も再走した。構造カメラ8値のメイン・別窓間の双方向一致、820×600の別窓、配列範囲、再開時のカメラ一致、Dock、標準の閉じるボタンを確認し、ページ例外0。[定例回帰JSON](docs/evidence/windows/priority-three/detached-library-20261206/pane-routine.json)だけを保存した。ZIPは51,111,056 bytes、SHA-256 `7753a75265be062fd38afa9511e1840be677492d5000e05cac1fc7e983545922`。終了時のC:空きは2,308,452,352 bytes、今回の隔離WebView2と再走用一時領域は残留0件。
