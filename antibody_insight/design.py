@@ -246,7 +246,17 @@ def _has_unique_cds_owner(feature, features):
     owners = [coding_feature for coding_feature in features
               if coding_feature.get("type") == "CDS" and isinstance(coding_feature.get("coding"), dict)
               and peptide_offsets(_parts(coding_feature) or [], parts) is not None]
-    return len(owners) == 1
+    if len(owners) != 1:
+        return False
+    coding = owners[0]["coding"]
+    frame = coding.get("frame_offset", 0)
+    table = coding.get("table", 1)
+    offsets = peptide_offsets(_parts(owners[0]) or [], parts)
+    if type(frame) is not int or frame not in (0, 1, 2) or type(table) is not int or not 1 <= table <= 33:
+        return False
+    start, end = offsets
+    start, end = start - frame, end + 1 - frame
+    return start >= 0 and start % 3 == 0 and end % 3 == 0 and end > start
 
 
 def _shift_circular_seam(features, start, old_length, inserted):
@@ -322,9 +332,9 @@ def _shift_features(features, start, end, inserted, *, topology=None, old_length
             if overlaps:
                 feature_type = feature.get("type")
                 if feature_type not in {"CDS", "gene"} and not (
-                        feature_type == "mat_peptide" and
+                        feature_type in {"mat_peptide", "sig_peptide"} and
                         _has_unique_cds_owner(source_features[feature_index], source_features)):
-                    raise ValueError("This length-changing edit overlaps a non-coding annotation; its biological meaning needs review first.")
+                    raise ValueError("This length-changing edit overlaps an annotation that cannot be safely resized; verify its coordinates and biological meaning first.")
                 index = overlaps[0]
                 part = parts[index]
                 if start < part[0] or end > part[1]:
@@ -573,29 +583,44 @@ def _append_annotation_note(qualifiers, message):
     qualifiers["note"] = notes
 
 
-def _verified_peptide_translation(features, feature):
+def _peptide_cds_owners(features, feature):
     parts = _parts(feature)
     if not parts:
-        return None
+        return []
     owners = []
-    for coding in features:
+    for index, coding in enumerate(features):
         coding_rules = coding.get("coding")
-        if (coding.get("type") != "CDS" or not isinstance(coding_rules, dict)
-                or not isinstance(coding.get("translation"), str) or coding.get("translation_issue")):
+        if coding.get("type") != "CDS" or not isinstance(coding_rules, dict):
             continue
         offsets = peptide_offsets(_parts(coding) or [], parts)
         if offsets is not None:
-            owners.append((coding, offsets))
+            owners.append((index, coding, offsets))
+    return owners
+
+
+def _verified_peptide_translation(features, feature, dna):
+    owners = _peptide_cds_owners(features, feature)
     if len(owners) != 1:
         return None
-    coding, (start, end) = owners[0]
-    frame = coding["coding"].get("frame_offset", 0)
-    start, end = start - frame, end + 1 - frame
-    translation = coding["translation"]
-    if (start < 0 or start % 3 or end % 3 or end // 3 > len(translation)
-            or end // 3 <= start // 3):
+    _, coding, (start, end) = owners[0]
+    coding_rules = coding["coding"]
+    frame = coding_rules.get("frame_offset", 0)
+    table = coding_rules.get("table", 1)
+    nucleotide = _feature_nt(dna, coding)
+    if (type(frame) is not int or frame not in (0, 1, 2)
+            or type(table) is not int or not 1 <= table <= 33 or nucleotide is None):
         return None
-    value = translation[start // 3:end // 3]
+    end += 1
+    if (start < frame or end <= start or (start - frame) % 3 or (end - frame) % 3
+            or end > len(nucleotide)):
+        return None
+    try:
+        prefix_translation = str(Seq(nucleotide[frame:start]).translate(table=table))
+        value = str(Seq(nucleotide[start:end]).translate(table=table))
+    except (ValueError, KeyError, TypeError):
+        return None
+    if "*" in prefix_translation or "*" in value:
+        return None
     return value or None
 
 
@@ -616,11 +641,32 @@ def _refresh_peptide_translation_qualifiers(features, dna, source_features, sour
         else:
             unchanged = source_nt == designed_nt
 
-        recalculated = _verified_peptide_translation(features, peptide)
+        recalculated = _verified_peptide_translation(features, peptide, dna)
+        coding_indexes = {owner[0] for owner in _peptide_cds_owners(features, peptide)}
+        if isinstance(source, dict):
+            coding_indexes.update(owner[0] for owner in _peptide_cds_owners(source_features, source))
+        coding_context_changed = False
+        for coding_index in coding_indexes:
+            source_coding = source_features[coding_index] if coding_index < len(source_features) else None
+            designed_coding = features[coding_index] if coding_index < len(features) else None
+            if not isinstance(source_coding, dict) or not isinstance(designed_coding, dict):
+                coding_context_changed = source_dna != dna
+            elif source_coding.get("coding") != designed_coding.get("coding"):
+                coding_context_changed = True
+            else:
+                source_cds_nt = _feature_nt(source_dna, source_coding)
+                designed_cds_nt = _feature_nt(dna, designed_coding)
+                coding_context_changed = ((source_cds_nt is None or designed_cds_nt is None)
+                                          and source_dna != dna)
+                coding_context_changed = coding_context_changed or (
+                    source_cds_nt is not None and designed_cds_nt is not None
+                    and source_cds_nt != designed_cds_nt)
+            if coding_context_changed:
+                break
         if recalculated is not None:
             qualifiers["translation"] = [recalculated]
             peptide.pop("translation_issue", None)
-        elif not unchanged:
+        elif not unchanged or coding_context_changed:
             qualifiers.pop("translation", None)
             issue = "Peptide feature translation could not be verified after editing."
             peptide["translation_issue"] = issue
@@ -712,7 +758,7 @@ def genbank_bytes(base, result, label, intent):
                     qualifiers, "Design edits changed this CDS; its translation could not be verified."
                 )
         elif qualifiers.get("translation") and not unchanged:
-            recalculated = (_verified_peptide_translation(features, feature)
+            recalculated = (_verified_peptide_translation(features, feature, sequence)
                             if feature.get("type") in {"mat_peptide", "sig_peptide"} else None)
             if recalculated is not None:
                 qualifiers["translation"] = [recalculated]
