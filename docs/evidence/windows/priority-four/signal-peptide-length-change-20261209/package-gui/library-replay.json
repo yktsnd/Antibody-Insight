@@ -1,0 +1,208 @@
+{
+  "requirements": [
+    "Q1",
+    "Q2",
+    "Q6",
+    "Q15",
+    "Q18",
+    "Q19",
+    "Q26",
+    "Q27",
+    "Q34",
+    "Q37",
+    "R-06",
+    "R-09",
+    "R-11",
+    "R-12",
+    "R-14",
+    "R-19",
+    "R-22",
+    "R-33",
+    "R-36",
+    "AC-11",
+    "AC-12",
+    "AC-16",
+    "AC-17",
+    "V-07",
+    "V-09",
+    "V-12"
+  ],
+  "fixture": "synthetic sequences and observations only",
+  "errors": [],
+  "registration": {
+    "format": ".ail",
+    "molecule": "AA",
+    "size": 2,
+    "category": "Signal Peptide",
+    "source_hash_visible": true
+  },
+  "annotated_region": {
+    "label": "sig_peptide",
+    "sequence": "ATGGCTGCT",
+    "source_hash": "d66e5cf100162e115832e47a738d51e1a224c7da4c24e8d4d6955f59e7b58bd6",
+    "source_hash_preserved": true,
+    "source_interval": "1\u20139 (+)",
+    "library_annotations": "renumbered 1\u20139 (+)",
+    "source_note_visible": true,
+    "qualifier_values_preserved": true
+  },
+  "annotated_region_comparison": {
+    "viewer": "Sequences alignment",
+    "project_component": "Signal region target",
+    "query_sequence": "ATGCCT",
+    "library_sequence": "ATGGCTGCT",
+    "identity": "83.3%",
+    "paired_columns": 6,
+    "unique_alignment": false,
+    "residue_transfer_available": false,
+    "observed_substitution": "position 4: C\u2192G"
+  },
+  "comparison": {
+    "viewer": "existing Sequences alignment",
+    "identity": "100%",
+    "project_component_count_unchanged": true
+  },
+  "reuse": {
+    "source_candidate": "Example A",
+    "target_candidate": "Example B",
+    "target_candidate_id": "e74e02bbba744a1ebe9a5d6444ae5f9d",
+    "component_id": "53d454657f2041c0b8baf7283984011f",
+    "cross_candidate": true,
+    "component": "SP from Library",
+    "source_bytes_retained": true,
+    "source_hash_linked": true,
+    "origin_and_notes_retained": true
+  },
+  "reopen": ".ail reopened with part, qualifiers and source intact",
+  "annotated_region_design": {
+    "base_component": "Signal precursor",
+    "explicit_source_regions": [
+      "sig_peptide 1\u20136 (+)",
+      "mat_peptide 7\u201312 (+)"
+    ],
+    "replace": "signal peptide positions 1\u20136",
+    "result": "ATGGCTGCTATGGCTTAA",
+    "cds_translation": "MAAMA",
+    "signal_peptide_translation": "MAA",
+    "mature_peptide": "MA",
+    "in_frame_length_change_nt": 3,
+    "library_hash_in_ledger": true,
+    "fasta_export": true,
+    "genbank_export": {
+      "sequence_and_cds_translation_match": true,
+      "signal_peptide_translation_recalculated": true,
+      "source_qualifiers_retained": true,
+      "sha256": "2495dd04dc6552e02b4a91117dac099805e75a25e630706e4d183d28db50c950"
+    },
+    "project_commit": {
+      "component_id": "6b28a89456c04c63a8c27ddce5716ddc",
+      "cds_translation": "MAAMA",
+      "signal_peptide_translation": [
+        "MAA"
+      ],
+      "mature_peptide_translation": [
+        "MA"
+      ],
+      "translation_matches_cds_coordinates": true
+    },
+    "feature_coordinates_preserved": true,
+    "history_source_hash": "d66e5cf100162e115832e47a738d51e1a224c7da4c24e8d4d6955f59e7b58bd6",
+    "after_process_restart": {
+      "cds_translation": "MAAMA",
+      "signal_peptide_translation": [
+        "MAA"
+      ],
+      "mature_peptide_translation": [
+        "MA"
+      ],
+      "sequence_and_translation_restored": true
+    },
+    "gui_after_process_restart": {
+      "selected_component": "Synthetic signal swap",
+      "component_reopened": true
+    }
+  },
+  "dna_undo_redo": {
+    "base_translation": "MPMA",
+    "designed_translation": "MHMA",
+    "undo_restored_base": true,
+    "redo_replayed_same_change": true
+  },
+  "dna_design": {
+    "base": "ATGCCTATGGCTTAA",
+    "designed": "ATGCATATGGCTTAA",
+    "translation": "MHMA",
+    "mature_peptide_match": "MA",
+    "frameshift_warning": true,
+    "internal_stop_warning": true,
+    "fasta_export": true
+  },
+  "library_insert_boundary": {
+    "interior_boundary": "before position 2",
+    "terminal_boundary": "after position 2",
+    "library_source_hash_visible": true,
+    "inserted_part_highlight_and_final_sequence_match": true
+  },
+  "aa_undo_redo": {
+    "undo_restored_base": true,
+    "redo_restored_library_replacement": true,
+    "invalid_edit_preserved_redo": true,
+    "new_edit_cleared_old_redo": true
+  },
+  "design": {
+    "operation": "Replace A with Library linker and undo; insert linker before position 2",
+    "before_after": "MA \u2192 MGA",
+    "translation_warning_visible": false,
+    "base_snapshot_comparison": "100%",
+    "target_candidate": "Example A",
+    "history_and_intent_retained": true,
+    "library_insertion_hash_retained": true,
+    "fasta_export": "MGA"
+  },
+  "mature_peptide_deletion": {
+    "input": "ATGCCTATGGCTTAA",
+    "deleted_positions": [
+      10,
+      12
+    ],
+    "deleted_codon": "GCT",
+    "output": "ATGCCTATGTAA",
+    "cds_translation": "MPM",
+    "mature_translation": "M",
+    "cds_parts": [
+      [
+        1,
+        12,
+        1
+      ]
+    ],
+    "mature_parts": [
+      [
+        7,
+        9,
+        1
+      ]
+    ],
+    "fasta_matches": true,
+    "frameshift_warnings": [],
+    "intent_saved": true
+  },
+  "terminal_residue_deletion": {
+    "source_position": 2,
+    "deletion_marker_visible": true,
+    "export_matches_project_component": true,
+    "history_and_intent_retained": true
+  },
+  "pass": true,
+  "webview": "158.0.4370.61",
+  "observations": {},
+  "process_restart": "Terminal-residue Design, saved sequence and Library state restored",
+  "restart_webview": "158.0.4370.61",
+  "redo_persisted": {
+    "draft_restored": true,
+    "redo_replayed_after_restart": true,
+    "operation": "A\u2192F",
+    "errors": []
+  },
+  "redo_restart_webview": "158.0.4370.61"
+}

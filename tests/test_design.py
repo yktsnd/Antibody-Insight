@@ -91,6 +91,42 @@ def test_signal_peptide_translation_recalculates_on_reverse_strand():
     assert signal["qualifiers"]["translation"] == ["MS"]
 
 
+def test_in_frame_signal_peptide_length_change_resizes_cds_and_downstream_peptide():
+    sequence = "ATGCCTATGGCTTAA"
+    features = [
+        {"type": "CDS", "label": "Precursor CDS", "parts": [[1, 15, 1]],
+         "coding": {"frame_offset": 0, "table": 1, "terminal_stop": True}, "translation": "MPMA"},
+        {"type": "sig_peptide", "label": "Signal peptide", "parts": [[1, 6, 1]],
+         "qualifiers": {"translation": ["MP"]}},
+        {"type": "mat_peptide", "label": "Mature peptide", "parts": [[7, 12, 1]],
+         "qualifiers": {"translation": ["MA"]}},
+    ]
+    result = design.apply(sequence, "DNA", features, [
+        {"type": "replace", "start": 1, "end": 6, "value": "ATGGCTGCT",
+         "reason": "Synthetic in-frame signal peptide replacement."},
+    ])
+    indexed = {feature["type"]: feature for feature in result["features"]}
+
+    assert result["sequence"] == "ATGGCTGCTATGGCTTAA"
+    assert indexed["CDS"]["parts"] == [[1, 18, 1]]
+    assert indexed["CDS"]["translation"] == "MAAMA"
+    assert indexed["sig_peptide"]["parts"] == [[1, 9, 1]]
+    assert indexed["sig_peptide"]["qualifiers"]["translation"] == ["MAA"]
+    assert indexed["mat_peptide"]["parts"] == [[10, 15, 1]]
+    assert indexed["mat_peptide"]["qualifiers"]["translation"] == ["MA"]
+    assert result["frameshift_warnings"] == []
+
+    frameshift = design.apply(sequence, "DNA", features, [
+        {"type": "insert", "start": 7, "end": 6, "value": "A",
+         "reason": "Synthetic downstream frameshift boundary."},
+    ])
+    shifted = {feature["type"]: feature for feature in frameshift["features"]}
+    assert shifted["sig_peptide"]["qualifiers"]["translation"] == ["MP"]
+    assert "translation" not in shifted["mat_peptide"]["qualifiers"]
+    assert "could not be verified" in shifted["mat_peptide"]["translation_issue"]
+    assert frameshift["frameshift_warnings"]
+
+
 def test_unverified_peptide_translation_is_cleared_only_when_its_sequence_changes(tmp_path):
     sequence = "ATGGCTTAACCC"
     features = [
@@ -150,15 +186,31 @@ def test_in_frame_deletion_within_mature_peptide_refreshes_cds_and_region():
     assert frameshift["frameshift_warnings"][0]["label"] == "Example precursor"
 
 
-def test_length_change_in_mature_annotation_without_unique_cds_owner_is_rejected():
+@pytest.mark.parametrize("peptide_type", ["mat_peptide", "sig_peptide"])
+def test_length_change_in_peptide_annotation_without_unique_cds_owner_is_rejected(peptide_type):
     features = [
         {"type": "CDS", "label": "Unrelated CDS", "parts": [[1, 6, 1]],
          "coding": {"frame_offset": 0, "table": 1}},
-        {"type": "mat_peptide", "label": "Unowned peptide", "parts": [[9, 12, 1]]},
+        {"type": peptide_type, "label": "Unowned peptide", "parts": [[9, 12, 1]]},
     ]
-    with pytest.raises(ValueError, match="non-coding annotation"):
+    with pytest.raises(ValueError, match="cannot be safely resized"):
         design.apply("ATGCCCTGGTAA", "DNA", features, [
             {"type": "delete", "start": 10, "end": 10},
+        ])
+
+
+@pytest.mark.parametrize("peptide_type", ["mat_peptide", "sig_peptide"])
+def test_length_change_in_peptide_annotation_without_codon_aligned_boundaries_is_rejected(peptide_type):
+    features = [
+        {"type": "CDS", "label": "CDS", "parts": [[1, 9, 1]],
+         "coding": {"frame_offset": 0, "table": 1}, "translation": "MP"},
+        {"type": peptide_type, "label": "Out-of-frame peptide", "parts": [[2, 7, 1]],
+         "qualifiers": {"translation": ["XX"]}},
+    ]
+    with pytest.raises(ValueError, match="cannot be safely resized"):
+        design.apply("ATGCCCTAA", "DNA", features, [
+            {"type": "replace", "start": 2, "end": 7, "value": "ATGGCTGCT",
+             "reason": "Synthetic non-codon-boundary test."},
         ])
 
 
@@ -187,7 +239,7 @@ def test_length_change_shifts_unaffected_features_and_rejects_coding_overlap():
     assert shifted["sequence"] == "AAAAACCGGTT"
     assert shifted["features"][0]["parts"] == [[7, 9, 1]]
     assert shifted["features"][0]["location"] == "[6:9](+)"
-    with pytest.raises(ValueError, match="non-coding annotation"):
+    with pytest.raises(ValueError, match="cannot be safely resized"):
         design.apply("AACCGGTT", "DNA", features, [
             {"type": "delete", "start": 4, "end": 4},
         ])
