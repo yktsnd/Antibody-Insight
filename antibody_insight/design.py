@@ -343,7 +343,7 @@ def _shift_features(features, start, end, inserted, *, topology=None, old_length
     return touched
 
 
-def _refresh_cds(features, dna):
+def _refresh_cds(features, dna, source_features, source_dna):
     def unavailable(feature, message):
         # Do not leave an imported translation visible after its coordinates or
         # coding rules no longer permit an exact recomputation.
@@ -390,29 +390,7 @@ def _refresh_cds(features, dna):
             feature["translation_issue"] = issue
         else:
             feature.pop("translation_issue", None)
-    for peptide in features:
-        qualifiers = peptide.get("qualifiers")
-        if peptide.get("type") != "mat_peptide" or not isinstance(qualifiers, dict) or "translation" not in qualifiers:
-            continue
-        peptide_parts = _parts(peptide)
-        owners = []
-        for coding_feature in features:
-            coding = coding_feature.get("coding")
-            if coding_feature.get("type") == "CDS" and isinstance(coding, dict):
-                offsets = peptide_offsets(_parts(coding_feature) or [], peptide_parts or [])
-                if offsets is not None:
-                    owners.append((coding_feature, offsets))
-        if len(owners) != 1:
-            continue
-        coding_feature, (start, end) = owners[0]
-        frame = coding_feature["coding"].get("frame_offset", 0)
-        start, end = start - frame, end + 1 - frame
-        translation = coding_feature.get("translation", "")
-        if start >= 0 and start % 3 == 0 and end % 3 == 0 and end // 3 <= len(translation):
-            qualifiers["translation"] = [translation[start // 3:end // 3]]
-        else:
-            qualifiers.pop("translation", None)
-            peptide["translation_issue"] = "Mature peptide translation is unavailable after this edit."
+    _refresh_peptide_translation_qualifiers(features, dna, source_features, source_dna)
     associate_mature_regions(features)
 
 
@@ -422,6 +400,7 @@ def apply(base, kind, features, operations, topology=None):
     if kind not in {"AA", "DNA"}:
         raise ValueError("Design source must be AA or DNA.")
     current = normalize_sequence(base, kind)
+    original_sequence = current
     if not isinstance(features, list):
         raise ValueError("Design annotations must be a list.")
     annotations = deepcopy(features)
@@ -528,7 +507,7 @@ def apply(base, kind, features, operations, topology=None):
             entry["source"] = {key: source[key] for key in ("id", "label", "category", "source_hash") if key in source}
         ledger.append(entry)
     if kind == "DNA":
-        _refresh_cds(annotations, current)
+        _refresh_cds(annotations, current, features, original_sequence)
     current = normalize_sequence(current, kind)
     cds_rows = []
     for feature in annotations:
@@ -618,6 +597,34 @@ def _verified_peptide_translation(features, feature):
         return None
     value = translation[start // 3:end // 3]
     return value or None
+
+
+def _refresh_peptide_translation_qualifiers(features, dna, source_features, source_dna):
+    peptide_types = {"mat_peptide", "sig_peptide"}
+    for index, peptide in enumerate(features):
+        if peptide.get("type") not in peptide_types:
+            continue
+        qualifiers = peptide.get("qualifiers")
+        if not isinstance(qualifiers, dict) or "translation" not in qualifiers:
+            continue
+
+        source = source_features[index] if index < len(source_features) else None
+        source_nt = _feature_nt(source_dna, source) if isinstance(source, dict) else None
+        designed_nt = _feature_nt(dna, peptide)
+        if source_nt is None or designed_nt is None:
+            unchanged = source_dna == dna
+        else:
+            unchanged = source_nt == designed_nt
+
+        recalculated = _verified_peptide_translation(features, peptide)
+        if recalculated is not None:
+            qualifiers["translation"] = [recalculated]
+            peptide.pop("translation_issue", None)
+        elif not unchanged:
+            qualifiers.pop("translation", None)
+            issue = "Peptide feature translation could not be verified after editing."
+            peptide["translation_issue"] = issue
+            _append_annotation_note(qualifiers, issue)
 
 
 def genbank_bytes(base, result, label, intent):

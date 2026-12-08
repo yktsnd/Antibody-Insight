@@ -395,7 +395,7 @@ def verify(output, executable=None, snapgene_directory=None, snapgene_only=False
             committed_features = {feature["type"]: feature for feature in committed_detail["features"]}
             assert committed_features["CDS"]["translation"] == "MAMA"
             assert committed_features["sig_peptide"]["parts"] == [[1, 6, 1]]
-            assert committed_features["sig_peptide"]["qualifiers"]["translation"] == ["MP"]
+            assert committed_features["sig_peptide"]["qualifiers"]["translation"] == ["MA"]
             assert committed_features["sig_peptide"]["qualifiers"]["note"] == signal_note_values
             assert committed_features["mat_peptide"]["parts"] == [[7, 12, 1]]
             receipt["annotated_region_design"].update({"fasta_export": True,
@@ -403,7 +403,11 @@ def verify(output, executable=None, snapgene_directory=None, snapgene_only=False
                                    "signal_peptide_translation_recalculated": True,
                                    "source_qualifiers_retained": True,
                                    "sha256": hashlib.sha256(signal_design_genbank.read_bytes()).hexdigest()},
-                "project_commit": True, "feature_coordinates_preserved": True,
+                "project_commit": {"component_id": committed_signal["id"],
+                                   "cds_translation": committed_features["CDS"]["translation"],
+                                   "signal_peptide_translation": committed_features["sig_peptide"]["qualifiers"]["translation"],
+                                   "translation_matches_cds_coordinates": True},
+                "feature_coordinates_preserved": True,
                 "history_source_hash": signal_history["library_replacements"][0]["source_hash"]})
             page.screenshot(path=str(output / "design-signal-region-committed.png"))
             page.locator("#designTab").click()
@@ -1195,6 +1199,17 @@ def verify(output, executable=None, snapgene_directory=None, snapgene_only=False
             def resume(page, pid):
                 page.on("pageerror", lambda error: receipt["errors"].append(str(error)))
                 expect(page.locator("#identity")).to_contain_text("Example A / Terminal residue deletion")
+                signal_commit = receipt["annotated_region_design"]["project_commit"]
+                signal_after_restart = project.component_detail(project_path, signal_commit["component_id"])
+                signal_features = {feature["type"]: feature for feature in signal_after_restart["features"]}
+                assert signal_after_restart["seq"] == "ATGGCTATGGCTTAA"
+                assert signal_features["CDS"]["translation"] == "MAMA"
+                assert signal_features["sig_peptide"]["qualifiers"]["translation"] == ["MA"]
+                receipt["annotated_region_design"]["after_process_restart"] = {
+                    "cds_translation": signal_features["CDS"]["translation"],
+                    "signal_peptide_translation": signal_features["sig_peptide"]["qualifiers"]["translation"],
+                    "sequence_and_translation_restored": True,
+                }
                 reuse=receipt["reuse"]
                 reused_row=page.locator(
                     f'.candidate[data-key="{reuse["target_candidate_id"]}"] '
@@ -1257,6 +1272,18 @@ def verify(output, executable=None, snapgene_directory=None, snapgene_only=False
                 page.screenshot(path=str(output / "redo-after-restart.png"))
                 receipt["redo_persisted"] = {"draft_restored": True, "redo_replayed_after_restart": True,
                     "operation": "A→F", "errors": []}
+                signal_commit = receipt["annotated_region_design"]["project_commit"]
+                page.locator("#projectTab").click()
+                expect(page.locator("#projectTab")).to_have_attribute("aria-pressed", "true")
+                signal_row = page.locator(
+                    f'.component-row[data-key="{signal_commit["component_id"]}"] button.part')
+                expect(signal_row).to_be_visible()
+                signal_row.click()
+                expect(page.locator("#identity")).to_contain_text("Example A / Synthetic signal swap")
+                receipt["annotated_region_design"]["gui_after_process_restart"] = {
+                    "selected_component": "Synthetic signal swap",
+                    "component_reopened": True,
+                }
 
             resumed = run(project_path, output, False, executable, resume, window_size=(820, 600))
             receipt["restart_webview"] = resumed["webview"]
