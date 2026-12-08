@@ -2477,3 +2477,28 @@ Project登録とGenBank出力の元データ照合を共通化した。元配列
 ソース版・配布EXEの `tests/library_replay.py --snapgene-directory` GUI再走は両方 `pass=true`、ページ例外0、WebView2 158.0.4370.61。sample-DをProjectとLibraryに別々に取り込み、配列・注釈・topology・原本バイト・ハッシュを照合。Libraryを閉じて再度開き、SequencesペインでProjectとの100%一致比較を確認した。明示した候補への再利用では原本・注釈・hash由来を保持。DesignではLibrary配列の201塩基位置にAを挿入し、差分と履歴を表示して候補へ登録。FASTAは1,001 ntの設計配列と一致（配列SHA-256 `bb452a5049328b609682408469b5e14c84835ae72fa433dd8690a77574984156`）。GenBankは再読込後に配列・4注釈・linear topologyを照合し、原本hash・設計意図を保持（出力SHA-256 `7de8605b057a6a65f2b6b0dfd080c38b14da509f26d5f92dd17e96a63b20963e`）。円状の境界fixtureはLibraryの再開後もtopology・区間順・原本バイトを維持した。ソース／配布JSONの主要値は一致する。
 
 受入範囲はこの公開fixtureと操作経路に限る。研究者の実 `.dna`、Excel、全SnapGene修飾・qualifier種、未知strandを含む円状データのGUI Design出力、実案件のAC-11/AC-16全条件、配列と実構造の往復は未確認。初回のUTF-8ラッパー再走ではLibraryを開き直す際にアプリプロセス終了（`StackOverflowException`）とダイアログ消失を一度記録した。続く計測付きソース版および配布版の再走は同じ操作を通過し、障害は再現していない。原因未特定として残し、全体受入合格とはしない。
+
+## 2026-12-08 Library再オープンダイアログの再現性調査
+
+変更前範囲はQ6・Q26、R-12・R-33、AC-11、V-12。SnapGene fixtureを含む累積ソース版GUI再走で、登録後に同じ `.ail` をOpen libraryから再度選ぶ正常操作を確認する。境界例は先行する複数のファイルダイアログと、円状fixture登録後に再度Open libraryを選ぶ位置。アプリ／テストハーネスのどちらに原因があるか決めつけず、再走成功と失敗の双方を記録する。
+
+直接実行の累積ソース再走2回で同じOpen library操作に失敗した。1回目はコンソールにプロセス終了と `StackOverflowException` が記録され、2回目はAntibody Insightのメイン窓が残るもののネイティブ選択窓がなく、15秒で再走が失敗した。終了時画面を[保存](docs/evidence/windows/priority-four/snapgene-library-design-20261208/failure/native-dialog-missing.png)。一方、SnapGene操作だけを新規ソースプロセスで実行、UI Automation計測を付けた累積ソース再走、配布EXEの累積再走、pywebviewログを有効にした累積ソース再走は通過した。失敗回数・通過回数・解釈は[診断JSON](docs/evidence/windows/priority-four/snapgene-library-design-20261208/failure/diagnostic.json)に記録した。
+
+この差からタイミングや再走補助の累積状態が関係する可能性はあるが、現時点では原因を特定できない。実ユーザーの反復ダイアログ操作にも関わるので製品／受入確認の残課題として保持し、AC-11を全合格としない。長時間負荷試験には広げない。
+
+## 2026-12-08 円状SnapGene featureのDesign出力（変更前スコープ）
+
+Q6・Q15・Q26、R-12・R-14・R-36、AC-11・AC-16、V-02・V-09・V-12。入力は公式 `looped_feature.dna` と既存 `.ail` Library。正常例は円状10 nt配列の原点跨ぎfeature `[3,10), [1,2)` をLibraryからDesign baseに選び、feature内の5番目前へAを挿入して、差分・出力・Project登録を同じGUIで行う。GenBankをBiopythonで読み戻し、配列長11、円状topology、feature区間の順序・位置・strand未指定、source hash、編集意図を照合する。GenBankで表現できないSnapGene directionは製品の注記として保持し、strandを推測して確定しない。境界例は編集前後で原点を跨ぐ2区間の意味と特別なstrand状態が変わらないこと。出力は一時領域、画面JSONと差分／登録画像だけを保存し、研究者実資料やAC-11/16全体の合格とは区別する。
+
+## 2026-12-08 SnapGene GUI再走の実行分離（変更前スコープ）
+
+Q6・Q26、R-12・R-33、AC-11、V-12。対象は再走補助だけであり製品機能・ユーザー操作は変えない。前段のSynthetic Library/Design/再開GUI後に同一Python.NET UI AutomationプロセスでSnapGene GUIを開くと不定の窓状態が出たため、optional SnapGeneシナリオを新しいPythonプロセスに分離し、実行結果・画面証拠を親の全再走へ結合する。正常例は通常の全再走と分離子プロセス双方の結果が失われず、源版・配布版で個別に検証できること。境界例は子プロセス失敗時に終了画面を失わず、失敗を合格として扱わないこと。キャッシュ・研究データは対象外。
+
+## 2026-12-08 円状SnapGene featureのDesign出力（実装・実測）
+
+既存の `tests/library_replay.py` に円状fixtureのGUI Design出力を追加した。Library部品をDesign baseに選び、5番目前へAを挿入し、設計差分からGenBankへ出力して再読込し、Projectにも登録する。`looped_feature.dna` の `[3,10), [1,2)` は出力後 `[3,11), [1,2)`、strandは入力・出力とも `None`、topologyはcircularで一致した。GenBankでSnapGeneの `unspecified` directionを確定扱いせず、「GenBank location syntax cannot express that state exactly」の注記を保持。出力に原本SHA-256 `4812fccc232c3d3b7874e70b92e2bf252d9cb2052d98e7f90348b73c03877e11` と編集意図が残る。出力SHA-256は両版 `a181d01d31cfb9526e50a208560153bf3b25efe3eceeed641ed518f3c3150c21`。
+
+同一Python.NET UI Automationプロセスの累積再走では、SnapGene GUIが他のGUI再走の後に不定となったため、optional SnapGene経路を新しいPythonプロセスで起動し、結果JSONを親へ結合、選定画像だけ親の出力先へコピーする再走補助を追加した。通常の全経路をソース版・配布EXEで再実行し、双方 `pass=true`、ページ例外0、WebView2 158.0.4370.61、円状GenBank出力ハッシュ一致。作業用JSONと選定画面を保存した。ソース版の画面目視も済み。[ソースJSON](docs/evidence/windows/priority-four/snapgene-library-design-20261208/source/library-replay.json)・[配布JSON](docs/evidence/windows/priority-four/snapgene-library-design-20261208/package/library-replay.json)・[円状Design差分画面](docs/evidence/windows/priority-four/snapgene-library-design-20261208/package/snapgene-circular-design-difference.png)。
+
+追記訂正：この実行分離以前の累積ソース再走では同じ箇所で2回失敗し、うち1回はプロセス終了、もう1回はネイティブ選択窓不在だった。「障害は再現していない」という前記の表現は後続の再走で覆ったため撤回する。実行分離後の全経路は通過したが、旧実行法での原因と、ユーザーの長期反復使用で再発しないことまでは確認していない。これはテストハーネスの分離であり、製品側原因を確定したとは扱わない。AC-11/16は引き続き部分確認。
+回帰319件通過（22.29秒）。`tests/library_replay.py` の単体再走構文確認も通過。製品コード変更なしのため配布物は再ビルドせず、同一dist EXEをGUI再走した。

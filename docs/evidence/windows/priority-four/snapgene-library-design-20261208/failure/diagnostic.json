@@ -1,0 +1,31 @@
+{
+  "scope": [
+    "Q6",
+    "Q26",
+    "R-12",
+    "R-33",
+    "AC-11",
+    "V-12"
+  ],
+  "scenario": "Direct source GUI replay; reopen the existing .ail Library after registering the circular SnapGene fixture",
+  "direct_full_source_replays": {
+    "failed": 2,
+    "first": "Console reported Process is terminated due to StackOverflowException; the picker window was absent.",
+    "second": "The Antibody Insight main window remained visible, but no native picker was found; replay timed out."
+  },
+  "comparison_runs": {
+    "snapgene_only_source_gui": "passed",
+    "instrumented_full_source_gui": "passed",
+    "instrumented_full_package_gui": "passed",
+    "pywebview_logged_full_source_gui": "passed"
+  },
+  "cause": "Root cause remains unknown; the optional SnapGene GUI replay was later isolated in a fresh Python process. Full source and package replays then passed; no product code was changed.",
+  "screenshot": "native-dialog-missing.png",
+  "acceptance": "AC-11 and product completion remain unconfirmed.",
+  "mitigation": {
+    "test_harness": "Run optional SnapGene GUI scenario in a fresh Python.NET/UI Automation process and merge its receipt and selected screenshots.",
+    "source_full_replay": "passed",
+    "package_full_replay": "passed",
+    "root_cause_confirmed": false
+  }
+}
