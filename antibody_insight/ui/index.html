@@ -72,6 +72,12 @@
 <button id="generateDesignCodons" disabled>Generate CAI-guided candidate</button>
 <small>Uses the selected host's bundled RefSeq genome-wide CDS counts and keeps the source codon on ties. Review the synonymous changes and translation. This score is not an expression prediction.</small>
 </fieldset>
+<fieldset class="design-operation" id="designCdrTools"><legend>Numbered CDR graft</legend>
+<div class="design-cdr-controls"><label>Donor sequence <select id="designCdrSource"><option value="">Choose a Project amino acid sequence</option></select></label><label>Numbering <select id="designCdrScheme"><option value="imgt">IMGT</option><option value="kabat">Kabat</option></select></label><label>Region <select id="designCdrRegion"><option>CDR1</option><option>CDR2</option><option>CDR3</option></select></label><label>Target domain <select id="designCdrTargetDomain" disabled><option value="">Load numbered domains</option></select></label><label>Donor domain <select id="designCdrDonorDomain" disabled><option value="">Load numbered domains</option></select></label></div>
+<div class="strip"><button id="loadDesignCdrDomains" disabled>Load numbered domains</button><button id="applyDesignCdrGraft" disabled>Apply CDR graft</button><output id="designCdrStatus" role="status" aria-live="polite"></output></div>
+<div id="designCdrPreview" class="design-cdr-preview" aria-live="polite"></div>
+<small>Replaces one numbered CDR using complete domains with the same H/K/L chain assignment. Amino acid only; no codon or mutant-structure inference.</small>
+</fieldset>
 <fieldset class="design-operation"><legend>Use a Library part</legend><div class="strip"><label>Library part <select id="designLibraryPart"><option value="">Choose a same-type part</option></select></label><label>Before position <input id="designLibraryPosition" type="number" min="1" value="1"></label><button id="insertLibraryPart" disabled>Insert part</button><button id="replaceLibraryPart" disabled>Replace selected range</button></div><small>Replace uses the Start and End range above. Type, source name and SHA-256 are retained in the change ledger.</small></fieldset>
 <h2>Change ledger</h2><div id="designLedger"></div>
 </div>

@@ -1,6 +1,7 @@
 """Explicit, reproducible sequence design operations for the Design extension."""
 
 import io
+import hashlib
 import re
 from copy import deepcopy
 
@@ -14,6 +15,8 @@ from .imports import LIMIT, associate_mature_regions, peptide_offsets, sequence 
 
 MAX_OPERATIONS = 1000
 MAX_TEXT = 20_000
+CDR_GRAFT_METHOD = "numbered-cdr-graft-v1"
+CANONICAL_AMINO_ACIDS = frozenset("ACDEFGHIKLMNPQRSTVWY")
 
 
 def _text(value, field, limit=MAX_TEXT):
@@ -23,6 +26,146 @@ def _text(value, field, limit=MAX_TEXT):
     if len(value) > limit:
         raise ValueError(f"Design {field} exceeds {limit} characters.")
     return value
+
+
+def _sequence_sha256(sequence):
+    return hashlib.sha256(sequence.encode("ascii")).hexdigest()
+
+
+def _numbered_cdr_rows(domain, region):
+    if not domain.get("complete"):
+        raise ValueError("CDR grafting requires a completely numbered variable domain.")
+    rows = [row for row in domain.get("residues", []) if row.get("region") == region]
+    if not rows:
+        raise ValueError(f"The numbered domain has no {region} residues.")
+    positions = [row.get("position") for row in rows]
+    if (any(type(position) is not int for position in positions)
+            or positions != list(range(positions[0], positions[0] + len(positions)))):
+        raise ValueError("The numbered CDR does not map to one continuous sequence span.")
+    if any(row.get("aa") not in CANONICAL_AMINO_ACIDS for row in rows):
+        raise ValueError("CDR grafting requires unambiguous canonical amino acids in both CDRs.")
+    return rows
+
+
+def numbered_cdr_graft(target_sequence, target_identity, target_domain_index,
+                       donor_sequence, donor_identity, donor_domain_index, scheme, region,
+                       reason=""):
+    """Build an exact replacement from two complete, same-chain numbered domains."""
+    from .numbering import SCHEMES, domains as numbered_domains
+
+    target_sequence = normalize_sequence(target_sequence, "AA")
+    donor_sequence = normalize_sequence(donor_sequence, "AA")
+    scheme = scheme.strip().lower() if isinstance(scheme, str) else ""
+    region = region.strip().upper() if isinstance(region, str) else ""
+    if scheme not in SCHEMES or region not in {"CDR1", "CDR2", "CDR3"}:
+        raise ValueError("Choose IMGT or Kabat numbering and CDR1, CDR2 or CDR3.")
+    if type(target_domain_index) is not int or target_domain_index < 0:
+        raise ValueError("Choose a numbered target domain.")
+    if type(donor_domain_index) is not int or donor_domain_index < 0:
+        raise ValueError("Choose a numbered donor domain.")
+    if not isinstance(target_identity, dict) or not isinstance(donor_identity, dict):
+        raise ValueError("The target and donor sequence identities are unavailable.")
+    target_domains = numbered_domains(target_sequence, scheme)["domains"]
+    donor_domains = numbered_domains(donor_sequence, scheme)["domains"]
+    if target_domain_index >= len(target_domains) or donor_domain_index >= len(donor_domains):
+        raise ValueError("A selected numbered domain is unavailable.")
+    target_domain = target_domains[target_domain_index]
+    donor_domain = donor_domains[donor_domain_index]
+    if target_domain["chain"] != donor_domain["chain"]:
+        raise ValueError("Choose target and donor domains assigned to the same H, K or L chain type.")
+    target_rows = _numbered_cdr_rows(target_domain, region)
+    donor_rows = _numbered_cdr_rows(donor_domain, region)
+    start, end = target_rows[0]["position"], target_rows[-1]["position"]
+    before = target_sequence[start - 1:end]
+    after = "".join(row["aa"] for row in donor_rows)
+    if before != "".join(row["aa"] for row in target_rows):
+        raise ValueError("The target CDR numbering does not match its registered sequence span.")
+    if before == after:
+        raise ValueError("The selected donor CDR is identical to the target; no design change was made.")
+
+    def snapshot(sequence, identity, domain_index, domain, rows):
+        if (not isinstance(identity.get("id"), str) or not isinstance(identity.get("label"), str)
+                or not isinstance(identity.get("hash"), str)):
+            raise ValueError("The target or donor source identity is incomplete.")
+        return {"dataset": identity.get("dataset"), "component_id": identity["id"],
+                "component_label": identity["label"], "candidate_label": identity.get("candidate_label", ""),
+                "source_sha256": identity["hash"], "sequence_sha256": _sequence_sha256(sequence),
+                "domain_index": domain_index, "domain_chain": domain["chain"],
+                "domain_start": domain["start"], "domain_end": domain["end"],
+                "domain_score": domain["score"],
+                "region_positions": [row["position"] for row in rows],
+                "region_labels": [row["label"] for row in rows],
+                "region_sha256": _sequence_sha256("".join(row["aa"] for row in rows))}
+
+    method = numbered_domains(target_sequence, scheme)["method"]
+    graft = {"method": CDR_GRAFT_METHOD, "scheme": scheme, "region": region,
+             "chain": target_domain["chain"], "numbering_method": method,
+             "target": snapshot(target_sequence, target_identity, target_domain_index, target_domain, target_rows),
+             "donor": snapshot(donor_sequence, donor_identity, donor_domain_index, donor_domain, donor_rows)}
+    return {"type": "replace", "start": start, "end": end, "value": after,
+            "reason": _text(reason, "change reason", 1000), "cdr_graft": graft}
+
+
+def numbered_cdr_regions(sequence, scheme):
+    """Return inspectable exact CDR spans from the existing local numbering engine."""
+    from .numbering import domains as numbered_domains
+
+    sequence = normalize_sequence(sequence, "AA")
+    result = numbered_domains(sequence, scheme)
+    rows = []
+    for index, domain in enumerate(result["domains"]):
+        regions = {}
+        for region in ("CDR1", "CDR2", "CDR3"):
+            try:
+                selected = _numbered_cdr_rows(domain, region)
+            except ValueError as error:
+                regions[region] = {"available": False, "reason": str(error)}
+                continue
+            regions[region] = {"available": True, "start": selected[0]["position"],
+                               "end": selected[-1]["position"],
+                               "positions": [row["position"] for row in selected],
+                               "labels": [row["label"] for row in selected],
+                               "sequence": "".join(row["aa"] for row in selected)}
+        rows.append({"index": index, "chain": domain["chain"], "complete": domain["complete"],
+                     "start": domain["start"], "end": domain["end"], "score": domain["score"],
+                     "regions": regions})
+    return {"method": result["method"], "domains": rows}
+
+
+def validate_cdr_graft_snapshot(sequence, start, end, before, after, graft):
+    """Check that a saved CDR graft still describes the exact current replacement."""
+    if not isinstance(graft, dict) or graft.get("method") != CDR_GRAFT_METHOD:
+        raise ValueError("The saved CDR graft method is unavailable or unsupported.")
+    if (graft.get("scheme") not in {"imgt", "kabat"}
+            or graft.get("region") not in {"CDR1", "CDR2", "CDR3"}
+            or graft.get("chain") not in {"H", "K", "L"}):
+        raise ValueError("The saved CDR graft numbering identity is invalid.")
+    target, donor = graft.get("target"), graft.get("donor")
+    if not isinstance(target, dict) or not isinstance(donor, dict):
+        raise ValueError("The saved CDR graft sources are unavailable.")
+    if (target.get("domain_chain") != graft["chain"] or donor.get("domain_chain") != graft["chain"]
+            or target.get("dataset") not in {"Project", "Library"} or donor.get("dataset") != "Project"):
+        raise ValueError("The saved CDR graft chain or source dataset does not match.")
+    if target.get("sequence_sha256") != _sequence_sha256(sequence):
+        raise ValueError("The target sequence changed after the CDR graft was numbered.")
+    target_positions, donor_positions = target.get("region_positions"), donor.get("region_positions")
+    target_labels, donor_labels = target.get("region_labels"), donor.get("region_labels")
+    if (not isinstance(target_positions, list) or not isinstance(donor_positions, list)
+            or not isinstance(target_labels, list) or not isinstance(donor_labels, list)
+            or not target_positions or not donor_positions
+            or len(target_positions) != len(target_labels) or len(donor_positions) != len(donor_labels)
+            or any(type(position) is not int for position in target_positions + donor_positions)
+            or any(not isinstance(label, str) for label in target_labels + donor_labels)):
+        raise ValueError("The saved CDR graft residue mapping is invalid.")
+    if (target_positions != list(range(target_positions[0], target_positions[0] + len(target_positions)))
+            or donor_positions != list(range(donor_positions[0], donor_positions[0] + len(donor_positions)))
+            or (start, end) != (target_positions[0], target_positions[-1])
+            or len(before) != len(target_positions) or len(after) != len(donor_positions)
+            or target.get("region_sha256") != _sequence_sha256(before)
+            or donor.get("region_sha256") != _sequence_sha256(after)
+            or sequence[start - 1:end] != before
+            or before == after):
+        raise ValueError("The saved CDR graft sequence or residue range no longer matches its numbering.")
 
 
 def _parts(feature):
@@ -294,6 +437,7 @@ def apply(base, kind, features, operations, topology=None):
             raise ValueError(f"Design operation {index} is invalid.")
         operation = raw.get("type")
         start, end = raw.get("start"), raw.get("end")
+        source_sequence = current
         reason = _text(raw.get("reason", ""), "change reason", 1000)
         value = raw.get("value", "")
         if not isinstance(start, int) or start < 1:
@@ -359,6 +503,12 @@ def apply(base, kind, features, operations, topology=None):
             raise ValueError("Designed sequence exceeds the 24 MiB input limit.")
         entry = {"type": operation, "start": start, "end": recorded_end,
                  "before": before, "after": after, "value": after, "reason": reason}
+        graft = raw.get("cdr_graft")
+        if graft is not None:
+            if kind != "AA" or operation != "replace":
+                raise ValueError("A numbered CDR graft must replace an amino acid range.")
+            validate_cdr_graft_snapshot(source_sequence, start, recorded_end, before, after, graft)
+            entry["cdr_graft"] = deepcopy(graft)
         if codon_recode is not None:
             entry.update({key: raw[key] for key in (
                 "feature_index", "feature_label", "feature_location", "feature_sha256", "host", "host_label",
