@@ -411,3 +411,9 @@ GDPa1、AAindex1、7V5Nのraw files、Project、WebView2 profile、pytest basete
 |---|---|---|
 | Q15・Q26・Q34 / R-06・R-09・R-12・R-14 / AC-11・AC-16・AC-17 / V-09・V-12 | 合成のLibrary部品から作った設計のRedoと意図を復元。ソース版・配布EXEとも、正しいLibraryで部品の由来を保ってProjectへ登録し、別Projectに切り替えると前の設計画面を解除。[配布版JSON](../evidence/windows/priority-four/design-draft-restore-20261206/package.json)・[復元画面](../evidence/windows/priority-four/design-draft-restore-20261206/design-after-restore.png) | 合成GenBankの挿入・置換と通常終了後のコピー。全データ型や実案件は未判定。 |
 | Q8・Q15 / R-06・R-34 / AC-16・AC-24 | 復元前後のFASTAはバイト一致。再出力したGenBankをBiopythonで読んでCDS `MPAMA` と成熟領域10–15の `MA` を照合。[ソース版JSON](../evidence/windows/priority-four/design-draft-restore-20261206/source.json) | 当該配列と該当する二つの出力形式に限る。 |
+
+## 2026-12-08 Design元データ差分の拒否
+
+| 対応 | 確認した操作と証拠 | 残り |
+|---|---|---|
+| Q6・Q8・Q15・Q26 / R-06・R-12・R-14 / AC-11・AC-16 / V-12 | Project・LibraryのDesign下書きで注釈・分子種・トポロジーだけを変えた6回帰ケースが登録とGenBank出力を拒否し、既存のProject要約を保持。ソース版・配布EXEの合成GenBank再走ではLibrary注釈だけの変更をGUIで検出した。正しいLibraryを再接続した後のFASTA、GenBank翻訳と成熟領域、Redo履歴を再照合。[ソース版JSON](../evidence/windows/priority-four/design-source-validation-20261206/source.json)・[配布版JSON](../evidence/windows/priority-four/design-source-validation-20261206/package.json)・[拒否画面](../evidence/windows/priority-four/design-source-validation-20261206/design-source-guard.png) | 注釈だけが変わった合成データの境界例。実資料、ほかの入力形式、R-06・R-12・R-14全体、AC-11・AC-16全条件、V-12全体の合格を意味しない。 |

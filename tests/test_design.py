@@ -251,6 +251,31 @@ def test_preview_reports_exact_project_duplicates_without_blocking(design_worksp
     assert preview["duplicates"][0]["label"] == "Existing synthetic duplicate"
 
 
+@pytest.mark.parametrize("dataset", ["Project", "Library"])
+@pytest.mark.parametrize("change", [{"features": []}, {"topology": "circular"}, {"kind": "AA"}])
+def test_annotated_design_rejects_only_metadata_changed(design_workspace, dataset, change, monkeypatch):
+    desktop, path, library_path, _ = design_workspace
+    before = project.summary(path)
+    if dataset == "Project":
+        source_id = next(row["id"] for row in before["components"] if row["label"] == "Annotated precursor")
+    else:
+        packet = imports.parse_file(Path(__file__).resolve().parents[1] / "examples" / "processing-example.gb")
+        part_id = library.add_packet(library_path, packet, 0, {"label": "Annotated fixture", "category": "Synthetic"})
+        source_id = "library:" + part_id
+    base = desktop.design_source(desktop._session, source_id)
+    assert base["features"] and base["topology"] != "circular"
+    stale = dict(base, **change)
+    edits = [{"type": "replace", "start": 6, "end": 6, "value": "C"}]
+    monkeypatch.setattr(desktop, "_choose", lambda *_: pytest.fail("A stale draft opened a save dialog."))
+
+    with pytest.raises(ValueError, match="source changed"):
+        desktop.design_commit(desktop._session, stale, edits, "Synthetic verification.",
+                              before["candidates"][0]["id"], "Rejected draft")
+    with pytest.raises(ValueError, match="source changed"):
+        desktop.export_design_genbank(desktop._session, stale, edits, "Synthetic verification.", "Rejected draft")
+    assert project.summary(path) == before
+
+
 def test_genbank_design_export_recalculates_cds_and_keeps_provenance(tmp_path):
     from Bio import SeqIO
     from Bio.Seq import Seq

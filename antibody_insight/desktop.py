@@ -472,26 +472,25 @@ class Desktop:
             result.update(self._design_quality(result, base, candidate_id))
             return result
 
+    def _check_design_base(self, session, base, *, missing_library):
+        if not isinstance(base, dict) or base.get("dataset") not in {"Project", "Library"}:
+            raise ValueError("Choose a Project or Library sequence as the Design base.")
+        source_id = base.get("id")
+        if base["dataset"] == "Library" and (self._library_path is None or
+                                             not isinstance(source_id, str) or not source_id.startswith("library:")):
+            raise ValueError(missing_library)
+        actual = self.design_source(session, source_id)
+        identity_fields = ("dataset", "kind", "seq", "hash", "features", "topology")
+        if any(actual[field] != base.get(field) for field in identity_fields):
+            raise ValueError("The Design source changed. Reopen it as the Design base.")
+
     def design_commit(self, session, base, operations, intent, candidate_id, component_label):
         from urllib.parse import quote
         import hashlib
 
         with self._lock:
-            self._check(session)
-            if not isinstance(base, dict) or base.get("dataset") not in {"Project", "Library"}:
-                raise ValueError("Choose a Project or Library sequence as the Design base.")
-            # Re-read the selected source at commit time so saved output cannot
-            # silently target a different Project component or Library record.
-            if base["dataset"] == "Project":
-                actual = project.component_detail(self._path, base.get("id"))
-                if actual["hash"] != base.get("hash") or actual["seq"] != base.get("seq"):
-                    raise ValueError("The Project source changed. Reopen it as the Design base.")
-            else:
-                if self._library_path is None or not str(base.get("id", "")).startswith("library:"):
-                    raise ValueError("Open the original Library before adopting this Design.")
-                actual = library_data.detail(self._library_path, base["id"][8:])
-                if actual["source_hash"] != base.get("hash") or actual["seq"] != base.get("seq"):
-                    raise ValueError("The Library source changed. Reopen it as the Design base.")
+            self._check_design_base(session, base,
+                                    missing_library="Open the original Library before adopting this Design.")
             result = design_data.apply(base["seq"], base["kind"], base.get("features", []), operations)
             if not result["operations"]:
                 raise ValueError("Apply at least one sequence change before adding a Design to the Project.")
@@ -502,8 +501,9 @@ class Desktop:
                 if self._library_path is None:
                     raise ValueError("Open the Library that supplied every inserted part before saving this Design.")
                 inserted = library_data.detail(self._library_path, source["id"])
-                if inserted["source_hash"] != source["source_hash"] or inserted["seq"] != operation["after"]:
-                    raise ValueError("An inserted Library part changed. Reopen the original part before saving this Design.")
+                if (inserted["source_hash"] != source["source_hash"] or inserted["seq"] != operation["after"]
+                        or inserted["kind"] != base["kind"]):
+                    raise ValueError("A Library part does not match the edit. Select the original same-type part before saving.")
             intent = design_data._text(intent, "intent", 20_000)
             label = design_data._text(component_label, "component name", 200)
             if not intent:
@@ -529,21 +529,17 @@ class Desktop:
             history = design_data.history_record(None, base, result, intent, label,
                                                   candidate["label"], project.now(), validation=validation)
             try:
-                project.commit(self._path, packet, [{"candidate": candidate["label"],
-                                                     "component": label}], design_record=history)
+                component_id, = project.commit(self._path, packet, design_record=history)
             except sqlite3.IntegrityError as error:
-                raise ValueError("That component name already exists for the chosen candidate. No rows were saved.") from error
-            with project.connection(self._path) as db:
-                created = db.execute("SELECT id FROM component WHERE candidate=? AND label=?",
-                                     (candidate["id"], label)).fetchone()
-            if created is None:
-                raise ValueError("The Design was saved, but its Project component could not be reloaded.")
+                if error.sqlite_errorcode == sqlite3.SQLITE_CONSTRAINT_UNIQUE:
+                    raise ValueError("That component name already exists for the chosen candidate. No rows were saved.") from error
+                raise
             result.update(validation)
             self._comparison = None
             self._reference_comparison = None
             self._comparison_version += 1
             self._reference_version += 1
-            response = dict(project=self.current(), component_id=created["id"], design=result)
+            response = dict(project=self.current(), component_id=component_id, design=result)
         self._broadcast_project_change(session)
         return response
 
@@ -600,40 +596,16 @@ class Desktop:
 
     def export_design_genbank(self, session, base, operations, intent, component_label):
         with self._lock:
-            self._check(session)
-            if not isinstance(base, dict) or base.get("dataset") not in {"Project", "Library"}:
-                raise ValueError("Choose a Project or Library DNA sequence as the Design base.")
+            self._check_design_base(session, base,
+                                    missing_library="Open the Library that contains this Design source.")
             if base.get("kind") != "DNA":
                 raise ValueError("GenBank export requires a DNA Design source.")
-            if base["dataset"] == "Project":
-                if self._path is None:
-                    raise ValueError("Open the Project that contains this Design source.")
-                actual = project.component_detail(self._path, base.get("id"))
-                identity_matches = (actual["hash"] == base.get("hash") and actual["seq"] == base.get("seq")
-                                    and actual["kind"] == base.get("kind")
-                                    and actual["features"] == base.get("features")
-                                    and actual["topology"] == base.get("topology"))
-                expected_hash = actual["hash"]
-            else:
-                if self._library_path is None or not str(base.get("id", "")).startswith("library:"):
-                    raise ValueError("Open the Library that contains this Design source.")
-                actual = library_data.detail(self._library_path, base["id"][8:])
-                identity_matches = (actual["source_hash"] == base.get("hash") and actual["seq"] == base.get("seq")
-                                    and actual["kind"] == base.get("kind")
-                                    and actual["features"] == base.get("features")
-                                    and actual["topology"] == base.get("topology"))
-                expected_hash = actual["source_hash"]
-            if not identity_matches:
-                raise ValueError("The Design source changed. Reopen it before exporting.")
-
-            verified_base = {**base, "hash": expected_hash, "seq": actual["seq"],
-                             "features": actual["features"], "topology": actual["topology"]}
-            result = design_data.apply(verified_base["seq"], "DNA", verified_base["features"], operations)
+            result = design_data.apply(base["seq"], "DNA", base["features"], operations)
             label = design_data._text(component_label, "component name", 200)
             intent = design_data._text(intent, "intent", 20_000)
             if not label or not intent:
                 raise ValueError("Enter a component name and design intent before GenBank export.")
-            data = design_data.genbank_bytes(verified_base, result, label, intent)
+            data = design_data.genbank_bytes(base, result, label, intent)
             dest = self._choose(True, ("GenBank (*.gb;*.gbk;*.genbank)",), label + ".gb")
             if dest is None:
                 return False
