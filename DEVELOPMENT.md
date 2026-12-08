@@ -2576,3 +2576,17 @@ RCSBの[7N3G C098 Fab entry](https://www.rcsb.org/structure/7N3G)から`7N3G.cif
 source版と配布EXEの両方でC098へC099 IMGT CDR1を適用後、Designから`View base structure · WT only`を操作してC098/7N3G Chain Hを開き、position 27のPheを構造・番号付け画面で確認し、同じDesign差分へ戻った。source/packageとも `pass=true`、page errors 0、アプリの非local HTTP 0、WebView2 158.0.4370.61。アプリ終了・新プロセス後の選択/intent/番号履歴も復元し、登録したgraft componentの構造数は0件。変異体構造や構造指標は生成されない。[source再走JSON](docs/evidence/windows/priority-four/numbered-cdr-graft-20261209/source/structure/cdr-graft-replay.json)・[source元構造と復帰](docs/evidence/windows/priority-four/numbered-cdr-graft-20261209/source/structure/cdr-graft-base-wt-structure.png)・[配布版JSON](docs/evidence/windows/priority-four/numbered-cdr-graft-20261209/package/structure/cdr-graft-replay.json)・[配布版元構造/復帰](docs/evidence/windows/priority-four/numbered-cdr-graft-20261209/package/structure/cdr-graft-base-wt-structure.png)。mmCIFは一時領域で、アプリプロジェクトや配布物へ複製していない。
 
 この実測は公開自然成熟系列のC098 base構造へ移る一例で、単独変異効果・結合/発現効果・CDR graft後の構造を示さない。AC-06は元配列上の構造観察のみ、AC-16はAA FASTAのみ、AC-17/V-12はこのProjectの保存再開のみで各要求全体は未合格。R-06/R-08/R-25/R-36とV-09等は引き続き未完了項目を持つ。
+
+## 2026-12-09 Design保存時のsignal/mature peptide翻訳Qualifier整合性（変更前スコープ）
+
+Q2・Q6・Q15・Q26、R-12・R-14・R-36、AC-11・AC-16・AC-17、V-02・V-09・V-12。入力は明示座標と翻訳規則を持つ注釈付きDNA、CDS、およびLibrary由来のannotated DNA part。操作はDesignでの置換/挿入/欠失、翻訳表示、GenBank出力、Project登録、再読込とする。正常例ではCDSとの一意な塩基/reading-frame対応が証明できる`sig_peptide`/`mat_peptide`のtranslation qualifierを編集DNAから再計算し、Design、保存Project、GenBankで同じ値を保つ。境界例ではCDS ownerの複数/不在、座標欠落、frame不整合、曖昧なstrandで編集後の翻訳を推定しない。元の注釈塩基配列がそのまま残る場合だけ元qualifierを保持し、配列が変わって検証不能なら古いtranslationを除いて理由を記録する。順方向と逆方向、通常の一致、変更対象の配列、非一意ownerを単体・GUI・再開で照合する。研究者の実験資料は使用しない。
+
+### 実測結果
+
+DesignのCDS翻訳後に`sig_peptide`と`mat_peptide` qualifierを共通の厳密な対応規則で更新するよう修正した。一意なCDS、完全なframe、全コドンがCDS翻訳範囲内にある場合だけ新翻訳を保存する。更新後のfeature塩基配列が元featureと異なり、翻訳を一意に再計算できない場合は既存qualifierを除き、Project注釈とGenBank noteに理由を残す。feature配列が不変なら、対応CDSが一意でない場合も既存qualifierを維持する。GenBank exportでは従来から再計算されていた`sig_peptide`と保存Projectの値が食い違う経路をなくした。
+
+順鎖・逆鎖の単体試験、CDS ownerが複数の変更/非変更境界、GenBank再読込で未検証translationを除外する境界、Project登録後の配列とQualifierの一致を追加した。対象`tests/test_design.py`は36件（3.02秒）、全回帰は336件（18.58秒）通過。source版・更新配布EXEの合成GUI再走は両方`pass=true`、page errors 0、WebView2 158.0.4370.61。入力 `ATGCCTATGGCTTAA` へLibraryの `ATGGCT` を位置1–6に置換し、出力DNA `ATGGCTATGGCTTAA`、CDS `MAMA`、`sig_peptide` qualifier `MA`、GenBank再Import、Project登録後および別プロセス再開後の同値を照合した。再開後にGUIで保存componentを再選択した。JSONは[source](docs/evidence/windows/priority-four/signal-translation-consistency-20261209/source-verified/library-replay.json)・[配布版](docs/evidence/windows/priority-four/signal-translation-consistency-20261209/package-verified/library-replay.json)、画面は各フォルダの`design-signal-region-reuse.png`と`design-signal-region-committed.png`。
+
+`build.ps1`はruntime license snapshot（40 distributions、77 files、292,771 bytes）を検証し、EXE 14,151,678 bytes（SHA-256 `a6b7c1675bf2c43552453b4fb6450f625cd7b95c75e9c7545dee16d5dc5625cb`）とZIP 51,131,255 bytes（SHA-256 `5f47113f34820375fad110696721b856902618c10ba1c6bcaef1656d9502094e`）を更新した。ビルド警告として`proxy_tools`配布物からlicense本文を取得できず、補足notice 1件は検証済みだが、ライセンス本文の配布状態は未解決として残す。ビルド後のC:空きは1,799,110,656 bytes。
+
+ここで確認した翻訳は合成配列上のCDS/feature対応のみであり、signal peptideの切断位置、分泌量、機能や実験効果を推定しない。研究者の実資料を使った受入、全入出力・Library/Design要求全体、配布ライセンスの完全性は未確認のまま残る。

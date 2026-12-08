@@ -73,6 +73,58 @@ def test_annotated_cds_indels_refresh_coordinates_and_detect_frameshifts():
     assert in_frame["frameshift_warnings"] == []
 
 
+def test_signal_peptide_translation_recalculates_on_reverse_strand():
+    features = [
+        {"type": "CDS", "label": "Reverse CDS", "parts": [[1, 9, -1]],
+         "coding": {"frame_offset": 0, "table": 1, "terminal_stop": True}, "translation": "MG"},
+        {"type": "sig_peptide", "label": "Reverse signal peptide", "parts": [[4, 9, -1]],
+         "qualifiers": {"translation": ["MG"]}},
+    ]
+    result = design.apply("TTAGCCCAT", "DNA", features, [
+        {"type": "replace", "start": 6, "end": 6, "value": "T", "reason": "Synthetic reverse-strand check."},
+    ])
+
+    signal = next(feature for feature in result["features"] if feature["type"] == "sig_peptide")
+    cds = next(feature for feature in result["features"] if feature["type"] == "CDS")
+    assert result["sequence"] == "TTAGCTCAT"
+    assert cds["translation"] == "MS"
+    assert signal["qualifiers"]["translation"] == ["MS"]
+
+
+def test_unverified_peptide_translation_is_cleared_only_when_its_sequence_changes(tmp_path):
+    sequence = "ATGGCTTAACCC"
+    features = [
+        {"type": "CDS", "label": "CDS one", "parts": [[1, 9, 1]],
+         "coding": {"frame_offset": 0, "table": 1, "terminal_stop": True}, "translation": "MA"},
+        {"type": "CDS", "label": "CDS two", "parts": [[1, 9, 1]],
+         "coding": {"frame_offset": 0, "table": 1, "terminal_stop": True}, "translation": "MA"},
+        {"type": "sig_peptide", "label": "Signal peptide", "parts": [[1, 6, 1]],
+         "qualifiers": {"translation": ["MA"]}},
+    ]
+    changed = design.apply(sequence, "DNA", features, [
+        {"type": "replace", "start": 4, "end": 6, "value": "TCT", "reason": "Synthetic ambiguous-owner check."},
+    ])
+    changed_signal = next(feature for feature in changed["features"] if feature["type"] == "sig_peptide")
+    assert "translation" not in changed_signal["qualifiers"]
+    assert "could not be verified" in changed_signal["translation_issue"]
+    assert any("could not be verified" in note for note in changed_signal["qualifiers"]["note"])
+    base = {"dataset": "Project", "id": "ambiguous-cds", "label": "Ambiguous CDS source", "kind": "DNA",
+            "seq": sequence, "features": features, "topology": "linear", "hash": "a" * 64}
+    output = design.genbank_bytes(base, changed, "Ambiguous peptide test", "Synthetic unverified translation boundary.")
+    destination = tmp_path / "ambiguous-peptide.gb"
+    destination.write_bytes(output)
+    imported = imports.parse_file(destination)["records"][0]
+    imported_signal = next(feature for feature in imported["features"] if feature["type"] == "sig_peptide")
+    assert "translation" not in imported_signal["qualifiers"]
+    assert any("could not be verified" in note for note in imported_signal["qualifiers"]["note"])
+
+    unrelated = design.apply(sequence, "DNA", features, [
+        {"type": "replace", "start": 10, "end": 10, "value": "A", "reason": "Synthetic unchanged-feature check."},
+    ])
+    unchanged_signal = next(feature for feature in unrelated["features"] if feature["type"] == "sig_peptide")
+    assert unchanged_signal["qualifiers"]["translation"] == ["MA"]
+
+
 def test_in_frame_deletion_within_mature_peptide_refreshes_cds_and_region():
     record = imports.parse_file(Path("examples/processing-example.gb"))["records"][0]
     deleted = design.apply(record["sequence"], "DNA", record["features"], [
@@ -477,6 +529,8 @@ def test_genbank_design_export_recalculates_cds_and_keeps_provenance(tmp_path):
     result = design.apply(base["seq"], "DNA", base["features"], [
         {"type": "replace", "start": 4, "end": 6, "value": "TCT", "reason": "Synthetic translation check."},
     ])
+    signal_after_design = next(feature for feature in result["features"] if feature["type"] == "sig_peptide")
+    assert signal_after_design["qualifiers"]["translation"] == ["MS"]
 
     output = design.genbank_bytes(base, result, "Designed synthetic CDS", "Verify translated GenBank output.")
     destination = tmp_path / "designed.gb"
