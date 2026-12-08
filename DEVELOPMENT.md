@@ -2465,3 +2465,15 @@ Project登録とGenBank出力の元データ照合を共通化した。元配列
 回帰319件通過（21.73秒）。ProjectとLibraryを元にした下書きで、注釈・分子種・トポロジーを個別に変えた計6ケースは、登録とGenBank出力の両方を止めた。出力ダイアログを開かず、登録済みProjectの要約も変わらなかった。GUI再走では同じ部品ID・原本ハッシュ・配列を保ったまま、検証用 `.ail` の注釈だけを削った。正しいLibraryを開き直すと、同じ編集履歴から登録し、GenBankの全CDSと成熟領域を再照合できた。
 
 配布版を作り直し、最新EXEで同じGUI再走を行った。WebView2 158.0.4370.61、初回・復元後ともページ例外0、正常終了。Libraryの注釈だけを変更した画面で、登録とGenBank出力が「The Design source changed」で停止することを確認した。正しいLibraryへ戻した後のFASTA再出力、GenBankの全CDS `MPAMA*` と成熟領域10–15の `MA`、移動後Redo、設計意図の復元、別Projectで下書きが消えることも通過した。[ソース版JSON](docs/evidence/windows/priority-four/design-source-validation-20261206/source.json)、[配布版JSON](docs/evidence/windows/priority-four/design-source-validation-20261206/package.json)、[注釈不一致時の画面](docs/evidence/windows/priority-four/design-source-validation-20261206/design-source-guard.png)。回帰319件は21.73秒で通過済み。配布ZIP 51,109,273 bytes、SHA-256 `7289a73fc9d665e14703a2fe7971e6c0bdc6c2c71d3b44846a58542496b4fd07`。`dist/` は展開版とZIP各1つ。専用GUI一時領域は終了後0件、C:空き2,105,421,824 bytes。証拠は合成 `.ail` / `.gb` に限り、研究者の実資料と全設計入力形式は未判定。
+
+## 2026-12-08 公開SnapGene fixtureでLibrary・Design・納品まで再走
+
+変更前スコープはQ6・Q15・Q26、R-12・R-14・R-33・R-34・R-36、AC-11・AC-16、V-02・V-09・V-12。目的は、注釈付きSnapGene DNAを端末内で読み、Libraryへ登録し、Project配列との比較・再利用からDesign差分確認と配列出力まで同じ入力を通すことである。Biopython 1.88の公開テストfixture `sample-d.dna` と `looped_feature.dna` だけを隔離一時領域に取得し、抗体研究データとして扱わない。
+
+正常例はsample-Dの配列・4注釈・線状トポロジー・原本SHAをProjectとLibraryで照合し、既存Sequencesビューで一致比較、指定した候補へ再利用、201塩基位置への1塩基挿入の前後差、FASTA配列とGenBank再読込結果を検証する。境界例は環状fixtureの原点をまたぐ複合注釈、strand未指定／bothをGenBankで近似せざるを得ない状態で、原本由来の修飾情報・警告・位置を勝手に確定しないこと。実測は現行ソース版と配布EXEのGUI操作、Project/Libraryの保存値、出力バイト・再読込を照合する。既存 `tests/library_replay.py` を再利用し、入力 fixture・出力・隔離WebView2は一時領域に置く。保存する証拠は再走JSONと要求確認に必要な画面に絞り、実研究資料の受入やAC-11/16全体の合格とは区別する。
+
+実測結果：公式の [Biopython 1.88 SnapGene test fixtures](https://github.com/biopython/biopython/tree/biopython-188/Tests/SnapGene) を一時領域へ取得し、SHA-256を固定値と照合した。`sample-d.dna` は15,730 bytes、1,000 nt、linear、4注釈、SHA-256 `9f2b69c06c2a49f23bd41d02672fbd4ee037ce8b575e754be79bac9834130fa3`。`looped_feature.dna` はcircular、10 nt、原点をまたぐ注釈区間 `[3,10), [1,2)`、SHA-256 `4812fccc232c3d3b7874e70b92e2bf252d9cb2052d98e7f90348b73c03877e11`。
+
+ソース版・配布EXEの `tests/library_replay.py --snapgene-directory` GUI再走は両方 `pass=true`、ページ例外0、WebView2 158.0.4370.61。sample-DをProjectとLibraryに別々に取り込み、配列・注釈・topology・原本バイト・ハッシュを照合。Libraryを閉じて再度開き、SequencesペインでProjectとの100%一致比較を確認した。明示した候補への再利用では原本・注釈・hash由来を保持。DesignではLibrary配列の201塩基位置にAを挿入し、差分と履歴を表示して候補へ登録。FASTAは1,001 ntの設計配列と一致（配列SHA-256 `bb452a5049328b609682408469b5e14c84835ae72fa433dd8690a77574984156`）。GenBankは再読込後に配列・4注釈・linear topologyを照合し、原本hash・設計意図を保持（出力SHA-256 `7de8605b057a6a65f2b6b0dfd080c38b14da509f26d5f92dd17e96a63b20963e`）。円状の境界fixtureはLibraryの再開後もtopology・区間順・原本バイトを維持した。ソース／配布JSONの主要値は一致する。
+
+受入範囲はこの公開fixtureと操作経路に限る。研究者の実 `.dna`、Excel、全SnapGene修飾・qualifier種、未知strandを含む円状データのGUI Design出力、実案件のAC-11/AC-16全条件、配列と実構造の往復は未確認。初回のUTF-8ラッパー再走ではLibraryを開き直す際にアプリプロセス終了（`StackOverflowException`）とダイアログ消失を一度記録した。続く計測付きソース版および配布版の再走は同じ操作を通過し、障害は再現していない。原因未特定として残し、全体受入合格とはしない。
