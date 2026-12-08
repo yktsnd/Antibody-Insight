@@ -470,8 +470,24 @@ class Desktop:
                 raise ValueError("Choose a valid Design source.")
             result = design_data.apply(base["seq"], base.get("kind"), base.get("features", []), operations,
                                        topology=base.get("topology"))
+            if base.get("kind") == "DNA":
+                from . import codon_metrics
+                result["codon_options"] = codon_metrics.feature_options(
+                    {"kind": "DNA", "seq": result["sequence"], "features": result["features"]})
             result.update(self._design_quality(result, base, candidate_id))
             return result
+
+    def design_codon_candidate(self, session, base, operations, feature_index, host):
+        with self._lock:
+            self._check(session)
+            self._check_design_base(session, base,
+                                    missing_library="Open the original Library before using this Design source.")
+            current = design_data.apply(base["seq"], base["kind"], base.get("features", []), operations,
+                                        topology=base.get("topology"))
+            detail = {"id": base["id"], "kind": base["kind"], "seq": current["sequence"],
+                      "features": current["features"], "filename": base["filename"], "hash": base["hash"]}
+            from . import codon_metrics
+            return codon_metrics.propose_cai_recode(detail, feature_index, host)
 
     def _check_design_base(self, session, base, *, missing_library):
         if not isinstance(base, dict) or base.get("dataset") not in {"Project", "Library"}:

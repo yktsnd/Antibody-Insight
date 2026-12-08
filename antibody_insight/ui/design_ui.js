@@ -71,15 +71,46 @@
     for (const [index, operation] of draft.operations.entries()) {
       const row = node("tr"), source = operation.source
         ? operation.source.label + " · SHA-256 " + operation.source.source_hash : operation.reason || "—";
-      for (const value of [String(index + 1), operation.type, operation.start === operation.end
-        ? String(operation.start) : operation.start + "–" + operation.end]) row.append(node("td", value));
-      const change = node("td"), before = node("span", operation.before || "∅"), after = node("span", operation.after || "∅");
-      before.className = "design-diff-before"; after.className = "design-diff-after";
-      change.append(before, document.createTextNode(" → "), after); row.append(change, node("td", source));
+      const recode = operation.type === "codon_recode";
+      const position = recode ? operation.feature_label + " · " + (operation.feature_location || "annotated CDS")
+        : operation.start === operation.end ? String(operation.start) : operation.start + "–" + operation.end;
+      for (const value of [String(index + 1), recode ? "CAI-guided recoding" : operation.type, position])
+        row.append(node("td", value));
+      const change = node("td");
+      if (recode) {
+        const before = operation.scores_before?.cai, after = operation.scores_after?.cai;
+        change.textContent = String(operation.changed_codons || operation.codon_changes?.length || 0) +
+          " synonymous codons · CAI " + (Number.isFinite(before) ? before.toFixed(4) : "—") +
+          " → " + (Number.isFinite(after) ? after.toFixed(4) : "—");
+      } else {
+        const before = node("span", operation.before || "∅"), after = node("span", operation.after || "∅");
+        before.className = "design-diff-before"; after.className = "design-diff-after";
+        change.append(before, document.createTextNode(" → "), after);
+      }
+      row.append(change, node("td", source));
       if (operation.source && operation.reason) row.cells[4].textContent += " · " + operation.reason;
       body.append(row);
     }
     table.append(body); box.append(table);
+  }
+
+  function renderCodonOptions() {
+    const fieldset = by("designCodonTools"), select = by("designCodonFeature");
+    fieldset.hidden = !draft || draft.base.kind !== "DNA";
+    const previous = select.value;
+    select.replaceChildren(opt("Choose a verified annotated CDS", ""));
+    for (const item of result?.codon_options || []) {
+      const choice = opt(item.label + " · " + item.length + " aa" + (item.available ? "" : " · unavailable"), item.index);
+      choice.disabled = !item.available;
+      if (item.reason) choice.title = item.reason;
+      select.append(choice);
+    }
+    if ([...select.options].some(option => option.value === previous)) select.value = previous;
+    const disabled = !draft || draft.base.kind !== "DNA" || Boolean(draft.committedComponent) ||
+      !select.value || select.selectedOptions[0]?.disabled;
+    select.disabled = !draft || draft.base.kind !== "DNA" || Boolean(draft.committedComponent);
+    by("designCodonHost").disabled = select.disabled;
+    by("generateDesignCodons").disabled = Boolean(disabled);
   }
 
   function displayChangeValue(value) {
@@ -108,6 +139,38 @@
     if (base.exact && base.position) box.dataset.basePosition = String(base.position);
     else box.removeAttribute("data-base-position");
 
+    if (operation.type === "codon_recode") {
+      const heading = node("div"); heading.className = "design-latest-heading";
+      heading.append(node("strong", "Latest edit"), node("span", "CAI-guided synonymous recoding · " +
+        (operation.host_label || operation.host || "selected") + " reference"));
+      heading.append(node("small", (operation.feature_label || "CDS") + " · " +
+        (operation.feature_location || "annotated coding region")));
+      box.append(heading);
+      const before = operation.scores_before || {}, after = operation.scores_after || {};
+      const format = value => Number.isFinite(value) ? value.toFixed(4) : "—";
+      box.append(node("p", (operation.changed_codons || 0) + " synonymous codons changed · protein translation SHA-256 " +
+        (operation.translation_sha256_before === operation.translation_sha256_after ? "unchanged" : "changed")));
+      box.append(node("p", "CAI " + format(before.cai) + " → " + format(after.cai) +
+        " · tAI " + format(before.tai) + " → " + format(after.tai) +
+        " · CDS GC " + format(before.gc_percent) + "% → " + format(after.gc_percent) + "%"));
+      const changes = operation.codon_changes || [];
+      if (changes.length) {
+        const details = node("details"), summary = node("summary", "Inspect changed codons · " + changes.length);
+        const table = node("table"), header = node("tr");
+        for (const title of ["Residue", "Source bases", "Before", "After"]) header.append(node("th", title));
+        const thead = node("thead"); thead.append(header); table.append(thead);
+        const body = node("tbody");
+        for (const change of changes) {
+          const row = node("tr");
+          for (const value of [String(change.residue), (change.positions || []).join(", "), change.before, change.after])
+            row.append(node("td", value));
+          body.append(row);
+        }
+        table.append(body); details.append(summary, table); box.append(details);
+      }
+      box.append(node("small", operation.method || "Reference-relative design rule; not an expression prediction."));
+      return;
+    }
     const action = {insert: "Insert before", replace: "Replace from", delete: "Delete from"}[operation.type] || operation.type;
     const heading = node("div"); heading.className = "design-latest-heading";
     heading.append(node("strong", "Latest edit"), node("span", action + " working position " + operation.start));
@@ -166,6 +229,7 @@
     if (!workingLength) return {position: null, exact: false};
     for (let index = operations.length - 2; index >= 0; index--) {
       const operation = operations[index], start = operation.start;
+      if (operation.type === "codon_recode") continue;
       const beforeLength = String(operation.before || "").length;
       const afterLength = String(operation.after || "").length;
       if (mapped < start) continue;
@@ -176,7 +240,8 @@
       }
     }
     const latest = operations[operations.length - 1];
-    if (latest.before && draft.base.seq.slice(mapped - 1, mapped - 1 + latest.before.length) !== latest.before)
+    if (latest.type !== "codon_recode" && latest.before &&
+        draft.base.seq.slice(mapped - 1, mapped - 1 + latest.before.length) !== latest.before)
       exact = false;
     if (mapped < 1 || mapped > draft.base.seq.length + 1) exact = false;
     return {position: mapped, exact};
@@ -209,11 +274,12 @@
     const operation = operations.length ? operations[operations.length - 1] : null;
     if (!operation) return true;
     const afterLength = String(operation.after || "").length;
-    const designPosition = afterLength
+    const recodePosition = operation.type === "codon_recode" ? operation.codon_changes?.[0]?.positions?.[0] : null;
+    const designPosition = recodePosition || (afterLength
       ? operation.start + Math.min(afterLength - 1, Math.floor(afterLength / 2))
-      : Math.min(operation.start, result.sequence.length);
+      : Math.min(operation.start, result.sequence.length));
     let focused = scrollSequenceTo(by("designFinalSequence"), result.sequence, designPosition);
-    const base = toBasePosition(operation.start, operations);
+    const base = toBasePosition(designPosition, operations);
     if (base.exact && base.position && draft.base.seq.length)
       focused = scrollSequenceTo(by("designBaseSequence"), draft.base.seq, base.position) || focused;
     return focused;
@@ -350,6 +416,7 @@
       by("compareDesignBase").disabled = true;
       renderResult();
     }
+    renderCodonOptions();
     rendering = false;
   }
 
@@ -428,6 +495,16 @@
       by("designReason").value = "";
       if (type !== "delete") by("designValue").value = "";
       msg("Design change applied and saved in the Project view state.");
+    } catch (error) { report(error); }
+  }
+
+  async function generateCodonCandidate() {
+    if (!draft || draft.committedComponent || !by("designCodonFeature").value) return;
+    try {
+      const operation = await api().design_codon_candidate(project.session, draft.base, draft.operations,
+        Number(by("designCodonFeature").value), by("designCodonHost").value);
+      await setOperations([...draft.operations, operation]);
+      msg("CAI-guided synonymous candidate added to the Design draft. Review translation and each changed codon.");
     } catch (error) { report(error); }
   }
 
@@ -589,6 +666,9 @@
   by("loadDesignBase").addEventListener("click", startFromSelection);
   by("newDesign").addEventListener("click", newDesign);
   by("applyDesignEdit").addEventListener("click", applyEdit);
+  by("generateDesignCodons").addEventListener("click", generateCodonCandidate);
+  by("designCodonFeature").addEventListener("change", renderCodonOptions);
+  by("designCodonHost").addEventListener("change", renderCodonOptions);
   by("designOperation").addEventListener("change", operationChanged);
   by("undoDesignEdit").addEventListener("click", removeLast);
   by("redoDesignEdit").addEventListener("click", redoLast);

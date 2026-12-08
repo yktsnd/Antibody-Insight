@@ -198,6 +198,57 @@ def test_project_design_commit_retains_base_changes_intent_and_sequence(design_w
     assert hashlib.sha256(source).hexdigest() == component["hash"]
 
 
+def test_cai_guided_design_candidate_is_previewed_committed_exported_and_traceable(
+        design_workspace, tmp_path, monkeypatch):
+    desktop, path, _, _ = design_workspace
+    fixture = Path("tests/fixtures/cds_join_boundary.gb")
+    component_id, = project.commit(path, imports.parse_file(fixture))
+    source = project.component_detail(path, component_id)
+    base = desktop.design_source(desktop._session, component_id)
+    feature_index = next(index for index, feature in enumerate(source["features"])
+                         if feature["type"] == "CDS")
+    initial = desktop.design_preview(desktop._session, base, [])
+    assert next(row for row in initial["codon_options"] if row["index"] == feature_index)["available"] is True
+
+    operation = desktop.design_codon_candidate(desktop._session, base, [], feature_index, "human")
+    preview = desktop.design_preview(desktop._session, base, [operation], source["candidate"])
+    assert preview["sequence"] != source["seq"]
+    assert preview["cds"][0]["translation"] == source["features"][feature_index]["translation"]
+    assert preview["aa_component_count"] == 0
+    assert preview["operations"][0]["changed_codons"] == operation["changed_codons"]
+    assert preview["operations"][0]["reference_profile_matches"] is True
+
+    committed = desktop.design_commit(desktop._session, base, [operation],
+                                      "Compare a transparent host-reference codon design.",
+                                      source["candidate"], "CAI-guided heavy chain")
+    result = project.component_detail(path, committed["component_id"])
+    assert result["seq"] == preview["sequence"]
+    assert result["features"][feature_index]["parts"] == source["features"][feature_index]["parts"]
+    history = next(row for row in committed["project"]["design_history"]
+                   if row["component"] == result["id"])
+    recorded = history["operations"][0]
+    assert history["base_hash"] == base["hash"]
+    assert history["intent"] == "Compare a transparent host-reference codon design."
+    assert recorded["reference_profile_sha256"] == operation["reference_profile_sha256"]
+    assert recorded["feature_sha256"] == operation["feature_sha256"]
+    assert recorded["before_cds"] == operation["before_cds"]
+    assert recorded["after_cds"] == operation["after_cds"]
+    assert recorded["translation_sha256_before"] == recorded["translation_sha256_after"]
+
+    fasta = tmp_path / "cai-guided.fna"
+    monkeypatch.setattr(desktop, "_choose", lambda *_: fasta)
+    assert desktop.export_design_fasta(desktop._session, base, [operation], history["intent"], result["label"])
+    assert imports.parse_file(fasta, "DNA")["records"][0]["sequence"] == preview["sequence"]
+
+    genbank = tmp_path / "cai-guided.gb"
+    monkeypatch.setattr(desktop, "_choose", lambda *_: genbank)
+    assert desktop.export_design_genbank(desktop._session, base, [operation], history["intent"], result["label"])
+    exported = imports.parse_file(genbank)["records"][0]
+    exported_cds = next(feature for feature in exported["features"] if feature["type"] == "CDS")
+    assert exported["sequence"] == preview["sequence"]
+    assert exported_cds["translation"] == source["features"][feature_index]["translation"]
+
+
 def test_library_part_can_be_inserted_and_design_revalidates_source(design_workspace):
     desktop, path, library_path, part_id = design_workspace
     summary = project.summary(path)
