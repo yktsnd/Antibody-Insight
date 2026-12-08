@@ -2514,3 +2514,19 @@ Designのプレビュー・Project登録・GenBank出力が同一のトポロジ
 `tests/test_design.py` の円状・線状・曖昧方向・reverse strand・GenBank再読込を含む回帰を実行し、323件通過（20.21秒）。公式Biopython 1.88 SnapGene fixtureを使った統合GUI再走はソース版と再ビルドした配布EXEの双方で `pass=true`、ページ例外0、WebView2 158.0.4370.61。環状10 ntの公開fixtureに位置1でCを挿入し、11 nt、円状topology、原点跨ぎfeature `[[4,11,null],[1,3,null]]`、SnapGene方向未指定、原本SHA-256、編集意図をGenBank再読込後とProject登録後に照合した。GenBank出力SHA-256は両版 `700c488b1aea88165a923dc432f58ad28c4a377d1087647d972347dff9dc6fa3`。逆鎖の抽出配列も挿入前 `TTAAC` から挿入塩基のreverse-complementを挟んだ `TTGAAC` となり、GenBank再読込後に一致することを単体試験で確認。両版の目視画面と再走JSONは[証拠フォルダ](docs/evidence/windows/priority-four/circular-origin-insert-20261208/)へ保存した。
 
 今回の証拠は公開fixtureと合成Projectに限る。研究者の実 `.dna` / Excel、全SnapGene qualifier・方向・fuzzy区間の組合せ、Structureとの往復、AC-11・AC-16全条件は未確認のままであり、この変更のみで受入全体の合格とはしない。配布ZIPは51,111,151 bytes、SHA-256 `58fecf8a18be6537b54d97c3361fe223f4946fde31c648d4468a0cf87474908b`。終了時のC:空きは1,909,817,344 bytes。
+
+## 2026-12-08 DesignのCAI参照配列生成（変更前スコープ）
+
+Q6・Q15、R-14・R-36、AC-04・AC-16、V-07・V-09・V-12。対象操作はDesignで検証済み注釈CDSを選び、明示したHumanまたはMouseの同梱参照に対して、各残基を同義コドンのままCAI最大となる配列へ置き換えること。これは参照相対のin-silico候補生成であり発現量改善予測とは扱わない。通常例は標準遺伝暗号の検証済みCDSについて、正鎖・逆鎖・複合/原点跨ぎfeatureを入力し、元/変更DNA、翻訳一致、CAI・tAI・GC差、注釈・末端stop・トポロジー・由来hash・設計履歴を画面と保存後に照合する。境界例は未知鎖向き、曖昧塩基、未検証翻訳、未対応遺伝暗号、対応参照がない場合で、推測せず変更を拒否する。実測には公開GDPa1を使い、出典外の実験条件・測定値を付けない。正常なGUI生成、Design差分確認、明示確定、FASTA/GenBank出力・再読込、別プロセス再開を確認する。大規模負荷試験、AC-23、研究者本人の受入は対象外。
+
+## 2026-12-08 DesignのCAI参照配列生成（実装・実測）
+
+`codon_metrics.py` に、検証済みCDSの翻訳順コドン位置を使う決定的な同義置換を追加した。選択した同梱Human/Mouse RefSeqゲノム全CDS頻度で各アミノ酸の最大頻度コドンを使い、最大値が同率なら入力コドンを維持する。Design履歴に入力/出力CDS、CDS featureのSHA-256、コドン対応、由来・参照プロファイルのhash、手法版、前後指標、翻訳hashを固定し、再開・再計算時に照合する。再生時は入力全配列hash、CDS翻訳・位置、feature全体、参照metadataとscore、変更台帳の一致も検証し、変更済み入力・注釈・履歴の不一致を拒否する。正鎖、逆鎖、join、codon_start offset、未知鎖・翻訳不一致・曖昧配列のケースを単体とDesign統合試験で確認した。
+
+Design Workbenchへ検証済みCDSと参照の選択、候補生成、残基ごとの変更一覧、CAI/tAI/GCの前後比較を追加した。候補追加前に利用者が配列差を確認し、候補と意図を明示してProjectへ登録する。別プロセス再開後も同じ配列、計算値、Plotの対象を復元した。`GDPa1-230` の公開GDPa1 v1.2行では、Human候補が249 codon/309 ntを同義変更しCAI 0.8310→1.0000、tAI 0.3342→0.3959、CDS GC 53.0758→61.3019%。Mouse候補は246 codon/306 ntを同義変更しCAI 0.8084→1.0000、tAI 0.1553→0.1904、GC 53.0758→62.6609%。双方で重鎖翻訳のSHA-256が入力と一致し、実験値は0件。測定ではなく、同梱したRefSeq genomic CDS頻度に対する再現可能なスコア最適化であり、発現量・CHO適合性の予測ではない。
+
+公開CSVは外部一時領域だけに取得し、GUIは外部HTTP要求0件。ソースGUIと `dist/AntibodyInsight/AntibodyInsight.exe` の双方で候補生成、差分、FASTA出力/再読込、保存、別プロセス再開後の指標・Plotを確認した。FASTAの出力hashも双方で一致した。元CSVからは線状/円状topologyが分からないためGenBank出力は双方で拒否され、配列出力時に topology を推測しないことを確認した。GenBankの実出力・再読込は、別の既知topology fixtureを用いる `tests/test_design.py` で確認している。このGDPa1行には成熟切断境界がなく、全長重鎖翻訳の一致だけを確認した。証拠は[GUI統合JSON](docs/evidence/windows/priority-four/cai-guided-design-20261208/codon-design-replay.json)、[Human Design画面](docs/evidence/windows/priority-four/cai-guided-design-20261208/package/codon-design-preview-human.png)、[Mouse Design画面](docs/evidence/windows/priority-four/cai-guided-design-20261208/package/codon-design-preview-mouse.png)、[再開後](docs/evidence/windows/priority-four/cai-guided-design-20261208/package-restart/codon-workflow-after-restart.png)。
+
+最終回帰は330件通過（21.25秒）。`node --check` と `git diff --check` も通過。配布EXEは14,143,844 bytes、SHA-256 `a587931d676dfe9de8587ea56468f680bb62d209e14ee674fb5a121630c2aef7`。配布ZIPは51,122,466 bytes、SHA-256 `06d3f5710bf32b9b217f3e0faa7cb72188e857265238e1d5826f81796a7b9630`。確認時のC:空きは1,861,623,808 bytesで、GDPa1 CSVとFASTA出力の一時領域が消去されたことを確認した。
+
+本記録はR-36全体またはAC-04/16全条件の合格を意味しない。利用可能な参照はHuman/Mouseのみで、CHO等の宿主別プロファイル、コドン以外の最適化目的、SP付替えと由来確認、HC/LC組合せ、CDR移植、プラスミド組込み、一括変異生成は別途実装・検証が必要。GDPa1の成熟境界が未注釈であるため成熟AA配列の同一性もここでは判定していない。対応する残課題を維持する。

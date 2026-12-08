@@ -287,6 +287,8 @@ def apply(base, kind, features, operations, topology=None):
     ledger = []
     frameshift_warnings = []
     annotation_warnings = []
+    from . import codon_metrics
+
     for index, raw in enumerate(operations, 1):
         if not isinstance(raw, dict):
             raise ValueError(f"Design operation {index} is invalid.")
@@ -296,7 +298,16 @@ def apply(base, kind, features, operations, topology=None):
         value = raw.get("value", "")
         if not isinstance(start, int) or start < 1:
             raise ValueError(f"Design operation {index} needs a one-based position.")
-        if operation == "insert":
+        codon_recode = None
+        if operation == "codon_recode":
+            if kind != "DNA":
+                raise ValueError("Codon recoding requires an annotated DNA source.")
+            codon_recode = codon_metrics.replay_cai_recode(current, annotations, raw)
+            start, end = codon_recode["start"], codon_recode["end"]
+            before, after = codon_recode["before_cds"], codon_recode["after_cds"]
+            recorded_end = end
+            current = codon_recode["sequence"]
+        elif operation == "insert":
             if start > len(current) + 1:
                 raise ValueError(f"Design insertion {index} is outside the sequence.")
             insertion = normalize_sequence(value, kind)
@@ -348,6 +359,18 @@ def apply(base, kind, features, operations, topology=None):
             raise ValueError("Designed sequence exceeds the 24 MiB input limit.")
         entry = {"type": operation, "start": start, "end": recorded_end,
                  "before": before, "after": after, "value": after, "reason": reason}
+        if codon_recode is not None:
+            entry.update({key: raw[key] for key in (
+                "feature_index", "feature_label", "feature_location", "feature_sha256", "host", "host_label",
+                "reference_profile_sha256", "reference_source", "reference_population",
+                "reference_object_id", "reference_cds_count", "reference_source_sha256",
+                "reference_source_url", "method_version", "method", "input_sequence_sha256",
+                "protein_sha256", "before_cds", "after_cds", "translation_sha256_before", "translation_sha256_after",
+                "scores_before", "scores_after") if key in raw})
+            entry.update({key: codon_recode[key] for key in (
+                "codon_changes", "changed_codons", "changed_bases", "scores_before",
+                "scores_after", "translation_sha256_before", "translation_sha256_after")})
+            entry["reference_profile_matches"] = codon_recode["reference_matches"]
         source = raw.get("source")
         if source is not None:
             if not isinstance(source, dict) or not all(isinstance(source.get(key), str) for key in ("id", "label", "source_hash")):

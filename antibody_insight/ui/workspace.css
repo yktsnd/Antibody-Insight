@@ -432,6 +432,14 @@ footer {
 .design-operation>label{display:grid;gap:3px;margin:5px 0;font-size:11px;color:var(--secondary)}
 .design-operation input{font-size:12px}
 .design-operation .strip{margin:5px 0 1px}
+.design-codon-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-bottom:5px}
+.design-codon-controls label{display:grid;gap:3px;font-size:11px;color:var(--secondary)}
+.design-codon-controls select{min-width:0;width:100%}
+#designCodonTools>small{display:block;margin-top:5px;color:var(--secondary);font-size:10px;line-height:1.4}
+#designLatestEdit details{max-height:220px;overflow:auto;margin:5px 0}
+#designLatestEdit table{width:100%;border-collapse:collapse;font-size:10px}
+#designLatestEdit th,#designLatestEdit td{padding:3px 5px;border-bottom:1px solid var(--line);text-align:left}
+#designLatestEdit td:nth-child(2),#designLatestEdit td:nth-child(3),#designLatestEdit td:nth-child(4){font-family:Consolas,monospace}
 #designEditor h2,#designReview h2{margin:9px 0 4px;font-size:12px}
 #designLedger{overflow:auto}
 #designLedger table{width:100%;border-collapse:collapse;font-size:11px}

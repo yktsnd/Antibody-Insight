@@ -6,11 +6,12 @@ import pytest
 from Bio.Data import CodonTable
 from Bio.SeqUtils import CodonAdaptationIndex
 
-from antibody_insight import codon_metrics, desktop, imports, project
+from antibody_insight import codon_metrics, desktop, design, imports, project
 
 
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURES = ROOT / "tests" / "fixtures"
+TABLE = CodonTable.unambiguous_dna_by_id[1]
 
 
 def load_detail(path):
@@ -169,3 +170,66 @@ def test_analysis_cannot_be_saved_against_another_sequence_hash(tmp_path):
     result["input"]["sequence_sha256"] = "0" * 64
     with pytest.raises(ValueError, match="sequence changed"):
         project.commit_codon_analysis(db, detail["id"], result)
+
+
+@pytest.mark.parametrize("filename", ["cds_plus.gb", "cds_reverse.gb", "cds_join_boundary.gb", "cds_codon_start_2.gb"])
+def test_cai_guided_recode_preserves_translation_frame_and_feature_coordinates(filename):
+    detail, index = load_detail(FIXTURES / filename)
+    feature = detail["features"][index]
+    proposal = codon_metrics.propose_cai_recode(detail, index, "human")
+    designed = design.apply(detail["seq"], "DNA", detail["features"], [proposal])
+    replayed = design.apply(detail["seq"], "DNA", detail["features"], designed["operations"])
+    updated, _coding, protein, codons = codon_metrics._codon_sequence(
+        {**detail, "seq": designed["sequence"], "features": designed["features"]}, index)
+
+    assert designed["sequence"] == replayed["sequence"]
+    assert protein == "MA"
+    assert codons == [proposal["after_cds"][i:i + 3] for i in range(0, len(proposal["after_cds"]), 3)]
+    assert updated["parts"] == feature["parts"]
+    assert designed["length"] == len(detail["seq"])
+    assert proposal["translation_sha256_before"] == proposal["translation_sha256_after"]
+    assert proposal["scores_after"]["cai"] == pytest.approx(1.0)
+    assert designed["operations"][0]["reference_profile_matches"] is True
+    assert designed["operations"][0]["codon_changes"] == proposal["codon_changes"]
+
+    changed_positions = {position for change in proposal["codon_changes"] for position in change["positions"]}
+    assert all(before == after for position, (before, after) in enumerate(
+        zip(detail["seq"], designed["sequence"], strict=True), 1) if position not in changed_positions)
+    assert all(TABLE.forward_table[change["before"]] == TABLE.forward_table[change["after"]]
+               for change in proposal["codon_changes"])
+    counts = codon_metrics.reference("human")["codon_reference"]["codon_counts"]
+    assert all(counts[codon] == max(counts[item] for item, aa in TABLE.forward_table.items()
+                                    if aa == TABLE.forward_table[codon]) for codon in codons)
+
+
+def test_cai_guided_recode_rejects_unknown_strand_and_nonsynonymous_saved_codon():
+    detail, index = load_detail(FIXTURES / "cds_plus.gb")
+    unknown = {**detail, "features": [dict(item) for item in detail["features"]]}
+    unknown["features"][index]["parts"] = [[start, end, None]
+                                              for start, end, _strand in unknown["features"][index]["parts"]]
+    with pytest.raises(ValueError, match="known strand direction"):
+        codon_metrics.propose_cai_recode(unknown, index, "human")
+
+    proposal = codon_metrics.propose_cai_recode(detail, index, "human")
+    proposal["after_cds"] = "ATGAAA"
+    with pytest.raises(ValueError, match="changes the translated amino-acid sequence"):
+        design.apply(detail["seq"], "DNA", detail["features"], [proposal])
+
+
+def test_cai_guided_recode_rejects_changed_source_and_tampered_change_ledger():
+    detail, index = load_detail(FIXTURES / "cds_plus.gb")
+    proposal = codon_metrics.propose_cai_recode(detail, index, "human")
+
+    changed_source = "A" + detail["seq"][1:]
+    with pytest.raises(ValueError, match="source sequence changed"):
+        design.apply(changed_source, "DNA", detail["features"], [proposal])
+
+    changed_features = [dict(feature) for feature in detail["features"]]
+    changed_features[index] = {**changed_features[index], "qualifiers": {
+        **changed_features[index].get("qualifiers", {}), "note": ["Changed after candidate generation"]}}
+    with pytest.raises(ValueError, match="annotated CDS changed"):
+        design.apply(detail["seq"], "DNA", changed_features, [proposal])
+
+    tampered = {**proposal, "codon_changes": proposal["codon_changes"][:-1]}
+    with pytest.raises(ValueError, match="change ledger"):
+        design.apply(detail["seq"], "DNA", detail["features"], [tampered])

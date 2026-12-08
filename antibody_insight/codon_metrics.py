@@ -14,6 +14,7 @@ from Bio.Seq import Seq
 REFERENCE_PATH = Path(__file__).with_name("data") / "codon_references.json"
 METHOD_VERSION = ("CAI-Sharp-Li-1987-relative-adaptiveness-v1; "
                   "tAI-dos-Reis-2004-optimized-eukaryotic-v1; GC-whole-CDS-v1")
+CAI_RECODE_METHOD_VERSION = "maximum-reference-frequency-synonym-v1"
 SOFTWARE_VERSION = "Antibody Insight codon metrics 1 · Biopython " + biopython_version
 S_VALUES = {"G:T": 0.41, "I:C": 0.28, "I:A": 0.9999, "T:G": 0.68}
 INOSINE_A34_ISOTYPES = {"Ala", "Arg", "Ile", "Leu", "Pro", "Ser", "Thr", "Val"}
@@ -261,3 +262,231 @@ def calculate(detail, feature_index, host):
         "zero_tai_weight_codons": zero_codons,
         "interpretation": "Reference-relative sequence indices; not measured expression, tRNA abundance, or a host-specific expression prediction.",
     }
+
+
+def _codon_scores(codons, host):
+    profile = reference(host)
+    cai = _cai(codons, profile["codon_reference"]["codon_counts"])
+    tai_weights, zero_codons = _tai_weights(profile["trna_reference"]["anticodon_counts"])
+    tai = _tai(codons, tai_weights)
+    gc_percent = 100 * sum(base in "GC" for codon in codons for base in codon) / (3 * len(codons))
+    return {"cai": cai, "tai": tai, "gc_percent": gc_percent,
+            "zero_tai_weight_codons": zero_codons}
+
+
+def _known_cds_strand(detail, feature_index):
+    features = detail.get("features", [])
+    if type(feature_index) is not int or not 0 <= feature_index < len(features):
+        raise ValueError("Select an annotated CDS.")
+    feature = features[feature_index]
+    parts = feature.get("parts", [])
+    if feature.get("type") != "CDS" or not parts or any(
+            not isinstance(part, (list, tuple)) or len(part) != 3 or part[2] not in {-1, 1}
+            for part in parts):
+        raise ValueError("Codon recoding needs a verified CDS with one known strand direction.")
+    strands = {part[2] for part in parts}
+    if len(strands) != 1:
+        raise ValueError("Codon recoding needs a verified CDS with one known strand direction.")
+    return next(iter(strands))
+
+
+def _feature_sha256(feature):
+    canonical = json.dumps(feature, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
+def propose_cai_recode(detail, feature_index, host):
+    """Choose the highest-frequency synonymous codon at each verified CDS residue.
+
+    This creates a transparent, reference-relative candidate. It is not an expression
+    prediction. Source nucleotides outside translated codons, including start/frame
+    offsets and a terminal stop, are left untouched.
+    """
+    strand = _known_cds_strand(detail, feature_index)
+    identity = analysis_identity(detail, feature_index, host)
+    feature, _coding, protein, codons = _codon_sequence(detail, feature_index)
+    profile = reference(host)
+    counts = profile["codon_reference"]["codon_counts"]
+    synonymous = defaultdict(list)
+    for codon, amino_acid in TABLE.forward_table.items():
+        synonymous[amino_acid].append(codon)
+
+    chosen = []
+    changes = []
+    from . import imports
+
+    source_positions = set()
+    for residue, codon in enumerate(codons, 1):
+        amino_acid = protein[residue - 1]
+        candidates = synonymous[amino_acid]
+        best_count = max(counts.get(candidate, 0) for candidate in candidates)
+        if best_count <= 0:
+            raise ValueError(f"The selected reference has no positive frequency for {amino_acid} synonyms.")
+        target = codon if counts.get(codon, 0) == best_count else min(
+            candidate for candidate in candidates if counts.get(candidate, 0) == best_count)
+        chosen.append(target)
+        if target == codon:
+            continue
+        positions = imports.codon_positions(feature, residue)
+        if len(positions) != 3 or len(set(positions)) != 3 or any(
+                position in source_positions or not 1 <= position <= len(detail["seq"])
+                for position in positions):
+            raise ValueError("The CDS codons do not have unique, exact source-base coordinates.")
+        source_positions.update(positions)
+        changes.append({"residue": residue, "positions": positions, "before": codon, "after": target})
+
+    after_cds = "".join(chosen)
+    if not changes:
+        raise ValueError("This CDS already uses a maximum-frequency synonymous codon at every position.")
+    sequence = list(detail["seq"])
+    for change in changes:
+        for position, base in zip(change["positions"], change["after"], strict=True):
+            sequence[position - 1] = base if strand == 1 else COMPLEMENT[base]
+    after_sequence = "".join(sequence)
+    after_detail = {**detail, "seq": after_sequence}
+    after_feature, _after_coding, after_protein, after_codons = _codon_sequence(after_detail, feature_index)
+    if after_protein != protein or after_codons != chosen:
+        raise ValueError("The proposed codons did not preserve the exact annotated translation.")
+
+    before_scores = _codon_scores(codons, host)
+    after_scores = _codon_scores(after_codons, host)
+    if after_scores["cai"] is not None and after_scores["cai"] + 1e-12 < (before_scores["cai"] or 0):
+        raise ValueError("The selected synonymous codons did not improve the chosen CAI reference score.")
+    changed_bases = sum(detail["seq"][position - 1] != after_sequence[position - 1]
+                        for change in changes for position in change["positions"])
+    profile_hash = profile["profile_sha256"]
+    return {
+        "type": "codon_recode", "feature_index": feature_index,
+        "feature_label": feature.get("label") or f"CDS {feature_index + 1}",
+        "feature_location": feature.get("location", ""),
+        "feature_sha256": _feature_sha256(feature),
+        "host": host, "host_label": "Human" if host == "human" else "Mouse",
+        "reference_profile_sha256": profile_hash,
+        "reference_source": profile["codon_reference"]["source"],
+        "reference_population": profile["codon_reference"]["population"],
+        "reference_object_id": profile["codon_reference"]["object_id"],
+        "reference_cds_count": profile["codon_reference"]["cds_count"],
+        "reference_source_sha256": profile["codon_reference"]["source_sha256"],
+        "reference_source_url": profile["codon_reference"]["source_url"],
+        "method_version": CAI_RECODE_METHOD_VERSION,
+        "method": ("At every translated residue, select a synonymous codon with the maximum count in the "
+                   "selected bundled RefSeq genome-wide CDS reference; retain the source codon on ties. "
+                   "This maximizes the app's reference-relative CAI for this profile; it is not an expression prediction."),
+        "before_cds": "".join(codons), "after_cds": after_cds,
+        "codon_changes": changes, "changed_codons": len(changes), "changed_bases": changed_bases,
+        "start": min(position for change in changes for position in change["positions"]),
+        "end": max(position for change in changes for position in change["positions"]),
+        "input_sequence_sha256": identity["input_sha256"],
+        "protein_sha256": hashlib.sha256(protein.encode("ascii")).hexdigest(),
+        "scores_before": before_scores, "scores_after": after_scores,
+        "translation_sha256_before": hashlib.sha256(protein.encode("ascii")).hexdigest(),
+        "translation_sha256_after": hashlib.sha256(after_protein.encode("ascii")).hexdigest(),
+        "reason": (f"CAI-guided synonymous recoding · {('Human' if host == 'human' else 'Mouse')} "
+                   "genome-wide RefSeq CDS reference; no expression prediction."),
+    }
+
+
+def replay_cai_recode(sequence, features, operation):
+    """Replay and verify a saved codon recode against the current annotated CDS."""
+    if not isinstance(operation, dict) or operation.get("method_version") != CAI_RECODE_METHOD_VERSION:
+        raise ValueError("This saved codon recoding method is not supported.")
+    host = operation.get("host")
+    feature_index = operation.get("feature_index")
+    if host not in {"human", "mouse"}:
+        raise ValueError("The saved codon recoding has an unsupported reference host.")
+    detail = {"kind": "DNA", "seq": sequence, "features": features}
+    strand = _known_cds_strand(detail, feature_index)
+    feature, _coding, protein, before_codons = _codon_sequence(detail, feature_index)
+    sequence_sha256 = hashlib.sha256(sequence.encode("ascii")).hexdigest()
+    protein_sha256 = hashlib.sha256(protein.encode("ascii")).hexdigest()
+    if operation.get("input_sequence_sha256") != sequence_sha256:
+        raise ValueError("The source sequence changed since this codon recoding was generated.")
+    if operation.get("protein_sha256") != protein_sha256:
+        raise ValueError("The source CDS translation changed since this codon recoding was generated.")
+    feature_label = feature.get("label") or f"CDS {feature_index + 1}"
+    if (operation.get("feature_label") != feature_label
+            or operation.get("feature_location") != feature.get("location", "")
+            or operation.get("feature_sha256") != _feature_sha256(feature)):
+        raise ValueError("The annotated CDS changed since this codon recoding was generated.")
+    if (operation.get("translation_sha256_before") != protein_sha256
+            or operation.get("translation_sha256_after") != protein_sha256):
+        raise ValueError("The saved codon recoding does not retain its verified translation hash.")
+    if operation.get("before_cds") != "".join(before_codons):
+        raise ValueError("The source CDS changed since this codon recoding was generated.")
+    after_cds = operation.get("after_cds")
+    if not isinstance(after_cds, str) or len(after_cds) != len(before_codons) * 3 or set(after_cds) - set("ACGT"):
+        raise ValueError("The saved codon recoding does not contain a complete unambiguous CDS translation.")
+    after_codons = [after_cds[index:index + 3] for index in range(0, len(after_cds), 3)]
+    if len(after_codons) != len(before_codons) or any(
+            TABLE.forward_table.get(before) != TABLE.forward_table.get(after)
+            for before, after in zip(before_codons, after_codons, strict=True)):
+        raise ValueError("The saved codon recoding changes the translated amino-acid sequence.")
+    changes = []
+    source_positions = set()
+    from . import imports
+
+    for residue, (before, after) in enumerate(zip(before_codons, after_codons, strict=True), 1):
+        if before == after:
+            continue
+        positions = imports.codon_positions(feature, residue)
+        if len(positions) != 3 or len(set(positions)) != 3 or any(
+                position in source_positions or not 1 <= position <= len(sequence)
+                for position in positions):
+            raise ValueError("The CDS codons do not have unique, exact source-base coordinates.")
+        source_positions.update(positions)
+        changes.append({"residue": residue, "positions": positions, "before": before, "after": after})
+    if operation.get("codon_changes") != changes or operation.get("changed_codons") != len(changes):
+        raise ValueError("The saved codon change ledger does not match the annotated CDS.")
+    if not changes:
+        raise ValueError("The saved codon recoding does not change any codons.")
+    start = min(position for change in changes for position in change["positions"])
+    end = max(position for change in changes for position in change["positions"])
+    if operation.get("start") != start or operation.get("end") != end:
+        raise ValueError("The saved codon recoding coordinates no longer match the annotated CDS.")
+
+    profile = reference(host)
+    reference_matches = operation.get("reference_profile_sha256") == profile["profile_sha256"]
+    scores_before = _codon_scores(before_codons, host)
+    scores_after = _codon_scores(after_codons, host)
+    if reference_matches:
+        source_reference = profile["codon_reference"]
+        recorded_reference = {
+            "reference_source": source_reference["source"],
+            "reference_population": source_reference["population"],
+            "reference_object_id": source_reference["object_id"],
+            "reference_cds_count": source_reference["cds_count"],
+            "reference_source_sha256": source_reference["source_sha256"],
+            "reference_source_url": source_reference["source_url"],
+        }
+        if any(operation.get(key) != value for key, value in recorded_reference.items()):
+            raise ValueError("The saved codon reference metadata does not match its recorded profile hash.")
+        if operation.get("scores_before") != scores_before or operation.get("scores_after") != scores_after:
+            raise ValueError("The saved codon metrics do not match their recorded reference profile.")
+        counts = profile["codon_reference"]["codon_counts"]
+        for amino_acid, codon in zip(protein, after_codons, strict=True):
+            family = [item for item, residue in TABLE.forward_table.items() if residue == amino_acid]
+            if counts.get(codon, 0) != max(counts.get(item, 0) for item in family):
+                raise ValueError("The saved codon recoding is not maximal for its recorded reference profile.")
+
+    result = list(sequence)
+    for change in changes:
+        for position, base in zip(change["positions"], change["after"], strict=True):
+            result[position - 1] = base if strand == 1 else COMPLEMENT[base]
+    result_sequence = "".join(result)
+    updated_detail = {"kind": "DNA", "seq": result_sequence, "features": features}
+    _updated_feature, _updated_coding, updated_protein, updated_codons = _codon_sequence(
+        updated_detail, feature_index)
+    if updated_protein != protein or updated_codons != after_codons:
+        raise ValueError("The saved codon recoding failed the source-coordinate translation check.")
+    changed_bases = sum(a != b for a, b in zip(sequence, result_sequence, strict=True))
+    if operation.get("changed_bases") != changed_bases:
+        raise ValueError("The saved changed-base count does not match the source-coordinate recoding.")
+    return {"sequence": result_sequence, "feature": feature,
+            "before_cds": "".join(before_codons), "after_cds": "".join(updated_codons),
+            "codon_changes": changes, "changed_codons": len(changes), "changed_bases": changed_bases,
+            "start": start, "end": end,
+            "reference_matches": reference_matches,
+            "scores_before": scores_before,
+            "scores_after": scores_after,
+            "translation_sha256_before": hashlib.sha256(protein.encode("ascii")).hexdigest(),
+            "translation_sha256_after": hashlib.sha256(updated_protein.encode("ascii")).hexdigest()}
