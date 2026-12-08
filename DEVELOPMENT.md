@@ -2564,3 +2564,15 @@ Q2-2・Q6・Q15・Q26、R-06・R-14・R-36、AC-06・AC-16・AC-17、V-07・V-09
 既存IMGT番号付けでC098/C099軽鎖をK鎖の完全ドメインとして割り当て、CDR1はsequence position 27–33、IMGTラベル `27, 28, 29, 30, 36, 37, 38` と照合した。GUIで `QSVSSSY`→`QSIGSSY` をsource版・配布EXE双方で適用し、Before/After、供与元とSHA-256、Project登録、別プロセス再開後の同じDesign意図・component・番号履歴を確認した。全215 aa配列SHA-256 `d8b4bb30c7386c5e34fc38bf30c2cdaafb2fb95f2c190f1a73534027c16313e9`。出力FASTAをBiopythonで読み直して配列完全一致、ファイルSHA-256 `6c3a7c813f95170a53c5ffbe35e6992b32348aa61db2ff9b5664ede67d87ba16`。両GUIはWebView2 158.0.4370.61、page errors 0、初回・再開後の非local HTTP 0。再開画面を目視確認した。結果は[source JSONと画面](docs/evidence/windows/priority-four/numbered-cdr-graft-20261209/source/light-chain/cdr-graft-replay.json)、[配布版JSONと画面](docs/evidence/windows/priority-four/numbered-cdr-graft-20261209/package/light-chain/cdr-graft-replay.json)。回帰334件通過（21.30秒）、JS構文と差分空白確認も通過。
 
 公開C098/C099は自然成熟系列であり、置換配列はin-silico比較に限る。AC-06は構造操作を含まず、AC-16はAA FASTAだけでDNA翻訳/GenBank未確認、AC-17/V-12は同Projectを再開した一例。V-07/V-09は既存Immunum 2.1.0のIMGT K割当とsequence mappingの部分確認である。R-36のSP付け替え、鎖組合せ、プラスミド組込み、一括変異生成等と各AC/V全体は引き続き未合格。
+
+## 2026-12-09 CDR Designから元配列の実験構造への往復（変更前スコープ）
+
+Q2-2・Q5・Q6・Q15・Q26、R-06・R-08・R-14・R-25・R-36、AC-06・AC-16・AC-17、V-09・V-12。公開C098/C099重鎖IMGT CDR1移植を、元候補C098の実験Fab構造7N3Gへ移って観察し、同じDesign差分へ戻る。使用するC098配列と7N3G Chain Hのpolymer sequence、sequence 27→author H:27の対応を独立照合する。正常例は移植後も明示的に元配列のみの構造を表示し、同じIMGT 28/CDR1のPheを見てDesignへ戻れること。境界例は未観測座標を構造のない残基として表示し、変異体構造・構造指標を作らないこと。7N3Gは実験構造、公開配列・構造だけを使い、C098/C099自然成熟系列から単独変異の因果を主張しない。mmCIFはテスト用一時領域へ取得し、製品の起動・再開で外部通信しないことを確かめる。source版・配布EXEのGUIと再開後のDesign状態を確認する。
+
+### 実測結果
+
+RCSBの[7N3G C098 Fab entry](https://www.rcsb.org/structure/7N3G)から`7N3G.cif` 1,043,187 bytesをテストのTemporaryDirectoryへ取得し、SHA-256 `e537a0db948654957ecc23e13029bdb0b5de1b71ff8c89d2d48b88b331e175c8`を記録した。7N3G Entity 1のpolymer sequenceとProjectのC098 Heavy配列が完全一致し、Chain Hの230 sequence positionsをauthor scheme/observed atomsと独立照合。217位置に観測座標があり、position 27 Pheはauthor H:27、IMGT 28/CDR1で一致した。
+
+source版と配布EXEの両方でC098へC099 IMGT CDR1を適用後、Designから`View base structure · WT only`を操作してC098/7N3G Chain Hを開き、position 27のPheを構造・番号付け画面で確認し、同じDesign差分へ戻った。source/packageとも `pass=true`、page errors 0、アプリの非local HTTP 0、WebView2 158.0.4370.61。アプリ終了・新プロセス後の選択/intent/番号履歴も復元し、登録したgraft componentの構造数は0件。変異体構造や構造指標は生成されない。[source再走JSON](docs/evidence/windows/priority-four/numbered-cdr-graft-20261209/source/structure/cdr-graft-replay.json)・[source元構造と復帰](docs/evidence/windows/priority-four/numbered-cdr-graft-20261209/source/structure/cdr-graft-base-wt-structure.png)・[配布版JSON](docs/evidence/windows/priority-four/numbered-cdr-graft-20261209/package/structure/cdr-graft-replay.json)・[配布版元構造/復帰](docs/evidence/windows/priority-four/numbered-cdr-graft-20261209/package/structure/cdr-graft-base-wt-structure.png)。mmCIFは一時領域で、アプリプロジェクトや配布物へ複製していない。
+
+この実測は公開自然成熟系列のC098 base構造へ移る一例で、単独変異効果・結合/発現効果・CDR graft後の構造を示さない。AC-06は元配列上の構造観察のみ、AC-16はAA FASTAのみ、AC-17/V-12はこのProjectの保存再開のみで各要求全体は未合格。R-06/R-08/R-25/R-36とV-09等は引き続き未完了項目を持つ。
