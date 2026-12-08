@@ -423,3 +423,15 @@ GDPa1、AAindex1、7V5Nのraw files、Project、WebView2 profile、pytest basete
 | 対応 | 確認した操作と証拠 | 残り |
 |---|---|---|
 | Q6・Q15・Q26 / R-12・R-14・R-33・R-34・R-36 / AC-11・AC-16 / V-02・V-09・V-12 | Biopython 1.88の公開 `.dna` fixtureをソース版と配布EXEのGUIで読み、Project/Libraryの配列・注釈・topology・原本hashを照合。Library再開、Sequences 100%比較、明示候補への再利用、Design 1塩基挿入、差分・履歴、FASTAとGenBank再読込を確認。[ソースJSON](../evidence/windows/priority-four/snapgene-library-design-20261208/source/library-replay.json)・[配布JSON](../evidence/windows/priority-four/snapgene-library-design-20261208/package/library-replay.json)。目視画面：[Library注釈](../evidence/windows/priority-four/snapgene-library-design-20261208/package/snapgene-library-annotated-dna.png)、[比較](../evidence/windows/priority-four/snapgene-library-design-20261208/package/snapgene-library-project-comparison.png)、[円状feature境界](../evidence/windows/priority-four/snapgene-library-design-20261208/package/snapgene-library-circular-boundary.png)、[Design差分](../evidence/windows/priority-four/snapgene-library-design-20261208/package/snapgene-design-difference.png)、[登録後](../evidence/windows/priority-four/snapgene-library-design-20261208/package/snapgene-design-added-to-project.png)。 | 公開parser fixtureの部分証拠。研究者の実 `.dna`/Excel、全qualifierや未知strandの円状GUI編集出力、実案件の全受入条件、Structureとの往復を含め要求全体の合格は未判定。1回のみ発生し再現しなかったLibrary再開時アプリ終了は `DEVELOPMENT.md` に記録。 |
+
+## 2026-12-08 Library再オープンダイアログの不安定性
+
+| 対応 | 確認した操作と証拠 | 残り |
+|---|---|---|
+| Q6・Q26 / R-12・R-33 / AC-11 / V-12 | 累積ソースGUI再走で同じ `.ail` を再度開く操作を直接実行したところ2回失敗し、1回はプロセス終了をコンソール報告、1回はメイン窓のみ残ってファイル選択窓が出なかった。SnapGeneだけのソース再走と計測付き累積再走、配布版再走は通過。[診断JSON](../evidence/windows/priority-four/snapgene-library-design-20261208/failure/diagnostic.json)・[失敗時画面](../evidence/windows/priority-four/snapgene-library-design-20261208/failure/native-dialog-missing.png) | 原因未特定。累積操作時のアプリ／UI自動化どちらの要因か切り分け中。R-12・AC-11とLibrary再開経路は部分確認のまま。 |
+
+## 2026-12-08 円状SnapGene Design出力と再走分離
+
+| 対応 | 確認した操作と証拠 | 残り |
+|---|---|---|
+| Q6・Q15・Q26 / R-12・R-14・R-36 / AC-11・AC-16 / V-02・V-09・V-12 | circular `.dna` をLibraryからDesignへ読み、塩基挿入、GenBank納品、再読込、Project登録までソース版／配布EXEで確認。原点跨ぎfeature `[3,10), [1,2)` は `[3,11), [1,2)` へ保たれ、strand `None` とcircular topology、GenBankで方向を表せない旨の注記、原本hash・意図も一致。[ソースJSON](../evidence/windows/priority-four/snapgene-library-design-20261208/source/library-replay.json)・[配布JSON](../evidence/windows/priority-four/snapgene-library-design-20261208/package/library-replay.json)・[差分画面](../evidence/windows/priority-four/snapgene-library-design-20261208/package/snapgene-circular-design-difference.png)。累積GUI再走の不安定性に対してSnapGene GUIシナリオだけを新規Python.NETプロセスへ分離し、全再走を再確認した。 | 公開Biopython fixtureに限る。研究者の実 `.dna` / Excel、全SnapGene注釈種、Structure往復、AC-11/16全条件は未判定。分離前に直接累積再走で発生した窓不在／プロセス終了の原因は特定していない。 |

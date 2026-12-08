@@ -11,6 +11,9 @@ import argparse
 import hashlib
 import json
 import os
+import shutil
+import subprocess
+import sys
 import tempfile
 from pathlib import Path
 
@@ -31,7 +34,7 @@ SNAPGENE_FIXTURE_HASHES = {
 }
 
 
-def verify(output, executable=None, snapgene_directory=None):
+def verify(output, executable=None, snapgene_directory=None, snapgene_only=False):
     output.mkdir(parents=True, exist_ok=True)
     snapgene_inputs = None
     if snapgene_directory is not None:
@@ -711,6 +714,7 @@ def verify(output, executable=None, snapgene_directory=None):
             circular_path, circular_packet = snapgene_inputs["looped_feature.dna"]
             sample_record = sample_packet["records"][0]
             circular_record = circular_packet["records"][0]
+            circular_design_workflow = {}
 
             page.locator("#libraryTab").click()
             page.locator("#newLibrary").click()
@@ -802,6 +806,72 @@ def verify(output, executable=None, snapgene_directory=None):
             expect(page.locator("#libraryFacts")).to_contain_text("circular")
             expect(page.locator("#libraryAnnotationRows")).to_contain_text("3–10, 1–2")
             page.screenshot(path=str(output / "snapgene-library-circular-boundary.png"))
+
+            circular_design_sequence = circular_record["sequence"][:4] + "A" + circular_record["sequence"][4:]
+            circular_design_intent = "Replay-only insertion within the first origin-spanning feature part."
+            circular_design_genbank = Path(temporary) / "SnapGene circular variant.gb"
+            page.locator("#designTab").click()
+            page.locator("#newDesign").click()
+            page.locator("#designBase").select_option("library:" + circular_part_id)
+            page.locator("#loadDesignBase").click()
+            expect(page.locator("#designForm")).to_be_visible()
+            page.locator("#designName").fill("Circular origin variant")
+            page.locator("#designIntent").fill(circular_design_intent)
+            page.locator("#designCandidate").select_option(sample_candidate["id"])
+            page.locator("#designOperation").select_option("insert")
+            page.locator("#designStart").fill("5")
+            page.locator("#designValue").fill("A")
+            page.locator("#designReason").fill("Replay-only insertion within the first compound-feature part.")
+            page.locator("#applyDesignEdit").click()
+            expect(page.locator("#designLedger")).to_contain_text("∅ → A")
+            circular_design_display = page.locator("#designFinalSequence").evaluate(
+                "e=>e.textContent.replace(/[\\s\\d]/g,'')")
+            assert circular_design_display == circular_design_sequence
+            page.screenshot(path=str(output / "snapgene-circular-design-difference.png"))
+            page.locator("#designExportGenbank").click()
+            choose_file(pid, circular_design_genbank)
+            expect(page.locator("#status")).to_contain_text("GenBank")
+            circular_design_packet = imports.parse_file(circular_design_genbank)
+            circular_design_record = circular_design_packet["records"][0]
+            circular_design_feature = circular_design_record["features"][0]
+            assert circular_design_record["sequence"] == circular_design_sequence
+            assert circular_design_record["topology"] == "circular"
+            assert circular_design_feature["parts"] == [[3, 11, None], [1, 2, None]]
+            assert circular_design_feature["ordered"] is True
+            assert circular_design_feature["snapgene_direction"] == "unspecified"
+            assert any("GenBank location syntax cannot express that state exactly" in note
+                       for note in circular_design_feature["qualifiers"].get("note", []))
+            standard_circular_design = SeqIO.read(circular_design_genbank, "genbank")
+            normalized_comment = " ".join(standard_circular_design.annotations["comment"].split())
+            assert f"Base source SHA-256: {circular_packet['sha']}" in normalized_comment
+            assert f"Design intent: {circular_design_intent}" in normalized_comment
+
+            page.locator("#designAdd").click()
+            expect(page.locator("#identity")).to_contain_text(
+                "Biopython SnapGene fixture / Circular origin variant")
+            circular_project = project.summary(snapgene_project_path)
+            circular_component_id = circular_project["state"]["component"]
+            circular_component = project.component_detail(snapgene_project_path, circular_component_id)
+            assert circular_component["seq"] == circular_design_sequence
+            assert circular_component["features"][0]["parts"] == [[3, 11, None], [1, 2, None]]
+            assert circular_component["topology"] == "circular"
+            circular_history = next(row for row in circular_project["design_history"]
+                                    if row["component"] == circular_component_id)
+            assert circular_history["base_hash"] == circular_packet["sha"]
+            assert circular_history["intent"] == circular_design_intent
+            circular_design_workflow = {
+                "source_hash": circular_packet["sha"],
+                "operation": {"type": "insert", "before_position": 5, "base": "A"},
+                "feature_parts_after_roundtrip": circular_design_feature["parts"],
+                "strand": {"source": circular_record["features"][0]["parts"][0][2],
+                           "roundtrip": circular_design_feature["parts"][0][2],
+                           "direction_warning_visible_in_genbank": True},
+                "topology": circular_design_record["topology"],
+                "source_hash_and_intent_in_comment": True,
+                "genbank_sha256": circular_design_packet["sha"],
+                "project_commit": True,
+            }
+            page.locator("#libraryTab").click()
 
             page.locator("#libraryParts .library-row").filter(has_text="SnapGene sample-D").click()
             page.locator("#libraryCompareComponent").select_option(project_component["id"])
@@ -959,6 +1029,7 @@ def verify(output, executable=None, snapgene_directory=None):
                                       "topology": circular_part["topology"],
                                       "feature_parts": circular_part["features"][0]["parts"],
                                       "source_bytes_retained": True},
+                "circular_design": circular_design_workflow,
             }
             page.locator("#designTab").click()
             page.locator("#newDesign").click()
@@ -1043,6 +1114,18 @@ def verify(output, executable=None, snapgene_directory=None):
             })
             assert not receipt["errors"], receipt["errors"]
 
+        if snapgene_only:
+            if snapgene_inputs is None:
+                raise ValueError("The isolated SnapGene replay requires --snapgene-directory.")
+            snapgene_result = run(snapgene_project_path, output, False, executable, exercise_snapgene,
+                                  window_size=(820, 600))
+            receipt["snapgene_source_replay"] = snapgene_result
+            assert not snapgene_result["errors"], snapgene_result["errors"]
+            assert "snapgene_workflow" in receipt
+            receipt["pass"] = True
+            (output / "library-replay.json").write_text(json.dumps(receipt, indent=2), encoding="utf-8")
+            return receipt
+
         try:
             result = run(project_path, output, False, executable, exercise, window_size=(820, 600))
             receipt.update(result)
@@ -1120,11 +1203,42 @@ def verify(output, executable=None, snapgene_directory=None):
             receipt["redo_restart_webview"] = redo_resumed["webview"]
             assert not redo_resumed["errors"], redo_resumed["errors"]
             if snapgene_inputs is not None:
-                snapgene_result = run(snapgene_project_path, output, False, executable, exercise_snapgene,
-                                      window_size=(820, 600))
-                receipt["snapgene_source_replay"] = snapgene_result
-                assert not snapgene_result["errors"], snapgene_result["errors"]
-                assert "snapgene_workflow" in receipt
+                with tempfile.TemporaryDirectory(prefix="antibody-snapgene-isolated-") as isolated_output:
+                    command = [sys.executable, "-B", str(Path(__file__).resolve()), isolated_output,
+                               "--snapgene-directory", str(snapgene_directory), "--snapgene-only"]
+                    if executable:
+                        command.extend(["--executable", str(Path(executable).resolve())])
+                    child_env = os.environ.copy()
+                    child_env["PYTHONDONTWRITEBYTECODE"] = "1"
+                    child = subprocess.run(command, cwd=ROOT, capture_output=True, text=True,
+                                           encoding="utf-8", errors="replace", timeout=900, env=child_env)
+                    isolated_path = Path(isolated_output)
+                    if child.returncode:
+                        for image in isolated_path.glob("failure-*.png"):
+                            shutil.copy2(image, output / ("snapgene-" + image.name))
+                        raise AssertionError(
+                            "Isolated SnapGene GUI replay failed.\n"
+                            + child.stdout[-1500:] + "\n" + child.stderr[-3500:]
+                        )
+                    isolated_receipt = json.loads(
+                        (isolated_path / "library-replay.json").read_text(encoding="utf-8")
+                    )
+                    assert isolated_receipt["pass"] is True
+                    assert not isolated_receipt["errors"], isolated_receipt["errors"]
+                    receipt["snapgene_source_replay"] = isolated_receipt["snapgene_source_replay"]
+                    receipt["snapgene_workflow"] = isolated_receipt["snapgene_workflow"]
+                    keep = (
+                        "snapgene-library-annotated-dna.png",
+                        "snapgene-library-circular-boundary.png",
+                        "snapgene-library-project-comparison.png",
+                        "snapgene-circular-design-difference.png",
+                        "snapgene-design-difference.png",
+                        "snapgene-design-added-to-project.png",
+                    )
+                    for filename in keep:
+                        source_image = isolated_path / filename
+                        if source_image.is_file():
+                            shutil.copy2(source_image, output / filename)
             receipt["pass"] = True
             (output / "library-replay.json").write_text(json.dumps(receipt, indent=2), encoding="utf-8")
             return receipt
@@ -1140,6 +1254,8 @@ if __name__ == "__main__":
     parser.add_argument("output", type=Path)
     parser.add_argument("--executable", type=Path)
     parser.add_argument("--snapgene-directory", type=Path)
+    parser.add_argument("--snapgene-only", action="store_true")
     arguments = parser.parse_args()
-    result = verify(arguments.output, arguments.executable, arguments.snapgene_directory)
+    result = verify(arguments.output, arguments.executable, arguments.snapgene_directory,
+                    snapgene_only=arguments.snapgene_only)
     print(json.dumps(result, indent=2))

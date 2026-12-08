@@ -63,8 +63,8 @@
   "reuse": {
     "source_candidate": "Example A",
     "target_candidate": "Example B",
-    "target_candidate_id": "5925bf8869234e1f90a00308f65899e0",
-    "component_id": "58bce4bc78ba4a0289f838ee37bed2ed",
+    "target_candidate_id": "1416d63d9e6c4f27bbb6f477c05364da",
+    "component_id": "181c4b1fbbde4218a505df2683b11acd",
     "cross_candidate": true,
     "component": "SP from Library",
     "source_bytes_retained": true,
@@ -177,6 +177,12 @@
     "errors": []
   },
   "redo_restart_webview": "158.0.4370.61",
+  "snapgene_source_replay": {
+    "pass": true,
+    "webview": "158.0.4370.61",
+    "errors": [],
+    "observations": {}
+  },
   "snapgene_workflow": {
     "source": {
       "filename": "sample-d.dna",
@@ -242,21 +248,35 @@
         ]
       ],
       "source_bytes_retained": true
+    },
+    "circular_design": {
+      "source_hash": "4812fccc232c3d3b7874e70b92e2bf252d9cb2052d98e7f90348b73c03877e11",
+      "operation": {
+        "type": "insert",
+        "before_position": 5,
+        "base": "A"
+      },
+      "feature_parts_after_roundtrip": [
+        [
+          3,
+          11,
+          null
+        ],
+        [
+          1,
+          2,
+          null
+        ]
+      ],
+      "strand": {
+        "source": null,
+        "roundtrip": null,
+        "direction_warning_visible_in_genbank": true
+      },
+      "topology": "circular",
+      "source_hash_and_intent_in_comment": true,
+      "genbank_sha256": "a181d01d31cfb9526e50a208560153bf3b25efe3eceeed641ed518f3c3150c21",
+      "project_commit": true
     }
-  },
-  "latest_edit_coordinate_mapping": {
-    "post_insertion_original_base_position": 201,
-    "inserted_base_has_no_base_position": true,
-    "no_coordinate_inference_for_inserted_base": true,
-    "dark_theme_displayed": true,
-    "start_boundary": "before position 1",
-    "end_boundary": "after position 1000",
-    "inserted_base_highlight_and_result_sequence_match": true
-  },
-  "snapgene_source_replay": {
-    "pass": true,
-    "webview": "158.0.4370.61",
-    "errors": [],
-    "observations": {}
   }
 }
