@@ -115,6 +115,12 @@ def verify(output, executable=None, *, evidence=False):
 
         assert not original_project.exists() and not original_library.exists()
         assert project.summary(moved_project)["state"]["designDraft"] == before_move
+        changed_library = root / "Changed annotations.ail"
+        shutil.copy2(moved_library, changed_library)
+        with library.connection(changed_library) as db:
+            db.execute("UPDATE part SET features='[]' WHERE id=?", (base_id,))
+        altered = library.detail(changed_library, base_id)
+        assert altered["seq"] == BASE and altered["source_hash"] == annotated["sha"] and altered["features"] == []
 
         def restore_design(page, pid):
             page.locator("#designTab").click()
@@ -137,6 +143,18 @@ def verify(output, executable=None, *, evidence=False):
             page.locator("#designAdd").click()
             expect(page.locator("#status")).to_contain_text("The Library part is unavailable")
             assert not project.summary(moved_project)["design_history"]
+            open_library(page, pid, changed_library)
+            page.locator("#designTab").click()
+            page.locator("#designAdd").click()
+            expect(page.locator("#status")).to_contain_text("The Design source changed")
+            assert not project.summary(moved_project)["design_history"]
+            revision = page.evaluate("statusRevision")
+            page.locator("#designExportGenbank").click()
+            page.wait_for_function("revision=>statusRevision>revision", arg=revision)
+            expect(page.locator("#status")).to_contain_text("The Design source changed")
+            assert not annotated_export.exists()
+            if evidence:
+                page.screenshot(path=str(output.with_name("design-source-guard.png")))
             open_library(page, pid, moved_library)
             page.locator("#designTab").click()
             design_sequence(page, FINAL)
@@ -150,8 +168,6 @@ def verify(output, executable=None, *, evidence=False):
             assert str(cds.extract(record.seq).translate()) == "MPAMA*"
             assert (int(mature.location.start), int(mature.location.end)) == (9, 15)
             assert str(mature.extract(record.seq).translate()) == "MA"
-            if evidence:
-                page.locator("#designWorkspace").screenshot(path=str(output.with_name("design-after-restore.png")))
             page.locator("#designAdd").click()
             expect(page.locator("#workspace")).to_be_visible()
             expect(page.locator("#identity")).to_contain_text(LABEL)
@@ -176,6 +192,7 @@ def verify(output, executable=None, *, evidence=False):
                               fasta_sha256=hashlib.sha256(after.read_bytes()).hexdigest(),
                               fasta_identical_after_move=True, redo_restored=True, intent_retained=True,
                               missing_and_wrong_library_rejected=True, cds_translation="MPAMA",
+                              source_annotation_only_mismatch_rejected=True,
                               mature_positions=[10, 15], mature_translation="MA", operations_saved=len(history["operations"]),
                               unrelated_project_cleared_design=True), indent=2), encoding="utf-8")
 

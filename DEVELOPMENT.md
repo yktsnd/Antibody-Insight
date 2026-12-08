@@ -2455,3 +2455,13 @@ Q6・Q8・Q15・Q26・Q34、R-06・R-09・R-12・R-14・R-34、AC-11・AC-16・A
 ソース版と配布EXEで、明示的に線状とした15 ntの合成GenBankを元に、Library部品追加と1塩基置換を適用した。Undoして通常終了し、移動したProjectからRedoして得たFASTAが移動前と完全一致した（SHA-256 `907911b8e9dc8209cd4b3f5c14d009eec7a5ddd2006bca4fa73985c3ba0c15ca`）。Library未接続・別Libraryでは登録を拒否した。正しいLibraryを開いてGenBankを保存し、Biopythonで読み直して全CDS `MPAMA`、成熟領域10–15、翻訳 `MA` を照合した。Project登録後に元配列・追加部品の原本SHA-256、意図、編集2件が残り、別Projectに切り替えると元の下書きが表示されず、別Projectの保存状態にも残らないことを確認した。初回のGenBank出力試行は雛形のトポロジーが未記載のため、製品が出力を拒否した。線状指定をテスト用ファイルに記録して再走した。
 
 回帰313件通過（19.65秒）。Windows GUI両版でページ例外0。故意のLibrary不一致テストではソース版のコンソールに橋渡し層の例外を出す。出力したFASTAとGenBankは一時領域で照合し、終了時に破棄した。[ソース版JSON](docs/evidence/windows/priority-four/design-draft-restore-20261206/source.json)・[配布版JSON](docs/evidence/windows/priority-four/design-draft-restore-20261206/package.json)・[復元画面](docs/evidence/windows/priority-four/design-draft-restore-20261206/design-after-restore.png)。配布ZIPは51,110,377 bytes、SHA-256 `022bd1120def2ca54b906b69b65572e7cc757ae5eb34e8ae3de42e012d002000`、収録したDesign UIはソースと一致。今回の一時領域は残留0件、C:空きは2,304,360,448 bytes。対象は合成データとこの設計操作に限り、研究者の実案件と全出力形式は未検証。
+
+## 2026-12-06〜08 Design登録とGenBank出力の元データ照合
+
+Q6・Q8・Q15・Q26、R-06・R-12・R-14・R-34、AC-11・AC-16、V-12。入力はProjectまたはLibraryから読み込んだ合成Designの元配列と編集履歴。正常例は同じ元データからProject登録し、GenBankに整合する注釈を出力できること。境界例は元のID・原本ハッシュ・配列文字が変わらず注釈・分子種・線状／環状の情報だけが変わった下書きで、登録・注釈付き出力の前に拒否し、元のProjectを保持すること。通常のFASTA出力や未確定トポロジーの扱いは従来の契約に従う。
+
+Project登録とGenBank出力の元データ照合を共通化した。元配列を保存先から読み直し、所属、分子種、配列、原本ハッシュ、注釈、トポロジーを下書きと比較する。Libraryから挿入した部品はProject登録時に分子種も確認する。登録結果には同じSQLiteトランザクションが返す構成要素IDを使う。
+
+回帰319件通過（21.73秒）。ProjectとLibraryを元にした下書きで、注釈・分子種・トポロジーを個別に変えた計6ケースは、登録とGenBank出力の両方を止めた。出力ダイアログを開かず、登録済みProjectの要約も変わらなかった。GUI再走では同じ部品ID・原本ハッシュ・配列を保ったまま、検証用 `.ail` の注釈だけを削った。正しいLibraryを開き直すと、同じ編集履歴から登録し、GenBankの全CDSと成熟領域を再照合できた。
+
+配布版を作り直し、最新EXEで同じGUI再走を行った。WebView2 158.0.4370.61、初回・復元後ともページ例外0、正常終了。Libraryの注釈だけを変更した画面で、登録とGenBank出力が「The Design source changed」で停止することを確認した。正しいLibraryへ戻した後のFASTA再出力、GenBankの全CDS `MPAMA*` と成熟領域10–15の `MA`、移動後Redo、設計意図の復元、別Projectで下書きが消えることも通過した。[ソース版JSON](docs/evidence/windows/priority-four/design-source-validation-20261206/source.json)、[配布版JSON](docs/evidence/windows/priority-four/design-source-validation-20261206/package.json)、[注釈不一致時の画面](docs/evidence/windows/priority-four/design-source-validation-20261206/design-source-guard.png)。回帰319件は21.73秒で通過済み。配布ZIP 51,109,273 bytes、SHA-256 `7289a73fc9d665e14703a2fe7971e6c0bdc6c2c71d3b44846a58542496b4fd07`。`dist/` は展開版とZIP各1つ。専用GUI一時領域は終了後0件、C:空き2,105,421,824 bytes。証拠は合成 `.ail` / `.gb` に限り、研究者の実資料と全設計入力形式は未判定。
