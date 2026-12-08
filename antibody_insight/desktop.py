@@ -468,7 +468,8 @@ class Desktop:
             self._check(session)
             if not isinstance(base, dict) or not isinstance(base.get("seq"), str):
                 raise ValueError("Choose a valid Design source.")
-            result = design_data.apply(base["seq"], base.get("kind"), base.get("features", []), operations)
+            result = design_data.apply(base["seq"], base.get("kind"), base.get("features", []), operations,
+                                       topology=base.get("topology"))
             result.update(self._design_quality(result, base, candidate_id))
             return result
 
@@ -491,7 +492,8 @@ class Desktop:
         with self._lock:
             self._check_design_base(session, base,
                                     missing_library="Open the original Library before adopting this Design.")
-            result = design_data.apply(base["seq"], base["kind"], base.get("features", []), operations)
+            result = design_data.apply(base["seq"], base["kind"], base.get("features", []), operations,
+                                       topology=base.get("topology"))
             if not result["operations"]:
                 raise ValueError("Apply at least one sequence change before adding a Design to the Project.")
             for operation in result["operations"]:
@@ -600,7 +602,8 @@ class Desktop:
                                     missing_library="Open the Library that contains this Design source.")
             if base.get("kind") != "DNA":
                 raise ValueError("GenBank export requires a DNA Design source.")
-            result = design_data.apply(base["seq"], "DNA", base["features"], operations)
+            result = design_data.apply(base["seq"], "DNA", base["features"], operations,
+                                       topology=base.get("topology"))
             label = design_data._text(component_label, "component name", 200)
             intent = design_data._text(intent, "intent", 20_000)
             if not label or not intent:
