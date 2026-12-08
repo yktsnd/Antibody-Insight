@@ -170,6 +170,93 @@ def design_workspace(tmp_path, monkeypatch):
     return desktop, path, library_path, part_id
 
 
+@pytest.fixture
+def public_cdr_workspace(tmp_path, monkeypatch):
+    monkeypatch.setenv("ANTIBODY_INSIGHT_REFERENCE_HOME", str(tmp_path / "References"))
+    path = tmp_path / "Public CDR graft.ais"
+    project.create_project(path)
+    source = Path(__file__).resolve().parents[1] / "examples" / "public-maturation-pair.csv"
+    project.commit(path, imports.parse_file(source))
+    desktop = Desktop()
+    desktop._path = path
+    summary = project.summary(path)
+    candidate_labels = {row["id"]: row["label"] for row in summary["candidates"]}
+    target = next(row for row in summary["components"]
+                  if row["label"] == "Heavy chain" and candidate_labels[row["candidate"]].startswith("C098"))
+    donor = next(row for row in summary["components"]
+                 if row["label"] == "Heavy chain" and candidate_labels[row["candidate"]].startswith("C099"))
+    return desktop, path, summary, target, donor
+
+
+def test_numbered_cdr_graft_uses_public_domain_positions_and_commits_full_provenance(public_cdr_workspace):
+    desktop, path, summary, target, donor = public_cdr_workspace
+    base = desktop.design_source(desktop._session, target["id"])
+    donor_source = desktop.design_source(desktop._session, donor["id"])
+    options = desktop.design_cdr_graft_options(desktop._session, base, [], donor["id"], "imgt")
+    target_domain = options["target_domains"][0]
+    donor_domain = options["donor_domains"][0]
+    assert options["numbering_method"].startswith("Immunum ")
+    assert target_domain["chain"] == donor_domain["chain"] == "H"
+    assert target_domain["complete"] and donor_domain["complete"]
+    assert target_domain["regions"]["CDR1"]["sequence"] == "GFTVSSNY"
+    assert donor_domain["regions"]["CDR1"]["sequence"] == "GITVSSNY"
+
+    operation = desktop.design_cdr_graft(desktop._session, base, [], donor["id"], 0, 0,
+                                         "imgt", "CDR1", "Public in-silico CDR comparison.")
+    preview = desktop.design_preview(desktop._session, base, [operation], target["candidate"])
+    expected = base["seq"][:operation["start"]-1] + operation["value"] + base["seq"][operation["end"]:]
+    assert preview["sequence"] == expected
+    assert preview["operations"][0]["before"] == "GFTVSSNY"
+    assert preview["operations"][0]["after"] == "GITVSSNY"
+    graft = preview["operations"][0]["cdr_graft"]
+    assert graft["target"]["component_id"] == target["id"]
+    assert graft["target"]["sequence_sha256"] == hashlib.sha256(base["seq"].encode("ascii")).hexdigest()
+    assert graft["donor"]["component_id"] == donor["id"]
+    assert graft["donor"]["source_sha256"] == donor_source["hash"]
+    assert graft["numbering_method"] == options["numbering_method"]
+    assert graft["target"]["region_labels"] == graft["donor"]["region_labels"]
+
+    response = desktop.design_commit(desktop._session, base, [operation],
+                                     "Inspect a public numbered CDR sequence graft.",
+                                     target["candidate"], "C098 with C099 IMGT CDR1")
+    component = project.component_detail(path, response["component_id"])
+    history = next(row for row in response["project"]["design_history"]
+                   if row["component"] == response["component_id"])
+    assert component["seq"] == expected
+    assert history["operations"][0]["cdr_graft"] == graft
+    assert history["intent"] == "Inspect a public numbered CDR sequence graft."
+
+
+def test_numbered_cdr_graft_rejects_mismatched_chain_noop_and_tampered_source(public_cdr_workspace):
+    desktop, _path, summary, target, donor = public_cdr_workspace
+    base = desktop.design_source(desktop._session, target["id"])
+    operation = desktop.design_cdr_graft(desktop._session, base, [], donor["id"], 0, 0,
+                                         "imgt", "CDR1")
+    tampered = {**operation, "cdr_graft": {**operation["cdr_graft"],
+        "donor": {**operation["cdr_graft"]["donor"], "source_sha256": "0" * 64}}}
+    with pytest.raises(ValueError, match="source, numbering result or residue range changed"):
+        desktop.design_preview(desktop._session, base, [tampered])
+
+    light = next(row for row in summary["components"]
+                 if row["label"] == "Light chain" and
+                 next(candidate["label"] for candidate in summary["candidates"]
+                      if candidate["id"] == row["candidate"]).startswith("C099"))
+    light_source = desktop.design_source(desktop._session, light["id"])
+    with pytest.raises(ValueError, match="same H, K or L chain type"):
+        design.numbered_cdr_graft(base["seq"], base, 0, light_source["seq"], light_source,
+                                  0, "imgt", "CDR1")
+    with pytest.raises(ValueError, match="identical to the target"):
+        design.numbered_cdr_graft(base["seq"], base, 0, base["seq"], base,
+                                  0, "imgt", "CDR1")
+
+
+def test_numbered_cdr_graft_rejects_incomplete_domains_and_ambiguous_cdrs():
+    target = {"dataset": "Project", "id": "target", "label": "Target", "hash": "a" * 64}
+    donor = {"dataset": "Project", "id": "donor", "label": "Donor", "hash": "b" * 64}
+    with pytest.raises(ValueError, match="numbered domain is unavailable"):
+        design.numbered_cdr_graft("MA", target, 0, "MA", donor, 0, "imgt", "CDR1")
+
+
 def test_project_design_commit_retains_base_changes_intent_and_sequence(design_workspace):
     desktop, path, _, _ = design_workspace
     before = project.summary(path)
@@ -300,6 +387,14 @@ def test_preview_reports_exact_project_duplicates_without_blocking(design_worksp
     assert preview["sequence"] == "MS"
     assert preview["duplicate_count"] == 1
     assert preview["duplicates"][0]["label"] == "Existing synthetic duplicate"
+    saved = desktop.design_commit(desktop._session, base, [
+        {"type": "replace", "start": 2, "end": 2, "value": "S"},
+    ], "Verify persisted self-exclusion.", candidate["id"], "Designed duplicate")
+    reopened = desktop.design_preview(desktop._session, base, [
+        {"type": "replace", "start": 2, "end": 2, "value": "S"},
+    ], candidate["id"], saved["component_id"])
+    assert reopened["duplicate_count"] == 1
+    assert [row["label"] for row in reopened["duplicates"]] == ["Existing synthetic duplicate"]
 
 
 @pytest.mark.parametrize("dataset", ["Project", "Library"])

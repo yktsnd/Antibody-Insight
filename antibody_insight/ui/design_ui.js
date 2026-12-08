@@ -4,6 +4,8 @@
   let draft = null;
   let result = null;
   let libraryParts = [];
+  let graftOptions = null;
+  let graftTicket = 0;
   let rendering = false;
   let previewTicket = 0;
   let focusLatestEditOnRender = false;
@@ -30,6 +32,14 @@
     for (const part of libraryParts.filter(row => !kind || row.kind === kind))
       parts.append(opt(part.category + " / " + part.label + " · " + part.kind, part.id));
     if ([...parts.options].some(option => option.value === selected)) parts.value = selected;
+    const donor = by("designCdrSource"), previousDonor = donor.value;
+    donor.replaceChildren(opt("Choose a Project amino acid sequence", ""));
+    for (const component of project?.components || []) {
+      if (component.kind !== "AA") continue;
+      const candidate = project.candidates.find(row => row.id === component.candidate);
+      donor.append(opt((candidate?.label || "Project") + " / " + component.label, component.id));
+    }
+    if ([...donor.options].some(option => option.value === previousDonor)) donor.value = previousDonor;
     candidates();
   }
 
@@ -69,12 +79,19 @@
     const thead = node("thead"); thead.append(head); table.append(thead);
     const body = node("tbody");
     for (const [index, operation] of draft.operations.entries()) {
-      const row = node("tr"), source = operation.source
-        ? operation.source.label + " · SHA-256 " + operation.source.source_hash : operation.reason || "—";
+      const row = node("tr"), graft = operation.cdr_graft;
+      const source = graft
+        ? graft.donor.candidate_label + " / " + graft.donor.component_label + " · SHA-256 " + graft.donor.source_sha256
+        : operation.source ? operation.source.label + " · SHA-256 " + operation.source.source_hash
+          : operation.reason || "—";
       const recode = operation.type === "codon_recode";
-      const position = recode ? operation.feature_label + " · " + (operation.feature_location || "annotated CDS")
-        : operation.start === operation.end ? String(operation.start) : operation.start + "–" + operation.end;
-      for (const value of [String(index + 1), recode ? "CAI-guided recoding" : operation.type, position])
+      const position = graft
+        ? graft.scheme.toUpperCase() + " " + graft.region + " · " + graft.chain + " · " +
+          graft.target.region_labels[0] + "–" + graft.target.region_labels[graft.target.region_labels.length - 1] +
+          " · aa " + operation.start + "–" + operation.end
+        : recode ? operation.feature_label + " · " + (operation.feature_location || "annotated CDS")
+          : operation.start === operation.end ? String(operation.start) : operation.start + "–" + operation.end;
+      for (const value of [String(index + 1), graft ? "CDR graft" : recode ? "CAI-guided recoding" : operation.type, position])
         row.append(node("td", value));
       const change = node("td");
       if (recode) {
@@ -88,7 +105,7 @@
         change.append(before, document.createTextNode(" → "), after);
       }
       row.append(change, node("td", source));
-      if (operation.source && operation.reason) row.cells[4].textContent += " · " + operation.reason;
+      if ((operation.source || graft) && operation.reason) row.cells[4].textContent += " · " + operation.reason;
       body.append(row);
     }
     table.append(body); box.append(table);
@@ -111,6 +128,118 @@
     select.disabled = !draft || draft.base.kind !== "DNA" || Boolean(draft.committedComponent);
     by("designCodonHost").disabled = select.disabled;
     by("generateDesignCodons").disabled = Boolean(disabled);
+  }
+
+  function fillGraftDomainSelect(select, domains, region, previous, chain=null) {
+    select.replaceChildren(opt("Choose a complete numbered domain", ""));
+    for (const domain of domains || []) {
+      const cdr = domain.regions?.[region];
+      const sameChain = !chain || domain.chain === chain;
+      const available = domain.complete && sameChain && cdr?.available;
+      const option = opt(domain.chain + " · aa " + domain.start + "–" + domain.end +
+        (domain.complete ? " · complete" : " · incomplete") +
+        (cdr?.available ? " · " + cdr.sequence.length + " aa " + region : ""), String(domain.index));
+      option.disabled = !available;
+      if (!sameChain) option.title = "Choose a domain with the same H/K/L chain assignment.";
+      else if (cdr?.reason) option.title = cdr.reason;
+      select.append(option);
+    }
+    if ([...select.options].some(option => option.value === previous && !option.disabled)) select.value = previous;
+    else select.value = [...select.options].find(option => option.value && !option.disabled)?.value || "";
+    select.disabled = !graftOptions || Boolean(draft?.committedComponent);
+  }
+
+  function selectedGraftDomain(rows, value) {
+    return (rows || []).find(row => String(row.index) === value) || null;
+  }
+
+  function renderGraftPreview() {
+    const box = by("designCdrPreview"); box.replaceChildren();
+    const apply = by("applyDesignCdrGraft");
+    if (!graftOptions || !draft || draft.base.kind !== "AA" || draft.committedComponent) {
+      apply.disabled = true;
+      return;
+    }
+    const region = by("designCdrRegion").value;
+    const target = selectedGraftDomain(graftOptions.target_domains, by("designCdrTargetDomain").value);
+    const donor = selectedGraftDomain(graftOptions.donor_domains, by("designCdrDonorDomain").value);
+    const targetCdr = target?.regions?.[region], donorCdr = donor?.regions?.[region];
+    if (!target || !donor || !targetCdr?.available || !donorCdr?.available) {
+      box.append(node("small", "Choose complete, compatible domains with an assignable " + region + "."));
+      apply.disabled = true;
+      return;
+    }
+    const table = node("table"), body = node("tbody");
+    for (const [label, domain, cdr] of [["Target", target, targetCdr], ["Donor", donor, donorCdr]]) {
+      const row = node("tr"), range = cdr.labels[0] === cdr.labels[cdr.labels.length - 1]
+        ? cdr.labels[0] : cdr.labels[0] + "–" + cdr.labels[cdr.labels.length - 1];
+      row.append(node("th", label), node("td", domain.chain + " · " + range + " · aa " + cdr.start + "–" + cdr.end));
+      const sequence = node("td"), code = node("code", cdr.sequence); sequence.append(code); row.append(sequence);
+      body.append(row);
+    }
+    table.append(body); box.append(table);
+    const same = targetCdr.sequence === donorCdr.sequence;
+    if (same) box.append(node("small", "The selected CDRs are identical; no edit will be created."));
+    apply.disabled = same;
+  }
+
+  async function loadGraftDomains() {
+    if (!draft || draft.base.kind !== "AA" || !by("designCdrSource").value || draft.committedComponent) return;
+    const ticket = ++graftTicket, session = project.session;
+    graftOptions = null;
+    by("designCdrStatus").textContent = "Numbering domains…";
+    renderGraftPreview();
+    try {
+      const options = await api().design_cdr_graft_options(session, draft.base, draft.operations,
+        by("designCdrSource").value, by("designCdrScheme").value);
+      if (ticket !== graftTicket || project?.session !== session) return;
+      graftOptions = options;
+      by("designCdrStatus").textContent = options.numbering_method;
+      render();
+      renderGraftPreview();
+    } catch (error) {
+      if (ticket !== graftTicket) return;
+      graftOptions = null;
+      by("designCdrStatus").textContent = error.message || String(error);
+      renderGraftPreview();
+    }
+  }
+
+  async function applyCdrGraft() {
+    if (!draft || !graftOptions || draft.committedComponent) return;
+    const target = by("designCdrTargetDomain").value, donor = by("designCdrDonorDomain").value;
+    if (target === "" || donor === "") return;
+    try {
+      const operation = await api().design_cdr_graft(project.session, draft.base, draft.operations,
+        by("designCdrSource").value, Number(target), Number(donor),
+        by("designCdrScheme").value, by("designCdrRegion").value, by("designReason").value);
+      await setOperations([...draft.operations, operation]);
+      by("designReason").value = "";
+      by("designCdrStatus").textContent = "CDR graft added; review the numbered span and sequence change.";
+      msg("Numbered CDR graft added to the Design draft. Review the exact residue span and source.");
+    } catch (error) { report(error); }
+  }
+
+  function renderGraftControls() {
+    const tools = by("designCdrTools"), enabled = Boolean(draft && draft.base.kind === "AA" && !draft.committedComponent);
+    tools.hidden = !draft || draft.base.kind !== "AA";
+    tools.disabled = !enabled;
+    by("loadDesignCdrDomains").disabled = !enabled || !by("designCdrSource").value;
+    if (graftOptions) {
+      const region = by("designCdrRegion").value;
+      const targetBefore = by("designCdrTargetDomain").value;
+      const targetDomains = graftOptions.target_domains || [];
+      fillGraftDomainSelect(by("designCdrTargetDomain"), targetDomains, region, targetBefore);
+      const target = selectedGraftDomain(targetDomains, by("designCdrTargetDomain").value);
+      fillGraftDomainSelect(by("designCdrDonorDomain"), graftOptions.donor_domains || [], region,
+        by("designCdrDonorDomain").value, target?.chain || null);
+    } else {
+      by("designCdrTargetDomain").replaceChildren(opt("Load numbered domains", ""));
+      by("designCdrDonorDomain").replaceChildren(opt("Load numbered domains", ""));
+      by("designCdrTargetDomain").disabled = true;
+      by("designCdrDonorDomain").disabled = true;
+    }
+    renderGraftPreview();
   }
 
   function displayChangeValue(value) {
@@ -171,12 +300,21 @@
       box.append(node("small", operation.method || "Reference-relative design rule; not an expression prediction."));
       return;
     }
-    const action = {insert: "Insert before", replace: "Replace from", delete: "Delete from"}[operation.type] || operation.type;
+    const graft = operation.cdr_graft;
+    const action = graft
+      ? "CDR graft · " + graft.scheme.toUpperCase() + " " + graft.region + " · " + graft.chain
+      : {insert: "Insert before", replace: "Replace from", delete: "Delete from"}[operation.type] || operation.type;
     const heading = node("div"); heading.className = "design-latest-heading";
-    heading.append(node("strong", "Latest edit"), node("span", action + " working position " + operation.start));
+    heading.append(node("strong", "Latest edit"), node("span", graft ? action : action + " working position " + operation.start));
     let baseLabel = operation.type === "insert"
       ? "Source boundary unavailable after prior edits" : "Source position unavailable after prior edits";
-    if (base.exact && base.position) {
+    if (graft) {
+      const labels = graft.target.region_labels || [];
+      const numbered = labels.length <= 16 ? labels.join(", ")
+        : labels[0] + "–" + labels[labels.length - 1] + " (" + labels.length + " numbered residues)";
+      baseLabel = graft.scheme.toUpperCase() + " labels " + numbered + " · aa " +
+        operation.start + "–" + operation.end + " · " + labels.length + " residues";
+    } else if (base.exact && base.position) {
       if (operation.type !== "insert") baseLabel = "Source position " + base.position;
       else if (!draft.base.seq.length) baseLabel = "Source boundary in empty sequence";
       else if (base.position <= 1) baseLabel = "Source boundary before position 1";
@@ -185,6 +323,12 @@
       else baseLabel = "Source boundary before position " + base.position;
     }
     heading.append(node("small", baseLabel));
+    if (graft) {
+      const donor = graft.donor;
+      heading.append(node("small", "Donor: " +
+        [donor.candidate_label, donor.component_label].filter(Boolean).join(" / ") +
+        " · SHA-256 " + donor.source_sha256));
+    }
     box.append(heading);
 
     const values = node("div"); values.className = "design-edit-values";
@@ -417,6 +561,7 @@
       renderResult();
     }
     renderCodonOptions();
+    renderGraftControls();
     rendering = false;
   }
 
@@ -424,7 +569,8 @@
     if (!draft) return;
     const ticket = ++previewTicket;
     const candidate = by("designCandidate").value || null;
-    const calculated = await api().design_preview(project.session, draft.base, draft.operations, candidate);
+    const calculated = await api().design_preview(project.session, draft.base, draft.operations, candidate,
+      draft.committedComponent || null);
     if (ticket !== previewTicket) return;
     result = calculated;
     render();
@@ -435,6 +581,8 @@
     const calculated = await api().design_preview(project.session, draft.base, operations,
       by("designCandidate").value || null);
     if (ticket !== previewTicket) return;
+    graftTicket++;
+    graftOptions = null;
     draft.operations = calculated.operations;
     draft.redoOperations = redoOperations;
     result = calculated;
@@ -456,6 +604,7 @@
       const sourceId = by("designBase").value;
       if (!sourceId) return;
       const session = project.session, ticket = ++previewTicket;
+      graftTicket++; graftOptions = null;
       const base = await api().design_source(session, sourceId);
       if (project?.session !== session || ticket !== previewTicket) return;
       const calculated = await api().design_preview(session, base, []);
@@ -575,7 +724,7 @@
 
   async function newDesign() {
     if (draft?.operations.length && !draft.committedComponent && !confirm("Discard the current unsaved sequence changes?")) return;
-    previewTicket++;
+    previewTicket++; graftTicket++; graftOptions = null;
     draft = null; result = null;
     sources();
     view.designDraft = null;
@@ -636,7 +785,7 @@
   }
 
   function setProjectData(data) {
-    previewTicket++;
+    previewTicket++; graftTicket++; graftOptions = null;
     result = null;
     focusLatestEditOnRender = false;
     const saved = data?.state?.designDraft;
@@ -676,6 +825,18 @@
   by("insertLibraryPart").addEventListener("click", insertLibraryPart);
   by("replaceLibraryPart").addEventListener("click", replaceWithLibraryPart);
   by("designLibraryPart").addEventListener("change", () => render());
+  by("loadDesignCdrDomains").addEventListener("click", loadGraftDomains);
+  by("applyDesignCdrGraft").addEventListener("click", applyCdrGraft);
+  by("designCdrSource").addEventListener("change", () => {
+    graftTicket++; graftOptions = null; by("designCdrStatus").textContent = ""; render();
+  });
+  by("designCdrScheme").addEventListener("change", () => {
+    graftTicket++; graftOptions = null; by("designCdrStatus").textContent = ""; render();
+    if (draft && by("designCdrSource").value) loadGraftDomains().catch(report);
+  });
+  by("designCdrRegion").addEventListener("change", () => { renderGraftControls(); });
+  by("designCdrTargetDomain").addEventListener("change", () => { renderGraftControls(); });
+  by("designCdrDonorDomain").addEventListener("change", renderGraftPreview);
   by("designCandidate").addEventListener("change", () => {
     if (draft && !rendering) { draft.candidate = by("designCandidate").value; persistDraft(); preview().catch(report); }
     else render();

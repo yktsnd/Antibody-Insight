@@ -436,6 +436,12 @@ footer {
 .design-codon-controls label{display:grid;gap:3px;font-size:11px;color:var(--secondary)}
 .design-codon-controls select{min-width:0;width:100%}
 #designCodonTools>small{display:block;margin-top:5px;color:var(--secondary);font-size:10px;line-height:1.4}
+.design-cdr-controls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:5px}
+.design-cdr-controls label{display:grid;gap:3px;font-size:11px;color:var(--secondary)}
+.design-cdr-controls select{min-width:0;width:100%}
+#designCdrTools>small{display:block;margin-top:5px;color:var(--secondary);font-size:10px;line-height:1.4}
+.design-cdr-preview{margin:5px 0;font-size:11px;overflow-wrap:anywhere}
+.design-cdr-preview code{font-family:Consolas,monospace;word-break:break-all}
 #designLatestEdit details{max-height:220px;overflow:auto;margin:5px 0}
 #designLatestEdit table{width:100%;border-collapse:collapse;font-size:10px}
 #designLatestEdit th,#designLatestEdit td{padding:3px 5px;border-bottom:1px solid var(--line);text-align:left}

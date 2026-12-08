@@ -428,18 +428,96 @@ class Desktop:
                         topology=detail["topology"], filename=detail["filename"], hash=detail["hash"],
                         structures=detail["structures"])
 
-    def _design_quality(self, result, base, candidate_id):
+    def _verify_design_cdr_sources(self, session, base, operations):
+        if not isinstance(operations, list):
+            return
+        grafts = [(index, row) for index, row in enumerate(operations)
+                  if isinstance(row, dict) and row.get("cdr_graft") is not None]
+        if not grafts:
+            return
+        if not isinstance(base, dict) or base.get("kind") != "AA":
+            raise ValueError("Numbered CDR grafts require an amino acid Design base.")
+        self._check_design_base(session, base,
+                                missing_library="Open the original Library before using this CDR graft.")
+        for index, operation in grafts:
+            graft = operation["cdr_graft"]
+            donor_snapshot = graft.get("donor") if isinstance(graft, dict) else None
+            if not isinstance(donor_snapshot, dict) or not isinstance(donor_snapshot.get("component_id"), str):
+                raise ValueError("The numbered CDR donor source is unavailable.")
+            donor = self.design_source(session, donor_snapshot["component_id"])
+            if donor.get("dataset") != "Project" or donor.get("kind") != "AA":
+                raise ValueError("A numbered CDR donor must be a registered Project amino acid sequence.")
+            prefix = design_data.apply(base["seq"], base["kind"], base.get("features", []), operations[:index],
+                                       topology=base.get("topology"))
+            try:
+                expected = design_data.numbered_cdr_graft(
+                    prefix["sequence"], base, graft["target"]["domain_index"],
+                    donor["seq"], donor, donor_snapshot["domain_index"],
+                    graft["scheme"], graft["region"], operation.get("reason", ""))
+            except (KeyError, TypeError) as error:
+                raise ValueError("The saved numbered CDR graft metadata is incomplete.") from error
+            if any(operation.get(key) != expected[key]
+                   for key in ("type", "start", "end", "value", "reason", "cdr_graft")):
+                raise ValueError("A CDR graft source, numbering result or residue range changed. Refresh the graft.")
+
+    def design_cdr_graft_options(self, session, base, operations, donor_component, scheme="imgt"):
+        with self._lock:
+            self._check(session)
+            if not isinstance(base, dict) or base.get("kind") != "AA":
+                raise ValueError("Choose an amino acid sequence as the Design base for a CDR graft.")
+            self._check_design_base(session, base,
+                                    missing_library="Open the original Library before using this Design source.")
+            self._verify_design_cdr_sources(session, base, operations)
+            donor = self.design_source(session, donor_component)
+            if donor.get("dataset") != "Project" or donor.get("kind") != "AA":
+                raise ValueError("Choose a registered Project amino acid sequence as the CDR donor.")
+            current = design_data.apply(base["seq"], base["kind"], base.get("features", []), operations,
+                                        topology=base.get("topology"))["sequence"]
+            target_numbering = design_data.numbered_cdr_regions(current, scheme)
+            donor_numbering = design_data.numbered_cdr_regions(donor["seq"], scheme)
+            return {"numbering_method": target_numbering["method"],
+                    "target_sequence_sha256": hashlib.sha256(current.encode("ascii")).hexdigest(),
+                    "donor_sequence_sha256": hashlib.sha256(donor["seq"].encode("ascii")).hexdigest(),
+                    "target_domains": target_numbering["domains"], "donor_domains": donor_numbering["domains"]}
+
+    def design_cdr_graft(self, session, base, operations, donor_component,
+                         target_domain, donor_domain, scheme, region, reason=""):
+        with self._lock:
+            self._check(session)
+            if not isinstance(base, dict) or base.get("kind") != "AA":
+                raise ValueError("Choose an amino acid sequence as the Design base for a CDR graft.")
+            self._check_design_base(session, base,
+                                    missing_library="Open the original Library before using this Design source.")
+            self._verify_design_cdr_sources(session, base, operations)
+            donor = self.design_source(session, donor_component)
+            if donor.get("dataset") != "Project" or donor.get("kind") != "AA":
+                raise ValueError("Choose a registered Project amino acid sequence as the CDR donor.")
+            current = design_data.apply(base["seq"], base["kind"], base.get("features", []), operations,
+                                        topology=base.get("topology"))["sequence"]
+            if not isinstance(reason, str) or not reason.strip():
+                reason = (f"{scheme.upper()} {region.upper()} graft from "
+                          f"{donor.get('candidate_label') or 'Project'} / {donor['label']}")
+            return design_data.numbered_cdr_graft(current, base, target_domain, donor["seq"], donor,
+                                                  donor_domain, scheme, region, reason)
+
+    def _design_quality(self, result, base, candidate_id, exclude_component_id=None):
         with project.connection(self._path) as db:
             duplicate_count = 0
             duplicates = []
             if result["operations"]:
                 criteria = (base["kind"], result["sequence"])
-                duplicate_count = db.execute("SELECT COUNT(*) FROM component WHERE kind=? AND seq=?", criteria).fetchone()[0]
+                exclusion = " AND id<>?" if isinstance(exclude_component_id, str) else ""
+                count_parameters = criteria + ((exclude_component_id,) if exclusion else ())
+                duplicate_count = db.execute(
+                    "SELECT COUNT(*) FROM component WHERE kind=? AND seq=?" + exclusion,
+                    count_parameters).fetchone()[0]
                 duplicates = [dict(id=row["id"], label=row["label"], candidate=row["candidate_label"])
                     for row in db.execute("SELECT component.id,component.label,candidate.label AS candidate_label "
                                           "FROM component JOIN candidate ON candidate.id=component.candidate "
-                                          "WHERE component.kind=? AND component.seq=? ORDER BY candidate.label,component.label LIMIT 20",
-                                          criteria)]
+                                          "WHERE component.kind=? AND component.seq=?" +
+                                          (" AND component.id<>?" if exclusion else "") +
+                                          " ORDER BY candidate.label,component.label LIMIT 20",
+                                          count_parameters)]
             candidate = db.execute("SELECT label FROM candidate WHERE id=?", (candidate_id,)).fetchone() if candidate_id else None
             proteins = list(db.execute("SELECT id,label,seq FROM component WHERE candidate=? AND kind='AA' ORDER BY label,id",
                                        (candidate_id,))) if candidate else []
@@ -463,18 +541,19 @@ class Desktop:
                 "aa_candidate": candidate["label"] if candidate else None,
                 "aa_component_count": len(proteins), "aa_matches": matches}
 
-    def design_preview(self, session, base, operations, candidate_id=None):
+    def design_preview(self, session, base, operations, candidate_id=None, exclude_component_id=None):
         with self._lock:
             self._check(session)
             if not isinstance(base, dict) or not isinstance(base.get("seq"), str):
                 raise ValueError("Choose a valid Design source.")
+            self._verify_design_cdr_sources(session, base, operations)
             result = design_data.apply(base["seq"], base.get("kind"), base.get("features", []), operations,
                                        topology=base.get("topology"))
             if base.get("kind") == "DNA":
                 from . import codon_metrics
                 result["codon_options"] = codon_metrics.feature_options(
                     {"kind": "DNA", "seq": result["sequence"], "features": result["features"]})
-            result.update(self._design_quality(result, base, candidate_id))
+            result.update(self._design_quality(result, base, candidate_id, exclude_component_id))
             return result
 
     def design_codon_candidate(self, session, base, operations, feature_index, host):
@@ -482,6 +561,7 @@ class Desktop:
             self._check(session)
             self._check_design_base(session, base,
                                     missing_library="Open the original Library before using this Design source.")
+            self._verify_design_cdr_sources(session, base, operations)
             current = design_data.apply(base["seq"], base["kind"], base.get("features", []), operations,
                                         topology=base.get("topology"))
             detail = {"id": base["id"], "kind": base["kind"], "seq": current["sequence"],
@@ -508,6 +588,7 @@ class Desktop:
         with self._lock:
             self._check_design_base(session, base,
                                     missing_library="Open the original Library before adopting this Design.")
+            self._verify_design_cdr_sources(session, base, operations)
             result = design_data.apply(base["seq"], base["kind"], base.get("features", []), operations,
                                        topology=base.get("topology"))
             if not result["operations"]:
@@ -593,6 +674,7 @@ class Desktop:
             self._check(session)
             if not isinstance(base, dict) or base.get("dataset") not in {"Project", "Library"}:
                 raise ValueError("Choose a Project or Library sequence as the Design base.")
+            self._verify_design_cdr_sources(session, base, operations)
             result = design_data.apply(base["seq"], base["kind"], base.get("features", []), operations)
             label = design_data._text(component_label, "component name", 200)
             intent = design_data._text(intent, "intent", 20_000)
@@ -616,6 +698,7 @@ class Desktop:
         with self._lock:
             self._check_design_base(session, base,
                                     missing_library="Open the Library that contains this Design source.")
+            self._verify_design_cdr_sources(session, base, operations)
             if base.get("kind") != "DNA":
                 raise ValueError("GenBank export requires a DNA Design source.")
             result = design_data.apply(base["seq"], "DNA", base["features"], operations,
