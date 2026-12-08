@@ -1,6 +1,6 @@
 # Antibody Insight 要求・証拠トレーサビリティ
 
-> 2026-12-05更新の索引。要求原本は変更せず、R-01〜45、AC-01〜26、V-01〜18と本人のQ1〜Q43を漏れなく並べる。
+> 2026-12-08更新の索引。要求原本は変更せず、R-01〜45、AC-01〜26、V-01〜18と本人のQ1〜Q43を漏れなく並べる。
 > 索引・個別ファイルの存在は受入合格を意味しない。リンク先の入力・操作・出力・制約を確認し、各AC全体を判定する。AC-23の長時間安定性試験だけは依頼者の明示指定により対象外。
 > Q→R対応は仕様書v1.1の原表から転記した。R/AC/V間の関連欄は、各開発記録で「同一作業枠」として併記されたIDだけを示し、仕様上の新しい対応を追加しない。証拠のないIDも未確認として残す。
 > この索引はローカル作業領域の証拠状態を示す。相対リンクの全てがGitHubに含まれるとは限らず、公開対象は個別に内容を確認した集約資料に限定する。
@@ -435,3 +435,9 @@ GDPa1、AAindex1、7V5Nのraw files、Project、WebView2 profile、pytest basete
 | 対応 | 確認した操作と証拠 | 残り |
 |---|---|---|
 | Q6・Q15・Q26 / R-12・R-14・R-36 / AC-11・AC-16 / V-02・V-09・V-12 | circular `.dna` をLibraryからDesignへ読み、塩基挿入、GenBank納品、再読込、Project登録までソース版／配布EXEで確認。原点跨ぎfeature `[3,10), [1,2)` は `[3,11), [1,2)` へ保たれ、strand `None` とcircular topology、GenBankで方向を表せない旨の注記、原本hash・意図も一致。[ソースJSON](../evidence/windows/priority-four/snapgene-library-design-20261208/source/library-replay.json)・[配布JSON](../evidence/windows/priority-four/snapgene-library-design-20261208/package/library-replay.json)・[差分画面](../evidence/windows/priority-four/snapgene-library-design-20261208/package/snapgene-circular-design-difference.png)。累積GUI再走の不安定性に対してSnapGene GUIシナリオだけを新規Python.NETプロセスへ分離し、全再走を再確認した。 | 公開Biopython fixtureに限る。研究者の実 `.dna` / Excel、全SnapGene注釈種、Structure往復、AC-11/16全条件は未判定。分離前に直接累積再走で発生した窓不在／プロセス終了の原因は特定していない。 |
+
+## 2026-12-08 円状配列の原点挿入と出力整合
+
+| 対応 | 確認した操作と証拠 | 残り |
+|---|---|---|
+| Q6・Q15・Q26 / R-12・R-14・R-33・R-34・R-36 / AC-11・AC-16 / V-02・V-09・V-12 | 原点をまたぐ公開SnapGene fixtureの位置1挿入をDesign preview・GenBank export・再読込・Project登録までGUIで実行。原点側feature `[[3,10,null],[1,2,null]]` は `[[4,11,null],[1,3,null]]`、長さ10→11、circular topology、方向未指定、原本hash・編集意図を保つ。ソース版[統合GUI JSON](../evidence/windows/priority-four/circular-origin-insert-20261208/source/library-replay.json)・[画面](../evidence/windows/priority-four/circular-origin-insert-20261208/source/circular-origin-insert-design.png)、配布版[統合GUI JSON](../evidence/windows/priority-four/circular-origin-insert-20261208/package/library-replay.json)・[画面](../evidence/windows/priority-four/circular-origin-insert-20261208/package/circular-origin-insert-design.png)。逆鎖の区間順とfeature抽出配列は[回帰試験](../../tests/test_design.py)でGenBank往復まで照合。全回帰323件、両GUI統合再走 `pass=true`、ページ例外0、WebView2 158.0.4370.61。 | Biopython 1.88の公開fixtureと合成データのみ。研究者の実 `.dna` / Excel、全SnapGene qualifier・fuzzy境界・方向の組合せ、実案件とStructure往復は未確認。AC-11/AC-16全体およびR/V全体の合格ではない。 |

@@ -42,18 +42,54 @@ def _parts(feature):
     return result
 
 
+def _circular_origin_layout(parts, length, feature):
+    """Identify a full-circle or ordered origin-spanning annotation without guessing its direction."""
+    if len(parts) == 1 and parts[0][0] == 1 and parts[0][1] == length:
+        return {"kind": "full", "low": 0, "high": 0}
+    lows = [index for index, (low, _, _) in enumerate(parts) if low == 1]
+    highs = [index for index, (_, high, _) in enumerate(parts) if high == length]
+    if not lows or not highs:
+        return None
+    if len(lows) != 1 or len(highs) != 1 or lows[0] == highs[0]:
+        raise ValueError("This circular-origin annotation is ambiguous. A length-changing edit cannot preserve it safely.")
+    low_index, high_index = lows[0], highs[0]
+    if feature.get("ordered") is False:
+        raise ValueError("This circular-origin annotation has no defined part order. A length-changing edit cannot preserve it safely.")
+    if high_index == 0 and low_index == len(parts) - 1:
+        part_order = "high-low"
+    elif low_index == 0 and high_index == len(parts) - 1:
+        part_order = "low-high"
+    else:
+        raise ValueError("This circular-origin annotation has an ambiguous part order. A length-changing edit cannot preserve it safely.")
+    if parts[low_index][2] != parts[high_index][2]:
+        raise ValueError("This circular-origin annotation has inconsistent strand data. A length-changing edit cannot preserve it safely.")
+    strand = parts[low_index][2]
+    if any(part[2] != strand for part in parts):
+        raise ValueError("This circular-origin annotation has inconsistent strand data. A length-changing edit cannot preserve it safely.")
+    if part_order == "high-low" and strand in (1, None):
+        return {"kind": "high-low", "low": low_index, "high": high_index}
+    if part_order == "low-high" and strand == -1:
+        return {"kind": "low-high", "low": low_index, "high": high_index}
+    if part_order == "low-high" and strand is None:
+        raise ValueError("This circular-origin annotation has an unknown direction. A length-changing edit cannot preserve it safely.")
+    return None
+
+
 def _location(parts, feature):
     locations = [FeatureLocation(low - 1, high, strand=strand) for low, high, strand in parts]
     operator = "order" if feature.get("ordered") is False else "join"
     return str(locations[0] if len(locations) == 1 else CompoundLocation(locations, operator=operator))
 
 
-def _cds_boundary_warnings(features, position):
+def _cds_boundary_warnings(features, position, topology=None, sequence_length=None):
     warnings = []
     for feature in features:
         if feature.get("type") != "CDS":
             continue
         parts = _parts(feature) or []
+        if (topology == "circular" and sequence_length and position in (1, sequence_length + 1)
+                and parts and _circular_origin_layout(parts, sequence_length, feature)):
+            continue
         if any(position in (low, high + 1) for low, high, _ in parts):
             warnings.append({"label": feature.get("label", "CDS"),
                 "message": "This insertion is at the CDS boundary and remains outside the current annotation."})
@@ -70,11 +106,50 @@ def _has_unique_cds_owner(feature, features):
     return len(owners) == 1
 
 
-def _shift_features(features, start, end, inserted):
+def _shift_circular_seam(features, start, old_length, inserted):
+    """Map an insertion at the circular origin while preserving joined-part order."""
+    touched = []
+    at_start = start == 1
+    for feature in features:
+        parts = _parts(feature)
+        if not parts:
+            if features:
+                raise ValueError("A length-changing edit cannot preserve an annotation with unknown coordinates.")
+            continue
+        if any(mark in feature.get("location", "") for mark in ("<", ">")):
+            raise ValueError("This source has an uncertain feature boundary. A length-changing edit cannot preserve it safely.")
+        layout = _circular_origin_layout(parts, old_length, feature)
+        if at_start:
+            parts = [[low + inserted, high + inserted, strand] for low, high, strand in parts]
+            if layout and layout["kind"] == "full":
+                parts[0][0] = 1
+                touched.append(feature)
+            elif layout and layout["kind"] == "high-low":
+                parts[layout["low"]][0] = 1
+                touched.append(feature)
+            elif layout and layout["kind"] == "low-high":
+                index = layout["low"] + 1
+                parts.insert(index, [1, inserted, parts[layout["low"]][2]])
+                touched.append(feature)
+        elif layout and layout["kind"] == "full":
+            parts[0][1] += inserted
+            touched.append(feature)
+        elif layout:
+            parts[layout["high"]][1] += inserted
+            touched.append(feature)
+        feature["parts"] = parts
+        feature["location"] = _location(parts, feature)
+    return touched
+
+
+def _shift_features(features, start, end, inserted, *, topology=None, old_length=None):
     """Shift annotations and preserve an edited feature only when its geometry is unambiguous."""
     delta = inserted - (end - start + 1)
     if not delta:
         return []
+    if (topology == "circular" and end < start and old_length
+            and start in (1, old_length + 1)):
+        return _shift_circular_seam(features, start, old_length, inserted)
     source_features = deepcopy(features)
     touched = []
     for feature_index, feature in enumerate(features):
@@ -198,7 +273,7 @@ def _refresh_cds(features, dna):
     associate_mature_regions(features)
 
 
-def apply(base, kind, features, operations):
+def apply(base, kind, features, operations, topology=None):
     """Replay one-based edits and retain verifiable source annotation geometry."""
     kind = kind.strip().upper() if isinstance(kind, str) else ""
     if kind not in {"AA", "DNA"}:
@@ -232,9 +307,11 @@ def apply(base, kind, features, operations):
             before = ""
             after = insertion
             annotation_warnings.extend({"operation": index, **warning}
-                                      for warning in _cds_boundary_warnings(annotations, start))
+                                      for warning in _cds_boundary_warnings(
+                                          annotations, start, topology, len(current)))
             delta = len(insertion)
-            touched = _shift_features(annotations, start, start - 1, len(insertion))
+            touched = _shift_features(annotations, start, start - 1, len(insertion),
+                                      topology=topology, old_length=len(current))
             if kind == "DNA" and delta % 3:
                 frameshift_warnings.extend({"operation": index, "label": feature.get("label", "CDS"),
                     "delta": delta, "message": "This insertion changes an annotated CDS frame by a non-multiple of three."}
@@ -257,7 +334,8 @@ def apply(base, kind, features, operations):
                 raise ValueError(f"Design operation {index} does not change the sequence.")
             if len(before) != len(after):
                 delta = len(after) - len(before)
-                touched = _shift_features(annotations, start, end, len(after))
+                touched = _shift_features(annotations, start, end, len(after),
+                                          topology=topology, old_length=len(current))
                 if kind == "DNA" and delta % 3:
                     frameshift_warnings.extend({"operation": index, "label": feature.get("label", "CDS"),
                         "delta": delta, "message": "This edit changes an annotated CDS frame by a non-multiple of three."}

@@ -1031,6 +1031,68 @@ def verify(output, executable=None, snapgene_directory=None, snapgene_only=False
                                       "source_bytes_retained": True},
                 "circular_design": circular_design_workflow,
             }
+            origin_insert = next(base for base in "ACGT" if base != circular_record["sequence"][0])
+            origin_sequence = origin_insert + circular_record["sequence"]
+            origin_intent = "Replay-only insertion before the first base of an origin-spanning circular feature."
+            origin_genbank = Path(temporary) / "SnapGene circular origin insertion.gb"
+            page.locator("#designTab").click()
+            page.locator("#newDesign").click()
+            page.locator("#designBase").select_option("library:" + circular_part_id)
+            page.locator("#loadDesignBase").click()
+            expect(page.locator("#designForm")).to_be_visible()
+            page.locator("#designName").fill("Circular origin seam insertion")
+            page.locator("#designIntent").fill(origin_intent)
+            page.locator("#designCandidate").select_option(sample_candidate["id"])
+            page.locator("#designOperation").select_option("insert")
+            page.locator("#designStart").fill("1")
+            page.locator("#designValue").fill(origin_insert)
+            page.locator("#designReason").fill("Replay-only insertion at the circular sequence origin.")
+            page.locator("#applyDesignEdit").click()
+            expect(page.locator("#designLatestEdit")).to_have_attribute("data-position", "1")
+            assert page.locator("#designFinalSequence").evaluate(
+                "e=>e.textContent.replace(/[\\s\\d]/g,'')") == origin_sequence
+            page.screenshot(path=str(output / "snapgene-circular-origin-insert-design.png"))
+            page.locator("#designExportGenbank").click()
+            choose_file(pid, origin_genbank)
+            expect(page.locator("#status")).to_contain_text("GenBank")
+            origin_packet = imports.parse_file(origin_genbank)
+            origin_record = origin_packet["records"][0]
+            origin_feature = origin_record["features"][0]
+            assert origin_record["sequence"] == origin_sequence
+            assert origin_record["topology"] == "circular"
+            assert origin_feature["parts"] == [[4, 11, None], [1, 3, None]], {
+                "feature": origin_feature,
+                "base_topology": page.evaluate("view.designDraft.base.topology"),
+                "base_parts": page.evaluate("view.designDraft.base.features[0].parts"),
+            }
+            assert origin_feature["snapgene_direction"] == "unspecified"
+            assert any("GenBank location syntax cannot express that state exactly" in note
+                       for note in origin_feature["qualifiers"].get("note", []))
+            standard_origin_record = SeqIO.read(origin_genbank, "genbank")
+            normalized_origin_comment = " ".join(standard_origin_record.annotations["comment"].split())
+            assert f"Base source SHA-256: {circular_packet['sha']}" in normalized_origin_comment
+            assert f"Design intent: {origin_intent}" in normalized_origin_comment
+            page.locator("#designAdd").click()
+            expect(page.locator("#identity")).to_contain_text(
+                "Biopython SnapGene fixture / Circular origin seam insertion")
+            expect(page.locator("#status")).to_contain_text("Design added to the chosen candidate")
+            origin_project = project.summary(snapgene_project_path)
+            origin_component_id = origin_project["state"]["component"]
+            origin_component = project.component_detail(snapgene_project_path, origin_component_id)
+            assert origin_component["seq"] == origin_sequence
+            assert origin_component["topology"] == "circular"
+            assert origin_component["features"][0]["parts"] == origin_feature["parts"]
+            origin_history = next(row for row in origin_project["design_history"]
+                                  if row["component"] == origin_component_id)
+            assert origin_history["base_hash"] == circular_packet["sha"]
+            assert origin_history["intent"] == origin_intent
+            receipt["snapgene_workflow"]["circular_seam_design"] = {
+                "operation": {"type": "insert", "before_position": 1, "base": origin_insert},
+                "sequence_match": True, "feature_parts_after_roundtrip": origin_feature["parts"],
+                "unspecified_direction_and_topology_retained": True,
+                "source_hash_and_intent_in_comment": True,
+                "project_commit": True, "genbank_sha256": origin_packet["sha"],
+            }
             page.locator("#designTab").click()
             page.locator("#newDesign").click()
             page.locator("#designBase").select_option("library:" + sample_part_id)
@@ -1232,6 +1294,7 @@ def verify(output, executable=None, snapgene_directory=None, snapgene_only=False
                         "snapgene-library-circular-boundary.png",
                         "snapgene-library-project-comparison.png",
                         "snapgene-circular-design-difference.png",
+                        "snapgene-circular-origin-insert-design.png",
                         "snapgene-design-difference.png",
                         "snapgene-design-added-to-project.png",
                     )

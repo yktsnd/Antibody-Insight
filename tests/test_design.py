@@ -351,6 +351,105 @@ def test_genbank_design_export_preserves_circular_origin_part_order(tmp_path):
     assert feature["qualifiers"]["label"] == ["Origin-spanning"]
 
 
+def test_circular_design_insert_before_first_base_updates_crossing_and_unrelated_features(tmp_path):
+    base = {"dataset": "Library", "id": "library:circular", "label": "Circular source",
+            "kind": "DNA", "seq": "AAACCCGGTT", "topology": "circular", "hash": "a" * 64,
+            "features": [
+                {"type": "misc_feature", "label": "Origin-spanning", "location": "join",
+                 "parts": [[8, 10, 1], [1, 2, 1]], "ordered": True,
+                 "qualifiers": {"label": ["Origin-spanning"]}},
+                {"type": "misc_feature", "label": "Unrelated", "location": "[2:4](+)",
+                 "parts": [[3, 4, 1]], "qualifiers": {"label": ["Unrelated"]}},
+            ]}
+    result = design.apply(base["seq"], "DNA", base["features"], [
+        {"type": "insert", "start": 1, "end": 0, "value": "C", "reason": "Insert at circular origin."},
+    ], topology=base["topology"])
+
+    assert result["sequence"] == "CAAACCCGGTT"
+    assert result["features"][0]["parts"] == [[9, 11, 1], [1, 3, 1]]
+    assert result["features"][1]["parts"] == [[4, 5, 1]]
+    assert result["annotation_warnings"] == []
+
+    output = design.genbank_bytes(base, result, "Circular design", "Preserve origin-spanning feature membership.")
+    destination = tmp_path / "circular-origin-insert.gb"
+    destination.write_bytes(output)
+    reopened = imports.parse_file(destination)["records"][0]
+    assert reopened["sequence"] == result["sequence"]
+    assert reopened["topology"] == "circular"
+    assert reopened["features"][0]["parts"] == result["features"][0]["parts"]
+    assert reopened["features"][0]["qualifiers"]["label"] == ["Origin-spanning"]
+
+
+def test_circular_design_seam_insert_at_end_and_reverse_origin_order(tmp_path):
+    sequence = "AAACCCGGTT"
+    forward = [{"type": "misc_feature", "label": "Forward wrap", "parts": [[8, 10, 1], [1, 2, 1]]}]
+    at_end = design.apply(sequence, "DNA", forward, [
+        {"type": "insert", "start": 11, "end": 10, "value": "C"},
+    ], topology="circular")
+    assert at_end["sequence"] == sequence + "C"
+    assert at_end["features"][0]["parts"] == [[8, 11, 1], [1, 2, 1]]
+    assert at_end["annotation_warnings"] == []
+
+    reverse = [{"type": "misc_feature", "label": "Reverse wrap", "parts": [[1, 2, -1], [8, 10, -1]]}]
+    at_start = design.apply(sequence, "DNA", reverse, [
+        {"type": "insert", "start": 1, "end": 0, "value": "C"},
+    ], topology="circular")
+    assert at_start["features"][0]["parts"] == [[2, 3, -1], [1, 1, -1], [9, 11, -1]]
+    assert design._feature_nt(sequence, reverse[0]) == "TTAAC"
+    assert design._feature_nt(at_start["sequence"], at_start["features"][0]) == "TTGAAC"
+
+    base = {"dataset": "Library", "id": "library:reverse-circular", "label": "Reverse circular source",
+            "kind": "DNA", "seq": sequence, "topology": "circular", "hash": "b" * 64,
+            "features": reverse}
+    output = design.genbank_bytes(base, at_start, "Reverse circular design", "Preserve reverse origin order.")
+    destination = tmp_path / "reverse-circular-origin-insert.gb"
+    destination.write_bytes(output)
+    reopened = imports.parse_file(destination)["records"][0]
+    assert reopened["features"][0]["parts"] == at_start["features"][0]["parts"]
+    assert design._feature_nt(reopened["sequence"], reopened["features"][0]) == "TTGAAC"
+
+
+def test_desktop_genbank_export_uses_circular_topology_for_origin_insertion(tmp_path):
+    base = {"dataset": "Library", "id": "library:circular", "label": "Circular source",
+            "kind": "DNA", "seq": "AAACCCGGTT", "topology": "circular", "hash": "a" * 64,
+            "features": [{"type": "misc_feature", "label": "Origin-spanning",
+                          "location": "join{[7:10](+), [0:2](+)}",
+                          "parts": [[8, 10, None], [1, 2, None]], "ordered": True,
+                          "snapgene_direction": "unspecified",
+                          "qualifiers": {"label": ["Origin-spanning"]}}]}
+    destination = tmp_path / "circular-origin-export.gb"
+    desktop = Desktop()
+    desktop._check_design_base = lambda *_args, **_kwargs: None
+    desktop._choose = lambda *_args: destination
+
+    assert desktop.export_design_genbank(desktop._session, base, [
+        {"type": "insert", "start": 1, "end": 0, "value": "C", "reason": "Circular seam."},
+    ], "Preserve the circular origin annotation.", "Circular seam design")
+    reopened = imports.parse_file(destination)["records"][0]
+    assert reopened["sequence"] == "CAAACCCGGTT"
+    assert reopened["topology"] == "circular"
+    assert reopened["features"][0]["parts"] == [[9, 11, None], [1, 3, None]]
+    assert reopened["features"][0]["snapgene_direction"] == "unspecified"
+
+
+def test_circular_design_does_not_extend_nonwrapping_or_linear_boundary_annotations():
+    feature = [{"type": "misc_feature", "label": "Starts at origin", "parts": [[1, 3, 1]]}]
+    circular = design.apply("AAACCCGGTT", "DNA", feature, [
+        {"type": "insert", "start": 1, "end": 0, "value": "C"},
+    ], topology="circular")
+    linear = design.apply("AAACCCGGTT", "DNA", feature, [
+        {"type": "insert", "start": 1, "end": 0, "value": "C"},
+    ], topology="linear")
+    assert circular["features"][0]["parts"] == [[2, 4, 1]]
+    assert linear["features"][0]["parts"] == [[2, 4, 1]]
+
+    ambiguous = [{"type": "misc_feature", "label": "Unoriented wrap", "parts": [[1, 2, None], [8, 10, None]]}]
+    with pytest.raises(ValueError, match="unknown direction"):
+        design.apply("AAACCCGGTT", "DNA", ambiguous, [
+            {"type": "insert", "start": 1, "end": 0, "value": "C"},
+        ], topology="circular")
+
+
 def test_genbank_design_export_drops_unverified_stale_cds_translation(tmp_path):
     from Bio import SeqIO
     from Bio.Seq import Seq
