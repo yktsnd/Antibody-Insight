@@ -1,0 +1,120 @@
+{
+  "pass": true,
+  "webview": "158.0.4370.61",
+  "page_errors": [],
+  "observations": {
+    "input": "examples/public-maturation-pair.csv",
+    "target": "C098 Light chain",
+    "donor": "C099 Light chain",
+    "numbering": "IMGT",
+    "region": "CDR1",
+    "target_chain": "K",
+    "target_cdr": "QSVSSSY",
+    "donor_cdr": "QSIGSSY",
+    "causal_or_experimental_claim": false,
+    "target_aa_positions": [
+      27,
+      33
+    ],
+    "target_number_labels": [
+      "27",
+      "28",
+      "29",
+      "30",
+      "36",
+      "37",
+      "38"
+    ],
+    "expected_sequence_sha256": "d8b4bb30c7386c5e34fc38bf30c2cdaafb2fb95f2c190f1a73534027c16313e9",
+    "fasta": {
+      "sha256": "6c3a7c813f95170a53c5ffbe35e6992b32348aa61db2ff9b5664ede67d87ba16",
+      "exact_sequence_match": true
+    },
+    "candidate": "C098 \u00b7 1.3 months",
+    "external_http_requests": [],
+    "registered": true,
+    "restart": {
+      "base": "f163962f04714f8fbc20c190d87a60de",
+      "registered_component": "afff29da0614431ca583d9b0023ad8b6",
+      "source_component": "86d5bd97a91c4441add8934463f94855",
+      "source_sha256": "aa40ceaa182de619072e82099d4298b49068387934bdb448dfa613a0aaf8cf0e",
+      "numbering": "imgt",
+      "region": "CDR1",
+      "labels_match": true,
+      "intent_restored": true,
+      "external_http_requests": []
+    },
+    "saved_component_sha256": "d8b4bb30c7386c5e34fc38bf30c2cdaafb2fb95f2c190f1a73534027c16313e9",
+    "saved_history": {
+      "method": "numbered-cdr-graft-v1",
+      "scheme": "imgt",
+      "region": "CDR1",
+      "chain": "K",
+      "numbering_method": "Immunum 2.1.0 \u00b7 IMGT \u00b7 computed",
+      "target": {
+        "dataset": "Project",
+        "component_id": "f163962f04714f8fbc20c190d87a60de",
+        "component_label": "Light chain",
+        "candidate_label": "C098 \u00b7 1.3 months",
+        "source_sha256": "aa40ceaa182de619072e82099d4298b49068387934bdb448dfa613a0aaf8cf0e",
+        "sequence_sha256": "ebb8f22a16a5e5f378773265438de2853a6b472ec29dd19302d315c4f32727b0",
+        "domain_index": 0,
+        "domain_chain": "K",
+        "domain_start": 1,
+        "domain_end": 108,
+        "domain_score": 0.91740483045578,
+        "region_positions": [
+          27,
+          28,
+          29,
+          30,
+          31,
+          32,
+          33
+        ],
+        "region_labels": [
+          "27",
+          "28",
+          "29",
+          "30",
+          "36",
+          "37",
+          "38"
+        ],
+        "region_sha256": "fcb2875942c5eaf0bbefd4a30c8dbcf31ee1e32ba70a495eba82442b69552b6a"
+      },
+      "donor": {
+        "dataset": "Project",
+        "component_id": "86d5bd97a91c4441add8934463f94855",
+        "component_label": "Light chain",
+        "candidate_label": "C099 \u00b7 6.2 months",
+        "source_sha256": "aa40ceaa182de619072e82099d4298b49068387934bdb448dfa613a0aaf8cf0e",
+        "sequence_sha256": "c7214985ab516ea5806c5b3287653a31cebaa8352fa73b745f6acc16d7ca5d23",
+        "domain_index": 0,
+        "domain_chain": "K",
+        "domain_start": 1,
+        "domain_end": 108,
+        "domain_score": 0.8845117688179016,
+        "region_positions": [
+          27,
+          28,
+          29,
+          30,
+          31,
+          32,
+          33
+        ],
+        "region_labels": [
+          "27",
+          "28",
+          "29",
+          "30",
+          "36",
+          "37",
+          "38"
+        ],
+        "region_sha256": "e578a5814ee4b2c89ce6421f9a41e43cbbf7128e4a82a5383a428f86af6f5558"
+      }
+    }
+  }
+}

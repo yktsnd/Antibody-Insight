@@ -2554,3 +2554,13 @@ Q15、R-14・R-36、AC-06・AC-16、V-09・V-12。実画面でCDR移植した際
 回帰は333件通過（25.18秒）。追加した境界・保存試験3件と自己重複表示試験1件も通過。ビルドした展開版EXEは14,151,728 bytes、SHA-256 `7dfbef72dd993004354b8cad66e567eec503ada52656e317471517c5df3a01ac`。ZIPは51,132,065 bytes、SHA-256 `47197f5505b1988bb75c47d499e7f65cd4c9a1186a671739c6110206f50dd3af`。build出力はruntime license snapshotを40 distributions/77 files/292,771 bytesで検証した一方、`proxy_tools`にはdistribution側からlicense textが供給されず、supplemental notice 1件を確認した。このライセンス記録の完全性は引き続き未解消事項。
 
 C098/C099は自然成熟系列であり、移植したハイブリッド配列はin-silico設計例に過ぎない。実験値は移植に割り当てず、結合・発現・因果・構造を予測したとは扱わない。AC-06は構造参照/変異体構造を使わない経路の部分確認、AC-16はAA FASTAの部分確認（DNA翻訳整合性とGenBank未確認）、AC-17/V-12はこのProjectの再開履歴だけの部分確認。R-36全体のSP付替え、鎖組合せ、プラスミド、バッチ変異等は残る。よってR-36/AC-06/AC-16/AC-17/V-07/V-09/V-12全体の合格ではない。
+
+## 2026-12-09 軽鎖CDR移植の公開データGUI検証（変更前スコープ）
+
+Q2-2・Q6・Q15・Q26、R-06・R-14・R-36、AC-06・AC-16・AC-17、V-07・V-09・V-12。先に検証した公開C098/C099重鎖IMGT CDR1移植と同じ機能を、C098軽鎖を標的・C099軽鎖を供与元として実GUIで確認する。対象CDR、番号ラベル、全配列/原本hash、出力FASTA、Project登録を独立照合し、別プロセス再開後にも最後の設計を確認する。正常例は同じL鎖型・完全番号ドメイン内で差のあるCDR1を明示置換し、境界例は既存回帰で確認済みのH/L鎖不一致と同一配列no-opを維持する。公開配列は自然成熟系列であり測定差を単独CDRの効果に結びつけない。研究者実資料、構造予測、DNA/コドン変換を対象に加えない。
+
+### 実測結果
+
+既存IMGT番号付けでC098/C099軽鎖をK鎖の完全ドメインとして割り当て、CDR1はsequence position 27–33、IMGTラベル `27, 28, 29, 30, 36, 37, 38` と照合した。GUIで `QSVSSSY`→`QSIGSSY` をsource版・配布EXE双方で適用し、Before/After、供与元とSHA-256、Project登録、別プロセス再開後の同じDesign意図・component・番号履歴を確認した。全215 aa配列SHA-256 `d8b4bb30c7386c5e34fc38bf30c2cdaafb2fb95f2c190f1a73534027c16313e9`。出力FASTAをBiopythonで読み直して配列完全一致、ファイルSHA-256 `6c3a7c813f95170a53c5ffbe35e6992b32348aa61db2ff9b5664ede67d87ba16`。両GUIはWebView2 158.0.4370.61、page errors 0、初回・再開後の非local HTTP 0。再開画面を目視確認した。結果は[source JSONと画面](docs/evidence/windows/priority-four/numbered-cdr-graft-20261209/source/light-chain/cdr-graft-replay.json)、[配布版JSONと画面](docs/evidence/windows/priority-four/numbered-cdr-graft-20261209/package/light-chain/cdr-graft-replay.json)。回帰334件通過（21.30秒）、JS構文と差分空白確認も通過。
+
+公開C098/C099は自然成熟系列であり、置換配列はin-silico比較に限る。AC-06は構造操作を含まず、AC-16はAA FASTAだけでDNA翻訳/GenBank未確認、AC-17/V-12は同Projectを再開した一例。V-07/V-09は既存Immunum 2.1.0のIMGT K割当とsequence mappingの部分確認である。R-36のSP付け替え、鎖組合せ、プラスミド組込み、一括変異生成等と各AC/V全体は引き続き未合格。

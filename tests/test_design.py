@@ -250,6 +250,39 @@ def test_numbered_cdr_graft_rejects_mismatched_chain_noop_and_tampered_source(pu
                                   0, "imgt", "CDR1")
 
 
+def test_numbered_cdr_graft_supports_public_light_chain_regions(public_cdr_workspace):
+    desktop, path, summary, _heavy_target, _heavy_donor = public_cdr_workspace
+    labels = {row["id"]: row["label"] for row in summary["candidates"]}
+    target_row = next(row for row in summary["components"] if row["label"] == "Light chain"
+                      and labels[row["candidate"]].startswith("C098"))
+    donor_row = next(row for row in summary["components"] if row["label"] == "Light chain"
+                     and labels[row["candidate"]].startswith("C099"))
+    base = desktop.design_source(desktop._session, target_row["id"])
+    donor = desktop.design_source(desktop._session, donor_row["id"])
+    options = desktop.design_cdr_graft_options(desktop._session, base, [], donor_row["id"], "imgt")
+    target_domain, donor_domain = options["target_domains"][0], options["donor_domains"][0]
+    target_cdr = target_domain["regions"]["CDR1"]
+    donor_cdr = donor_domain["regions"]["CDR1"]
+    assert target_domain["chain"] == donor_domain["chain"] == "K"
+    assert target_domain["complete"] and donor_domain["complete"]
+    assert target_cdr["labels"] == donor_cdr["labels"] == ["27", "28", "29", "30", "36", "37", "38"]
+    assert target_cdr["sequence"] == "QSVSSSY"
+    assert donor_cdr["sequence"] == "QSIGSSY"
+
+    operation = desktop.design_cdr_graft(desktop._session, base, [], donor_row["id"], 0, 0,
+                                         "imgt", "CDR1", "Inspect the public light-chain CDR difference.")
+    preview = desktop.design_preview(desktop._session, base, [operation], target_row["candidate"])
+    expected = base["seq"][:operation["start"] - 1] + donor_cdr["sequence"] + base["seq"][operation["end"]:]
+    assert preview["sequence"] == expected
+    assert preview["operations"][0]["before"] == "QSVSSSY"
+    assert preview["operations"][0]["after"] == "QSIGSSY"
+    graft = preview["operations"][0]["cdr_graft"]
+    assert graft["chain"] == "K"
+    assert graft["target"]["component_id"] == target_row["id"]
+    assert graft["donor"]["component_id"] == donor_row["id"]
+    assert graft["donor"]["source_sha256"] == donor["hash"]
+
+
 def test_numbered_cdr_graft_rejects_incomplete_domains_and_ambiguous_cdrs():
     target = {"dataset": "Project", "id": "target", "label": "Target", "hash": "a" * 64}
     donor = {"dataset": "Project", "id": "donor", "label": "Donor", "hash": "b" * 64}
