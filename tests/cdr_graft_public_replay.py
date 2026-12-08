@@ -13,13 +13,16 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "tests"))
 
-from antibody_insight import imports, project
+from antibody_insight import imports, project, structures
 from antibody_insight.numbering import domains as numbered_domains
 from desktop_replay import run
 from file_replay import choose_file
+from public_maturation_reference_replay import (
+    ENTRIES, author_scheme, entity_data, fetch_entry, observed_positions,
+)
 
 
-def create_public_project(path, chain_label):
+def create_public_project(path, chain_label, structure_file=None, structure_data=None):
     project.create_project(path)
     packet = imports.parse_file(ROOT / "examples" / "public-maturation-pair.csv")
     project.commit(path, packet)
@@ -31,15 +34,52 @@ def create_public_project(path, chain_label):
                  and candidates[row["candidate"]].startswith("C099"))
     target = project.component_detail(path, target["id"])
     donor = project.component_detail(path, donor["id"])
-    return summary, target, donor, candidates
+    structure_evidence = None
+    if structure_file is not None:
+        if chain_label != "Heavy chain" or structure_data is None:
+            raise ValueError("The validated C098 heavy-chain reference structure is required.")
+        entity, deposited_sequence = entity_data(structure_data, ENTRIES["C098"]["heavy"])
+        if deposited_sequence != target["seq"]:
+            raise AssertionError("The C098 Heavy sequence differs from the deposited 7N3G polymer sequence.")
+        packet = structures.preview(structure_file, target)
+        mapping = packet["mappings"].get("H")
+        scheme = author_scheme(structure_data, "H")
+        observed = observed_positions(structure_data, entity, "H")
+        if mapping is None or len(mapping) != len(deposited_sequence):
+            raise AssertionError("The 7N3G author Chain H did not map to the complete C098 sequence.")
+        for position, author_position in enumerate(mapping, 1):
+            independent = scheme.get(position) if position in observed else None
+            if author_position != independent:
+                raise AssertionError(("7N3G H mapping", position, author_position, independent))
+        if mapping[26] != [27, ""] or deposited_sequence[26] != "F":
+            raise AssertionError("C098 sequence 27 did not independently map to observed Phe H:27 in 7N3G.")
+        structures.save(path, packet, "H", "Experimental")
+        target = project.component_detail(path, target["id"])
+        coordinate_raw = structure_file.read_bytes()
+        structure_evidence = {"entry": "7N3G", "url": "https://files.rcsb.org/download/7N3G.cif",
+                              "coordinate_file": structure_file.name, "coordinate_bytes": len(coordinate_raw),
+                              "coordinate_sha256": hashlib.sha256(coordinate_raw).hexdigest(),
+                              "experimental_method": structure_data.get("_exptl.method", [""])[0],
+                              "author_chain": "H", "entity": entity,
+                              "sequence_sha256": hashlib.sha256(deposited_sequence.encode("ascii")).hexdigest(),
+                              "observed_positions": len(observed), "sequence_position_27": "F",
+                              "author_residue_27": mapping[26],
+                              "structure_id": target["structures"][-1]["id"]}
+    return summary, target, donor, candidates, structure_evidence
 
 
-def verify(output, executable=None, chain_label="Heavy chain"):
+def verify(output, executable=None, chain_label="Heavy chain", with_structure=False):
     output = Path(output).resolve()
     output.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="antibody-insight-cdr-graft-project-") as temp:
         database = Path(temp) / "Public CDR graft.ais"
-        summary, target, donor, candidates = create_public_project(database, chain_label)
+        structure_file = structure_data = None
+        if with_structure:
+            source_dir = Path(temp) / "public-structure"
+            source_dir.mkdir()
+            structure_file, _structure_raw, structure_data = fetch_entry("7N3G", source_dir)
+        summary, target, donor, candidates, structure_evidence = create_public_project(
+            database, chain_label, structure_file, structure_data)
         target_numbering = numbered_domains(target["seq"], "imgt")["domains"]
         donor_numbering = numbered_domains(donor["seq"], "imgt")["domains"]
         target_domain_index, target_domain = next((index, row) for index, row in enumerate(target_numbering)
@@ -59,6 +99,8 @@ def verify(output, executable=None, chain_label="Heavy chain"):
                         "target_chain": target_domain["chain"],
                         "target_cdr": target_cdr, "donor_cdr": donor_cdr,
                         "causal_or_experimental_claim": False}
+        if structure_evidence:
+            observations["wild_type_structure"] = structure_evidence
         graft_start, graft_end = target_cdr_rows[0]["position"], target_cdr_rows[-1]["position"]
         expected = target["seq"][:graft_start - 1] + donor_cdr + target["seq"][graft_end:]
         observations["target_aa_positions"] = [graft_start, graft_end]
@@ -108,6 +150,42 @@ def verify(output, executable=None, chain_label="Heavy chain"):
                         raise AssertionError("The exported FASTA differs from the numbered CDR preview.")
                     observations["fasta"] = {"sha256": hashlib.sha256(fasta_path.read_bytes()).hexdigest(),
                                              "exact_sequence_match": True}
+                if with_structure:
+                    structure_id = structure_evidence["structure_id"]
+                    page.locator("#designBaseStructure").click()
+                    expect(page.locator("#identity")).to_contain_text("C098 · 1.3 months / Heavy chain")
+                    expect(page.locator("#model")).to_have_value(structure_id)
+                    expect(page.locator("#model option:checked")).to_contain_text(
+                        "7N3G.cif · Experimental · Chain H")
+                    page.locator("#pos").fill("27")
+                    page.locator("#pos").press("Enter")
+                    expect(page.locator("#coordinate")).to_have_text("Chain H · 27 · sequence 27")
+                    expect(page.locator("#numberingToggle")).to_be_visible(timeout=30000)
+                    page.locator("#numberingToggle").click()
+                    region = page.locator('#numberingPanel select[aria-label="Numbered region"]')
+                    expect(region).to_be_visible(timeout=30000)
+                    region.select_option("CDR1")
+                    residue = page.locator('#sequenceBody .base[data-base="27"]')
+                    expect(residue).to_have_text("F")
+                    residue.click()
+                    expect(page.locator("#numberedPosition")).to_have_text(
+                        "IMGT 28 · CDR1 · sequence 27")
+                    expect(page.locator("#molecule canvas")).to_have_count(1)
+                    page.locator("#focusResidue").click()
+                    page.screenshot(path=str(output / "cdr-graft-base-wt-structure.png"))
+                    page.locator("#designTab").click()
+                    expect(page.locator("#designLatestEdit")).to_be_visible(timeout=30000)
+                    expect(page.locator("#designLatestEdit")).to_contain_text(target_cdr)
+                    expect(page.locator("#designLatestEdit")).to_contain_text(donor_cdr)
+                    page.screenshot(path=str(output / "cdr-graft-returned-to-design.png"))
+                    observations["design_to_wt_structure_and_back"] = {
+                        "displayed_component": target["id"], "structure_id": structure_id,
+                        "structure": "7N3G Chain H · Experimental",
+                        "sequence_position": 27, "amino_acid": "F",
+                        "numbered_position": "IMGT 28 · CDR1 · sequence 27",
+                        "returned_design_base": target["id"], "graft_diff_visible": True,
+                        "mutant_structure_generated": False,
+                    }
                 page.locator("#designCandidate").select_option(target["candidate"])
                 page.locator("#designAdd").click()
                 expect(page.locator("#status")).to_contain_text("Design added to the chosen candidate", timeout=30000)
@@ -167,6 +245,9 @@ def verify(output, executable=None, chain_label="Heavy chain"):
             raise AssertionError("The graft component was not saved under the selected C098 candidate.")
         saved_detail = project.component_detail(database, component["id"])
         observations["saved_component_sha256"] = hashlib.sha256(saved_detail["seq"].encode("ascii")).hexdigest()
+        observations["saved_component_structure_count"] = len(saved_detail["structures"])
+        if with_structure and saved_detail["structures"]:
+            raise AssertionError("The in-silico graft unexpectedly acquired a mutant structure.")
         observations["saved_history"] = next(
             row for row in summary_after["design_history"] if row["component"] == component["id"]
         )["operations"][0]["cdr_graft"]
@@ -181,5 +262,7 @@ if __name__ == "__main__":
     parser.add_argument("output", type=Path)
     parser.add_argument("--executable", type=Path)
     parser.add_argument("--chain", choices=("Heavy chain", "Light chain"), default="Heavy chain")
+    parser.add_argument("--with-structure", action="store_true",
+                        help="Import validated public 7N3G Chain H and inspect the WT base structure.")
     arguments = parser.parse_args()
-    verify(arguments.output, arguments.executable, arguments.chain)
+    verify(arguments.output, arguments.executable, arguments.chain, arguments.with_structure)
