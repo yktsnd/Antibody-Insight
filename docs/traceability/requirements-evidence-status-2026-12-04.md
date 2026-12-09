@@ -41,6 +41,12 @@ Plot・referenceの同時表示と画面を目視確認した。製品コード�
 |---|---|---|---|
 | Q1/Q2・R-04/R-11/R-19/R-20/R-33・AC-02/03・V-09/V-12 | verified GenBank CDS翻訳を同じ候補のAA componentに登録。feature index/location、元component ID、source hash、strand/frame/table、翻訳hashを保存し、同じ2-aa候補を別プロセス再開後も元コドンまで往復。由来ラベルをGenBank/SnapGene共通の「CDS feature」に修正。 | [GUI初回/別プロセス再開・hash](../evidence/windows/priority-two/cds-to-protein-20261209/source/summary.json)<br>[登録入力](../evidence/windows/priority-two/cds-to-protein-20261209/source/cds-registration.png)<br>[保存された翻訳由来](../evidence/windows/priority-two/cds-to-protein-20261209/source/registered-protein-after-reopen.png)<br>[再走](../../tests/cds_translation_registration_replay.py)<br>[境界・逆鎖・join・codon_startの回帰](../../tests/test_coordinate_integrity.py) | source GUI初回/再開、Biopython由来の検証済み翻訳・入力hash・同一candidate・selectionを確認。合成2-aa GenBank fixture一つの機能確認に限る。SnapGene `.dna`登録、実際の抗体プラスミド3件、成熟境界・Signal peptide/GOIの選択、CDR/FR比較、実験測定・構造との一連の往復は未検証。AC-02/03、R-04/11/19/20/33、V-09/12は部分確認のまま。配布exeは再ビルドしていない。 |
 
+## 2026-12-09 Q1/Q2 AC-02/03 公開長鎖paired sequenceからCDSを登録
+
+| ID | 今回の対応 | 証拠 | 判定・限界 |
+|---|---|---|---|
+| Q1/Q2・R-04/R-11/R-19/R-20/R-33・AC-02/03・V-02/V-07/V-09/V-12 | GDPa1-230 Trastuzumabの公開DNA/protein対から、base 10開始の翻訳一致CDSをDNA-only候補に登録。1410 nt→466 aaの全長sequence SHA-256、同一candidate、初回 codon→AA→source codon、別プロセス再開後の同往復をsource GUIで確認。 | [実測JSON・hash](../evidence/windows/priority-two/cds-to-protein-gdpa1-20261209/source/summary.json)<br>[再走コード](../../tests/public_cds_registration_replay.py)<br>[合成境界fixture回帰](../../tests/test_coordinate_integrity.py) | source GUI初回/reopen pass、WebView2 158.0.4370.61、JavaScript例外0、アプリ外部HTTP 0。CSVを一時領域に置いて再走後に削除し、配列本文とCSVは保存していない。目視用3画面は端末内の`docs/evidence/windows/priority-two/cds-to-protein-gdpa1-20261209/source/`に保持。base 10境界は公開proteinとの翻訳一致から導出され、実プラスミド注釈ではない。成熟境界、測定/構造/Plotを同一Projectに統合した完全フロー、SnapGene `.dna`のverified CDS登録は未確認。AC-02/03・関連R/Vは部分証拠で未合格。 |
+
 ## 2026-12-05 優先② 計算特徴量PCAの部分実測
 
 Q30/R-27/R-28、AC-14/17/24、V-08/12/17に関する[実GUI再走](../evidence/windows/priority-two/feature-space-20261205-final7/replay.json)を追加した。公開GDPa1の9候補と追加配列1件で、計算済みCAI/tAIを明示選択したPCA、測定状態の重ね合わせ、点から配列への移動、Project再開後の選択復元、1920×1200 PNG出力を確認した。[目視確認済みPNG](../evidence/windows/priority-two/feature-space-20261205-final7/pca-public-gdpa1-export.png)と[候補別構造sampleのAPI境界テスト](../../tests/test_feature_space.py)。追加配列は公開元データにTiterがあるため真の未測定候補とは扱わない。R-28/AC-14/V-08は部分確認に留める。
@@ -58,6 +64,7 @@ AC-14の追加経路として、GDPa1公開トラスツズマブ親にだけ公�
 | Q21 / R-21 | `MA`のpH 5電荷と、プラスミド選択範囲3–11 ntのTmをsource GUIで操作・数値照合。 | [再走JSON](../evidence/windows/priority-two/r21-properties-20261205/source/summary.json)<br>[電荷値](../evidence/windows/priority-two/r21-properties-20261205/source/protein-charge-metric.png)<br>[Tm値](../evidence/windows/priority-two/r21-properties-20261205/source/selected-range-primer-tm-value.png)<br>[再走手順](../../tests/r21_properties_replay.py) | R-21の基本計算表示の部分確認。合成入力のみ。Viewer全機能・全指標の対応や実験Tmを示さない。 |
 | AC-17 | 別sourceプロセスで選択範囲とpH設定が復元されることを確認。 | [再開状態](../evidence/windows/priority-two/r21-properties-20261205/source/summary.json)<br>[再開後GUI](../evidence/windows/priority-two/r21-properties-20261205/source/charge-after-project-reopen.png) | 計算範囲・pH設定だけの部分確認。Project全状態・全入出力・backup/restoreを含むAC-17全体は未判定。 |
 | V-07 | GUIがBiopython計算結果を表示し、選択範囲・計算条件をTm APIへ渡すことを確認。 | 上記JSON、[`test_properties.py`](../../tests/test_properties.py) | 表示・bridgeの部分確認。GUI比較は同一の計算実装を参照し、独立科学検証、PCR条件、Viewer数値一致は未確認。 |
+
 | V-11 | WebView2 158.0.4370.45でsource GUIを2プロセス起動し、JavaScript例外0・外部HTTP要求0。 | 上記JSON、[`desktop_replay.py`](../../tests/desktop_replay.py) | source起動の部分確認。配布exe、性能、別ウィンドウ動作は未判定。 |
 | AC-01 / AC-03 / V-01 | 今回の合成GenBank例はSnapGene `.dna`を用いず、Viewer対照も行っていない。 | 今回の証拠はこれらの受入・技術検証には算入しない。 | 未合格・未確認のまま。 |
 
@@ -70,6 +77,12 @@ AC-14の追加経路として、GDPa1公開トラスツズマブ親にだけ公�
 | AC-17 / V-11 | 別sourceプロセスで選択範囲を復元し、同じTmを再計算。WebView2 158.0.4370.45、例外0、外部HTTP 0。 | [再開後GUI](../evidence/windows/priority-two/r21-properties-20261205/public-dna/sample-d-primer-tm-after-reopen.png)<br>[再開後Tm値](../evidence/windows/priority-two/r21-properties-20261205/public-dna/sample-d-primer-tm-after-reopen-value.png)<br>[再走JSON](../evidence/windows/priority-two/r21-properties-20261205/public-dna/summary.json) | 表示選択・再計算・source起動の部分確認。Project全状態、配布exe、性能、分離窓は未判定。 |
 | V-07 | 明示したBiopython DNA_NN4・SantaLucia 1998 salt correction 5の結果がUIに返り、範囲と濃度条件も表示。 | 上記JSON、[`test_properties.py`](../../tests/test_properties.py) | UI/bridge整合性の部分確認。同一実装による参照照合で、独立科学検証・PCR実験・Viewer一致は未確認。 |
 | AC-03 / V-01 | 今回は全プラスミドから個々のコドンへの連続観察、現行Viewerとの機能/数値比較を行っていない。 | 今回の証拠をこれらには算入しない。 | 未合格・未確認のまま。 |
+
+## 2026-12-09 優先② 公開SnapGene `.dna` の終止付き翻訳と再開往復
+
+| ID | 今回の対応 | 証拠 | 判定・限界 |
+|---|---|---|---|
+| Q1・R-04/R-19/R-20/R-33・AC-02/03・V-02/V-09 | Biopython公開 `pFA-KanMX4.dna` のKanR CDSで、source翻訳`269 aa + terminal *`をDNA codon/stopと照合し、269 aaのprotein componentとして同じcandidateへ登録。CDS選択・位置459への移動、保存後の由来表示、別プロセス再開後のsource codon往復をsource GUIで確認。 | [集約JSON](../evidence/windows/priority-two/snapgene-cds-terminal-stop-20261209/source/summary.json)<br>[GUI再走](../../tests/snapgene_cds_registration_replay.py)<br>[境界回帰](../../tests/test_coordinate_integrity.py) | 公開pFA fixtureでfeature 7のGUI初回/再開pass、JavaScript例外0、外部HTTP 0、WebView2 158.0.4370.61。終止記号付きでなければ通る有効CDSを従来誤拒否していた原因を修正。終止コドン欠落・配列translation不一致の境界は未検証のまま拒否。GUI画像は端末内に保持し、fixture本体・配列本文はpushしていない。研究者の抗体plasmid、成熟/SP/GOI選択、3抗体CDR/FR、測定/構造/Plot一連往復ではない。AC-02/03・R/Vは部分証拠のまま。 |
 
 ## 2026-12-05 Q21/R-21 制限酵素位置と配列選択の部分証拠
 

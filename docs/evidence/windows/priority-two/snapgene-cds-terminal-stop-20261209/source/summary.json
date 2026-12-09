@@ -1,0 +1,28 @@
+{
+  "objective": "Register one verified CDS from a public SnapGene DNA file and return to its source codon after a separate-process restart.",
+  "public_fixture": "Biopython Tests/SnapGene/pFA-KanMX4.dna",
+  "fixture_url": "https://github.com/biopython/biopython/blob/master/Tests/SnapGene/pFA-KanMX4.dna",
+  "fixture_file_sha256": "73f034602def35033bb2cbaad43aec8b697f2a20f834f6192a821e203682905e",
+  "dna_length_nt": 3941,
+  "cds_feature_index_zero_based": 6,
+  "cds_feature_location": "[458:1268](+)",
+  "translation_length_aa_excluding_verified_stop": 269,
+  "translation_sha256": "11bf2a8b297b7f126bb893e8270330725a7d76683d27c0b8d5781191d08fb946",
+  "same_candidate_and_source_annotation": true,
+  "source_codon_to_protein_and_back": "passed",
+  "separate_process_reopen_and_return": "passed",
+  "external_http_requests": 0,
+  "first_process": {
+    "pass": true,
+    "webview": "158.0.4370.61",
+    "errors": [],
+    "observations": {}
+  },
+  "second_process": {
+    "pass": true,
+    "webview": "158.0.4370.61",
+    "errors": [],
+    "observations": {}
+  },
+  "scope_limit": "Public plasmid fixture, not a researcher antibody plasmid; separate mismatching CDS remains unverified and rejected."
+}
