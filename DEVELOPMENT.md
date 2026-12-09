@@ -2741,3 +2741,19 @@ Q3・Q5・Q21・Q29・Q35、R-08・R-16・R-17・R-21・R-23・R-27・R-32、AC-
 | 6MY5 | 93.5% | 53.5288699825908 | 222/222 | 218 | 2.84e-14 | 5.55e-17 |
 
 各値は製品計算・保存値・独立直接距離式で許容値内に一致した。参照側は製品の空間セル事前選別を使わないが、Biopython Shrake–Rupley SASA、原子半径、1.4 Å probe、960点、疎水性係数およびALA-X-ALA参照面積を共有するため、SASA engine/parameterization自体の独立検証ではない。AUC値の候補別試料ロット、誤差、n、反復数は原報表から不明のまま。4件の記述比較で因果・予測・統計的有意性は主張せず、AC-08/V-04全体も未合格のまま維持する。検証はsource版のみで、distは本変更を含まない。再走直後C:空きは約1.10 GB、build.ps1の1 GiB最小余裕を大きく超えないため再ビルドしなかった。
+
+## 2026-12-09 Q22/R-23 抗原抗体の構造近接残基（変更前スコープ）
+
+根拠は聞き取りQ22・Q24、要求R-23・R-25、受入AC-17、技術検証V-09・V-10。Q22は抗原と抗体の相互作用残基を配列/構造上で見たいと述べ、R-23は位置依存注釈、R-25は構造内の抗原表示を求める。製品から結合の実験証明や親和性を導出せず、登録座標に対する選択鎖と明示された相手蛋白鎖の重原子間距離が5.0 Å以下である残基対を「Interface proximity」として表示する。距離条件はGUIに常時明示し、選択中配列残基・構造上の相手残基・著者番号を往復させる。
+
+入力は公開実験複合体1N8Z mmCIF、厳密に配列対応した選択protein chain、利用者が明示する別protein chain。正常例はtrastuzumab Heavy chain BとHER2 chain Cの座標から、距離≤5.0 Åの全残基対を独立直接距離参照と照合し、配列track選択で標的残基と相手chain残基を構造表示し、Project保存・新プロセス再開後に同じ近接結果を再表示できること。境界例は同一chain、存在しない/非protein chain、選択鎖の未対応author残基、occupancy 0/欠落座標を補完しないこと、閾値ちょうど、境界より外の距離であり、未観測配列位置を補わない。残基の他原子が欠落している場合も、実在座標の重原子だけから得た近接として限定表示する。
+
+変更は既存の配列feature track・構造表示・Project view stateを再利用し、専用相互作用DB、化学結合推定、binding/affinityスコア、複合体予測は追加しない。この実測は幾何学的な近接表示の一構造例であり、実験的相互作用の同定、Q22/R-23/R-25全体、AC-17、V-09/10全体の合格を意味しない。研究者の実資料は用いず、配布版再ビルド/再走はC:の空き余裕が不足するため保留する。結果と残課題は実走後に追記する。
+
+### 実測結果
+
+`structures.interface_contacts`で利用者が明示した相手protein chainに対する観測済み重原子の残基対を計算する。閾値ちょうど5.0 Åは含め、occupancy 0・水素/重水素・欠落座標は含めない。選択対象鎖は保存済みmappingをmmCIF/PDB原本から再計算して完全一致させ、相手鎖は配列位置へ推定割当てしない。選択時は相手残基も配列trackに著者chain/残基番号と最短距離を示し、配列側の密集位置は`Select interface residue`から確実に選べるようにした。選択した全残基対を3Dへ強調表示して周辺へ拡大し、カメラ・相手chainの選択をProject viewに保存・復元する。
+
+公開RCSB 1N8Z mmCIF（845,613 bytes、SHA-256 `9f22f02b6e514de56dab8a48bc31a16302a51397779e64c398ad3a7f05cb19a2`、X-RAY DIFFRACTION）でtrastuzumab Heavy chain B↔HER2 chain Cを両方向から確認した。製品のNeighborSearch結果を、生mmCIF atom-site座標に対する別実装のchunked direct-distance総当たりと全残基対・最小距離で照合。B→Cは10 target positions/25 residue pairs、C→Bは11/25で一致し、最大最短距離差は6.54e-6 Å。source GUI初回2件と別プロセス再開はすべてpass、JavaScript例外0、WebView2 158.0.4370.61。Sequence markerおよび密集interface residue selectorから配列位置、著者番号、3Dの相手鎖残基へ移り、両チェーン間を往復した。再開後もB→Cの25対と10位置、選択位置33、cameraを復元した。画面を目視確認済み。[集約JSON](docs/evidence/windows/priority-four/interface-contact-track-20261209/source/summary.json)、[Heavy→HER2](docs/evidence/windows/priority-four/interface-contact-track-20261209/source/interface-heavy-to-her2.png)、[HER2→Heavy](docs/evidence/windows/priority-four/interface-contact-track-20261209/source/interface-her2-to-heavy.png)、[再開後](docs/evidence/windows/priority-four/interface-contact-track-20261209/source/interface-after-restart.png)、[GUI再走](tests/public_interface_contacts_replay.py)。
+
+初回GUI走査で密集したHER2位置のマーカー同士がポインターを遮る問題を発見したため、全位置を著者番号・距離付きで選択するリストを加えて再走した。幾何近接はPDBに存在する座標の記述であり、binding evidence・親和性・エネルギー評価ではない。一公開複合体の部分確認に限られ、Q22/R-23/R-25、AC-17、V-09/10全体は未合格。他の抗体・抗原複合体、残基の欠落を含む全条件、配布版、研究者本人受入は未確認。C:空き容量はbuild.ps1の1 GiB最低値を下回ったため配布再ビルドを行わず、今回のsource変更を含むdist GUIは未確認。実行後の全回帰は368 passed（21.32秒）、pytest cache/bytecodeを残さないrunnerの一時領域は終了時に解放された。実行後C:空きは1,069,576,192 bytes（0.996 GiB）。

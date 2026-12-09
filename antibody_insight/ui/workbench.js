@@ -26,7 +26,7 @@ let metricGroups = [], plotDraw = Promise.resolve();
 let comparison=null, comparisonTicket=0;
 let referenceComparison=null, referenceTicket=0;
 let plotTicket=0, renderedPlot=null;
-let fixedModel, movingModel, overlayFit, overlayTicket=0;
+let fixedModel, movingModel, overlayFit, overlayTicket=0, activeInterfaceContacts=null;
 let parallelViewer, movingViewer, syncingCamera=false;
 let activeStructurePositionMetric=null, structurePositionMetricRequest=null, activeStructureSAP=null;
 let applyingSharedView=false, lastSharedRevision=0, sharedViewQueue=Promise.resolve();
@@ -108,6 +108,7 @@ async function setProject(data) {
   if(Number.isInteger(data?.view_revision))lastSharedRevision=Math.max(lastSharedRevision,data.view_revision);
   aligning=false;
   view = {component:null, position:1, reference:"", metric:"", model:"", style:"Stick", cameras:{}, note:"",propertyPH:7.0,
+    interfaceContexts:{},
     featureSpace:false,featureSpaceAxes:[],featureSpaceStatus:"__any_measured__",featureSpaceClusterCount:null,
     featureSpaceCdrMetric:"hydropathy",featureSpaceCdrPH:7.0,featureSpaceCdrResidue:"A",
     aaindexCdrScheme:"imgt",aaindexCdrChain:"heavy",aaindexCdrRegion:"CDR3",
@@ -115,6 +116,7 @@ async function setProject(data) {
     featureSpaceCdrScheme:"imgt",featureSpaceCdrChain:"heavy",featureSpaceCdrRegion:"CDR3",
     referenceDistribution:"",includeConditionMismatch:false,...data?.state};
   view.positionMetricByComponent ??={};
+  view.interfaceContexts ??={};
   view.rnaAnalysisIdByComponent ??={};
   if(view.positionMetric&&view.component){
     const metricComponent=view.positionMetricComponent||view.component;
@@ -566,6 +568,29 @@ function featuresAtRange(range){
   return (detail.features||[]).filter(feature=>(feature.parts||[]).some(part=>
     Array.isArray(part)&&Number(part[0])<=range.end&&Number(part[1])>=range.start));
 }
+function currentInterfaceContacts(){
+  return activeInterfaceContacts&&coordinates&&detail?.id===coordinates.component&&
+    activeInterfaceContacts.component===detail.id&&activeInterfaceContacts.structure_id===view?.model&&
+    activeInterfaceContacts.structure_hash===coordinates.hash?activeInterfaceContacts:null;
+}
+function focusInterfacePosition(position){
+  at(position);
+  const selection=atomSelection(coordinates,position),key=view?.model;
+  if(selection&&viewer&&fixedModel&&key){
+    const contacts=currentInterfaceContacts();
+    const participants=new Map([[selection.chain+"|"+selection.resi+"|"+selection.icode,selection]]);
+    for(const pair of (contacts?.pairs||[]).filter(item=>item.target?.sequence_position===position)){
+      const author=pair.partner?.author_residue||[];
+      if(pair.partner?.chain&&Number.isInteger(author[0])){
+        const partner={chain:pair.partner.chain,resi:author[0],icode:author[1]||" ",hetflag:false};
+        participants.set(partner.chain+"|"+partner.resi+"|"+partner.icode,partner);
+      }
+    }
+    const residues=[...participants.values()],focus=residues.length>1?{or:residues}:residues[0];
+    viewer.zoomTo({...focus,model:fixedModel});viewer.render();
+    view.cameras[key]=viewer.getView().slice();save().catch(report);
+  }
+}
 function drawFeatureScale(body,start,end){
   const width=end-start;
   const pane=node("div");pane.className="feature-scale";
@@ -614,7 +639,7 @@ function drawFeatureScale(body,start,end){
     pane.append(row);
   }
   const mappedStructure=coordinates?.component===detail.id&&coordinates.chain&&
-    (Array.isArray(coordinates.disulfides)||Array.isArray(coordinates.glycans))
+    (Array.isArray(coordinates.disulfides)||Array.isArray(coordinates.glycans)||currentInterfaceContacts())
     ?coordinates:null;
   const linkTracks=[
     {name:"Glycan",links:mappedStructure?.glycans||[]},
@@ -669,6 +694,57 @@ function drawFeatureScale(body,start,end){
     }
     row.append(trackElement);pane.append(row);
   }
+  const interfaces=currentInterfaceContacts();
+  if(interfaces){
+    const grouped=new Map();
+    for(const pair of interfaces.pairs||[]){
+      const position=pair.target?.sequence_position;
+      if(!Number.isInteger(position))continue;
+      if(!grouped.has(position))grouped.set(position,[]);
+      grouped.get(position).push(pair);
+    }
+    const positions=[...grouped.keys()].sort((a,b)=>a-b);
+    const row=node("div");row.className="feature-row interface-contact-row";
+    const label=node("span","Interface proximity · "+interfaces.target_chain+" / "+interfaces.partner_chain+
+      " · ≤"+Number(interfaces.cutoff_angstrom).toFixed(1)+" Å · "+positions.length+" residues / "+
+      (interfaces.pairs||[]).length+" residue pairs");
+    label.title=(interfaces.filename||"Structure file")+" · "+(interfaces.origin||"Unknown")+
+      " coordinates · observed heavy-atom distances only · geometric proximity is not binding evidence";
+    row.append(label);
+    const picker=node("select");picker.id="interfaceContactPosition";picker.className="interface-contact-select";
+    picker.setAttribute("aria-label","Select an interface residue");
+    picker.title="Select a mapped sequence position and highlight its observed partner residues in Structures.";
+    picker.append(opt("Select interface residue…",""));
+    for(const position of positions){
+      const pairs=grouped.get(position),partners=pairs.map(pair=>{
+        const author=pair.partner?.author_residue||[];
+        return (pair.partner?.chain||"?")+":"+(author[0]??"?")+String(author[1]||"")+" ("+
+          Number(pair.minimum_distance_angstrom).toFixed(2)+" Å)";
+      });
+      const label="seq "+position+" · "+partners.length+" partner"+(partners.length===1?"":"s")+
+        " · "+partners.slice(0,2).join(", ")+(partners.length>2?", +"+(partners.length-2):"");
+      const option=opt(label,String(position));option.title=partners.join("; ");
+      option.selected=position===view.position;picker.append(option);
+    }
+    picker.onchange=()=>{const position=Number(picker.value);if(Number.isInteger(position)&&position>0)focusInterfacePosition(position);};
+    row.append(picker);
+    const track=node("div");track.className="interface-contact-track";
+    for(const position of positions.filter(value=>value>=start+1&&value<=end)){
+      const pairs=grouped.get(position);
+      const partnerText=pairs.map(pair=>{
+        const author=pair.partner?.author_residue||[];
+        return (pair.partner?.chain||"?")+":"+(author[0]??"?")+String(author[1]||"")+" ("+
+          Number(pair.minimum_distance_angstrom).toFixed(2)+" Å)";
+      }).join(", ");
+      const marker=node("button");marker.type="button";marker.className="interface-contact-endpoint";
+      marker.style.left=100*(position-start-.5)/width+"%";
+      marker.title="Select sequence "+position+" · partner "+partnerText+
+        " · observed heavy-atom distance ≤"+Number(interfaces.cutoff_angstrom).toFixed(1)+" Å";
+      marker.setAttribute("aria-label",marker.title);marker.dataset.position=String(position);
+      marker.onclick=event=>{event.stopPropagation();focusInterfacePosition(position);};track.append(marker);
+    }
+    row.append(track);pane.append(row);
+  }
   body.append(pane);
 }
 function drawSequence() {
@@ -706,7 +782,7 @@ function drawSequence() {
   meta.className="sequence-meta";body.append(meta);
   const codingFeatures=detail.features.map((f,index)=>({f,index})).filter(({f})=>f.type==="CDS");
   if(!alignment&&(detail.features.length||(coordinates?.component===detail.id&&
-    (coordinates?.disulfides?.length||coordinates?.glycans?.length))))
+    (coordinates?.disulfides?.length||coordinates?.glycans?.length))||currentInterfaceContacts()))
     drawFeatureScale(body,start,end);
   const zoomedLetters=!alignment && width<=96 && Boolean(view.windowSpans?.[detail.id]);
   if(codingFeatures.length && !zoomedLetters && (alignment||width<=96))drawCoding(body,codingFeatures);
@@ -1152,21 +1228,22 @@ function drawCoding(body, features) {
   request().catch(error=>{if(pane.isConnected)report(error);});
 }
 function clearModel() {
-  ++modelTicket; coordinates=null;
+  ++modelTicket; coordinates=null;activeInterfaceContacts=null;activeStructureSAP=null;
   clearStructureSurfaces();
   syncStructureColor();
   updateStructureContext(null);
   ++overlayTicket;overlayFit=movingModel=fixedModel=null;
   resetParallel();
   by("overlayControls").hidden=true;by("focusResidue").disabled=true;
-  by("structureMetrics").disabled=true;
+  by("structureMetrics").disabled=by("calculateSAP").disabled=by("findInterfaceResidues").disabled=true;
   by("exportStructure").disabled=true;
   const query=project?.components.find(c=>c.id===view.referenceSource?.query);
   const showingReference=query && view.component===view.referenceSource.reference;
   by("referenceScope").hidden=!showingReference;
   by("referenceScope").textContent=showingReference?"Reference coordinates for "+owner(query.candidate)+" / "+query.label:"";
   if(viewer){viewer.setViewChangeCallback(null);viewer.clear();viewer.render();}
-  by("coordinate").textContent="";by("model").replaceChildren();by("fit").disabled=by("style").disabled=true;
+  by("coordinate").textContent="";by("sapStatus").textContent=by("interfaceStatus").textContent="";
+  by("model").replaceChildren();by("fit").disabled=by("style").disabled=true;
 }
 function library() {
   if(!structureScript) structureScript=new Promise((resolve,reject)=>{
@@ -1192,9 +1269,10 @@ function installSAPContextOptions(data){
   const available=coordinateProteinChains(data.display_pdb).filter(chain=>chain!==data.chain);
   for(const chain of available)select.add(new Option("With chain "+chain,chain));
   if(!view.sapContexts||typeof view.sapContexts!=="object")view.sapContexts={};
-  let selected=view.sapContexts[key]||"";
+  if(!view.interfaceContexts||typeof view.interfaceContexts!=="object")view.interfaceContexts={};
+  let selected=view.sapContexts[key]||view.interfaceContexts[key]||"";
   if(selected&&!available.includes(selected)){
-    delete view.sapContexts[key];selected="";
+    delete view.sapContexts[key];delete view.interfaceContexts[key];selected="";
     save().catch(report);
   }
   select.value=selected;
@@ -1209,8 +1287,14 @@ function sapStatusText(action,result){
   return action+" static SAP"+context+" · positions "+result.first_position+"–"+result.last_position+
     " · "+result.scored_positions+"/"+result.mapped_positions+" scored"+contextGaps;
 }
+function interfaceStatusText(result){
+  const positions=new Set((result.pairs||[]).map(pair=>pair.target?.sequence_position).filter(Number.isInteger));
+  return "Interface proximity · "+result.target_chain+" / "+result.partner_chain+
+    " · ≤"+Number(result.cutoff_angstrom).toFixed(1)+" Å · "+positions.size+" residues / "+
+    (result.pairs||[]).length+" pairs · observed geometry only, not binding evidence";
+}
 async function readModel(){
-  const key=view.model, token=++modelTicket;coordinates=null;activeStructureSAP=null;
+  const key=view.model, token=++modelTicket;coordinates=null;activeStructureSAP=null;activeInterfaceContacts=null;
   drawSequence();
   clearStructureSurfaces();
   syncStructureColor();
@@ -1218,8 +1302,10 @@ async function readModel(){
   ++overlayTicket;overlayFit=movingModel=fixedModel=null;
   resetParallel();
   by("overlayControls").hidden=true;by("focusResidue").disabled=true;by("calculateSAP").disabled=true;
+  by("findInterfaceResidues").disabled=true;
   by("sapContext").disabled=true;by("sapContext").hidden=true;
   by("sapStatus").textContent="";
+  by("interfaceStatus").textContent="";
   by("structureMetrics").disabled=true;
   by("exportStructure").disabled=true;
   if(viewer){viewer.setViewChangeCallback(null);viewer.clear();viewer.render();}
@@ -1238,12 +1324,22 @@ async function readModel(){
   if(detail?.kind==="AA"&&data.mapping.some(Boolean))
     cachedSAP=await api().sap_values(project.session,view.component,key,contextChain);
   if(token!==modelTicket)return;
+  let savedInterfaces=null,interfaceError="";
+  const interfaceContext=view.interfaceContexts?.[key];
+  if(interfaceContext&&interfaceContext===contextChain&&detail?.kind==="AA"&&data.mapping.some(Boolean)){
+    try{savedInterfaces=await api().interface_contacts(project.session,view.component,key,interfaceContext);}
+    catch(error){interfaceError=error?.message||String(error);}
+  }
+  if(token!==modelTicket)return;
   activeStructureSAP=cachedSAP?{...cachedSAP,component:view.component,structureId:key,structureHash:data.hash}:null;
   if(view.structureColor==="sap"&&!activeStructureSAP){view.structureColor="default";await save();}
   by("sapStatus").textContent=activeStructureSAP?sapStatusText("Saved",activeStructureSAP):"";
   const holder=by("molecule");
   if(!viewer){holder.replaceChildren();viewer=$3Dmol.createViewer(holder,{backgroundColor:themeColor("--molecule-bg")});}
   const model=viewer.addModel(data.display_pdb,"pdb");coordinates=data;fixedModel=model;
+  activeInterfaceContacts=savedInterfaces;
+  if(savedInterfaces)by("interfaceStatus").textContent=interfaceStatusText(savedInterfaces);
+  else if(interfaceError)by("interfaceStatus").textContent=interfaceError;
   drawSequence();
   if(data.mapping.length){
     model.setClickable({chain:data.chain,hetflag:false},true,atom=>{
@@ -1254,6 +1350,7 @@ async function readModel(){
   }
   by("fit").disabled=by("style").disabled=by("structureMetrics").disabled=false;
   by("calculateSAP").disabled=detail?.kind!=="AA"||!data.mapping.some(Boolean);
+  by("findInterfaceResidues").disabled=detail?.kind!=="AA"||!data.mapping.some(Boolean)||!contextChain;
   if(view.cameras[key])viewer.setView(view.cameras[key]);
   else{
     viewer.setView([0,0,0,0,0,0,0,1]);
@@ -1454,6 +1551,17 @@ function highlight(){
   const r=data.mapping[view.position-1];
   const outsideDeposited=data.coverage && (view.position<data.coverage[0] || view.position>data.coverage[1]);
   if(r) fixedModel.setStyle(atomSelection(data,view.position),{stick:{color:"#d77217"},sphere:{scale:.3,color:"#d77217"}});
+  if(r){
+    const contacts=currentInterfaceContacts();
+    const partnerResidues=new Map((contacts?.pairs||[]).filter(pair=>pair.target?.sequence_position===view.position)
+      .map(pair=>[pair.partner?.chain+"|"+pair.partner?.author_residue?.join("|"),pair.partner]));
+    for(const partner of partnerResidues.values()){
+      const author=partner?.author_residue||[];
+      if(partner?.chain&&Number.isInteger(author[0]))
+        fixedModel.setStyle({chain:partner.chain,resi:author[0],icode:author[1]||" ",hetflag:false},
+          {stick:{color:"#178ca2"},sphere:{scale:.27,color:"#178ca2"}});
+    }
+  }
   by("focusResidue").disabled=!r;
   const mappedRange=selectedRange?Array.from({length:selectedRange.end-selectedRange.start+1},(_,i)=>data.mapping[selectedRange.start+i-1]).filter(Boolean).length:null;
   const rangeLabel=selectedRange?" · Range "+selectedRange.start+"–"+selectedRange.end+" · "+mappedRange+"/"+
@@ -2774,10 +2882,14 @@ action("sapContext",async()=>{
   const key=view?.model;
   if(!key)return;
   if(!view.sapContexts||typeof view.sapContexts!=="object")view.sapContexts={};
+  if(!view.interfaceContexts||typeof view.interfaceContexts!=="object")view.interfaceContexts={};
   const context=by("sapContext").value;
   if(context)view.sapContexts[key]=context;else delete view.sapContexts[key];
-  const selector=by("sapContext"),calculate=by("calculateSAP");
-  selector.disabled=true;calculate.disabled=true;
+  if(Object.hasOwn(view.interfaceContexts,key)){
+    if(context)view.interfaceContexts[key]=context;else delete view.interfaceContexts[key];
+  }
+  const selector=by("sapContext"),calculate=by("calculateSAP"),findInterface=by("findInterfaceResidues");
+  selector.disabled=true;calculate.disabled=true;findInterface.disabled=true;
   try{
     await save();
     await readModel();
@@ -2787,6 +2899,7 @@ action("sapContext",async()=>{
     if(view?.model===key&&coordinates?.mapping?.some(Boolean)){
       selector.disabled=false;
       calculate.disabled=detail?.kind!=="AA";
+      findInterface.disabled=detail?.kind!=="AA"||!selector.value;
     }
   }
 },"change");
@@ -2810,6 +2923,26 @@ action("calculateSAP",async()=>{
     report(error);
   }finally{
     if(token===modelTicket)button.disabled=detail?.kind!=="AA"||!coordinates?.mapping?.some(Boolean);
+  }
+});
+action("findInterfaceResidues",async()=>{
+  const button=by("findInterfaceResidues"),status=by("interfaceStatus"),session=project?.session;
+  const component=view?.component,structureId=view?.model,token=modelTicket;
+  const partnerChain=by("sapContext").value||null;
+  if(!session||!component||!structureId||!partnerChain||!coordinates?.mapping?.some(Boolean))return;
+  button.disabled=true;status.textContent="Checking observed heavy-atom distances ≤5.0 Å…";
+  try{
+    const result=await api().interface_contacts(session,component,structureId,partnerChain);
+    if(project?.session!==session||view?.component!==component||view?.model!==structureId||token!==modelTicket)return;
+    activeInterfaceContacts=result;
+    view.interfaceContexts??={};view.interfaceContexts[structureId]=partnerChain;
+    drawSequence();highlight();await save();
+    status.textContent=interfaceStatusText(result);
+  }catch(error){
+    status.textContent=error?.message||String(error);
+    report(error);
+  }finally{
+    if(token===modelTicket)button.disabled=detail?.kind!=="AA"||!coordinates?.mapping?.some(Boolean)||!by("sapContext").value;
   }
 });
 action("exportStructure",saveStructureImage);

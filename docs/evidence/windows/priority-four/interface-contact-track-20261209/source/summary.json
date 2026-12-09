@@ -1,0 +1,119 @@
+{
+  "pass": true,
+  "source": {
+    "pdb": "1N8Z",
+    "sequence_lengths": {
+      "B": 220,
+      "C": 607
+    },
+    "coordinate_bytes": 845613,
+    "coordinate_sha256": "9f22f02b6e514de56dab8a48bc31a16302a51397779e64c398ad3a7f05cb19a2",
+    "experimental_method": "X-RAY DIFFRACTION",
+    "author_chains": {
+      "B": "trastuzumab heavy",
+      "C": "HER2 antigen"
+    }
+  },
+  "independent_reference": {
+    "B": {
+      "target_chain": "B",
+      "partner_chain": "C",
+      "mapped_interface_positions": 10,
+      "residue_pairs": 25,
+      "minimum_distance_angstrom": 2.4169871741488387,
+      "maximum_distance_angstrom": 4.985650007772311,
+      "product_pairs_match": true,
+      "maximum_distance_delta_angstrom": 6.535478685343321e-06
+    },
+    "C": {
+      "target_chain": "C",
+      "partner_chain": "B",
+      "mapped_interface_positions": 11,
+      "residue_pairs": 25,
+      "minimum_distance_angstrom": 2.4169871741488387,
+      "maximum_distance_angstrom": 4.985650007772311,
+      "product_pairs_match": true,
+      "maximum_distance_delta_angstrom": 6.535478685343321e-06
+    }
+  },
+  "gui": {
+    "B-to-C": {
+      "runtime": {
+        "pass": true,
+        "webview": "158.0.4370.61",
+        "errors": [],
+        "observations": {}
+      },
+      "interaction": {
+        "target_chain": "B",
+        "partner_chain": "C",
+        "sequence_position": 33,
+        "target_author_residue": [
+          33,
+          ""
+        ],
+        "partner_author_residue": [
+          558,
+          ""
+        ],
+        "target_residue_pairs": 25,
+        "target_interface_positions": 10,
+        "selection_control": "sequence marker",
+        "status": "Interface proximity \u00b7 B / C \u00b7 \u22645.0 \u00c5 \u00b7 10 residues / 25 pairs \u00b7 observed geometry only, not binding evidence",
+        "screenshot": "interface-heavy-to-her2.png"
+      }
+    },
+    "C-to-B": {
+      "runtime": {
+        "pass": true,
+        "webview": "158.0.4370.61",
+        "errors": [],
+        "observations": {}
+      },
+      "interaction": {
+        "target_chain": "C",
+        "partner_chain": "B",
+        "sequence_position": 557,
+        "target_author_residue": [
+          557,
+          ""
+        ],
+        "partner_author_residue": [
+          57,
+          ""
+        ],
+        "target_residue_pairs": 25,
+        "target_interface_positions": 11,
+        "selection_control": "interface residue selector",
+        "status": "Interface proximity \u00b7 C / B \u00b7 \u22645.0 \u00c5 \u00b7 11 residues / 25 pairs \u00b7 observed geometry only, not binding evidence",
+        "screenshot": "interface-her2-to-heavy.png"
+      }
+    },
+    "reopen": {
+      "runtime": {
+        "pass": true,
+        "webview": "158.0.4370.61",
+        "errors": [],
+        "observations": {}
+      },
+      "interaction": {
+        "restored_target_chain": "B",
+        "restored_partner_chain": "C",
+        "restored_target_residues": 10,
+        "restored_residue_pairs": 25,
+        "selected_sequence_position": 33
+      }
+    }
+  },
+  "limitations": [
+    "The 5.0 \u00c5 heavy-atom cutoff labels coordinate proximity only; it does not establish binding, energetic interaction, or affinity.",
+    "Only observed protein heavy atoms and exact target-chain sequence mappings are used; missing coordinates are not imputed.",
+    "This is one deposited experimental complex and does not establish general annotation coverage or Q22/R-23/R-25 acceptance.",
+    "The current Windows package was not rebuilt because free disk space is only slightly above the documented 1 GiB build preflight."
+  ],
+  "screenshots": [
+    "interface-heavy-to-her2.png",
+    "interface-her2-to-heavy.png",
+    "interface-after-restart.png"
+  ]
+}

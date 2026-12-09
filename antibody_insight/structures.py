@@ -6,7 +6,7 @@ import warnings
 
 from Bio.Data.PDBData import protein_letters_3to1
 import numpy as np
-from Bio.PDB import MMCIFParser, PDBIO, PDBParser, Superimposer, is_aa
+from Bio.PDB import MMCIFParser, NeighborSearch, PDBIO, PDBParser, Superimposer, is_aa
 from Bio.PDB.MMCIF2Dict import MMCIF2Dict
 from Bio.PDB.PDBExceptions import PDBConstructionWarning
 
@@ -307,7 +307,7 @@ def _glycan_links(text, filename, mappings, data=None):
     return result
 
 
-def parse_coordinates(raw, filename, component):
+def _coordinate_model(raw, filename):
     if len(raw) > LIMIT:
         raise ValueError("Coordinate file exceeds 24 MiB.")
     is_cif = filename.lower().endswith((".cif",".mmcif"))
@@ -323,9 +323,15 @@ def parse_coordinates(raw, filename, component):
     if len(models) != 1:
         raise ValueError("Choose a single-model coordinate file.")
     model = models[0]
+    cif_data = MMCIF2Dict(io.StringIO(text)) if is_cif else None
+    return text, model, cif_data
+
+
+def parse_coordinates(raw, filename, component):
+    text, model, cif_data = _coordinate_model(raw, filename)
+    is_cif = filename.lower().endswith((".cif",".mmcif"))
     mappings = {}
     coverage = {}
-    cif_data = MMCIF2Dict(io.StringIO(text)) if is_cif else None
     if component["kind"] == "AA":
         mappings, coverage = (_cif_mapping_data(text,component["seq"],model,cif_data)
                               if is_cif else _pdb_mapping_data(text,component["seq"],model))
@@ -337,6 +343,99 @@ def parse_coordinates(raw, filename, component):
                 component=component["id"], mappings=mappings, coverage=coverage,
                 disulfides=_disulfide_links(text, filename, mappings, cif_data),
                 glycans=_glycan_links(text, filename, mappings, cif_data), chains=[c.id for c in model])
+
+
+def interface_contacts(raw, filename, target_sequence, target_chain, partner_chain, target_mapping):
+    """Return observed protein residue pairs with heavy-atom distance at most 5 Å."""
+    if not isinstance(target_chain, str) or not target_chain.strip() or target_chain == partner_chain:
+        raise ValueError("Choose a different protein partner chain.")
+    if not isinstance(partner_chain, str) or not partner_chain.strip():
+        raise ValueError("Choose a protein context chain.")
+    if not isinstance(target_mapping, list) or not target_mapping:
+        raise ValueError("The selected structure has no exact sequence mapping.")
+    text, model, cif_data = _coordinate_model(raw, filename)
+    if target_chain not in model or partner_chain not in model:
+        raise ValueError("The selected protein chain is unavailable in the saved coordinates.")
+    is_cif = filename.lower().endswith((".cif", ".mmcif"))
+    exact_mapping = (_cif_mapping_data(text, target_sequence, model, cif_data)[0].get(target_chain)
+                     if is_cif else _pdb_mapping_data(text, target_sequence, model)[0].get(target_chain))
+    if exact_mapping != target_mapping:
+        raise ValueError("The saved residue mapping differs from the coordinate source.")
+
+    position_by_author = {}
+    ambiguous = set()
+    for position, key in enumerate(target_mapping, 1):
+        if key is None:
+            continue
+        if (not isinstance(key, list) or len(key) != 2 or type(key[0]) is not int or
+                not isinstance(key[1], str)):
+            raise ValueError("The saved residue mapping is invalid.")
+        author = (key[0], key[1].strip())
+        if author in position_by_author:
+            ambiguous.add(author)
+        else:
+            position_by_author[author] = position
+    for author in ambiguous:
+        position_by_author.pop(author, None)
+
+    def observed_atoms(chain_id):
+        residues = {}
+        for residue in model[chain_id]:
+            if not is_aa(residue, standard=False):
+                continue
+            atoms = []
+            for atom in residue.get_atoms():
+                occupancy = atom.occupancy
+                if occupancy is None or occupancy <= 0 or not np.isfinite(atom.coord).all():
+                    continue
+                element = str(atom.element or "").strip().upper()
+                atom_name = atom.get_name().strip().lstrip("0123456789").upper()
+                if element in {"H", "D"} or (not element and atom_name.startswith(("H", "D"))):
+                    continue
+                atoms.append(atom)
+            if atoms:
+                residues[residue] = atoms
+        return residues
+
+    target_residues = observed_atoms(target_chain)
+    partner_residues = observed_atoms(partner_chain)
+    if not target_residues or not partner_residues:
+        raise ValueError("Both selected chains need observed protein heavy-atom coordinates.")
+    atoms = [atom for groups in (target_residues.values(), partner_residues.values()) for group in groups
+             for atom in group]
+    candidates = NeighborSearch(atoms).search_all(5.000001, level="R")
+    pairs = []
+    for left, right in candidates:
+        left_chain, right_chain = left.get_parent().id, right.get_parent().id
+        if left_chain == target_chain and right_chain == partner_chain:
+            target_residue, partner_residue = left, right
+        elif right_chain == target_chain and left_chain == partner_chain:
+            target_residue, partner_residue = right, left
+        else:
+            continue
+        target_author = (int(target_residue.id[1]), str(target_residue.id[2]).strip())
+        target_position = position_by_author.get(target_author)
+        if target_position is None:
+            continue
+        target_coordinates = np.asarray([atom.coord for atom in target_residues[target_residue]], dtype=float)
+        partner_coordinates = np.asarray([atom.coord for atom in partner_residues[partner_residue]], dtype=float)
+        difference = target_coordinates[:, None, :] - partner_coordinates[None, :, :]
+        minimum_sq = float(np.einsum("ijk,ijk->ij", difference, difference).min())
+        if minimum_sq > 25.0 + 1e-10:
+            continue
+        partner_author = (int(partner_residue.id[1]), str(partner_residue.id[2]).strip())
+        pairs.append({
+            "target": {"chain": target_chain, "sequence_position": target_position,
+                       "author_residue": list(target_author), "residue_name": target_residue.resname.upper()},
+            "partner": {"chain": partner_chain, "sequence_position": None,
+                        "author_residue": list(partner_author), "residue_name": partner_residue.resname.upper()},
+            "minimum_distance_angstrom": float(np.sqrt(minimum_sq)),
+        })
+    pairs.sort(key=lambda pair: (pair["target"]["sequence_position"],
+                                pair["partner"]["author_residue"][0],
+                                pair["partner"]["author_residue"][1]))
+    return {"target_chain": target_chain, "partner_chain": partner_chain,
+            "cutoff_angstrom": 5.0, "pairs": pairs}
 
 
 def preview(path, component):

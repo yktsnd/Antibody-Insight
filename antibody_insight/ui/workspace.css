@@ -354,11 +354,15 @@ footer {
 .feature-evidence.status-unknown{border:1px dotted var(--line);background:transparent}
 .active-feature.status-unknown{border:1px dotted var(--line);background:transparent;color:var(--secondary)}
 .disulfide-row,.glycan-row{height:34px}
-.disulfide-row>span,.glycan-row>span{top:0}
+.interface-contact-row{height:52px}
+.disulfide-row>span,.glycan-row>span,.interface-contact-row>span{top:0}
 .disulfide-track{position:absolute;left:0;right:0;top:17px;height:14px}
+.interface-contact-select{position:absolute;left:0;right:0;top:16px;width:100%;height:17px;padding:0 3px;font-size:10px}
+.interface-contact-track{position:absolute;left:0;right:0;top:36px;height:12px}
 .disulfide-bridge{position:absolute;top:6px;height:2px;background:var(--accent);opacity:.9}
-.disulfide-endpoint,.glycan-endpoint{position:absolute;top:2px;transform:translateX(-50%);width:10px;height:10px;min-width:10px;padding:0;border:2px solid var(--surface);border-radius:50%;background:var(--accent);box-shadow:0 0 0 1px var(--ink)}
-.disulfide-endpoint:focus-visible,.glycan-endpoint:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.disulfide-endpoint,.glycan-endpoint,.interface-contact-endpoint{position:absolute;top:2px;transform:translateX(-50%);width:10px;height:10px;min-width:10px;padding:0;border:2px solid var(--surface);border-radius:50%;background:var(--accent);box-shadow:0 0 0 1px var(--ink)}
+.interface-contact-endpoint{top:2px;width:4px;min-width:4px;height:8px;padding:0;border-width:1px;background:#197f96}
+.disulfide-endpoint:focus-visible,.glycan-endpoint:focus-visible,.interface-contact-endpoint:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 .workspace-tabs{margin-left:2px;flex:none}
 .workspace-tabs button{border-radius:4px 4px 0 0;padding:5px 11px}
 .workspace-tabs button[aria-pressed=true]{background:var(--active);border-color:var(--accent);color:var(--ink);font-weight:650}
