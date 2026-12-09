@@ -2652,3 +2652,19 @@ Design WorkbenchへProject/LibraryのsequenceをHeavy/Lightとして明示選択
 `build.ps1`完了。runtime license snapshot 40 distributions/77 files/292,771 bytes。更新後のEXE 14,169,299 bytes（SHA-256 `B708455234D7639902D65746153D61DB248FE871EDEA4D0CD011149AEDCC6E57`）、ZIP 51,151,657 bytes（SHA-256 `9B3C17D627F4737E83BA7296BC61A180276CAC723C0891ACA62BB32412591172`）。build 47,595,224 bytes、dist 172,300,979 bytes、pair source/package evidence 279,703 bytes。GUI再走後C:空き1,137,037,312 bytes。`proxy_tools`のlicense本文を取得できない警告は継続し、補足notice 1件のみ検証済み。
 
 GUIは合成15 nt DNAのみ。研究抗体の実Heavy/Light pairing、鎖番号付け/構造対応、生物学的互換性、binding/発現/機能は未評価。R-12/R-14/R-36、AC-16/17、V-09/12の部分証拠であり全受入合格ではない。研究者本人の受入、AC-23、長時間安定性、複数モニター/DPI、大規模負荷試験は対象外。
+
+## 2026-12-09 優先③ 現行配布版で公開抗体の分離窓を再検証
+
+### 変更前の検証範囲
+
+Q5・Q9・Q17・Q19・Q20・Q33・Q34、R-08・R-09、AC-17・AC-18、V-09・V-11・V-17。今回更新した配布版が実際の公開研究値・実験座標を用いた分離窓経路を維持するか、Plot→候補→配列番号→構造座標、sequence rangeの双方向同期、独立native window、camera、保存再開、Dockを確認する。対象は既定の公開2H2/3C1 workflowと小規模synthetic境界再走。AC-23、研究者本人の受入、複数monitor/DPI、大規模負荷試験は含めない。
+
+### 実測結果
+
+現行source版と、直前にbuildしたWindows配布EXEの双方で `tests/public_detached_panes_replay.py` を実行し、双方`pass=true`、page errors 0、WebView2 158.0.4370.61を確認。公開値は2H2 `0.025 µg/mL`、3C1 `0.508 µg/mL`。3C1のIMGT 58→sequence 53→7DCC author Chain A 53、2H2のIMGT 58→7DK4 author chain a 53、CDR3 range 96–108の13/13座標化を確認した。7DCC上で未観測のsequence position 1は座標へ割り当てず、structure click→sequence position 54の同期を照合。Plotから2H2を選び、構造参照、sequence、測定値へ戻る経路も一致した。
+
+Sequence/Structure native windowを同一monitor上に横並びにし、8値cameraの双方向同期、candidate切替後の個別camera復元、選択範囲・候補・camera・window geometryの別プロセス再開、非表示中の選択保持、Dock後の4ペイン復帰を確認。geometryはprimary work area 1536×976上で各768×976。別の現行配布版synthetic replayでも範囲逆ドラッグ、Plot起点の候補選択、座標なしcomponent、820×600 pane resize、閉じるボタンからのDockを確認した。
+
+集約証拠は[公開workflow JSON](docs/evidence/windows/priority-three/detached-public-current-20261209/summary.json)、[公開source/package GUI](docs/evidence/windows/priority-three/detached-public-current-20261209/)、[synthetic source/package JSONと必要画面](docs/evidence/windows/priority-three/panes-current-20261209/)、[`public_detached_panes_replay.py`](tests/public_detached_panes_replay.py)、[`panes_replay.py`](tests/panes_replay.py)。PDB座標は再走中にRCSBから読み込み、テストの一時領域が終了時に削除した。PDBのURL、byte数、SHA-256は集約JSONへ記録。重複する成功スクリーンショットのみ今回作成した証拠folderから整理し、受入説明に必要な表示と再開/復帰の画面は保持した。
+
+本結果はこの公開workflowと現行Windows配布物に対する部分検証で、AC-17/18、R-08/09、V-09/11/17全体の合格ではない。単一monitorでの実測のみで、複数monitor/DPIは依頼者指定により未実施。`proxy_tools`のlicense本文不足は引き続きbuild時の未解決事項。

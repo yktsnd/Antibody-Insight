@@ -1,0 +1,320 @@
+{
+  "requirements": [
+    "Q5",
+    "Q9",
+    "Q17",
+    "Q19",
+    "Q33",
+    "Q34",
+    "R-08",
+    "R-09",
+    "AC-17",
+    "AC-18",
+    "V-09",
+    "V-11",
+    "V-17"
+  ],
+  "fixture": "public 2H2/3C1 neutralization data and deposited Fab chains",
+  "study": "Zhang et al., Nature Communications 12:264 (2021), Fig. 1d; DOI 10.1038/s41467-020-20465-w",
+  "errors": [],
+  "webview2": "158.0.4370.61",
+  "side_by_side": {
+    "default_rectangles": {
+      "sequences": {
+        "x": 208,
+        "y": 208,
+        "width": 1050,
+        "height": 760
+      },
+      "structures": {
+        "x": 26,
+        "y": 26,
+        "width": 1050,
+        "height": 760
+      }
+    },
+    "arranged": {
+      "work_area": {
+        "x": 0,
+        "y": 0,
+        "width": 1536,
+        "height": 976
+      },
+      "windows": {
+        "sequences": {
+          "x": 0,
+          "y": 0,
+          "width": 768,
+          "height": 976
+        },
+        "structures": {
+          "x": 768,
+          "y": 0,
+          "width": 768,
+          "height": 976
+        }
+      }
+    },
+    "sequence_viewport": {
+      "width": 752,
+      "height": 937
+    },
+    "structure_viewport": {
+      "width": 752,
+      "height": 937
+    }
+  },
+  "structure_to_sequence_click": {
+    "structure_atom_clicked": "CA",
+    "linked_position": 54,
+    "all_three_views_updated": true,
+    "author_residue_mapping_preserved": true
+  },
+  "focus_residue": {
+    "camera_moved_to_selected_residue": true,
+    "fit_control_restored": true
+  },
+  "3c1_selected_residue": {
+    "candidate": "3C1",
+    "value": 0.508,
+    "unit": "µg/mL",
+    "imgt": 58,
+    "amino_acid": "Y",
+    "sequence_position": 53,
+    "structure_coordinate": "Chain A · 53 · sequence 53"
+  },
+  "boundary_unobserved_residue": true,
+  "plot_to_2h2": {
+    "selection_synchronized": true,
+    "value": 0.025,
+    "unit": "µg/mL",
+    "imgt_58": "R53",
+    "coordinate": "Chain a · 53 · sequence 53"
+  },
+  "detached_sequence_skips_hidden_structure_load": true,
+  "candidate_specific_camera_restored": {
+    "2h2_camera_finite": true,
+    "3c1_camera_matches_after_candidate_round_trip": true
+  },
+  "camera_sync": {
+    "all_eight_values_match": true,
+    "detached_to_main": true,
+    "main_to_detached": true,
+    "after_detached_drag": [
+      -248.3679742007357,
+      -243.70939301734353,
+      -220.71280060569742,
+      -491.0966057879639,
+      -0.21997302549294842,
+      -0.4278427678798216,
+      0.0,
+      -0.876676926825619
+    ],
+    "after_main_drag": [
+      -248.3679742007357,
+      -243.70939301734353,
+      -220.71280060569742,
+      -491.0966057879639,
+      0.6315714353446958,
+      0.0707589961141597,
+      0.290469833029247,
+      0.7153586251842627
+    ]
+  },
+  "numbered_region_selection": {
+    "scheme": "IMGT",
+    "region": "CDR3",
+    "sequence_range": [
+      96,
+      108
+    ],
+    "mapped_structure_positions": 13,
+    "total_sequence_positions": 13,
+    "all_mapped_range_residues_teal_except_active_orange": true,
+    "go_to_region_and_band_select_exact_same_span": true,
+    "main_sequence_and_structure_state_synchronized": true,
+    "unavailable_and_noncontiguous_assignments_leave_selection_unchanged": true,
+    "restored_after_restart": true,
+    "preserved_after_dock": true,
+    "all_positions_visible_after_dock": true
+  },
+  "maximized_main_layout_with_detached_panes": {
+    "saved_while_both_panes_detached": true,
+    "detached_layout_menu_disabled": true,
+    "sequence_navigation_preserves_main_maximized_pane": true
+  },
+  "saved_before_restart": {
+    "popped_panes": [
+      "sequences",
+      "structures"
+    ],
+    "component": "aa8f7a87aed540c794d16ff1abcff0d9",
+    "position": 102,
+    "sequence_range": [
+      96,
+      108
+    ],
+    "model": "ce7a6ffbd30d432994b7361d935d1dc1",
+    "camera": [
+      -248.3679742007357,
+      -243.70939301734353,
+      -220.71280060569742,
+      -491.0966057879639,
+      0.6315714353446958,
+      0.0707589961141597,
+      0.290469833029247,
+      0.7153586251842627
+    ]
+  },
+  "after_restart": {
+    "popped_panes": [
+      "sequences",
+      "structures"
+    ],
+    "candidate": "3C1",
+    "structure_identity": "3C1 / Heavy chain",
+    "value": 0.508,
+    "unit": "µg/mL",
+    "numbered_region": [
+      96,
+      108
+    ],
+    "coordinate": "Chain A · 102 · sequence 102 · Range 96–108 · 13/13 positions with coordinates",
+    "maximized_main_pane_restored": true,
+    "camera_matches_main": true,
+    "camera_matches_saved": true,
+    "native_rectangles": {
+      "sequences": {
+        "x": 0,
+        "y": 0,
+        "width": 768,
+        "height": 976
+      },
+      "structures": {
+        "x": 768,
+        "y": 0,
+        "width": 768,
+        "height": 976
+      }
+    },
+    "window_geometry_restored": true
+  },
+  "pane_visibility": {
+    "sequences_hidden_and_restored": true,
+    "selection_preserved_while_hidden": true,
+    "all_selected_residues_visible_after_restore": true,
+    "selected": 13,
+    "visible": 13
+  },
+  "rejoin": {
+    "both_panes_docked": true,
+    "four_pane_workspace_restored": true,
+    "numbered_range_visible_in_sequence_pane": {
+      "selected": 13,
+      "visible": 13,
+      "positions": [
+        96,
+        97,
+        98,
+        99,
+        100,
+        101,
+        102,
+        103,
+        104,
+        105,
+        106,
+        107,
+        108
+      ],
+      "body": {
+        "top": 310,
+        "bottom": 368.875,
+        "left": 496.625,
+        "right": 1219,
+        "width": 707,
+        "height": 59,
+        "scrollTop": 65
+      },
+      "viewport": {
+        "width": 1234,
+        "height": 791
+      },
+      "first": {
+        "top": 345,
+        "bottom": 369,
+        "left": 647.875,
+        "right": 668.125
+      },
+      "middle": {
+        "top": 345,
+        "bottom": 369,
+        "left": 775.375,
+        "right": 795.625
+      },
+      "last": {
+        "top": 345,
+        "bottom": 369,
+        "left": 902.875,
+        "right": 923.125
+      }
+    },
+    "range_visible_after_hide_restore": {
+      "selected": 13,
+      "visible": 13,
+      "positions": [
+        96,
+        97,
+        98,
+        99,
+        100,
+        101,
+        102,
+        103,
+        104,
+        105,
+        106,
+        107,
+        108
+      ],
+      "body": {
+        "top": 310,
+        "bottom": 368.875,
+        "left": 496.625,
+        "right": 1219,
+        "width": 707,
+        "height": 59,
+        "scrollTop": 65
+      },
+      "viewport": {
+        "width": 1234,
+        "height": 791
+      },
+      "first": {
+        "top": 345,
+        "bottom": 369,
+        "left": 647.875,
+        "right": 668.125
+      },
+      "middle": {
+        "top": 345,
+        "bottom": 369,
+        "left": 775.375,
+        "right": 795.625
+      },
+      "last": {
+        "top": 345,
+        "bottom": 369,
+        "left": 902.875,
+        "right": 923.125
+      }
+    },
+    "popped_panes_after_dock": [],
+    "main_workspace_identity": "3C1 / Heavy chain",
+    "main_workspace_coordinate": "Chain A · 102 · sequence 102 · Range 96–108 · 13/13 positions with coordinates"
+  },
+  "result": {
+    "pass": true,
+    "errors": []
+  }
+}
