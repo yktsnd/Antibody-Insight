@@ -12,7 +12,7 @@
 <nav id="libraryActions" aria-label="Library" hidden><button id="newLibrary">New library…</button><button id="openLibrary">Open library…</button>
 <button id="libraryImport" disabled>Register from file…</button><button id="librarySaveComponent" disabled>Register selected part…</button>
 <button id="libraryExport" disabled>Export FASTA…</button></nav>
-  <nav id="designActions" aria-label="Design" hidden><button id="newDesign">New design…</button><button id="designExport" disabled>Export FASTA…</button><button id="designExportGenbank" hidden disabled>Export GenBank…</button><button id="designAdd" disabled>Add to Project…</button></nav></header>
+  <nav id="designActions" aria-label="Design" hidden><button id="newDesign">New design…</button><button id="designExport" disabled>Export FASTA…</button><button id="designExportVariants" disabled>Export variants FASTA…</button><button id="designExportGenbank" hidden disabled>Export GenBank…</button><button id="designAdd" disabled>Add to Project…</button></nav></header>
 <main id="workspace">
 <section id="antibodies" aria-labelledby="antibodiesTitle"><div class="pane-heading"><h1 id="antibodiesTitle">Antibodies <small id="count"></small></h1>
 <input id="filter" type="search" aria-label="Filter candidates" placeholder="Filter candidates"><button id="columnsMenu" aria-haspopup="dialog" disabled>Columns</button></div>
@@ -79,6 +79,11 @@
 <small>Replaces one numbered CDR using complete domains with the same H/K/L chain assignment. Amino acid only; no codon or mutant-structure inference.</small>
 </fieldset>
 <fieldset class="design-operation"><legend>Use a Library part</legend><div class="strip"><label>Library part <select id="designLibraryPart"><option value="">Choose a same-type part</option></select></label><label>Before position <input id="designLibraryPosition" type="number" min="1" value="1"></label><button id="insertLibraryPart" disabled>Insert part</button><button id="replaceLibraryPart" disabled>Replace selected range</button></div><small>Exact part annotations move with inserted sequence; source name and SHA-256 remain in the change ledger.</small></fieldset>
+<fieldset class="design-operation" id="designVariantTools"><legend>Named variants</legend>
+<label>One variant per line<textarea id="designVariantDefinitions" rows="4" maxlength="20000" placeholder="Serine 27 | M27I, G28A&#10;Alanine scan | A42G"></textarea></label>
+<div class="strip"><button id="previewDesignVariants" disabled>Preview variants</button><button id="addDesignVariants" disabled>Add variants to Project</button></div>
+<small>Each row starts from this displayed Design sequence. Use one-based residue or base substitutions, for example M27I. Rows are independent; all combinations are not generated.</small>
+</fieldset>
 <h2>Change ledger</h2><div id="designLedger"></div>
 </div>
 </section>
@@ -88,6 +93,7 @@
 <div id="designWarnings" class="design-warnings" role="status" aria-live="polite" hidden></div>
 <div id="designLatestEdit" class="design-latest-edit" role="status" aria-live="polite" hidden></div>
 <div class="design-sequence-pair"><div><h2>Base</h2><pre id="designBaseSequence"></pre></div><div><h2>Design</h2><pre id="designFinalSequence"></pre></div></div>
+<div id="designVariantReview" class="design-variant-review" hidden><h2>Variant preview</h2><output id="designVariantStatus" role="status" aria-live="polite"></output><div id="designVariantRows"></div></div>
 <details id="designTranslations" hidden><summary>Annotated translations</summary><div id="designTranslationRows"></div></details>
 <p id="designReferenceNotice" class="design-notice" hidden>Structure display uses the selected base only. No mutant structure or structure metrics are generated.</p>
 </section>

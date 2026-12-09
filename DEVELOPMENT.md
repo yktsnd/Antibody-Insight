@@ -2618,3 +2618,23 @@ Library部品をInsert/Replaceしたとき、部品の各exact Featureのstrand�
 `tests/test_design.py` 42件、全回帰342件通過。`tests/library_replay.py`のsource版・配布EXEは双方`pass=true`、errors 0、WebView2 158.0.4370.61。source/package GUI、GenBank再Import、Project再開後の部品選択を[証拠フォルダ](docs/evidence/windows/priority-four/annotated-library-feature-transfer-20261209/)へ保存した。配布物EXE 14,154,972 bytes（SHA-256 `b6eb144c133001434b3b47d4478dfc0a8b729ca7e68d207e391afc23bf22a245`）、ZIP 51,135,309 bytes（SHA-256 `d37045a8926283d29337ed26539892e90f89f39cae83545991f0ca0504919ca5`）。runtime license snapshot 40 distributions/77 files/292,771 bytes確認。`proxy_tools` license本文不足のbuild警告は継続。作業後の再測定でC:空きは1,794,797,568 bytes。今回のGUI再走一時出力3フォルダ（計4,005,021 bytes）は証拠を複製しhash一致を確認後、Computer Useでの削除確認待ち。 |
 
 この再走は合成constructのみで、ligation strategy、発現、分泌、抗体機能、実験成功を示さない。source/GUIの単一経路であり、複数挿入・全feature種・あらゆるfuzzy/joined/circular配置、研究者実データ、AC-11/16/17またはR-12/14/36全体の受入合格を意味しない。
+
+## 2026-12-09 Designの明示置換によるvariant batch（変更前スコープ）
+
+Q6・Q15・Q26、R-06・R-14・R-36、AC-16・AC-17、V-09・V-12。入力は現在のDesign配列と、利用者が名前を付けて列挙するvariantごとの一つ以上の置換。各variantは同一の表示中配列から独立に作り、1-based sequence positionsと元残基が完全一致する場合だけ適用する。正常例は複数行・複数置換、翻訳/Feature/QC、変更台帳、variantごとの別候補、multi-record FASTA、保存再開後の同じ配列と出典を確認すること。境界例は未知/範囲外/曖昧位置、元残基不一致、同一variant内の同位置重複、空variant/重複名、同じ結果配列を持つ異なる履歴である。配列同一は警告表示して登録を許し、異なる設計履歴を潰さない。全組合せや候補効果の予測は生成しない。合成/公開配列でsource版と配布EXEのGUIを確認する。AC-23・研究者本人受入・大規模負荷試験は対象外。
+
+### 実測結果
+
+Designに、名前付きvariantを1行ずつ入力し、同一の表示中配列から独立に作成する操作を追加した。例は`Serine | A3S`。1-based表示配列位置と元記号の完全一致を確認し、空行は無視、空variant・重複名・同位置の複数指定・no-op・未知/範囲外・元記号不一致は拒否する。同じ配列結果でも履歴が異なれば残し、Previewで既存/同一batch内の重複を表示する。共通編集に挿入・欠失があっても、variant置換の座標は共通編集後の表示配列とそのFeatureを基準に適用し、CDS/peptideの再計算は既存Design規則を使う。
+
+一括Project登録は全variantを別componentとして選択中候補へ追加し、各出力にvariant名・置換・設計意図・元配列/hash・共通編集とvariant編集履歴・検証値を保存する。`project.commit`へ複数Design履歴を同じSQLite transactionで登録する経路を追加し、component名衝突は事前拒否する。Preview中と登録後の両方からmulti-record FASTAを書き出せるようにし、登録後はProject内の保存component IDを使う。WindowsのFASTA保存フィルターも`.fa/.faa/.fna/.fasta`に合わせた。
+
+合成Projectの`MA`へ共通挿入を行い表示配列`MGA`を作成、`A3S`/`A3T`を同じ位置から独立に適用した。出力`MGS`/`MGT`は同じ候補内の別component・別履歴となり、Preview FASTAとProject登録後/別プロセス再開後のFASTAをGUI保存ダイアログから出力・再Importし、両配列を照合した。source版・配布EXEともGUI `pass=true`、errors 0、WebView2 158.0.4370.61。履歴2件の共通batch ID、元配列/候補、表示座標基準、multi-record配列を確認した。合成DNA fixtureでは共通in-frame挿入後、CDS翻訳`MAPMA`→`MAPVA`とmature region translation`VA`、位置10–15をProject保存後に確認した。[source JSON](docs/evidence/windows/priority-four/design-variant-batch-20261209/source-gui/variant-batch-replay.json)・[source controls](docs/evidence/windows/priority-four/design-variant-batch-20261209/source-gui/variant-batch-controls.png)・[source Preview](docs/evidence/windows/priority-four/design-variant-batch-20261209/source-gui/variant-batch-review.png)・[配布版JSON](docs/evidence/windows/priority-four/design-variant-batch-20261209/package-gui/variant-batch-replay.json)・[配布版controls](docs/evidence/windows/priority-four/design-variant-batch-20261209/package-gui/variant-batch-controls.png)・[配布版Preview](docs/evidence/windows/priority-four/design-variant-batch-20261209/package-gui/variant-batch-review.png)・[GUI replay](tests/design_variant_batch_replay.py)・[回帰試験](tests/test_design.py)。`test_design.py` 54件、全回帰354件通過。
+
+`build.ps1`のruntime license snapshotは40 distributions/77 files/292,771 bytesを検証。EXE 14,162,227 bytes（SHA-256 `e76d90bfa8b91c46a6e96459ea8397d42d8c7d58c28c3556aa71d2e648b35845`）、ZIP 51,144,765 bytes（SHA-256 `c2339b770d927382fc0438aa0fd81fe11416068787e753ea038bbdd895429853`）。`proxy_tools`からlicense本文を取得できず、補足notice 1件のみの警告は継続。最終回帰とsource/package GUI再走後のC:空きは1,751,638,016 bytes。
+
+今回のGUI受入は短い合成AA sequenceであり、抗体実配列での番号付け・変異効果や研究者本人の受入を示さない。DNA batch GUI、組合せ全体、鎖の明示的組み換え、R-36全体、AC-16/17全体の合格を意味しない。variantは利用者が列挙した置換のみで、直積候補・効果予測は生成しない。AC-23・長時間安定性・複数モニター/DPI・研究者本人の受入・大規模負荷試験は今回未実施。
+
+## 2026-12-09 再開時のC:再測定
+
+最終回帰直後の記録ではC:空き641,859,584 bytesだったが、今回の再開時は1,157,345,280 bytes（1.078 GiB）を実測した。前回の読み取り専用フォルダ計測（build 47,574,238 bytes、dist 172,273,517 bytes、tests 1,768,975 bytes、docs/evidence 200,180,231 bytes、LocalAppData\Temp 276,422,911 bytes、ユーザーcache 55,422,516 bytes）では、この短時間の差を説明できない。外部/バックグラウンド書き込みか一時的な再生成かは特定できていない。閾値をわずかに上回るため、追加ビルドはせず、今回作成した未承認ファイルの削除も行っていない。

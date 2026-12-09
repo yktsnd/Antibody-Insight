@@ -9,6 +9,11 @@
   let rendering = false;
   let previewTicket = 0;
   let focusLatestEditOnRender = false;
+  let variantPreview = null;
+  let variantPreviewSignature = "";
+  let variantTicket = 0;
+  let variantStatus = "";
+  let variantSaving = false;
 
   function candidates() {
     const select = by("designCandidate"), previous = select.value;
@@ -49,14 +54,31 @@
       draft.intent = by("designIntent").value;
       draft.name = by("designName").value;
       draft.candidate = by("designCandidate").value;
+      draft.variantDefinitions = by("designVariantDefinitions").value;
     }
     view.designDraft = draft ? {
       base: draft.base, operations: draft.operations, redoOperations: draft.redoOperations || [],
       intent: by("designIntent").value,
       name: by("designName").value, candidate: by("designCandidate").value,
+      variantDefinitions: by("designVariantDefinitions").value,
+      committedComponents: Array.isArray(draft.committedComponents) ? draft.committedComponents : [],
       committedComponent: draft.committedComponent || null,
     } : null;
     save().catch(report);
+  }
+
+  function clearVariantPreview() {
+    variantTicket++;
+    variantPreview = null;
+    variantPreviewSignature = "";
+    variantStatus = "";
+    renderVariantPreview();
+  }
+
+  function variantSignature() {
+    return JSON.stringify([project?.session, draft?.base?.id, draft?.base?.hash, draft?.base?.kind,
+      draft?.operations || [], by("designVariantDefinitions").value, by("designCandidate").value,
+      by("designName").value, by("designIntent").value, draft?.committedComponent || null]);
   }
 
   function sequenceText(sequence) {
@@ -66,6 +88,50 @@
       rows.push(String(start + 1).padStart(7, " ") + "  " + grouped);
     }
     return rows.join("\n");
+  }
+
+  function renderVariantPreview() {
+    const box = by("designVariantReview"), output = by("designVariantRows");
+    output.replaceChildren();
+    box.hidden = !variantPreview && !variantStatus;
+    by("designVariantStatus").textContent = variantStatus || (variantPreview
+      ? variantPreview.variants.length + " independent variant(s) · each starts from the displayed Design sequence."
+      : "");
+    if (!variantPreview) return;
+    const table = node("table"), header = node("tr");
+    for (const title of ["Variant", "Substitutions", "Sequence and checks"]) header.append(node("th", title));
+    const thead = node("thead"); thead.append(header); table.append(thead);
+    const body = node("tbody");
+    for (const variant of variantPreview.variants) {
+      const result = variant.result, row = node("tr");
+      const name = node("td"); name.append(node("strong", variant.name), node("br"), node("small", variant.component_label));
+      row.append(name, node("td", variant.mutations.join(", ")));
+      const review = node("td"), details = node("details"), summary = node("summary");
+      summary.textContent = "Sequence · " + result.length + (draft.base.kind === "DNA" ? " nt" : " aa");
+      const sequence = node("pre", sequenceText(result.sequence));
+      details.append(summary, sequence);
+      for (const cds of result.cds || []) {
+        const translation = cds.translation == null ? "translation unavailable" : cds.translation;
+        details.append(node("p", cds.label + " CDS · " + translation + (cds.issue ? " · " + cds.issue : "")));
+        for (const mature of cds.mature || [])
+          details.append(node("small", mature.label + " · aa " + mature.start + "–" + mature.end + " · " + mature.translation));
+      }
+      review.append(details);
+      if (result.batch_duplicate_of) {
+        const notice = node("p", "Same output sequence as " + result.batch_duplicate_of + "; this history remains separate.");
+        notice.className = "design-validation-info"; review.append(notice);
+      }
+      if (result.duplicate_count) {
+        const notice = node("p", "Exact Project sequence duplicate" + (result.duplicate_count === 1 ? "" : "s") + " · still available to save.");
+        notice.className = "design-validation-warning"; review.append(notice);
+      }
+      for (const warning of [...(result.frameshift_warnings || []), ...(result.annotation_warnings || [])]) {
+        const notice = node("p", warning.label + " · " + warning.message);
+        notice.className = "design-validation-warning"; review.append(notice);
+      }
+      row.append(review); body.append(row);
+    }
+    table.append(body); output.append(table);
   }
 
   function renderLedger() {
@@ -123,9 +189,9 @@
       select.append(choice);
     }
     if ([...select.options].some(option => option.value === previous)) select.value = previous;
-    const disabled = !draft || draft.base.kind !== "DNA" || Boolean(draft.committedComponent) ||
+    const disabled = !draft || draft.base.kind !== "DNA" || Boolean(draft.committedComponent) || variantSaving ||
       !select.value || select.selectedOptions[0]?.disabled;
-    select.disabled = !draft || draft.base.kind !== "DNA" || Boolean(draft.committedComponent);
+    select.disabled = !draft || draft.base.kind !== "DNA" || Boolean(draft.committedComponent) || variantSaving;
     by("designCodonHost").disabled = select.disabled;
     by("generateDesignCodons").disabled = Boolean(disabled);
   }
@@ -221,7 +287,8 @@
   }
 
   function renderGraftControls() {
-    const tools = by("designCdrTools"), enabled = Boolean(draft && draft.base.kind === "AA" && !draft.committedComponent);
+    const tools = by("designCdrTools"), enabled = Boolean(draft && draft.base.kind === "AA" &&
+      !draft.committedComponent && !variantSaving);
     tools.hidden = !draft || draft.base.kind !== "AA";
     tools.disabled = !enabled;
     by("loadDesignCdrDomains").disabled = !enabled || !by("designCdrSource").value;
@@ -516,6 +583,7 @@
     by("designBase").disabled = Boolean(draft);
     by("loadDesignBase").disabled = Boolean(draft) || !by("designBase").value;
     if (draft) {
+      const locked = draft.committedComponent != null || variantSaving;
       by("designBaseTitle").textContent = draft.base.candidate_label
         ? draft.base.candidate_label + " / " + draft.base.label : draft.base.label;
       by("designBaseSource").textContent = draft.base.dataset + " · " + draft.base.kind + " · " + draft.base.filename +
@@ -523,29 +591,41 @@
       by("designBaseStructure").hidden = draft.base.dataset !== "Project" || !draft.base.structures?.length;
       if (document.activeElement !== by("designIntent")) by("designIntent").value = draft.intent || "";
       if (document.activeElement !== by("designName")) by("designName").value = draft.name || draft.base.label + " design";
+      if (document.activeElement !== by("designVariantDefinitions"))
+        by("designVariantDefinitions").value = draft.variantDefinitions || "";
       if (document.activeElement !== by("designCandidate")) by("designCandidate").value = draft.candidate || "";
-      by("designCandidate").disabled = draft.committedComponent != null;
-      by("designName").disabled = draft.committedComponent != null;
-      by("designIntent").disabled = draft.committedComponent != null;
-      by("designOperation").disabled = draft.committedComponent != null;
-      by("designStart").disabled = draft.committedComponent != null;
-      by("designEnd").disabled = draft.committedComponent != null || by("designOperation").value === "insert";
-      by("designValue").disabled = draft.committedComponent != null || by("designOperation").value === "delete";
-      by("designReason").disabled = draft.committedComponent != null;
-      by("applyDesignEdit").disabled = draft.committedComponent != null;
-      by("undoDesignEdit").disabled = draft.committedComponent != null || !draft.operations.length;
-      by("redoDesignEdit").disabled = draft.committedComponent != null || !draft.redoOperations?.length;
-      by("resetDesignEdits").disabled = draft.committedComponent != null || !draft.operations.length;
-      by("designLibraryPart").disabled = draft.committedComponent != null || !libraryParts.some(part => part.kind === draft.base.kind);
-      by("designLibraryPosition").disabled = draft.committedComponent != null;
-      by("insertLibraryPart").disabled = draft.committedComponent != null || !by("designLibraryPart").value;
-      by("replaceLibraryPart").disabled = draft.committedComponent != null || !by("designLibraryPart").value;
+      by("designCandidate").disabled = locked;
+      by("designName").disabled = locked;
+      by("designIntent").disabled = locked;
+      by("designOperation").disabled = locked;
+      by("designStart").disabled = locked;
+      by("designEnd").disabled = locked || by("designOperation").value === "insert";
+      by("designValue").disabled = locked || by("designOperation").value === "delete";
+      by("designReason").disabled = locked;
+      by("applyDesignEdit").disabled = locked;
+      by("undoDesignEdit").disabled = locked || !draft.operations.length;
+      by("redoDesignEdit").disabled = locked || !draft.redoOperations?.length;
+      by("resetDesignEdits").disabled = locked || !draft.operations.length;
+      by("designLibraryPart").disabled = locked || !libraryParts.some(part => part.kind === draft.base.kind);
+      by("designLibraryPosition").disabled = locked;
+      by("insertLibraryPart").disabled = locked || !by("designLibraryPart").value;
+      by("replaceLibraryPart").disabled = locked || !by("designLibraryPart").value;
+      by("designVariantTools").disabled = locked;
       renderResult();
-      by("designExport").disabled = !draft.operations.length;
+      by("designExport").disabled = !draft.operations.length || variantSaving;
+      const savedVariants = Array.isArray(draft.committedComponents) && draft.committedComponents.length > 1;
+      const previewedVariants = Boolean(variantPreview && variantPreviewSignature === variantSignature());
+      by("designExportVariants").disabled = !savedVariants && (locked || !previewedVariants);
       by("designExportGenbank").hidden = draft.base.kind !== "DNA";
-      by("designExportGenbank").disabled = !draft.operations.length;
+      by("designExportGenbank").disabled = !draft.operations.length || variantSaving;
       by("designAdd").disabled = !draft.operations.length || !by("designCandidate").value ||
-        !by("designName").value.trim() || !by("designIntent").value.trim() || Boolean(draft.committedComponent);
+        !by("designName").value.trim() || !by("designIntent").value.trim() || locked;
+      const canPreviewVariants = draft.operations.length > 0 && Boolean(by("designCandidate").value) &&
+        Boolean(by("designName").value.trim()) && Boolean(by("designVariantDefinitions").value.trim()) &&
+        !locked;
+      by("previewDesignVariants").disabled = !canPreviewVariants;
+      by("addDesignVariants").disabled = !canPreviewVariants || !variantPreview ||
+        variantPreviewSignature !== variantSignature();
       by("compareDesignBase").disabled = !draft.committedComponent;
     } else {
       by("designBaseTitle").textContent = "";
@@ -554,14 +634,19 @@
       by("designCandidate").value = "";
       by("redoDesignEdit").disabled = true;
       by("designExport").disabled = true;
+      by("designExportVariants").disabled = true;
       by("designExportGenbank").hidden = true;
       by("designExportGenbank").disabled = true;
       by("designAdd").disabled = true;
+      by("designVariantTools").disabled = true;
+      by("previewDesignVariants").disabled = true;
+      by("addDesignVariants").disabled = true;
       by("compareDesignBase").disabled = true;
       renderResult();
     }
     renderCodonOptions();
     renderGraftControls();
+    renderVariantPreview();
     rendering = false;
   }
 
@@ -588,12 +673,16 @@
     result = calculated;
     focusLatestEditOnRender = calculated.operations.length > 0;
     draft.committedComponent = null;
+    draft.committedComponents = [];
     draft.intent = by("designIntent").value;
     draft.name = by("designName").value;
     draft.candidate = by("designCandidate").value;
+    draft.variantDefinitions = by("designVariantDefinitions").value;
+    clearVariantPreview();
     view.designDraft = {base: draft.base, operations: draft.operations, redoOperations: draft.redoOperations,
       intent: by("designIntent").value,
-      name: by("designName").value, candidate: by("designCandidate").value};
+      name: by("designName").value, candidate: by("designCandidate").value,
+      variantDefinitions: by("designVariantDefinitions").value};
     await save();
     render();
   }
@@ -609,10 +698,13 @@
       if (project?.session !== session || ticket !== previewTicket) return;
       const calculated = await api().design_preview(session, base, []);
       if (project?.session !== session || ticket !== previewTicket) return;
-      draft = {base, operations: [], redoOperations: [], intent: "", name: base.label + " design", candidate: ""};
+      clearVariantPreview();
+      draft = {base, operations: [], redoOperations: [], intent: "", name: base.label + " design",
+        candidate: "", variantDefinitions: "", committedComponents: []};
       sources();
       result = calculated;
-      view.designDraft = {base, operations: [], redoOperations: [], intent: "", name: draft.name, candidate: ""};
+      view.designDraft = {base, operations: [], redoOperations: [], intent: "", name: draft.name,
+        candidate: "", variantDefinitions: "", committedComponents: []};
       await save();
       render();
     } catch (error) { report(error); }
@@ -724,7 +816,7 @@
 
   async function newDesign() {
     if (draft?.operations.length && !draft.committedComponent && !confirm("Discard the current unsaved sequence changes?")) return;
-    previewTicket++; graftTicket++; graftOptions = null;
+    previewTicket++; graftTicket++; graftOptions = null; clearVariantPreview();
     draft = null; result = null;
     sources();
     view.designDraft = null;
@@ -738,6 +830,21 @@
       const saved = await api().export_design_fasta(project.session, draft.base, draft.operations,
         by("designIntent").value, by("designName").value);
       if (saved) msg("Designed sequence exported as FASTA with its base source and change count.");
+    } catch (error) { report(error); }
+  }
+
+  async function exportVariantBatchFasta() {
+    if (!draft) return;
+    try {
+      let saved = false;
+      if (Array.isArray(draft.committedComponents) && draft.committedComponents.length > 1) {
+        saved = await api().export_fasta(project.session, draft.committedComponents);
+      } else if (variantPreview && variantPreviewSignature === variantSignature()) {
+        saved = await api().export_design_batch_fasta(project.session, draft.base, draft.operations,
+          by("designVariantDefinitions").value, by("designIntent").value,
+          by("designCandidate").value, by("designName").value);
+      }
+      if (saved) msg("All named variants saved together as a multi-record FASTA.");
     } catch (error) { report(error); }
   }
 
@@ -756,9 +863,13 @@
       const response = await api().design_commit(project.session, draft.base, draft.operations,
         by("designIntent").value, by("designCandidate").value, by("designName").value);
       draft.committedComponent = response.component_id;
+      draft.committedComponents = [response.component_id];
+      draft.variantDefinitions = by("designVariantDefinitions").value;
       view.designDraft = {base: draft.base, operations: draft.operations, redoOperations: draft.redoOperations || [],
         intent: by("designIntent").value, name: by("designName").value,
-        candidate: by("designCandidate").value, committedComponent: response.component_id};
+        candidate: by("designCandidate").value, variantDefinitions: draft.variantDefinitions,
+        committedComponents: [response.component_id],
+        committedComponent: response.component_id};
       await save();
       const updatedProject = {...response.project, state: {...response.project.state, designDraft: view.designDraft}};
       await window.projectUI.setProject(updatedProject);
@@ -777,6 +888,74 @@
     } catch (error) { report(error); }
   }
 
+  async function previewVariants() {
+    if (!draft || !draft.operations.length || draft.committedComponent) return;
+    const definitions = by("designVariantDefinitions").value;
+    const candidate = by("designCandidate").value;
+    if (!definitions.trim() || !candidate || !by("designName").value.trim()) return;
+    const ticket = ++variantTicket, signature = variantSignature(), session = project.session;
+    draft.variantDefinitions = definitions;
+    persistDraft();
+    variantPreview = null; variantPreviewSignature = "";
+    variantStatus = "Checking named substitutions against the displayed sequence…";
+    renderVariantPreview();
+    render();
+    try {
+      const calculated = await api().design_batch_preview(session, draft.base, draft.operations,
+        definitions, candidate, by("designName").value);
+      if (ticket !== variantTicket || project?.session !== session || signature !== variantSignature()) return;
+      variantPreview = calculated;
+      variantPreviewSignature = signature;
+      variantStatus = "";
+      render();
+    } catch (error) {
+      if (ticket !== variantTicket || signature !== variantSignature()) return;
+      variantStatus = error.message || String(error);
+      renderVariantPreview();
+      render();
+    }
+  }
+
+  async function addVariantsToProject() {
+    if (!draft || !variantPreview || variantPreviewSignature !== variantSignature() || draft.committedComponent) return;
+    const session = project.session;
+    const definitions = by("designVariantDefinitions").value;
+    try {
+      variantSaving = true;
+      variantStatus = "Saving all variants and their shared history…";
+      renderVariantPreview(); render();
+      const response = await api().design_batch_commit(session, draft.base, draft.operations, definitions,
+        by("designIntent").value, by("designCandidate").value, by("designName").value);
+      variantSaving = false;
+      if (project?.session !== session) { render(); return; }
+      const first = response.variants[0];
+      draft.committedComponent = first.component_id;
+      draft.committedComponents = response.variants.map(row => row.component_id);
+      draft.variantDefinitions = definitions;
+      view.designDraft = {base: draft.base, operations: draft.operations, redoOperations: draft.redoOperations || [],
+        intent: by("designIntent").value, name: by("designName").value,
+        candidate: by("designCandidate").value, variantDefinitions: definitions,
+        committedComponents: draft.committedComponents,
+        committedComponent: first.component_id};
+      await save();
+      const updatedProject = {...response.project, state: {...response.project.state, designDraft: view.designDraft}};
+      await window.projectUI.setProject(updatedProject);
+      await select(first.component_id, false);
+      const referenceId = "design:" + first.component_id;
+      if (draft.base.id !== first.component_id) {
+        view.reference = referenceId; view.alignRecords = true; view.alignmentWindow = null;
+        by("reference").value = referenceId;
+        await readReference(); await save();
+      }
+      window.libraryUI.setWorkspaceMode("project");
+      msg(response.variants.length + " independent variants added to the chosen candidate with individual sequences and shared source history retained.");
+    } catch (error) {
+      variantSaving = false;
+      variantStatus = error.message || String(error);
+      renderVariantPreview(); render();
+    }
+  }
+
   async function openBaseStructure() {
     if (!draft?.base || draft.base.dataset !== "Project" || !draft.base.structures?.length) return;
     window.libraryUI.setWorkspaceMode("project");
@@ -785,13 +964,16 @@
   }
 
   function setProjectData(data) {
+    clearVariantPreview();
     previewTicket++; graftTicket++; graftOptions = null;
     result = null;
     focusLatestEditOnRender = false;
     const saved = data?.state?.designDraft;
     if (saved?.base && typeof saved.base.seq === "string") {
       draft = {...saved, operations: Array.isArray(saved.operations) ? saved.operations : [],
-        redoOperations: Array.isArray(saved.redoOperations) ? saved.redoOperations : []};
+        redoOperations: Array.isArray(saved.redoOperations) ? saved.redoOperations : [],
+        variantDefinitions: typeof saved.variantDefinitions === "string" ? saved.variantDefinitions : "",
+        committedComponents: Array.isArray(saved.committedComponents) ? saved.committedComponents : []};
       focusLatestEditOnRender = draft.operations.length > 0;
     } else draft = null;
     sources();
@@ -838,14 +1020,30 @@
   by("designCdrTargetDomain").addEventListener("change", () => { renderGraftControls(); });
   by("designCdrDonorDomain").addEventListener("change", renderGraftPreview);
   by("designCandidate").addEventListener("change", () => {
-    if (draft && !rendering) { draft.candidate = by("designCandidate").value; persistDraft(); preview().catch(report); }
+    if (draft && !rendering) {
+      draft.candidate = by("designCandidate").value; clearVariantPreview(); persistDraft(); preview().catch(report);
+    }
     else render();
   });
-  by("designName").addEventListener("input", () => { if (draft) draft.name = by("designName").value; render(); });
+  by("designName").addEventListener("input", () => {
+    if (draft) draft.name = by("designName").value;
+    clearVariantPreview(); render();
+  });
   by("designName").addEventListener("change", persistDraft);
-  by("designIntent").addEventListener("input", () => { if (draft) draft.intent = by("designIntent").value; render(); });
+  by("designIntent").addEventListener("input", () => {
+    if (draft) draft.intent = by("designIntent").value;
+    clearVariantPreview(); render();
+  });
   by("designIntent").addEventListener("change", persistDraft);
+  by("designVariantDefinitions").addEventListener("input", () => {
+    if (draft) draft.variantDefinitions = by("designVariantDefinitions").value;
+    clearVariantPreview(); render();
+  });
+  by("designVariantDefinitions").addEventListener("change", persistDraft);
+  by("previewDesignVariants").addEventListener("click", previewVariants);
+  by("addDesignVariants").addEventListener("click", addVariantsToProject);
   by("designExport").addEventListener("click", exportFasta);
+  by("designExportVariants").addEventListener("click", exportVariantBatchFasta);
   by("designExportGenbank").addEventListener("click", exportGenbank);
   by("designAdd").addEventListener("click", addToProject);
   by("designBaseStructure").addEventListener("click", openBaseStructure);
