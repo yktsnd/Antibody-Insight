@@ -1660,6 +1660,34 @@ class Desktop:
                 return dict(dict(row), component=component, mapping=positions,
                             coverage=coverage, disulfides=disulfides, glycans=glycans)
 
+    def interface_contacts(self, session, component, structure_id, partner_chain_id):
+        with self._lock:
+            self._check(session)
+            path = self._path
+            detail = project.component_detail(path, component)
+            if detail["kind"] != "AA":
+                raise ValueError("Interface proximity requires a protein component.")
+            with project.connection(path) as db:
+                row = db.execute("""SELECT s.hash,s.filename,s.chain,s.mapping,s.origin,src.bytes
+                    FROM structure s JOIN source src ON src.hash=s.hash
+                    WHERE s.id=? AND s.component=?""", (structure_id, component)).fetchone()
+                if row is None:
+                    raise ValueError("Select a registered structure for this protein component.")
+                raw = bytes(row["bytes"])
+                stored = json.loads(row["mapping"])
+                positions = stored.get("positions", []) if isinstance(stored, dict) else stored
+        if hashlib.sha256(raw).hexdigest() != row["hash"]:
+            raise ValueError("The stored structure source failed its integrity check.")
+        result = structures.interface_contacts(raw, row["filename"], detail["seq"], row["chain"],
+                                               partner_chain_id, positions)
+        result.update(component=component, structure_id=structure_id, structure_hash=row["hash"],
+                      filename=row["filename"], origin=row["origin"])
+        with self._lock:
+            self._check(session)
+            if self._path != path:
+                raise ValueError("The project changed during interface proximity calculation.")
+        return result
+
     def overlay(self,session,component,fixed_key,moving_component,moving_key,bounds=None):
         from .alignment import align_pair
         if fixed_key==moving_key:
