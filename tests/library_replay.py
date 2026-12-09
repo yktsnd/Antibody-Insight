@@ -387,6 +387,7 @@ def verify(output, executable=None, snapgene_directory=None, snapgene_only=False
             assert exported_cds["qualifiers"]["translation"] == ["MAAMA"]
             assert exported_signal_peptide["parts"] == [[1, 9, 1]]
             assert exported_signal_peptide["qualifiers"]["translation"] == ["MAA"]
+            assert exported_signal_peptide["qualifiers"]["product"] == ["Synthetic signal peptide"]
             assert exported_mature_peptide["parts"] == [[10, 15, 1]]
             assert exported_mature_peptide["qualifiers"]["translation"] == ["MA"]
             assert exported_signal_peptide["qualifiers"]["note"] == signal_note_values
@@ -403,6 +404,7 @@ def verify(output, executable=None, snapgene_directory=None, snapgene_only=False
             assert committed_features["CDS"]["translation"] == "MAAMA"
             assert committed_features["sig_peptide"]["parts"] == [[1, 9, 1]]
             assert committed_features["sig_peptide"]["qualifiers"]["translation"] == ["MAA"]
+            assert committed_features["sig_peptide"]["qualifiers"]["product"] == ["Synthetic signal peptide"]
             assert committed_features["sig_peptide"]["qualifiers"]["note"] == signal_note_values
             assert committed_features["mat_peptide"]["parts"] == [[10, 15, 1]]
             assert committed_features["mat_peptide"]["qualifiers"]["translation"] == ["MA"]
@@ -410,6 +412,7 @@ def verify(output, executable=None, snapgene_directory=None, snapgene_only=False
                 "genbank_export": {"sequence_and_cds_translation_match": True,
                                    "signal_peptide_translation_recalculated": True,
                                    "source_qualifiers_retained": True,
+                                   "library_feature_transferred": True,
                                    "sha256": hashlib.sha256(signal_design_genbank.read_bytes()).hexdigest()},
                 "project_commit": {"component_id": committed_signal["id"],
                                    "cds_translation": committed_features["CDS"]["translation"],
@@ -1214,6 +1217,7 @@ def verify(output, executable=None, snapgene_directory=None, snapgene_only=False
                 assert signal_after_restart["seq"] == "ATGGCTGCTATGGCTTAA"
                 assert signal_features["CDS"]["translation"] == "MAAMA"
                 assert signal_features["sig_peptide"]["qualifiers"]["translation"] == ["MAA"]
+                assert signal_features["sig_peptide"]["qualifiers"]["product"] == ["Synthetic signal peptide"]
                 assert signal_features["mat_peptide"]["parts"] == [[10, 15, 1]]
                 assert signal_features["mat_peptide"]["qualifiers"]["translation"] == ["MA"]
                 receipt["annotated_region_design"]["after_process_restart"] = {

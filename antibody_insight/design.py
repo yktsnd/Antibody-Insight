@@ -185,6 +185,44 @@ def _parts(feature):
     return result
 
 
+def _library_features_at(features, source_length, start):
+    if features is None:
+        return []
+    if not isinstance(features, list):
+        raise ValueError("Library part annotations are invalid.")
+    result = []
+    for index, source in enumerate(features, 1):
+        if not isinstance(source, dict):
+            raise ValueError(f"Library part annotation {index} is invalid.")
+        if source.get("type") == "source":
+            continue
+        parts = _parts(source)
+        location = source.get("location")
+        label = source.get("label") or index
+        if (not parts or (isinstance(location, str) and any(mark in location for mark in "<>"))
+                or any(high > source_length for _, high, _ in parts)):
+            raise ValueError(
+                f"Library part annotation {label!r} has uncertain or unsupported coordinates; "
+                "resolve the annotation before inserting this part."
+            )
+        copied = deepcopy(source)
+        shifted = [[low + start - 1, high + start - 1, strand] for low, high, strand in parts]
+        copied["parts"] = shifted
+        copied["location"] = _location(shifted, copied)
+        result.append(copied)
+    return result
+
+
+def _merge_library_features(features, transferred, *, replace_exact=False):
+    for donor in transferred:
+        matches = [index for index, current in enumerate(features)
+                   if current.get("type") == donor.get("type") and _parts(current) == _parts(donor)]
+        if replace_exact and len(matches) == 1:
+            features[matches[0]] = donor
+        else:
+            features.append(donor)
+
+
 def _circular_origin_layout(parts, length, feature):
     """Identify a full-circle or ordered origin-spanning annotation without guessing its direction."""
     if len(parts) == 1 and parts[0][0] == 1 and parts[0][1] == length:
@@ -448,6 +486,7 @@ def apply(base, kind, features, operations, topology=None):
                 raise ValueError(f"Design insertion {index} needs sequence letters.")
             if kind == "AA" and "*" in insertion:
                 raise ValueError("A protein design cannot insert a stop marker. Review the corresponding DNA CDS instead.")
+            transferred_features = _library_features_at(raw.get("source_features"), len(insertion), start)
             before = ""
             after = insertion
             annotation_warnings.extend({"operation": index, **warning}
@@ -461,6 +500,7 @@ def apply(base, kind, features, operations, topology=None):
                     "delta": delta, "message": "This insertion changes an annotated CDS frame by a non-multiple of three."}
                     for feature in touched if feature.get("type") == "CDS")
             current = current[:start - 1] + insertion + current[start - 1:]
+            _merge_library_features(annotations, transferred_features)
             recorded_end = start - 1
         elif operation in {"replace", "delete"}:
             if not isinstance(end, int) or end < start or end > len(current):
@@ -474,6 +514,7 @@ def apply(base, kind, features, operations, topology=None):
                     raise ValueError(f"Design replacement {index} needs sequence letters; use Delete range to remove residues.")
                 if kind == "AA" and "*" in after and "*" not in before:
                     raise ValueError("A protein design cannot introduce a stop marker. Review the corresponding DNA CDS instead.")
+                transferred_features = _library_features_at(raw.get("source_features"), len(after), start)
             if before == after:
                 raise ValueError(f"Design operation {index} does not change the sequence.")
             if len(before) != len(after):
@@ -485,6 +526,8 @@ def apply(base, kind, features, operations, topology=None):
                         "delta": delta, "message": "This edit changes an annotated CDS frame by a non-multiple of three."}
                         for feature in touched if feature.get("type") == "CDS")
             current = current[:start - 1] + after + current[end:]
+            if operation == "replace":
+                _merge_library_features(annotations, transferred_features, replace_exact=True)
             recorded_end = end
         else:
             raise ValueError(f"Design operation {index} must be Replace, Insert or Delete.")
@@ -515,6 +558,10 @@ def apply(base, kind, features, operations, topology=None):
             if not isinstance(source, dict) or not all(isinstance(source.get(key), str) for key in ("id", "label", "source_hash")):
                 raise ValueError("A Library insertion needs its source ID, name and SHA-256.")
             entry["source"] = {key: source[key] for key in ("id", "label", "category", "source_hash") if key in source}
+        if "source_features" in raw:
+            if source is None or not isinstance(raw["source_features"], list):
+                raise ValueError("Library part annotations need a verified source reference and feature list.")
+            entry["source_features"] = deepcopy(raw["source_features"])
         ledger.append(entry)
     if kind == "DNA":
         _refresh_cds(annotations, current, features, original_sequence)

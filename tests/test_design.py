@@ -601,6 +601,119 @@ def test_genbank_design_export_recalculates_cds_and_keeps_provenance(tmp_path):
     assert b"Design intent" in output and b"Verify translated GenBank output." in output
 
 
+def test_library_part_design_transfers_annotations_and_verifies_source_before_commit(tmp_path, monkeypatch):
+    from Bio import SeqIO
+    from Bio.Seq import Seq
+    from Bio.SeqFeature import CompoundLocation, FeatureLocation, SeqFeature
+    from Bio.SeqRecord import SeqRecord
+
+    donor = SeqRecord(Seq("ATGGCTTAA"), id="synthetic-insert", name="synthetic-insert",
+                      description="Synthetic annotated cassette")
+    donor.annotations.update(molecule_type="DNA", topology="linear")
+    donor.features = [
+        SeqFeature(FeatureLocation(0, 9, strand=1), type="source",
+                   qualifiers={"organism": ["Synthetic donor record"]}),
+        SeqFeature(FeatureLocation(0, 9, strand=1), type="CDS",
+                   qualifiers={"label": ["Insert CDS"], "translation": ["MA"]}),
+        SeqFeature(FeatureLocation(0, 6, strand=1), type="sig_peptide",
+                   qualifiers={"label": ["Insert signal"], "translation": ["MA"],
+                               "note": ["Synthetic source annotation"]}),
+        SeqFeature(CompoundLocation([FeatureLocation(0, 3, strand=1),
+                                     FeatureLocation(6, 9, strand=1)], operator="join"),
+                   type="misc_feature", qualifiers={"label": ["Joined cassette feature"]}),
+        SeqFeature(FeatureLocation(3, 6, strand=-1), type="primer_bind",
+                   qualifiers={"label": ["Reverse primer"]}),
+    ]
+    donor_path = tmp_path / "annotated-insert.gb"
+    SeqIO.write(donor, donor_path, "genbank")
+    donor_packet = imports.parse_file(donor_path)
+    donor_record = donor_packet["records"][0]
+
+    backbone = SeqRecord(Seq("AACCGGTTAACC"), id="synthetic-backbone", name="synthetic-backbone",
+                         description="Synthetic circular backbone")
+    backbone.annotations.update(molecule_type="DNA", topology="circular")
+    backbone.features = [SeqFeature(FeatureLocation(6, 9, strand=1), type="misc_feature",
+                                    qualifiers={"label": ["Backbone marker"]})]
+    backbone_path = tmp_path / "backbone.gb"
+    SeqIO.write(backbone, backbone_path, "genbank")
+    backbone_packet = imports.parse_file(backbone_path)
+    backbone_record = backbone_packet["records"][0]
+
+    project_path = tmp_path / "Annotated part design.ais"
+    project.create_project(project_path)
+    project.commit(project_path, backbone_packet)
+    candidate = project.summary(project_path)["candidates"][0]
+    backbone_component = project.summary(project_path)["components"][0]
+    library_path = tmp_path / "Annotated parts.ail"
+    library.create(library_path)
+    part_id = library.add_packet(library_path, donor_packet, 0,
+                                 {"label": "Expression cassette", "category": "DNA"})
+    part = library.detail(library_path, part_id)
+
+    desktop = Desktop()
+    desktop._path = project_path
+    desktop._library_path = library_path
+    base = desktop.design_source(desktop._session, backbone_component["id"])
+    operation = {"type": "insert", "start": 5, "end": 4, "value": part["seq"],
+                 "reason": "Synthetic cassette insertion at an explicit backbone position.",
+                 "source": {"id": part["id"], "label": part["label"], "category": part["category"],
+                            "source_hash": part["source_hash"]},
+                 "source_features": part["features"]}
+    preview = desktop.design_preview(desktop._session, base, [operation], candidate["id"])
+    assert preview["sequence"] == "AACC" + donor_record["sequence"] + "GGTTAACC"
+    inserted = {feature["label"]: feature for feature in preview["features"]}
+    assert inserted["Insert CDS"]["parts"] == [[5, 13, 1]]
+    assert inserted["Insert CDS"]["translation"] == "MA"
+    assert inserted["Insert signal"]["parts"] == [[5, 10, 1]]
+    assert inserted["Insert signal"]["qualifiers"]["translation"] == ["MA"]
+    assert inserted["Joined cassette feature"]["parts"] == [[5, 7, 1], [11, 13, 1]]
+    assert inserted["Reverse primer"]["parts"] == [[8, 10, -1]]
+    assert inserted["Backbone marker"]["parts"] == [[16, 18, 1]]
+    assert not any(feature["type"] == "source" for feature in preview["features"])
+
+    committed = desktop.design_commit(desktop._session, base, [operation],
+                                      "Assemble a synthetic annotated Library insert.",
+                                      candidate["id"], "Backbone with cassette")
+    stored = project.component_detail(project_path, committed["component_id"])
+    assert stored["seq"] == preview["sequence"]
+    assert stored["topology"] == "circular"
+    stored_features = {feature["label"]: feature for feature in stored["features"]}
+    assert stored_features["Insert signal"]["qualifiers"]["note"] == ["Synthetic source annotation"]
+    history = next(row for row in committed["project"]["design_history"]
+                   if row["component"] == committed["component_id"])
+    assert history["operations"][0]["source"]["source_hash"] == part["source_hash"]
+    assert history["operations"][0]["source_features"] == part["features"]
+
+    output_path = tmp_path / "annotated-assembly.gb"
+    monkeypatch.setattr(desktop, "_choose", lambda *_: output_path)
+    assert desktop.export_design_genbank(desktop._session, base, [operation],
+                                         history["intent"], "Backbone with cassette")
+    reopened = imports.parse_file(output_path)["records"][0]
+    reopened_features = {feature["label"]: feature for feature in reopened["features"]}
+    assert reopened["sequence"] == preview["sequence"]
+    assert reopened["topology"] == "circular"
+    assert reopened_features["Insert CDS"]["translation"] == "MA"
+    assert reopened_features["Insert signal"]["qualifiers"]["translation"] == ["MA"]
+    assert reopened_features["Joined cassette feature"]["parts"] == [[5, 7, 1], [11, 13, 1]]
+    assert reopened_features["Reverse primer"]["parts"] == [[8, 10, -1]]
+    assert not any(feature["type"] == "source" for feature in reopened["features"])
+
+    tampered = {**operation, "source_features": [{**part["features"][0], "label": "Changed locally"}]}
+    before = project.summary(project_path)
+    with pytest.raises(ValueError, match="annotations changed"):
+        desktop.design_commit(desktop._session, base, [tampered],
+                              "Reject a changed Library annotation snapshot.", candidate["id"], "Rejected insert")
+    assert project.summary(project_path)["components"] == before["components"]
+
+
+def test_library_insert_rejects_uncertain_part_feature_coordinates():
+    with pytest.raises(ValueError, match="uncertain or unsupported coordinates"):
+        design.apply("AACCGG", "DNA", [], [{"type": "insert", "start": 2, "end": 1,
+            "value": "ATGC", "source": {"id": "part", "label": "Uncertain", "source_hash": "a" * 64},
+            "source_features": [{"type": "misc_feature", "label": "unknown", "parts": [],
+                                 "location": "unknown"}]}])
+
+
 def test_genbank_design_export_preserves_circular_origin_part_order(tmp_path):
     from Bio import SeqIO
     from Bio.Seq import Seq
