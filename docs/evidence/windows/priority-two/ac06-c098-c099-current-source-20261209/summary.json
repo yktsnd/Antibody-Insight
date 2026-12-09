@@ -1,0 +1,597 @@
+{
+  "study": "Muecksch et al., Immunity 54 (2021), 1853–1868; DOI 10.1016/j.immuni.2021.07.008",
+  "source_data_license": "CC0 1.0 for PDB archive data",
+  "sources": {
+    "article": "https://doi.org/10.1016/j.immuni.2021.07.008",
+    "stanford_covdb": "https://covdb.stanford.edu/search-drdb/?host=human&position=S%3A446",
+    "PDB": {
+      "C098": {
+        "entry": "7N3G",
+        "url": "https://files.rcsb.org/download/7N3G.cif",
+        "filename": "7N3G.cif",
+        "bytes": 1043187,
+        "sha256": "e537a0db948654957ecc23e13029bdb0b5de1b71ff8c89d2d48b88b331e175c8",
+        "method": "X-RAY DIFFRACTION",
+        "resolution_A": 1.42,
+        "chains": {
+          "Heavy chain": {
+            "entity": "1",
+            "description": "C098 Fab Heavy Chain",
+            "author_chain": "H",
+            "sequence_length": 230,
+            "observed_positions": 217,
+            "unobserved_positions": [
+              162,
+              163,
+              164,
+              221,
+              222,
+              223,
+              224,
+              225,
+              226,
+              227,
+              228,
+              229,
+              230
+            ],
+            "sequence_sha256": "a814846b93884e5a3ae08ea5f7c96cbfaee3f895c5a37b948974a14df1cbc9ba",
+            "residue_27": {
+              "sequence_position": 27,
+              "author_residue": [
+                27,
+                ""
+              ],
+              "amino_acid": "F"
+            },
+            "structure_id": "37dfee4d53f84a9aac898fe7e53446cd"
+          },
+          "Light chain": {
+            "entity": "2",
+            "description": "C098 Fab Light Chain",
+            "author_chain": "L",
+            "sequence_length": 215,
+            "observed_positions": 214,
+            "unobserved_positions": [
+              215
+            ],
+            "sequence_sha256": "ebb8f22a16a5e5f378773265438de2853a6b472ec29dd19302d315c4f32727b0",
+            "residue_27": {
+              "sequence_position": 27,
+              "author_residue": [
+                27,
+                ""
+              ],
+              "amino_acid": "Q"
+            },
+            "structure_id": "23dd497fd4434bfcaea9c968cbe06e8b"
+          }
+        }
+      },
+      "C099": {
+        "entry": "7N3H",
+        "url": "https://files.rcsb.org/download/7N3H.cif",
+        "filename": "7N3H.cif",
+        "bytes": 1058674,
+        "sha256": "8e749bc47edcc4b33d0f8eca60f4f3ae297c83f5816aba1919ddd2fcaa9f801f",
+        "method": "X-RAY DIFFRACTION",
+        "resolution_A": 1.26,
+        "chains": {
+          "Heavy chain": {
+            "entity": "1",
+            "description": "C099 Fab Heavy Chain",
+            "author_chain": "H",
+            "sequence_length": 230,
+            "observed_positions": 214,
+            "unobserved_positions": [
+              1,
+              134,
+              135,
+              136,
+              137,
+              220,
+              221,
+              222,
+              223,
+              224,
+              225,
+              226,
+              227,
+              228,
+              229,
+              230
+            ],
+            "sequence_sha256": "53a69922082b98f94d93426c88c654152024a453387e1fbc090524b81fcb851f",
+            "residue_27": {
+              "sequence_position": 27,
+              "author_residue": [
+                27,
+                ""
+              ],
+              "amino_acid": "I"
+            },
+            "structure_id": "dfcc0f24760047619df5e602fcfd8824"
+          },
+          "Light chain": {
+            "entity": "2",
+            "description": "C099 Fab Light Chain",
+            "author_chain": "L",
+            "sequence_length": 215,
+            "observed_positions": 213,
+            "unobserved_positions": [
+              214,
+              215
+            ],
+            "sequence_sha256": "c7214985ab516ea5806c5b3287653a31cebaa8352fa73b745f6acc16d7ca5d23",
+            "residue_27": {
+              "sequence_position": 27,
+              "author_residue": [
+                27,
+                ""
+              ],
+              "amino_acid": "Q"
+            },
+            "structure_id": "82a67cd860dd4311b98aee032754d8a5"
+          }
+        }
+      }
+    },
+    "example_file": {
+      "path": "examples/public-maturation-pair.csv",
+      "sha256": "aa40ceaa182de619072e82099d4298b49068387934bdb448dfa613a0aaf8cf0e"
+    },
+    "measurement_file": {
+      "path": "examples/public-maturation-neutralization.csv",
+      "sha256": "e94cb86f7f05d1299933034a9a606e8938e62f2760c0eb12dfa0d2e06cdc2fd4"
+    }
+  },
+  "measurement_series": {
+    "metric": "SARS-CoV-2 pseudovirus neutralization IC50",
+    "unit": "ng/mL",
+    "kind": "Reference measured",
+    "sample": "Wild Type (B)",
+    "statistic": "Mean",
+    "n": 2,
+    "conditions": "HIV-1-based SARS-CoV-2 variant pseudotype; HT1080/ACE2cl.14 cells",
+    "source": "Muecksch et al. Immunity 54 (2021), Figure 2A, DOI: 10.1016/j.immuni.2021.07.008; Stanford CoV-RDB, Muecksch (2021), Figure 2A",
+    "source_rows": {
+      "C098 · 1.3 months": 1,
+      "C099 · 6.2 months": 2
+    },
+    "error_type": null,
+    "error": null,
+    "values": {
+      "C098 · 1.3 months": 1551.0,
+      "C099 · 6.2 months": 27.0
+    }
+  },
+  "derived": {
+    "heavy_chain_alignment": {
+      "unique": true,
+      "method": "Biopython 1.88 · global · match +2 · mismatch −1 · gap open −5 · extend −1",
+      "paired_columns": 230,
+      "gaps": 0,
+      "identity": 0.9695652173913043,
+      "differences": [
+        {
+          "variant_sequence_position": 27,
+          "variant_aa": "I",
+          "reference_sequence_position": 27,
+          "reference_aa": "F",
+          "imgt": "28",
+          "imgt_region": "CDR1"
+        },
+        {
+          "variant_sequence_position": 51,
+          "variant_aa": "M",
+          "reference_sequence_position": 51,
+          "reference_aa": "I",
+          "imgt": "56",
+          "imgt_region": "CDR2"
+        },
+        {
+          "variant_sequence_position": 53,
+          "variant_aa": "A",
+          "reference_sequence_position": 53,
+          "reference_aa": "S",
+          "imgt": "58",
+          "imgt_region": "CDR2"
+        },
+        {
+          "variant_sequence_position": 58,
+          "variant_aa": "F",
+          "reference_sequence_position": 58,
+          "reference_aa": "Y",
+          "imgt": "66",
+          "imgt_region": "FR3"
+        },
+        {
+          "variant_sequence_position": 73,
+          "variant_aa": "D",
+          "reference_sequence_position": 73,
+          "reference_aa": "N",
+          "imgt": "82",
+          "imgt_region": "FR3"
+        },
+        {
+          "variant_sequence_position": 79,
+          "variant_aa": "F",
+          "reference_sequence_position": 79,
+          "reference_aa": "Y",
+          "imgt": "88",
+          "imgt_region": "FR3"
+        },
+        {
+          "variant_sequence_position": 92,
+          "variant_aa": "I",
+          "reference_sequence_position": 92,
+          "reference_aa": "V",
+          "imgt": "101",
+          "imgt_region": "FR3"
+        }
+      ]
+    },
+    "selected_mutation": {
+      "paper_notation": "F27I_HC",
+      "reference": {
+        "candidate": "C098",
+        "sequence_position": 27,
+        "amino_acid": "F",
+        "pdb": "7N3G",
+        "author_chain": "H",
+        "author_residue": 27
+      },
+      "variant": {
+        "candidate": "C099",
+        "sequence_position": 27,
+        "amino_acid": "I",
+        "pdb": "7N3H",
+        "author_chain": "H",
+        "author_residue": 27
+      },
+      "product_numbering": {
+        "scheme": "IMGT",
+        "position": "28",
+        "region": "CDR1",
+        "sequence_position": 27
+      }
+    }
+  },
+  "runs": {
+    "source": {
+      "source_gui": {
+        "pass": true,
+        "webview": "158.0.4370.61",
+        "errors": [],
+        "observations": {}
+      },
+      "restart_gui": {
+        "pass": true,
+        "webview": "158.0.4370.61",
+        "errors": [],
+        "observations": {}
+      },
+      "interactive_checks": {
+        "plot_metric": "SARS-CoV-2 pseudovirus neutralization IC50",
+        "plot_unit": "ng/mL",
+        "plot_values": {
+          "C098": 1551,
+          "C099": 27
+        },
+        "selected_from_plot": "C099 · 6.2 months / Heavy chain",
+        "selected_plot_value": 27,
+        "variant": "C099",
+        "reference": "C098",
+        "mutation": "F27I_HC",
+        "product_numbering": "IMGT 28 · CDR1 · sequence 27",
+        "reference_structure": "7N3G Chain H",
+        "reference_author_residue": 27,
+        "variant_structure_before_reference": "7N3H Chain H",
+        "unobserved_variant_positions_have_no_coordinates": [
+          1,
+          230
+        ],
+        "reference_context_visible": true,
+        "structure_canvas_rendered": true,
+        "plot_values_after_structure_return": {
+          "C098": 1551,
+          "C099": 27
+        },
+        "project_note_before_restart": true,
+        "maximized_pane_before_restart": "structures",
+        "measurement_plot": {
+          "metric": "SARS-CoV-2 pseudovirus neutralization IC50",
+          "unit": "ng/mL",
+          "values": {
+            "C098": 1551.0,
+            "C099": 27.0
+          },
+          "selected_candidate_from_plot": "C099 · 6.2 months / Heavy chain"
+        }
+      },
+      "reopened_plot": {
+        "layout_and_note_after_process_restart": {
+          "maximized_pane": "structures",
+          "sequences_hidden": true,
+          "plots_hidden": true,
+          "project_note_restored": true
+        },
+        "values_after_process_restart": {
+          "C098": 1551,
+          "C099": 27
+        },
+        "values_after_return_to_candidate": {
+          "C098": 1551,
+          "C099": 27
+        }
+      },
+      "exports": {
+        "csv_before_reopen": {
+          "sha256": "e99f2eae01ef1cb8577ce86a78a451293aaefe374f572adb82274588d051a105",
+          "bytes": 2112,
+          "bom": true,
+          "record_count": 4,
+          "validated_records": [
+            {
+              "Record type": "Observation",
+              "Candidate": "C098 · 1.3 months",
+              "Candidate ID": "8b659615e7044ee380b4fba5ded92dad",
+              "Metric": "SARS-CoV-2 pseudovirus neutralization IC50",
+              "Value": "1551.0",
+              "Unit": "ng/mL",
+              "Data kind": "Reference measured",
+              "Summary origin": "",
+              "Statistic": "Mean",
+              "Sample": "Wild Type (B)",
+              "Conditions": "HIV-1-based SARS-CoV-2 variant pseudotype; HT1080/ACE2cl.14 cells",
+              "Source": "Muecksch et al. Immunity 54 (2021), Figure 2A, DOI: 10.1016/j.immuni.2021.07.008; Stanford CoV-RDB, Muecksch (2021), Figure 2A",
+              "Error type": "",
+              "Error": "",
+              "SD": "",
+              "SEM": "",
+              "n": "2",
+              "Event time": "",
+              "Replicate set": "",
+              "Source file": "public-maturation-neutralization.csv",
+              "Source row": "1",
+              "Source file SHA-256": "e94cb86f7f05d1299933034a9a606e8938e62f2760c0eb12dfa0d2e06cdc2fd4"
+            },
+            {
+              "Record type": "Observation",
+              "Candidate": "C099 · 6.2 months",
+              "Candidate ID": "ee82f8cd2cce4a6c8523de5f5ad569d7",
+              "Metric": "SARS-CoV-2 pseudovirus neutralization IC50",
+              "Value": "27.0",
+              "Unit": "ng/mL",
+              "Data kind": "Reference measured",
+              "Summary origin": "",
+              "Statistic": "Mean",
+              "Sample": "Wild Type (B)",
+              "Conditions": "HIV-1-based SARS-CoV-2 variant pseudotype; HT1080/ACE2cl.14 cells",
+              "Source": "Muecksch et al. Immunity 54 (2021), Figure 2A, DOI: 10.1016/j.immuni.2021.07.008; Stanford CoV-RDB, Muecksch (2021), Figure 2A",
+              "Error type": "",
+              "Error": "",
+              "SD": "",
+              "SEM": "",
+              "n": "2",
+              "Event time": "",
+              "Replicate set": "",
+              "Source file": "public-maturation-neutralization.csv",
+              "Source row": "2",
+              "Source file SHA-256": "e94cb86f7f05d1299933034a9a606e8938e62f2760c0eb12dfa0d2e06cdc2fd4"
+            },
+            {
+              "Record type": "Summary",
+              "Candidate": "C098 · 1.3 months",
+              "Candidate ID": "8b659615e7044ee380b4fba5ded92dad",
+              "Metric": "SARS-CoV-2 pseudovirus neutralization IC50",
+              "Value": "1551.0",
+              "Unit": "ng/mL",
+              "Data kind": "Reference measured",
+              "Summary origin": "Reported",
+              "Statistic": "Mean",
+              "Sample": "",
+              "Conditions": "HIV-1-based SARS-CoV-2 variant pseudotype; HT1080/ACE2cl.14 cells",
+              "Source": "Muecksch et al. Immunity 54 (2021), Figure 2A, DOI: 10.1016/j.immuni.2021.07.008; Stanford CoV-RDB, Muecksch (2021), Figure 2A",
+              "Error type": "",
+              "Error": "",
+              "SD": "",
+              "SEM": "",
+              "n": "2",
+              "Event time": "",
+              "Replicate set": "",
+              "Source file": "",
+              "Source row": "",
+              "Source file SHA-256": ""
+            },
+            {
+              "Record type": "Summary",
+              "Candidate": "C099 · 6.2 months",
+              "Candidate ID": "ee82f8cd2cce4a6c8523de5f5ad569d7",
+              "Metric": "SARS-CoV-2 pseudovirus neutralization IC50",
+              "Value": "27.0",
+              "Unit": "ng/mL",
+              "Data kind": "Reference measured",
+              "Summary origin": "Reported",
+              "Statistic": "Mean",
+              "Sample": "",
+              "Conditions": "HIV-1-based SARS-CoV-2 variant pseudotype; HT1080/ACE2cl.14 cells",
+              "Source": "Muecksch et al. Immunity 54 (2021), Figure 2A, DOI: 10.1016/j.immuni.2021.07.008; Stanford CoV-RDB, Muecksch (2021), Figure 2A",
+              "Error type": "",
+              "Error": "",
+              "SD": "",
+              "SEM": "",
+              "n": "2",
+              "Event time": "",
+              "Replicate set": "",
+              "Source file": "",
+              "Source row": "",
+              "Source file SHA-256": ""
+            }
+          ]
+        },
+        "csv_after_reopen": {
+          "sha256": "e99f2eae01ef1cb8577ce86a78a451293aaefe374f572adb82274588d051a105",
+          "bytes": 2112,
+          "bom": true,
+          "record_count": 4,
+          "validated_records": [
+            {
+              "Record type": "Observation",
+              "Candidate": "C098 · 1.3 months",
+              "Candidate ID": "8b659615e7044ee380b4fba5ded92dad",
+              "Metric": "SARS-CoV-2 pseudovirus neutralization IC50",
+              "Value": "1551.0",
+              "Unit": "ng/mL",
+              "Data kind": "Reference measured",
+              "Summary origin": "",
+              "Statistic": "Mean",
+              "Sample": "Wild Type (B)",
+              "Conditions": "HIV-1-based SARS-CoV-2 variant pseudotype; HT1080/ACE2cl.14 cells",
+              "Source": "Muecksch et al. Immunity 54 (2021), Figure 2A, DOI: 10.1016/j.immuni.2021.07.008; Stanford CoV-RDB, Muecksch (2021), Figure 2A",
+              "Error type": "",
+              "Error": "",
+              "SD": "",
+              "SEM": "",
+              "n": "2",
+              "Event time": "",
+              "Replicate set": "",
+              "Source file": "public-maturation-neutralization.csv",
+              "Source row": "1",
+              "Source file SHA-256": "e94cb86f7f05d1299933034a9a606e8938e62f2760c0eb12dfa0d2e06cdc2fd4"
+            },
+            {
+              "Record type": "Observation",
+              "Candidate": "C099 · 6.2 months",
+              "Candidate ID": "ee82f8cd2cce4a6c8523de5f5ad569d7",
+              "Metric": "SARS-CoV-2 pseudovirus neutralization IC50",
+              "Value": "27.0",
+              "Unit": "ng/mL",
+              "Data kind": "Reference measured",
+              "Summary origin": "",
+              "Statistic": "Mean",
+              "Sample": "Wild Type (B)",
+              "Conditions": "HIV-1-based SARS-CoV-2 variant pseudotype; HT1080/ACE2cl.14 cells",
+              "Source": "Muecksch et al. Immunity 54 (2021), Figure 2A, DOI: 10.1016/j.immuni.2021.07.008; Stanford CoV-RDB, Muecksch (2021), Figure 2A",
+              "Error type": "",
+              "Error": "",
+              "SD": "",
+              "SEM": "",
+              "n": "2",
+              "Event time": "",
+              "Replicate set": "",
+              "Source file": "public-maturation-neutralization.csv",
+              "Source row": "2",
+              "Source file SHA-256": "e94cb86f7f05d1299933034a9a606e8938e62f2760c0eb12dfa0d2e06cdc2fd4"
+            },
+            {
+              "Record type": "Summary",
+              "Candidate": "C098 · 1.3 months",
+              "Candidate ID": "8b659615e7044ee380b4fba5ded92dad",
+              "Metric": "SARS-CoV-2 pseudovirus neutralization IC50",
+              "Value": "1551.0",
+              "Unit": "ng/mL",
+              "Data kind": "Reference measured",
+              "Summary origin": "Reported",
+              "Statistic": "Mean",
+              "Sample": "",
+              "Conditions": "HIV-1-based SARS-CoV-2 variant pseudotype; HT1080/ACE2cl.14 cells",
+              "Source": "Muecksch et al. Immunity 54 (2021), Figure 2A, DOI: 10.1016/j.immuni.2021.07.008; Stanford CoV-RDB, Muecksch (2021), Figure 2A",
+              "Error type": "",
+              "Error": "",
+              "SD": "",
+              "SEM": "",
+              "n": "2",
+              "Event time": "",
+              "Replicate set": "",
+              "Source file": "",
+              "Source row": "",
+              "Source file SHA-256": ""
+            },
+            {
+              "Record type": "Summary",
+              "Candidate": "C099 · 6.2 months",
+              "Candidate ID": "ee82f8cd2cce4a6c8523de5f5ad569d7",
+              "Metric": "SARS-CoV-2 pseudovirus neutralization IC50",
+              "Value": "27.0",
+              "Unit": "ng/mL",
+              "Data kind": "Reference measured",
+              "Summary origin": "Reported",
+              "Statistic": "Mean",
+              "Sample": "",
+              "Conditions": "HIV-1-based SARS-CoV-2 variant pseudotype; HT1080/ACE2cl.14 cells",
+              "Source": "Muecksch et al. Immunity 54 (2021), Figure 2A, DOI: 10.1016/j.immuni.2021.07.008; Stanford CoV-RDB, Muecksch (2021), Figure 2A",
+              "Error type": "",
+              "Error": "",
+              "SD": "",
+              "SEM": "",
+              "n": "2",
+              "Event time": "",
+              "Replicate set": "",
+              "Source file": "",
+              "Source row": "",
+              "Source file SHA-256": ""
+            }
+          ]
+        },
+        "csv_exactly_matches_after_reopen": true,
+        "plot_png_after_reopen": {
+          "sha256": "50bf66beaeae4e2cf3b3b74d02cae61d6f342697479424f4bbffbb9170a8bd75",
+          "bytes": 132101,
+          "format": "PNG",
+          "dimensions": [
+            1920,
+            1200
+          ]
+        },
+        "sequence_svg_after_reopen": {
+          "sha256": "209ede5ec58e7e5d10419943e7398760291f8c32724d325aeb2275430d58c14c",
+          "bytes": 13793,
+          "format": "SVG",
+          "view_box": "0 0 1080 406",
+          "candidate_labels": [
+            "C099 · 6.2 months / Heavy chain",
+            "C098 · 1.3 months / Heavy chain"
+          ],
+          "selected_query_position": 27,
+          "visible_alignment_matches": true
+        },
+        "structure_png_after_reopen": {
+          "sha256": "0634f4a8efdadbfa7a69b5f682657548c4c8e25b26736c3acb84673f430f784d",
+          "bytes": 1113859,
+          "format": "PNG",
+          "dimensions": [
+            1598,
+            734
+          ]
+        }
+      },
+      "screenshots": [
+        "neutralization-plot-selected-c099.png",
+        "aligned-f27i.png",
+        "reopened-c098-reference-7n3g.png",
+        "neutralization-plot-after-reopen.png"
+      ]
+    }
+  },
+  "acceptance_boundary": {
+    "partially_verified": [
+      "Q5/R-08/R-27: selecting the C099 Plot point selects the same candidate in the Antibodies pane; values and unit remain visible through the sequence and structure workflow",
+      "Q3/Q7/R-18: two public reference-measured IC50 means import and plot with their candidate identities and ng/mL units; no raw curve is present",
+      "R-17: imported values retain Reference measured classification, conditions, source, summary statistic and n; unreported errors, replicate set and event time stay empty",
+      "R-09: the saved reference context and return-to-candidate action were available after process restart; only this observed state was tested",
+      "R-25/AC-06: the related C098/C099 mutation maps to distinct deposited structures and the reference structure can be inspected; this is not an engineered mutant-versus-wild-type acceptance case",
+      "AC-17: selected metric, reference context, candidate return, two values, Structures-pane maximization and project note were checked after process restart in this public-data scenario",
+      "V-09: this pair's sequence 27, IMGT 28/CDR1, author H:27 and observed-coordinate mapping were checked",
+      "V-17: the source GUI reflects one Plot-point selection in the Antibodies pane while keeping the two plotted candidates distinct"
+    ],
+    "not_claimed": [
+      "complete bidirectional R-08 selection behavior, full R-15 antibody-table acceptance, or complete AC-06/AC-17/V-09/V-17 coverage",
+      "C099 is a clonally related naturally matured antibody, not an engineered single F27I mutant",
+      "the sequence/structure comparison does not establish the isolated causal effect of F27I",
+      "raw dose-response curves, individual replicates, error values, or mismatched-condition behavior",
+      "packaged distribution replay unless an executable was explicitly supplied",
+      "the software is complete across all R, AC or V requirements"
+    ]
+  }
+}
