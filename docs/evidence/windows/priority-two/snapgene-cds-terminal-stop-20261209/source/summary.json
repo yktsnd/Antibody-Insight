@@ -3,6 +3,7 @@
   "public_fixture": "Biopython Tests/SnapGene/pFA-KanMX4.dna",
   "fixture_url": "https://github.com/biopython/biopython/blob/master/Tests/SnapGene/pFA-KanMX4.dna",
   "fixture_file_sha256": "73f034602def35033bb2cbaad43aec8b697f2a20f834f6192a821e203682905e",
+  "product_import_dialog_preview_and_confirm": "passed",
   "dna_length_nt": 3941,
   "cds_feature_index_zero_based": 6,
   "cds_feature_location": "[458:1268](+)",

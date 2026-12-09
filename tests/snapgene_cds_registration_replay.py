@@ -14,8 +14,8 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "tests"))
 from antibody_insight import imports, project
 from desktop_replay import run
+from file_replay import choose_file
 
-DNA_LABEL = "SnapGene plasmid"
 PROTEIN_LABEL = "KanR protein"
 FEATURE_INDEX = 6
 
@@ -29,18 +29,29 @@ def prepare(database, snapgene_file):
     if feature.get("type") != "CDS" or not feature.get("coding"):
         raise ValueError("The selected SnapGene feature is not a verified CDS.")
     project.create_project(database)
-    project.commit(database, packet, [{"candidate": record["candidate"], "component": DNA_LABEL}])
-    overview = project.summary(database)
-    dna = next(item for item in overview["components"] if item["label"] == DNA_LABEL)
-    return overview, project.component_detail(database, dna["id"])
+    return packet, record, feature
 
 
-def register_and_return(page, _pid, output, dna, feature):
+def register_and_return(page, pid, output, input_file, record, feature):
     codon_positions = imports.codon_positions(feature, 1)
     first_base = codon_positions[0]
     first_residue = feature["translation"][0]
-    page.locator("#tree .part").filter(has_text=DNA_LABEL).click()
-    expect(page.locator("#identity")).to_contain_text(DNA_LABEL)
+    page.locator("#import").click()
+    page.locator("#chooseFile").click()
+    choose_file(pid, input_file)
+    expect(page.locator("#preview")).to_contain_text(input_file.name)
+    page.locator("#preview details summary").click()
+    expect(page.locator("#preview")).to_contain_text("KanR")
+    low, high, strand = feature["parts"][0]
+    direction = "+" if strand == 1 else "−"
+    expect(page.locator("#preview")).to_contain_text(f"{low}–{high} ({direction})")
+    page.screenshot(path=str(output / "snapgene-import-preview.png"))
+    page.locator("#confirm").click()
+    expect(page.locator("#importDialog")).not_to_be_visible()
+    expect(page.locator("#tree .part")).to_have_count(1)
+    page.locator("#tree .part").first.click()
+    expect(page.locator("#identity")).to_contain_text(
+        f'{record["candidate"]} / {record["component"]}')
     page.locator("#cdsFeature").select_option(str(FEATURE_INDEX))
     page.locator("#pos").fill(str(first_base))
     page.locator("#pos").press("Enter")
@@ -68,14 +79,15 @@ def register_and_return(page, _pid, output, dna, feature):
     assert state["candidateCount"] == 1 and state["componentCount"] == 2, state
     assert state["derivationCount"] == 1, state
     page.get_by_role("button", name="Go to source codon", exact=True).click()
-    expect(page.locator("#identity")).to_contain_text(DNA_LABEL)
+    expect(page.locator("#identity")).to_contain_text(record["component"])
     expect(page.locator("#pos")).to_have_value(str(first_base))
     page.evaluate("window.projectUI.flushAssistantView()")
 
 
-def reopen_and_return(page, _pid, output, first_base):
-    page.locator("#tree .part").filter(has_text=DNA_LABEL).click()
-    expect(page.locator("#identity")).to_contain_text(DNA_LABEL)
+def reopen_and_return(page, _pid, output, record, first_base):
+    page.locator("#tree .part").filter(has_text=record["component"]).first.click()
+    expect(page.locator("#identity")).to_contain_text(
+        f'{record["candidate"]} / {record["component"]}')
     page.locator("#cdsFeature").select_option(str(FEATURE_INDEX))
     page.locator("#pos").fill(str(first_base))
     page.locator("#pos").press("Enter")
@@ -93,7 +105,7 @@ def reopen_and_return(page, _pid, output, first_base):
     page.locator("#sequenceBody").evaluate("element => {element.scrollTop = element.scrollHeight}")
     page.screenshot(path=str(output / "snapgene-cds-after-reopen.png"))
     page.get_by_role("button", name="Go to source codon", exact=True).click()
-    expect(page.locator("#identity")).to_contain_text(DNA_LABEL)
+    expect(page.locator("#identity")).to_contain_text(record["component"])
     expect(page.locator("#pos")).to_have_value(str(first_base))
     page.evaluate("window.projectUI.flushAssistantView()")
 
@@ -111,14 +123,20 @@ def verify(output, snapgene_file, executable=None):
 
     with tempfile.TemporaryDirectory(prefix="antibody-insight-snapgene-cds-") as temporary:
         database = Path(temporary) / "SnapGene CDS registration.ais"
-        overview, dna = prepare(database, snapgene_file)
-        feature = dna["features"][FEATURE_INDEX]
+        packet, record, feature = prepare(database, snapgene_file)
         first_base = imports.codon_positions(feature, 1)[0]
         protein_sha = hashlib.sha256(feature["translation"].encode("ascii")).hexdigest()
         first = run(database, output, False, executable,
                     lambda page, pid: (page.on("request", track_request),
-                                       register_and_return(page, pid, output, dna, feature)))
+                                       register_and_return(page, pid, output, snapgene_file, record, feature)))
         after = project.summary(database)
+        if len(after["candidates"]) != 1 or len(after["components"]) != 2:
+            raise AssertionError("Import and CDS registration should leave one candidate and two components.")
+        dna_component = next(item for item in after["components"] if item["kind"] == "DNA")
+        dna = project.component_detail(database, dna_component["id"])
+        if dna["hash"] != packet["sha"] or dna["seq"] != record["sequence"]:
+            raise AssertionError("The imported SnapGene bytes or sequence changed during UI import.")
+        feature = dna["features"][FEATURE_INDEX]
         derived = next(item for item in after["components"] if item["kind"] == "AA")
         detail = project.component_detail(database, derived["id"])
         if (detail["seq"] != feature["translation"] or len(detail["seq"]) != 269
@@ -128,7 +146,7 @@ def verify(output, snapgene_file, executable=None):
             raise AssertionError("The registered protein, source candidate or annotation changed.")
         second = run(database, output, True, executable,
                      lambda page, pid: (page.on("request", track_request),
-                                        reopen_and_return(page, pid, output, first_base)))
+                                        reopen_and_return(page, pid, output, record, first_base)))
         if external_requests:
             raise AssertionError(f"The local GUI made external HTTP requests: {external_requests}")
         if first["errors"] or second["errors"]:
@@ -138,6 +156,7 @@ def verify(output, snapgene_file, executable=None):
             "public_fixture": "Biopython Tests/SnapGene/pFA-KanMX4.dna",
             "fixture_url": "https://github.com/biopython/biopython/blob/master/Tests/SnapGene/pFA-KanMX4.dna",
             "fixture_file_sha256": hashlib.sha256(Path(snapgene_file).read_bytes()).hexdigest(),
+            "product_import_dialog_preview_and_confirm": "passed",
             "dna_length_nt": len(dna["seq"]),
             "cds_feature_index_zero_based": FEATURE_INDEX,
             "cds_feature_location": feature["location"],
