@@ -12,7 +12,7 @@ from playwright.sync_api import expect
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "tests"))
-from antibody_insight import imports, project
+from antibody_insight import imports, numbering, project
 from desktop_replay import run
 from file_replay import choose_file
 
@@ -42,6 +42,11 @@ def load_dataset(path):
     feature_index, feature = matches[0]
     if not feature.get("coding") or not feature.get("translation"):
         raise ValueError("The annotated scFv CDS does not have a verified translation.")
+    numbered = numbering.domains(feature["translation"], "imgt")
+    if [domain["chain"] for domain in numbered["domains"]] != ["H", "K"]:
+        raise ValueError("The local IMGT method did not return one H and one K domain for this scFv.")
+    if not all(domain["complete"] for domain in numbered["domains"]):
+        raise ValueError("The local IMGT method returned an incomplete variable domain.")
     notes = feature.get("qualifiers", {}).get("note", [])
     cds_context = []
     for index, item in enumerate(record["features"]):
@@ -66,11 +71,33 @@ def load_dataset(path):
         "record": record,
         "feature_index": feature_index,
         "feature": feature,
+        "numbered": numbered,
         "first_base": imports.codon_positions(feature, 1)[0],
         "notes": notes,
         "cds_context": cds_context,
         "translation_sha256": hashlib.sha256(feature["translation"].encode("ascii")).hexdigest(),
         "protein_label": record["candidate"] + " scFv",
+    }
+
+
+def numbered_domain_evidence(result):
+    return {
+        "method": result["method"],
+        "domains": [
+            {
+                "chain_type": domain["chain"],
+                "start_sequence_position": domain["start"],
+                "end_sequence_position": domain["end"],
+                "numbered_residue_count": len(domain["residues"]),
+                "complete": domain["complete"],
+                "score": domain["score"],
+                "region_lengths": {
+                    region: sum(residue["region"] == region for residue in domain["residues"])
+                    for region in ("FR1", "CDR1", "FR2", "CDR2", "FR3", "CDR3", "FR4")
+                },
+            }
+            for domain in result["domains"]
+        ],
     }
 
 
@@ -188,6 +215,190 @@ def reopen_and_return(page, _pid, output, dataset):
         page.screenshot(path=str(output / "pQE2C11sFv-source-codon-after-restart.png"))
 
 
+def number_and_map_cdr3(page, output, datasets):
+    selections = []
+    component_ids = {}
+    for dataset in datasets:
+        record = dataset["record"]
+        components = page.evaluate("""() => project.components
+          .filter(item => item.kind === 'AA')
+          .map(item => ({id:item.id,label:item.label,candidate:item.candidate}))""")
+        matches = [item for item in components if item["label"] == dataset["protein_label"]]
+        if len(matches) != 1:
+            raise AssertionError(f"The registered scFv component was not unique: {matches}")
+        component_id = matches[0]["id"]
+        component_ids[record["candidate"]] = component_id
+        page.locator(f'#tree .part[data-key="{component_id}"]').click()
+        expect(page.locator("#identity")).to_contain_text(
+            f'{record["candidate"]} / {dataset["protein_label"]}')
+        toggle = page.locator("#numberingToggle")
+        if toggle.get_attribute("aria-expanded") != "true":
+            toggle.click()
+        domain_choice = page.locator('#numberingPanel select[aria-label="Current variable domain"]')
+        expect(domain_choice).to_have_count(1, timeout=20000)
+        domains = dataset["numbered"]["domains"]
+        expected_options = [
+            f'Domain {index + 1} · {domain["chain"]} · {domain["start"]}–{domain["end"]}'
+            for index, domain in enumerate(domains)
+        ]
+        actual_options = domain_choice.locator("option").all_text_contents()
+        if actual_options != expected_options:
+            raise AssertionError(f"IMGT domain labels differ from computed source positions: {actual_options}")
+        h_index = next(index for index, domain in enumerate(domains) if domain["chain"] == "H")
+        h_domain = domains[h_index]
+        domain_choice.select_option(str(h_index))
+        region = page.locator('#numberingPanel select[aria-label="Numbered region"]')
+        region.select_option("CDR3")
+        add = page.get_by_role("button", name="Add to comparison", exact=True)
+        expect(add).to_be_enabled()
+        add.click()
+        cdr3 = [residue for residue in h_domain["residues"] if residue["region"] == "CDR3"]
+        if not cdr3:
+            raise AssertionError(f"The computed H domain has no CDR3 residues: {record['candidate']}")
+        selections.append({
+            "accession": record["candidate"],
+            "component_id": component_id,
+            "domain_index_zero_based": h_index,
+            "domain_start_sequence_position": h_domain["start"],
+            "domain_end_sequence_position": h_domain["end"],
+            "cdr3_length": len(cdr3),
+            "cdr3_first_imgt_label": cdr3[0]["label"],
+            "cdr3_last_imgt_label": cdr3[-1]["label"],
+            "cdr3_first_sequence_position": cdr3[0]["position"],
+            "cdr3_last_sequence_position": cdr3[-1]["position"],
+            "method": dataset["numbered"]["method"],
+            "numbering_score": h_domain["score"],
+        })
+
+    h_domains = [
+        next(domain for domain in dataset["numbered"]["domains"] if domain["chain"] == "H")
+        for dataset in datasets
+    ]
+    expected_columns = [column for column in numbering.comparison(h_domains)
+                        if column["region"] == "CDR3"]
+    table = page.locator("#numberedComparison")
+    expect(table).to_be_visible(timeout=20000)
+    expect(table.locator("tr")).to_have_count(4, timeout=20000)
+    headers = table.locator("tr").first.locator("th").all_text_contents()
+    expected_headers = ["CDR3 · IMGT", *(column["label"] for column in expected_columns)]
+    if headers != expected_headers:
+        raise AssertionError(f"CDR3 comparison headers differ from computed IMGT positions: {headers}")
+    for row_index, dataset in enumerate(datasets):
+        row = table.locator("tr").nth(row_index + 1)
+        for column_index, column in enumerate(expected_columns):
+            expected_residue = column["residues"][row_index]
+            cell = row.locator("td").nth(column_index)
+            if expected_residue is None:
+                expect(cell).to_have_text("—")
+            else:
+                button = cell.get_by_role("button")
+                expect(button).to_have_text(expected_residue["aa"])
+                expect(button).to_have_attribute("data-imgt", expected_residue["label"])
+                expect(button).to_have_attribute("data-component", component_ids[dataset["record"]["candidate"]])
+    paired = [column for column in expected_columns
+              if all(row is not None and row["aa"] in "ACDEFGHIKLMNOPQRSTUVWY" for row in column["residues"])]
+    equal = sum(column["residues"][0]["aa"] == column["residues"][1]["aa"] for column in paired)
+    expect(page.locator("#numberedComparison .regional-identity")).to_have_text(f"{equal}/{len(paired)}")
+
+    target_selection = selections[1]
+    target_component = target_selection["component_id"]
+    target_label = target_selection["cdr3_first_imgt_label"]
+    target_position = target_selection["cdr3_first_sequence_position"]
+    target = table.locator(
+        f'button[data-component="{target_component}"][data-imgt="{target_label}"]')
+    expect(target).to_have_count(1)
+    target.click()
+    dataset = datasets[1]
+    expect(page.locator("#identity")).to_contain_text(
+        f'{dataset["record"]["candidate"]} / {dataset["protein_label"]}')
+    expect(page.locator("#numberedPosition")).to_have_text(
+        f'IMGT {target_label} · CDR3 · sequence {target_position}')
+    expect(page.locator("#pos")).to_have_value(str(target_position))
+    page.screenshot(path=str(output / "public-scfv-imgt-cdr3-comparison.png"))
+    source_base = imports.codon_positions(dataset["feature"], target_position)[0]
+    page.locator("#numberingToggle").click()
+    page.locator("#sequenceBody").get_by_role("button", name="Go to source codon", exact=True).click()
+    expect(page.locator("#identity")).to_contain_text(
+        f'{dataset["record"]["candidate"]} / {dataset["record"]["component"]}')
+    expect(page.locator("#pos")).to_have_value(str(source_base))
+    expect(page.locator("#cdsFeature")).to_have_value(str(dataset["feature_index"]))
+    page.evaluate("window.projectUI.flushAssistantView()")
+    return {
+        "method": datasets[0]["numbered"]["method"],
+        "domain_type_assignments": "computed H and K domains per scFv; not source-reported chain identity",
+        "heavy_domain_cdr3": selections,
+        "comparison_region": "CDR3 · IMGT",
+        "comparison_column_count": len(expected_columns),
+        "regional_identity": f"{equal}/{len(paired)} paired known positions",
+        "selected_candidate": dataset["record"]["candidate"],
+        "selected_imgt_position": target_label,
+        "selected_sequence_position": target_position,
+        "returned_source_codon_first_base": source_base,
+        "numbering_to_source_codon": "passed",
+    }
+
+
+def reopen_numbered_comparison(page, output, datasets, evidence):
+    dataset = datasets[1]
+    source_base = evidence["returned_source_codon_first_base"]
+    sequence_position = evidence["selected_sequence_position"]
+    imgt_label = evidence["selected_imgt_position"]
+    expect(page.locator("#identity")).to_contain_text(
+        f'{dataset["record"]["candidate"]} / {dataset["record"]["component"]}')
+    expect(page.locator("#pos")).to_have_value(str(source_base))
+    expect(page.locator("#cdsFeature")).to_have_value(str(dataset["feature_index"]))
+    components = page.evaluate("""() => project.components
+      .filter(item => item.kind === 'AA')
+      .map(item => ({id:item.id,label:item.label}))""")
+    matching = [item for item in components if item["label"] == dataset["protein_label"]]
+    if len(matching) != 1:
+        raise AssertionError(f"The reopened scFv component was not unique: {matching}")
+    page.locator(f'#tree .part[data-key="{matching[0]["id"]}"]').click()
+    expect(page.locator("#identity")).to_contain_text(
+        f'{dataset["record"]["candidate"]} / {dataset["protein_label"]}')
+    toggle = page.locator("#numberingToggle")
+    if toggle.get_attribute("aria-expanded") != "true":
+        toggle.click()
+    region = page.locator('#numberingPanel select[aria-label="Numbered region"]')
+    expect(region).to_have_value("CDR3")
+    table = page.locator("#numberedComparison")
+    expect(table.locator("tr")).to_have_count(4, timeout=20000)
+    expect(table.locator("tr").first.locator("th").first).to_have_text("CDR3 · IMGT")
+    expect(page.locator("#numberedComparison .regional-identity")).to_have_text(
+        evidence["regional_identity"].split(" ")[0])
+    restored = page.evaluate("""() => (view.numberingCohort||[]).map(item=>({
+      component:item.component,domain:item.domain}))""")
+    expected = [
+        {"component": row["component_id"], "domain": row["domain_index_zero_based"]}
+        for row in evidence["heavy_domain_cdr3"]
+    ]
+    if restored != expected:
+        raise AssertionError(f"Numbered comparison was not restored after restart: {restored}")
+    target = table.locator(
+        f'button[data-component="{matching[0]["id"]}"][data-imgt="{imgt_label}"]')
+    expect(target).to_have_count(1)
+    target.click()
+    expect(page.locator("#pos")).to_have_value(str(sequence_position))
+    expect(page.locator("#numberedPosition")).to_have_text(
+        f'IMGT {imgt_label} · CDR3 · sequence {sequence_position}')
+    page.screenshot(path=str(output / "public-scfv-imgt-cdr3-after-restart.png"))
+    toggle.click()
+    page.locator("#sequenceBody").get_by_role("button", name="Go to source codon", exact=True).click()
+    expect(page.locator("#identity")).to_contain_text(
+        f'{dataset["record"]["candidate"]} / {dataset["record"]["component"]}')
+    expect(page.locator("#pos")).to_have_value(str(source_base))
+    page.evaluate("window.projectUI.flushAssistantView()")
+    return {
+        "source_candidate": dataset["record"]["candidate"],
+        "source_codon_first_base_restored": source_base,
+        "numbered_comparison_restored": restored,
+        "region": "CDR3 · IMGT",
+        "selected_imgt_position": imgt_label,
+        "selected_sequence_position": sequence_position,
+        "same_source_codon_after_return": True,
+    }
+
+
 def verify(output, input_a, input_b, executable=None):
     output = Path(output).resolve()
     output.mkdir(parents=True, exist_ok=True)
@@ -247,18 +458,33 @@ def verify(output, input_a, input_b, executable=None):
                 "scfv_source_note": dataset["notes"],
                 "scfv_translation_length_aa": len(derived["seq"]),
                 "scfv_translation_sha256": dataset["translation_sha256"],
+                "scfv_numbering": numbered_domain_evidence(dataset["numbered"]),
                 "registered_same_candidate": True,
                 "source_codon_round_trip": True,
             })
         if len(saved["sequence_derivations"]) != 2:
             raise AssertionError("Both scFv translations should retain a source derivation.")
-        second = run(database, output, True, executable,
-                     lambda page, pid: (page.on("request", track_request),
-                                        reopen_and_return(page, pid, output, datasets[1])))
+        numbering_evidence = {}
+
+        def reopened_workflow(page, pid):
+            page.on("request", track_request)
+            reopen_and_return(page, pid, output, datasets[1])
+            numbering_evidence.update(number_and_map_cdr3(page, output, datasets))
+
+        second = run(database, output, True, executable, reopened_workflow)
+        reopened_numbering = {}
+
+        def restore_numbering_workflow(page, pid):
+            page.on("request", track_request)
+            reopened_numbering.update(
+                reopen_numbered_comparison(page, output, datasets, numbering_evidence))
+
+        third = run(database, output, True, executable, restore_numbering_workflow)
     if external_requests:
         raise AssertionError(f"The local GUI made external HTTP requests: {external_requests}")
-    if first["errors"] or second["errors"]:
-        raise AssertionError(f"The GUI raised page errors: {first['errors'] + second['errors']}")
+    if first["errors"] or second["errors"] or third["errors"]:
+        raise AssertionError(
+            f"The GUI raised page errors: {first['errors'] + second['errors'] + third['errors']}")
     evidence = {
         "objective": "Import two complete public circular scFv plasmids and expose source CDS notes for selecting the correct GOI.",
         "public_records": dataset_evidence,
@@ -271,9 +497,12 @@ def verify(output, input_a, input_b, executable=None):
         "whole_plasmid_to_single_codon": "passed",
         "same_candidate_cds_registration_and_return": "passed",
         "separate_process_reopen_and_return": "passed",
+        "numbering_comparison_after_reopen": numbering_evidence,
+        "numbering_comparison_reopen_after_restart": reopened_numbering,
         "external_http_requests": 0,
         "first_process": first,
         "second_process": second,
+        "third_process": third,
         "scope_limit": "Two public bacterial scFv plasmids; no antigen specificity or affinity is inferred, and this is not researcher-provided pDNA or a full three-antibody CDR/FR acceptance run.",
     }
     (output / "summary.json").write_text(json.dumps(evidence, indent=2), encoding="utf-8")
