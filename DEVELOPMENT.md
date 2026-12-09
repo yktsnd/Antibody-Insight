@@ -2770,3 +2770,15 @@ Q3・Q5・Q21・Q29・Q35、R-08・R-16・R-17・R-21・R-23・R-27・R-32、AC-
 独立回帰はtests/run_suite.py tests/test_numbering.py tests/test_regions.pyで7 passed（0.92秒）。直前の製品変更を含む全回帰は368 passed（21.32秒）。公開FASTA/mmCIFは試験一時領域へ取得し終了時に破棄。集約JSONには入力ファイルhashと選択配列hashを記録し、保持する画面は2枚に絞った。本確認は既存公開タンパク質配列と1IGT構造での比較で、3件のプラスミド受領・任意GOI選択・測定値との連動・研究者本人受入を実証しない。AC-02、R-19/22/23、V-07/09は部分確認のままであり、製品全体または各要求の合格ではない。
 
 C:空き容量は直前の1,007,108,096 bytes（0.938 GiB）から最終確認時341,839,872 bytes（0.318 GiB）に減少。今回の試験一時領域は0件だが、約0.62 GiB減少の発生源は特定できていない。空きが低いため以後のGUI再走・ビルドを止めた。利用者データやキャッシュの削除は行っていない。
+
+## 2026-12-09 Q1/Q2/R-04・R-11・R-19・R-20・R-33 AC-02/03: 注釈付きCDSから候補タンパク質を登録（変更前スコープ）
+
+**今回の変更前スコープ:** 根拠はQ1/Q2原文、R-04/R-11/R-19/R-20/R-33、AC-02/AC-03、V-02/V-07/V-09/V-12。対象はSequencesで選択中のローカルGenBank/SnapGene DNA componentと、`imports.read_feature`が塩基・鎖・読み枠・翻訳表・source translationを検証した一つのCDS。現状は翻訳trackと既存の同一候補内AA配列への完全一致ナビゲーションを持つが、受領したプラスミドのCDS翻訳を独立AA componentとしてProjectへ直接登録する操作がなく、プラスミドしか受領していない候補を抗体配列比較・構造対応へ渡すにはファイル書き出し/再取込が必要。実装は選択CDS翻訳を利用者が明示したcomponent名で同一candidateへ登録し、source component ID、CDS index・label・location、coding条件、元ファイル名/hash、翻訳hashをローカルProjectに保存し、既存codon↔AA往復操作を使う。シグナル配列の切除、GOI境界の推定、翻訳不一致/未検証CDSの採用は行わない。正常例は順方向・逆鎖・codon_start・joined CDSの検証済み翻訳を正確に登録・再開し、CDS選択からAA選択、元コドンへ戻れること。境界例は非CDS/不正index・未検証翻訳・空/重複component名・別候補への誤紐付けを拒否すること。表示文は両入力形式に正確であること（現状はSnapGene `.dna`由来にも「GenBank feature」と表示する）。ローカル試験/GUIのみで確認し、研究者資料を外部送信しない。C:空きは着手時約1.07 GiBのため再走256 MiB条件は満たすが、配布ビルド1 GiB条件に実運用余裕がない場合はbuildを行わない。
+
+### 実測結果
+
+`Desktop.register_cds_translation`はparserが検証済みとしたGenBank CDSだけを、利用者が指定した名前で元候補へ登録する。source component、feature index/location/parts、strand/frame/table、source-file SHA-256、翻訳SHA-256と長さをProjectに保存し、配列詳細で由来を表示する。登録後は既存のcodon↔AAリンクに同じ候補の新しいcomponentを渡し、元CDSの該当コドンへ戻る。重複名と未検証translationは保存しない。
+
+`cds_codon_start_2.gb`（合成・非研究用、10 nt、`codon_start=2`）のsource GUI初回と別プロセス再開で、2 aa `MA`の登録、同一候補の保持、選択状態復元、元コドンへの往復がpass。両source GUI走査でJavaScript例外0。画面を目視し、再開後も形式を決めつけない「CDS feature」、位置、strand、frame/table、source/translation hashが表示されることを確認した。[集約結果・hash](docs/evidence/windows/priority-two/cds-to-protein-20261209/source/summary.json)、[登録入力](docs/evidence/windows/priority-two/cds-to-protein-20261209/source/cds-registration.png)、[再開後の由来表示](docs/evidence/windows/priority-two/cds-to-protein-20261209/source/registered-protein-after-reopen.png)、[GUI再走](tests/cds_translation_registration_replay.py)。
+
+境界・逆鎖・joined CDS・frame offset・誤登録拒否を含む対象回帰12 passed、標準runnerの全回帰373 passed（27.50秒）、`node --check antibody_insight/ui/workbench.js`成功。製品入力は合成fixtureのみであり、SnapGene `.dna`からのCDS登録、研究者の実プラスミド、成熟境界/SP/GOI選択、3候補CDR/FR比較、測定値・構造・元Plotへ続く一連の実研究フローは未確認。従ってAC-02/03および関連R/Vは部分証拠のみで未合格。source版のGUI確認であり配布版再ビルド/GUIは未実施。実走後のC:空きは1.07 GiBでbuild最小余裕1 GiBにほぼ接するためbuildを見送った。

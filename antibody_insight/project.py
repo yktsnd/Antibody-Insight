@@ -751,11 +751,14 @@ def summary(path):
         design_rows = db.execute("SELECT value FROM meta WHERE key='design_history'").fetchone()
         design_history = [{key: value for key, value in record.items() if key != "base_sequence"}
                           for record in (json.loads(design_rows[0]) if design_rows else [])]
+        derivation_rows = db.execute("SELECT value FROM meta WHERE key='sequence_derivations'").fetchone()
+        sequence_derivations = json.loads(derivation_rows[0]) if derivation_rows else []
         return dict(title=Path(path).stem,
                     candidates=candidates,
                     components=[dict(r) for r in db.execute("SELECT id,candidate,label,kind,length(seq) AS size FROM component ORDER BY rowid")],
                     observations=observations,summaries=summaries,representatives=representatives(db),
-                    state=saved_view(db),library_imports=library_imports,design_history=design_history)
+                    state=saved_view(db),library_imports=library_imports,design_history=design_history,
+                    sequence_derivations=sequence_derivations)
 
 
 def save_candidate_metadata(path, candidate, metadata):
@@ -855,13 +858,18 @@ def results_csv(path):
     return output.getvalue()
 
 
-def commit(path, packet, bindings=None, design_record=None, *, library_record=None, design_records=None):
+def commit(path, packet, bindings=None, design_record=None, *, library_record=None, design_records=None,
+           sequence_derivation=None):
     if packet["mode"] not in {"sequence","observation"}:
         raise ValueError("Choose the record target before saving.")
     if design_record is not None and design_records is not None:
         raise ValueError("Choose one Design history format for this save.")
     if design_records is not None and library_record is not None:
         raise ValueError("A batch Design save cannot also register one Library import.")
+    if sequence_derivation is not None and (
+            packet["mode"] != "sequence" or len(packet.get("records", [])) != 1 or
+            design_record is not None or design_records is not None or library_record is not None):
+        raise ValueError("A sequence derivation must save exactly one sequence component.")
     stamp = now()
     created_components = []
     with connection(path) as db:
@@ -926,6 +934,14 @@ def commit(path, packet, bindings=None, design_record=None, *, library_record=No
             links.append(dict(library_record, component=created_components[0], imported=stamp))
             db.execute("INSERT OR REPLACE INTO meta VALUES('library_imports',?)",
                        (json.dumps(links, ensure_ascii=False, allow_nan=False),))
+        if sequence_derivation is not None:
+            if len(created_components) != 1 or not isinstance(sequence_derivation, dict):
+                raise ValueError("A sequence derivation needs one saved component and source record.")
+            row = db.execute("SELECT value FROM meta WHERE key='sequence_derivations'").fetchone()
+            history = json.loads(row[0]) if row else []
+            history.append(dict(sequence_derivation, component=created_components[0], created=stamp))
+            db.execute("INSERT OR REPLACE INTO meta VALUES('sequence_derivations',?)",
+                       (json.dumps(history, ensure_ascii=False, allow_nan=False),))
     return created_components
 
 
@@ -936,6 +952,9 @@ def component_detail(path, key):
             raise ValueError("Component is unavailable.")
         detail = dict(row)
         detail["features"] = json.loads(detail["features"])
+        derivations = db.execute("SELECT value FROM meta WHERE key='sequence_derivations'").fetchone()
+        detail["derivation"] = next((record for record in json.loads(derivations[0])
+                                     if record.get("component") == key), None) if derivations else None
         snapgene = Path(detail["filename"]).suffix.lower()==".dna"
         legacy_direction = snapgene and any(f["type"]!="primer_bind" and "snapgene_direction" not in f for f in detail["features"])
         if legacy_direction or any(f["type"] == "CDS" and ("coding" not in f or "mature_fragments" not in f) for f in detail["features"]):

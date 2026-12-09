@@ -1556,6 +1556,57 @@ class Desktop:
                     matches.extend(dict(dict(r),region=region,start=start,end=end) for r in candidates)
             return matches
 
+    def register_cds_translation(self, session, dna_id, feature_index, component_label):
+        """Register one exact, validated annotated CDS translation on its source candidate."""
+        with self._lock:
+            self._check(session)
+            path = self._path
+            dna = project.component_detail(path, dna_id)
+            if dna["kind"] != "DNA":
+                raise ValueError("Choose an annotated DNA component.")
+            if type(feature_index) is not int or not 0 <= feature_index < len(dna["features"]):
+                raise ValueError("Select a CDS annotation.")
+            feature = dna["features"][feature_index]
+            translation = feature.get("translation")
+            if feature.get("type") != "CDS" or not feature.get("coding") or not isinstance(translation, str) or not translation:
+                raise ValueError(feature.get("translation_issue") or "This CDS has no verified translation.")
+            if not isinstance(component_label, str) or not component_label.strip() or len(component_label.strip()) > 120:
+                raise ValueError("Enter a protein component name (1–120 characters).")
+            component_label = component_label.strip()
+            with project.connection(path) as db:
+                candidate = db.execute("SELECT label FROM candidate WHERE id=?", (dna["candidate"],)).fetchone()
+                source = db.execute("SELECT bytes FROM source WHERE hash=?", (dna["hash"],)).fetchone()
+            if candidate is None or source is None:
+                raise ValueError("The source candidate or original file is unavailable.")
+            source_bytes = bytes(source["bytes"])
+            if hashlib.sha256(source_bytes).hexdigest() != dna["hash"]:
+                raise ValueError("The retained source file failed its SHA-256 check.")
+            packet = dict(mode="sequence", sha=dna["hash"], raw=source_bytes,
+                          filename=dna["filename"], records=[imports.record(
+                              candidate["label"], component_label, "AA", translation)])
+            derivation = dict(
+                method="Validated annotated CDS translation",
+                source_component=dna_id, source_candidate=dna["candidate"],
+                source_candidate_label=candidate["label"], source_component_label=dna["label"],
+                source_filename=dna["filename"], source_hash=dna["hash"],
+                feature_index=feature_index, feature_label=feature["label"],
+                feature_location=feature["location"], feature_parts=feature["parts"],
+                coding=feature["coding"], translation_sha256=hashlib.sha256(
+                    translation.encode("ascii")).hexdigest(), translation_length=len(translation))
+            try:
+                component_id, = project.commit(path, packet, sequence_derivation=derivation)
+            except sqlite3.IntegrityError as error:
+                if error.sqlite_errorcode == sqlite3.SQLITE_CONSTRAINT_UNIQUE:
+                    raise ValueError("That component name already exists for this candidate. No rows were saved.") from error
+                raise
+            self._comparison = None
+            self._reference_comparison = None
+            self._comparison_version += 1
+            self._reference_version += 1
+            result = self.current()
+        self._broadcast_project_change(session)
+        return dict(project=result, component_id=component_id)
+
     def align(self, session, query, reference):
         from .alignment import align_pair
         key = (session,query,reference)

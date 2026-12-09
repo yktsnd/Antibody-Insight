@@ -1,0 +1,23 @@
+{
+  "source_fixture": "Synthetic nonfunctional GenBank CDS with codon_start=2",
+  "candidate": "cds_codon_start_2",
+  "source_file_sha256": "9aee958e7e3d1532625abd89957489901dff727ceafc2838d7159589e27e2f4d",
+  "source_cds_location": "[0:10](+)",
+  "translated_sequence": "MA",
+  "translated_sequence_sha256": "f0055891f09fff4839b344a4af5e0482696cab0e0bf307455661ba4056c787ee",
+  "same_candidate": true,
+  "source_codon_to_protein_and_back": "passed",
+  "separate_process_reopen_and_return": "passed",
+  "first_process": {
+    "pass": true,
+    "webview": "158.0.4370.61",
+    "errors": [],
+    "observations": {}
+  },
+  "second_process": {
+    "pass": true,
+    "webview": "158.0.4370.61",
+    "errors": [],
+    "observations": {}
+  }
+}

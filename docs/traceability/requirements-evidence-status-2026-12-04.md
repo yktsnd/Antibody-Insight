@@ -35,6 +35,12 @@ Plot・referenceの同時表示と画面を目視確認した。製品コード�
 
 実測詳細は[DEVELOPMENT.md](../../DEVELOPMENT.md)。現行sourceの公開データ経路の部分検証で、AC全体・研究者本人受入・配布版の合格とはしない。研究資料を使わず、作業領域の公開CSV/mmCIFだけを読み込んだ。
 
+## 2026-12-09 Q1/Q2 注釈付きCDSから候補タンパク質を登録し、元コドンへ戻る
+
+| ID | 今回の対応 | 証拠 | 判定・限界 |
+|---|---|---|---|
+| Q1/Q2・R-04/R-11/R-19/R-20/R-33・AC-02/03・V-09/V-12 | verified GenBank CDS翻訳を同じ候補のAA componentに登録。feature index/location、元component ID、source hash、strand/frame/table、翻訳hashを保存し、同じ2-aa候補を別プロセス再開後も元コドンまで往復。由来ラベルをGenBank/SnapGene共通の「CDS feature」に修正。 | [GUI初回/別プロセス再開・hash](../evidence/windows/priority-two/cds-to-protein-20261209/source/summary.json)<br>[登録入力](../evidence/windows/priority-two/cds-to-protein-20261209/source/cds-registration.png)<br>[保存された翻訳由来](../evidence/windows/priority-two/cds-to-protein-20261209/source/registered-protein-after-reopen.png)<br>[再走](../../tests/cds_translation_registration_replay.py)<br>[境界・逆鎖・join・codon_startの回帰](../../tests/test_coordinate_integrity.py) | source GUI初回/再開、Biopython由来の検証済み翻訳・入力hash・同一candidate・selectionを確認。合成2-aa GenBank fixture一つの機能確認に限る。SnapGene `.dna`登録、実際の抗体プラスミド3件、成熟境界・Signal peptide/GOIの選択、CDR/FR比較、実験測定・構造との一連の往復は未検証。AC-02/03、R-04/11/19/20/33、V-09/12は部分確認のまま。配布exeは再ビルドしていない。 |
+
 ## 2026-12-05 優先② 計算特徴量PCAの部分実測
 
 Q30/R-27/R-28、AC-14/17/24、V-08/12/17に関する[実GUI再走](../evidence/windows/priority-two/feature-space-20261205-final7/replay.json)を追加した。公開GDPa1の9候補と追加配列1件で、計算済みCAI/tAIを明示選択したPCA、測定状態の重ね合わせ、点から配列への移動、Project再開後の選択復元、1920×1200 PNG出力を確認した。[目視確認済みPNG](../evidence/windows/priority-two/feature-space-20261205-final7/pca-public-gdpa1-export.png)と[候補別構造sampleのAPI境界テスト](../../tests/test_feature_space.py)。追加配列は公開元データにTiterがあるため真の未測定候補とは扱わない。R-28/AC-14/V-08は部分確認に留める。

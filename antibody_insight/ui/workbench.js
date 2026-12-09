@@ -878,6 +878,17 @@ function drawSequence() {
     body.append(list);
   }
   const info=node("details");info.append(node("summary","Source"),node("p",detail.filename+" · SHA-256 "+detail.hash),node("p","Imported "+detail.imported));
+  if(detail.derivation){
+    const source=detail.derivation, coding=source.coding||{}, provenance=node("details");
+    provenance.append(node("summary","CDS translation source"),
+      node("p",[source.source_candidate_label,source.source_component_label,source.feature_label].join(" / ")),
+      node("p","CDS feature "+(source.feature_index+1)+" · "+source.feature_location),
+      node("p","Coding strand "+(source.feature_parts?.[0]?.[2]===-1?"−":"+")+" · codon_start "+
+        (Number(coding.frame_offset)+1)+" · translation table "+coding.table),
+      node("p","Source file SHA-256 "+source.source_hash),
+      node("p","Translated sequence SHA-256 "+source.translation_sha256+" · "+source.translation_length+" aa"));
+    info.append(provenance);
+  }
   const libraryLink=project?.library_imports?.find(row=>row.component===detail.id);
   if(libraryLink){
     const provenance=node("details");provenance.append(node("summary","Library adoption"),
@@ -1192,36 +1203,71 @@ function drawCoding(body, features) {
     const applicable=rangeContext
       ?targetRange?targets.filter(c=>c.start<=targetRange.start&&c.end>=targetRange.end):[]
       :targets.filter(c=>active.index>=c.start && active.index<=c.end);
-    if(!pane.isConnected || !applicable.length){revealSequenceSelection();return;}
-    const links=node("div");links.className="strip";
-    links.append(node("small","Matching protein in this candidate"));
-    for(const c of applicable){
-      const proteinStart=rangeContext?targetRange.start-c.start+1:active.index-c.start+1;
-      const proteinEnd=rangeContext?targetRange.end-c.start+1:proteinStart;
-      const label=rangeContext
-        ?"Inspect "+c.label+(c.region===null?" · residues ":" · mature ")+proteinStart+"–"+proteinEnd
-        :"Inspect "+c.label+(c.region===null?"":" · mature "+proteinStart);
-      const btn=node("button",label);
-      btn.onclick=async()=>{
-        const sourceRange=rangeContext?{start:rangeContext.start,end:rangeContext.end}:null;
-        const sourcePosition=view.position;
-        const activeResidue=rangeContext?.active_residue;
-        const targetPosition=rangeContext&&activeResidue>=targetRange.start&&activeResidue<=targetRange.end
-          ?activeResidue-c.start+1:proteinEnd;
-        view.codingLink={dna:dnaId,feature:current.index,protein:c.id,region:c.region,
-          sourceRange,sourcePosition,sourceProteinPosition:targetPosition};
-        try{
-          await select(c.id,false,targetPosition);
-          if(view.component!==c.id||detail?.id!==c.id)return;
-          view.position=targetPosition;
-          view.sequenceRange=proteinStart<proteinEnd
-            ?{component:c.id,start:proteinStart,end:proteinEnd}:null;
-          drawSequence();highlight();save().catch(report);
-        }catch(error){report(error);}
-      };
-      links.append(btn);
+    const activeResidue=rangeContext?.active_residue;
+    const registrationResidue=rangeContext&&targetRange
+      ?activeResidue>=targetRange.start&&activeResidue<=targetRange.end?activeResidue:targetRange.end
+      :active&&active.aa!=="*"?active.index:null;
+    if(!pane.isConnected)return;
+    if(applicable.length){
+      const links=node("div");links.className="strip";
+      links.append(node("small","Matching protein in this candidate"));
+      for(const c of applicable){
+        const proteinStart=rangeContext?targetRange.start-c.start+1:active.index-c.start+1;
+        const proteinEnd=rangeContext?targetRange.end-c.start+1:proteinStart;
+        const label=rangeContext
+          ?"Inspect "+c.label+(c.region===null?" · residues ":" · mature ")+proteinStart+"–"+proteinEnd
+          :"Inspect "+c.label+(c.region===null?"":" · mature "+proteinStart);
+        const btn=node("button",label);
+        btn.onclick=async()=>{
+          const sourceRange=rangeContext?{start:rangeContext.start,end:rangeContext.end}:null;
+          const sourcePosition=view.position;
+          const activeResidue=rangeContext?.active_residue;
+          const targetPosition=rangeContext&&activeResidue>=targetRange.start&&activeResidue<=targetRange.end
+            ?activeResidue-c.start+1:proteinEnd;
+          view.codingLink={dna:dnaId,feature:current.index,protein:c.id,region:c.region,
+            sourceRange,sourcePosition,sourceProteinPosition:targetPosition};
+          try{
+            await select(c.id,false,targetPosition);
+            if(view.component!==c.id||detail?.id!==c.id)return;
+            view.position=targetPosition;
+            view.sequenceRange=proteinStart<proteinEnd
+              ?{component:c.id,start:proteinStart,end:proteinEnd}:null;
+            drawSequence();highlight();save().catch(report);
+          }catch(error){report(error);}
+        };
+        links.append(btn);
+      }
+      pane.append(links);
     }
-    pane.append(links);
+    if(registrationResidue&&!targets.some(target=>target.region===null)){
+      const registration=node("form"),name=node("input"),label=node("label","Protein component "),add=node("button","Register translation");
+      registration.className="strip";registration.id="cdsTranslationRegistration";
+      name.id="cdsProteinComponentName";name.maxLength=120;name.required=true;
+      name.value=(current.f.label||"CDS")+" translation";name.setAttribute("aria-label","Protein component name");
+      add.id="registerCdsTranslation";add.type="submit";
+      label.append(name);registration.append(label,add);
+      const status=node("output");status.id="cdsTranslationStatus";status.setAttribute("role","status");
+      registration.append(status);
+      registration.onsubmit=async event=>{
+        event.preventDefault();status.textContent="";add.disabled=true;
+        const sourcePosition=view.position,sourceRange=rangeContext?{start:rangeContext.start,end:rangeContext.end}:null;
+        const proteinPosition=registrationResidue;
+        try{
+          const created=await api().register_cds_translation(session,dnaId,current.index,name.value);
+          await setProject(created.project);
+          view.codingLink={dna:dnaId,feature:current.index,protein:created.component_id,region:null,
+            sourceRange,sourcePosition,sourceProteinPosition:proteinPosition};
+          await select(created.component_id,false,proteinPosition);
+          view.position=proteinPosition;
+          view.sequenceRange=targetRange
+            ?{component:created.component_id,start:targetRange.start,end:targetRange.end}:null;
+          drawSequence();highlight();await save();
+          msg("The validated CDS translation was added to this candidate.");
+        }catch(error){status.textContent=error?.message||String(error);}
+        finally{add.disabled=false;}
+      };
+      pane.append(registration);
+    }
     revealSequenceSelection();
   };
   jump.onchange=()=>{if(jump.checkValidity() && jump.value)request(Number(jump.value)).catch(report);};
