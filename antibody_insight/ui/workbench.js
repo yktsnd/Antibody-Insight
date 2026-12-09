@@ -798,19 +798,33 @@ function drawSequence() {
     provenance.append(title,node("p","Base · "+designRecord.base_dataset+" / "+
       (designRecord.base_candidate?designRecord.base_candidate+" / ":"")+designRecord.base_label+
       " · source SHA-256 "+designRecord.base_hash),node("p","Intent · "+designRecord.intent));
-    const table=node("table"),head=node("tr");
-    for(const label of ["#","Operation","Position","Before → after","Reason / source"])head.append(node("th",label));
-    table.append(head);
-    for(const [index,operation] of (designRecord.operations||[]).entries()){
-      const row=node("tr"),source=operation.source
-        ? operation.source.label+" · SHA-256 "+operation.source.source_hash
-        : operation.reason||"—";
-      for(const value of [String(index+1),operation.type,
-        operation.start===operation.end?String(operation.start):operation.start+"–"+operation.end,
-        (operation.before||"∅")+" → "+(operation.after||"∅"),source])row.append(node("td",value));
-      table.append(row);
+    if(designRecord.chain_pair){
+      const pair=designRecord.chain_pair, partner=pair.partner||{};
+      provenance.append(node("p","Chain pair · "+pair.role+" / "+pair.candidate_label+" · pair ID "+pair.pair_id));
+      provenance.append(node("p","Paired with · "+[partner.dataset,partner.candidate_label,partner.label].filter(Boolean).join(" / ")+
+        " · source SHA-256 "+(partner.hash||"Unavailable")));
+      if(partner.library_file)provenance.append(node("p","Library file · "+partner.library_file));
+      for(const warning of pair.warnings||[])provenance.append(node("p","Review note · "+warning));
     }
-    provenance.append(table, node("p","Design base is retained for comparison; structure and metrics remain those of the selected base."));
+    const operations=designRecord.operations||[];
+    if(operations.length){
+      const table=node("table"),head=node("tr");
+      for(const label of ["#","Operation","Position","Before → after","Reason / source"])head.append(node("th",label));
+      table.append(head);
+      for(const [index,operation] of operations.entries()){
+        const row=node("tr"),source=operation.source
+          ? operation.source.label+" · SHA-256 "+operation.source.source_hash
+          : operation.reason||"—";
+        for(const value of [String(index+1),operation.type,
+          operation.start===operation.end?String(operation.start):operation.start+"–"+operation.end,
+          (operation.before||"∅")+" → "+(operation.after||"∅"),source])row.append(node("td",value));
+        table.append(row);
+      }
+      provenance.append(table);
+    }
+    provenance.append(node("p",designRecord.chain_pair
+      ? "The selected chains and annotations were copied unchanged. No structure or experimental result was reassigned."
+      : "Design base is retained for comparison; structure and metrics remain those of the selected base."));
     info.append(provenance);
   }
   body.append(info);

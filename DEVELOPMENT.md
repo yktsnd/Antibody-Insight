@@ -2637,4 +2637,18 @@ Designに、名前付きvariantを1行ずつ入力し、同一の表示中配列
 
 ## 2026-12-09 再開時のC:再測定
 
-最終回帰直後の記録ではC:空き641,859,584 bytesだったが、今回の再開時は1,157,345,280 bytes（1.078 GiB）を実測した。前回の読み取り専用フォルダ計測（build 47,574,238 bytes、dist 172,273,517 bytes、tests 1,768,975 bytes、docs/evidence 200,180,231 bytes、LocalAppData\Temp 276,422,911 bytes、ユーザーcache 55,422,516 bytes）では、この短時間の差を説明できない。外部/バックグラウンド書き込みか一時的な再生成かは特定できていない。閾値をわずかに上回るため、追加ビルドはせず、今回作成した未承認ファイルの削除も行っていない。
+最終回帰直後の記録ではC:空き641,859,584 bytesだったが、今回の再開時は1,157,345,280 bytes（1.078 GiB）を実測した。前回の読み取り専用フォルダ計測（build 47,574,238 bytes、dist 172,273,517 bytes、tests 1,768,975 bytes、docs/evidence 200,180,231 bytes、LocalAppData\Temp 276,422,911 bytes、ユーザーcache 55,422,516 bytes）では、この短時間の差を説明できない。外部/バックグラウンド書き込みか一時的な再生成かは特定できていない。その後、初回のbuild preflightは空き不足で拒否されたが、再測定では同じ1 GiB条件を満たしたため正規の`build.ps1`を再実行した。再走後は1,149,767,680 bytes。前検査の一時的な不一致原因は未特定。未承認ファイル/キャッシュの削除は行っていない。
+
+## 2026-12-09 Heavy/Light chainの明示ペア作成（変更前スコープ）
+
+Q6・Q15・Q26、R-12・R-14・R-36、AC-16・AC-17、V-09・V-12。利用者がProject componentまたは開いているLibrary partを選び、HeavyとLightの役割を明示して、新候補に2本のsequence componentを作る。DNA同士またはAA同士のみ許可し、sequence、exact Feature、source hash、双方のsource ID/名称/候補・Library情報、意図、ペアIDをProject内履歴へ保存する。正常例はAA pairと、CDS/peptide注釈付きDNA pairのpreview・二件FASTA・保存・別プロセス再開後の同一性を確認する。境界例はmolecule種不一致、source消失/変更、既存candidate名との衝突であり拒否する。同一sourceまたは同一sequenceは明示warning後、利用者の選択を許す。ペアの結合性・機能・発現・抗原特異性は推定しない。合成fixtureでsource GUIを確認し、C:空きに余裕が生じれば配布版も再走する。AC-23・長時間安定性・複数モニター/DPI・研究者本人の受入・大規模負荷試験は対象外。
+
+### 実測結果
+
+Design WorkbenchへProject/LibraryのsequenceをHeavy/Lightとして明示選択し、新candidateへ2 componentを追加するpair作成を実装した。mixed AA/DNAと既存candidate名は拒否。同一sourceはwarning後に利用可能とし、Library metadataやsourceがreview後に変わればsignature照合で保存を拒否する。各componentには元sequence/Feature、元のsource hash・ID・候補/Library名、相手chain、意図、pair IDをDesign historyとして保存する。previewはsource hash、length、Feature数、折りたたみ可能なFeature type/label/location、CDSのsource translation、両sequenceを表示する。sequenceとFeature全体をWebViewへ送らず、保存時はsourceのFeatureを完全保持する。structures/測定値はpair候補へ移さず、compatibility推定を表示しない。
+
+合成DNAのProject HeavyとProject Light（同一peptide translation `MPMA`、synonymous DNA異なり）を用い、source版・配布EXE双方でrole選択、preview内のFeature type/label/location展開、source hash/CDS translation、正確な両sequence、2件FASTAのnative save、Project保存、別プロセス再開後の再export/reimportを確認。両方`pass=true`、page errors 0、正常終了、WebView2 158.0.4370.61。[source JSON](docs/evidence/windows/priority-four/design-chain-pair-20261209/source-gui/chain-pair-replay.json)・[source controls](docs/evidence/windows/priority-four/design-chain-pair-20261209/source-gui/chain-pair-controls.png)・[source preview](docs/evidence/windows/priority-four/design-chain-pair-20261209/source-gui/chain-pair-review.png)・[package JSON](docs/evidence/windows/priority-four/design-chain-pair-20261209/package-gui/chain-pair-replay.json)・[package controls](docs/evidence/windows/priority-four/design-chain-pair-20261209/package-gui/chain-pair-controls.png)・[package preview](docs/evidence/windows/priority-four/design-chain-pair-20261209/package-gui/chain-pair-review.png)・[GUI replay](tests/design_chain_pair_replay.py)・[regression tests](tests/test_design.py)。Backend testsはProject/Library横断でDNA feature保持、同一AA source warning、mixed kind・既存候補・stale Library metadata rejectionを照合。`test_design.py` 57件、全回帰357件（20.79秒）、JS構文pass。最新版の配布物からもGUI再走pass。
+
+`build.ps1`完了。runtime license snapshot 40 distributions/77 files/292,771 bytes。更新後のEXE 14,169,299 bytes（SHA-256 `B708455234D7639902D65746153D61DB248FE871EDEA4D0CD011149AEDCC6E57`）、ZIP 51,151,657 bytes（SHA-256 `9B3C17D627F4737E83BA7296BC61A180276CAC723C0891ACA62BB32412591172`）。build 47,595,224 bytes、dist 172,300,979 bytes、pair source/package evidence 279,703 bytes。GUI再走後C:空き1,137,037,312 bytes。`proxy_tools`のlicense本文を取得できない警告は継続し、補足notice 1件のみ検証済み。
+
+GUIは合成15 nt DNAのみ。研究抗体の実Heavy/Light pairing、鎖番号付け/構造対応、生物学的互換性、binding/発現/機能は未評価。R-12/R-14/R-36、AC-16/17、V-09/12の部分証拠であり全受入合格ではない。研究者本人の受入、AC-23、長時間安定性、複数モニター/DPI、大規模負荷試験は対象外。

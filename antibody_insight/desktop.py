@@ -418,7 +418,9 @@ class Desktop:
                 return dict(id=source_id, dataset="Library", candidate_label="", label=part["label"],
                             category=part["category"], kind=part["kind"], seq=part["seq"],
                             features=part["features"], topology=part["topology"],
-                            filename=part["source_filename"], hash=part["source_hash"])
+                            filename=part["source_filename"], hash=part["source_hash"],
+                            library_file=self._library_path.name, origin=part.get("origin", ""),
+                            notes=part.get("notes", ""))
             detail = project.component_detail(self._path, source_id)
             with project.connection(self._path) as db:
                 candidate = db.execute("SELECT label FROM candidate WHERE id=?", (detail["candidate"],)).fetchone()
@@ -427,6 +429,136 @@ class Desktop:
                         kind=detail["kind"], seq=detail["seq"], features=detail["features"],
                         topology=detail["topology"], filename=detail["filename"], hash=detail["hash"],
                         structures=detail["structures"])
+
+    @staticmethod
+    def _chain_pair_source_snapshot(source):
+        sequence = source.get("seq")
+        features = source.get("features")
+        if (source.get("kind") not in {"AA", "DNA"} or not isinstance(sequence, str) or not sequence or
+                not isinstance(features, list)):
+            raise ValueError("Choose a non-empty Project component or Library part with exact annotations.")
+        feature_bytes = json.dumps(features, ensure_ascii=False, sort_keys=True,
+                                   separators=(",", ":"), allow_nan=False).encode("utf-8")
+        snapshot = {key: source.get(key) for key in (
+            "id", "dataset", "candidate_id", "candidate_label", "label", "category", "library_file",
+            "origin", "notes", "filename", "hash", "kind", "topology")}
+        snapshot.update(sequence_sha256=hashlib.sha256(sequence.encode("ascii")).hexdigest(),
+                        features_sha256=hashlib.sha256(feature_bytes).hexdigest(),
+                        length=len(sequence), feature_count=len(features))
+        return snapshot
+
+    def _prepare_chain_pair(self, session, heavy_source_id, light_source_id, candidate_label, intent):
+        self._check(session)
+        if not isinstance(candidate_label, str) or not candidate_label.strip() or len(candidate_label.strip()) > 200:
+            raise ValueError("Enter a new candidate name (1–200 characters).")
+        if not isinstance(intent, str) or not intent.strip() or len(intent.strip()) > 20_000:
+            raise ValueError("Enter a design intent (1–20,000 characters).")
+        candidate_label, intent = candidate_label.strip(), intent.strip()
+        with project.connection(self._path) as db:
+            if db.execute("SELECT 1 FROM candidate WHERE label=?", (candidate_label,)).fetchone():
+                raise ValueError("That candidate name already exists. Choose a new candidate name.")
+        heavy = self.design_source(session, heavy_source_id)
+        light = self.design_source(session, light_source_id)
+        if heavy["kind"] != light["kind"]:
+            raise ValueError("Choose two chains of the same molecule type (both AA or both DNA).")
+        heavy_snapshot = self._chain_pair_source_snapshot(heavy)
+        light_snapshot = self._chain_pair_source_snapshot(light)
+        warnings = []
+        if heavy["id"] == light["id"]:
+            warnings.append("The same source is assigned to both chain roles.")
+        elif heavy["seq"] == light["seq"]:
+            warnings.append("The two selected sources have identical sequences.")
+        for role, source in (("Heavy", heavy), ("Light", light)):
+            if any(feature.get("type") == "CDS" and feature.get("translation_issue")
+                   for feature in source["features"]):
+                warnings.append(f"{role} source has a CDS translation issue; review its annotation before use.")
+        signature_data = dict(heavy=heavy_snapshot, light=light_snapshot,
+                              candidate_label=candidate_label, intent=intent)
+        signature = hashlib.sha256(json.dumps(signature_data, ensure_ascii=False, sort_keys=True,
+            separators=(",", ":"), allow_nan=False).encode("utf-8")).hexdigest()
+        return dict(heavy=heavy, light=light, heavy_source=heavy_snapshot, light_source=light_snapshot,
+                    candidate_label=candidate_label, intent=intent, kind=heavy["kind"], warnings=warnings,
+                    signature=signature)
+
+    def design_chain_pair_preview(self, session, heavy_source_id, light_source_id, candidate_label, intent):
+        with self._lock:
+            pair = self._prepare_chain_pair(session, heavy_source_id, light_source_id, candidate_label, intent)
+            def translations(source):
+                return [dict(label=feature.get("label") or f"CDS {index + 1}",
+                             translation=feature.get("translation", ""),
+                             issue=feature.get("translation_issue", ""))
+                        for index, feature in enumerate(source["features"]) if feature.get("type") == "CDS"]
+            def annotations(source):
+                return [dict(type=feature.get("type", "Feature"), label=feature.get("label", ""),
+                             location=feature.get("location", ""))
+                        for feature in source["features"]]
+        return dict(candidate_label=pair["candidate_label"], intent=pair["intent"], kind=pair["kind"],
+                    heavy=dict(pair["heavy_source"], sequence=pair["heavy"]["seq"],
+                               feature_summary=annotations(pair["heavy"]),
+                               cds_translations=translations(pair["heavy"])),
+                    light=dict(pair["light_source"], sequence=pair["light"]["seq"],
+                               feature_summary=annotations(pair["light"]),
+                               cds_translations=translations(pair["light"])),
+                    warnings=pair["warnings"], signature=pair["signature"])
+
+    def design_chain_pair_commit(self, session, heavy_source_id, light_source_id, candidate_label, intent,
+                                 preview_signature):
+        from urllib.parse import quote
+
+        with self._lock:
+            pair = self._prepare_chain_pair(session, heavy_source_id, light_source_id, candidate_label, intent)
+            if not isinstance(preview_signature, str) or preview_signature != pair["signature"]:
+                raise ValueError("A source or pairing field changed after review. Preview the pair again.")
+            pair_id = uuid4().hex
+            heavy, light = pair["heavy"], pair["light"]
+            records = []
+            for role, source in (("Heavy", heavy), ("Light", light)):
+                records.append(dict(candidate=pair["candidate_label"], component=role + " chain",
+                                    kind=pair["kind"], sequence=source["seq"],
+                                    features=source["features"], topology=source.get("topology")))
+            raw_lines = []
+            for role, source_snapshot, source in (("Heavy", pair["heavy_source"], heavy),
+                                                  ("Light", pair["light_source"], light)):
+                raw_lines.append(
+                    f">chain={role.lower()} source={quote(str(source_snapshot['id']), safe='')} "
+                    f"source_sha256={source_snapshot['hash']} sequence_sha256={source_snapshot['sequence_sha256']}\n"
+                    + "\n".join(source["seq"][index:index + 80]
+                                for index in range(0, len(source["seq"]), 80)))
+            raw = ("\n".join(raw_lines) + "\n").encode("ascii")
+            if len(raw) > 24 * 1024 * 1024:
+                raise ValueError("The paired FASTA exceeds the 24 MiB local record limit.")
+            packet = dict(mode="sequence", sha=hashlib.sha256(raw).hexdigest(), raw=raw,
+                          filename="chain-pair-assembly.fasta", records=records)
+            created = project.now()
+
+            def history_record(role, source_snapshot, sequence, partner_snapshot):
+                return dict(base_dataset=source_snapshot["dataset"],
+                            base_candidate=source_snapshot.get("candidate_label", ""),
+                            base_label=source_snapshot["label"], base_hash=source_snapshot["hash"],
+                            base_sequence=sequence, kind=pair["kind"], created=created,
+                            intent=pair["intent"], operations=[],
+                            chain_pair=dict(pair_id=pair_id, role=role,
+                                            candidate_label=pair["candidate_label"],
+                                            source=source_snapshot, partner=partner_snapshot,
+                                            warnings=pair["warnings"]))
+
+            design_records = [history_record("Heavy", pair["heavy_source"], heavy["seq"], pair["light_source"]),
+                              history_record("Light", pair["light_source"], light["seq"], pair["heavy_source"])]
+            try:
+                component_ids = project.commit(self._path, packet, design_records=design_records)
+            except sqlite3.IntegrityError as error:
+                if error.sqlite_errorcode == sqlite3.SQLITE_CONSTRAINT_UNIQUE:
+                    raise ValueError("The candidate or a chain component already exists. No rows were saved.") from error
+                raise
+            self._comparison = None
+            self._reference_comparison = None
+            self._comparison_version += 1
+            self._reference_version += 1
+            response = dict(project=self.current(), pair_id=pair_id,
+                            candidate_label=pair["candidate_label"], component_ids=component_ids,
+                            warnings=pair["warnings"], kind=pair["kind"])
+        self._broadcast_project_change(session)
+        return response
 
     def _verify_design_cdr_sources(self, session, base, operations):
         if not isinstance(operations, list):
@@ -857,6 +989,60 @@ class Desktop:
             if dest.suffix.lower() not in {".fa", ".faa", ".fna", ".fasta"} or dest.resolve() == self._path.resolve():
                 raise ValueError("Choose a FASTA filename separate from the Project.")
             self._write_local_file(dest, data)
+            return True
+
+    def export_design_chain_pair_fasta(self, session, pair_id):
+        from urllib.parse import quote
+
+        with self._lock:
+            self._check(session)
+            with project.connection(self._path) as db:
+                history_row = db.execute("SELECT value FROM meta WHERE key='design_history'").fetchone()
+            history = json.loads(history_row[0]) if history_row else []
+            records = [row for row in history if row.get("chain_pair", {}).get("pair_id") == pair_id]
+            if len(records) != 2 or {row.get("chain_pair", {}).get("role") for row in records} != {"Heavy", "Light"}:
+                raise ValueError("The saved Heavy/Light pair is unavailable or incomplete.")
+            records.sort(key=lambda row: 0 if row["chain_pair"]["role"] == "Heavy" else 1)
+            kinds = {row.get("kind") for row in records}
+            if len(kinds) != 1 or next(iter(kinds)) not in {"AA", "DNA"}:
+                raise ValueError("The saved chain pair has inconsistent molecule types.")
+            candidate_label = records[0]["chain_pair"].get("candidate_label", "")
+            if not candidate_label or any(row["chain_pair"].get("candidate_label") != candidate_label
+                                          for row in records):
+                raise ValueError("The saved chain pair candidate is inconsistent.")
+            output = []
+            for record in records:
+                detail = project.component_detail(self._path, record["component"])
+                chain_pair = record["chain_pair"]
+                source = chain_pair.get("source", {})
+                sequence_hash = hashlib.sha256(detail["seq"].encode("ascii")).hexdigest()
+                feature_bytes = json.dumps(detail["features"], ensure_ascii=False, sort_keys=True,
+                                           separators=(",", ":"), allow_nan=False).encode("utf-8")
+                feature_hash = hashlib.sha256(feature_bytes).hexdigest()
+                if (detail["seq"] != record.get("base_sequence") or
+                        sequence_hash != source.get("sequence_sha256") or
+                        feature_hash != source.get("features_sha256") or detail["kind"] != record["kind"]):
+                    raise ValueError("A saved chain or annotation changed. Paired FASTA export was stopped.")
+                role = chain_pair["role"].lower()
+                output.append((f">pair_id={quote(pair_id, safe='')} role={role} "
+                               f"candidate={quote(candidate_label, safe='')} "
+                               f"component={quote(detail['label'], safe='')} "
+                               f"source={quote(str(source.get('id', '')), safe='')} "
+                               f"source_sha256={source.get('hash', '')} "
+                               f"sequence_sha256={sequence_hash}", detail["seq"]))
+            ext = ".faa" if next(iter(kinds)) == "AA" else ".fna"
+            dest = self._choose(True, ("FASTA (*.fa;*.faa;*.fna;*.fasta)",), candidate_label + ext)
+            if dest is None:
+                return False
+            protected_paths = {path.resolve() for path in (self._path, self._library_path) if path is not None}
+            if dest.suffix.lower() not in {".fa", ".faa", ".fna", ".fasta"} or dest.resolve() in protected_paths:
+                raise ValueError("Choose a FASTA filename separate from the Project and Library datasets.")
+            data = "\n".join(header + "\n" + "\n".join(sequence[index:index + 80]
+                           for index in range(0, len(sequence), 80)) for header, sequence in output) + "\n"
+            encoded = data.encode("ascii")
+            if len(encoded) > 24 * 1024 * 1024:
+                raise ValueError("The paired FASTA exceeds the 24 MiB local record limit.")
+            self._write_local_file(dest, encoded)
             return True
 
     def export_design_genbank(self, session, base, operations, intent, component_label):
