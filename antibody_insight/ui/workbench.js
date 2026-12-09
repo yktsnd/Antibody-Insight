@@ -77,6 +77,21 @@ function openCandidateDetails(candidate) {
   for(const [key,id] of candidateMetadataInputs)by(id).value=details[key]||"";
   by("candidateDetailsDialog").showModal();
 }
+function candidateTextSearchCorpus(candidate, parts) {
+  const componentIds=new Set(parts.map(part=>part.id));
+  const history=(project?.design_history||[]).filter(record=>componentIds.has(record.component));
+  const designText=history.flatMap(record=>[
+    record.intent,record.base_dataset,record.base_label,
+    ...(record.operations||[]).flatMap(operation=>[
+      operation.type,operation.reason,operation.source?.label
+    ]),
+    record.chain_pair?.role,record.chain_pair?.candidate_label,
+    record.chain_pair?.source?.label,record.chain_pair?.partner?.label
+  ]);
+  return [candidate.label,...parts.map(part=>part.label),
+    ...Object.values(candidate.molecular_details||{}),...designText]
+    .filter(value=>typeof value==="string").join("\n").toLowerCase();
+}
 async function setProject(data) {
   const keepAaindexPanelOpen=by("aaindexCdrPanel")?.open===true;
   ticket++; refTicket++; modelTicket++; referenceTicket++;
@@ -237,7 +252,7 @@ function drawTree() {
   const scroll=tree.scrollLeft;
   tree.replaceChildren();
   if (!project) return;
-  const needle = by("filter").value.toLowerCase();
+  const needle = by("filter").value.trim().toLowerCase();
   const groups = new Map();
   for (const component of project.components) {
     if (!groups.has(component.candidate)) groups.set(component.candidate,[]);
@@ -249,10 +264,12 @@ function drawTree() {
   const header=node("div");header.className="matrix-head";
   header.append(node("span","Candidate"),...keys.map(matrixColumn));
   tree.append(header);
+  let visibleCandidates=0;
   for (const c of matrixSort(project.candidates,values)) {
     const parts = componentMatrixSort(groups.get(c.id) || [],componentValues,
       view.tableSort?.key,view.tableSort?.desc);
-    if (![c.label,...parts.map(x=>x.label)].some(s => s.toLowerCase().includes(needle))) continue;
+    if (needle&&!candidateTextSearchCorpus(c,parts).includes(needle)) continue;
+    visibleCandidates++;
     const group = node("details"), head = node("summary");
     group.className = "candidate"; group.dataset.key = c.id;
     group.open = open.has(c.id) || parts.some(p=>p.id===view.component) || project.candidates.length <= 5;
@@ -293,6 +310,8 @@ function drawTree() {
     }
     tree.append(group);
   }
+  by("count").textContent=needle?`${visibleCandidates}/${project.candidates.length}`:String(project.candidates.length);
+  if(needle&&!visibleCandidates){const empty=node("p","No matching candidates.");empty.className="filter-empty";tree.append(empty);}
   tree.scrollLeft=scroll;
   paintMatrixSelection();
 }

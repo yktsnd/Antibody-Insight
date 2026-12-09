@@ -1,0 +1,392 @@
+{
+  "pass": true,
+  "source": "Synthetic sequences and explicitly synthetic display values; not scientific results",
+  "candidate_component_counts": {
+    "Synthetic IgG": 2,
+    "Synthetic VHH": 1,
+    "Synthetic multispecific": 4,
+    "Synthetic ADC": 2
+  },
+  "codon_metrics": {
+    "690b92c80d914477b4a2cd6f6b73e4dd": {
+      "CAI": 0.7767744279559302,
+      "tAI": 0.32784177055750746
+    },
+    "c891e05e2e7441518cdb33e1da5bc84b": {
+      "CAI": 0.7046330646693618,
+      "tAI": 0.2577744210739598
+    },
+    "a47eaf3960c54db09499b375e7fd9d4e": {
+      "CAI": 0.7767744279559302,
+      "tAI": 0.32784177055750746
+    },
+    "8911bc433e6c4e519b43a65cc88e8cbb": {
+      "CAI": 0.7046330646693618,
+      "tAI": 0.2577744210739598
+    },
+    "665a1d4367d8453f906ccdb8e0c01102": {
+      "CAI": 0.8710206679688539,
+      "tAI": 0.3201498782435074
+    },
+    "3ed8f146aec9454892fd164573f9e3a3": {
+      "CAI": 0.8710206679688539,
+      "tAI": 0.3201498782435074
+    },
+    "02a33be264834d8291de936a5adb01ba": {
+      "CAI": 0.7046330646693618,
+      "tAI": 0.2577744210739598
+    }
+  },
+  "candidate_molecular_details": {
+    "molecule_format": "Synthetic IgG ADC",
+    "payload": "Synthetic payload description; not experimental data",
+    "linker": "Synthetic linker description",
+    "conjugation_sites": "Heavy-chain K248 (numbering as reported)",
+    "dar_distribution": "DAR 0: 10%; DAR 2: 40%; DAR 4: 50%",
+    "source": "Synthetic replay fixture",
+    "conditions": "No experimental conditions; fixture only",
+    "notes": "Retain the reported notation verbatim."
+  },
+  "limitations": [
+    "All ADC text is a synthetic fixture, not evidence about a real antibody or ADC.",
+    "Site numbering is retained as reported but is not mapped to sequence or structure.",
+    "DAR is stored as descriptive distribution text; no chemical structure or DAR inference is performed.",
+    "Q22 glycosylation, PTM, terminal processing, antigen and interaction annotations remain outside this replay."
+  ],
+  "runs": {
+    "source": {
+      "initial": {
+        "pass": true,
+        "webview": "158.0.4370.61",
+        "errors": [],
+        "observations": {},
+        "displayed": {
+          "candidate_molecular_details": {
+            "molecule_format": "Synthetic IgG ADC",
+            "payload": "Synthetic payload description; not experimental data",
+            "linker": "Synthetic linker description",
+            "conjugation_sites": "Heavy-chain K248 (numbering as reported)",
+            "dar_distribution": "DAR 0: 10%; DAR 2: 40%; DAR 4: 50%",
+            "source": "Synthetic replay fixture",
+            "conditions": "No experimental conditions; fixture only",
+            "notes": "Retain the reported notation verbatim."
+          },
+          "details_screenshot": "source-initial-molecular-details.png",
+          "reopened": false,
+          "candidate_rows": {
+            "Synthetic IgG": {
+              "[\"Fixture parent value\",\"fixture units\",\"Computed\",\"not experimental\",\"component hierarchy replay\"]": "1 fixture units",
+              "[\"CAI\",\"index\",\"Sequence computed\",\"Host: Human \u00b7 CAI: RefSeq genome-wide (CoCoPUTs 537) \u00b7 tAI: genomic tRNA copies (GtRNAdb R22 GRCh38/hg38) \u00b7 genetic code 1 \u00b7 whole CDS\",\"Antibody Insight sequence analysis\",\"Whole CDS\"]": "\u2014",
+              "[\"tAI\",\"index\",\"Sequence computed\",\"Host: Human \u00b7 CAI: RefSeq genome-wide (CoCoPUTs 537) \u00b7 tAI: genomic tRNA copies (GtRNAdb R22 GRCh38/hg38) \u00b7 genetic code 1 \u00b7 whole CDS\",\"Antibody Insight sequence analysis\",\"Whole CDS\"]": "\u2014"
+            },
+            "Synthetic VHH": {
+              "[\"Fixture parent value\",\"fixture units\",\"Computed\",\"not experimental\",\"component hierarchy replay\"]": "2 fixture units",
+              "[\"CAI\",\"index\",\"Sequence computed\",\"Host: Human \u00b7 CAI: RefSeq genome-wide (CoCoPUTs 537) \u00b7 tAI: genomic tRNA copies (GtRNAdb R22 GRCh38/hg38) \u00b7 genetic code 1 \u00b7 whole CDS\",\"Antibody Insight sequence analysis\",\"Whole CDS\"]": "\u2014",
+              "[\"tAI\",\"index\",\"Sequence computed\",\"Host: Human \u00b7 CAI: RefSeq genome-wide (CoCoPUTs 537) \u00b7 tAI: genomic tRNA copies (GtRNAdb R22 GRCh38/hg38) \u00b7 genetic code 1 \u00b7 whole CDS\",\"Antibody Insight sequence analysis\",\"Whole CDS\"]": "\u2014"
+            },
+            "Synthetic multispecific": {
+              "[\"Fixture parent value\",\"fixture units\",\"Computed\",\"not experimental\",\"component hierarchy replay\"]": "3 fixture units",
+              "[\"CAI\",\"index\",\"Sequence computed\",\"Host: Human \u00b7 CAI: RefSeq genome-wide (CoCoPUTs 537) \u00b7 tAI: genomic tRNA copies (GtRNAdb R22 GRCh38/hg38) \u00b7 genetic code 1 \u00b7 whole CDS\",\"Antibody Insight sequence analysis\",\"Whole CDS\"]": "\u2014",
+              "[\"tAI\",\"index\",\"Sequence computed\",\"Host: Human \u00b7 CAI: RefSeq genome-wide (CoCoPUTs 537) \u00b7 tAI: genomic tRNA copies (GtRNAdb R22 GRCh38/hg38) \u00b7 genetic code 1 \u00b7 whole CDS\",\"Antibody Insight sequence analysis\",\"Whole CDS\"]": "\u2014"
+            },
+            "Synthetic ADC": {
+              "[\"Fixture parent value\",\"fixture units\",\"Computed\",\"not experimental\",\"component hierarchy replay\"]": "4 fixture units",
+              "[\"CAI\",\"index\",\"Sequence computed\",\"Host: Human \u00b7 CAI: RefSeq genome-wide (CoCoPUTs 537) \u00b7 tAI: genomic tRNA copies (GtRNAdb R22 GRCh38/hg38) \u00b7 genetic code 1 \u00b7 whole CDS\",\"Antibody Insight sequence analysis\",\"Whole CDS\"]": "\u2014",
+              "[\"tAI\",\"index\",\"Sequence computed\",\"Host: Human \u00b7 CAI: RefSeq genome-wide (CoCoPUTs 537) \u00b7 tAI: genomic tRNA copies (GtRNAdb R22 GRCh38/hg38) \u00b7 genetic code 1 \u00b7 whole CDS\",\"Antibody Insight sequence analysis\",\"Whole CDS\"]": "\u2014"
+            }
+          },
+          "component_rows": {
+            "690b92c80d914477b4a2cd6f6b73e4dd": {
+              "candidate": "Synthetic IgG",
+              "label": "Heavy chain DNA",
+              "values": {
+                "CAI": "0.776774427956 index",
+                "tAI": "0.327841770558 index"
+              }
+            },
+            "c891e05e2e7441518cdb33e1da5bc84b": {
+              "candidate": "Synthetic IgG",
+              "label": "Light chain DNA",
+              "values": {
+                "CAI": "0.704633064669 index",
+                "tAI": "0.257774421074 index"
+              }
+            },
+            "5c73dab774804d239f3b3f8afd7a7114": {
+              "candidate": "Synthetic VHH",
+              "label": "VHH amino-acid sequence",
+              "values": {
+                "CAI": "\u2014",
+                "tAI": "\u2014"
+              }
+            },
+            "a47eaf3960c54db09499b375e7fd9d4e": {
+              "candidate": "Synthetic multispecific",
+              "label": "Binding domain A DNA",
+              "values": {
+                "CAI": "0.776774427956 index",
+                "tAI": "0.327841770558 index"
+              }
+            },
+            "8911bc433e6c4e519b43a65cc88e8cbb": {
+              "candidate": "Synthetic multispecific",
+              "label": "Binding domain B DNA",
+              "values": {
+                "CAI": "0.704633064669 index",
+                "tAI": "0.257774421074 index"
+              }
+            },
+            "665a1d4367d8453f906ccdb8e0c01102": {
+              "candidate": "Synthetic multispecific",
+              "label": "Common light chain DNA",
+              "values": {
+                "CAI": "0.871020667969 index",
+                "tAI": "0.320149878244 index"
+              }
+            },
+            "4b4fe33751504d8c85651864d4d594fb": {
+              "candidate": "Synthetic multispecific",
+              "label": "Unscored construct fragment",
+              "values": {
+                "CAI": "\u2014",
+                "tAI": "\u2014"
+              }
+            },
+            "3ed8f146aec9454892fd164573f9e3a3": {
+              "candidate": "Synthetic ADC",
+              "label": "Antibody heavy chain DNA",
+              "values": {
+                "CAI": "0.871020667969 index",
+                "tAI": "0.320149878244 index"
+              }
+            },
+            "02a33be264834d8291de936a5adb01ba": {
+              "candidate": "Synthetic ADC",
+              "label": "Antibody light chain DNA",
+              "values": {
+                "CAI": "0.704633064669 index",
+                "tAI": "0.257774421074 index"
+              }
+            }
+          },
+          "metrics": {
+            "Fixture parent value": "[\"Fixture parent value\",\"fixture units\",\"Computed\",\"not experimental\",\"component hierarchy replay\"]",
+            "CAI": "[\"CAI\",\"index\",\"Sequence computed\",\"Host: Human \u00b7 CAI: RefSeq genome-wide (CoCoPUTs 537) \u00b7 tAI: genomic tRNA copies (GtRNAdb R22 GRCh38/hg38) \u00b7 genetic code 1 \u00b7 whole CDS\",\"Antibody Insight sequence analysis\",\"Whole CDS\"]",
+            "tAI": "[\"tAI\",\"index\",\"Sequence computed\",\"Host: Human \u00b7 CAI: RefSeq genome-wide (CoCoPUTs 537) \u00b7 tAI: genomic tRNA copies (GtRNAdb R22 GRCh38/hg38) \u00b7 genetic code 1 \u00b7 whole CDS\",\"Antibody Insight sequence analysis\",\"Whole CDS\"]"
+          },
+          "synthetic_fixture": true,
+          "text_search": {
+            "notes_query": "REPORTED NOTATION",
+            "notes_match": "Synthetic ADC",
+            "design_intent_query": "paratope variants",
+            "design_intent_match": "Synthetic VHH",
+            "sequence_like_text_query": "ATG",
+            "sequence_like_text_matches": 0,
+            "case_insensitive": true,
+            "selection_unchanged": true,
+            "matching_parent_child_rows_preserved": 2
+          },
+          "component_sort": "CAI descending inside each candidate; missing values last; candidate order unchanged",
+          "dna_sequence_search": {
+            "motif": "ATG",
+            "match_positions": [
+              1,
+              8,
+              31
+            ],
+            "highlighted_bases": 3,
+            "text_filter_matches": 0
+          },
+          "selected_range_search": {
+            "range_1_10_hits": [
+              1,
+              8
+            ],
+            "next_match_position": 8,
+            "previous_match_position": 1,
+            "range_persists_after_navigation": true,
+            "range_1_7_hits": [
+              1
+            ],
+            "boundary_spanning_hits_excluded": true,
+            "range_selected_by_pointer_drag": true,
+            "screenshot": "source-initial-selected-range-search.png"
+          },
+          "amino_acid_sequence_search": {
+            "motif": "MADE",
+            "matches": "1/1",
+            "highlighted_residues": 4
+          },
+          "selected_range_without_selection": "Shows a request to select a range; no search is run",
+          "sequence_search_no_match": "0 matches; no position is selected by the query"
+        }
+      },
+      "reopen": {
+        "pass": true,
+        "webview": "158.0.4370.61",
+        "errors": [],
+        "observations": {},
+        "displayed": {
+          "candidate_molecular_details": {
+            "molecule_format": "Synthetic IgG ADC",
+            "payload": "Synthetic payload description; not experimental data",
+            "linker": "Synthetic linker description",
+            "conjugation_sites": "Heavy-chain K248 (numbering as reported)",
+            "dar_distribution": "DAR 0: 10%; DAR 2: 40%; DAR 4: 50%",
+            "source": "Synthetic replay fixture",
+            "conditions": "No experimental conditions; fixture only",
+            "notes": "Retain the reported notation verbatim."
+          },
+          "details_screenshot": "source-reopen-molecular-details.png",
+          "reopened": true,
+          "candidate_rows": {
+            "Synthetic IgG": {
+              "[\"Fixture parent value\",\"fixture units\",\"Computed\",\"not experimental\",\"component hierarchy replay\"]": "1 fixture units",
+              "[\"CAI\",\"index\",\"Sequence computed\",\"Host: Human \u00b7 CAI: RefSeq genome-wide (CoCoPUTs 537) \u00b7 tAI: genomic tRNA copies (GtRNAdb R22 GRCh38/hg38) \u00b7 genetic code 1 \u00b7 whole CDS\",\"Antibody Insight sequence analysis\",\"Whole CDS\"]": "\u2014",
+              "[\"tAI\",\"index\",\"Sequence computed\",\"Host: Human \u00b7 CAI: RefSeq genome-wide (CoCoPUTs 537) \u00b7 tAI: genomic tRNA copies (GtRNAdb R22 GRCh38/hg38) \u00b7 genetic code 1 \u00b7 whole CDS\",\"Antibody Insight sequence analysis\",\"Whole CDS\"]": "\u2014"
+            },
+            "Synthetic VHH": {
+              "[\"Fixture parent value\",\"fixture units\",\"Computed\",\"not experimental\",\"component hierarchy replay\"]": "2 fixture units",
+              "[\"CAI\",\"index\",\"Sequence computed\",\"Host: Human \u00b7 CAI: RefSeq genome-wide (CoCoPUTs 537) \u00b7 tAI: genomic tRNA copies (GtRNAdb R22 GRCh38/hg38) \u00b7 genetic code 1 \u00b7 whole CDS\",\"Antibody Insight sequence analysis\",\"Whole CDS\"]": "\u2014",
+              "[\"tAI\",\"index\",\"Sequence computed\",\"Host: Human \u00b7 CAI: RefSeq genome-wide (CoCoPUTs 537) \u00b7 tAI: genomic tRNA copies (GtRNAdb R22 GRCh38/hg38) \u00b7 genetic code 1 \u00b7 whole CDS\",\"Antibody Insight sequence analysis\",\"Whole CDS\"]": "\u2014"
+            },
+            "Synthetic multispecific": {
+              "[\"Fixture parent value\",\"fixture units\",\"Computed\",\"not experimental\",\"component hierarchy replay\"]": "3 fixture units",
+              "[\"CAI\",\"index\",\"Sequence computed\",\"Host: Human \u00b7 CAI: RefSeq genome-wide (CoCoPUTs 537) \u00b7 tAI: genomic tRNA copies (GtRNAdb R22 GRCh38/hg38) \u00b7 genetic code 1 \u00b7 whole CDS\",\"Antibody Insight sequence analysis\",\"Whole CDS\"]": "\u2014",
+              "[\"tAI\",\"index\",\"Sequence computed\",\"Host: Human \u00b7 CAI: RefSeq genome-wide (CoCoPUTs 537) \u00b7 tAI: genomic tRNA copies (GtRNAdb R22 GRCh38/hg38) \u00b7 genetic code 1 \u00b7 whole CDS\",\"Antibody Insight sequence analysis\",\"Whole CDS\"]": "\u2014"
+            },
+            "Synthetic ADC": {
+              "[\"Fixture parent value\",\"fixture units\",\"Computed\",\"not experimental\",\"component hierarchy replay\"]": "4 fixture units",
+              "[\"CAI\",\"index\",\"Sequence computed\",\"Host: Human \u00b7 CAI: RefSeq genome-wide (CoCoPUTs 537) \u00b7 tAI: genomic tRNA copies (GtRNAdb R22 GRCh38/hg38) \u00b7 genetic code 1 \u00b7 whole CDS\",\"Antibody Insight sequence analysis\",\"Whole CDS\"]": "\u2014",
+              "[\"tAI\",\"index\",\"Sequence computed\",\"Host: Human \u00b7 CAI: RefSeq genome-wide (CoCoPUTs 537) \u00b7 tAI: genomic tRNA copies (GtRNAdb R22 GRCh38/hg38) \u00b7 genetic code 1 \u00b7 whole CDS\",\"Antibody Insight sequence analysis\",\"Whole CDS\"]": "\u2014"
+            }
+          },
+          "component_rows": {
+            "690b92c80d914477b4a2cd6f6b73e4dd": {
+              "candidate": "Synthetic IgG",
+              "label": "Heavy chain DNA",
+              "values": {
+                "CAI": "0.776774427956 index",
+                "tAI": "0.327841770558 index"
+              }
+            },
+            "c891e05e2e7441518cdb33e1da5bc84b": {
+              "candidate": "Synthetic IgG",
+              "label": "Light chain DNA",
+              "values": {
+                "CAI": "0.704633064669 index",
+                "tAI": "0.257774421074 index"
+              }
+            },
+            "5c73dab774804d239f3b3f8afd7a7114": {
+              "candidate": "Synthetic VHH",
+              "label": "VHH amino-acid sequence",
+              "values": {
+                "CAI": "\u2014",
+                "tAI": "\u2014"
+              }
+            },
+            "a47eaf3960c54db09499b375e7fd9d4e": {
+              "candidate": "Synthetic multispecific",
+              "label": "Binding domain A DNA",
+              "values": {
+                "CAI": "0.776774427956 index",
+                "tAI": "0.327841770558 index"
+              }
+            },
+            "8911bc433e6c4e519b43a65cc88e8cbb": {
+              "candidate": "Synthetic multispecific",
+              "label": "Binding domain B DNA",
+              "values": {
+                "CAI": "0.704633064669 index",
+                "tAI": "0.257774421074 index"
+              }
+            },
+            "665a1d4367d8453f906ccdb8e0c01102": {
+              "candidate": "Synthetic multispecific",
+              "label": "Common light chain DNA",
+              "values": {
+                "CAI": "0.871020667969 index",
+                "tAI": "0.320149878244 index"
+              }
+            },
+            "4b4fe33751504d8c85651864d4d594fb": {
+              "candidate": "Synthetic multispecific",
+              "label": "Unscored construct fragment",
+              "values": {
+                "CAI": "\u2014",
+                "tAI": "\u2014"
+              }
+            },
+            "3ed8f146aec9454892fd164573f9e3a3": {
+              "candidate": "Synthetic ADC",
+              "label": "Antibody heavy chain DNA",
+              "values": {
+                "CAI": "0.871020667969 index",
+                "tAI": "0.320149878244 index"
+              }
+            },
+            "02a33be264834d8291de936a5adb01ba": {
+              "candidate": "Synthetic ADC",
+              "label": "Antibody light chain DNA",
+              "values": {
+                "CAI": "0.704633064669 index",
+                "tAI": "0.257774421074 index"
+              }
+            }
+          },
+          "metrics": {
+            "Fixture parent value": "[\"Fixture parent value\",\"fixture units\",\"Computed\",\"not experimental\",\"component hierarchy replay\"]",
+            "CAI": "[\"CAI\",\"index\",\"Sequence computed\",\"Host: Human \u00b7 CAI: RefSeq genome-wide (CoCoPUTs 537) \u00b7 tAI: genomic tRNA copies (GtRNAdb R22 GRCh38/hg38) \u00b7 genetic code 1 \u00b7 whole CDS\",\"Antibody Insight sequence analysis\",\"Whole CDS\"]",
+            "tAI": "[\"tAI\",\"index\",\"Sequence computed\",\"Host: Human \u00b7 CAI: RefSeq genome-wide (CoCoPUTs 537) \u00b7 tAI: genomic tRNA copies (GtRNAdb R22 GRCh38/hg38) \u00b7 genetic code 1 \u00b7 whole CDS\",\"Antibody Insight sequence analysis\",\"Whole CDS\"]"
+          },
+          "synthetic_fixture": true,
+          "text_search": {
+            "notes_query": "REPORTED NOTATION",
+            "notes_match": "Synthetic ADC",
+            "design_intent_query": "paratope variants",
+            "design_intent_match": "Synthetic VHH",
+            "sequence_like_text_query": "ATG",
+            "sequence_like_text_matches": 0,
+            "case_insensitive": true,
+            "selection_unchanged": true,
+            "matching_parent_child_rows_preserved": 2
+          },
+          "component_sort": "CAI descending inside each candidate; missing values last; candidate order unchanged",
+          "dna_sequence_search": {
+            "motif": "ATG",
+            "match_positions": [
+              1,
+              8,
+              31
+            ],
+            "highlighted_bases": 3,
+            "text_filter_matches": 0
+          },
+          "selected_range_search": {
+            "range_1_10_hits": [
+              1,
+              8
+            ],
+            "next_match_position": 8,
+            "previous_match_position": 1,
+            "range_persists_after_navigation": true,
+            "range_1_7_hits": [
+              1
+            ],
+            "boundary_spanning_hits_excluded": true,
+            "range_selected_by_pointer_drag": true,
+            "screenshot": "source-reopen-selected-range-search.png"
+          },
+          "amino_acid_sequence_search": {
+            "motif": "MADE",
+            "matches": "1/1",
+            "highlighted_residues": 4
+          },
+          "selected_range_without_selection": "Shows a request to select a range; no search is run",
+          "sequence_search_no_match": "0 matches; no position is selected by the query"
+        }
+      }
+    }
+  }
+}

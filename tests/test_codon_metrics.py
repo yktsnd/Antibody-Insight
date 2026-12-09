@@ -94,7 +94,7 @@ def test_saved_codon_indices_are_reusable_and_plot_linked_to_the_exact_component
     assert again["id"] == saved["id"]
     overview = project.summary(db)
     computed = [row for row in overview["observations"] if row["kind"] == "Sequence computed"]
-    scoped_region = f"{detail['label']} · Whole CDS"
+    scoped_region = "Whole CDS"
     assert {(row["metric"], row["candidate"], row["component"], row["feature_index"], row["region"])
             for row in computed} == {
                 ("CAI", detail["candidate"], detail["id"], index, scoped_region),
@@ -107,7 +107,7 @@ def test_saved_codon_indices_are_reusable_and_plot_linked_to_the_exact_component
     assert sum(row["count"] for row in persisted[0]["codon_usage"]) == result["codon_count"]
 
 
-def test_codon_feature_series_keep_heavy_and_light_chain_scopes_separate(tmp_path):
+def test_codon_feature_series_share_metric_column_but_keep_component_identity(tmp_path):
     db = tmp_path / "paired chains.ais"
     source = imports.parse_file(FIXTURES / "cds_plus.gb")
     template = source["records"][0]
@@ -126,8 +126,10 @@ def test_codon_feature_series_keep_heavy_and_light_chain_scopes_separate(tmp_pat
         observations, _summaries = project.measurements(connection)
     cai_rows = [row for row in observations if row["metric"] == "CAI"]
     assert len(cai_rows) == 2
-    assert {row["region"] for row in cai_rows} == {
-        "Heavy chain DNA · Whole CDS", "Light chain DNA · Whole CDS"}
+    assert {row["region"] for row in cai_rows} == {"Whole CDS"}
+    assert len({row["component"] for row in cai_rows}) == 2
+    assert {row["sample"].split(" · ")[0] for row in cai_rows} == {
+        "Heavy chain DNA", "Light chain DNA"}
 
 
 def test_desktop_reuses_exact_saved_analysis_before_calculation_and_separates_host(tmp_path, monkeypatch):

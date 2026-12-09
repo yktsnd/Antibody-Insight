@@ -557,7 +557,14 @@ function updateSequenceSearch(){
   const key=project?.session+"|"+view?.component;
   if(motifKey!==key){
     motifKey=key;by("motif").value="";
+    by("motifScope").value="whole";
     motifResult=null;by("matchCount").textContent="";
+  }
+  if(motifResult?.scope==="selection"){
+    const range=activeSequenceRange(), previous=motifResult.range;
+    if(!range||range.start!==previous?.start||range.end!==previous?.end){
+      motifResult=null;by("matchCount").textContent="";
+    }
   }
   by("previousMatch").disabled=!motifResult?.positions.length;
 }
@@ -574,14 +581,24 @@ function moveMotif(step){
     field.setCustomValidity("Enter the exact letters to find.");
     field.reportValidity();return;
   }
-  if(motifResult?.query!==query){
+  const scope=by("motifScope").value, range=scope==="selection"?activeSequenceRange():null;
+  if(scope==="selection"&&!range){
+    motifResult=null;by("matchCount").textContent="Select a sequence range first.";
+    by("previousMatch").disabled=true;drawSequence();return;
+  }
+  const scopeKey=JSON.stringify([query,scope,range?.start??null,range?.end??null]);
+  if(motifResult?.key!==scopeKey){
     const sequence=detail.seq, positions=[];
-    if(query.length<=sequence.length){
+    if(scope==="selection"){
+      const selected=sequence.slice(range.start-1,range.end);
+      for(let i=selected.indexOf(query);i>=0;i=selected.indexOf(query,i+1))positions.push(range.start+i);
+    }else if(query.length<=sequence.length){
       const search=detail.topology==="circular"?sequence+sequence.slice(0,query.length-1):sequence;
       for(let i=search.indexOf(query);i>=0&&i<sequence.length;i=search.indexOf(query,i+1))positions.push(i+1);
     }
     const after=positions.findIndex(position=>position>=view.position);
-    motifResult={query,positions,index:after<0?0:after,length:query.length};
+    motifResult={key:scopeKey,query,positions,index:after<0?0:after,length:query.length,
+      scope,range:range?{...range}:null};
   }else if(motifResult.positions.length){
     motifResult.index=(motifResult.index+step+motifResult.positions.length)%motifResult.positions.length;
   }
@@ -591,12 +608,23 @@ function moveMotif(step){
   if(sequenceWindow().width>96){
     view.windowSpans??={};view.windowSpans[detail.id]=Math.min(96,detail.seq.length);
   }
-  at(positions[index]);
+  const position=positions[index];
+  if(motifResult.scope==="selection"){
+    clearFeatureSelectionOutside({start:position,end:position});
+    view.position=position;view.alignmentWindow=null;
+    if(view.codingLink)view.codingLink.sourceRange=null;
+    view.sequenceRange={component:detail.id,...motifResult.range};
+    drawSequence();highlight();save(residueViewFields).catch(report);
+  }else at(position);
 }
 by("sequenceSearch").onsubmit=event=>{event.preventDefault();moveMotif(1);};
 by("motif").oninput=()=>{
   by("motif").setCustomValidity("");motifResult=null;by("matchCount").textContent="";
   by("previousMatch").disabled=true;
+  by("sequenceBody").querySelectorAll(".motif-hit").forEach(cell=>cell.classList.remove("motif-hit"));
+};
+by("motifScope").onchange=()=>{
+  motifResult=null;by("matchCount").textContent="";by("previousMatch").disabled=true;
   by("sequenceBody").querySelectorAll(".motif-hit").forEach(cell=>cell.classList.remove("motif-hit"));
 };
 action("previousMatch",()=>moveMotif(-1));

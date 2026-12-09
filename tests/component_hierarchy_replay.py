@@ -10,7 +10,7 @@ from Bio.SeqRecord import SeqRecord
 from Bio import SeqIO
 from playwright.sync_api import expect
 
-from desktop_replay import run
+from desktop_replay import drag_sequence_range, run
 from antibody_insight import codon_metrics, imports, project
 
 
@@ -81,7 +81,16 @@ def import_component(path, candidate, label, variant, ordinal):
     item = packet["records"][0]
     item["candidate"] = candidate
     item["component"] = label
-    project.commit(path, packet)
+    design_record = None
+    if candidate == "Synthetic VHH":
+        design_record = {
+            "base_dataset": "Synthetic fixture",
+            "base_label": "Synthetic VHH source",
+            "base_hash": "synthetic-source-hash",
+            "intent": "Compare synthetic paratope variants",
+            "operations": [],
+        }
+    project.commit(path, packet, design_record=design_record)
     summary = project.summary(path)
     candidate_id = next(row["id"] for row in summary["candidates"] if row["label"] == candidate)
     component = next(row for row in summary["components"]
@@ -97,7 +106,15 @@ def import_component(path, candidate, label, variant, ordinal):
 
 
 def metric_keys(page):
-    return page.evaluate("""() => Object.fromEntries(metricGroups.map(([key,[row]]) => [row.metric,key]))""")
+    return page.evaluate("""() => {
+      const names=[...new Set(metricGroups.map(([, [row]])=>row.metric))];
+      return Object.fromEntries(names.map(name=>{
+        const values=name==="CAI"||name==="tAI"?componentMatrixValues:matrixValues;
+        const entry=metricGroups.find(([key,[row]])=>row.metric===name&&
+          [...values([key]).get(key).values()].some(rows=>rows.some(item=>item.value!=null)));
+        return [name,entry?.[0]];
+      }).filter(([,key])=>key));
+    }""")
 
 
 def exercise_factory(candidate_ids, components, expected, parent_values, reopen, screenshot):
@@ -144,15 +161,48 @@ def exercise_factory(candidate_ids, components, expected, parent_values, reopen,
             labels = page.locator("#metricColumns label")
             for index in range(labels.count()):
                 label = labels.nth(index)
-                text = label.inner_text()
-                if any(name in text for name in ("Fixture parent value", "CAI", "tAI")):
-                    label.locator("input").check()
+                key=page.evaluate("index => metricGroups[index][0]",index)
+                should_show=key in keys.values()
+                checkbox=label.locator("input")
+                if checkbox.is_checked()!=should_show:
+                    if should_show: checkbox.check()
+                    else: checkbox.uncheck()
             page.locator("#columnsDialog .close").click()
-        expect(page.locator("#tree .metric-column")).to_have_count(3)
+        expect(page.locator("#tree > .matrix-head .metric-column")).to_have_count(3)
         assert page.evaluate("metricColumns().length") == 3
 
         observed.update({"candidate_rows": {}, "component_rows": {}, "metrics": keys,
                         "synthetic_fixture": True, "reopened": reopen})
+
+        # Candidate text search and exact sequence search are separate controls.
+        text_search=page.locator("#filter")
+        expect(text_search).to_have_attribute("placeholder","Text search")
+        expect(text_search).to_have_attribute("aria-label","Search names, notes, and design intent")
+        selection_before_text=page.evaluate("view.component")
+        text_search.fill("REPORTED NOTATION")
+        expect(page.locator("#tree .candidate")).to_have_count(1)
+        adc_group=page.locator(f'.candidate[data-key="{candidate_ids["Synthetic ADC"]}"]')
+        expect(adc_group).to_be_visible()
+        adc_child_rows=adc_group.locator(":scope > .component-row").count()
+        assert adc_child_rows==len(components["Synthetic ADC"])
+        assert page.locator("#count").inner_text()=="1/4"
+        text_search.fill("paratope variants")
+        expect(page.locator("#tree .candidate")).to_have_count(1)
+        expect(page.locator(f'.candidate[data-key="{candidate_ids["Synthetic VHH"]}"]')).to_be_visible()
+        assert page.locator("#count").inner_text()=="1/4"
+        text_search.fill("ATG")
+        expect(page.locator("#tree .candidate")).to_have_count(0)
+        expect(page.locator("#tree .filter-empty")).to_have_text("No matching candidates.")
+        assert page.locator("#count").inner_text()=="0/4"
+        text_search.fill("")
+        expect(page.locator("#tree .candidate")).to_have_count(len(candidate_ids))
+        assert page.evaluate("view.component")==selection_before_text
+        observed["text_search"]={"notes_query":"REPORTED NOTATION","notes_match":"Synthetic ADC",
+            "design_intent_query":"paratope variants","design_intent_match":"Synthetic VHH",
+            "sequence_like_text_query":"ATG","sequence_like_text_matches":0,
+            "case_insensitive":True,"selection_unchanged":True,
+            "matching_parent_child_rows_preserved":adc_child_rows}
+
         sort_state = page.evaluate("view.tableSort")
         sort_desc = sort_state.get("desc", True) if isinstance(sort_state, dict) else True
         def expected_order(label):
@@ -201,7 +251,7 @@ def exercise_factory(candidate_ids, components, expected, parent_values, reopen,
                     "values": {metric: by_metric[keys[metric]]["value"] for metric in ("CAI", "tAI")},
                 }
 
-        headers = page.locator("#tree .metric-column")
+        headers = page.locator("#tree > .matrix-head .metric-column")
         cai_index = headers.evaluate_all("(els,key) => els.findIndex(row => row.dataset.metric===key)", keys["CAI"])
         assert cai_index >= 0
         sort_before = page.evaluate("view.tableSort")
@@ -226,6 +276,82 @@ def exercise_factory(candidate_ids, components, expected, parent_values, reopen,
         expect(page.locator("#identity")).to_contain_text("Heavy chain DNA")
         page.wait_for_function("view.component !== null")
         assert page.evaluate("view.component") == selected["id"]
+        text_search.fill("ATG")
+        expect(page.locator("#tree .candidate")).to_have_count(0)
+        page.locator("#motif").fill("ATG")
+        page.locator("#motif").press("Enter")
+        dna_positions=page.evaluate("""() => {
+          const positions=[],sequence=detail.seq,motif="ATG";
+          for(let index=sequence.indexOf(motif);index>=0;index=sequence.indexOf(motif,index+1))positions.push(index+1);
+          return positions;
+        }""")
+        assert len(dna_positions)>=2, dna_positions
+        expect(page.locator("#matchCount")).to_have_text(f"1/{len(dna_positions)}")
+        expect(page.locator("#sequenceBody .motif-hit")).to_have_count(3)
+        expect(page.locator("#pos")).to_have_value(str(dna_positions[0]))
+        page.locator('#sequenceSearch button[aria-label="Next motif match"]').click()
+        expect(page.locator("#matchCount")).to_have_text(f"2/{len(dna_positions)}")
+        expect(page.locator("#pos")).to_have_value(str(dna_positions[1]))
+        page.locator("#previousMatch").click()
+        expect(page.locator("#matchCount")).to_have_text(f"1/{len(dna_positions)}")
+        expect(page.locator("#pos")).to_have_value(str(dna_positions[0]))
+        page.locator("#motifScope").select_option("selection")
+        drag_sequence_range(page, 1, 10)
+        assert page.evaluate("view.sequenceRange") == {
+            "component": selected["id"], "start": 1, "end": 10,
+        }
+        page.locator("#motif").press("Enter")
+        expect(page.locator("#matchCount")).to_have_text("1/2")
+        expect(page.locator("#pos")).to_have_value("1")
+        assert page.evaluate("view.sequenceRange.start===1&&view.sequenceRange.end===10")
+        page.locator('#sequenceSearch button[aria-label="Next motif match"]').click()
+        expect(page.locator("#matchCount")).to_have_text("2/2")
+        expect(page.locator("#pos")).to_have_value("8")
+        assert page.evaluate("view.sequenceRange.start===1&&view.sequenceRange.end===10")
+        expect(page.locator("#sequenceBody .motif-hit")).to_have_count(3)
+        text_search.fill("")
+        selected_range_screenshot=screenshot.with_name(screenshot.stem+"-selected-range-search.png")
+        page.screenshot(path=str(selected_range_screenshot))
+        page.locator("#previousMatch").click()
+        expect(page.locator("#matchCount")).to_have_text("1/2")
+        expect(page.locator("#pos")).to_have_value("1")
+        assert page.evaluate("view.sequenceRange.start===1&&view.sequenceRange.end===10")
+        drag_sequence_range(page, 1, 7)
+        assert page.evaluate("view.sequenceRange.start===1&&view.sequenceRange.end===7")
+        expect(page.locator("#matchCount")).to_be_empty()
+        page.locator("#motif").press("Enter")
+        expect(page.locator("#matchCount")).to_have_text("1/1")
+        expect(page.locator("#pos")).to_have_value("1")
+        assert page.evaluate("view.sequenceRange.start===1&&view.sequenceRange.end===7")
+        observed["dna_sequence_search"]={"motif":"ATG","match_positions":dna_positions,
+                                          "highlighted_bases":3,
+                                          "text_filter_matches":0}
+        observed["selected_range_search"]={"range_1_10_hits":[1,8],"next_match_position":8,
+            "previous_match_position":1,"range_persists_after_navigation":True,"range_1_7_hits":[1],
+            "boundary_spanning_hits_excluded":True,"range_selected_by_pointer_drag":True,
+            "screenshot":selected_range_screenshot.name}
+        text_search.fill("")
+        vhh=components["Synthetic VHH"][0]
+        page.locator(f'#tree .component-row[data-key="{vhh["id"]}"] button.part').click()
+        expect(page.locator("#identity")).to_contain_text("VHH amino-acid sequence")
+        page.locator("#motif").fill("MADE")
+        page.locator("#motif").press("Enter")
+        expect(page.locator("#matchCount")).to_have_text("1/1")
+        expect(page.locator("#sequenceBody .motif-hit")).to_have_count(4)
+        observed["amino_acid_sequence_search"]={"motif":"MADE","matches":"1/1","highlighted_residues":4}
+        page.locator("#motifScope").select_option("selection")
+        page.locator("#motif").press("Enter")
+        expect(page.locator("#matchCount")).to_have_text("Select a sequence range first.")
+        observed["selected_range_without_selection"]="Shows a request to select a range; no search is run"
+        page.locator("#motifScope").select_option("whole")
+        page.locator("#motif").fill("YYYYYY")
+        page.locator("#motif").press("Enter")
+        expect(page.locator("#matchCount")).to_have_text("0 matches")
+        expect(page.locator("#sequenceBody .motif-hit")).to_have_count(0)
+        observed["sequence_search_no_match"]="0 matches; no position is selected by the query"
+        page.locator("#motif").fill("")
+        page.locator(f'#tree .component-row[data-key="{selected["id"]}"] button.part').click()
+        expect(page.locator("#identity")).to_contain_text("Heavy chain DNA")
         page.evaluate("async () => await save()")
         page.screenshot(path=str(screenshot))
         displayed.update(observed)
