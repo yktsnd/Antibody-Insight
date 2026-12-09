@@ -868,7 +868,7 @@ function drawSequence() {
     const list=node("details"), title=node("summary","Annotations ("+detail.features.length+")");
     list.append(title);
     for(const f of detail.features){
-      const line=node("div"), go=node("button",f.label+" · "+f.type);
+      const line=node("div"), go=node("button",featureCaption(f));
       go.disabled=!f.parts.length; go.onclick=()=>at(f.parts[0][2]===-1?f.parts[0][1]:f.parts[0][0]);
       line.append(go,node("small"," "+(featureSpans(f).join(", ")||f.location)));
       if(f.open_peptide_end)line.append(node("small"," · annotated peptide extends beyond this span"));
@@ -2681,6 +2681,14 @@ function featureSpans(feature){
     return start+"–"+end+direction;
   });
 }
+function featureCaption(feature){
+  const type=String(feature.type||"Feature").trim();
+  const label=String(feature.label||type).trim();
+  const raw=feature.notes??feature.qualifiers?.note??[];
+  const notes=(Array.isArray(raw)?raw:[raw]).map(value=>String(value).trim()).filter(Boolean);
+  if(label===type&&notes.length)return label+" · "+notes.join("; ");
+  return label===type?label:label+" · "+type;
+}
 function entryFields(){
   const fields=by("measurementFields");
   fields.replaceChildren();
@@ -2828,7 +2836,7 @@ function renderPreview(result){
         details.append(node("summary","Sequence · "+r.features+" features"),node("pre",r.sequence));
         for(const f of r.annotations){
           const spans=featureSpans(f);
-          details.append(node("p",f.type+" · "+f.label+" · "+(spans.join(", ")||"coordinates unavailable")));
+          details.append(node("p",featureCaption(f)+" · "+(spans.join(", ")||"coordinates unavailable")));
           if(f.type==="CDS")details.append(node("p",f.issue||(f.translation?
             "Translation · "+f.translation.length+" aa · "+f.translation:"Codon correspondence unavailable.")));
         }

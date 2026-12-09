@@ -57,7 +57,7 @@ function mountPlasmidMap(panel){
   const side=node("div");side.className="map-info";
   const position=node("output");position.id="mapPosition";
   const source=node("select");source.id="mapFeature";source.setAttribute("aria-label","Map annotation");
-  source.append(opt("Choose annotation",""),...detail.features.flatMap((feature,i)=>feature.parts.length?[opt(feature.label+" · "+feature.type,i)]:[]));
+  source.append(opt("Choose annotation",""),...detail.features.flatMap((feature,i)=>feature.parts.length?[opt(featureCaption(feature),i)]:[]));
   source.disabled=source.options.length===1;
   source.onchange=()=>{
     view.mapFeatures??={};
