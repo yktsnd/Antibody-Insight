@@ -15,6 +15,16 @@
 
 Plot・referenceの同時表示と画面を目視確認した。製品コードは変更していない。raw dose-response・individual replicate・error値は元資料から取得しておらず、表示されない状態を維持する。全成果物・残容量・cleanup阻害は[`DEVELOPMENT.md`](../../DEVELOPMENT.md)に記録。
 
+## 2026-12-09 優先② 現行sourceで公開C098/C099測定値→配列→構造→Plot
+
+| ID | 今回の対応 | 証拠 | 判定・限界 |
+|---|---|---|---|
+| Q3/Q5/Q7・R-08/R-17/R-18/R-27 | C098 1551 ng/mL/C099 27 ng/mLを同一Project Plotに表示し、Plot点からC099を選択。source初回/再開で同じ2値・単位・reference provenanceを照合。 | [再走JSON](../evidence/windows/priority-two/ac06-c098-c099-current-source-20261209/summary.json)<br>[Plot・候補選択](../evidence/windows/priority-two/ac06-c098-c099-current-source-20261209/source/neutralization-plot-selected-c099.png)<br>[公開測定値CSV](../../examples/public-maturation-neutralization.csv) | 部分確認。公表された2 candidate/1 conditionのみ。raw curves、replicates、error、R-08全選択方向は未確認。 |
+| Q5・R-09/R-25・AC-06・V-09/V-17 | C099 Heavy 27 Ile/C098 Heavy 27 Pheを全長アラインし、IMGT 28/CDR1、7N3H/7N3G author H:27と構造表示へ移動、Plotへ復帰。 | [配列差/Plot/構造](../evidence/windows/priority-two/ac06-c098-c099-current-source-20261209/source/aligned-f27i.png)<br>[再開後reference構造](../evidence/windows/priority-two/ac06-c098-c099-current-source-20261209/source/reopened-c098-reference-7n3g.png)<br>[再開後Plot/構造](../evidence/windows/priority-two/ac06-c098-c099-current-source-20261209/source/neutralization-plot-after-reopen.png) | Partial source GUI evidence. C098/C099は自然成熟ペアで単一F27I変異/対照実験ではない。packageは未検証。 |
+| R-34・AC-17/24/25・V-11 | 別source process再開後のnote/layout/selection/valueと、CSV/SVG/PNGの出力内容・寸法を照合。 | 上記再走JSON、再開後Plot/構造画像 | 1公開Project・source版・今回の3形式だけ。Project全項目/形式、backup/restore、配布環境全体は未判定。 |
+
+この再走は現行source UIの部分確認で、研究者受入やすべての要求合格を示さない。公開PDBの一時取得以外に外部通信せず、テスト終了時に一時ディレクトリ0件を確認。研究資料は使用/送信していない。
+
 ## 2026-12-05 優先② 計算特徴量PCAの部分実測
 
 Q30/R-27/R-28、AC-14/17/24、V-08/12/17に関する[実GUI再走](../evidence/windows/priority-two/feature-space-20261205-final7/replay.json)を追加した。公開GDPa1の9候補と追加配列1件で、計算済みCAI/tAIを明示選択したPCA、測定状態の重ね合わせ、点から配列への移動、Project再開後の選択復元、1920×1200 PNG出力を確認した。[目視確認済みPNG](../evidence/windows/priority-two/feature-space-20261205-final7/pca-public-gdpa1-export.png)と[候補別構造sampleのAPI境界テスト](../../tests/test_feature_space.py)。追加配列は公開元データにTiterがあるため真の未測定候補とは扱わない。R-28/AC-14/V-08は部分確認に留める。

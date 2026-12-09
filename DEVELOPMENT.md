@@ -2696,3 +2696,15 @@ Q36・Q37、R-15・R-16・R-24、AC-12。対象はローカルProjectのAntibodi
 大文字の`REPORTED NOTATION`でADC notes、小文字語`paratope variants`でVHH Design intentを検索し、検索中も候補/残基選択は変わらない。テキスト`ATG`は0件だが、DNA motif検索は位置1・8・31の3件を強調・移動し、次/前ヒットで復帰。Selected rangeでは実画面上のポインタドラッグで範囲1–10を選び、`ATG`を1・8で検出、次/前ヒットで8/1へ移動しても範囲を保持した。範囲1–7では8のhitを除外し、範囲未選択時は検索を実行せず選択を促す。検索scopeの選択肢が切れずに見えることも再撮影で確認した。AA motif `MADE`は1/1、`YYYYYY`は0件で選択位置を動かさない。[範囲検索画面](docs/evidence/windows/priority-one/text-search-hierarchy-20261209/source/source-reopen-selected-range-search.png)、[集約JSON](docs/evidence/windows/priority-one/text-search-hierarchy-20261209/source/summary.json)、[GUI再走スクリプト](tests/component_hierarchy_replay.py)。
 
 入力と値は合成fixtureのみで、実抗体データ・科学的効果・現行配布版GUIは未確認。円状origin跨ぎの再試験、Project横断・Library/Reference検索、similarity/metric検索、R-24の全着色手段も未確認である。このsource GUI実測はR-15/R-16/R-24、AC-12全体の合格を意味しない。再計測したC:空きは約1.04 GiBでAGENTS.mdのbuild最低preflight 1 GiBをわずかに上回るだけのため、作業領域を圧迫する再ビルドは見送り、現行配布版は未検証のまま記録する。今回キャッシュ・利用者データ・既存受入証拠は削除していない。
+
+## 2026-12-09 優先② 公開C098/C099測定値からPlot・配列・構造を往復（変更前スコープ）
+
+Q3・Q5・Q7・Q19・Q29・Q35、R-08・R-09・R-17・R-18・R-25・R-27・R-34、AC-06・AC-17・AC-24・AC-25、V-09・V-11・V-17。既存公開測定CSVのC098 1551 ng/mL/C099 27 ng/mLと同じ論文由来の7N3G/7N3H mmCIFだけを入力に使い、現行source GUIでProjectへ受領、PlotからC099を選び、C099 Heavy 27 Ile/C098 Heavy 27 Pheの配列差、IMGT 28/CDR1、author H:27、各実験構造へ移動する。Plotへ戻り、Project再開後の値・選択・参照文脈、CSV/SVG/PNG出力と出典を照合する。正常例は公表された値・単位・条件・summary n=2を保持し、同じ対象を行き来できること。境界例は個別replicate/error/raw curveがないこと、C099が7つの重鎖差を持つ自然成熟抗体でF27I単独効果を示さないこと、座標未観測位置を補わないこと。公開PDB取得は検証スクリプト一時領域に限定し、研究者資料は送信しない。source初回/再開を検証し、現行配布版・AC-23・研究者本人受入・複数monitor/DPI・大規模負荷はこの再走対象にしない。buildはC:空きの余裕を再測定して判断する。
+
+### 実測結果
+
+現行source版を2プロセスで起動し、両方`pass=true`、page errors 0、WebView2 158.0.4370.61。公開記録はC098 1551 ng/mL/C099 27 ng/mL、Reference measured / Mean / n=2 / Wild Type (B)と同一条件・出典で表示。報告のないerror・replicate・event timeは補わない。PlotからC099を選択し、Heavy chain 27 IをC098の27 Fへアライン。独立照合で230 aa全長・gapなし・一致率96.96%・重鎖差7件を確認し、position 27をIMGT 28/CDR1へ対応付けた。RCSB mmCIFのpolymer-to-author tableと観測原子を別に照合し、7N3G/7N3Hのauthor H:27と配列27の対応が一致。両構造上のposition 27へ移動してPlotへ戻り、1551/27の値を維持した。
+
+別プロセス再開後も2値・参照文脈・Structure最大化・Project note・C099復帰を照合。出力CSVは再開前後とも2,112 bytes・同一SHA-256で、観測2行と報告summary2行、条件・出典・値・単位を保持。Plot PNG 1920×1200、Sequence SVGはposition 27・両候補名・表示alignment列、Structure PNG 1598×734を検査。[集約JSON](docs/evidence/windows/priority-two/ac06-c098-c099-current-source-20261209/summary.json)、[配列差とPlot・構造](docs/evidence/windows/priority-two/ac06-c098-c099-current-source-20261209/source/aligned-f27i.png)、[再開後のPlot・構造](docs/evidence/windows/priority-two/ac06-c098-c099-current-source-20261209/source/neutralization-plot-after-reopen.png)。
+
+この公開データ経路はsource版の部分実測であり、R-08/09/17/18/25/27/34、AC-06/17/24/25、V-09/11/17全体を合格としない。C098/C099は自然成熟ペアで、F27I単独の因果効果を示す実験ではない。raw curve、replicate/error、条件違い、実研究者受入、現在の配布版は未確認。7N3G/7N3Hだけを一時領域へ取得し、プロセス終了後に同prefixの一時ディレクトリが0件であることを確認。研究資料は送信していない。再走後C:空きは1,114,025,984 bytes。buildは行わず、distの実行ファイルは前回ビルド時のままである。
