@@ -82,7 +82,7 @@ AC-14の追加経路として、GDPa1公開トラスツズマブ親にだけ公�
 
 | ID | 今回の対応 | 証拠 | 判定・限界 |
 |---|---|---|---|
-| Q1・R-04/R-19/R-20/R-33・AC-02/03・V-02/V-09 | Biopython公開 `pFA-KanMX4.dna` を製品Importダイアログで選択し、9 featureのpreviewを確認して確定。元binary SHA・3941 ntをSQLite保存値と照合後、KanR CDSのsource翻訳`269 aa + terminal *`をcodon/stopと照合し、269 aaのprotein componentとして同じcandidateへ登録。位置459、由来、別プロセス再開後のsource codon往復をGUIで確認。 | [集約JSON](../evidence/windows/priority-two/snapgene-cds-terminal-stop-20261209/source/summary.json)<br>[GUI再走](../../tests/snapgene_cds_registration_replay.py)<br>[境界回帰](../../tests/test_coordinate_integrity.py) | feature 7のGUI初回/再開pass、JavaScript例外0、外部HTTP 0、WebView2 158.0.4370.61。終止記号付きでなければ通る有効CDSを従来誤拒否していた原因を修正。終止コドン欠落・配列translation不一致の境界は未検証のまま拒否。GUI画像は端末内に保持し、fixture本体・配列本文はpushしていない。研究者の抗体plasmid、成熟/SP/GOI選択、3抗体CDR/FR、測定/構造/Plot一連往復ではない。AC-02/03・R/Vは部分証拠のまま。 |
+| Q1・R-04/R-19/R-20/R-33・AC-02/03・V-02/V-09 | Biopython公開 `pFA-KanMX4.dna` を製品Importダイアログで選択し、9 featureのpreviewを確認して確定。元binary SHA・3941 ntをSQLite保存値と照合後、Whole record→KanR注釈→459 nt塩基→codon 1へGUIでズーム。KanR CDSのsource翻訳`269 aa + terminal *`をcodon/stopと照合し、269 aaのprotein componentとして同じcandidateへ登録。別プロセス再開直後にDNA component、position 459、1 nt visible range、CDS index 6の復元を操作前に確認し、proteinからsource codonへ戻る。 | [集約JSON](../evidence/windows/priority-two/snapgene-cds-terminal-stop-20261209/source/summary.json)<br>[GUI再走](../../tests/snapgene_cds_registration_replay.py)<br>[境界回帰](../../tests/test_coordinate_integrity.py) | feature 7のGUI初回/再開pass、JavaScript例外0、外部HTTP 0、WebView2 158.0.4370.61。終止記号付きでなければ通る有効CDSを従来誤拒否していた原因を修正。終止コドン欠落・配列translation不一致の境界は未検証のまま拒否。GUI画像は端末内に保持し、fixture本体・配列本文はpushしていない。研究者の抗体plasmid、成熟/SP/GOI選択、3抗体CDR/FR、測定/構造/Plot一連往復ではない。AC-02/03・R/Vは部分証拠のまま。 |
 
 ## 2026-12-05 Q21/R-21 制限酵素位置と配列選択の部分証拠
 

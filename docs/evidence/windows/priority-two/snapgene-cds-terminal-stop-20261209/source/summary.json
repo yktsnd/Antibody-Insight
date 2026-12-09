@@ -5,6 +5,7 @@
   "fixture_file_sha256": "73f034602def35033bb2cbaad43aec8b697f2a20f834f6192a821e203682905e",
   "product_import_dialog_preview_and_confirm": "passed",
   "dna_length_nt": 3941,
+  "zoom_path": "1\u20133941 nt \u2192 KanR CDS \u2192 459\u2013459 nt \u2192 codon 1",
   "cds_feature_index_zero_based": 6,
   "cds_feature_location": "[458:1268](+)",
   "translation_length_aa_excluding_verified_stop": 269,
@@ -12,6 +13,7 @@
   "same_candidate_and_source_annotation": true,
   "source_codon_to_protein_and_back": "passed",
   "separate_process_reopen_and_return": "passed",
+  "component_position_zoom_and_CDS_restored_before_reopen_interaction": "passed",
   "external_http_requests": 0,
   "first_process": {
     "pass": true,
