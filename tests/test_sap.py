@@ -5,6 +5,7 @@ from pathlib import Path
 import pytest
 
 from antibody_insight import imports, project, sap, structures
+from sap_independent_reference import direct_reference
 
 
 def alanine_pdb():
@@ -88,6 +89,32 @@ def test_explicit_protein_context_changes_sap_but_ignores_other_chains():
     assert contextual["value"] == pytest.approx(0.8458147383742978, abs=1e-12)
     assert with_unselected["value"] == pytest.approx(contextual["value"])
     assert with_unselected["residues"] == contextual["residues"]
+
+
+def test_direct_reference_matches_explicit_context_sap_without_spatial_cells():
+    pdb = add_protein_chain(alanine_pdb(), "B", (2.0, 0.0, 0.0))
+    production = sap.calculate(pdb, "A", "A", [[1, ""]], context_chain_id="B")
+    reference = direct_reference(pdb, "A", "A", [[1, ""]], context_chain_id="B")
+
+    assert production["value"] == pytest.approx(reference["value"], abs=1e-10)
+    assert production["mapped_positions"] == reference["mapped_positions"] == 1
+    assert production["scored_positions"] == reference["scored_positions"] == 1
+    assert production["residues"][0]["position"] == reference["residues"][0]["position"] == 1
+    assert production["residues"][0]["symbol"] == reference["residues"][0]["symbol"] == "A"
+    assert production["residues"][0]["value"] == pytest.approx(reference["residues"][0]["value"], abs=1e-12)
+
+
+@pytest.mark.parametrize(
+    ("pdb", "context", "message"),
+    [
+        (alanine_pdb(), "A", "different structure chain"),
+        (alanine_pdb(), "B", "unavailable in this structure"),
+        (water_chain_pdb(), "B", "no standard protein residues"),
+    ],
+)
+def test_direct_reference_rejects_invalid_context_chain(pdb, context, message):
+    with pytest.raises(ValueError, match=message):
+        direct_reference(pdb, "A", "A", [[1, ""]], context_chain_id=context)
 
 
 def test_static_sap_includes_a_neighbor_exactly_five_angstroms_away_across_cell_boundary():

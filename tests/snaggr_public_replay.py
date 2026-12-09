@@ -22,8 +22,9 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "tests"))
 
-from antibody_insight import imports, project, structures
+from antibody_insight import imports, project, sap, structures
 from desktop_replay import run
+from sap_independent_reference import direct_reference
 
 
 ARTICLE = "https://doi.org/10.1080/19420862.2019.1632114"
@@ -210,6 +211,119 @@ def select_plot_candidate(page, case, setup, bar_indices):
                      bounds["y"] + bounds["height"] / 2)
     expect(row).to_have_attribute("data-selected", "true")
     expect(page.locator("#plot .point")).to_have_count(len(CASES))
+
+
+def verify_context_sap_independently(path, public_data, setup, gui_results):
+    """Cross-check the saved GUI values with a direct, unbinned formula pass."""
+    independent = {}
+    saved_by_candidate = {
+        row["candidate"]: row["value"]
+        for row in project.summary(path)["observations"]
+        if row["metric"] == SAP_METRIC and row["kind"] == "Structure computed"
+    }
+    for case in CASES:
+        label, pdb = case["label"], case["pdb"]
+        coordinate_path = public_data / f"{pdb}.cif"
+        raw = coordinate_path.read_bytes()
+        coordinate_hash = hashlib.sha256(raw).hexdigest()
+        expected_hash = setup["coordinate_sources"][pdb]["sha256"]
+        if coordinate_hash != expected_hash:
+            raise ValueError(f"Unexpected public coordinate bytes for {pdb}: {coordinate_hash}")
+
+        component_id = setup["component_ids"][(label, "Fab heavy-chain construct (His-tagged)")]
+        detail = project.component_detail(path, component_id)
+        packet = structures.parse_coordinates(raw, coordinate_path.name, detail)
+        mapping = packet["mappings"].get("H")
+        light_component_id = setup["component_ids"][(label, "Fab light chain")]
+        light_detail = project.component_detail(path, light_component_id)
+        light_packet = structures.parse_coordinates(raw, coordinate_path.name, light_detail)
+        context_mapping = light_packet["mappings"].get("L")
+        if mapping is None or context_mapping is None:
+            raise AssertionError(f"The deposited H/L chains are not exactly mapped to their own components for {label}.")
+        production = sap.calculate(packet["display"], "H", detail["seq"], mapping,
+                                   context_chain_id="L")
+        reference = direct_reference(packet["display"], "H", detail["seq"], mapping,
+                                     context_chain_id="L")
+        gui = gui_results["context_SAP_by_candidate"][label]
+
+        total_difference = abs(production["value"] - reference["value"])
+        if (total_difference > 1e-10
+                or production["mapped_positions"] != reference["mapped_positions"]
+                or production["scored_positions"] != reference["scored_positions"]
+                or production["incomplete_sidechains"] != reference["incomplete_sidechains"]
+                or production["context_incomplete_sidechains"] != reference["context_incomplete_sidechains"]
+                or len(production["residues"]) != len(reference["residues"])):
+            raise AssertionError(f"The direct SAP reference differs for {label}: {total_difference}")
+
+        residue_differences = []
+        for actual, expected in zip(production["residues"], reference["residues"], strict=True):
+            if (actual["position"], actual["symbol"]) != (expected["position"], expected["symbol"]):
+                raise AssertionError(f"The SAP residue correspondence differs for {label}.")
+            if actual["value"] is None or expected["value"] is None:
+                if actual["value"] is not None or expected["value"] is not None:
+                    raise AssertionError(f"An unscored SAP residue was imputed for {label}.")
+            else:
+                residue_differences.append(abs(actual["value"] - expected["value"]))
+        max_residue_difference = max(residue_differences, default=0.0)
+        if max_residue_difference > 1e-12:
+            raise AssertionError(f"The direct per-residue SAP reference differs for {label}.")
+
+        saved_total = saved_by_candidate.get(setup["candidate_ids"][label])
+        if (not math.isclose(gui["value"], reference["value"], rel_tol=0, abs_tol=1e-10)
+                or gui["target_chain"] != "H" or gui["context_chain"] != "L"
+                or gui["coordinate_sha256"] != coordinate_hash
+                or gui["mapped_positions"] != reference["mapped_positions"]
+                or gui["scored_positions"] != reference["scored_positions"]
+                or gui["context_incomplete_sidechains"] != reference["context_incomplete_sidechains"]
+                or saved_total is None
+                or not math.isclose(saved_total, reference["value"], rel_tol=0, abs_tol=1e-10)):
+            raise AssertionError(f"The GUI or saved Project SAP differs from the independent value for {label}.")
+
+        with project.connection(path) as db:
+            stored_rows = db.execute("""SELECT a.id,a.payload,s.hash,s.chain FROM sap_analysis a
+                JOIN structure s ON s.id=a.structure_id WHERE a.structure_id=?""",
+                (gui["structure_id"],)).fetchall()
+        stored = next((row for row in stored_rows
+                       if json.loads(row["payload"]).get("context_chain") == "L"), None)
+        payload = json.loads(stored["payload"]) if stored else {}
+        if (stored is None or stored["hash"] != coordinate_hash or stored["chain"] != "H"
+                or payload.get("context_chain") != "L"
+                or not math.isclose(payload.get("value", math.nan), reference["value"], rel_tol=0, abs_tol=1e-10)):
+            raise AssertionError(f"The persisted SAP provenance or residue track differs for {label}.")
+        with project.connection(path) as db:
+            stored_residues = [dict(row) for row in db.execute(
+                "SELECT position,symbol,value FROM sap_residue_metric WHERE analysis_id=? ORDER BY position",
+                (stored["id"],))] if stored else []
+        if len(stored_residues) != len(reference["residues"]):
+            raise AssertionError(f"The persisted SAP track length differs for {label}.")
+        for saved, expected in zip(stored_residues, reference["residues"], strict=True):
+            if (saved.get("position"), saved.get("symbol")) != (expected["position"], expected["symbol"]):
+                raise AssertionError(f"The persisted SAP position mapping differs for {label}.")
+            saved_value, reference_value = saved.get("value"), expected["value"]
+            if saved_value is None or reference_value is None:
+                if saved_value is not None or reference_value is not None:
+                    raise AssertionError(f"The persisted SAP track imputed a missing value for {label}.")
+            elif not math.isclose(saved_value, reference_value, rel_tol=0, abs_tol=1e-12):
+                raise AssertionError(f"The persisted SAP residue value differs for {label}.")
+
+        independent[label] = {
+            "structure": pdb,
+            "coordinate_sha256": coordinate_hash,
+            "target_chain": "H",
+            "context_chain": "L",
+            "mapped_positions": reference["mapped_positions"],
+            "context_mapped_positions": sum(item is not None for item in context_mapping),
+            "scored_positions": reference["scored_positions"],
+            "incomplete_target_sidechains": reference["incomplete_sidechains"],
+            "incomplete_context_sidechains": reference["context_incomplete_sidechains"],
+            "gui_total": gui["value"],
+            "saved_total": saved_total,
+            "direct_reference_total": reference["value"],
+            "absolute_total_difference": total_difference,
+            "max_residue_absolute_difference": max_residue_difference,
+            "all_residue_values_match": True,
+        }
+    return independent
 
 
 def exercise(page, _pid, setup, output):
@@ -511,12 +625,14 @@ def verify(output, public_data, executable=None):
             setup = build_project(path, public_data)
             first = run_mode(path, output / name, binary, setup)
             reopened = resume_mode(path, output / f"{name}-restart", binary, setup, first)
+            sap_reference = verify_context_sap_independently(path, public_data, setup, first)
             setup_evidence = dict(setup)
             setup_evidence["component_ids"] = {
                 f"{candidate} / {component}": component_id
                 for (candidate, component), component_id in setup["component_ids"].items()
             }
-            runs[name] = {"setup": setup_evidence, "interaction": first, "reopen": reopened}
+            runs[name] = {"setup": setup_evidence, "interaction": first, "reopen": reopened,
+                          "independent_context_SAP_reference": sap_reference}
             summary = project.summary(path)
             saved_values = {row["candidate"]: row["value"] for row in summary["observations"]
                             if row["metric"] == SAP_METRIC and row["kind"] == "Structure computed"}
@@ -551,11 +667,12 @@ def verify(output, public_data, executable=None):
             "interpretation": ["Four literature-reported Fab variant values were navigated in the local GUI.",
                                "Each plotted static SAP value targets the mapped heavy chain and uses only its explicitly selected light chain in the same deposited dimer-bound Fab model as context.",
                                "The crystallographic dimer partner, solvent, glycans, and solution conformational averaging are excluded from this selected-chain score.",
-                               "Four candidate-level pairs support descriptive exploration only; this replay does not validate the SAP algorithm or claim a predictive relationship.",
+                               "The direct reference independently checks the neighbor search and per-residue/total arithmetic using shared Biopython SASA and reference-area inputs; it does not independently validate SASA or biochemical applicability.",
+                               "Four candidate-level pairs support descriptive exploration only; no predictive relationship is claimed.",
                                "Candidate-variant pairing is reported; same-preparation structural/measurement provenance is not established.",
                                "The SnAggR article itself reports limited performance for structure-based predictors on this set."],
             "not_claimed": ["causation", "predictive validity", "statistical significance", "same-lot pairing",
-                            "replicate error or n", "independent SAP score verification for these four specific structures",
+                            "replicate error or n", "an independent SASA-engine or experimental validation of the SAP method",
                             "AC-23 long-duration memory stability", "researcher acceptance",
                             "multi-monitor or DPI behavior"],
         }
