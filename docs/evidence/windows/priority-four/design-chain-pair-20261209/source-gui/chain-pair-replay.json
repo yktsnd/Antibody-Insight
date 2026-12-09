@@ -1,0 +1,41 @@
+{
+  "heavy_source_id": "9397feed3ba14201afcc04c90361f898",
+  "light_source_id": "a10575a729c3444cba56b01142647e19",
+  "source_sequences": [
+    "ATGCCTATGGCTTAA",
+    "ATGCCTATGGCCTAA"
+  ],
+  "saved_after_reopen": true,
+  "synthetic_fixture_only": true,
+  "preview_export_sequences": [
+    "ATGCCTATGGCTTAA",
+    "ATGCCTATGGCCTAA"
+  ],
+  "pair_id": "0cf805aaa19a405bac59264aa7760450",
+  "reopened_export_sequences": [
+    "ATGCCTATGGCTTAA",
+    "ATGCCTATGGCCTAA"
+  ],
+  "first": {
+    "pass": true,
+    "webview": "158.0.4370.61",
+    "errors": [],
+    "observations": {
+      "closed_normally": true
+    }
+  },
+  "reopened": {
+    "pass": true,
+    "webview": "158.0.4370.61",
+    "errors": [],
+    "observations": {
+      "closed_normally": true
+    }
+  },
+  "history_records": 2,
+  "component_ids": [
+    "3485be6ca04c40fabef5618188abde6f",
+    "6bedb449fea94babafe416375f74b1df"
+  ],
+  "history_visible": true
+}

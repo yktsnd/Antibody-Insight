@@ -55,6 +55,13 @@
 <main id="designWorkspace" hidden>
 <section id="designEditor">
 <div class="pane-heading"><h1>Design Workbench <small>EXTENSION</small></h1></div>
+<fieldset class="design-operation chain-pair-tools"><legend>Pair Heavy and Light chains</legend>
+<div class="chain-pair-controls"><label>Heavy source <select id="chainPairHeavy"><option value="">Choose a Project or Library sequence</option></select></label><label>Light source <select id="chainPairLight"><option value="">Choose a Project or Library sequence</option></select></label><label>New candidate name <input id="chainPairCandidate" maxlength="200" autocomplete="off"></label></div>
+<label>Design intent <input id="chainPairIntent" maxlength="20000" autocomplete="off" placeholder="Why are these chains being paired?"></label>
+<div class="strip"><button id="previewChainPair">Review pair</button><button id="saveChainPair" disabled>Save as new candidate</button><button id="exportChainPair" disabled>Export paired FASTA…</button><output id="chainPairStatus" role="status" aria-live="polite"></output></div>
+<div id="chainPairReview" class="chain-pair-review" hidden></div>
+<small>Select the chain roles explicitly. Sequence and exact annotations are retained with source hashes. Pairing does not predict compatibility, binding, expression, or structure.</small>
+</fieldset>
 <div class="strip design-source"><label>Base sequence <select id="designBase"><option value="">Choose a Project or Library sequence</option></select></label><button id="loadDesignBase" disabled>Open as base</button></div>
 <p id="designEmpty" class="design-empty">Select an explicit Project or Library sequence to start a local design draft.</p>
 <div id="designForm" hidden>

@@ -1092,3 +1092,123 @@ def test_genbank_keeps_unoriented_cds_translation_only_while_its_bases_are_uncha
     changed_feature = imports.parse_file(changed_path)["records"][0]["features"][0]
     assert "translation" not in changed_feature["qualifiers"]
     assert any("could not be verified" in note for note in changed_feature["qualifiers"]["note"])
+
+
+def test_chain_pair_keeps_project_and_library_dna_annotations_and_exports_after_reopen(
+        design_workspace, tmp_path, monkeypatch):
+    from Bio import SeqIO
+    from Bio.Seq import Seq
+
+    desktop, path, library_path, _ = design_workspace
+    source_path = Path(__file__).resolve().parents[1] / "examples" / "processing-example.gb"
+    heavy_packet = imports.parse_file(source_path)
+    heavy_packet["records"][0]["candidate"] = "Synthetic Heavy Source"
+    heavy_packet["records"][0]["component"] = "Heavy template"
+    project.commit(path, heavy_packet)
+    heavy_row = next(row for row in project.summary(path)["components"]
+                     if row["label"] == "Heavy template")
+
+    light_record = SeqIO.read(source_path, "genbank")
+    light_record.id = "synthetic-light"
+    light_record.name = "synthetic-light"
+    light_record.description = "Synthetic synonymous Light chain source"
+    light_record.seq = Seq(str(light_record.seq).replace("GCT", "GCC", 1))
+    light_path = tmp_path / "synthetic-light.gb"
+    SeqIO.write(light_record, light_path, "genbank")
+    light_packet = imports.parse_file(light_path)
+    light_part_id = library.add_packet(library_path, light_packet, 0, {
+        "label": "Light template", "category": "Light chain", "origin": "Synthetic test input"})
+
+    heavy = project.component_detail(path, heavy_row["id"])
+    light = library.detail(library_path, light_part_id)
+    assert heavy["seq"] != light["seq"]
+    assert next(feature for feature in heavy["features"] if feature["type"] == "CDS")["translation"] == "MPMA"
+    assert next(feature for feature in light["features"] if feature["type"] == "CDS")["translation"] == "MPMA"
+    preview = desktop.design_chain_pair_preview(desktop._session, heavy_row["id"], "library:" + light_part_id,
+                                               "Synthetic paired antibody", "Verify explicit chain assembly.")
+    assert preview["kind"] == "DNA"
+    for role, source in (("heavy", heavy), ("light", light)):
+        assert preview[role]["feature_summary"] == [
+            {"type": feature["type"], "label": feature.get("label", ""),
+             "location": feature.get("location", "")}
+            for feature in source["features"]]
+        assert preview[role]["feature_count"] == len(source["features"])
+
+    saved = desktop.design_chain_pair_commit(desktop._session, heavy_row["id"], "library:" + light_part_id,
+                                             "Synthetic paired antibody", "Verify explicit chain assembly.",
+                                             preview["signature"])
+    assert [row["label"] for row in saved["project"]["candidates"] if row["id"] ==
+            next(component["candidate"] for component in saved["project"]["components"]
+                 if component["id"] == saved["component_ids"][0])] == ["Synthetic paired antibody"]
+    pair_records = [row for row in saved["project"]["design_history"]
+                    if row.get("chain_pair", {}).get("pair_id") == saved["pair_id"]]
+    assert {row["chain_pair"]["role"] for row in pair_records} == {"Heavy", "Light"}
+    assert all(row["intent"] == "Verify explicit chain assembly." for row in pair_records)
+    heavy_saved, light_saved = [project.component_detail(path, component_id)
+                                for component_id in saved["component_ids"]]
+    assert [heavy_saved["seq"], light_saved["seq"]] == [heavy["seq"], light["seq"]]
+    assert [heavy_saved["features"], light_saved["features"]] == [heavy["features"], light["features"]]
+    heavy_history = next(row for row in pair_records if row["chain_pair"]["role"] == "Heavy")
+    assert heavy_history["chain_pair"]["source"]["id"] == heavy_row["id"]
+    assert heavy_history["chain_pair"]["partner"]["id"] == "library:" + light_part_id
+    assert heavy_history["chain_pair"]["partner"]["library_file"] == library_path.name
+
+    output = tmp_path / "paired.fasta"
+    monkeypatch.setattr(desktop, "_choose", lambda *_: output)
+    assert desktop.export_design_chain_pair_fasta(desktop._session, saved["pair_id"])
+    exported = imports.parse_file(output, "DNA")["records"]
+    assert [record["sequence"] for record in exported] == [heavy["seq"], light["seq"]]
+    contents = output.read_text(encoding="ascii")
+    assert f"pair_id={saved['pair_id']}" in contents
+    assert f"source_sha256={heavy['hash']}" in contents
+    assert f"source_sha256={light['source_hash']}" in contents
+
+    reopened = Desktop(path)
+    project_state = reopened.current()
+    assert [row["component"] for row in project_state["design_history"]
+            if row.get("chain_pair", {}).get("pair_id") == saved["pair_id"]] == saved["component_ids"]
+    reopened_output = tmp_path / "paired-after-reopen.fasta"
+    monkeypatch.setattr(reopened, "_choose", lambda *_: reopened_output)
+    assert reopened.export_design_chain_pair_fasta(reopened._session, saved["pair_id"])
+    assert [record["sequence"] for record in imports.parse_file(reopened_output, "DNA")["records"]] == [
+        heavy["seq"], light["seq"]]
+
+
+def test_chain_pair_allows_explicit_same_source_after_warning(design_workspace):
+    desktop, path, _library_path, _part_id = design_workspace
+    source = next(row for row in project.summary(path)["components"] if row["kind"] == "AA")
+    preview = desktop.design_chain_pair_preview(desktop._session, source["id"], source["id"],
+                                               "Explicit homopair", "Synthetic pairing boundary.")
+    assert preview["warnings"] == ["The same source is assigned to both chain roles."]
+    saved = desktop.design_chain_pair_commit(desktop._session, source["id"], source["id"],
+                                             "Explicit homopair", "Synthetic pairing boundary.",
+                                             preview["signature"])
+    assert [project.component_detail(path, key)["seq"] for key in saved["component_ids"]] == ["MA", "MA"]
+
+
+def test_chain_pair_rejects_mismatched_kinds_existing_candidate_and_stale_preview(design_workspace):
+    desktop, path, library_path, library_part_id = design_workspace
+    before = project.summary(path)
+    dna_path = Path(__file__).resolve().parents[1] / "examples" / "processing-example.gb"
+    dna_packet = imports.parse_file(dna_path)
+    dna_packet["records"][0]["candidate"] = "Synthetic DNA source"
+    dna_packet["records"][0]["component"] = "DNA chain"
+    project.commit(path, dna_packet)
+    dna = next(row for row in project.summary(path)["components"] if row["label"] == "DNA chain")
+    with pytest.raises(ValueError, match="same molecule type"):
+        desktop.design_chain_pair_preview(desktop._session, dna["id"], "library:" + library_part_id,
+                                          "Rejected mixed pair", "Molecule type boundary.")
+    with pytest.raises(ValueError, match="already exists"):
+        desktop.design_chain_pair_preview(desktop._session, dna["id"], dna["id"],
+                                          "Synthetic DNA source", "Candidate collision boundary.")
+
+    amino_acid = next(row for row in before["components"] if row["kind"] == "AA")
+    preview = desktop.design_chain_pair_preview(desktop._session, amino_acid["id"],
+        "library:" + library_part_id, "Stale pair preview", "Reject changed Library metadata.")
+    library.update(library_path, library_part_id, {"label": "Changed glycine segment", "category": "Linker",
+                                                   "origin": "Synthetic test", "notes": "Changed after preview"})
+    current_components = project.summary(path)["components"]
+    with pytest.raises(ValueError, match="changed after review"):
+        desktop.design_chain_pair_commit(desktop._session, amino_acid["id"], "library:" + library_part_id,
+            "Stale pair preview", "Reject changed Library metadata.", preview["signature"])
+    assert project.summary(path)["components"] == current_components

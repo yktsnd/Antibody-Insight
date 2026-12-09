@@ -14,6 +14,13 @@
   let variantTicket = 0;
   let variantStatus = "";
   let variantSaving = false;
+  let chainPairDraft = null;
+  let chainPairPreview = null;
+  let chainPairSaving = false;
+  let chainPairPreviewing = false;
+  let chainPairTicket = 0;
+  let chainPairSaveTimer = null;
+  let chainPairStatus = "";
 
   function candidates() {
     const select = by("designCandidate"), previous = select.value;
@@ -31,6 +38,22 @@
     }
     for (const part of libraryParts) select.append(opt("Library / " + part.category + " / " + part.label + " · " + part.kind, "library:" + part.id));
     if ([...select.options].some(option => option.value === previous)) select.value = previous;
+    for (const [selectId, savedValue, placeholder] of [
+      ["chainPairHeavy", chainPairDraft?.heavySource, "Choose a Heavy source"],
+      ["chainPairLight", chainPairDraft?.lightSource, "Choose a Light source"],
+    ]) {
+      const pairSelect = by(selectId), selected = pairSelect.value || savedValue || "";
+      pairSelect.replaceChildren(opt(placeholder, ""));
+      for (const component of project?.components || []) {
+        const candidate = project.candidates.find(row => row.id === component.candidate);
+        pairSelect.append(opt("Project / " + (candidate?.label || "") + " / " + component.label + " · " + component.kind,
+                              component.id));
+      }
+      for (const part of libraryParts)
+        pairSelect.append(opt("Library / " + part.category + " / " + part.label + " · " + part.kind,
+                              "library:" + part.id));
+      if ([...pairSelect.options].some(option => option.value === selected)) pairSelect.value = selected;
+    }
     const kind = draft?.base?.kind;
     const parts = by("designLibraryPart"), selected = parts.value;
     parts.replaceChildren(opt("Choose a same-type part", ""));
@@ -576,6 +599,155 @@
     }));
   }
 
+  function captureChainPairDraft() {
+    return {heavySource: by("chainPairHeavy").value, lightSource: by("chainPairLight").value,
+      candidateLabel: by("chainPairCandidate").value, intent: by("chainPairIntent").value,
+      savedPair: chainPairDraft?.savedPair || null};
+  }
+
+  function persistChainPairDraft() {
+    chainPairDraft = captureChainPairDraft();
+    if (!view) return;
+    view.chainPairDraft = chainPairDraft;
+    save().catch(report);
+  }
+
+  function renderChainPair() {
+    if (!chainPairDraft) chainPairDraft = {heavySource: "", lightSource: "", candidateLabel: "", intent: "", savedPair: null};
+    if (document.activeElement !== by("chainPairCandidate"))
+      by("chainPairCandidate").value = chainPairDraft.candidateLabel || "";
+    if (document.activeElement !== by("chainPairIntent"))
+      by("chainPairIntent").value = chainPairDraft.intent || "";
+    const valid = Boolean(by("chainPairHeavy").value && by("chainPairLight").value &&
+      by("chainPairCandidate").value.trim() && by("chainPairIntent").value.trim());
+    by("previewChainPair").disabled = !valid || chainPairSaving || chainPairPreviewing;
+    by("saveChainPair").disabled = !chainPairPreview?.signature || chainPairSaving || chainPairPreviewing;
+    by("exportChainPair").disabled = !chainPairDraft.savedPair?.pair_id || chainPairSaving || chainPairPreviewing;
+    for (const id of ["chainPairHeavy", "chainPairLight", "chainPairCandidate", "chainPairIntent"])
+      by(id).disabled = chainPairSaving;
+    by("chainPairStatus").textContent = chainPairStatus;
+    const box = by("chainPairReview");
+    box.replaceChildren();
+    box.hidden = !chainPairPreview;
+    if (chainPairPreview) {
+      box.append(node("strong", chainPairPreview.candidate_label + " · " + chainPairPreview.kind + " pair"));
+      for (const [role, source] of [["Heavy", chainPairPreview.heavy], ["Light", chainPairPreview.light]]) {
+        const card = node("section"); card.className = "chain-pair-card";
+        card.append(node("strong", role + " · " + source.kind + " · " + source.length +
+          (source.kind === "DNA" ? " nt" : " aa")));
+        card.append(node("small", "Source · " + [source.dataset, source.candidate_label, source.label].filter(Boolean).join(" / ")));
+        const annotationDetails = node("details"), annotationSummary = node("summary",
+          "Inspect annotations · " + source.feature_count);
+        annotationDetails.append(annotationSummary);
+        for (const feature of source.feature_summary || []) {
+          const annotation = node("p"); annotation.className = "chain-pair-annotation";
+          annotation.append(node("strong", [feature.type, feature.label].filter(Boolean).join(" · ")));
+          if (feature.location) annotation.append(node("small", "Location · " + feature.location));
+          annotationDetails.append(annotation);
+        }
+        card.append(annotationDetails);
+        const hash = node("code", "SHA-256 · " + source.hash); hash.className = "chain-pair-hash";
+        card.append(hash);
+        for (const cds of source.cds_translations || []) {
+          const note = node("small", "CDS · " + cds.label + " · source translation " +
+            (cds.translation || "Unavailable") + (cds.issue ? " · " + cds.issue : ""));
+          if (cds.issue) note.className = "design-validation-warning";
+          card.append(note);
+        }
+        box.append(card);
+      }
+      for (const warning of chainPairPreview.warnings || []) {
+        const note = node("p", warning); note.className = "design-validation-warning"; box.append(note);
+      }
+      const sequences = node("details"), summary = node("summary", "Inspect exact chain sequences");
+      sequences.append(summary);
+      for (const [role, source] of [["Heavy", chainPairPreview.heavy], ["Light", chainPairPreview.light]]) {
+        const title = node("strong", role + " · " + source.length + (source.kind === "DNA" ? " nt" : " aa"));
+        const sequence = node("pre", source.sequence); sequence.className = "chain-pair-sequence";
+        sequences.append(title, sequence);
+      }
+      box.append(sequences);
+      box.append(node("small", "Sequences and annotations will be copied unchanged. Structures and experimental observations are not reassigned."));
+    }
+    if (chainPairDraft.savedPair?.pair_id) {
+      const saved = chainPairDraft.savedPair;
+      box.hidden = false;
+      const note = node("p", "Saved candidate: " + saved.candidate_label + " · paired FASTA contains Heavy and Light records.");
+      note.className = "design-pair-saved"; box.append(note);
+    }
+  }
+
+  async function previewChainPair() {
+    if (!project) return;
+    const fields = captureChainPairDraft(), session = project.session, ticket = ++chainPairTicket;
+    persistChainPairDraft();
+    chainPairPreviewing = true; chainPairStatus = "Checking the selected sources…"; renderChainPair();
+    try {
+      const response = await api().design_chain_pair_preview(session, fields.heavySource, fields.lightSource,
+        fields.candidateLabel, fields.intent);
+      if (project?.session !== session || ticket !== chainPairTicket) return;
+      chainPairPreview = response; chainPairDraft = {...fields};
+      chainPairStatus = "Review both source hashes and exact sequences before saving.";
+      renderChainPair();
+    } catch (error) {
+      if (ticket === chainPairTicket) {
+        chainPairPreview = null; chainPairStatus = error.message || String(error); renderChainPair();
+      }
+    } finally {
+      if (ticket === chainPairTicket) { chainPairPreviewing = false; renderChainPair(); }
+    }
+  }
+
+  async function saveChainPair() {
+    if (!project || !chainPairPreview?.signature || chainPairSaving) return;
+    const fields = captureChainPairDraft(), signature = chainPairPreview.signature, session = project.session;
+    chainPairSaving = true; chainPairStatus = "Saving both chains and source history in one Project transaction…"; renderChainPair();
+    try {
+      const response = await api().design_chain_pair_commit(session, fields.heavySource, fields.lightSource,
+        fields.candidateLabel, fields.intent, signature);
+      if (project?.session !== session) return;
+      chainPairDraft = {...fields, savedPair: {pair_id: response.pair_id, candidate_label: response.candidate_label,
+        component_ids: response.component_ids, kind: response.kind}};
+      chainPairPreview = null;
+      view.chainPairDraft = chainPairDraft;
+      const updatedProject = {...response.project, state: {...response.project.state, chainPairDraft}};
+      await save();
+      await window.projectUI.setProject(updatedProject);
+      chainPairStatus = "Both chains were saved as separate components with shared pair history.";
+      renderChainPair();
+      msg("Saved " + response.candidate_label + " with explicit Heavy and Light components.");
+    } catch (error) {
+      chainPairStatus = error.message || String(error); renderChainPair();
+    } finally {
+      chainPairSaving = false; renderChainPair();
+    }
+  }
+
+  async function exportChainPair() {
+    const pairId = chainPairDraft?.savedPair?.pair_id;
+    if (!project || !pairId) return;
+    try {
+      if (await api().export_design_chain_pair_fasta(project.session, pairId))
+        msg("The paired FASTA was exported with both chains and their source hashes.");
+    } catch (error) { report(error); }
+  }
+
+  function chainPairChanged() {
+    chainPairTicket++; chainPairPreviewing = false; chainPairPreview = null; chainPairStatus = "";
+    persistChainPairDraft(); renderChainPair();
+  }
+
+  function chainPairTyping() {
+    chainPairTicket++; chainPairPreviewing = false; chainPairPreview = null; chainPairStatus = "";
+    chainPairDraft = captureChainPairDraft();
+    if (view) {
+      view.chainPairDraft = chainPairDraft;
+      clearTimeout(chainPairSaveTimer);
+      chainPairSaveTimer = setTimeout(() => save().catch(report), 300);
+    }
+    renderChainPair();
+  }
+
   function render() {
     rendering = true;
     by("designEmpty").hidden = Boolean(draft);
@@ -647,6 +819,7 @@
     renderCodonOptions();
     renderGraftControls();
     renderVariantPreview();
+    renderChainPair();
     rendering = false;
   }
 
@@ -966,6 +1139,12 @@
   function setProjectData(data) {
     clearVariantPreview();
     previewTicket++; graftTicket++; graftOptions = null;
+    chainPairTicket++; chainPairPreviewing = false; chainPairSaving = false; chainPairPreview = null;
+    const savedPairDraft = data?.state?.chainPairDraft;
+    chainPairDraft = savedPairDraft && typeof savedPairDraft === "object"
+      ? {...savedPairDraft, savedPair: savedPairDraft.savedPair || null}
+      : {heavySource: "", lightSource: "", candidateLabel: "", intent: "", savedPair: null};
+    chainPairStatus = chainPairDraft.savedPair ? "Saved paired candidate is ready to export." : "";
     result = null;
     focusLatestEditOnRender = false;
     const saved = data?.state?.designDraft;
@@ -994,6 +1173,15 @@
   }
 
   by("designBase").addEventListener("change", () => { by("loadDesignBase").disabled = !by("designBase").value; });
+  by("chainPairHeavy").addEventListener("change", chainPairChanged);
+  by("chainPairLight").addEventListener("change", chainPairChanged);
+  by("chainPairCandidate").addEventListener("input", chainPairTyping);
+  by("chainPairIntent").addEventListener("input", chainPairTyping);
+  by("chainPairCandidate").addEventListener("change", chainPairChanged);
+  by("chainPairIntent").addEventListener("change", chainPairChanged);
+  by("previewChainPair").addEventListener("click", previewChainPair);
+  by("saveChainPair").addEventListener("click", saveChainPair);
+  by("exportChainPair").addEventListener("click", exportChainPair);
   by("loadDesignBase").addEventListener("click", startFromSelection);
   by("newDesign").addEventListener("click", newDesign);
   by("applyDesignEdit").addEventListener("click", applyEdit);
