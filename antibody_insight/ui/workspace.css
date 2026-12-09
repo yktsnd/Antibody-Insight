@@ -436,6 +436,18 @@ footer {
 .design-codon-controls label{display:grid;gap:3px;font-size:11px;color:var(--secondary)}
 .design-codon-controls select{min-width:0;width:100%}
 #designCodonTools>small{display:block;margin-top:5px;color:var(--secondary);font-size:10px;line-height:1.4}
+#designVariantDefinitions{width:100%;min-width:0;resize:vertical;font:11px/1.45 Consolas,monospace}
+#designVariantTools>small{display:block;margin-top:5px;color:var(--secondary);font-size:10px;line-height:1.4}
+.design-variant-review{margin-top:10px;padding-top:5px;border-top:1px solid var(--line)}
+#designVariantStatus{display:block;margin:3px 0 6px;color:var(--secondary);font-size:11px}
+#designVariantRows{max-height:42vh;overflow:auto}
+#designVariantRows table{width:100%;border-collapse:collapse;font-size:11px}
+#designVariantRows th,#designVariantRows td{padding:4px 5px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top;overflow-wrap:anywhere}
+#designVariantRows td:nth-child(2),#designVariantRows code{font-family:Consolas,monospace}
+#designVariantRows details{max-width:100%}
+#designVariantRows pre{max-height:28vh;overflow:auto;margin:3px 0;padding:5px;background:var(--molecule-bg);font:10px/1.5 Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+#designVariantRows .design-validation-warning{margin:3px 0;color:#91400e}
+[data-theme=dark] #designVariantRows .design-validation-warning{color:#ffbd83}
 .design-cdr-controls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:5px}
 .design-cdr-controls label{display:grid;gap:3px;font-size:11px;color:var(--secondary)}
 .design-cdr-controls select{min-width:0;width:100%}

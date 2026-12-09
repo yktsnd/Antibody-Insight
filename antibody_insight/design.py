@@ -593,6 +593,71 @@ def apply(base, kind, features, operations, topology=None):
             "annotation_warnings": annotation_warnings}
 
 
+def batch_variant_results(base, kind, features, operations, definitions, topology=None):
+    kind = kind.strip().upper() if isinstance(kind, str) else ""
+    if kind not in {"AA", "DNA"}:
+        raise ValueError("Design source must be AA or DNA.")
+    baseline = apply(base, kind, features, operations, topology=topology)
+    if not isinstance(definitions, str) or len(definitions) > MAX_TEXT:
+        raise ValueError(f"Variant definitions must be text no longer than {MAX_TEXT} characters.")
+    alphabet = set("ACGT") if kind == "DNA" else set("ACDEFGHIKLMNPQRSTVWYBXZJUO")
+    variants = []
+    names = set()
+    for line_number, line in enumerate(definitions.splitlines(), 1):
+        if not line.strip():
+            continue
+        fields = line.split("|")
+        if len(fields) != 2:
+            raise ValueError(f"Variant line {line_number} must use: name | mutation, mutation.")
+        name = _text(fields[0], "variant name", 120)
+        name_key = name.casefold()
+        if not name:
+            raise ValueError(f"Variant line {line_number} needs a name.")
+        if name_key in names:
+            raise ValueError(f"Variant name {name!r} appears more than once.")
+        names.add(name_key)
+        tokens = [token.upper() for token in re.split(r"[,\s]+", fields[1].strip()) if token]
+        if not tokens:
+            raise ValueError(f"Variant {name!r} needs at least one substitution.")
+        seen_positions = set()
+        operations_for_variant = []
+        for token in tokens:
+            match = re.fullmatch(r"([A-Z])([1-9][0-9]*)([A-Z])", token)
+            if match is None:
+                raise ValueError(f"Variant {name!r} has invalid substitution {token!r}; use one-based notation such as M27I.")
+            before, raw_position, after = match.groups()
+            if before not in alphabet or after not in alphabet:
+                allowed = "A/C/G/T" if kind == "DNA" else "one-letter amino acid symbols"
+                raise ValueError(f"Variant {name!r} substitution {token!r} must use {allowed}.")
+            position = int(raw_position)
+            if position > len(baseline["sequence"]):
+                raise ValueError(f"Variant {name!r} position {position} is outside the displayed sequence.")
+            if position in seen_positions:
+                raise ValueError(f"Variant {name!r} changes position {position} more than once.")
+            seen_positions.add(position)
+            actual = baseline["sequence"][position - 1]
+            if actual != before:
+                raise ValueError(
+                    f"Variant {name!r} expects {before}{position}, but the displayed sequence has {actual}{position}."
+                )
+            if before == after:
+                raise ValueError(f"Variant {name!r} substitution {token!r} does not change the residue/base.")
+            operations_for_variant.append({"type": "replace", "start": position, "end": position,
+                "value": after, "reason": f"Variant {name}: {token}"})
+        if len(operations) + len(operations_for_variant) > MAX_OPERATIONS:
+            raise ValueError(f"Variant {name!r} exceeds the {MAX_OPERATIONS}-operation Design limit.")
+        result = apply(baseline["sequence"], kind, baseline["features"],
+                       operations_for_variant, topology=topology)
+        variant_ledger = [{**row, "coordinate_basis": "displayed sequence after shared Design edits"}
+                          for row in result["operations"]]
+        result["history_operations"] = [*baseline["operations"], *variant_ledger]
+        variants.append({"name": name, "mutations": tokens,
+                         "variant_operations": operations_for_variant, "result": result})
+    if not variants:
+        raise ValueError("Enter at least one named variant.")
+    return {"baseline": baseline, "variants": variants}
+
+
 def history_record(component, base, result, intent, name, candidate, created, validation=None):
     return {"component": component, "label": name, "candidate": candidate,
             "base_dataset": base["dataset"], "base_id": base["id"],

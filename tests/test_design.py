@@ -21,6 +21,43 @@ def test_replay_reports_one_based_substitution_insert_delete_and_reason():
     assert replayed["operations"] == result["operations"]
 
 
+def test_named_variants_use_positions_in_the_shared_edited_sequence():
+    result = design.batch_variant_results("MA", "AA", [], [
+        {"type": "insert", "start": 2, "end": 1, "value": "G", "reason": "Shared linker edit."},
+    ], "Serine | A3S\nThreonine | A3T")
+    assert result["baseline"]["sequence"] == "MGA"
+    assert [row["result"]["sequence"] for row in result["variants"]] == ["MGS", "MGT"]
+    assert result["variants"][0]["result"]["history_operations"][0]["type"] == "insert"
+    assert result["variants"][0]["result"]["history_operations"][1]["coordinate_basis"].startswith(
+        "displayed sequence")
+
+
+def test_named_dna_variants_recalculate_annotated_translation_after_shared_indel():
+    record = imports.parse_file(Path("examples/processing-example.gb"))["records"][0]
+    result = design.batch_variant_results(record["sequence"], "DNA", record["features"], [
+        {"type": "insert", "start": 4, "end": 3, "value": "GCT", "reason": "Shared in-frame insertion."},
+    ], "Valine | A10G")
+    baseline, variant = result["baseline"], result["variants"][0]["result"]
+    assert next(row for row in baseline["features"] if row["type"] == "CDS")["translation"] == "MAPMA"
+    assert next(row for row in variant["features"] if row["type"] == "CDS")["translation"] == "MAPVA"
+    assert variant["operations"][0]["before"] == "A"
+    assert variant["operations"][0]["after"] == "G"
+
+
+@pytest.mark.parametrize("definitions, message", [
+    ("", "at least one named variant"),
+    ("A | A2G\na | A2S", "appears more than once"),
+    ("A | A2A", "does not change"),
+    ("A | M2G", "expects M2"),
+    ("A | A3G", "outside the displayed sequence"),
+    ("A | A2G, A2S", "changes position 2 more than once"),
+    ("A G", "must use: name"),
+])
+def test_named_variant_rejects_ambiguous_or_invalid_substitutions(definitions, message):
+    with pytest.raises(ValueError, match=message):
+        design.batch_variant_results("MA", "AA", [], [], definitions)
+
+
 def test_annotated_dna_substitution_recalculates_translation_and_flags_stops():
     packet = imports.parse_file(Path("examples/processing-example.gb"))
     record = packet["records"][0]
@@ -420,6 +457,101 @@ def test_project_design_commit_retains_base_changes_intent_and_sequence(design_w
         source = db.execute("SELECT bytes FROM source WHERE hash=?", (component["hash"],)).fetchone()[0]
     assert b">Designed%20peptide" in source
     assert hashlib.sha256(source).hexdigest() == component["hash"]
+
+
+def test_named_variant_batch_commits_atomically_with_independent_history_and_fasta(design_workspace, tmp_path):
+    desktop, path, _library_path, _part_id = design_workspace
+    summary = project.summary(path)
+    source_component = next(row for row in summary["components"] if row["kind"] == "AA")
+    base = desktop.design_source(desktop._session, source_component["id"])
+    assert base["seq"] == "MA"
+    candidate = next(row for row in summary["candidates"] if row["id"] == source_component["candidate"])
+    shared = [{"type": "insert", "start": 2, "end": 1, "value": "G", "reason": "Shared edit."}]
+    definitions = "Serine | A3S\nThreonine | A3T\nSame sequence, separate history | A3S"
+    preview = desktop.design_batch_preview(desktop._session, base, shared, definitions,
+                                          candidate["id"], "Variant series")
+    assert [row["result"]["sequence"] for row in preview["variants"]] == ["MGS", "MGT", "MGS"]
+    assert preview["variants"][2]["result"]["batch_duplicate_of"] == "Serine"
+
+    committed = desktop.design_batch_commit(desktop._session, base, shared, definitions,
+                                            "Compare three explicitly listed substitutions.",
+                                            candidate["id"], "Variant series")
+    assert len(committed["variants"]) == 3
+    ids = [row["component_id"] for row in committed["variants"]]
+    assert len(set(ids)) == 3
+    histories = {row["component"]: row for row in committed["project"]["design_history"]}
+    for variant in committed["variants"]:
+        component = project.component_detail(path, variant["component_id"])
+        assert component["seq"] == variant["sequence"]
+        assert component["candidate"] == candidate["id"]
+        history = histories[variant["component_id"]]
+        assert history["intent"] == "Compare three explicitly listed substitutions."
+        assert history["base_hash"] == base["hash"]
+        assert history["variant_batch"]["id"] == committed["batch_id"]
+        assert history["variant_batch"]["mutations"] == variant["mutations"]
+        assert history["operations"][0]["type"] == "insert"
+        assert history["operations"][1]["coordinate_basis"].startswith("displayed sequence")
+
+    fasta = tmp_path / "variants.fasta"
+    fasta.write_text(project.fasta(path, ids), encoding="ascii")
+    exported = imports.parse_file(fasta, "AA")["records"]
+    assert {row["sequence"] for row in exported} == {"MGS", "MGT"}
+    reopened = Desktop(path)
+    for component_id in ids:
+        assert reopened.inspect_design_base(reopened._session, component_id)["seq"] == base["seq"]
+
+    before = project.summary(path)
+    with pytest.raises(ValueError, match="already exists"):
+        desktop.design_batch_commit(desktop._session, base, shared, definitions,
+                                    "Duplicate save must be atomic.", candidate["id"], "Variant series")
+    after = project.summary(path)
+    assert len(after["components"]) == len(before["components"])
+    assert len(after["design_history"]) == len(before["design_history"])
+
+
+def test_named_variant_batch_exports_a_multi_record_fasta_with_provenance(
+        design_workspace, tmp_path, monkeypatch):
+    desktop, _path, _library_path, _part_id = design_workspace
+    summary = project.summary(desktop._path)
+    source = next(row for row in summary["components"] if row["kind"] == "AA")
+    base = desktop.design_source(desktop._session, source["id"])
+    candidate = next(row for row in summary["candidates"] if row["id"] == source["candidate"])
+    shared = [{"type": "insert", "start": 2, "end": 1, "value": "G", "reason": "Shared edit."}]
+    definitions = "Serine | A3S\nThreonine | A3T"
+    output = tmp_path / "Variant batch.faa"
+    monkeypatch.setattr(desktop, "_choose", lambda *_args: output)
+    assert desktop.export_design_batch_fasta(
+        desktop._session, base, shared, definitions, "Synthetic batch export.", candidate["id"], "Variant series")
+    raw = output.read_bytes()
+    assert b"base_source_sha256=" + base["hash"].encode("ascii") in raw
+    assert b"mutations=A3S" in raw and b"mutations=A3T" in raw
+    parsed = imports.parse_file(output, "AA")["records"]
+    assert [row["sequence"] for row in parsed] == ["MGS", "MGT"]
+
+
+def test_named_dna_variant_batch_persists_recalculated_cds_and_peptide_features(design_workspace):
+    desktop, path, _library_path, _part_id = design_workspace
+    source_id, = project.commit(path, imports.parse_file(Path("examples/processing-example.gb")))
+    base = desktop.design_source(desktop._session, source_id)
+    candidate = next(row for row in project.summary(path)["candidates"] if row["id"] == base["candidate_id"])
+    shared = [{"type": "insert", "start": 4, "end": 3, "value": "GCT", "reason": "Shared in-frame insertion."}]
+    preview = desktop.design_batch_preview(desktop._session, base, shared, "Valine | A10G",
+                                          candidate["id"], "DNA series")
+    assert preview["variants"][0]["result"]["sequence"] == "ATGGCTCCTGTGGCTTAA"
+    assert preview["variants"][0]["result"]["cds"][0]["translation"] == "MAPVA"
+    response = desktop.design_batch_commit(desktop._session, base, shared, "Valine | A10G",
+                                           "Check a synthetic annotated DNA substitution.",
+                                           candidate["id"], "DNA series")
+    component_id = response["variants"][0]["component_id"]
+    component = project.component_detail(path, component_id)
+    cds = next(row for row in component["features"] if row["type"] == "CDS")
+    mature = next(row for row in component["features"] if row["type"] == "mat_peptide")
+    assert cds["translation"] == "MAPVA"
+    assert mature["parts"] == [[10, 15, 1]]
+    history = next(row for row in response["project"]["design_history"] if row["component"] == component_id)
+    assert history["validation"]["cds"][0]["translation"] == "MAPVA"
+    assert history["validation"]["cds"][0]["mature"][0]["translation"] == "VA"
+    assert history["variant_batch"]["mutations"] == ["A10G"]
 
 
 def test_cai_guided_design_candidate_is_previewed_committed_exported_and_traceable(

@@ -855,9 +855,13 @@ def results_csv(path):
     return output.getvalue()
 
 
-def commit(path, packet, bindings=None, design_record=None, *, library_record=None):
+def commit(path, packet, bindings=None, design_record=None, *, library_record=None, design_records=None):
     if packet["mode"] not in {"sequence","observation"}:
         raise ValueError("Choose the record target before saving.")
+    if design_record is not None and design_records is not None:
+        raise ValueError("Choose one Design history format for this save.")
+    if design_records is not None and library_record is not None:
+        raise ValueError("A batch Design save cannot also register one Library import.")
     stamp = now()
     created_components = []
     with connection(path) as db:
@@ -901,6 +905,17 @@ def commit(path, packet, bindings=None, design_record=None, *, library_record=No
             row = db.execute("SELECT value FROM meta WHERE key='design_history'").fetchone()
             history = json.loads(row[0]) if row else []
             history.append(dict(design_record, component=created_components[0]))
+            db.execute("INSERT OR REPLACE INTO meta VALUES('design_history',?)",
+                       (json.dumps(history, ensure_ascii=False, allow_nan=False),))
+        if design_records is not None:
+            if (packet["mode"] != "sequence" or not isinstance(design_records, list) or
+                    len(created_components) != len(design_records) or
+                    any(not isinstance(record, dict) for record in design_records)):
+                raise ValueError("Each saved Design variant must have one sequence component and one history record.")
+            row = db.execute("SELECT value FROM meta WHERE key='design_history'").fetchone()
+            history = json.loads(row[0]) if row else []
+            history.extend(dict(record, component=component_id)
+                           for component_id, record in zip(created_components, design_records))
             db.execute("INSERT OR REPLACE INTO meta VALUES('design_history',?)",
                        (json.dumps(history, ensure_ascii=False, allow_nan=False),))
         if library_record is not None:

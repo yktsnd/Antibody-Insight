@@ -603,6 +603,158 @@ class Desktop:
         if any(actual[field] != base.get(field) for field in identity_fields):
             raise ValueError("The Design source changed. Reopen it as the Design base.")
 
+    def _prepare_design_batch(self, session, base, operations, definitions, candidate_id, component_prefix):
+        self._check_design_base(session, base,
+                                missing_library="Open the original Library before adopting this Design.")
+        self._verify_design_cdr_sources(session, base, operations)
+        self._verify_design_library_sources(operations, base.get("kind"))
+        prepared = design_data.batch_variant_results(
+            base["seq"], base["kind"], base.get("features", []), operations, definitions,
+            topology=base.get("topology"))
+        if not isinstance(candidate_id, str) or not candidate_id:
+            raise ValueError("Choose a current Project candidate for these variants.")
+        prefix = design_data._text(component_prefix, "component name", 200)
+        if not prefix:
+            raise ValueError("Enter a component name for these variants.")
+        with project.connection(self._path) as db:
+            candidate = db.execute("SELECT id,label FROM candidate WHERE id=?", (candidate_id,)).fetchone()
+            existing_labels = ({row[0].casefold() for row in db.execute(
+                "SELECT label FROM component WHERE candidate=?", (candidate_id,))} if candidate else set())
+        if candidate is None:
+            raise ValueError("Choose a current Project candidate.")
+
+        sequence_bytes = len(base["seq"].encode("ascii"))
+        if sequence_bytes * len(prepared["variants"]) > imports.LIMIT:
+            raise ValueError("The batch's saved base-sequence history exceeds the 24 MiB Project limit.")
+        batch_labels = set()
+        first_by_sequence = {}
+        for variant in prepared["variants"]:
+            try:
+                label = design_data._text(prefix + " · " + variant["name"], "variant component name", 200)
+            except ValueError as error:
+                raise ValueError("The component name and variant name must fit within 200 characters.") from error
+            label_key = label.casefold()
+            if label_key in batch_labels or label_key in existing_labels:
+                raise ValueError(f"Variant component name {label!r} already exists for this candidate.")
+            batch_labels.add(label_key)
+            result = variant["result"]
+            result.update(self._design_quality(result, base, candidate_id))
+            result["component_label"] = label
+            duplicate_of = first_by_sequence.get(result["sequence"])
+            if duplicate_of is not None:
+                result["batch_duplicate_of"] = duplicate_of
+            else:
+                first_by_sequence[result["sequence"]] = variant["name"]
+            variant["component_label"] = label
+        prepared["candidate"] = dict(candidate)
+        prepared["component_prefix"] = prefix
+        return prepared
+
+    def design_batch_preview(self, session, base, operations, definitions, candidate_id, component_prefix):
+        with self._lock:
+            self._check(session)
+            return self._prepare_design_batch(session, base, operations, definitions,
+                                              candidate_id, component_prefix)
+
+    def export_design_batch_fasta(self, session, base, operations, definitions, intent,
+                                  candidate_id, component_prefix):
+        from urllib.parse import quote
+
+        with self._lock:
+            self._check(session)
+            prepared = self._prepare_design_batch(session, base, operations, definitions,
+                                                  candidate_id, component_prefix)
+            intent = design_data._text(intent, "intent", 20_000)
+            ext = ".faa" if base["kind"] == "AA" else ".fna"
+            dest = self._choose(True, ("FASTA (*.fa;*.faa;*.fna;*.fasta)",),
+                                prepared["component_prefix"] + " variants" + ext)
+            if dest is None:
+                return False
+            protected = {path.resolve() for path in (self._path, self._library_path) if path is not None}
+            if dest.suffix.lower() not in {".fa", ".faa", ".fna", ".fasta"} or dest.resolve() in protected:
+                raise ValueError("Choose a FASTA filename separate from the Project and Library datasets.")
+            lines = []
+            for variant in prepared["variants"]:
+                result = variant["result"]
+                mutations = quote(",".join(variant["mutations"]), safe="")
+                header = (f">{quote(variant['component_label'], safe='')} type={base['kind']} "
+                          f"candidate={quote(prepared['candidate']['label'], safe='')} "
+                          f"variant={quote(variant['name'], safe='')} mutations={mutations} "
+                          f"base={quote(base['label'], safe='')} base_source_sha256={base['hash']} "
+                          f"operations={len(result['history_operations'])} intent={quote(intent, safe='')}")
+                lines.append(header)
+                lines.extend(result["sequence"][i:i+80] for i in range(0, len(result["sequence"]), 80))
+            data = ("\n".join(lines) + "\n").encode("ascii")
+            if len(data) > imports.LIMIT:
+                raise ValueError("The combined variant FASTA exceeds the 24 MiB Project input limit.")
+            self._write_local_file(dest, data)
+            return True
+
+    def design_batch_commit(self, session, base, operations, definitions, intent, candidate_id, component_prefix):
+        from urllib.parse import quote
+
+        with self._lock:
+            prepared = self._prepare_design_batch(session, base, operations, definitions,
+                                                  candidate_id, component_prefix)
+            intent = design_data._text(intent, "intent", 20_000)
+            if not intent:
+                raise ValueError("Record the intent for these variants before adding them to the Project.")
+            batch_id = uuid4().hex
+            created = project.now()
+            records = []
+            histories = []
+            for variant in prepared["variants"]:
+                result = variant["result"]
+                label = variant["component_label"]
+                fasta_header = (f">{quote(label, safe='')} type={base['kind']} base={quote(base['label'], safe='')} "
+                                f"base_source_sha256={base['hash']} operations="
+                                f"{len(result['history_operations'])}")
+                records.append(dict(candidate=prepared["candidate"]["label"], component=label,
+                                     kind=base["kind"], sequence=result["sequence"],
+                                     features=result["features"], topology=base.get("topology"),
+                                     header=fasta_header))
+                history_result = {**result, "operations": result["history_operations"]}
+                validation = {key: result.get(key) for key in (
+                    "duplicates", "duplicate_count", "duplicates_truncated", "aa_candidate",
+                    "aa_component_count", "aa_matches", "cds", "frameshift_warnings", "annotation_warnings")}
+                history = design_data.history_record(
+                    None, base, history_result, intent, label, prepared["candidate"]["label"],
+                    created, validation=validation)
+                history["variant_batch"] = {
+                    "id": batch_id, "component_prefix": prepared["component_prefix"],
+                    "variant": variant["name"], "mutations": variant["mutations"],
+                    "coordinate_basis": "displayed sequence after shared Design edits",
+                    "shared_operation_count": len(prepared["baseline"]["operations"]),
+                }
+                histories.append(history)
+            raw_lines = []
+            for record in records:
+                raw_lines.append(record.pop("header"))
+                raw_lines.extend(record["sequence"][i:i+80] for i in range(0, len(record["sequence"]), 80))
+            raw = ("\n".join(raw_lines) + "\n").encode("ascii")
+            if len(raw) > imports.LIMIT:
+                raise ValueError("The combined variant FASTA exceeds the 24 MiB Project input limit.")
+            packet = dict(mode="sequence", sha=hashlib.sha256(raw).hexdigest(), raw=raw,
+                          filename=prepared["component_prefix"] + " variants.fasta", records=records)
+            try:
+                component_ids = project.commit(self._path, packet, design_records=histories)
+            except sqlite3.IntegrityError as error:
+                if error.sqlite_errorcode == sqlite3.SQLITE_CONSTRAINT_UNIQUE:
+                    raise ValueError("A variant component name already exists for the chosen candidate. No rows were saved.") from error
+                raise
+            self._comparison = None
+            self._reference_comparison = None
+            self._comparison_version += 1
+            self._reference_version += 1
+            response = dict(project=self.current(), batch_id=batch_id,
+                            variants=[dict(component_id=component_id,
+                                           component_label=variant["component_label"],
+                                           name=variant["name"], mutations=variant["mutations"],
+                                           sequence=variant["result"]["sequence"])
+                                      for component_id, variant in zip(component_ids, prepared["variants"])])
+        self._broadcast_project_change(session)
+        return response
+
     def design_commit(self, session, base, operations, intent, candidate_id, component_label):
         from urllib.parse import quote
         import hashlib
@@ -2014,7 +2166,7 @@ class Desktop:
         return self._write_fasta(session,data,"mature-peptide.fasta")
 
     def _write_fasta(self, session, data, name):
-        dest = self._choose(True, ("FASTA (*.fasta)",), name)
+        dest = self._choose(True, ("FASTA (*.fa;*.faa;*.fna;*.fasta)",), name)
         if dest is None:
             return False
         return self._write_export(session,dest,data.encode("utf-8"),{".fa",".fasta",".fna",".faa"})
