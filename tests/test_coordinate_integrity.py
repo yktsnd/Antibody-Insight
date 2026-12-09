@@ -25,6 +25,68 @@ def test_same_sequence_other_candidate_is_not_a_translation_target(tmp_path):
     assert [r["id"] for r in matches]==[c["id"] for c in peptides if c["candidate"]==plasmid["candidate"]]
 
 
+@pytest.mark.parametrize("filename", ["cds_codon_start_2.gb", "cds_reverse.gb", "cds_join_boundary.gb"])
+def test_registers_exact_cds_translation_on_source_candidate(tmp_path, filename):
+    database = tmp_path / "derived-protein.ais"
+    project.create_project(database)
+    project.commit(database, imports.parse_file(ROOT / "tests" / "fixtures" / filename))
+    app = Desktop(database)
+    overview = app.current()
+    dna = next(row for row in overview["components"] if row["kind"] == "DNA")
+    source = project.component_detail(database, dna["id"])
+    index = next(i for i, feature in enumerate(source["features"])
+                 if feature.get("type") == "CDS" and feature.get("coding"))
+    feature = source["features"][index]
+    assert app.protein_targets(overview["session"], dna["id"], index) == []
+
+    result = app.register_cds_translation(overview["session"], dna["id"], index, "Translated protein")
+    derived = project.component_detail(database, result["component_id"])
+    assert derived["kind"] == "AA"
+    assert derived["seq"] == feature["translation"]
+    assert derived["candidate"] == source["candidate"]
+    assert derived["hash"] == source["hash"] and derived["filename"] == source["filename"]
+    assert derived["derivation"] == next(
+        item for item in project.summary(database)["sequence_derivations"]
+        if item["component"] == result["component_id"]
+    )
+    provenance = derived["derivation"]
+    assert provenance["source_component"] == dna["id"]
+    assert provenance["feature_index"] == index
+    assert provenance["feature_location"] == feature["location"]
+    assert provenance["feature_parts"] == feature["parts"]
+    assert provenance["translation_length"] == len(feature["translation"])
+    targets = app.protein_targets(overview["session"], dna["id"], index)
+    assert [row["id"] for row in targets if row["region"] is None] == [result["component_id"]]
+
+    coding_positions = imports.codon_positions(feature, 1)
+    context = app.codons(overview["session"], dna["id"], index, coding_positions[0])
+    assert context["selected"] == 1
+    assert context["rows"][0]["aa"] == derived["seq"][0]
+    assert context["rows"][0]["bases"] == coding_positions
+
+    reopened = Desktop(database)
+    reopened_detail = project.component_detail(database, result["component_id"])
+    assert reopened_detail["derivation"] == provenance
+    assert reopened.protein_targets(reopened.current()["session"], dna["id"], index)[0]["id"] == result["component_id"]
+
+    with pytest.raises(ValueError, match="already exists"):
+        reopened.register_cds_translation(reopened.current()["session"], dna["id"], index, "Translated protein")
+
+
+@pytest.mark.parametrize("filename", ["cds_translation_mismatch.gb", "cds_incomplete.gb"])
+def test_unverified_cds_translation_cannot_be_registered(tmp_path, filename):
+    database = tmp_path / "unverified-cds.ais"
+    project.create_project(database)
+    project.commit(database, imports.parse_file(ROOT / "tests" / "fixtures" / filename))
+    app = Desktop(database)
+    dna = next(row for row in app.current()["components"] if row["kind"] == "DNA")
+    source = project.component_detail(database, dna["id"])
+    index = next(i for i, feature in enumerate(source["features"]) if feature.get("type") == "CDS")
+    assert source["features"][index].get("coding") is None
+    with pytest.raises(ValueError, match="translation|verified|stop codon"):
+        app.register_cds_translation(app.current()["session"], dna["id"], index, "Unverified")
+
+
 def test_saved_annotations_recover_frame_from_retained_genbank(tmp_path):
     db = tmp_path/"case.ais"
     project.create_project(db)
