@@ -460,6 +460,25 @@ class Desktop:
                    for key in ("type", "start", "end", "value", "reason", "cdr_graft")):
                 raise ValueError("A CDR graft source, numbering result or residue range changed. Refresh the graft.")
 
+    def _verify_design_library_sources(self, operations, expected_kind=None):
+        if not isinstance(operations, list):
+            return
+        for operation in operations:
+            if not isinstance(operation, dict) or operation.get("source") is None:
+                continue
+            source = operation["source"]
+            if not isinstance(source, dict) or not isinstance(source.get("id"), str):
+                raise ValueError("The Library part source reference is invalid.")
+            if self._library_path is None:
+                raise ValueError("Open the Library that supplied every inserted part before exporting or saving this Design.")
+            detail = library_data.detail(self._library_path, source.get("id"))
+            expected_sequence = operation.get("after", operation.get("value"))
+            if (detail["source_hash"] != source.get("source_hash") or detail["seq"] != expected_sequence
+                    or (expected_kind is not None and detail["kind"] != expected_kind)):
+                raise ValueError("A Library part does not match the edit. Select the original same-type part before saving.")
+            if ("source_features" in operation and operation["source_features"] != detail["features"]):
+                raise ValueError("Library part annotations changed. Select the original Library part again before saving.")
+
     def design_cdr_graft_options(self, session, base, operations, donor_component, scheme="imgt"):
         with self._lock:
             self._check(session)
@@ -547,6 +566,9 @@ class Desktop:
             if not isinstance(base, dict) or not isinstance(base.get("seq"), str):
                 raise ValueError("Choose a valid Design source.")
             self._verify_design_cdr_sources(session, base, operations)
+            if self._library_path is not None and any(
+                    isinstance(item, dict) and "source_features" in item for item in operations or []):
+                self._verify_design_library_sources(operations, base.get("kind"))
             result = design_data.apply(base["seq"], base.get("kind"), base.get("features", []), operations,
                                        topology=base.get("topology"))
             if base.get("kind") == "DNA":
@@ -593,16 +615,7 @@ class Desktop:
                                        topology=base.get("topology"))
             if not result["operations"]:
                 raise ValueError("Apply at least one sequence change before adding a Design to the Project.")
-            for operation in result["operations"]:
-                source = operation.get("source")
-                if source is None:
-                    continue
-                if self._library_path is None:
-                    raise ValueError("Open the Library that supplied every inserted part before saving this Design.")
-                inserted = library_data.detail(self._library_path, source["id"])
-                if (inserted["source_hash"] != source["source_hash"] or inserted["seq"] != operation["after"]
-                        or inserted["kind"] != base["kind"]):
-                    raise ValueError("A Library part does not match the edit. Select the original same-type part before saving.")
+            self._verify_design_library_sources(result["operations"], base["kind"])
             intent = design_data._text(intent, "intent", 20_000)
             label = design_data._text(component_label, "component name", 200)
             if not intent:
@@ -699,6 +712,7 @@ class Desktop:
             self._check_design_base(session, base,
                                     missing_library="Open the Library that contains this Design source.")
             self._verify_design_cdr_sources(session, base, operations)
+            self._verify_design_library_sources(operations, base.get("kind"))
             if base.get("kind") != "DNA":
                 raise ValueError("GenBank export requires a DNA Design source.")
             result = design_data.apply(base["seq"], "DNA", base["features"], operations,

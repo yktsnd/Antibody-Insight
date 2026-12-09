@@ -672,7 +672,7 @@
       await setOperations([...draft.operations, {type: "insert", start, end: start - 1,
         value: detail.seq, reason: "Inserted from local Library", source: {
           id: detail.id, label: detail.label, category: detail.category, source_hash: detail.source_hash,
-        }}]);
+        }, source_features: detail.features || []}]);
       by("designValue").value = "";
       by("designReason").value = "";
       msg("Library part inserted with its source hash recorded.");
@@ -691,7 +691,7 @@
       await setOperations([...draft.operations, {type: "replace", start, end, value: detail.seq,
         reason: "Replaced with a Library part", source: {
           id: detail.id, label: detail.label, category: detail.category, source_hash: detail.source_hash,
-        }}]);
+        }, source_features: detail.features || []}]);
       by("designValue").value = "";
       by("designReason").value = "";
       msg("Selected range replaced with a same-type Library part; its source hash is recorded.");

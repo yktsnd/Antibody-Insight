@@ -712,7 +712,7 @@ Q1・Q3・Q5・Q7・Q27・Q28・Q33・Q35、R-13・R-17・R-27・R-32・R-34、A
 | R-33 | インポート（Q1, Q7, Q14, Q28, Q32） | 実装中 | public-snapgene.json・native-files.json・priority-four/library-design-20261203/source・package/library-replay.json・priority-four/library-design-20261203/source・package/library-replay.json | 公開`.dna`とExcelをProjectへ取り込み、SnapGene全レコードと合成GenBank選択領域のLibrary出典・配列・SHAを照合。Excel定量表と委託先の実受領案件が残る。 |
 | R-34 | エクスポート・スナップショット（Q2, Q8, Q32） | 実装中 | native-files.json・test_mature_coordinates.py・reference-replay.json・priority-four/library-design-20261203/source・package/library-replay.json | 登録・成熟FASTA、表示中のグラフPNG、比較Excelを読み戻した。参照分布PNGは折返し出典・候補名・単位付き軸、Excelは全構成員と候補の包含理由を保持。構造PNG、案件内Bookmark、今回のSnapGene由来DNA Designの全1,001塩基FASTA一致も確認。配列図と複数ペインをまとめる出力が残る。 |
 | R-35 | 基本版と拡張版（Q6, Q11, Q13, Q14, Q39–Q41） | 未確認 | GOAL.md | 基本版の検証・出力を保ち、拡張境界は仕様と照合する。 |
-| R-36 | Design（Q6, Q15, Q26） | 実装中 | design.py・desktop.py・ui/design_ui.js・tests/test_design.py・priority-three/undo-redo-20261201/package/library-replay.json・priority-four/library-design-20261203/source・package/library-replay.json・priority-four/library-design-20261203/source・package/library-replay.json・priority-four/library-design-20261203/source・package/library-replay.json | 汎用編集、Library組立、注釈付き単一区間のSP置換、CDS/成熟領域翻訳、FASTA出力、Project登録とFeatureハッシュ付き履歴を実画面で確認。試験は合成入力であり、実在SP・分泌効果を主張しない。コドン最適化条件、変異体一括生成、SP切断/鎖再構成/CDR graft/プラスミド設計の個別操作は未確定・未実装。 |
+| R-36 | Design（Q6, Q15, Q26） | 実装中 | design.py・desktop.py・ui/design_ui.js・tests/test_design.py・priority-four/numbered-cdr-graft-20261209・cai-guided-design-20261208・signal-peptide-length-change-20261209・annotated-library-feature-transfer-20261209 | 汎用編集、SP長変更、CDR graft、Human/Mouse参照CAI候補、注釈付きLibrary部品のFeature移送、FASTA/GenBank、Project保存・再開を実画面で確認。試験は公開/合成入力に限定し、実験効果を主張しない。複数変異体の一括生成、明示的なHC/LC組合せ操作、実案件を用いたプラスミド設計・検証、全ライセンス境界は未完了。 |
 | R-37 | Advanced Analytics（Q11, Q20, Q29） | 未確認 | — | 対象範囲・参照条件を明示した再計算を検証する。 |
 | R-38 | AI Integration（Q13, Q14, Q39–Q41） | 未確認 | — | ローカルLLM・MCP・確認付き取込と既存操作を検証する。 |
 | R-39 | 利用形態（Q12, Q16, Q17, Q35） | 実装中 | desktop.py・windows/desktop.json | Windows版を構築し同一端末で起動。クリーン端末での配布検証が残る。 |
@@ -2604,3 +2604,17 @@ Q6・Q15・Q26、R-12・R-14・R-36、AC-11・AC-16・AC-17、V-02・V-09・V-12
 順鎖/逆鎖、3 nt length change、downstream 1 nt frameshiftでSPは保ちmature peptideの古いtranslation qualifierを除く境界、CDS owner不在/複数とcodon非整合境界の拒否、GenBankで未検証qualifierを出力しないことを単体確認。`tests/test_design.py`は40件（2.76秒）、全回帰340件（18.10秒）通過。`build.ps1`のruntime license snapshotは40 distributions/77 files/292,771 bytesを検証し、EXE 14,153,069 bytes（SHA-256 `d64ffdf79330eabff5aba120a77f5aaf786613397c59ccbaa284da7e7a3f8bf9`）、ZIP 51,133,777 bytes（SHA-256 `9d14b27bbb23133679ff0626a863f2940687dcdc3f73424d2e83b2fc6a99bfcc`）を更新。`proxy_tools`配布物のlicense本文欠落警告は継続し、補足notice 1件のみ検証済み。C:空きは1,797,255,168 bytes。
 
 合成注釈とLibrary partだけの設計・保存検証であり、SP cleavage, secretion, expression, binding, potencyまたは実験効果は評価しない。研究者の実資料受入、全strand/fuzzy/joined feature条件、R-12/R-14/R-36、AC-11/16/17およびV-02/09/12全体の合格を意味しない。
+
+## 2026-12-09 Design Library部品の注釈付き組込み（変更前スコープ）
+
+Q6・Q15・Q26、R-06・R-12・R-14・R-36、AC-11・AC-16・AC-17、V-02・V-09・V-12。入力は明示されたDNA plasmid/backboneと、sequence・exact coordinate・strand・qualifierを持つLibrary DNA part。操作はDesignのLibrary insert/replaceを行い、挿入位置を利用者が指定する。正常例は、受け側Featureを編集長分だけ移動し、供与part Featureを挿入先へoffsetして、塩基・Feature・CDS/peptide translation・出典hash・履歴がGenBank再読込とProject保存/別プロセス再開後も一致すること。境界例はfuzzy/remote/欠落座標、Feature範囲と供与配列長の不一致、複合feature順・逆鎖、円状originへの挿入、非一意CDS対応である。座標や翻訳を推測せず安全でない注釈付き挿入を拒否し、未知topologyは既存規則に従いGenBank出力しない。合成・公開fixtureのみを用い、source版と配布版GUIで確認する。大規模負荷試験、研究者本人の受入、AC-23は対象外。
+
+### 実測結果
+
+Library部品をInsert/Replaceしたとき、部品の各exact Featureのstrand・複合part順・qualifierを維持し、挿入先座標へ移すよう修正した。置換範囲に同type・同座標の既存Featureが一つある場合は供与Featureで置き換える。CDS/peptide translationは編集後DNAから再計算する。record-level `source` Featureは供与生物を完成construct全体へ誤帰属しないため転送せず、原データとFeature snapshotはLibraryのsource hash/Design履歴に保つ。fuzzy・欠落・範囲外座標は拒否する。
+
+12 nt circular backboneへ、9 nt `ATGGCTTAA` cassetteを位置5から挿入。配列、CDS `MA`、signal peptide `MA`、joined feature `[[5,7],[11,13]]`、reverse-strand primer `[8,10]`、backbone marker移動後の`[16,18]`を照合した。GenBank再Importで円状topologyと注釈が一致し、Project登録後にLibrary source hashと元Feature snapshotが履歴へ保存された。Feature snapshotを書き換えたcommitは拒否されProject行数不変。
+
+`tests/test_design.py` 42件、全回帰342件通過。`tests/library_replay.py`のsource版・配布EXEは双方`pass=true`、errors 0、WebView2 158.0.4370.61。source/package GUI、GenBank再Import、Project再開後の部品選択を[証拠フォルダ](docs/evidence/windows/priority-four/annotated-library-feature-transfer-20261209/)へ保存した。配布物EXE 14,154,972 bytes（SHA-256 `b6eb144c133001434b3b47d4478dfc0a8b729ca7e68d207e391afc23bf22a245`）、ZIP 51,135,309 bytes（SHA-256 `d37045a8926283d29337ed26539892e90f89f39cae83545991f0ca0504919ca5`）。runtime license snapshot 40 distributions/77 files/292,771 bytes確認。`proxy_tools` license本文不足のbuild警告は継続。作業後の再測定でC:空きは1,794,797,568 bytes。今回のGUI再走一時出力3フォルダ（計4,005,021 bytes）は証拠を複製しhash一致を確認後、Computer Useでの削除確認待ち。 |
+
+この再走は合成constructのみで、ligation strategy、発現、分泌、抗体機能、実験成功を示さない。source/GUIの単一経路であり、複数挿入・全feature種・あらゆるfuzzy/joined/circular配置、研究者実データ、AC-11/16/17またはR-12/14/36全体の受入合格を意味しない。
