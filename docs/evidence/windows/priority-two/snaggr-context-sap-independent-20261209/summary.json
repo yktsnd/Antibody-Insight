@@ -1,0 +1,232 @@
+{
+  "verification_date": "2026-12-09",
+  "scope": [
+    "Q2-1",
+    "Q3-1",
+    "Q24",
+    "Q33",
+    "Q35",
+    "Q42",
+    "R-23",
+    "R-25",
+    "R-27",
+    "R-32",
+    "AC-08",
+    "AC-15",
+    "AC-17",
+    "AC-24",
+    "V-04",
+    "V-09",
+    "V-17"
+  ],
+  "study": "https://doi.org/10.1080/19420862.2019.1632114",
+  "measurement": {
+    "metric": "AUC dimer fraction",
+    "unit": "%",
+    "conditions": "Sedimentation-velocity analytical ultracentrifugation; Fab dimer fraction at 1 mg/mL, as reported for the SnAggR dataset.",
+    "reported_values": {
+      "bH1-Fab H33W-H98M-H99M-L30bS": 86.1,
+      "bH1-Fab H33W-H98F-H99M-L30bS": 93.0,
+      "bH1-Fab H33W-H98M-H99M-L30bR": 89.2,
+      "bH1-Fab H33W-H98F-H99M-L30bR": 93.5
+    },
+    "error": null,
+    "n": null,
+    "replicate_count": null,
+    "sample_lot": "not reported with the variant rows"
+  },
+  "coordinate_sources": {
+    "6MXR": {
+      "url": "https://files.rcsb.org/download/6MXR.cif",
+      "sha256": "cfa925a647a7cb97c07a4f13a7632ee7a6bdfdad1033d9f4a21c679f255a95b6"
+    },
+    "6MXS": {
+      "url": "https://files.rcsb.org/download/6MXS.cif",
+      "sha256": "88e9f8264df702767a88d7653eef26dcf84fc9180793fc6c2d26e36a09a9685f"
+    },
+    "6MY4": {
+      "url": "https://files.rcsb.org/download/6MY4.cif",
+      "sha256": "39bf5f6f0763f076d78a63492d6734736b7a721b760486df2e78e9bc260ef95b"
+    },
+    "6MY5": {
+      "url": "https://files.rcsb.org/download/6MY5.cif",
+      "sha256": "4127e5953e9cb3e8f299bd901bca09636a203643c3fe085241393162ce7b0924"
+    }
+  },
+  "method": {
+    "product_calculation": "Antibody Insight static SAP, target chain H with explicitly selected chain L as context.",
+    "independent_reference": "Direct exhaustive squared-distance checks over the selected target/context side-chain atoms; does not use the production spatial-cell prefilter or calculation function.",
+    "shared_inputs_and_engine": "Both paths share Biopython Shrake-Rupley SASA, default atomic radii, 1.4 A probe, 960 points, hydrophobicity constants, and ALA-X-ALA reference-area constants. This is not an independent SASA-engine or parameterization validation.",
+    "comparison_tolerances": {
+      "total_sap_absolute_difference": 1e-10,
+      "per_residue_sap_absolute_difference": 1e-12
+    }
+  },
+  "cases": [
+    {
+      "candidate": "bH1-Fab H33W-H98M-H99M-L30bS",
+      "structure": "6MXR",
+      "coordinate_sha256": "cfa925a647a7cb97c07a4f13a7632ee7a6bdfdad1033d9f4a21c679f255a95b6",
+      "reported_auc_dimer_fraction_percent": 86.1,
+      "static_heavy_chain_context_sap": 52.96588517594334,
+      "target_author_chain": "H",
+      "context_author_chain": "L",
+      "heavy_chain_sequence_length": 236,
+      "heavy_chain_mapped_positions": 219,
+      "light_chain_sequence_length": 218,
+      "light_chain_mapped_positions": 218,
+      "heavy_chain_scored_positions": 219,
+      "incomplete_heavy_sidechains": 0,
+      "incomplete_context_sidechains": 0,
+      "total_absolute_difference": 2.1316282072803006e-14,
+      "maximum_residue_absolute_difference": 1.1102230246251565e-16,
+      "gui_saved_and_direct_values_match": true,
+      "reported_mutations": {
+        "heavy_chain": {
+          "sequence_position": 102,
+          "residue": "M",
+          "author_residue": "98"
+        },
+        "light_chain": {
+          "sequence_position": 32,
+          "residue": "S",
+          "author_residue": "30B"
+        }
+      }
+    },
+    {
+      "candidate": "bH1-Fab H33W-H98F-H99M-L30bS",
+      "structure": "6MXS",
+      "coordinate_sha256": "88e9f8264df702767a88d7653eef26dcf84fc9180793fc6c2d26e36a09a9685f",
+      "reported_auc_dimer_fraction_percent": 93.0,
+      "static_heavy_chain_context_sap": 55.45593782772077,
+      "target_author_chain": "H",
+      "context_author_chain": "L",
+      "heavy_chain_sequence_length": 236,
+      "heavy_chain_mapped_positions": 217,
+      "light_chain_sequence_length": 218,
+      "light_chain_mapped_positions": 218,
+      "heavy_chain_scored_positions": 217,
+      "incomplete_heavy_sidechains": 0,
+      "incomplete_context_sidechains": 0,
+      "total_absolute_difference": 1.2789769243681803e-13,
+      "maximum_residue_absolute_difference": 1.1102230246251565e-16,
+      "gui_saved_and_direct_values_match": true,
+      "reported_mutations": {
+        "heavy_chain": {
+          "sequence_position": 102,
+          "residue": "F",
+          "author_residue": "98"
+        },
+        "light_chain": {
+          "sequence_position": 32,
+          "residue": "S",
+          "author_residue": "30B"
+        }
+      }
+    },
+    {
+      "candidate": "bH1-Fab H33W-H98M-H99M-L30bR",
+      "structure": "6MY4",
+      "coordinate_sha256": "39bf5f6f0763f076d78a63492d6734736b7a721b760486df2e78e9bc260ef95b",
+      "reported_auc_dimer_fraction_percent": 89.2,
+      "static_heavy_chain_context_sap": 49.732073441874185,
+      "target_author_chain": "H",
+      "context_author_chain": "L",
+      "heavy_chain_sequence_length": 236,
+      "heavy_chain_mapped_positions": 223,
+      "light_chain_sequence_length": 218,
+      "light_chain_mapped_positions": 218,
+      "heavy_chain_scored_positions": 223,
+      "incomplete_heavy_sidechains": 0,
+      "incomplete_context_sidechains": 0,
+      "total_absolute_difference": 1.4210854715202004e-14,
+      "maximum_residue_absolute_difference": 5.551115123125783e-17,
+      "gui_saved_and_direct_values_match": true,
+      "reported_mutations": {
+        "heavy_chain": {
+          "sequence_position": 102,
+          "residue": "M",
+          "author_residue": "98"
+        },
+        "light_chain": {
+          "sequence_position": 32,
+          "residue": "R",
+          "author_residue": "30B"
+        }
+      }
+    },
+    {
+      "candidate": "bH1-Fab H33W-H98F-H99M-L30bR",
+      "structure": "6MY5",
+      "coordinate_sha256": "4127e5953e9cb3e8f299bd901bca09636a203643c3fe085241393162ce7b0924",
+      "reported_auc_dimer_fraction_percent": 93.5,
+      "static_heavy_chain_context_sap": 53.52886998259083,
+      "target_author_chain": "H",
+      "context_author_chain": "L",
+      "heavy_chain_sequence_length": 236,
+      "heavy_chain_mapped_positions": 222,
+      "light_chain_sequence_length": 218,
+      "light_chain_mapped_positions": 218,
+      "heavy_chain_scored_positions": 222,
+      "incomplete_heavy_sidechains": 0,
+      "incomplete_context_sidechains": 0,
+      "total_absolute_difference": 2.842170943040401e-14,
+      "maximum_residue_absolute_difference": 5.551115123125783e-17,
+      "gui_saved_and_direct_values_match": true,
+      "reported_mutations": {
+        "heavy_chain": {
+          "sequence_position": 102,
+          "residue": "F",
+          "author_residue": "98"
+        },
+        "light_chain": {
+          "sequence_position": 32,
+          "residue": "R",
+          "author_residue": "30B"
+        }
+      }
+    }
+  ],
+  "source_gui": {
+    "initial_run": "passed",
+    "fresh_process_reopen": "passed",
+    "selected_candidate_after_return": "bH1-Fab H33W-H98M-H99M-L30bR",
+    "javascript_errors": 0,
+    "external_http_requests": 0,
+    "saved_sap_observations": 4,
+    "visual_review": [
+      "auc-vs-context-sap.png",
+      "workspace-after-restart.png"
+    ]
+  },
+  "interpretation": [
+    "Four literature-reported Fab variant values were navigated in the local GUI.",
+    "Each plotted static SAP value targets the mapped heavy chain and uses only its explicitly selected light chain in the same deposited dimer-bound Fab model as context.",
+    "The crystallographic dimer partner, solvent, glycans, and solution conformational averaging are excluded from this selected-chain score.",
+    "The direct reference independently checks the neighbor search and per-residue/total arithmetic using shared Biopython SASA and reference-area inputs; it does not independently validate SASA or biochemical applicability.",
+    "Four candidate-level pairs support descriptive exploration only; no predictive relationship is claimed.",
+    "Candidate-variant pairing is reported; same-preparation structural/measurement provenance is not established.",
+    "The SnAggR article itself reports limited performance for structure-based predictors on this set."
+  ],
+  "limits": [
+    "causation",
+    "predictive validity",
+    "statistical significance",
+    "same-lot pairing",
+    "replicate error or n",
+    "an independent SASA-engine or experimental validation of the SAP method",
+    "AC-23 long-duration memory stability",
+    "researcher acceptance",
+    "multi-monitor or DPI behavior"
+  ],
+  "package_replay": "Not run; current source is ahead of dist and C: headroom is only slightly above the 1 GiB build minimum.",
+  "regression": {
+    "sap_specific": "16 passed in 1.39 s",
+    "full_suite": "361 passed in 22.28 s",
+    "independent_reference_boundaries": [
+      "Matches product context SAP on a synthetic complete one-residue structure.",
+      "Rejects self-context, absent context, and context without standard protein residues."
+    ]
+  }
+}

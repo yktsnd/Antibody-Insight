@@ -1,6 +1,6 @@
 """Compare production static SAP with an intentionally unoptimized reference formula.
 
-Uses caller-provided public GDPa1/RCSB files. It writes only a JSON receipt and
+Uses caller-provided public RCSB coordinate files. It writes only a JSON receipt and
 does not copy either source file into the repository or application bundle.
 """
 import argparse
@@ -38,7 +38,7 @@ def _is_heavy(atom):
     return atom.element.strip().upper() not in {"H", "D"}
 
 
-def direct_reference(display_pdb, chain_id, sequence, mapping):
+def direct_reference(display_pdb, chain_id, sequence, mapping, context_chain_id=None):
     """Evaluate the published per-atom SAP sum directly, without spatial bins."""
     parsed = PDBParser(PERMISSIVE=False, QUIET=True).get_structure(
         "independent-sap-reference", io.StringIO(display_pdb))
@@ -47,6 +47,15 @@ def direct_reference(display_pdb, chain_id, sequence, mapping):
         raise ValueError("The reference calculation requires one model and the selected chain.")
     model = models[0]
     chain = model[chain_id]
+    if context_chain_id is not None:
+        if (not isinstance(context_chain_id, str) or not context_chain_id
+                or context_chain_id == chain_id):
+            raise ValueError("Choose a different structure chain for the SAP context.")
+        if context_chain_id not in model:
+            raise ValueError("The selected SAP context chain is unavailable in this structure.")
+    context_chains = [chain]
+    if context_chain_id is not None:
+        context_chains.append(model[context_chain_id])
 
     mapped = {}
     for position, key in enumerate(mapping, 1):
@@ -63,16 +72,26 @@ def direct_reference(display_pdb, chain_id, sequence, mapping):
 
     if not mapped:
         raise ValueError("No sequence positions map to the selected coordinate chain.")
+    context_ids = {item.id for item in context_chains}
     for other in list(model):
-        if other.id != chain_id:
+        if other.id not in context_ids:
             model.detach_child(other.id)
-    for residue_id in list(chain.child_dict):
-        if residue_id not in mapped:
-            chain.detach_child(residue_id)
-    for residue in chain:
-        for atom in list(residue):
-            if not _is_heavy(atom) or (atom.occupancy is not None and atom.occupancy <= 0):
-                residue.detach_child(atom.id)
+    for context in context_chains:
+        for residue in list(context):
+            if context.id == chain_id and residue.id not in mapped:
+                context.detach_child(residue.id)
+                continue
+            if context.id != chain_id and (residue.id[0] != " "
+                                            or residue.resname.upper() not in protein_letters_3to1):
+                context.detach_child(residue.id)
+                continue
+            for atom in list(residue):
+                if not _is_heavy(atom) or (atom.occupancy is not None and atom.occupancy <= 0):
+                    residue.detach_child(atom.id)
+
+    if context_chain_id is not None and not any(
+            residue.resname.upper() in protein_letters_3to1 for residue in model[context_chain_id]):
+        raise ValueError("The selected SAP context chain contains no standard protein residues.")
 
     selected = {}
     for residue_id, (position, symbol, residue) in mapped.items():
@@ -85,15 +104,21 @@ def direct_reference(display_pdb, chain_id, sequence, mapping):
 
     ShrakeRupley(probe_radius=sap.PROBE_RADIUS_ANGSTROM, n_points=sap.SASA_POINTS).compute(model, level="A")
     neighbor_residues = []
-    for residue in chain:
-        symbol = protein_letters_3to1.get(residue.resname.upper())
-        if symbol is None:
-            continue
-        side_names = set(sap.SIDECHAIN_ATOMS[symbol])
-        side_atoms = [atom for atom in residue if _is_heavy(atom) and atom.id.strip() in side_names]
-        observed = {atom.id.strip() for atom in residue if _is_heavy(atom)}
-        if side_names.issubset(observed) and side_atoms and sap.FULL_SIDECHAIN_SASA[symbol] > 0:
-            neighbor_residues.append((symbol, side_atoms, sap.FULL_SIDECHAIN_SASA[symbol]))
+    context_incomplete_sidechains = 0
+    for context in context_chains:
+        for residue in context:
+            symbol = protein_letters_3to1.get(residue.resname.upper())
+            if symbol is None:
+                continue
+            side_names = set(sap.SIDECHAIN_ATOMS[symbol])
+            side_atoms = [atom for atom in residue if _is_heavy(atom) and atom.id.strip() in side_names]
+            observed = {atom.id.strip() for atom in residue if _is_heavy(atom)}
+            complete = side_names.issubset(observed)
+            if (context_chain_id is not None and context.id == context_chain_id
+                    and side_names and not complete):
+                context_incomplete_sidechains += 1
+            if complete and side_atoms and sap.FULL_SIDECHAIN_SASA[symbol] > 0:
+                neighbor_residues.append((symbol, side_atoms, sap.FULL_SIDECHAIN_SASA[symbol]))
 
     rows, positive_atom_sum, scored_positions = [], 0.0, 0
     for residue_id, (position, symbol, atoms, complete) in selected.items():
@@ -126,6 +151,7 @@ def direct_reference(display_pdb, chain_id, sequence, mapping):
         "mapped_positions": len(mapped),
         "scored_positions": scored_positions,
         "incomplete_sidechains": len(mapped) - scored_positions,
+        "context_incomplete_sidechains": context_incomplete_sidechains,
     }
 
 

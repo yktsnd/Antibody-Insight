@@ -2720,3 +2720,24 @@ Q3・Q5・Q21・Q29・Q35、R-08・R-16・R-17・R-21・R-23・R-27・R-32、AC-
 公開GDPa1 9候補・27 reported measurement rowsで現行source GUI初回/別プロセス再開が両方`pass=true`、errors 0、WebView2 158.0.4370.61。9候補のCAI/tAIを保存・再開し、Results CSV 72行に18算出指標を出力。候補・component・feature・file hash・値・単位・source・Human conditionsを照合し、未報告Titer sample/error/nを空欄のまま保持した。FASTA 466 aaをsource配列と照合し、SEC×HIC workbookは9候補18 recordsとProject値を照合。Titer、Titer×CAI、SEC×HICのPNG、IMGT 58/CDR2のT/P配列差、実験構造、codon/Project再開後画面を確認した。IMGT 58の配列差を含む重鎖alignmentは複数最適解のため残基移送不可の警告を保持。配列-構造mappingが不成立のcetuximabは構造未結合のままとした。[集約JSON](docs/evidence/windows/priority-two/gdpa1-real-data-current-source-20261209/summary.json)、[IMGT 58配列差と構造](docs/evidence/windows/priority-two/gdpa1-real-data-current-source-20261209/source/imgt-58-sequence-structure-difference.png)、[再開後4ペイン](docs/evidence/windows/priority-two/gdpa1-real-data-current-source-20261209/source/workspace-after-restart.png)、[結果CSV表示](docs/evidence/windows/priority-two/gdpa1-real-data-current-source-20261209/source/gdpa1-calculated-results-export.png)。
 
 これは公開9候補を用いたcurrent source GUIの部分検証で、AC-07/14/17/24等の全体合格・因果/予測妥当性・研究者本人受入・配布版は未確認。GDPa1 sourceファイルはローカル既存データから読み、ネットワーク取得なし。再走時に作成したProject/WebView一時データは`TemporaryDirectory`終了後に消え、prefix一致ディレクトリ0件。選別したsummary JSONと8画面だけを保持した。再走後C:空き1,099,362,304 bytes。1 GiB build最低値を約18 MiB上回るだけのため配布再ビルドを行わず、distは未更新。
+
+## 2026-12-09 V-04 公開SnAggR 4構造のSAP独立算術照合（変更前スコープ）
+
+根拠は聞き取りQ2-1・Q3-1・Q24・Q33・Q35・Q42、要求R-23・R-25・R-27・R-32、受入AC-08・AC-15・AC-17・AC-24、技術検証V-04・V-09・V-17。既存の公開SnAggR GUI再走は、4つのbH1-Fab候補について報告AUC dimer fraction、候補ごとの完全な重鎖/軽鎖配列対応、実験構造、明示したLight-chain contextを含む静的Heavy-chain SAPをPlotsで結んだ。一方、SAP値は同じ製品計算関数が返す値であり、4構造すべてで数値式と残基別トラックを独立照合していない。
+
+入力は既存の公開6MXR/6MXS/6MY4/6MY5 mmCIF（`tmp/snaggr/`）と再走で確定した候補配列・author H/L対応。製品の静的SAP結果を既存の全探索・距離式参照計算と照合する。参照側は空間セル事前選別を使わず、Heavy-chain各原子について選択したH/Lの完全側鎖原子を明示的に距離判定する。出力は対象鎖H、明示context鎖L、各配列位置の対応/採点数、構造全体の正の原子SAP合計、残基値、絶対差、座標SHA-256だけを含む集約JSONとする。研究者データは入力しない。mmCIF・配列・測定値・Project・生画面を複製または外部送信しない。
+
+正常例は4構造すべてで、製品計算・保存済み/GUI表示・独立参照の構造ハッシュ、mapping/scored position数、残基トラック、総和が一致すること。総和差の許容値は1e-10、残基別差は1e-12とする。境界例は配列/author位置不一致、context鎖欠落、未観測位置、不完全側鎖を誤対応・補完・採点せず、入力hash違いは照合前に停止すること。AUC dimer fractionと静的SAPは同じ候補単位で観察可能な記述値として保持し、4点から因果・予測・統計的有意性を主張しない。変更対象は検証ハーネスと集約証拠だけとし、製品のSAP定義・閾値・UI・計算値は変えない。長時間/大規模負荷試験と配布再ビルドは行わない。
+
+### 実測結果
+
+`tests/sap_independent_reference.py`の直接式参照を明示context鎖へ拡張し、`tests/snaggr_public_replay.py`で同じ4つの公開mmCIFを用いて、候補ごとのHeavy H/Light L配列対応、GUIのSAP、SQLite保存値、全残基トラックを比較した。source GUI初回と別プロセス再開は成功し、JavaScript例外0、外部HTTP要求0。4候補のAUC Plotは4組を表示し、`Pearson r (descriptive) 0.488`と記述統計表示を確認した。合成単一残基fixtureで直接式値が製品値と一致することと、自己context・不存在context・非タンパクcontextの拒否も回帰試験に追加した。SAP固有16件、全回帰361件（22.28秒）が成功。[集約JSON](docs/evidence/windows/priority-two/snaggr-context-sap-independent-20261209/summary.json)、[AUC×SAP Plot](docs/evidence/windows/priority-two/snaggr-context-sap-independent-20261209/auc-vs-context-sap.png)、[再開後画面](docs/evidence/windows/priority-two/snaggr-context-sap-independent-20261209/workspace-after-restart.png)。
+
+| 構造 | AUC dimer fraction | 静的Heavy H SAP | Heavy 対応/採点 | Light L 対応 | 総和差 | 最大残基差 |
+|---|---:|---:|---:|---:|---:|---:|
+| 6MXR | 86.1% | 52.9658851759433 | 219/219 | 218 | 2.13e-14 | 1.11e-16 |
+| 6MXS | 93.0% | 55.4559378277208 | 217/217 | 218 | 1.28e-13 | 1.11e-16 |
+| 6MY4 | 89.2% | 49.7320734418742 | 223/223 | 218 | 1.42e-14 | 5.55e-17 |
+| 6MY5 | 93.5% | 53.5288699825908 | 222/222 | 218 | 2.84e-14 | 5.55e-17 |
+
+各値は製品計算・保存値・独立直接距離式で許容値内に一致した。参照側は製品の空間セル事前選別を使わないが、Biopython Shrake–Rupley SASA、原子半径、1.4 Å probe、960点、疎水性係数およびALA-X-ALA参照面積を共有するため、SASA engine/parameterization自体の独立検証ではない。AUC値の候補別試料ロット、誤差、n、反復数は原報表から不明のまま。4件の記述比較で因果・予測・統計的有意性は主張せず、AC-08/V-04全体も未合格のまま維持する。検証はsource版のみで、distは本変更を含まない。再走直後C:空きは約1.10 GB、build.ps1の1 GiB最小余裕を大きく超えないため再ビルドしなかった。
