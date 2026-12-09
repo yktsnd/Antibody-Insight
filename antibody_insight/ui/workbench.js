@@ -797,12 +797,14 @@ function drawSequence() {
     const provenance=node("details"), title=node("summary","Design history · "+designRecord.created);
     provenance.append(title,node("p","Base · "+designRecord.base_dataset+" / "+
       (designRecord.base_candidate?designRecord.base_candidate+" / ":"")+designRecord.base_label+
-      " · source SHA-256 "+designRecord.base_hash),node("p","Intent · "+designRecord.intent));
+      " · source file SHA-256 "+designRecord.base_hash),node("p","Intent · "+designRecord.intent));
     if(designRecord.chain_pair){
-      const pair=designRecord.chain_pair, partner=pair.partner||{};
+      const pair=designRecord.chain_pair, partner=pair.partner||{}, source=pair.source||{};
       provenance.append(node("p","Chain pair · "+pair.role+" / "+pair.candidate_label+" · pair ID "+pair.pair_id));
+      provenance.append(node("p","Source sequence SHA-256 · "+(source.sequence_sha256||"Unavailable")));
       provenance.append(node("p","Paired with · "+[partner.dataset,partner.candidate_label,partner.label].filter(Boolean).join(" / ")+
-        " · source SHA-256 "+(partner.hash||"Unavailable")));
+        " · source file SHA-256 "+(partner.hash||"Unavailable")));
+      provenance.append(node("p","Partner sequence SHA-256 · "+(partner.sequence_sha256||"Unavailable")));
       if(partner.library_file)provenance.append(node("p","Library file · "+partner.library_file));
       for(const warning of pair.warnings||[])provenance.append(node("p","Review note · "+warning));
     }

@@ -437,6 +437,7 @@ footer {
 .chain-pair-hash{font:10px Consolas,monospace;overflow-wrap:anywhere;word-break:break-all}
 .chain-pair-annotation{display:grid;gap:2px;margin:4px 0}
 .chain-pair-annotation small{color:var(--secondary)}
+.chain-pair-hash-row{display:grid;gap:2px;margin:4px 0}
 .chain-pair-review details{margin-top:5px}
 .chain-pair-sequence{max-height:14vh;overflow:auto;margin:3px 0;padding:4px;background:var(--molecule-bg);font:10px/1.5 Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
 .design-pair-saved{color:var(--accent);font-weight:600}

@@ -646,8 +646,16 @@
           annotationDetails.append(annotation);
         }
         card.append(annotationDetails);
-        const hash = node("code", "SHA-256 · " + source.hash); hash.className = "chain-pair-hash";
-        card.append(hash);
+        const hashes = node("details"), hashesSummary = node("summary", "Inspect provenance hashes");
+        hashes.append(hashesSummary);
+        for (const [label, value] of [["Source file SHA-256", source.hash],
+                                      ["Sequence SHA-256", source.sequence_sha256]]) {
+          const row = node("p"); row.className = "chain-pair-hash-row";
+          row.append(node("small", label));
+          const hash = node("code", value || "Unavailable"); hash.className = "chain-pair-hash";
+          row.append(hash); hashes.append(row);
+        }
+        card.append(hashes);
         for (const cds of source.cds_translations || []) {
           const note = node("small", "CDS · " + cds.label + " · source translation " +
             (cds.translation || "Unavailable") + (cds.issue ? " · " + cds.issue : ""));

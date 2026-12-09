@@ -1133,6 +1133,7 @@ def test_chain_pair_keeps_project_and_library_dna_annotations_and_exports_after_
              "location": feature.get("location", "")}
             for feature in source["features"]]
         assert preview[role]["feature_count"] == len(source["features"])
+        assert preview[role]["sequence_sha256"] == hashlib.sha256(source["seq"].encode("ascii")).hexdigest()
 
     saved = desktop.design_chain_pair_commit(desktop._session, heavy_row["id"], "library:" + light_part_id,
                                              "Synthetic paired antibody", "Verify explicit chain assembly.",
