@@ -1,5 +1,6 @@
 """Compare three public antibody chains and verify against independent IMGT/PDB coordinates."""
 import argparse
+import hashlib
 import json
 import tempfile
 from pathlib import Path
@@ -57,6 +58,7 @@ def verify(public,output,executable=None):
             assert light["complete"] and light["chain"]==chain_type and light["residues"][-1]["label"]=="127"
             light_controls.append(chain_type)
 
+        region_checks={}
         def compare(page,_pid):
             for index,candidate in enumerate(("1IGT","1MCP","Anti-digoxin")):
                 selected=page.locator(f'#tree .part[data-key="{keys[candidate]}"]')
@@ -69,8 +71,22 @@ def verify(public,output,executable=None):
                 expect(add).to_be_enabled(timeout=20000)
                 add.click()
             expect(page.locator("#numberedComparison tr")).to_have_count(5)
-            page.get_by_role("combobox",name="Numbered region").select_option("CDR2")
+            region_picker=page.get_by_role("combobox",name="Numbered region")
+            for region in ("FR1","CDR1","FR2","CDR2","FR3","CDR3","FR4"):
+                region_picker.select_option(region)
+                expect(page.locator("#numberedComparison tr")).to_have_count(5)
+                expect(page.locator("#numberedComparison th").first).to_have_text(region+" · IMGT")
+                identities=page.locator("#numberedComparison .regional-identity")
+                expect(identities).to_have_count(2)
+                logos=page.locator("#numberedComparison .frequency-logo")
+                assert logos.count()>0,region
+                assert all("occupied" in logos.nth(i).get_attribute("aria-label")
+                           for i in range(logos.count())),region
+                region_checks[region]={"identity_labels":identities.all_text_contents(),
+                                       "logo_columns":logos.count()}
+            region_picker.select_option("CDR2")
             expect(page.locator("#numberedComparison th").first).to_have_text("CDR2 · IMGT")
+            page.locator("#numberedComparison").screenshot(path=str(output.with_name("numbered-region-logo.png")))
             expect(page.locator("#numberedComparison tr").nth(1)).to_contain_text("—")
             target=page.locator(f'button[data-imgt="58"][data-component="{keys["1IGT"]}"]')
             expect(target).to_have_text("N")
@@ -111,10 +127,22 @@ def verify(public,output,executable=None):
             expect(page.locator("#numberedPosition")).to_contain_text("IMGT 58 · CDR2")
             expect(page.locator("#coordinate")).to_have_text("Chain D · 52A · sequence 53")
         report["restart"]=run(db,output.parent,True,executable,restored)
-        report.update(sources=[*sequences,"Kol"],imgt_1igt_d=dict(cdr_lengths=[8,8,11],checked_labels=points),
+        input_sources={"1IGT.faa":"https://www.rcsb.org/fasta/entry/1IGT",
+                       "1MCP.faa":"https://www.rcsb.org/fasta/entry/1MCP",
+                       "2FB4.faa":"https://www.rcsb.org/fasta/entry/2FB4",
+                       "1IGT.cif":"https://files.rcsb.org/download/1IGT.cif",
+                       "AAA58746.1.faa":"https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi?db=protein&id=AAA58746.1&rettype=fasta&retmode=text"}
+        report.update(sources=[*sequences,"Kol"],
+                      public_inputs={name:{"bytes":(public/name).stat().st_size,
+                          "sha256":hashlib.sha256((public/name).read_bytes()).hexdigest(),
+                          "source":source} for name,source in input_sources.items()},
+                      sequence_sha256={name:hashlib.sha256(sequence.encode("ascii")).hexdigest()
+                                       for name,sequence in {**sequences,"Kol":str(kol.seq)}.items()},
+                      imgt_1igt_d=dict(cdr_lengths=[8,8,11],checked_labels=points),
                       kol_cdr3=dict(length=19,insertions=expected_insertions),light_terminal_127=light_controls,
                       mcpc603_kabat_insertions=expected_kabat,
-                      selected=dict(imgt="58",kabat="52A",input_position=53,author="D 52A"),short_control="Unassigned")
+                      selected=dict(imgt="58",kabat="52A",input_position=53,author="D 52A"),short_control="Unassigned",
+                      region_comparison=region_checks)
     output.write_text(json.dumps(report,indent=2),encoding="utf-8")
 
 

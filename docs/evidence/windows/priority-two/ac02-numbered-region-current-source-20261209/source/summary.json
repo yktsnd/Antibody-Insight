@@ -1,0 +1,149 @@
+{
+  "pass": true,
+  "webview": "158.0.4370.61",
+  "errors": [],
+  "observations": {},
+  "restart": {
+    "pass": true,
+    "webview": "158.0.4370.61",
+    "errors": [],
+    "observations": {}
+  },
+  "sources": [
+    "1IGT",
+    "1MCP",
+    "Anti-digoxin",
+    "Kol"
+  ],
+  "public_inputs": {
+    "1IGT.faa": {
+      "bytes": 804,
+      "sha256": "32283b88a368e6f58b6ffc5dfc6f6b83c6cf37bdedff54b8aafa8c83908582e1",
+      "source": "https://www.rcsb.org/fasta/entry/1IGT"
+    },
+    "1MCP.faa": {
+      "bytes": 606,
+      "sha256": "ad7fc62140d79031619eb02fac9b960f009962311c9841f9f8d07c177a0bd421",
+      "source": "https://www.rcsb.org/fasta/entry/1MCP"
+    },
+    "2FB4.faa": {
+      "bytes": 603,
+      "sha256": "914b2ef1d82011c8732324a4b2532b62daf0b6ff3e60c63d0567e39bcbdf8f61",
+      "source": "https://www.rcsb.org/fasta/entry/2FB4"
+    },
+    "1IGT.cif": {
+      "bytes": 1352044,
+      "sha256": "d7b1a560ed993c7be669a15530b64f37e2af8e978c321a5779d20ab75746b63f",
+      "source": "https://files.rcsb.org/download/1IGT.cif"
+    },
+    "AAA58746.1.faa": {
+      "bytes": 180,
+      "sha256": "3172dc319f7137f41bb3215d13c93ce638f280a8a085d8840656bb28bf819aec",
+      "source": "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi?db=protein&id=AAA58746.1&rettype=fasta&retmode=text"
+    }
+  },
+  "sequence_sha256": {
+    "1IGT": "67b428ce92d8f1eb71af9f8223f5e5c1d1f66dadbc8bcf53ac4b751c5b0f25d7",
+    "1MCP": "33bd418d48d04502bd17216005762c62ea81e15af16b02783b873988e33e505b",
+    "Anti-digoxin": "a23c6de22cf942da46c3cb24c13bc8f39402abb8abd70aaaf7bc8bef9dd42647",
+    "Kol": "f154f5601ba0aa04222e6c27b839798fee5c5f8588d31530865e9ad8bb4b48fb"
+  },
+  "imgt_1igt_d": {
+    "cdr_lengths": [
+      8,
+      8,
+      11
+    ],
+    "checked_labels": {
+      "23": "C",
+      "26": "S",
+      "39": "M",
+      "41": "W",
+      "55": "Y",
+      "66": "Y",
+      "89": "L",
+      "104": "C",
+      "118": "W",
+      "128": "S"
+    }
+  },
+  "kol_cdr3": {
+    "length": 19,
+    "insertions": [
+      "111.1",
+      "111.2",
+      "111.3",
+      "112.3",
+      "112.2",
+      "112.1"
+    ]
+  },
+  "light_terminal_127": [
+    "K",
+    "L"
+  ],
+  "mcpc603_kabat_insertions": [
+    "52A",
+    "52B",
+    "52C"
+  ],
+  "selected": {
+    "imgt": "58",
+    "kabat": "52A",
+    "input_position": 53,
+    "author": "D 52A"
+  },
+  "short_control": "Unassigned",
+  "region_comparison": {
+    "FR1": {
+      "identity_labels": [
+        "23/25",
+        "14/25"
+      ],
+      "logo_columns": 25
+    },
+    "CDR1": {
+      "identity_labels": [
+        "7/8",
+        "4/8"
+      ],
+      "logo_columns": 9
+    },
+    "FR2": {
+      "identity_labels": [
+        "12/17",
+        "9/17"
+      ],
+      "logo_columns": 17
+    },
+    "CDR2": {
+      "identity_labels": [
+        "2/8",
+        "3/7"
+      ],
+      "logo_columns": 10
+    },
+    "FR3": {
+      "identity_labels": [
+        "22/38",
+        "20/38"
+      ],
+      "logo_columns": 38
+    },
+    "CDR3": {
+      "identity_labels": [
+        "3/11",
+        "4/9"
+      ],
+      "logo_columns": 13
+    },
+    "FR4": {
+      "identity_labels": [
+        "10/11",
+        "10/11"
+      ],
+      "logo_columns": 11
+    }
+  },
+  "scope": "Public antibody sequence and structure comparison; not researcher plasmid intake or biological efficacy."
+}
