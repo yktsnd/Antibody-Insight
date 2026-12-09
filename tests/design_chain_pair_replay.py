@@ -75,6 +75,11 @@ def verify(output, executable=None, *, evidence=False):
             expect(page.locator("#chainPairReview")).to_contain_text("Light template")
             expect(page.locator("#chainPairReview")).to_contain_text("MPMA")
             expect(page.locator("#saveChainPair")).to_be_enabled()
+            for index in range(2):
+                card = page.locator("#chainPairReview .chain-pair-card").nth(index)
+                card.locator("details summary").filter(has_text="Inspect provenance hashes").click()
+                expect(card).to_contain_text("Source file SHA-256")
+                expect(card).to_contain_text("Sequence SHA-256")
             page.locator("#chainPairReview details summary").filter(has_text="Inspect annotations").first.click()
             expect(page.locator("#chainPairReview")).to_contain_text("CDS")
             expect(page.locator("#chainPairReview")).to_contain_text("Location ·")

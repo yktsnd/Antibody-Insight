@@ -1,0 +1,187 @@
+{
+  "public_source": {
+    "study": "Zhang et al., Nature Communications 12:264 (2021), Fig. 1d; DOI 10.1038/s41467-020-20465-w",
+    "structure": "7DCC, deposited 3C1 Fab chains",
+    "sequence_source": "7DCC CIF polymer entities",
+    "measurement": {
+      "value": 0.508,
+      "unit": "µg/mL",
+      "state": "Reference measured"
+    },
+    "data_hashes": {
+      "pdb_entries": {
+        "7DK4": {
+          "url": "https://files.rcsb.org/download/7DK4.cif",
+          "sha256": "764a3dc4687020a933a1d0f359986234f1211bc601b63c4dfeed85ad3a23638a",
+          "bytes": 3482871,
+          "path": "7DK4.cif"
+        },
+        "7DCC": {
+          "url": "https://files.rcsb.org/download/7DCC.cif",
+          "sha256": "c6ec0d3b5d7fd99869843cc690dd58a713f80fb7341f9867d14c2ebcece2e568",
+          "bytes": 3556227,
+          "path": "7DCC.cif"
+        }
+      },
+      "sequence_source_sha256": "6ecf2b2840b86abbbc1173b55f9a5201b0129d6efe6e9eb380ae4cb7c0f99e11",
+      "measurement_source_sha256": "102fed04a552993e064690a4170b489254a27330ce4152ed59ac9bb6243fcd27"
+    }
+  },
+  "runs": {
+    "source": {
+      "source_candidate": "3C1",
+      "source_component_ids": [
+        "bf1c66c99c2a48e590d6f2f4e46ada15",
+        "bf452622f39847d69b37beb7cc3ee4db"
+      ],
+      "source_sequence_lengths": [
+        222,
+        214
+      ],
+      "source_file_sha256": [
+        "6ecf2b2840b86abbbc1173b55f9a5201b0129d6efe6e9eb380ae4cb7c0f99e11",
+        "6ecf2b2840b86abbbc1173b55f9a5201b0129d6efe6e9eb380ae4cb7c0f99e11"
+      ],
+      "source_sequence_sha256": [
+        "0c4e5ae3ba547e7f320bbaa0dc6e45c549d49c34a5090da470689b016261ac83",
+        "77107f385b1a1f6830edb3c5e2c937cbff074dfb677d9a1fff6cc7cfa4ebe03a"
+      ],
+      "candidate_label": "3C1 paired design",
+      "intent": "Pair the deposited 3C1 Heavy and Light sequences for review and sequence delivery.",
+      "saved_after_reopen": true,
+      "public_sequence_fixture": true,
+      "pair_candidate_id": "67ebc846da284944b28d5bfe61625bc4",
+      "pair_component_ids": [
+        "3ffdc4328b2949729b91dd8344eef39d",
+        "4e51e226372047d38681c7ab766e2158"
+      ],
+      "observations_on_new_candidate": 0,
+      "structures_on_new_candidate": 0,
+      "preview_export_lengths": [
+        222,
+        214
+      ],
+      "pair_id": "a64bd004edb94af4a804c74e3e28424b",
+      "reopened_export_lengths": [
+        222,
+        214
+      ],
+      "first": {
+        "pass": true,
+        "webview": "158.0.4370.61",
+        "errors": [],
+        "observations": {
+          "closed_normally": true
+        }
+      },
+      "reopened": {
+        "pass": true,
+        "webview": "158.0.4370.61",
+        "errors": [],
+        "observations": {
+          "closed_normally": true
+        }
+      },
+      "pair_history_records": 2,
+      "source_measurement_still_present": true,
+      "history_visible": true,
+      "source_observation_values": [
+        [
+          "Pseudovirus neutralization IC50",
+          0.508,
+          "µg/mL",
+          "Zhang et al., Nature Communications 12:264 (2021), Fig. 1d; DOI 10.1038/s41467-020-20465-w",
+          "SARS-CoV-2 spike MLV pseudovirus; HEK 293T-hACE2; luciferase at 48 h"
+        ]
+      ],
+      "source_structure_count": 2,
+      "component_count": 6,
+      "candidate_count": 3
+    },
+    "package": {
+      "source_candidate": "3C1",
+      "source_component_ids": [
+        "1707c69d08a244e9a0b161367d4d7a2b",
+        "3490d5e661684760a72cd359514e3b80"
+      ],
+      "source_sequence_lengths": [
+        222,
+        214
+      ],
+      "source_file_sha256": [
+        "6ecf2b2840b86abbbc1173b55f9a5201b0129d6efe6e9eb380ae4cb7c0f99e11",
+        "6ecf2b2840b86abbbc1173b55f9a5201b0129d6efe6e9eb380ae4cb7c0f99e11"
+      ],
+      "source_sequence_sha256": [
+        "0c4e5ae3ba547e7f320bbaa0dc6e45c549d49c34a5090da470689b016261ac83",
+        "77107f385b1a1f6830edb3c5e2c937cbff074dfb677d9a1fff6cc7cfa4ebe03a"
+      ],
+      "candidate_label": "3C1 paired design",
+      "intent": "Pair the deposited 3C1 Heavy and Light sequences for review and sequence delivery.",
+      "saved_after_reopen": true,
+      "public_sequence_fixture": true,
+      "pair_candidate_id": "f04eb455713949f3a9f55c9ba8691dda",
+      "pair_component_ids": [
+        "25b6117c719f4d7398ab802a33aac182",
+        "bb4e4a51bab24cc8a36dbb0b225642bd"
+      ],
+      "observations_on_new_candidate": 0,
+      "structures_on_new_candidate": 0,
+      "preview_export_lengths": [
+        222,
+        214
+      ],
+      "pair_id": "13972f4bf84c42bebaaf387cabdfc7f1",
+      "reopened_export_lengths": [
+        222,
+        214
+      ],
+      "first": {
+        "pass": true,
+        "webview": "158.0.4370.61",
+        "errors": [],
+        "observations": {
+          "closed_normally": true
+        }
+      },
+      "reopened": {
+        "pass": true,
+        "webview": "158.0.4370.61",
+        "errors": [],
+        "observations": {
+          "closed_normally": true
+        }
+      },
+      "pair_history_records": 2,
+      "source_measurement_still_present": true,
+      "history_visible": true,
+      "source_observation_values": [
+        [
+          "Pseudovirus neutralization IC50",
+          0.508,
+          "µg/mL",
+          "Zhang et al., Nature Communications 12:264 (2021), Fig. 1d; DOI 10.1038/s41467-020-20465-w",
+          "SARS-CoV-2 spike MLV pseudovirus; HEK 293T-hACE2; luciferase at 48 h"
+        ]
+      ],
+      "source_structure_count": 2,
+      "component_count": 6,
+      "candidate_count": 3
+    }
+  },
+  "acceptance_boundary": {
+    "verified_for_this_workflow": [
+      "explicit same-candidate 3C1 Heavy/Light pairing",
+      "exact AA sequence preservation",
+      "native paired FASTA export and re-import",
+      "pair history and process-restart export",
+      "original 3C1 measurement and structures remain on the source candidate",
+      "no measurement or deposited structure assigned to the new design candidate"
+    ],
+    "not_claimed": [
+      "new affinity or biological compatibility prediction",
+      "researcher acceptance",
+      "full AC-16/17 or R-36 acceptance"
+    ]
+  }
+}

@@ -2668,3 +2668,17 @@ Sequence/Structure native windowを同一monitor上に横並びにし、8値came
 集約証拠は[公開workflow JSON](docs/evidence/windows/priority-three/detached-public-current-20261209/summary.json)、[公開source/package GUI](docs/evidence/windows/priority-three/detached-public-current-20261209/)、[synthetic source/package JSONと必要画面](docs/evidence/windows/priority-three/panes-current-20261209/)、[`public_detached_panes_replay.py`](tests/public_detached_panes_replay.py)、[`panes_replay.py`](tests/panes_replay.py)。PDB座標は再走中にRCSBから読み込み、テストの一時領域が終了時に削除した。PDBのURL、byte数、SHA-256は集約JSONへ記録。重複する成功スクリーンショットのみ今回作成した証拠folderから整理し、受入説明に必要な表示と再開/復帰の画面は保持した。
 
 本結果はこの公開workflowと現行Windows配布物に対する部分検証で、AC-17/18、R-08/09、V-09/11/17全体の合格ではない。単一monitorでの実測のみで、複数monitor/DPIは依頼者指定により未実施。`proxy_tools`のlicense本文不足は引き続きbuild時の未解決事項。
+
+## 2026-12-09 優先④ 公開3C1配列のHeavy/Light pair（変更前スコープ）
+
+Q6・Q15・Q26、R-12・R-14・R-36、AC-16・AC-17、V-09・V-12。公開7DCC由来の同一3C1 candidate内のHeavy/Light AA componentをDesignで明示選択し、新candidateを作る。正常例はsource sequenceのexact一致、長さ、source fileと個別sequenceを区別したhash、source/partner/intent/pair IDの履歴、2-record FASTAのnative save/reimport、別プロセス再開後の同一配列と再出力をsource GUI・現行配布EXEの両方で確認する。境界は元の3C1測定値・実験構造が新candidateへ転記されず、source候補とその値・structureが保持されること。PDB内同一Fabの配列を利用するが、pair操作はaffinity、発現、機能、抗原特異性を予測しない。AC-23・研究者本人の受入・複数monitor/DPI・大規模負荷試験は対象外。
+
+### 実測結果
+
+7DCCから得た公開3C1 Heavy/Light（222 aa / 214 aa）を用い、source版と最新版Windows配布EXEの両方でpair preview、source file/sequence hash確認、完全配列確認、保存、native paired FASTAの出力・再Import、Project再起動後の再出力を確認。双方pass、page errors 0、WebView2 158.0.4370.61。両chainは同一multi-record FASTA由来なのでsource file SHA-256は同じ`6ecf2b2840b86abbbc1173b55f9a5201b0129d6efe6e9eb380ae4cb7c0f99e11`だが、Heavy sequence SHA-256 `0c4e5ae3ba547e7f320bbaa0dc6e45c549d49c34a5090da470689b016261ac83`とLight `77107f385b1a1f6830edb3c5e2c937cbff074dfb677d9a1fff6cc7cfa4ebe03a`は異なることを確認した。誤読を避けるためpreviewはProvenance hashesを展開表示し、履歴はsource file hashと両sequence hashを個別表示する。
+
+保存後も元3C1の測定値`0.508 µg/mL`と2件の実験structureはsource candidateに留まり、新候補の測定値0件・structure 0件を照合。2 chainの設計履歴・pair ID・intentは保存される。証拠は[集約JSON](docs/evidence/windows/priority-four/public-chain-pair-20261209/public-chain-pair-replay.json)、[source GUI](docs/evidence/windows/priority-four/public-chain-pair-20261209/source/)、[配布版GUI](docs/evidence/windows/priority-four/public-chain-pair-20261209/package/)、[`public_chain_pair_replay.py`](tests/public_chain_pair_replay.py)。先行するsynthetic annotated DNAのsource/package replayも[既存証拠](docs/evidence/windows/priority-four/design-chain-pair-20261209/)でpassを再確認した。
+
+全回帰357件（20.77秒）、JS構文、`git diff --check` pass。`build.ps1`のruntime license snapshot 40 distributions/77 files/292,771 bytes。EXE 14,169,299 bytes（SHA-256 `B708455234D7639902D65746153D61DB248FE871EDEA4D0CD011149AEDCC6E57`）、ZIP 51,154,646 bytes（SHA-256 `908F682346554D8AE8F83E5DF7BF66AF4A1F89241BF6882D95BABC14ED4DF9B2`）。build 47,595,340 bytes、dist 172,304,748 bytes、pair public evidence 261,631 bytes。再走後C:空き1,120,247,808 bytes。`proxy_tools`のlicense本文未提供警告は継続。
+
+これは公開3C1の配列引き渡し経路であり、新しいpairの機能・結合・発現・抗原特異性を示さない。R-12/R-14/R-36、AC-16/17、V-09/12の全条件や研究者本人の受入合格ではない。
