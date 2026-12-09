@@ -52,10 +52,17 @@ def register_and_return(page, pid, output, input_file, record, feature):
     page.locator("#tree .part").first.click()
     expect(page.locator("#identity")).to_contain_text(
         f'{record["candidate"]} / {record["component"]}')
-    page.locator("#cdsFeature").select_option(str(FEATURE_INDEX))
-    page.locator("#pos").fill(str(first_base))
-    page.locator("#pos").press("Enter")
+    page.locator("#wholeRecord").click()
+    expect(page.locator("#visibleRange")).to_have_text(f'1–{len(record["sequence"])} nt')
+    page.screenshot(path=str(output / "snapgene-whole-record.png"))
+    page.locator("#sequenceBody details summary").filter(has_text="Annotations (").click()
+    page.get_by_role("button", name="KanR · CDS", exact=True).click()
     expect(page.locator("#pos")).to_have_value(str(first_base))
+    page.locator("#sequenceZoom").focus()
+    page.locator("#sequenceZoom").press("End")
+    expect(page.locator("#visibleRange")).to_have_text(f"{first_base}–{first_base} nt")
+    expect(page.locator(f'#sequenceBody .base[data-base="{first_base}"]')).to_be_visible()
+    page.locator("#cdsFeature").select_option(str(FEATURE_INDEX))
     page.locator(f'#sequenceBody .base[data-base="{first_base}"]').click()
     expect(page.locator("#codonIdentity")).to_contain_text(
         f"Translation 1 · {first_residue}")
@@ -85,13 +92,12 @@ def register_and_return(page, pid, output, input_file, record, feature):
 
 
 def reopen_and_return(page, _pid, output, record, first_base):
-    page.locator("#tree .part").filter(has_text=record["component"]).first.click()
     expect(page.locator("#identity")).to_contain_text(
         f'{record["candidate"]} / {record["component"]}')
-    page.locator("#cdsFeature").select_option(str(FEATURE_INDEX))
-    page.locator("#pos").fill(str(first_base))
-    page.locator("#pos").press("Enter")
     expect(page.locator("#pos")).to_have_value(str(first_base))
+    expect(page.locator("#visibleRange")).to_have_text(f"{first_base}–{first_base} nt")
+    expect(page.locator("#cdsFeature")).to_have_value(str(FEATURE_INDEX))
+    page.locator("#cdsFeature").select_option(str(FEATURE_INDEX))
     page.locator(f'#sequenceBody .base[data-base="{first_base}"]').click()
     inspect = page.get_by_role("button", name=f"Inspect {PROTEIN_LABEL}", exact=True)
     expect(inspect).to_be_visible()
@@ -158,6 +164,7 @@ def verify(output, snapgene_file, executable=None):
             "fixture_file_sha256": hashlib.sha256(Path(snapgene_file).read_bytes()).hexdigest(),
             "product_import_dialog_preview_and_confirm": "passed",
             "dna_length_nt": len(dna["seq"]),
+            "zoom_path": f'1–{len(dna["seq"])} nt → KanR CDS → {first_base}–{first_base} nt → codon 1',
             "cds_feature_index_zero_based": FEATURE_INDEX,
             "cds_feature_location": feature["location"],
             "translation_length_aa_excluding_verified_stop": len(detail["seq"]),
@@ -165,6 +172,7 @@ def verify(output, snapgene_file, executable=None):
             "same_candidate_and_source_annotation": True,
             "source_codon_to_protein_and_back": "passed",
             "separate_process_reopen_and_return": "passed",
+            "component_position_zoom_and_CDS_restored_before_reopen_interaction": "passed",
             "external_http_requests": 0,
             "first_process": first,
             "second_process": second,
