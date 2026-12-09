@@ -7,6 +7,7 @@ import tempfile
 from pathlib import Path
 from urllib.parse import urlsplit
 
+from Bio.Seq import Seq
 from playwright.sync_api import expect
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -18,6 +19,7 @@ from file_replay import choose_file
 
 PROTEIN_LABEL = "KanR protein"
 FEATURE_INDEX = 6
+MISMATCH_FEATURE_INDEX = 7
 
 
 def prepare(database, snapgene_file):
@@ -28,11 +30,37 @@ def prepare(database, snapgene_file):
     feature = record["features"][FEATURE_INDEX]
     if feature.get("type") != "CDS" or not feature.get("coding"):
         raise ValueError("The selected SnapGene feature is not a verified CDS.")
+    mismatch = record["features"][MISMATCH_FEATURE_INDEX]
+    if (mismatch.get("type") != "CDS" or mismatch.get("coding")
+            or not mismatch.get("translation_issue")):
+        raise ValueError("The boundary SnapGene CDS should remain visibly unverified.")
+    source_translation = mismatch["qualifiers"]["translation"][0]
+    table = int(mismatch["qualifiers"].get("transl_table", [1])[0])
+    segments = []
+    for low, high, strand in mismatch["parts"]:
+        segment = Seq(record["sequence"][low - 1:high])
+        if strand == -1:
+            segment = segment.reverse_complement()
+        elif strand != 1:
+            raise ValueError("The boundary CDS has no explicit strand.")
+        segments.append(segment)
+    calculated_translation = str(Seq("").join(segments).translate(table=table))
+    if (len(source_translation) != len(calculated_translation) + 1
+            or not source_translation.endswith("*")
+            or not calculated_translation.endswith("*")
+            or source_translation[:23] != calculated_translation[:23]
+            or source_translation[24:] != calculated_translation[23:]):
+        raise ValueError("The public fixture's AmpR mismatch is no longer a single inserted residue after aa 23.")
+    mismatch["diagnostic"] = {
+        "qualifier_length_including_stop": len(source_translation),
+        "sequence_translation_length_including_stop": len(calculated_translation),
+        "single_residue_insertion_after_aa": 23,
+    }
     project.create_project(database)
-    return packet, record, feature
+    return packet, record, feature, mismatch
 
 
-def register_and_return(page, pid, output, input_file, record, feature):
+def register_and_return(page, pid, output, input_file, record, feature, mismatch):
     codon_positions = imports.codon_positions(feature, 1)
     first_base = codon_positions[0]
     first_residue = feature["translation"][0]
@@ -42,10 +70,14 @@ def register_and_return(page, pid, output, input_file, record, feature):
     expect(page.locator("#preview")).to_contain_text(input_file.name)
     page.locator("#preview details summary").click()
     expect(page.locator("#preview")).to_contain_text("KanR")
+    expect(page.locator("#preview")).to_contain_text(mismatch["label"])
+    expect(page.locator("#preview")).to_contain_text(mismatch["translation_issue"])
     low, high, strand = feature["parts"][0]
     direction = "+" if strand == 1 else "−"
     expect(page.locator("#preview")).to_contain_text(f"{low}–{high} ({direction})")
     page.screenshot(path=str(output / "snapgene-import-preview.png"))
+    page.locator("#preview").evaluate("element => {element.scrollTop=element.scrollHeight}")
+    page.screenshot(path=str(output / "snapgene-ampR-unverified-preview.png"))
     page.locator("#confirm").click()
     expect(page.locator("#importDialog")).not_to_be_visible()
     expect(page.locator("#tree .part")).to_have_count(1)
@@ -62,7 +94,21 @@ def register_and_return(page, pid, output, input_file, record, feature):
     page.locator("#sequenceZoom").press("End")
     expect(page.locator("#visibleRange")).to_have_text(f"{first_base}–{first_base} nt")
     expect(page.locator(f'#sequenceBody .base[data-base="{first_base}"]')).to_be_visible()
+    page.locator("#sequenceBody details summary").filter(has_text="Annotations (").click()
+    page.get_by_role("button", name="AmpR · CDS", exact=True).click()
+    ampR_first_base = mismatch["parts"][0][1]
+    expect(page.locator("#pos")).to_have_value(str(ampR_first_base))
+    expect(page.locator("#visibleRange")).to_have_text(f"{ampR_first_base}–{ampR_first_base} nt")
+    page.locator("#cdsFeature").select_option(str(MISMATCH_FEATURE_INDEX))
+    expect(page.locator("#cdsFeature")).to_have_value(str(MISMATCH_FEATURE_INDEX))
+    expect(page.locator("#sequenceBody")).to_contain_text(mismatch["translation_issue"])
+    expect(page.locator("#registerCdsTranslation")).not_to_be_visible()
+    page.screenshot(path=str(output / "snapgene-ampR-registration-blocked.png"))
+    page.locator("#sequenceBody details summary").filter(has_text="Annotations (").click()
+    page.get_by_role("button", name="KanR · CDS", exact=True).click()
+    expect(page.locator("#pos")).to_have_value(str(first_base))
     page.locator("#cdsFeature").select_option(str(FEATURE_INDEX))
+    expect(page.locator("#cdsFeature")).to_have_value(str(FEATURE_INDEX))
     page.locator(f'#sequenceBody .base[data-base="{first_base}"]').click()
     expect(page.locator("#codonIdentity")).to_contain_text(
         f"Translation 1 · {first_residue}")
@@ -129,12 +175,13 @@ def verify(output, snapgene_file, executable=None):
 
     with tempfile.TemporaryDirectory(prefix="antibody-insight-snapgene-cds-") as temporary:
         database = Path(temporary) / "SnapGene CDS registration.ais"
-        packet, record, feature = prepare(database, snapgene_file)
+        packet, record, feature, mismatch = prepare(database, snapgene_file)
         first_base = imports.codon_positions(feature, 1)[0]
         protein_sha = hashlib.sha256(feature["translation"].encode("ascii")).hexdigest()
         first = run(database, output, False, executable,
                     lambda page, pid: (page.on("request", track_request),
-                                       register_and_return(page, pid, output, snapgene_file, record, feature)))
+                                       register_and_return(page, pid, output, snapgene_file,
+                                                           record, feature, mismatch)))
         after = project.summary(database)
         if len(after["candidates"]) != 1 or len(after["components"]) != 2:
             raise AssertionError("Import and CDS registration should leave one candidate and two components.")
@@ -169,6 +216,15 @@ def verify(output, snapgene_file, executable=None):
             "cds_feature_location": feature["location"],
             "translation_length_aa_excluding_verified_stop": len(detail["seq"]),
             "translation_sha256": protein_sha,
+            "unverified_cds_feature": {
+                "index_zero_based": MISMATCH_FEATURE_INDEX,
+                "label": mismatch["label"],
+                "translation_unavailable": True,
+                "preview_issue": mismatch["translation_issue"],
+                **mismatch["diagnostic"],
+                "registration_attempted": False,
+                "registration_control_available_in_GUI": False,
+            },
             "same_candidate_and_source_annotation": True,
             "source_codon_to_protein_and_back": "passed",
             "separate_process_reopen_and_return": "passed",
@@ -176,7 +232,7 @@ def verify(output, snapgene_file, executable=None):
             "external_http_requests": 0,
             "first_process": first,
             "second_process": second,
-            "scope_limit": "Public plasmid fixture, not a researcher antibody plasmid; separate mismatching CDS remains unverified and rejected.",
+            "scope_limit": "Public non-antibody plasmid fixture, not a researcher antibody plasmid; the AmpR source translation differs by one inserted residue after amino acid 23 and remains unverified and unregistered.",
         }
         (output / "summary.json").write_text(json.dumps(evidence, indent=2), encoding="utf-8")
 

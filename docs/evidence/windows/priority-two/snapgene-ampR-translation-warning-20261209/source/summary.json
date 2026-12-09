@@ -1,0 +1,42 @@
+{
+  "objective": "Register one verified CDS from a public SnapGene DNA file and return to its source codon after a separate-process restart.",
+  "public_fixture": "Biopython Tests/SnapGene/pFA-KanMX4.dna",
+  "fixture_url": "https://github.com/biopython/biopython/blob/master/Tests/SnapGene/pFA-KanMX4.dna",
+  "fixture_file_sha256": "73f034602def35033bb2cbaad43aec8b697f2a20f834f6192a821e203682905e",
+  "product_import_dialog_preview_and_confirm": "passed",
+  "dna_length_nt": 3941,
+  "zoom_path": "1\u20133941 nt \u2192 KanR CDS \u2192 459\u2013459 nt \u2192 codon 1",
+  "cds_feature_index_zero_based": 6,
+  "cds_feature_location": "[458:1268](+)",
+  "translation_length_aa_excluding_verified_stop": 269,
+  "translation_sha256": "11bf2a8b297b7f126bb893e8270330725a7d76683d27c0b8d5781191d08fb946",
+  "unverified_cds_feature": {
+    "index_zero_based": 7,
+    "label": "AmpR",
+    "translation_unavailable": true,
+    "preview_issue": "Source translation differs from the calculated CDS.",
+    "qualifier_length_including_stop": 288,
+    "sequence_translation_length_including_stop": 287,
+    "single_residue_insertion_after_aa": 23,
+    "registration_attempted": false,
+    "registration_control_available_in_GUI": false
+  },
+  "same_candidate_and_source_annotation": true,
+  "source_codon_to_protein_and_back": "passed",
+  "separate_process_reopen_and_return": "passed",
+  "component_position_zoom_and_CDS_restored_before_reopen_interaction": "passed",
+  "external_http_requests": 0,
+  "first_process": {
+    "pass": true,
+    "webview": "158.0.4370.61",
+    "errors": [],
+    "observations": {}
+  },
+  "second_process": {
+    "pass": true,
+    "webview": "158.0.4370.61",
+    "errors": [],
+    "observations": {}
+  },
+  "scope_limit": "Public non-antibody plasmid fixture, not a researcher antibody plasmid; the AmpR source translation differs by one inserted residue after amino acid 23 and remains unverified and unregistered."
+}
