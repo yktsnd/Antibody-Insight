@@ -92,6 +92,13 @@ def import_dataset(page, pid, output, dataset):
 
 
 def register_sc_fv(page, output, dataset):
+    captions = page.evaluate("""() => ({
+      missing:featureCaption({label:'CDS',type:'CDS'}),
+      empty:featureCaption({label:'CDS',type:'CDS',notes:[]}),
+      supplied:featureCaption({label:'CDS',type:'CDS',notes:['source note']})
+    })""")
+    if captions != {"missing": "CDS", "empty": "CDS", "supplied": "CDS · source note"}:
+        raise AssertionError(f"Source-note caption boundaries changed: {captions}")
     components = page.evaluate("""() => project.components
       .filter(item => item.kind === 'DNA')
       .map(item => ({id:item.id,label:item.label,kind:item.kind}))""")
@@ -256,6 +263,10 @@ def verify(output, input_a, input_b, executable=None):
         "objective": "Import two complete public circular scFv plasmids and expose source CDS notes for selecting the correct GOI.",
         "public_records": dataset_evidence,
         "import_preview_and_feature_context": "passed",
+        "source_note_caption_boundary": {
+            "missing_or_empty_note": "generic CDS label remains unchanged",
+            "provided_note": "displayed beside the generic CDS label",
+        },
         "circular_map_and_note_based_scFv_selection": "passed",
         "whole_plasmid_to_single_codon": "passed",
         "same_candidate_cds_registration_and_return": "passed",
