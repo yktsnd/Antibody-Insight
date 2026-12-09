@@ -152,6 +152,7 @@ section {
 #count{border:1px solid var(--line);border-radius:9px;padding:0 5px}
 #count:empty{display:none}
 #tree{overflow:auto;flex:1;min-height:0;margin:0 -9px}
+.filter-empty{margin:12px;color:var(--secondary);font-size:12px}
 .matrix-head,.candidate summary{display:grid;grid-template-columns:var(--columns);width:100%;min-width:var(--matrix-min);align-items:stretch}
 .matrix-head {
   position:sticky;
@@ -254,6 +255,7 @@ small,.caption,.strip label,dialog label,#seqScale:not([hidden]),#numberedPositi
 .frequency-logo span{background:var(--active);color:var(--ink)}
 .sequence-search{display:flex;align-items:center;gap:4px;margin-left:auto}
 .sequence-search input{width:14ch}
+.sequence-search select{width:20ch;max-width:20ch;min-width:18ch}
 .sequence-search output{min-width:3ch;color:var(--secondary);font-variant-numeric:tabular-nums}
 .base.motif-hit{box-shadow:inset 0 -2px var(--accent)}
 .base[data-range-selected="true"]:not([aria-pressed="true"]),.base.range-preview:not([aria-pressed="true"]){background:var(--range-fill);box-shadow:inset 0 0 0 1px var(--accent)}
