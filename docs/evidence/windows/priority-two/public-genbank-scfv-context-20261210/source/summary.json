@@ -49,6 +49,45 @@
       ],
       "scfv_translation_length_aa": 249,
       "scfv_translation_sha256": "48f861303a86732e9fd0dff2f32836cc140082c4b923b2c681dc916898228695",
+      "scfv_numbering": {
+        "method": "Immunum 2.1.0 \u00b7 IMGT \u00b7 computed",
+        "domains": [
+          {
+            "chain_type": "H",
+            "start_sequence_position": 1,
+            "end_sequence_position": 119,
+            "numbered_residue_count": 119,
+            "complete": true,
+            "score": 0.7826164960861206,
+            "region_lengths": {
+              "FR1": 25,
+              "CDR1": 8,
+              "FR2": 17,
+              "CDR2": 8,
+              "FR3": 38,
+              "CDR3": 12,
+              "FR4": 11
+            }
+          },
+          {
+            "chain_type": "K",
+            "start_sequence_position": 135,
+            "end_sequence_position": 241,
+            "numbered_residue_count": 107,
+            "complete": true,
+            "score": 0.8087651133537292,
+            "region_lengths": {
+              "FR1": 26,
+              "CDR1": 6,
+              "FR2": 17,
+              "CDR2": 3,
+              "FR3": 36,
+              "CDR3": 9,
+              "FR4": 10
+            }
+          }
+        ]
+      },
       "registered_same_candidate": true,
       "source_codon_round_trip": true
     },
@@ -100,6 +139,45 @@
       ],
       "scfv_translation_length_aa": 251,
       "scfv_translation_sha256": "ae8ccba46afdfc3f52e3dd17328262d39607e61911d6bae08b098ff9dedca7b8",
+      "scfv_numbering": {
+        "method": "Immunum 2.1.0 \u00b7 IMGT \u00b7 computed",
+        "domains": [
+          {
+            "chain_type": "H",
+            "start_sequence_position": 1,
+            "end_sequence_position": 116,
+            "numbered_residue_count": 116,
+            "complete": true,
+            "score": 0.7987807989120483,
+            "region_lengths": {
+              "FR1": 25,
+              "CDR1": 8,
+              "FR2": 17,
+              "CDR2": 8,
+              "FR3": 38,
+              "CDR3": 9,
+              "FR4": 11
+            }
+          },
+          {
+            "chain_type": "K",
+            "start_sequence_position": 135,
+            "end_sequence_position": 241,
+            "numbered_residue_count": 107,
+            "complete": true,
+            "score": 0.887222409248352,
+            "region_lengths": {
+              "FR1": 26,
+              "CDR1": 6,
+              "FR2": 17,
+              "CDR2": 3,
+              "FR3": 36,
+              "CDR3": 9,
+              "FR4": 10
+            }
+          }
+        ]
+      },
       "registered_same_candidate": true,
       "source_codon_round_trip": true
     }
@@ -113,6 +191,66 @@
   "whole_plasmid_to_single_codon": "passed",
   "same_candidate_cds_registration_and_return": "passed",
   "separate_process_reopen_and_return": "passed",
+  "numbering_comparison_after_reopen": {
+    "method": "Immunum 2.1.0 \u00b7 IMGT \u00b7 computed",
+    "domain_type_assignments": "computed H and K domains per scFv; not source-reported chain identity",
+    "heavy_domain_cdr3": [
+      {
+        "accession": "LT727560.1",
+        "component_id": "d70ad4d967f549c699979cc1e47fcc40",
+        "domain_index_zero_based": 0,
+        "domain_start_sequence_position": 1,
+        "domain_end_sequence_position": 119,
+        "cdr3_length": 12,
+        "cdr3_first_imgt_label": "105",
+        "cdr3_last_imgt_label": "117",
+        "cdr3_first_sequence_position": 97,
+        "cdr3_last_sequence_position": 108,
+        "method": "Immunum 2.1.0 \u00b7 IMGT \u00b7 computed",
+        "numbering_score": 0.7826164960861206
+      },
+      {
+        "accession": "LT727364.1",
+        "component_id": "33a30abf0c8f4fbfb1020866aeb0df53",
+        "domain_index_zero_based": 0,
+        "domain_start_sequence_position": 1,
+        "domain_end_sequence_position": 116,
+        "cdr3_length": 9,
+        "cdr3_first_imgt_label": "105",
+        "cdr3_last_imgt_label": "117",
+        "cdr3_first_sequence_position": 97,
+        "cdr3_last_sequence_position": 105,
+        "method": "Immunum 2.1.0 \u00b7 IMGT \u00b7 computed",
+        "numbering_score": 0.7987807989120483
+      }
+    ],
+    "comparison_region": "CDR3 \u00b7 IMGT",
+    "comparison_column_count": 12,
+    "regional_identity": "2/9 paired known positions",
+    "selected_candidate": "LT727364.1",
+    "selected_imgt_position": "105",
+    "selected_sequence_position": 97,
+    "returned_source_codon_first_base": 379,
+    "numbering_to_source_codon": "passed"
+  },
+  "numbering_comparison_reopen_after_restart": {
+    "source_candidate": "LT727364.1",
+    "source_codon_first_base_restored": 379,
+    "numbered_comparison_restored": [
+      {
+        "component": "d70ad4d967f549c699979cc1e47fcc40",
+        "domain": 0
+      },
+      {
+        "component": "33a30abf0c8f4fbfb1020866aeb0df53",
+        "domain": 0
+      }
+    ],
+    "region": "CDR3 \u00b7 IMGT",
+    "selected_imgt_position": "105",
+    "selected_sequence_position": 97,
+    "same_source_codon_after_return": true
+  },
   "external_http_requests": 0,
   "first_process": {
     "pass": true,
@@ -121,6 +259,12 @@
     "observations": {}
   },
   "second_process": {
+    "pass": true,
+    "webview": "158.0.4370.61",
+    "errors": [],
+    "observations": {}
+  },
+  "third_process": {
     "pass": true,
     "webview": "158.0.4370.61",
     "errors": [],

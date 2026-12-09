@@ -2824,3 +2824,11 @@ AmpRのsource `/translation`は終止記号込み288残基、注釈座標から�
 `desktop.py`の取込preview payloadにraw `note` qualifierを渡し、配列annotation一覧と円環map selectorでは元label/typeが汎用`CDS`の場合だけnoteを添えて表示するようにした。元のGenBank label/qualifierは変更・補作しない。GUIで2レコードのImport preview、3つのCDS注釈の区別、mapでのscFv選択、全長4204/4210 ntからposition 91へ移動し、verified CDS translation 249/251 aaを別componentとして各source candidateへ登録、protein/source codonを往復した。note欠落/空欄の境界では汎用`CDS`表示を保ち、説明を生成しないことも確認した。別プロセス再開後に2件目のcandidate・DNA・position 91・1 nt表示・CDS由来を確認して、同じsource codonへ戻った。初回/再開GUIはいずれも成功、WebView2 `158.0.4370.61`、JavaScript例外0、外部HTTP要求0。標準runner全回帰377件（26.24秒）成功、`git diff --check`成功。[集約JSON](docs/evidence/windows/priority-two/public-genbank-scfv-context-20261210/source/summary.json)・[GUI再走](tests/public_antibody_plasmid_replay.py)。preview、map、再開画面を含む画像は同`source/`フォルダーに保持し、配列本文を含むためcommit対象から除外する。
 
 これは公開GenBankの細菌性scFv vector 2件での部分証拠。3抗体の実pDNA、抗原/機能/親和性、CDR/FR注釈と比較、source featureの生物学的境界、SnapGene Viewer相互互換は未確認。R-04/R-19/R-20/R-33、AC-01/03、V-09/12全体は未合格。配布EXEは未更新。
+
+## 2026-12-10 Q1/R-19/R-22 AC-02/17 IMGT採番からsource codonへの公開scFv往復
+
+**検証対象:** 直前のGenBank GUI再走で保存・登録した2つのscFv translationをIMGTで表示し、同じH-domain CDR3の比較列、配列位置、元のDNA codonが一致するかを見る。採番・chain typeはImmunum 2.1.0の計算出力として扱い、独立した番号付け正解や結合活性の証拠とは解釈しない。CDR3を選んだ比較とsource codonをProject再開後に復元することも確認する。配列本文・CDR列を含む画面画像は端末内にとどめ、証拠JSONには長さ・位置・label・hashだけを残す。
+
+**実測結果:** `LT727560.1`はcomputed H 1–119 (CDR3 12 aa) / K 135–241 (9 aa)、`LT727364.1`はH 1–116 (CDR3 9 aa) / K 135–241 (9 aa)を返した。GUIのIMGT comparisonでH-CDR3の12列、9 paired known positions、2/9 identityを表示し、`LT727364.1` IMGT 105 → scFv sequence 97 → source DNA base 379へ移動。3番目の別プロセス再開では同じ2 H-domain comparison、CDR3 region、IMGT 105/sequence 97選択、DNA base 379への復帰を確認した。3 GUI processすべてpass、WebView2 `158.0.4370.61`、JavaScript例外0、外部HTTP 0。[集約JSON](docs/evidence/windows/priority-two/public-genbank-scfv-context-20261210/source/summary.json)・[IMGT CDR3比較と再開](docs/evidence/windows/priority-two/public-genbank-scfv-context-20261210/source/public-scfv-imgt-cdr3-after-restart.png)・[GUI再走](tests/public_antibody_plasmid_replay.py)。画像は配列本文を含むため端末内のみ。標準runner全377件（26.24秒）は先行実施済みで、今回の再走追加はGUI script/evidenceのみ。
+
+この比較は公開scFv 2件での採番表示・連動・再開の部分証拠。Immunumのchain type/numberingを独立の参照データで照合していない。3候補、全CDR/FR、研究者の実験用pDNA、実測の結合差、AC-02/17全体、配布版は未確認。AC-02の3抗体CDR/FR比較を合格扱いしない。
