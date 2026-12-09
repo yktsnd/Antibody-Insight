@@ -103,7 +103,11 @@ def test_snapgene_translation_qualifier_may_include_verified_terminal_stop():
     assert imports.codon_positions(parsed, 2) == [4, 5, 6]
 
 
-@pytest.mark.parametrize("sequence,translation", [("ATGGCTTAA", "MT*"), ("ATGGCTGCT", "MAA*")])
+@pytest.mark.parametrize("sequence,translation", [
+    ("ATGGCTTAA", "MT*"),
+    ("ATGGCTTAA", "MAA*"),
+    ("ATGGCTGCT", "MAA*"),
+])
 def test_snapgene_terminal_stop_qualifier_does_not_rescue_mismatch_or_missing_stop(
         sequence, translation):
     source = SeqRecord(Seq(sequence))
