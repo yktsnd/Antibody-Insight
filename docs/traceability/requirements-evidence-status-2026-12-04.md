@@ -25,6 +25,16 @@ Plot・referenceの同時表示と画面を目視確認した。製品コード�
 
 この再走は現行source UIの部分確認で、研究者受入やすべての要求合格を示さない。公開PDBの一時取得以外に外部通信せず、テスト終了時に一時ディレクトリ0件を確認。研究資料は使用/送信していない。
 
+## 2026-12-09 優先② 現行sourceでGDPa1公開データを再走
+
+| ID | 今回の対応 | 証拠 | 判定・限界 |
+|---|---|---|---|
+| Q3/Q5/Q21・R-08/R-16/R-17/R-18/R-27/R-32・AC-07 | 公開GDPa1の9候補に報告Titer/SEC/HICとHeavy-chain DNA/CDS CAI/tAIを保存。候補選択、Plot、配列/CDS、参照条件、CSV結果をsource初回/再開で照合。CAI/tAIのRegion=`Whole CDS`とComponent=`Heavy chain DNA`は別フィールドで保持。 | [再走JSON](../evidence/windows/priority-two/gdpa1-real-data-current-source-20261209/summary.json)<br>[Titer×CAI](../evidence/windows/priority-two/gdpa1-real-data-current-source-20261209/source/titer-versus-cai-exact-cds.png)<br>[結果CSV画面](../evidence/windows/priority-two/gdpa1-real-data-current-source-20261209/source/gdpa1-calculated-results-export.png) | 公開9候補のsource GUI部分確認。未報告Titer誤差/sample/nは補完せず。R-08/17/18/27全要求、実験予測妥当性は未確認。 |
+| Q5/Q29・R-23/R-25・AC-06・V-09/V-17 | IMGT 58/CDR2のbevacizumab T/trastuzumab P、sequence 70、各実験構造Chain B:53へ移動。配列・構造対応が一意でない候補は未結合を維持。 | [IMGT差分・構造](../evidence/windows/priority-two/gdpa1-real-data-current-source-20261209/source/imgt-58-sequence-structure-difference.png)<br>[再開後4ペイン](../evidence/windows/priority-two/gdpa1-real-data-current-source-20261209/source/workspace-after-restart.png) | この表示経路の部分確認。重鎖alignmentが複数最適解の場合は残基移送せず、全候補の構造linkageはclaimしない。 |
+| R-34・AC-17/24/25・V-11 | Project再開後にPlot/配列/構造選択と同じ測定を復元。FASTA 466 aa、Results CSV 72 rows/18 codon rows、SEC×HIC workbook 9 candidates/18 records、複数PNGを検査。 | 上記再走JSONとsource画像8点 | source版・GDPa1公開入力・確認した出力だけ。backup/restore、全形式、配布版は未確認。 |
+
+実測詳細は[DEVELOPMENT.md](../../DEVELOPMENT.md)。現行sourceの公開データ経路の部分検証で、AC全体・研究者本人受入・配布版の合格とはしない。研究資料を使わず、作業領域の公開CSV/mmCIFだけを読み込んだ。
+
 ## 2026-12-05 優先② 計算特徴量PCAの部分実測
 
 Q30/R-27/R-28、AC-14/17/24、V-08/12/17に関する[実GUI再走](../evidence/windows/priority-two/feature-space-20261205-final7/replay.json)を追加した。公開GDPa1の9候補と追加配列1件で、計算済みCAI/tAIを明示選択したPCA、測定状態の重ね合わせ、点から配列への移動、Project再開後の選択復元、1920×1200 PNG出力を確認した。[目視確認済みPNG](../evidence/windows/priority-two/feature-space-20261205-final7/pca-public-gdpa1-export.png)と[候補別構造sampleのAPI境界テスト](../../tests/test_feature_space.py)。追加配列は公開元データにTiterがあるため真の未測定候補とは扱わない。R-28/AC-14/V-08は部分確認に留める。
