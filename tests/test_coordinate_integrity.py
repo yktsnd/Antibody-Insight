@@ -2,6 +2,9 @@
 import json
 from pathlib import Path
 import pytest
+from Bio.Seq import Seq
+from Bio.SeqFeature import FeatureLocation, SeqFeature
+from Bio.SeqRecord import SeqRecord
 
 from antibody_insight import imports, project, structures
 from antibody_insight.desktop import Desktop
@@ -85,6 +88,32 @@ def test_unverified_cds_translation_cannot_be_registered(tmp_path, filename):
     assert source["features"][index].get("coding") is None
     with pytest.raises(ValueError, match="translation|verified|stop codon"):
         app.register_cds_translation(app.current()["session"], dna["id"], index, "Unverified")
+
+
+def test_snapgene_translation_qualifier_may_include_verified_terminal_stop():
+    source = SeqRecord(Seq("ATGGCTTAA"))
+    feature = SeqFeature(FeatureLocation(0, 9, strand=1), type="CDS",
+                         qualifiers={"translation": ["MA*"]})
+
+    parsed = imports.read_feature(feature, source, "DNA")
+
+    assert parsed["coding"] == {"frame_offset": 0, "table": 1}
+    assert parsed["translation"] == "MA"
+    assert imports.codon_positions(parsed, 1) == [1, 2, 3]
+    assert imports.codon_positions(parsed, 2) == [4, 5, 6]
+
+
+@pytest.mark.parametrize("sequence,translation", [("ATGGCTTAA", "MT*"), ("ATGGCTGCT", "MAA*")])
+def test_snapgene_terminal_stop_qualifier_does_not_rescue_mismatch_or_missing_stop(
+        sequence, translation):
+    source = SeqRecord(Seq(sequence))
+    feature = SeqFeature(FeatureLocation(0, len(sequence), strand=1), type="CDS",
+                         qualifiers={"translation": [translation]})
+
+    parsed = imports.read_feature(feature, source, "DNA")
+
+    assert parsed.get("coding") is None
+    assert parsed.get("translation_issue")
 
 
 def test_saved_annotations_recover_frame_from_retained_genbank(tmp_path):

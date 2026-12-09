@@ -2782,3 +2782,25 @@ C:空き容量は直前の1,007,108,096 bytes（0.938 GiB）から最終確認�
 `cds_codon_start_2.gb`（合成・非研究用、10 nt、`codon_start=2`）のsource GUI初回と別プロセス再開で、2 aa `MA`の登録、同一候補の保持、選択状態復元、元コドンへの往復がpass。両source GUI走査でJavaScript例外0。画面を目視し、再開後も形式を決めつけない「CDS feature」、位置、strand、frame/table、source/translation hashが表示されることを確認した。[集約結果・hash](docs/evidence/windows/priority-two/cds-to-protein-20261209/source/summary.json)、[登録入力](docs/evidence/windows/priority-two/cds-to-protein-20261209/source/cds-registration.png)、[再開後の由来表示](docs/evidence/windows/priority-two/cds-to-protein-20261209/source/registered-protein-after-reopen.png)、[GUI再走](tests/cds_translation_registration_replay.py)。
 
 境界・逆鎖・joined CDS・frame offset・誤登録拒否を含む対象回帰12 passed、標準runnerの全回帰373 passed（27.50秒）、`node --check antibody_insight/ui/workbench.js`成功。製品入力は合成fixtureのみであり、SnapGene `.dna`からのCDS登録、研究者の実プラスミド、成熟境界/SP/GOI選択、3候補CDR/FR比較、測定値・構造・元Plotへ続く一連の実研究フローは未確認。従ってAC-02/03および関連R/Vは部分証拠のみで未合格。source版のGUI確認であり配布版再ビルド/GUIは未実施。実走後のC:空きは1.07 GiBでbuild最小余裕1 GiBにほぼ接するためbuildを見送った。
+
+## 2026-12-09 Q1/Q2 AC-02/03 公開長鎖配列でCDS登録（変更前スコープ）
+
+**今回の変更前スコープ:** 前項のCDS登録機能は10 nt・2 aaの合成例でのみGUI実証したため、Q1/Q2、R-04/R-11/R-19/R-20/R-33、AC-02/03、V-02/V-07/V-09/V-12の根拠として長鎖の実配列対で登録後も利用できるか確認する。入力はGDPa1 v1.2の外部保持CSVから公開Trastuzumab row GDPa1-230のheavy-chain DNA/protein対のみ。これは物理プラスミドや測定試料の完全な由来を証明せず、DNAの最初9 ntを除く境界はsource proteinへの完全翻訳一致で検証された導出境界として明記する。CSV原本と配列本文はリポジトリ/証拠へ保存・pushせず、一時プロジェクトも再走終了時に破棄する。正常例は検証済みCDSをDNAだけの候補へ登録し、全長翻訳hash/length/sequenceを公開protein列と一致させ、初期codon→登録protein→元codonと保存後の別プロセス再開を実画面で確認する。境界は公開proteinに一致しない/停止位置不正の翻訳を登録しないこと（既存の拒否回帰を再利用）。出力はCSV hash・行ID・由来境界・翻訳hash・GUI例外と必要最小限の画面のみ。差異が出た場合は登録・座標対応を修正し、なければ製品コードを増やさず証拠に限界を記録する。
+
+### 実測結果
+
+公開GDPa1 v1.2 CSV（SHA-256 `4fed9d17118d587a46b369e2dd40941f42506e40a7850d8d896de37742a29c37`）のGDPa1-230から1410 nt heavy-chain DNA/466 aa protein対を読み込み、DNA componentのみの候補を作成した。base 10開始のCDSは同じ公開proteinへの全長translation一致から導出した境界であり、元プラスミド上の実験注釈ではない。画面から翻訳を登録後、AA配列hash/長さの一致、同一候補への保存、codon→protein→source codon、別プロセス再開後の同じcomponent/座標への往復を確認。source GUI初回/再開はpass、WebView2 158.0.4370.61、JavaScript例外0、製品GUIからの外部HTTP 0。画面目視済み。[集約hash/判定](docs/evidence/windows/priority-two/cds-to-protein-gdpa1-20261209/source/summary.json)。スクリーンショット3枚は端末内の同フォルダーに保持し、配列断片を含むためremoteには送っていない。
+
+CSVはアプリ実行中だけ一時フォルダーに置き、生成Project/CSVとも終了時に破棄した（該当一時フォルダー残存0件）。この確認はペア配列から導出したGenBank境界による1候補の全長翻訳登録であり、物理SnapGene plasmid、研究者案件、成熟境界/SP/GOI、CDR/FR比較、測定値/構造/Plotとの同一Project内の一連往復を実証しない。実画面初回/reopenで使ったpublic source pairはGenBankであり、SnapGene `.dna`のverified CDS登録は未確認。端末のアプリ一覧/標準配置確認でSnapGene Viewerは見つからなかった。従ってAC-02/03と関連R/Vは部分証拠のみで未合格。製品コードは追加変更なし。
+
+## 2026-12-09 Q1 AC-02/03 V-02 SnapGene CDS終止注釈の検証（変更前スコープ）
+
+**今回の変更前スコープ:** Q1/R-04・R-19・R-20・R-33、AC-02/03、V-02/V-09に関係するSnapGene `.dna` CDS読み込みで、公開Biopython fixture `pFA-KanMX4.dna` のfeature 6/7の翻訳拒否理由を分解する。file/sequenceをSHA-256で識別し、配列翻訳・translation qualifierの長さと一致を測り、feature 6の正常例は終止コドンを塩基から検証した上で終止記号をタンパク質componentへ入れずCDSとして使えること、feature 7の翻訳不一致境界例は未検証のまま拒否することを期待値にする。feature 6はsource UIから同じcandidateへ登録し、別プロセス再開後にprotein↔source codonへ戻ることまで確認する。製品入力/出力は対象注釈、translationの可否・長さ、project登録可能性・保存後の選択/座標で、元ファイル・配列本文は一時保存のみにする。正常例と不一致/終止欠落境界例の小さな回帰を加える。SnapGene Viewer操作、抗体plasmidの意味付け、他featureの不一致を救済したとは扱わない。
+
+### 実測結果
+
+公開Biopython SnapGene fixture（file SHA-256 `73f034602def35033bb2cbaad43aec8b697f2a20f834f6192a821e203682905e`、3941 nt）で、KanR CDSのsource `/translation` は配列からの全翻訳270文字と一致し、最終文字`*`は有効な終止コドンだった。従来の`cds=True`翻訳は終止を除く269 aaを返すため、完全一致比較が正しい注釈を誤って未検証扱いしていた。source translationが正確に`protein + "*"`で、かつ塩基列から終止が検証された時だけ受け入れるよう変更し、登録タンパク質は269 aaのまま維持。終止なし配列への`*`付加と、1残基差異+`*`の注釈は未検証として拒否する。
+
+KanR (feature 7)を画面で明示選択し、base 459のATGから269 aaのタンパク質componentを登録、同じcandidate内保持・source codonへの復帰・別プロセス再開後の再往復を確認。source GUI両プロセス`pass=true`、JavaScript例外0、外部HTTP要求0、WebView2 158.0.4370.61。保存後にCDS feature位置、鎖/frame/table、source file SHA、翻訳SHA/長さが画面表示されることを目視確認。[集約JSON](docs/evidence/windows/priority-two/snapgene-cds-terminal-stop-20261209/source/summary.json)、[登録時](docs/evidence/windows/priority-two/snapgene-cds-terminal-stop-20261209/source/snapgene-cds-before-registration.png)、[再開・由来](docs/evidence/windows/priority-two/snapgene-cds-terminal-stop-20261209/source/snapgene-cds-after-reopen.png)、[再走script](tests/snapgene_cds_registration_replay.py)、[境界回帰](tests/test_coordinate_integrity.py)。この公開fixtureの別CDS (AmpR)はsource translationと配列の不一致が残るため従来どおり拒否。fixture本体はGUI再走前後の一時領域だけに置き、作業領域への残存0件。
+
+対象coordinate回帰15 passed、標準runner全回帰376 passed (25.38秒)、`git diff --check`成功。実験由来の抗体plasmidではなく、1つの公開SnapGene fixtureに限る。SnapGene Viewer操作、実抗体pDNA、成熟境界/SP/GOI選択、3候補CDR/FR比較、測定値/構造/Plotへの同一Project統合、配布EXE確認は未検証。AC-02/03・R/Vは部分証拠で未合格。

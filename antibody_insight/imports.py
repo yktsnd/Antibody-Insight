@@ -613,7 +613,10 @@ def read_feature(f, item, kind=None):
                 coding.update(terminal_stop=False, protein_id=f.qualifiers["protein_id"][0])
         if partial_cds_end:
             coding["partial_end"] = True
-        if f.qualifiers.get("translation", [protein])[0] != protein:
+        source_translation = f.qualifiers.get("translation", [protein])[0]
+        verified_terminal_stop = coding.get("terminal_stop", True)
+        if source_translation != protein and not (
+                verified_terminal_stop and source_translation == protein + "*"):
             raise ValueError("Source translation differs from the calculated CDS.")
         feat.update(translation=protein, coding=coding)
     except (ValueError, IndexError, TypeError, KeyError, TranslationError) as exc:
