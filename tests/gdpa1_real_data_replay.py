@@ -812,7 +812,7 @@ def run_workflow(path, output_dir, executable, setup):
                     or row["Source file"] != expected["file"]
                     or row["Source file SHA-256"] != expected["file_hash"]
                     or row["Feature index"] != expected["feature_index"]
-                    or row["Region"] != "Heavy chain DNA · Whole CDS"
+                    or row["Region"] != "Whole CDS"
                     or "Host: Human" not in row["Conditions"] or "RefSeq genome-wide" not in row["Conditions"]
                     or "GtRNAdb R22" not in row["Conditions"]
                     or row["Source"] != "Antibody Insight sequence analysis"
@@ -1145,7 +1145,7 @@ def run_workflow(path, output_dir, executable, setup):
         candidate = next(candidate for candidate in CASES if setup["candidate_ids"][candidate] == row["candidate"])
         if (row["value"] != value or row["unit"] != "index"
                 or row["component"] != setup["codon_metrics"][candidate]["component"]
-                or row["region"] != "Heavy chain DNA · Whole CDS"):
+                or row["region"] != "Whole CDS"):
             raise AssertionError(f"Saved sequence metric lost its value or DNA/CDS identity: {key} {row}")
     return {"source_gui": gui, "reopened_gui": restarted,
             "codon_scatter_lineage": scatter_lineage,

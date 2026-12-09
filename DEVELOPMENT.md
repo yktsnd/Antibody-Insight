@@ -2708,3 +2708,15 @@ Q3・Q5・Q7・Q19・Q29・Q35、R-08・R-09・R-17・R-18・R-25・R-27・R-34�
 別プロセス再開後も2値・参照文脈・Structure最大化・Project note・C099復帰を照合。出力CSVは再開前後とも2,112 bytes・同一SHA-256で、観測2行と報告summary2行、条件・出典・値・単位を保持。Plot PNG 1920×1200、Sequence SVGはposition 27・両候補名・表示alignment列、Structure PNG 1598×734を検査。[集約JSON](docs/evidence/windows/priority-two/ac06-c098-c099-current-source-20261209/summary.json)、[配列差とPlot・構造](docs/evidence/windows/priority-two/ac06-c098-c099-current-source-20261209/source/aligned-f27i.png)、[再開後のPlot・構造](docs/evidence/windows/priority-two/ac06-c098-c099-current-source-20261209/source/neutralization-plot-after-reopen.png)。
 
 この公開データ経路はsource版の部分実測であり、R-08/09/17/18/25/27/34、AC-06/17/24/25、V-09/11/17全体を合格としない。C098/C099は自然成熟ペアで、F27I単独の因果効果を示す実験ではない。raw curve、replicate/error、条件違い、実研究者受入、現在の配布版は未確認。7N3G/7N3Hだけを一時領域へ取得し、プロセス終了後に同prefixの一時ディレクトリが0件であることを確認。研究資料は送信していない。再走後C:空きは1,114,025,984 bytes。buildは行わず、distの実行ファイルは前回ビルド時のままである。
+
+## 2026-12-09 優先② GDPa1実データでのCAI/tAI系列識別回帰（変更前スコープ）
+
+Q3・Q5・Q21・Q29・Q35、R-08・R-16・R-17・R-21・R-23・R-27・R-32、AC-07・AC-14・AC-17・AC-24、V-07・V-09・V-11・V-17。入力は作業領域に既存の公開GDPa1 CSVと対応mmCIF（`tmp/gdpa1/`）で、研究者の資料は使わない。現行source GUIで9候補の公表測定値とHeavy配列/CDSのCAI/tAIを同一Projectで観察し、component・sample・CDS feature・出典・条件・単位を保持したままPlot→配列差/番号→実験構造、保存・別プロセス再開、CSV/FASTA/XLSX/PNG出力まで確認する。Regionは生物学的範囲の`Whole CDS`として保持し、component名をRegionに重複挿入して系列を分断しない。正常例は9候補の算出値・出典・component一致と保存後の再現。境界はHeavy/Light componentを取り違えないこと、未報告Titer誤差/replicate/nを空欄に保つこと、配列対応が一意でないcetuximab構造を未結合とすること。現行配布版・AC-23・研究者本人受入・複数monitor/DPI・大規模負荷は対象外。再走出力は一時領域へ置き、必要なGUI/データ証拠だけを保持する。
+
+### 実測結果
+
+`gdpa1_real_data_replay.py`に残っていた旧`Region`文字列を2箇所とも`Whole CDS`へ更新。実Projectの各CAI/tAI行は`Component=Heavy chain DNA`、sample/CDS feature・source hash・Human reference conditionsを別々に保持する。スクリプトは合成値を補わず、エクスポートとProject再開後にこの識別を検査する。
+
+公開GDPa1 9候補・27 reported measurement rowsで現行source GUI初回/別プロセス再開が両方`pass=true`、errors 0、WebView2 158.0.4370.61。9候補のCAI/tAIを保存・再開し、Results CSV 72行に18算出指標を出力。候補・component・feature・file hash・値・単位・source・Human conditionsを照合し、未報告Titer sample/error/nを空欄のまま保持した。FASTA 466 aaをsource配列と照合し、SEC×HIC workbookは9候補18 recordsとProject値を照合。Titer、Titer×CAI、SEC×HICのPNG、IMGT 58/CDR2のT/P配列差、実験構造、codon/Project再開後画面を確認した。IMGT 58の配列差を含む重鎖alignmentは複数最適解のため残基移送不可の警告を保持。配列-構造mappingが不成立のcetuximabは構造未結合のままとした。[集約JSON](docs/evidence/windows/priority-two/gdpa1-real-data-current-source-20261209/summary.json)、[IMGT 58配列差と構造](docs/evidence/windows/priority-two/gdpa1-real-data-current-source-20261209/source/imgt-58-sequence-structure-difference.png)、[再開後4ペイン](docs/evidence/windows/priority-two/gdpa1-real-data-current-source-20261209/source/workspace-after-restart.png)、[結果CSV表示](docs/evidence/windows/priority-two/gdpa1-real-data-current-source-20261209/source/gdpa1-calculated-results-export.png)。
+
+これは公開9候補を用いたcurrent source GUIの部分検証で、AC-07/14/17/24等の全体合格・因果/予測妥当性・研究者本人受入・配布版は未確認。GDPa1 sourceファイルはローカル既存データから読み、ネットワーク取得なし。再走時に作成したProject/WebView一時データは`TemporaryDirectory`終了後に消え、prefix一致ディレクトリ0件。選別したsummary JSONと8画面だけを保持した。再走後C:空き1,099,362,304 bytes。1 GiB build最低値を約18 MiB上回るだけのため配布再ビルドを行わず、distは未更新。
