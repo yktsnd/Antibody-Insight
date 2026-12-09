@@ -1940,6 +1940,7 @@ class Desktop:
                             kind=r["kind"], size=len(r["sequence"]), features=len(r["features"]),
                             sequence=r["sequence"], annotations=[{
                                 "label":f["label"], "type":f["type"], "parts":f["parts"],
+                                "notes":f.get("qualifiers",{}).get("note",[]),
                                 "translation":f.get("translation"), "issue":f.get("translation_issue"),
                                 "coding":f.get("coding"),"snapgene_direction":f.get("snapgene_direction")
                             } for f in r["features"]]) for r in packet["records"]])

@@ -1,0 +1,126 @@
+{
+  "objective": "Import two complete public circular scFv plasmids and expose source CDS notes for selecting the correct GOI.",
+  "public_records": [
+    {
+      "accession": "LT727560.1",
+      "source_url": "https://www.ncbi.nlm.nih.gov/nuccore/LT727560.1",
+      "plasmid_length_nt": 4204,
+      "plasmid_sha256": "d7ca3b186ab4c385cc3c93922a00f98ee8814d4ad11c7312e57f3f70b99ca25a",
+      "feature_count": 11,
+      "cds_annotation_context": [
+        {
+          "feature_index_zero_based": 3,
+          "label": "CDS",
+          "type": "CDS",
+          "source_notes": [
+            "unnamed protein product; scFv"
+          ],
+          "location": "[<90:840](+)",
+          "verified_translation_length_aa": 249,
+          "translation_issue": null
+        },
+        {
+          "feature_index_zero_based": 6,
+          "label": "CDS",
+          "type": "CDS",
+          "source_notes": [
+            "unnamed protein product; chloramphenicol resistance"
+          ],
+          "location": "[997:1657](+)",
+          "verified_translation_length_aa": 219,
+          "translation_issue": null
+        },
+        {
+          "feature_index_zero_based": 9,
+          "label": "CDS",
+          "type": "CDS",
+          "source_notes": [
+            "unnamed protein product; ampicillin resistance"
+          ],
+          "location": "[3048:3909](-)",
+          "verified_translation_length_aa": 286,
+          "translation_issue": null
+        }
+      ],
+      "scfv_feature_index_zero_based": 3,
+      "scfv_location": "[<90:840](+)",
+      "scfv_source_note": [
+        "unnamed protein product; scFv"
+      ],
+      "scfv_translation_length_aa": 249,
+      "scfv_translation_sha256": "48f861303a86732e9fd0dff2f32836cc140082c4b923b2c681dc916898228695",
+      "registered_same_candidate": true,
+      "source_codon_round_trip": true
+    },
+    {
+      "accession": "LT727364.1",
+      "source_url": "https://www.ncbi.nlm.nih.gov/nuccore/LT727364.1",
+      "plasmid_length_nt": 4210,
+      "plasmid_sha256": "d93bcdd37ad842d0003488b964f2a748efd2f92d87b4a6348bb14b593a9f1ba0",
+      "feature_count": 11,
+      "cds_annotation_context": [
+        {
+          "feature_index_zero_based": 3,
+          "label": "CDS",
+          "type": "CDS",
+          "source_notes": [
+            "unnamed protein product; scFv"
+          ],
+          "location": "[<90:846](+)",
+          "verified_translation_length_aa": 251,
+          "translation_issue": null
+        },
+        {
+          "feature_index_zero_based": 6,
+          "label": "CDS",
+          "type": "CDS",
+          "source_notes": [
+            "unnamed protein product; chloramphenicol resistance"
+          ],
+          "location": "[1003:1663](+)",
+          "verified_translation_length_aa": 219,
+          "translation_issue": null
+        },
+        {
+          "feature_index_zero_based": 9,
+          "label": "CDS",
+          "type": "CDS",
+          "source_notes": [
+            "unnamed protein product; ampicillin resistance"
+          ],
+          "location": "[3054:3915](-)",
+          "verified_translation_length_aa": 286,
+          "translation_issue": null
+        }
+      ],
+      "scfv_feature_index_zero_based": 3,
+      "scfv_location": "[<90:846](+)",
+      "scfv_source_note": [
+        "unnamed protein product; scFv"
+      ],
+      "scfv_translation_length_aa": 251,
+      "scfv_translation_sha256": "ae8ccba46afdfc3f52e3dd17328262d39607e61911d6bae08b098ff9dedca7b8",
+      "registered_same_candidate": true,
+      "source_codon_round_trip": true
+    }
+  ],
+  "import_preview_and_feature_context": "passed",
+  "circular_map_and_note_based_scFv_selection": "passed",
+  "whole_plasmid_to_single_codon": "passed",
+  "same_candidate_cds_registration_and_return": "passed",
+  "separate_process_reopen_and_return": "passed",
+  "external_http_requests": 0,
+  "first_process": {
+    "pass": true,
+    "webview": "158.0.4370.61",
+    "errors": [],
+    "observations": {}
+  },
+  "second_process": {
+    "pass": true,
+    "webview": "158.0.4370.61",
+    "errors": [],
+    "observations": {}
+  },
+  "scope_limit": "Two public bacterial scFv plasmids; no antigen specificity or affinity is inferred, and this is not researcher-provided pDNA or a full three-antibody CDR/FR acceptance run."
+}
