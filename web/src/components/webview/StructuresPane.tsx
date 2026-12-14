@@ -12,6 +12,7 @@ import {
 } from '../../domain/structuralAlignment';
 import {
   computeDiffPositions,
+  computeNumberedDiffPositions,
   KD_HYDROPATHY,
   numberAntibodySequence,
 } from '../../domain/sequenceTools';
@@ -46,8 +47,10 @@ const pdbTextCache = new Map<string, string>();
 
 async function loadPdbText(
   url: string,
-  customCache?: Record<string, string>
+  customCache?: Record<string, string>,
+  embeddedPdb?: string
 ): Promise<string> {
+  if (embeddedPdb) return embeddedPdb;
   if (customCache?.[url]) return customCache[url];
   const cached = pdbTextCache.get(url);
   if (cached) return cached;
@@ -136,6 +139,9 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
     }
     setContacts(null);
     setSapVisible(false);
+    setColorMode('default');
+    setFitFirst('');
+    setFitLast('');
   }, [primaryBinding?.id]);
 
   // Fetch PDB files
@@ -146,7 +152,7 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
       setPrimaryPdbText(null);
       return;
     }
-    loadPdbText(primaryBinding.pdbUrl, customPdbCache)
+    loadPdbText(primaryBinding.pdbUrl, customPdbCache, primaryBinding.embeddedPdb)
       .then((txt) => {
         if (!cancelled) setPrimaryPdbText(txt);
       })
@@ -164,7 +170,7 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
       setComparePdbText(null);
       return;
     }
-    loadPdbText(compareBinding.pdbUrl, customPdbCache)
+    loadPdbText(compareBinding.pdbUrl, customPdbCache, compareBinding.embeddedPdb)
       .then((txt) => {
         if (!cancelled) setComparePdbText(txt);
       })
@@ -187,10 +193,26 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
     return mapSequenceToPdb(component.sequence, chainRes);
   }, [parsedPrimary, primaryBinding, component.sequence]);
 
-  const sapResult = useMemo(() => {
-    if (!parsedPrimary || !primaryBinding) return null;
-    return computeStaticSap(parsedPrimary, primaryBinding.chain, primaryBinding.partnerChain);
-  }, [parsedPrimary, primaryBinding]);
+  const sapCalculation = useMemo(() => {
+    if (!sapVisible || colorMode !== 'sap' || !parsedPrimary || !primaryBinding || !primaryMapping) {
+      return { value: null, error: null };
+    }
+    try {
+      return {
+        value: computeStaticSap(
+          parsedPrimary,
+          primaryBinding.chain,
+          component.sequence,
+          primaryMapping,
+          primaryBinding.partnerChain
+        ),
+        error: null,
+      };
+    } catch (err) {
+      return { value: null, error: err instanceof Error ? err.message : String(err) };
+    }
+  }, [sapVisible, colorMode, parsedPrimary, primaryBinding, primaryMapping, component.sequence]);
+  const sapResult = sapCalculation.value;
 
   const superposition = useMemo(() => {
     if (!showOverlay || !primaryPdbText || !comparePdbText || !primaryBinding || !compareBinding) {
@@ -228,14 +250,16 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
 
   const diffPositions = useMemo(
     () =>
-      compareComponent && compareComponent.kind === component.kind
-        ? computeDiffPositions(component.sequence, compareComponent.sequence)
+      component.kind === 'AA' && compareComponent?.kind === 'AA'
+        ? computeNumberedDiffPositions(component, compareComponent, scheme)
+        : compareComponent && compareComponent.kind === component.kind
+          ? computeDiffPositions(component.sequence, compareComponent.sequence)
         : new Set<number>(),
-    [component.sequence, component.kind, compareComponent]
+    [component, compareComponent, scheme]
   );
 
   const activeResiKey = primaryMapping?.seqPosToResiKey.get(position);
-  const activeNumbered = numbered.find((r) => r.seqPos === position);
+  const activeNumbered = numbered.find((r) => r.seqPos === position && r.region !== 'Unassigned');
   const activeSap = activeResiKey ? sapResult?.scoresByResiKey[activeResiKey] : undefined;
   const activeBfactor = useMemo(() => {
     if (!parsedPrimary || !primaryBinding || !activeResiKey) return undefined;
@@ -525,7 +549,7 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
     if (sapVisible && colorMode === 'sap') {
       setSapVisible(false);
       setColorMode('default');
-    } else {
+    } else if (primaryMapping) {
       setColorMode('sap');
       setSapVisible(true);
     }
@@ -656,8 +680,8 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
             type="button"
             aria-pressed={sapVisible && colorMode === 'sap'}
             onClick={handleCalculateSap}
-            disabled={!parsedPrimary}
-            title="Color by static spatial aggregation propensity (SAP)"
+            disabled={!parsedPrimary || !primaryMapping}
+            title={sapCalculation.error ?? 'Calculate static SAP from mapped heavy-atom SASA and optional chain context'}
           >
             SAP
           </button>
@@ -696,6 +720,12 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
           </button>
         )}
       </div>
+
+      {sapCalculation.error && colorMode === 'sap' && (
+        <div className="text-[11px] text-[var(--secondary)]" role="status">
+          SAP unavailable: {sapCalculation.error}
+        </div>
+      )}
 
       {/* Compact Overlay Strip */}
       {showOverlay && compareBinding && (
@@ -739,7 +769,9 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
 
           <span id="fitSummary" className="text-[11.5px] font-semibold text-[var(--accent)] tabular-nums">
             {superposition
-              ? `RMSD ${superposition.rmsd.toFixed(3)} Å · ${superposition.pairedCount} pairs`
+              ? superposition.rmsd === null
+                ? `${superposition.pairedCount} matched Cα · need at least 3`
+                : `RMSD ${superposition.rmsd.toFixed(3)} Å · ${superposition.pairedCount} pairs`
               : 'Aligning…'}
           </span>
         </div>

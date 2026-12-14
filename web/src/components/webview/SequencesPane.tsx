@@ -8,10 +8,12 @@ import {
   calculatePrimerTm,
   calculateProteinProperties,
   computeDiffPositions,
+  computeNumberedDiffPositions,
   computeRegionIdentities,
   describeMutationDelta,
   detectSequenceLiabilities,
   dnaPosToAaPos,
+  getCodingSequence,
   findMotifMatches,
   findRestrictionSites,
   KD_HYDROPATHY,
@@ -155,8 +157,10 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
   );
 
   const diffPositions = useMemo(
-    () => computeDiffPositions(component.sequence, compareComponent?.sequence),
-    [component.sequence, compareComponent?.sequence]
+    () => component.kind === 'AA'
+      ? computeNumberedDiffPositions(component, compareComponent, scheme)
+      : computeDiffPositions(component.sequence, compareComponent?.sequence),
+    [component, compareComponent, scheme]
   );
 
   const sortedDiffs = useMemo(
@@ -228,7 +232,7 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
   const primerMetrics = useMemo(() => calculatePrimerTm(primerSeq), [primerSeq]);
 
   const restrictionHits = useMemo(
-    () => (component.kind === 'DNA' ? findRestrictionSites(component.sequence) : []),
+    () => (component.kind === 'DNA' ? findRestrictionSites(component.sequence, component.circular) : []),
     [component]
   );
 
@@ -249,14 +253,13 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
 
   const dnaStats = useMemo(() => {
     if (component.kind !== 'DNA') return null;
-    const clean = component.sequence.toUpperCase().replace(/[^ACGT]/g, '');
+    const sequence = component.sequence.toUpperCase();
+    const valid = /^[ACGT]+$/.test(sequence);
+    const clean = valid ? sequence : '';
     const gcCount = clean.replace(/[^GC]/g, '').length;
-    const gcPct = clean.length > 0 ? Math.round((gcCount / clean.length) * 1000) / 10 : 0;
-    const cds = component.features?.find((f) => f.type === 'CDS');
-    const cdsSlice = cds
-      ? component.sequence.slice(cds.start - 1, cds.end)
-      : component.sequence;
-    return { gcPct, cai: calculateHumanCai(cdsSlice) };
+    const gcPct = valid && clean.length > 0 ? Math.round((gcCount / clean.length) * 1000) / 10 : null;
+    const codingSequence = getCodingSequence(component);
+    return { gcPct, cai: codingSequence ? calculateHumanCai(codingSequence) : null };
   }, [component]);
 
   const dnaCursorMap = useMemo(() => {
@@ -273,10 +276,7 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
 
   const activeCdsCodons = useMemo(() => {
     if (!codingComp) return [];
-    const cds = codingComp.features?.find((f) => f.type === 'CDS');
-    const startIdx = cds ? cds.start - 1 : 0;
-    const endIdx = cds ? cds.end : codingComp.sequence.length;
-    const slice = codingComp.sequence.slice(startIdx, endIdx);
+    const slice = getCodingSequence(codingComp);
     const out: Array<{ aaPos: number; codon: string; aa: string }> = [];
     for (let i = 0; i + 2 < slice.length; i += 3) {
       const codon = slice.slice(i, i + 3);
@@ -360,7 +360,7 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
     a.href = url;
     a.download = `${component.id}-sequence.svg`;
     a.click();
-    URL.revokeObjectURL(url);
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
   const sequenceRows = useMemo(() => {
@@ -672,7 +672,10 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
           )}
           {dnaStats && (
             <span>
-              · GC {dnaStats.gcPct}% · CAI {dnaStats.cai}
+              · GC {dnaStats.gcPct === null ? '—' : `${dnaStats.gcPct}%`} ·{' '}
+              <span title="CAI is calculated in Python with the local, checksummed reference; this browser build does not bundle that dataset.">
+                CAI {dnaStats.cai ?? '—'}
+              </span>
             </span>
           )}
           {dnaCursorMap && linkedProtComp && onJumpToLinkedProtein && (
@@ -723,7 +726,7 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
         {/* Properties Panel */}
         {showProperties && (
           <div id="propertiesPanel" className="panel-box">
-            {proteinProps ? (
+            {proteinProps?.valid ? (
               <>
                 <div className="strip !mb-1">
                   <label className="flex items-center gap-1 text-[11.5px]">
@@ -731,10 +734,10 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
                     <input
                       type="number"
                       step={0.1}
-                      min={1}
+                      min={0}
                       max={14}
                       value={propPh}
-                      onChange={(e) => setPropPh(Number(e.target.value) || 7.4)}
+                      onChange={(e) => setPropPh(e.target.value === '' ? Number.NaN : Number(e.target.value))}
                       className="w-14 tabular-nums"
                     />
                   </label>
@@ -761,17 +764,17 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
                   </div>
                   <div>
                     <dt>pI</dt>
-                    <dd>{proteinProps.theoreticalPi}</dd>
+                    <dd>{proteinProps.theoreticalPi === null ? '—' : proteinProps.theoreticalPi.toFixed(2)}</dd>
                   </div>
                   <div>
                     <dt>Charge</dt>
                     <dd>
-                      {proteinProps.netCharge > 0 ? `+${proteinProps.netCharge}` : proteinProps.netCharge}
+                      {proteinProps.netCharge > 0 ? '+' : ''}{proteinProps.netCharge.toFixed(2)}
                     </dd>
                   </div>
                   <div>
                     <dt>GRAVY</dt>
-                    <dd>{proteinProps.gravy}</dd>
+                    <dd>{proteinProps.gravy.toFixed(3)}</dd>
                   </div>
                   <div>
                     <dt>ε280</dt>
@@ -783,6 +786,10 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
                   </div>
                 </dl>
               </>
+            ) : component.kind === 'AA' ? (
+              <div className="text-[11.5px] text-[var(--secondary)]">
+                Properties require standard amino-acid residues and a valid pH.
+              </div>
             ) : (
               <div className="flex flex-wrap items-center gap-2 text-[11.5px]">
                 <span className="font-semibold">Primer Tm</span>
@@ -792,8 +799,10 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
                   onChange={(e) => setPrimerSeq(e.target.value)}
                   className="w-full sm:w-52 min-w-0 font-mono text-[11.5px]"
                 />
-                <span className="tabular-nums font-semibold">
-                  {primerMetrics.length} nt · {primerMetrics.gcPct}% GC · {primerMetrics.tmC} °C
+                <span className="tabular-nums font-semibold" title="DNA_NN4 · SantaLucia & Hicks (2004) · 50 mM Na+ · 250 nM primer · salt correction 5">
+                  {primerMetrics.tmC === null
+                    ? 'Use 2–200 A, C, G, T'
+                    : `${primerMetrics.length} nt · ${primerMetrics.gcPct?.toFixed(1)}% GC · ${primerMetrics.tmC.toFixed(1)} °C`}
                 </span>
               </div>
             )}

@@ -2832,3 +2832,19 @@ AmpRのsource `/translation`は終止記号込み288残基、注釈座標から�
 **実測結果:** `LT727560.1`はcomputed H 1–119 (CDR3 12 aa) / K 135–241 (9 aa)、`LT727364.1`はH 1–116 (CDR3 9 aa) / K 135–241 (9 aa)を返した。GUIのIMGT comparisonでH-CDR3の12列、9 paired known positions、2/9 identityを表示し、`LT727364.1` IMGT 105 → scFv sequence 97 → source DNA base 379へ移動。3番目の別プロセス再開では同じ2 H-domain comparison、CDR3 region、IMGT 105/sequence 97選択、DNA base 379への復帰を確認した。3 GUI processすべてpass、WebView2 `158.0.4370.61`、JavaScript例外0、外部HTTP 0。[集約JSON](docs/evidence/windows/priority-two/public-genbank-scfv-context-20261210/source/summary.json)・[IMGT CDR3比較と再開](docs/evidence/windows/priority-two/public-genbank-scfv-context-20261210/source/public-scfv-imgt-cdr3-after-restart.png)・[GUI再走](tests/public_antibody_plasmid_replay.py)。画像は配列本文を含むため端末内のみ。標準runner全377件（26.24秒）は先行実施済みで、今回の再走追加はGUI script/evidenceのみ。
 
 この比較は公開scFv 2件での採番表示・連動・再開の部分証拠。Immunumのchain type/numberingを独立の参照データで照合していない。3候補、全CDR/FR、研究者の実験用pDNA、実測の結合差、AC-02/17全体、配布版は未確認。AC-02の3抗体CDR/FR比較を合格扱いしない。
+
+## 2026-12-14 PR #1 Web UI 科学計算・入出力の照合（変更前スコープ）
+
+**変更前スコープ:** 依頼者指定のWeb UIをPython版の研究データ契約へ照合する。対象はQ1–Q3、Q5、Q19–Q24、Q27–Q30、Q33、Q35に関係するR-04/R-08/R-10/R-13/R-17/R-18/R-19/R-20/R-21/R-22/R-25/R-26/R-27/R-29/R-31/R-32/R-33/R-34/R-43/R-45、AC-01/02/03/09/10/13/17/22/24、V-04/07/09/11/12/17のWeb実装上の証拠であり、受入条件全体の合格ではない。操作はFASTA/GenBank/PDB/測定CSVの取込、IMGT/Kabat境界・残基対応の閲覧、候補/構造/プロットの選択、JSON出力、再読込・ブラウザー再起動。入出力は公開C098/C099配列・7N3G/7N3H構造、合成GenBank/CSV境界例、同梱TAP-2参照、ブラウザー保存領域とJSON。対象は`web/src/domain/`、`web/src/App.tsx`、関連4ペインおよびWeb用試験。正常例は同一研究対象の測定・番号付き配列・構造残基・Plotへの往復、保存後の再現。境界例は非抗体配列、挿入/欠損/曖昧な構造対応、複数PDBモデル/代替原子、DNA曖昧塩基・フレーム外塩基、環状/逆鎖/複合GenBank feature、空欄・ND・異なる単位/条件、破損または旧形式の保存データ、容量制限。根拠のない採番・翻訳・指標・条件・集計を確定値として表示せず、ユーザー選択と対象の対応を保つ。配色・フォント・4ペイン配置は変更対象外。後続では実行結果とGUI確認、未検証範囲を追記する。
+
+### 実装・検証結果（2026-12-14）
+
+`web/src/domain/sequenceTools.ts`でタンパク質指標・DNA primer Tmの式/定数をPython版のBiopython ProtParam・DNA_NN4と揃え、境界入力を未定義値として扱った。ライセンス確認が未了のCAI参照データは同梱せず、Web上でも未利用と表示する。GenBankはfeatureの座標・鎖・frame・translation tableとsource translationを照合し、標準コードで検証できたCDSだけをDNA–protein連動に用いる。配列component切替では対応するDNA/AA間だけ座標を変換し、未連結の異種配列を誤った残基位置として表示しない。
+
+`structuralAlignment.ts`ではPDBのmodel/alternate location・MSE・元素/占有率、sequence-to-residue mapping、3点未満のRMSD拒否、H/L contact、static SAPを確認した。SAPは対象鎖の配列–構造mappingを経由し、root Pythonの7N3H heavy-chain結果と全残基で一致（総和差0）。Plots/Antibodiesでは単位・測定条件・測定種別が合うTAP-2分布だけを比較し、n=1等で不明なSD/SEMを0と表示しない。CSVのND・検閲値・不正行は除外理由/件数を表示する。
+
+破損・不完全なproject JSON、IndexedDB、localStorageを検証し、PDB本文も含めたローカル保存・復元を追加した。実ブラウザーで4ペイン、C098/C099切替、配列残基と構造残基の連動、DNA codon→対応protein位置への復帰、測定値とPlotの維持、reload後のproject/選択復元を確認した。スタイルシートの配色・フォント・配置は変更していない。参照されないAI Studioスクリーンショット4件（約0.95 MiB）と未使用のAI Studio秘密情報テンプレート`web/.env.example`を削除した。
+
+**実行結果:** 既存Node依存を使ったTypeScript `tsc --noEmit`成功、domain suite 5/5成功、Vite production build成功、`git diff --check`成功。ビルドはminify後2.18 MB（gzip約685 kB）の単一JS chunkで、3Dmol由来の`eval`警告とVite設定の将来互換警告が出る。UIはプロジェクト実データと公開7N3G/7N3Hを使ったローカルブラウザーで操作確認済み。
+
+**残る確認:** この端末の`npm`コマンドが利用できず、さらに`web/node_modules`が別のTemp環境へのjunctionであるため、`npm ci`は実行していない。ワークスペース/ディスクの依存環境を変更せず、GitHub Actionsにクリーン環境の`npm ci`・lint・build・domain testsを追加した。push後のCI結果を確認してからPRをマージする。IMGT/Kabat全配列の独立参照による全数照合、実研究者の受入、製品要求全体の受入はこのWeb PRの検証ではなく、合格扱いしない。

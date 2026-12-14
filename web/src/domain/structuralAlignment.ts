@@ -15,6 +15,8 @@ export interface PdbAtom {
   z: number;
   b: number;
   isHet: boolean;
+  element: string;
+  occupancy: number;
 }
 
 export interface PdbChainResidue {
@@ -32,6 +34,7 @@ export interface ParsedPdbStructure {
   atoms: PdbAtom[];
   chains: string[];
   residuesByChain: Record<string, PdbChainResidue[]>;
+  modelCount: number;
 }
 
 export interface SequenceToPdbMapping {
@@ -42,7 +45,7 @@ export interface SequenceToPdbMapping {
 
 export interface SuperpositionResult {
   transformedPdb: string;
-  rmsd: number;
+  rmsd: number | null;
   pairedCount: number;
   rotation: number[][];
   translation: [number, number, number];
@@ -67,29 +70,48 @@ const AA3_TO_1: Record<string, string> = {
 };
 
 export function parsePdbText(pdbText: string): ParsedPdbStructure {
+  const candidates: PdbAtom[] = [];
   const atoms: PdbAtom[] = [];
   const residuesByChain: Record<string, PdbChainResidue[]> = {};
-  const seenResidues = new Set<string>();
+  const modelCount = (pdbText.match(/^MODEL\s+/gm) ?? []).length || 1;
+  let currentModel = 0;
 
   for (const line of pdbText.split(/\r?\n/)) {
+    if (line.startsWith('MODEL ')) {
+      currentModel++;
+      if (currentModel > 1) break;
+      continue;
+    }
+    if (line.startsWith('ENDMDL')) {
+      if (currentModel === 1) break;
+      continue;
+    }
     const rec = line.slice(0, 6);
     if (rec !== 'ATOM  ' && rec !== 'HETATM') continue;
     const isHet = rec === 'HETATM';
-    const altLoc = line[16] ?? ' ';
-    if (altLoc !== ' ' && altLoc !== 'A') continue;
+    const altLoc = (line[16] ?? ' ').trim();
 
-    const serial = Number(line.slice(6, 11).trim()) || atoms.length + 1;
+    const serial = Number(line.slice(6, 11).trim()) || candidates.length + 1;
     const name = line.slice(12, 16).trim();
     const resn = line.slice(17, 20).trim();
-    const chain = line[21] || 'A';
+    const chain = line[21] ?? ' ';
     const resi = Number(line.slice(22, 26).trim()) || 0;
     const icode = (line[26] ?? ' ').trim();
     const resiKey = `${resi}${icode}`;
-    const x = Number(line.slice(30, 38).trim());
-    const y = Number(line.slice(38, 46).trim());
-    const z = Number(line.slice(46, 54).trim());
+    const xRaw = line.slice(30, 38).trim();
+    const yRaw = line.slice(38, 46).trim();
+    const zRaw = line.slice(46, 54).trim();
+    if (!xRaw || !yRaw || !zRaw) continue;
+    const x = Number(xRaw);
+    const y = Number(yRaw);
+    const z = Number(zRaw);
     const b = Number(line.slice(60, 66).trim()) || 0;
     if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) continue;
+    const element = line.slice(76, 78).trim().toUpperCase() ||
+      name.replace(/^\d+/, '').slice(0, 1).toUpperCase();
+    const occupancyRaw = line.slice(54, 60).trim();
+    const occupancy = occupancyRaw ? Number(occupancyRaw) : 1;
+    if (!Number.isFinite(occupancy) || occupancy <= 0) continue;
 
     const aa1 = AA3_TO_1[resn] ?? 'X';
     const atom: PdbAtom = {
@@ -107,13 +129,55 @@ export function parsePdbText(pdbText: string): ParsedPdbStructure {
       z,
       b,
       isHet,
+      element,
+      occupancy,
     };
-    atoms.push(atom);
+    candidates.push(atom);
+  }
 
-    if (!isHet && name === 'CA') {
-      const key = `${chain}:${resiKey}`;
-      if (!seenResidues.has(key)) {
-        seenResidues.add(key);
+  // Select one coherent alternate conformer per residue, matching the usual
+  // highest-occupancy rule. Blank atoms are shared and take precedence over
+  // duplicate atoms in the selected conformer; B-only residues remain usable.
+  const alternateOccupancies = new Map<string, Map<string, Map<string, number>>>();
+  for (const atom of candidates) {
+    if (!atom.altLoc) continue;
+    const residueKey = `${atom.chain}:${atom.resiKey}`;
+    const byLocation = alternateOccupancies.get(residueKey) ?? new Map<string, Map<string, number>>();
+    const byAtom = byLocation.get(atom.altLoc) ?? new Map<string, number>();
+    byAtom.set(atom.name, Math.max(byAtom.get(atom.name) ?? 0, atom.occupancy));
+    byLocation.set(atom.altLoc, byAtom);
+    alternateOccupancies.set(residueKey, byLocation);
+  }
+  const selectedLocation = new Map<string, string>();
+  for (const [residueKey, byLocation] of alternateOccupancies) {
+    const ranked = Array.from(byLocation, ([location, atomOccupancies]) => ({
+      location,
+      meanOccupancy: Array.from(atomOccupancies.values()).reduce((sum, value) => sum + value, 0) /
+        atomOccupancies.size,
+    })).sort((a, b) => b.meanOccupancy - a.meanOccupancy ||
+      (a.location === 'A' ? -1 : b.location === 'A' ? 1 : a.location.localeCompare(b.location)));
+    if (ranked[0]) selectedLocation.set(residueKey, ranked[0].location);
+  }
+  const selectedAtoms = new Map<string, PdbAtom>();
+  for (const atom of candidates) {
+    const residueKey = `${atom.chain}:${atom.resiKey}`;
+    if (atom.altLoc && atom.altLoc !== selectedLocation.get(residueKey)) continue;
+    const atomKey = `${residueKey}:${atom.name}`;
+    const previous = selectedAtoms.get(atomKey);
+    if (!previous || (!atom.altLoc && previous.altLoc) ||
+      (atom.altLoc === previous.altLoc && atom.occupancy > previous.occupancy)) {
+      selectedAtoms.set(atomKey, atom);
+    }
+  }
+  atoms.push(...selectedAtoms.values());
+
+  const seenResidues = new Set<string>();
+  for (const atom of atoms) {
+    const { name, chain, resi, icode, resiKey, resn, aa1, b } = atom;
+    if (aa1 !== 'X' && name === 'CA') {
+      const residueKey = `${chain}:${resiKey}`;
+      if (!seenResidues.has(residueKey)) {
+        seenResidues.add(residueKey);
         if (!residuesByChain[chain]) residuesByChain[chain] = [];
         residuesByChain[chain].push({
           chain,
@@ -133,6 +197,7 @@ export function parsePdbText(pdbText: string): ParsedPdbStructure {
     atoms,
     chains: Object.keys(residuesByChain),
     residuesByChain,
+    modelCount,
   };
 }
 
@@ -232,10 +297,16 @@ export function superposePdbStructures(
   const movingByKey = new Map(movingRes.map((r) => [r.resiKey, r]));
   const pairs: Array<{ f: [number, number, number]; m: [number, number, number] }> = [];
 
-  for (const fr of fixedRes) {
-    if (fitRange?.first && fr.resi < fitRange.first) continue;
-    if (fitRange?.last && fr.resi > fitRange.last) continue;
-    const mr = movingByKey.get(fr.resiKey);
+  const aligned = mapSequenceToPdb(
+    fixedRes.map((residue) => residue.aa1).join(''),
+    movingRes
+  );
+  for (let index = 0; index < fixedRes.length; index++) {
+    const fr = fixedRes[index];
+    if (fitRange?.first !== undefined && fr.resi < fitRange.first) continue;
+    if (fitRange?.last !== undefined && fr.resi > fitRange.last) continue;
+    const movingKey = aligned.seqPosToResiKey.get(index + 1);
+    const mr = movingKey ? movingByKey.get(movingKey) : undefined;
     if (!mr) continue;
     pairs.push({
       f: [fr.ca.x, fr.ca.y, fr.ca.z],
@@ -246,7 +317,7 @@ export function superposePdbStructures(
   if (pairs.length < 3) {
     return {
       transformedPdb: movingPdbText,
-      rmsd: 0,
+      rmsd: null,
       pairedCount: pairs.length,
       rotation: [
         [1, 0, 0],
@@ -375,41 +446,255 @@ export function superposePdbStructures(
   };
 }
 
-/**
- * Computes static per-residue SAP proxy from 3D coordinates (5 Å Cβ/Cα hydrophobic neighborhood).
- */
+const SAP_HYDROPHOBICITY: Record<string, number> = {
+  A: 0.115, R: -0.501, N: -0.265, D: -0.473, C: 0.179,
+  Q: -0.250, E: -0.458, G: 0, H: -0.336, I: 0.442,
+  L: 0.442, K: -0.218, M: 0.237, F: 0.499, P: 0.210,
+  S: -0.142, T: -0.051, W: 0.377, Y: 0.379, V: 0.324,
+};
+
+const SAP_FULL_SIDECHAIN_SASA: Record<string, number> = {
+  A: 56.355983, R: 128.296655, N: 97.019255, D: 99.936696,
+  C: 85.988925, Q: 116.766964, E: 130.583980, G: 0,
+  H: 134.628764, I: 121.643384, L: 123.027125, K: 149.943701,
+  M: 138.115540, F: 152.337268, P: 97.239230, S: 44.958364,
+  T: 67.468870, W: 179.579556, Y: 149.759863, V: 94.723338,
+};
+
+const SAP_SIDECHAIN_ATOMS: Record<string, string[]> = {
+  A: ['CB'], R: ['CB', 'CG', 'CD', 'NE', 'CZ', 'NH1', 'NH2'],
+  N: ['CB', 'CG', 'OD1', 'ND2'], D: ['CB', 'CG', 'OD1', 'OD2'],
+  C: ['CB', 'SG'], Q: ['CB', 'CG', 'CD', 'OE1', 'NE2'],
+  E: ['CB', 'CG', 'CD', 'OE1', 'OE2'], G: [],
+  H: ['CB', 'CG', 'ND1', 'CD2', 'CE1', 'NE2'],
+  I: ['CB', 'CG1', 'CG2', 'CD1'], L: ['CB', 'CG', 'CD1', 'CD2'],
+  K: ['CB', 'CG', 'CD', 'CE', 'NZ'], M: ['CB', 'CG', 'SD', 'CE'],
+  F: ['CB', 'CG', 'CD1', 'CD2', 'CE1', 'CE2', 'CZ'],
+  P: ['CB', 'CG', 'CD'], S: ['CB', 'OG'],
+  T: ['CB', 'OG1', 'CG2'], V: ['CB', 'CG1', 'CG2'],
+  W: ['CB', 'CG', 'CD1', 'CD2', 'NE1', 'CE2', 'CE3', 'CZ2', 'CZ3', 'CH2'],
+  Y: ['CB', 'CG', 'CD1', 'CD2', 'CE1', 'CE2', 'CZ', 'OH'],
+};
+
+const SAP_ATOMIC_RADII: Record<string, number> = {
+  H: 1.2, HE: 1.4, C: 1.7, N: 1.55, O: 1.52, F: 1.47,
+  NA: 2.27, MG: 1.73, P: 1.8, S: 1.8, CL: 1.75, K: 2.75,
+  CA: 2.31, NI: 1.63, CU: 1.4, ZN: 1.39,
+};
+
+function cellLabel(x: number, y: number, z: number): string {
+  return [x, y, z].join(',');
+}
+
+function gridCells(cell: [number, number, number]): string[] {
+  const keys: string[] = [];
+  for (let dx = -1; dx <= 1; dx++) {
+    for (let dy = -1; dy <= 1; dy++) {
+      for (let dz = -1; dz <= 1; dz++) {
+        keys.push(cellLabel(cell[0] + dx, cell[1] + dy, cell[2] + dz));
+      }
+    }
+  }
+  return keys;
+}
+
+function cellFor(atom: PdbAtom, width: number): [number, number, number] {
+  return [Math.floor(atom.x / width), Math.floor(atom.y / width), Math.floor(atom.z / width)];
+}
+
+function isHeavyAtom(atom: PdbAtom): boolean {
+  return atom.element !== 'H' && atom.element !== 'D';
+}
+
+/** Computes static SAP with the same SASA, side-chain normalization and context as Python. */
 export function computeStaticSap(
   parsed: ParsedPdbStructure,
   chain: string,
+  sequence: string,
+  mapping: SequenceToPdbMapping,
   contextChain?: string
-): { scoresByResiKey: Record<string, number>; totalPositiveSap: number } {
-  const targetRes = parsed.residuesByChain[chain] ?? [];
-  const contextRes = contextChain ? parsed.residuesByChain[contextChain] ?? [] : [];
-  const allNeighbors = [...targetRes, ...contextRes];
+): {
+  scoresByResiKey: Record<string, number>;
+  totalPositiveSap: number;
+  scoredPositions: number;
+  unscoredPositions: number[];
+} {
+  if (!sequence || !/^[ACDEFGHIKLMNPQRSTVWY]+$/.test(sequence)) {
+    throw new Error('SAP requires an unambiguous standard amino-acid sequence.');
+  }
+  if (parsed.modelCount !== 1) {
+    throw new Error('SAP supports one coordinate model; this file contains multiple models.');
+  }
+  if (!chain || !(chain in parsed.residuesByChain)) {
+    throw new Error('Select an available polymer chain before calculating SAP.');
+  }
+  if (contextChain === chain) throw new Error('The context chain must differ from the mapped chain.');
+  if (contextChain && !(contextChain in parsed.residuesByChain)) {
+    throw new Error('The selected context chain is not available.');
+  }
+
+  const targetResidues = parsed.residuesByChain[chain] ?? [];
+  const targetByKey = new Map(targetResidues.map((residue) => [residue.resiKey, residue]));
+  const mapped: Array<{ position: number; residue: PdbChainResidue }> = [];
+  for (let position = 1; position <= sequence.length; position++) {
+    const resiKey = mapping.seqPosToResiKey.get(position);
+    if (!resiKey) continue;
+    const residue = targetByKey.get(resiKey);
+    if (!residue) continue;
+    if (residue.aa1 !== sequence[position - 1]) {
+      throw new Error('Sequence does not match the selected structure chain.');
+    }
+    mapped.push({ position, residue });
+  }
+  if (mapped.length === 0) throw new Error('No residues map to the selected structure chain.');
+
+  const mappedKeys = new Set(mapped.map((item) => item.residue.resiKey));
+  const contextResidues = contextChain ? parsed.residuesByChain[contextChain] ?? [] : [];
+  const allowedAtoms = parsed.atoms.filter((atom) =>
+    isHeavyAtom(atom) && atom.aa1 !== 'X' && !atom.isHet &&
+    ((atom.chain === chain && mappedKeys.has(atom.resiKey)) ||
+      (contextChain !== undefined && atom.chain === contextChain))
+  );
+  if (allowedAtoms.length === 0) throw new Error('No standard heavy atoms are available for SAP.');
+
+  const atomIndex = new Map<PdbAtom, number>();
+  allowedAtoms.forEach((atom, index) => atomIndex.set(atom, index));
+  const atomByResidue = new Map<string, PdbAtom[]>();
+  for (const atom of allowedAtoms) {
+    const key = [atom.chain, atom.resiKey].join(':');
+    const list = atomByResidue.get(key) ?? [];
+    list.push(atom);
+    atomByResidue.set(key, list);
+  }
+
+  const sidechainSources: Array<{ symbol: string; atoms: PdbAtom[]; referenceArea: number }> = [];
+  const allProteinResidues = [...mapped.map((item) => item.residue), ...contextResidues];
+  const seenSourceResidues = new Set<string>();
+  for (const residue of allProteinResidues) {
+    const identity = [residue.chain, residue.resiKey].join(':');
+    if (seenSourceResidues.has(identity)) continue;
+    seenSourceResidues.add(identity);
+    const symbol = residue.aa1;
+    const expected = SAP_SIDECHAIN_ATOMS[symbol];
+    const atoms = (atomByResidue.get(identity) ?? []).filter((atom) => expected?.includes(atom.name));
+    const observed = new Set(atoms.map((atom) => atom.name));
+    if (expected && expected.every((name) => observed.has(name)) &&
+      atoms.length > 0 && (SAP_FULL_SIDECHAIN_SASA[symbol] ?? 0) > 0) {
+      sidechainSources.push({ symbol, atoms, referenceArea: SAP_FULL_SIDECHAIN_SASA[symbol] });
+    }
+  }
+
+  const probe = 1.4;
+  const pointCount = 960;
+  const phi = Math.PI * (3 - Math.sqrt(5));
+  const dz = 2 / pointCount;
+  const sphere: Array<[number, number, number]> = [];
+  let longitude = 0;
+  let z = 1 - dz / 2;
+  for (let i = 0; i < pointCount; i++) {
+    const radial = Math.sqrt(1 - z * z);
+    sphere.push([Math.cos(longitude) * radial, Math.sin(longitude) * radial, z]);
+    z -= dz;
+    longitude += phi;
+  }
+
+  const radii = allowedAtoms.map((atom) => (SAP_ATOMIC_RADII[atom.element] ?? 2) + probe);
+  const cellWidth = 10;
+  const allAtomCells = new Map<string, number[]>();
+  for (let i = 0; i < allowedAtoms.length; i++) {
+    const c = cellFor(allowedAtoms[i], cellWidth);
+    const key = cellLabel(c[0], c[1], c[2]);
+    const list = allAtomCells.get(key) ?? [];
+    list.push(i);
+    allAtomCells.set(key, list);
+  }
+  const atomAreas = new Map<PdbAtom, number>();
+  const sasasAtoms = new Set(sidechainSources.flatMap((source) => source.atoms));
+  for (const atom of sasasAtoms) {
+    const i = atomIndex.get(atom);
+    if (i === undefined) continue;
+    const neighbors = new Set<number>();
+    for (const key of gridCells(cellFor(atom, cellWidth))) {
+      for (const index of allAtomCells.get(key) ?? []) neighbors.add(index);
+    }
+    let exposed = 0;
+    for (const point of sphere) {
+      const px = atom.x + radii[i] * point[0];
+      const py = atom.y + radii[i] * point[1];
+      const pz = atom.z + radii[i] * point[2];
+      let buried = false;
+      for (const j of neighbors) {
+        if (i === j) continue;
+        const other = allowedAtoms[j];
+        const dx = px - other.x;
+        const dy = py - other.y;
+        const dzp = pz - other.z;
+        if (dx * dx + dy * dy + dzp * dzp < radii[j] * radii[j]) {
+          buried = true;
+          break;
+        }
+      }
+      if (!buried) exposed++;
+    }
+    atomAreas.set(atom, exposed * radii[i] * radii[i] * (4 * Math.PI / pointCount));
+  }
+
+  const sourceGrid = new Map<string, Set<number>>();
+  for (let i = 0; i < sidechainSources.length; i++) {
+    for (const atom of sidechainSources[i].atoms) {
+      const c = cellFor(atom, 5);
+      const key = cellLabel(c[0], c[1], c[2]);
+      const set = sourceGrid.get(key) ?? new Set<number>();
+      set.add(i);
+      sourceGrid.set(key, set);
+    }
+  }
+
   const scoresByResiKey: Record<string, number> = {};
   let totalPositiveSap = 0;
-
-  for (const r of targetRes) {
-    let sap = 0;
-    for (const nb of allNeighbors) {
-      const d = Math.hypot(
-        r.ca.x - nb.ca.x,
-        r.ca.y - nb.ca.y,
-        r.ca.z - nb.ca.z
-      );
-      if (d <= 6.5) {
-        const kd = KD_HYDROPATHY[nb.aa1] ?? 0;
-        sap += kd * 0.14;
-      }
+  const unscoredPositions: number[] = [];
+  let scoredPositions = 0;
+  for (const { position, residue } of mapped) {
+    const key = [chain, residue.resiKey].join(':');
+    const atoms = atomByResidue.get(key) ?? [];
+    const expected = SAP_SIDECHAIN_ATOMS[residue.aa1] ?? [];
+    const observed = new Set(atoms.map((atom) => atom.name));
+    if (expected.some((name) => !observed.has(name)) || atoms.length === 0) {
+      unscoredPositions.push(position);
+      continue;
     }
-    const rounded = Math.round(sap * 100) / 100;
-    scoresByResiKey[r.resiKey] = rounded;
-    if (rounded > 0) totalPositiveSap += rounded;
+    let residueSum = 0;
+    for (const atom of atoms) {
+      const nearbySources = new Set<number>();
+      for (const key of gridCells(cellFor(atom, 5))) {
+        for (const sourceIndex of sourceGrid.get(key) ?? []) nearbySources.add(sourceIndex);
+      }
+      let atomScore = 0;
+      for (const sourceIndex of [...nearbySources].sort((a, b) => a - b)) {
+        const source = sidechainSources[sourceIndex];
+        let area = 0;
+        for (const neighbor of source.atoms) {
+          const dx = atom.x - neighbor.x;
+          const dy = atom.y - neighbor.y;
+          const dzp = atom.z - neighbor.z;
+          if (dx * dx + dy * dy + dzp * dzp <= 25) {
+            area += atomAreas.get(neighbor) ?? 0;
+          }
+        }
+        if (area > 0) atomScore += (area / source.referenceArea) * SAP_HYDROPHOBICITY[source.symbol];
+      }
+      residueSum += atomScore;
+      totalPositiveSap += Math.max(0, atomScore);
+    }
+    scoresByResiKey[residue.resiKey] = residueSum / atoms.length;
+    scoredPositions++;
   }
 
   return {
     scoresByResiKey,
-    totalPositiveSap: Math.round(totalPositiveSap * 100) / 100,
+    totalPositiveSap,
+    scoredPositions,
+    unscoredPositions,
   };
 }
 
@@ -423,15 +708,25 @@ export function findInterfaceContacts(
   mapping: SequenceToPdbMapping,
   cutoffA = 4.5
 ): InterfaceContact[] {
-  const atomsA = parsed.atoms.filter((a) => !a.isHet && a.chain === chain);
-  const atomsB = parsed.atoms.filter((a) => !a.isHet && a.chain === partnerChain);
+  const atomsA = parsed.atoms.filter((a) => isHeavyAtom(a) && a.aa1 !== 'X' && a.chain === chain);
+  const atomsB = parsed.atoms.filter((a) => isHeavyAtom(a) && a.aa1 !== 'X' && a.chain === partnerChain);
   if (atomsA.length === 0 || atomsB.length === 0) return [];
+
+  const partnerGrid = new Map<string, PdbAtom[]>();
+  for (const atom of atomsB) {
+    const c = cellFor(atom, cutoffA);
+    const key = cellLabel(c[0], c[1], c[2]);
+    const list = partnerGrid.get(key) ?? [];
+    list.push(atom);
+    partnerGrid.set(key, list);
+  }
 
   const byResi = new Map<string, InterfaceContact>();
   for (const a of atomsA) {
     const seqPos = mapping.resiKeyToSeqPos.get(a.resiKey);
     if (!seqPos) continue;
-    for (const b of atomsB) {
+    const nearby = gridCells(cellFor(a, cutoffA)).flatMap((key) => partnerGrid.get(key) ?? []);
+    for (const b of nearby) {
       const d = Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
       if (d <= cutoffA) {
         const prev = byResi.get(a.resiKey);
