@@ -1,11 +1,24 @@
+import initImmunum, { Annotator, regionsFor } from '../vendor/immunum/immunum.js';
 import type { NumberingScheme, SequenceComponent, SequenceKind } from './webviewTypes';
+
+let numberingWasmReady = false;
+
+export async function initializeNumberingEngine(wasmBytes?: BufferSource): Promise<void> {
+  if (numberingWasmReady) return;
+  if (wasmBytes) await initImmunum({ module_or_path: wasmBytes });
+  else await initImmunum();
+  numberingWasmReady = true;
+}
 
 export interface NumberedResidue {
   seqPos: number; // 1-based position in sequence
   aa: string;
   schemePos: string;
-  region: 'FR1' | 'CDR1' | 'FR2' | 'CDR2' | 'FR3' | 'CDR3' | 'FR4' | 'Constant';
+  region: 'FR1' | 'CDR1' | 'FR2' | 'CDR2' | 'FR3' | 'CDR3' | 'FR4' | 'Unassigned';
   isCdr: boolean;
+  chain?: 'H' | 'K' | 'L';
+  domainIndex?: number;
+  confidence?: number;
 }
 
 export interface DomainBandSummary {
@@ -27,9 +40,10 @@ export interface RegionIdentityRow {
 }
 
 export interface ProteinProperties {
+  valid: boolean;
   length: number;
   molecularWeightDa: number;
-  theoreticalPi: number;
+  theoreticalPi: number | null;
   netCharge: number;
   gravy: number;
   extinctionReduced: number;
@@ -53,10 +67,10 @@ export const KD_HYDROPATHY: Record<string, number> = {
 };
 
 const AA_MW: Record<string, number> = {
-  A: 89.09, R: 174.2, N: 132.12, D: 133.1, C: 121.16,
-  Q: 146.15, E: 147.13, G: 75.07, H: 155.16, I: 131.17,
-  L: 131.17, K: 146.19, M: 149.21, F: 165.19, P: 115.13,
-  S: 105.09, T: 119.12, W: 204.23, Y: 181.19, V: 117.15,
+  A: 89.0932, R: 174.201, N: 132.1179, D: 133.1027, C: 121.1582,
+  Q: 146.1445, E: 147.1293, G: 75.0666, H: 155.1546, I: 131.1729,
+  L: 131.1729, K: 146.1876, M: 149.2113, F: 165.1891, P: 115.1305,
+  S: 105.0926, T: 119.1192, W: 204.2252, Y: 181.1885, V: 117.1463,
 };
 
 const CODON_TABLE: Record<string, string> = {
@@ -107,11 +121,12 @@ export function backTranslateToDna(aaSeq: string, host: 'human' | 'mouse' = 'hum
 }
 
 export function translateDna(dna: string): string {
-  const clean = dna.toUpperCase().replace(/[^ACGT]/g, '');
+  const clean = dna.toUpperCase().replace(/\s/g, '').replace(/U/g, 'T');
   let out = '';
   for (let i = 0; i + 2 < clean.length; i += 3) {
     out += CODON_TABLE[clean.slice(i, i + 3)] ?? 'X';
   }
+  if (clean.length % 3 !== 0) out += 'X';
   return out;
 }
 
@@ -127,7 +142,8 @@ export function reverseComplement(dna: string): string {
 
 /**
  * Segments an antibody heavy or light variable domain into FR1..CDR3..FR4 (+ Constant)
- * using conserved Cys22-23, Trp36-41, Cys88-96, and WGxG / FGxG motifs.
+ * using the locally bundled Immunum WebAssembly engine. Residues outside confidently
+ * numbered variable domains remain unassigned.
  */
 export function numberAntibodySequence(
   sequence: string,
@@ -135,65 +151,93 @@ export function numberAntibodySequence(
   scheme: NumberingScheme
 ): NumberedResidue[] {
   const seq = sequence.toUpperCase();
-  if (seq.length < 70 || chainRole === 'Peptide' || chainRole === 'Plasmid') {
-    return seq.split('').map((aa, i) => ({
+  const unassigned = (): NumberedResidue[] => Array.from(seq, (aa, i) => ({
       seqPos: i + 1,
       aa,
-      schemePos: String(i + 1),
-      region: 'FR1',
+      schemePos: '',
+      region: 'Unassigned' as const,
       isCdr: false,
     }));
+
+  if (!numberingWasmReady || seq.length < 30 || chainRole === 'Peptide' || chainRole === 'Plasmid') {
+    return unassigned();
   }
 
-  // Detect conserved Cys1 (around 18..26), Trp (32..42), Cys2 (82..98), and J-motif (WG.G or FG.G)
-  let c1 = seq.indexOf('C', 16);
-  if (c1 < 0 || c1 > 28) c1 = 21;
+  const allowedChains = chainRole === 'H' ? ['H'] : chainRole === 'L' ? ['K', 'L'] : ['H', 'K', 'L'];
+  const annotator = new Annotator(allowedChains, scheme);
+  const output = unassigned();
+  const domainIndices: Record<string, number> = {};
+  const regionOrder = ['fr1', 'cdr1', 'fr2', 'cdr2', 'fr3', 'cdr3', 'fr4'] as const;
 
-  let w1 = seq.indexOf('W', c1 + 8);
-  if (w1 < 0 || w1 > c1 + 22) w1 = c1 + 14;
+  try {
+    for (const domain of annotator.numberDomains(seq)) {
+      if (
+        domain.error || !domain.numbering || !domain.chain ||
+        domain.queryStart === null || domain.queryEnd === null ||
+        domain.confidence === null || !['H', 'K', 'L'].includes(domain.chain)
+      ) continue;
 
-  let c2 = seq.indexOf('C', Math.max(75, w1 + 35));
-  if (c2 < 0 || c2 > 105) c2 = 91;
+      const chain = domain.chain as 'H' | 'K' | 'L';
+      const assignments = Array.from(domain.numbering.entries());
+      const start = domain.queryStart;
+      const end = domain.queryEnd;
+      if (
+        assignments.length === 0 || start < 0 || end < start || end >= seq.length ||
+        assignments.length !== end - start + 1 ||
+        assignments.map(([, aa]) => aa).join('') !== seq.slice(start, end + 1)
+      ) continue;
 
-  // Find WGxG (heavy) or FGxG (light) after c2
-  let jStart = -1;
-  for (let i = c2 + 4; i < Math.min(seq.length - 3, c2 + 28); i++) {
-    if ((seq[i] === 'W' || seq[i] === 'F') && seq[i + 1] === 'G' && seq[i + 3] === 'G') {
-      jStart = i;
-      break;
+      const spans = regionsFor(scheme, chain);
+      const domainIndex = domainIndices[chain] ?? 0;
+      domainIndices[chain] = domainIndex + 1;
+      for (let offset = 0; offset < assignments.length; offset++) {
+        const [schemePos, aa] = assignments[offset];
+        const seqPos = start + offset + 1;
+        const base = Number.parseInt(schemePos, 10);
+        if (seq[seqPos - 1] !== aa || !Number.isInteger(base)) continue;
+        const regionKey = regionOrder.find((key) => {
+          const [first, last] = spans[key];
+          return base >= first && base <= last;
+        });
+        if (!regionKey) continue;
+        const region = regionKey.toUpperCase() as NumberedResidue['region'];
+        output[seqPos - 1] = {
+          seqPos,
+          aa,
+          schemePos,
+          region,
+          isCdr: region === 'CDR1' || region === 'CDR2' || region === 'CDR3',
+          chain,
+          domainIndex,
+          confidence: domain.confidence,
+        };
+      }
     }
+  } finally {
+    annotator.free();
   }
-  if (jStart < 0) jStart = Math.min(seq.length - 10, c2 + 12);
+  return output;
+}
 
-  const fr4End = Math.min(seq.length - 1, jStart + 10);
-  const cdr1Start = scheme === 'imgt' ? c1 + 4 : c1 + 4;
-  const cdr1End = w1 - 1;
-  const cdr2Start = w1 + 15;
-  const cdr2End = Math.min(c2 - 20, cdr2Start + (chainRole === 'L' ? 6 : 10));
-  const cdr3Start = scheme === 'imgt' ? c2 + 1 : c2 + 3;
-  const cdr3End = jStart - 1;
-
-  return seq.split('').map((aa, idx) => {
-    const pos = idx + 1;
-    let region: NumberedResidue['region'] = 'Constant';
-    if (idx < cdr1Start) region = 'FR1';
-    else if (idx <= cdr1End) region = 'CDR1';
-    else if (idx < cdr2Start) region = 'FR2';
-    else if (idx <= cdr2End) region = 'CDR2';
-    else if (idx < cdr3Start) region = 'FR3';
-    else if (idx <= cdr3End) region = 'CDR3';
-    else if (idx <= fr4End) region = 'FR4';
-
-    const isCdr = region === 'CDR1' || region === 'CDR2' || region === 'CDR3';
-    // Strict monotonic IMGT mapping: pos 27 -> IMGT 28 (CDR1) without non-monotonic steps
-    let schemePos = String(pos);
-    if (scheme === 'imgt') {
-      if (pos >= 25 && pos <= 52) schemePos = String(pos + 1);
-      else if (pos >= 53 && pos <= 104) schemePos = String(pos + 4);
-      else if (pos > 104) schemePos = String(pos + 4);
-    }
-    return { seqPos: pos, aa, schemePos, region, isCdr };
-  });
+export function getCompleteVariableDomainSequence(
+  sequence: string,
+  chainRole: 'H' | 'L' | 'Peptide' | 'Plasmid' | undefined
+): string | null {
+  if (chainRole !== 'H' && chainRole !== 'L') return null;
+  const rows = numberAntibodySequence(sequence, chainRole, 'imgt')
+    .filter((row) => row.region !== 'Unassigned' && row.chain && row.domainIndex === 0)
+    .sort((a, b) => a.seqPos - b.seqPos);
+  if (rows.length === 0) return null;
+  const byPosition = new Map(rows.map((row) => [row.schemePos, row.aa]));
+  const terminal = chainRole === 'H' ? '128' : '127';
+  if (
+    rows[0].schemePos !== '1' ||
+    byPosition.get('23') !== 'C' ||
+    byPosition.get('104') !== 'C' ||
+    !['F', 'W'].includes(byPosition.get('118') ?? '') ||
+    rows[rows.length - 1].schemePos !== terminal
+  ) return null;
+  return rows.map((row) => row.aa).join('');
 }
 
 export function buildDomainBands(
@@ -225,33 +269,70 @@ export function computeRegionIdentities(
   compare: SequenceComponent,
   scheme: NumberingScheme
 ): RegionIdentityRow[] {
-  const numbered = numberAntibodySequence(primary.sequence, primary.chainRole, scheme);
-  const compSeq = compare.sequence.toUpperCase();
-  const regions = ['FR1', 'CDR1', 'FR2', 'CDR2', 'FR3', 'CDR3', 'FR4', 'Constant'] as const;
+  if (primary.kind !== 'AA' || compare.kind !== 'AA') return [];
+  const primaryRows = numberAntibodySequence(primary.sequence, primary.chainRole, scheme)
+    .filter((r) => r.region !== 'Unassigned' && r.chain && r.domainIndex !== undefined);
+  const compareRows = numberAntibodySequence(compare.sequence, compare.chainRole, scheme)
+    .filter((r) => r.region !== 'Unassigned' && r.chain && r.domainIndex !== undefined);
+  const compareDomains = new Set(compareRows.map((r) => `${r.chain}:${r.domainIndex}`));
+  const primaryDomains = new Set(primaryRows.map((r) => `${r.chain}:${r.domainIndex}`));
+  const sharedDomains = new Set([...primaryDomains].filter((key) => compareDomains.has(key)));
+  if (sharedDomains.size === 0) return [];
+
+  const regions = ['FR1', 'CDR1', 'FR2', 'CDR2', 'FR3', 'CDR3', 'FR4'] as const;
   const rows: RegionIdentityRow[] = [];
 
-  for (const reg of regions) {
-    const items = numbered.filter((r) => r.region === reg);
-    if (items.length === 0) continue;
+  for (const region of regions) {
+    const left = primaryRows.filter((r) => r.region === region && sharedDomains.has(`${r.chain}:${r.domainIndex}`));
+    const right = compareRows.filter((r) => r.region === region && sharedDomains.has(`${r.chain}:${r.domainIndex}`));
+    const leftByPosition = new Map(left.map((r) => [`${r.chain}:${r.domainIndex}:${r.schemePos}`, r]));
+    const rightByPosition = new Map(right.map((r) => [`${r.chain}:${r.domainIndex}:${r.schemePos}`, r]));
+    const positions = new Set([...leftByPosition.keys(), ...rightByPosition.keys()]);
+    if (positions.size === 0) continue;
+
     let matches = 0;
     let mismatches = 0;
     let gaps = 0;
-    for (const item of items) {
-      const other = compSeq[item.seqPos - 1];
-      if (!other) gaps++;
-      else if (other === item.aa) matches++;
+    for (const key of positions) {
+      const a = leftByPosition.get(key);
+      const b = rightByPosition.get(key);
+      if (!a || !b) gaps++;
+      else if (a.aa === b.aa) matches++;
       else mismatches++;
     }
     rows.push({
-      region: reg,
-      length: items.length,
+      region,
+      length: positions.size,
       matches,
       mismatches,
       gaps,
-      identityPct: Math.round((matches / items.length) * 1000) / 10,
+      identityPct: Math.round((matches / positions.size) * 1000) / 10,
     });
   }
   return rows;
+}
+
+export function computeNumberedDiffPositions(
+  primary: SequenceComponent,
+  compare: SequenceComponent | undefined,
+  scheme: NumberingScheme
+): Set<number> {
+  if (!compare || primary.kind !== 'AA' || compare.kind !== 'AA') {
+    return computeDiffPositions(primary.sequence, compare?.sequence);
+  }
+  const left = numberAntibodySequence(primary.sequence, primary.chainRole, scheme)
+    .filter((r) => r.region !== 'Unassigned' && r.chain && r.domainIndex !== undefined);
+  const right = numberAntibodySequence(compare.sequence, compare.chainRole, scheme)
+    .filter((r) => r.region !== 'Unassigned' && r.chain && r.domainIndex !== undefined);
+  const rightByKey = new Map(right.map((r) => [`${r.chain}:${r.domainIndex}:${r.schemePos}`, r.aa]));
+  const leftDomains = new Set(left.map((r) => `${r.chain}:${r.domainIndex}`));
+  const rightDomains = new Set(right.map((r) => `${r.chain}:${r.domainIndex}`));
+  const sharedDomains = new Set([...leftDomains].filter((key) => rightDomains.has(key)));
+  if (sharedDomains.size === 0) return new Set();
+  return new Set(left
+    .filter((r) => sharedDomains.has(`${r.chain}:${r.domainIndex}`) &&
+      rightByKey.get(`${r.chain}:${r.domainIndex}:${r.schemePos}`) !== r.aa)
+    .map((r) => r.seqPos));
 }
 
 export function computeDiffPositions(seqA: string, seqB?: string | null): Set<number> {
@@ -287,9 +368,25 @@ export function findMotifMatches(
 }
 
 export function calculateProteinProperties(seq: string, pH = 7.4): ProteinProperties {
-  const clean = seq.toUpperCase().replace(/[^ACDEFGHIKLMNPQRSTVWY]/g, '');
-  const n = Math.max(1, clean.length);
-  let mw = 18.015;
+  const clean = seq.toUpperCase().replace(/\s/g, '');
+  const valid = /^[ACDEFGHIKLMNPQRSTVWY]+$/.test(clean) && Number.isFinite(pH) && pH >= 0 && pH <= 14;
+  if (!valid) {
+    return {
+      valid: false,
+      length: clean.length,
+      molecularWeightDa: Number.NaN,
+      theoreticalPi: null,
+      netCharge: Number.NaN,
+      gravy: Number.NaN,
+      extinctionReduced: Number.NaN,
+      extinctionCystine: Number.NaN,
+      aromaticPct: Number.NaN,
+      perResidueHydropathy: [],
+      perResidueCharge: [],
+    };
+  }
+  const n = clean.length;
+  let mw = -18.0153 * (n - 1);
   let hydroSum = 0;
   let cys = 0;
   let trp = 0;
@@ -298,11 +395,10 @@ export function calculateProteinProperties(seq: string, pH = 7.4): ProteinProper
 
   const counts: Record<string, number> = {};
   const perResidueHydropathy: number[] = [];
-  const perResidueCharge: number[] = [];
 
   for (const aa of clean) {
     counts[aa] = (counts[aa] ?? 0) + 1;
-    mw += (AA_MW[aa] ?? 110) - 18.015;
+    mw += AA_MW[aa];
     const h = KD_HYDROPATHY[aa] ?? 0;
     hydroSum += h;
     perResidueHydropathy.push(h);
@@ -310,54 +406,62 @@ export function calculateProteinProperties(seq: string, pH = 7.4): ProteinProper
     if (aa === 'W') { trp++; aro++; }
     if (aa === 'Y') { tyr++; aro++; }
     if (aa === 'F') aro++;
-
-    const q =
-      aa === 'K' || aa === 'R'
-        ? 1
-        : aa === 'H'
-        ? 1 / (1 + Math.pow(10, pH - 6.0))
-        : aa === 'D' || aa === 'E'
-        ? -1
-        : 0;
-    perResidueCharge.push(Math.round(q * 100) / 100);
   }
 
+  const nTerminalPk: Record<string, number> = {
+    A: 7.59, M: 7, S: 6.93, P: 8.36, T: 6.82, V: 7.44, E: 7.7,
+  };
+  const cTerminalPk: Record<string, number> = { D: 4.55, E: 4.75 };
+  const nTermPk = nTerminalPk[clean[0]] ?? 7.5;
+  const cTermPk = cTerminalPk[clean[n - 1]] ?? 3.55;
+  const positivePk: Record<string, number> = { K: 10, R: 12, H: 5.98 };
+  const negativePk: Record<string, number> = { D: 4.05, E: 4.45, C: 9, Y: 10 };
   const chargeAtPh = (testPh: number) => {
-    const pos =
-      1 / (1 + Math.pow(10, testPh - 8.0)) + // N-term
-      (counts['K'] ?? 0) / (1 + Math.pow(10, testPh - 10.5)) +
-      (counts['R'] ?? 0) / (1 + Math.pow(10, testPh - 12.5)) +
-      (counts['H'] ?? 0) / (1 + Math.pow(10, testPh - 6.0));
-    const neg =
-      1 / (1 + Math.pow(10, 3.6 - testPh)) + // C-term
-      (counts['D'] ?? 0) / (1 + Math.pow(10, 3.9 - testPh)) +
-      (counts['E'] ?? 0) / (1 + Math.pow(10, 4.3 - testPh)) +
-      (counts['C'] ?? 0) / (1 + Math.pow(10, 8.3 - testPh)) +
-      (counts['Y'] ?? 0) / (1 + Math.pow(10, 10.1 - testPh));
+    let pos = 1 / (10 ** (testPh - nTermPk) + 1);
+    let neg = 1 / (10 ** (cTermPk - testPh) + 1);
+    for (const [aa, pk] of Object.entries(positivePk)) {
+      pos += (counts[aa] ?? 0) / (10 ** (testPh - pk) + 1);
+    }
+    for (const [aa, pk] of Object.entries(negativePk)) {
+      neg += (counts[aa] ?? 0) / (10 ** (pk - testPh) + 1);
+    }
     return pos - neg;
   };
 
-  // Bisection for theoretical pI
-  let lo = 0;
-  let hi = 14;
-  for (let i = 0; i < 32; i++) {
-    const mid = (lo + hi) / 2;
-    if (chargeAtPh(mid) > 0) lo = mid;
-    else hi = mid;
+  let theoreticalPi: number | null = null;
+  if (chargeAtPh(0) >= 0 && chargeAtPh(14) <= 0) {
+    let lo = 0;
+    let hi = 14;
+    let ph = 7.775;
+    while (hi - lo > 0.0001) {
+      if (chargeAtPh(ph) > 0) lo = ph;
+      else hi = ph;
+      ph = (lo + hi) / 2;
+    }
+    theoreticalPi = ph;
   }
 
+  const perResidueCharge = Array.from(clean, (aa, index) => {
+    let charge = 0;
+    if (positivePk[aa] !== undefined) charge += 1 / (10 ** (pH - positivePk[aa]) + 1);
+    if (negativePk[aa] !== undefined) charge -= 1 / (10 ** (negativePk[aa] - pH) + 1);
+    if (index === 0) charge += 1 / (10 ** (pH - nTermPk) + 1);
+    if (index === n - 1) charge -= 1 / (10 ** (cTermPk - pH) + 1);
+    return charge;
+  });
   const extReduced = trp * 5500 + tyr * 1490;
   const extCystine = extReduced + Math.floor(cys / 2) * 125;
 
   return {
+    valid: true,
     length: clean.length,
-    molecularWeightDa: Math.round(mw * 10) / 10,
-    theoreticalPi: Math.round(((lo + hi) / 2) * 100) / 100,
-    netCharge: Math.round(chargeAtPh(pH) * 100) / 100,
-    gravy: Math.round((hydroSum / n) * 1000) / 1000,
+    molecularWeightDa: mw,
+    theoreticalPi,
+    netCharge: chargeAtPh(pH),
+    gravy: hydroSum / n,
     extinctionReduced: extReduced,
     extinctionCystine: extCystine,
-    aromaticPct: Math.round((aro / n) * 1000) / 10,
+    aromaticPct: (aro / n) * 100,
     perResidueHydropathy,
     perResidueCharge,
   };
@@ -365,33 +469,58 @@ export function calculateProteinProperties(seq: string, pH = 7.4): ProteinProper
 
 export function calculatePrimerTm(primerSeq: string): {
   length: number;
-  gcPct: number;
-  tmC: number;
+  gcPct: number | null;
+  tmC: number | null;
 } {
-  const clean = primerSeq.toUpperCase().replace(/[^ACGT]/g, '');
-  if (clean.length === 0) return { length: 0, gcPct: 0, tmC: 0 };
+  const clean = primerSeq.toUpperCase().replace(/\s/g, '');
+  if (clean.length < 2 || clean.length > 200 || !/^[ACGT]+$/.test(clean)) {
+    return { length: clean.length, gcPct: null, tmC: null };
+  }
   const gc = (clean.match(/[GC]/g) ?? []).length;
-  const at = clean.length - gc;
-  const gcPct = Math.round((gc / clean.length) * 1000) / 10;
-  const tmC =
-    clean.length < 14
-      ? 2 * at + 4 * gc
-      : 64.9 + (41 * (gc - 16.4)) / clean.length;
+  const gcPct = (gc / clean.length) * 100;
+  const nearestNeighbors: Record<string, [number, number]> = {
+    'AA/TT': [-7.6, -21.3], 'AT/TA': [-7.2, -20.4], 'TA/AT': [-7.2, -21.3],
+    'CA/GT': [-8.5, -22.7], 'GT/CA': [-8.4, -22.4], 'CT/GA': [-7.8, -21],
+    'GA/CT': [-8.2, -22.2], 'CG/GC': [-10.6, -27.2], 'GC/CG': [-9.8, -24.4],
+    'GG/CC': [-8, -19.9],
+  };
+  let enthalpy = 0.2;
+  let entropy = -5.7;
+  const ends = clean[0] + clean[clean.length - 1];
+  enthalpy += 2.2 * (ends.match(/[AT]/g)?.length ?? 0);
+  entropy += 6.9 * (ends.match(/[AT]/g)?.length ?? 0);
+  const complement: Record<string, string> = { A: 'T', T: 'A', C: 'G', G: 'C' };
+  for (let index = 0; index < clean.length - 1; index++) {
+    const top = clean.slice(index, index + 2);
+    const bottom = `${complement[top[0]]}${complement[top[1]]}`;
+    const stack = nearestNeighbors[`${top}/${bottom}`] ?? nearestNeighbors[`${bottom.split('').reverse().join('')}/${top.split('').reverse().join('')}`];
+    if (!stack) return { length: clean.length, gcPct: null, tmC: null };
+    enthalpy += stack[0];
+    entropy += stack[1];
+  }
+  const sodiumMolar = 50e-3;
+  const saltEntropyCorrection = 0.368 * (clean.length - 1) * Math.log(sodiumMolar);
+  entropy += saltEntropyCorrection;
+  const strandConcentrationMolar = 250e-9;
+  const tmC = (1000 * enthalpy) / (entropy + 1.987 * Math.log(strandConcentrationMolar)) - 273.15;
   return {
     length: clean.length,
     gcPct,
-    tmC: Math.round(tmC * 10) / 10,
+    tmC,
   };
 }
 
-export function findRestrictionSites(dnaSeq: string): RestrictionHit[] {
+export function findRestrictionSites(dnaSeq: string, circular = false): RestrictionHit[] {
   const seq = dnaSeq.toUpperCase();
+  if (!/^[ACGT]+$/.test(seq)) return [];
+  const longest = Math.max(...RESTRICTION_ENZYMES.map((enzyme) => enzyme.site.length));
+  const searchable = circular ? seq + seq.slice(0, longest - 1) : seq;
   const hits: RestrictionHit[] = [];
   for (const { enzyme, site } of RESTRICTION_ENZYMES) {
-    let idx = seq.indexOf(site);
-    while (idx >= 0) {
+    let idx = searchable.indexOf(site);
+    while (idx >= 0 && idx < seq.length) {
       hits.push({ enzyme, site, position: idx + 1 });
-      idx = seq.indexOf(site, idx + 1);
+      idx = searchable.indexOf(site, idx + 1);
     }
   }
   return hits.sort((a, b) => a.position - b.position);
@@ -527,7 +656,7 @@ export function detectSequenceLiabilities(
 
   for (let i = 0; i < numbered.length; i++) {
     const r = numbered[i];
-    if (r.region === 'Constant') continue;
+    if (r.region === 'Unassigned') continue;
     const pos = r.seqPos;
     const di = seq.slice(i, i + 2);
     const tri = seq.slice(i, i + 3);
@@ -577,9 +706,10 @@ export function parseFastaText(
   let seqLines: string[] = [];
 
   const flush = () => {
-    const raw = seqLines.join('').replace(/[^A-Za-z*]/g, '').toUpperCase();
-    if (!raw) return;
-    const isDna = raw.length >= 12 && /^[ACGTUN]+$/.test(raw);
+    const raw = seqLines.join('').replace(/\s/g, '').toUpperCase();
+    if (!raw || !/^[A-Z*]+$/.test(raw)) return;
+    const dnaHeader = /\b(dna|cdna|rna|nucleotide|plasmid|construct)\b/i.test(currentHeader);
+    const isDna = /^[ACGTUN]+$/.test(raw) && (raw.length >= 12 || dnaHeader || /U/.test(raw));
     entries.push({
       header: currentHeader || `Imported ${entries.length + 1}`,
       sequence: raw,
@@ -589,7 +719,7 @@ export function parseFastaText(
 
   for (const line of text.split(/\r?\n/)) {
     const trimmed = line.trim();
-    if (!trimmed) continue;
+    if (!trimmed || trimmed.startsWith(';')) continue;
     if (trimmed.startsWith('>')) {
       flush();
       currentHeader = trimmed.slice(1).trim();
@@ -602,45 +732,25 @@ export function parseFastaText(
   return entries;
 }
 
-const HUMAN_CODON_FREQ: Record<string, number> = {
-  TTT: 0.45, TTC: 0.55, TTA: 0.07, TTG: 0.13, CTT: 0.13, CTC: 0.20, CTA: 0.07, CTG: 0.41,
-  ATT: 0.36, ATC: 0.48, ATA: 0.16, ATG: 1.00, GTT: 0.18, GTC: 0.24, GTA: 0.11, GTG: 0.47,
-  TCT: 0.18, TCC: 0.22, TCA: 0.15, TCG: 0.06, CCT: 0.28, CCC: 0.33, CCA: 0.27, CCG: 0.11,
-  ACT: 0.24, ACC: 0.36, ACA: 0.28, ACG: 0.12, GCT: 0.26, GCC: 0.40, GCA: 0.23, GCG: 0.11,
-  TAT: 0.43, TAC: 0.57, TAA: 0.28, TAG: 0.20, CAT: 0.41, CAC: 0.59, CAA: 0.25, CAG: 0.75,
-  AAT: 0.46, AAC: 0.54, AAA: 0.42, AAG: 0.58, GAT: 0.46, GAC: 0.54, GAA: 0.42, GAG: 0.58,
-  TGT: 0.45, TGC: 0.55, TGA: 0.52, TGG: 1.00, CGT: 0.08, CGC: 0.19, CGA: 0.11, CGG: 0.21,
-  AGT: 0.15, AGC: 0.24, AGA: 0.20, AGG: 0.20, GGT: 0.16, GGC: 0.34, GGA: 0.25, GGG: 0.25,
-};
-
-const HUMAN_AA_MAX_FREQ: Record<string, number> = {
-  F: 0.55, L: 0.41, I: 0.48, M: 1.00, V: 0.47, S: 0.24, P: 0.33, T: 0.36, A: 0.40,
-  Y: 0.57, H: 0.59, Q: 0.75, N: 0.54, K: 0.58, D: 0.54, E: 0.58, C: 0.55, W: 1.00,
-  R: 0.21, G: 0.34, '*': 0.52,
-};
-
-export function calculateHumanCai(dnaSeq: string): number {
-  const clean = dnaSeq.toUpperCase().replace(/[^ACGT]/g, '');
-  let logSum = 0;
-  let count = 0;
-  for (let i = 0; i + 2 < clean.length; i += 3) {
-    const codon = clean.slice(i, i + 3);
-    const aa = CODON_TABLE[codon];
-    if (!aa || aa === '*') continue;
-    const f = HUMAN_CODON_FREQ[codon] ?? 0.1;
-    const maxF = HUMAN_AA_MAX_FREQ[aa] ?? 1.0;
-    const w = Math.max(0.01, f / maxF);
-    logSum += Math.log(w);
-    count++;
-  }
-  if (count === 0) return 0;
-  return Math.round(Math.exp(logSum / count) * 1000) / 1000;
+/**
+ * CAI is intentionally unavailable in the standalone browser build. The Python
+ * application owns the checksummed CoCoPUTs reference; its redistribution
+ * license review is still open, so this build must not bundle or approximate it.
+ */
+export function calculateHumanCai(_dnaSeq: string): number | null {
+  return null;
 }
 
 function extractCdsMappingBases(dnaComp: SequenceComponent): Array<{ dnaPos: number; base: string }> {
   const seq = dnaComp.sequence.toUpperCase();
-  const cds = dnaComp.features?.find((f) => f.type === 'CDS');
-  const intervals = cds?.intervals ?? (cds ? [[cds.start, cds.end] as [number, number]] : [[1, seq.length] as [number, number]]);
+  const cdsFeatures = dnaComp.features?.filter((feature) => feature.type === 'CDS') ?? [];
+  if (cdsFeatures.length !== 1) return [];
+  const cds = cdsFeatures[0];
+  if (cds.translationVerified !== true || (cds.translationTable ?? 1) !== 1) return [];
+  const intervals = cds.intervals ?? [[cds.start, cds.end] as [number, number]];
+  if (intervals.length === 0 || intervals.some(([start, end]) =>
+    !Number.isInteger(start) || !Number.isInteger(end) || start < 1 || end < start || end > seq.length
+  )) return [];
   const ordered: Array<{ dnaPos: number; base: string }> = [];
   if (cds?.strand === -1) {
     const revMap: Record<string, string> = { A: 'T', T: 'A', C: 'G', G: 'C' };
@@ -658,7 +768,26 @@ function extractCdsMappingBases(dnaComp: SequenceComponent): Array<{ dnaPos: num
       }
     }
   }
-  return ordered;
+  const frameOffset = Math.max(0, Math.min(2, (cds?.codonStart ?? 1) - 1));
+  return ordered.slice(frameOffset);
+}
+
+export function getCodingSequence(dnaComp: SequenceComponent): string {
+  if (dnaComp.kind !== 'DNA') return '';
+  return extractCdsMappingBases(dnaComp).map((entry) => entry.base).join('');
+}
+
+function verifiedCdsAaOffset(
+  dnaComp: SequenceComponent,
+  proteinSequence?: string
+): { translation: string; offset: number } | null {
+  const cds = dnaComp.features?.find((feature) => feature.type === 'CDS');
+  if (!cds || cds.translationVerified !== true) return null;
+  const translation = cds.verifiedTranslation;
+  if (typeof translation !== 'string' || !translation || /[^ACDEFGHIKLMNPQRSTVWY*]/i.test(translation)) return null;
+  if (!proteinSequence) return { translation, offset: 0 };
+  const offset = translation.indexOf(proteinSequence);
+  return offset >= 0 ? { translation, offset } : null;
 }
 
 export function dnaPosToAaPos(
@@ -676,15 +805,10 @@ export function dnaPosToAaPos(
   const codon =
     bases[codonStart].base + bases[codonStart + 1].base + bases[codonStart + 2].base;
   const aa = translateDna(codon);
-  if (aa === '*') return null;
-
-  const cds = dnaComp.features?.find((f) => f.type === 'CDS');
-  let aaOffset = 0;
-  if (cds?.translation && proteinSequence && proteinSequence.length < cds.translation.length) {
-    const posInTrans = cds.translation.indexOf(proteinSequence);
-    if (posInTrans > 0) aaOffset = posInTrans;
-  }
-  const aaPos = tripletIdx + 1 - aaOffset;
+  const verified = verifiedCdsAaOffset(dnaComp, proteinSequence);
+  if (!verified || aa === '*' || verified.translation[tripletIdx] !== aa ||
+    tripletIdx < verified.offset || tripletIdx >= verified.offset + (proteinSequence?.length ?? verified.translation.length)) return null;
+  const aaPos = tripletIdx + 1 - verified.offset;
   if (aaPos < 1) return null;
   return { aaPos, codon, aa };
 }
@@ -694,16 +818,39 @@ export function aaPosToDnaPos(
   aaPos: number,
   proteinSequence?: string
 ): number | null {
-  if (dnaComp.kind !== 'DNA' || aaPos < 1) return null;
+  if (dnaComp.kind !== 'DNA' || !Number.isInteger(aaPos) || aaPos < 1) return null;
   const bases = extractCdsMappingBases(dnaComp);
-  const cds = dnaComp.features?.find((f) => f.type === 'CDS');
-  let aaOffset = 0;
-  if (cds?.translation && proteinSequence && proteinSequence.length < cds.translation.length) {
-    const posInTrans = cds.translation.indexOf(proteinSequence);
-    if (posInTrans > 0) aaOffset = posInTrans;
+  const verified = verifiedCdsAaOffset(dnaComp, proteinSequence);
+  if (!verified || (proteinSequence && aaPos > proteinSequence.length) ||
+    aaPos + verified.offset > verified.translation.length) return null;
+  const codonIdx = (aaPos - 1 + verified.offset) * 3;
+  const dnaPos = bases[codonIdx]?.dnaPos;
+  if (!dnaPos) return null;
+  const mapped = dnaPosToAaPos(dnaComp, dnaPos, proteinSequence);
+  return mapped?.aaPos === aaPos ? dnaPos : null;
+}
+
+/**
+ * Preserve a cursor only when its coordinate system is meaningful on the next
+ * sequence. DNA/protein transitions require an explicit verified CDS link.
+ */
+export function mapPositionOnComponentSwitch(
+  current: SequenceComponent,
+  next: SequenceComponent,
+  position: number
+): number {
+  if (next.sequence.length === 0) return 1;
+  if (current.id === next.id || current.kind === next.kind) {
+    return Math.max(1, Math.min(next.sequence.length, Math.trunc(position) || 1));
   }
-  const codonIdx = (aaPos - 1 + aaOffset) * 3;
-  return bases[codonIdx]?.dnaPos ?? null;
+  if (current.kind === 'DNA' && current.linkedProteinComponentId === next.id) {
+    return dnaPosToAaPos(current, position, next.sequence)?.aaPos ?? 1;
+  }
+  if (current.kind === 'AA' && current.linkedCodingComponentId === next.id) {
+    return aaPosToDnaPos(next, position, current.sequence) ?? 1;
+  }
+  // Different molecule coordinates are never carried over as if they matched.
+  return 1;
 }
 
 export function parseGenBankText(text: string): {
@@ -738,39 +885,109 @@ export function parseGenBankText(text: string): {
   const featIdx = lines.findIndex((l) => /^FEATURES\b/.test(l));
   if (featIdx >= 0) {
     const featEnd = originIdx > featIdx ? originIdx : lines.length;
-    let cur: { type: string; loc: string; label?: string; translation?: string } | null = null;
+    let cur: {
+      type: string;
+      loc: string;
+      label?: string;
+      translation?: string;
+      note?: string;
+      codonStart?: number;
+      translationTable?: number;
+    } | null = null;
+    let activeTranslation = false;
     const flushFeat = () => {
       if (!cur) return;
       const strand: 1 | -1 = /complement\(/i.test(cur.loc) ? -1 : 1;
       const matches = Array.from(cur.loc.matchAll(/(\d+)\.\.(\d+)/g));
       if (matches.length > 0) {
         const intervals = matches.map((m) => [Number(m[1]), Number(m[2])] as [number, number]);
+        if (intervals.some(([start, end]) => start < 1 || end < start ||
+          start > seqRaw.length || end > seqRaw.length)) return;
+        const requestedCodonStart = cur.codonStart ?? 1;
+        const validCodonStart = [1, 2, 3].includes(requestedCodonStart);
+        const codonStart = validCodonStart ? requestedCodonStart as 1 | 2 | 3 : 1;
+        const translationTable = cur.translationTable ?? 1;
+        const translation = cur.translation?.replace(/\s/g, '').toUpperCase();
+        let verifiedTranslation: string | undefined;
+        let translationVerified = false;
+        const range = '\\d+\\.\\.\\d+';
+        const joined = `join\\(${range}(?:,${range})*\\)`;
+        const locationSupported = new RegExp(`^(?:${range}|${joined}|complement\\((?:${range}|${joined})\\))$`)
+          .test(cur.loc);
+        if (cur.type === 'CDS' && !isAa && validCodonStart && translationTable === 1 &&
+          locationSupported) {
+          const bases: string[] = [];
+          const complementBase: Record<string, string> = { A: 'T', T: 'A', C: 'G', G: 'C', U: 'A' };
+          if (strand === -1) {
+            for (let k = intervals.length - 1; k >= 0; k--) {
+              const [start, end] = intervals[k];
+              for (let pos = end; pos >= start; pos--) {
+                const base = seqRaw[pos - 1] ?? 'N';
+                bases.push(complementBase[base] ?? base);
+              }
+            }
+          } else {
+            for (const [start, end] of intervals) {
+              for (let pos = start; pos <= end; pos++) bases.push(seqRaw[pos - 1] ?? 'N');
+            }
+          }
+          const calculated = translateDna(bases.slice(codonStart - 1).join(''));
+          const withoutStop = calculated.endsWith('*') ? calculated.slice(0, -1) : calculated;
+          if (calculated && !calculated.includes('X') &&
+            (!translation || translation === calculated || translation === withoutStop)) {
+            verifiedTranslation = withoutStop;
+            translationVerified = true;
+          }
+        }
         features.push({
           id: `gb-${features.length + 1}`,
           label: cur.label || cur.type,
           type: cur.type === 'sig_peptide' ? 'Signal peptide' : cur.type === 'CDS' ? 'CDS' : 'Feature',
-          start: intervals[0][0],
-          end: intervals[intervals.length - 1][1],
+          start: Math.min(...intervals.map(([s]) => s)),
+          end: Math.max(...intervals.map(([, e]) => e)),
           intervals: intervals.length > 1 ? intervals : undefined,
           strand,
-          evidence: 'experimental',
-          translation: cur.translation,
+          evidence: 'unknown',
+          translation: translation ?? verifiedTranslation,
+          verifiedTranslation,
+          translationVerified,
+          codonStart,
+          translationTable,
+          qualifierNote: cur.note,
         });
       }
     };
 
     for (let i = featIdx + 1; i < featEnd; i++) {
       const line = lines[i];
-      const topMatch = /^ {5}(\S+)\s+(.+)$/.exec(line);
-      if (topMatch) {
+      const featureType = line.slice(5, 21).trim();
+      const body = line.slice(21).trim();
+      if (featureType) {
         flushFeat();
-        cur = { type: topMatch[1], loc: topMatch[2].trim() };
-      } else if (cur && /^ {21}\//.test(line)) {
-        const q = line.trim();
+        cur = { type: featureType, loc: body };
+        activeTranslation = false;
+      } else if (cur && body.startsWith('/')) {
+        const q = body;
+        activeTranslation = false;
         const labelMatch = /^\/(?:label|product|gene)="?([^"]+)"?/.exec(q);
         if (labelMatch && !cur.label) cur.label = labelMatch[1];
-        const trMatch = /^\/translation="?([A-Za-z*]+)/.exec(q);
-        if (trMatch) cur.translation = trMatch[1].toUpperCase();
+        const trMatch = /^\/translation=(.*)$/.exec(q);
+        if (trMatch) {
+          const value = trMatch[1].trim();
+          activeTranslation = value.startsWith('"') && !value.endsWith('"');
+          cur.translation = value.replace(/^"/, '').replace(/"$/, '').replace(/\s/g, '').toUpperCase();
+        }
+        const noteMatch = /^\/note="?(.+?)"?$/.exec(q);
+        if (noteMatch) cur.note = noteMatch[1];
+        const codonStartMatch = /^\/codon_start=(\d+)/.exec(q);
+        if (codonStartMatch) cur.codonStart = Number(codonStartMatch[1]);
+        const tableMatch = /^\/transl_table=(\d+)/.exec(q);
+        if (tableMatch) cur.translationTable = Number(tableMatch[1]);
+      } else if (cur && body && activeTranslation) {
+        cur.translation = (cur.translation ?? '') + body.replace(/["\s]/g, '').toUpperCase();
+        if (body.endsWith('"')) activeTranslation = false;
+      } else if (cur && body) {
+        cur.loc += body.replace(/\s/g, '');
       }
     }
     flushFeat();
@@ -785,10 +1002,7 @@ export function parseGenBankText(text: string): {
   };
 }
 
-export function parseMeasurementDelimitedText(
-  text: string,
-  candidates: Array<{ id: string; label: string }>
-): Array<{
+export interface ParsedMeasurementRow {
   candidateId: string;
   metric: string;
   value: number;
@@ -797,17 +1011,61 @@ export function parseMeasurementDelimitedText(
   sample?: string;
   conditions?: string;
   source?: string;
-}> {
-  const lines = text
-    .split(/\r?\n/)
-    .map((l) => l.trim())
-    .filter(Boolean);
-  if (lines.length < 2) return [];
-  const delim = lines[0].includes('\t') ? '\t' : ',';
-  const splitRow = (row: string) =>
-    row.split(delim).map((cell) => cell.trim().replace(/^"(.*)"$/, '$1').trim());
+  replicateSet?: string;
+  statistic?: string;
+  n?: number;
+  sd?: number;
+  sem?: number;
+}
 
-  const headers = splitRow(lines[0]).map((h) => h.toLowerCase());
+export interface MeasurementDelimitedParseResult {
+  rows: ParsedMeasurementRow[];
+  skippedRows: number;
+  error?: string;
+}
+
+export function parseMeasurementDelimitedTextDetailed(
+  text: string,
+  candidates: Array<{ id: string; label: string }>
+): MeasurementDelimitedParseResult {
+  const firstLine = text.split(/\r?\n/, 1)[0] ?? '';
+  const delimiter = firstLine.includes('\t') ? '\t' : ',';
+  const table: string[][] = [];
+  let row: string[] = [];
+  let cell = '';
+  let quoted = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (quoted) {
+      if (ch === '"' && text[i + 1] === '"') {
+        cell += '"';
+        i++;
+      } else if (ch === '"') {
+        quoted = false;
+      } else {
+        cell += ch;
+      }
+    } else if (ch === '"' && cell.length === 0) {
+      quoted = true;
+    } else if (ch === delimiter) {
+      row.push(cell.trim());
+      cell = '';
+    } else if (ch === '\r' || ch === '\n') {
+      row.push(cell.trim());
+      if (row.some((value) => value !== '')) table.push(row);
+      row = [];
+      cell = '';
+      if (ch === '\r' && text[i + 1] === '\n') i++;
+    } else {
+      cell += ch;
+    }
+  }
+  if (quoted) return { rows: [], skippedRows: 0, error: 'Unclosed quoted field' };
+  row.push(cell.trim());
+  if (row.some((value) => value !== '')) table.push(row);
+  if (table.length < 2) return { rows: [], skippedRows: 0, error: 'No measurement rows' };
+
+  const headers = table[0].map((h) => h.replace(/^\uFEFF/, '').toLowerCase());
   const idxCand = headers.findIndex((h) => h.includes('cand') || h === 'antibody' || h === 'name' || h === 'id');
   const idxMetric = headers.findIndex((h) => h.includes('metric') || h.includes('assay') || h.includes('property'));
   const idxValue = headers.findIndex((h) => h === 'value' || h === 'val' || h === 'result' || h === 'score');
@@ -816,51 +1074,98 @@ export function parseMeasurementDelimitedText(
   const idxSample = headers.findIndex((h) => h.includes('sample'));
   const idxCond = headers.findIndex((h) => h.includes('cond'));
   const idxSrc = headers.findIndex((h) => h.includes('source'));
-  if (idxCand < 0 || idxMetric < 0 || idxValue < 0) return [];
+  const idxReplicateSet = headers.findIndex((h) => h.includes('replicate_set') || h.includes('replicate set') || h === 'replicate group');
+  const idxStatistic = headers.findIndex((h) => h === 'statistic' || h === 'summary');
+  const idxN = headers.findIndex((h) => h === 'n' || h === 'count');
+  const idxSd = headers.findIndex((h) => h === 'sd' || h === 'standard deviation');
+  const idxSem = headers.findIndex((h) => h === 'sem' || h === 'standard error');
+  if (idxCand < 0 || idxMetric < 0 || idxValue < 0) {
+    return {
+      rows: [],
+      skippedRows: table.length - 1,
+      error: 'Required columns are candidate, metric, and value',
+    };
+  }
 
-  const out: Array<{
-    candidateId: string;
-    metric: string;
-    value: number;
-    unit: string;
-    kind: 'EXP' | 'REF' | 'CALC' | 'EXT';
-    sample?: string;
-    conditions?: string;
-    source?: string;
-  }> = [];
+  const out: ParsedMeasurementRow[] = [];
+  let skippedRows = 0;
 
-  for (let i = 1; i < lines.length; i++) {
-    const cols = splitRow(lines[i]);
+  const parseOptionalNumber = (raw: string | undefined, integer = false): number | undefined | null => {
+    if (raw === undefined || raw === '') return undefined;
+    if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(raw)) return null;
+    const value = Number(raw);
+    if (!Number.isFinite(value) || (integer && (!Number.isInteger(value) || value < 1)) || (!integer && value < 0)) return null;
+    return value;
+  };
+
+  for (let i = 1; i < table.length; i++) {
+    const cols = table[i];
+    if (cols.length !== headers.length) {
+      skippedRows++;
+      continue;
+    }
     const rawCand = cols[idxCand] ?? '';
     const rawMetric = cols[idxMetric] ?? '';
-    const numVal = Number(cols[idxValue]);
-    if (!rawCand || !rawMetric || !Number.isFinite(numVal)) continue;
+    const rawValue = cols[idxValue] ?? '';
+    if (!rawCand || !rawMetric || !/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(rawValue)) {
+      skippedRows++;
+      continue;
+    }
+    const numVal = Number(rawValue);
+    if (!Number.isFinite(numVal)) {
+      skippedRows++;
+      continue;
+    }
 
     const lowerC = rawCand.toLowerCase();
-    const matched = candidates.find(
-      (c) =>
-        c.id.toLowerCase() === lowerC ||
-        c.label.toLowerCase() === lowerC ||
-        c.label.split(' · ')[0].toLowerCase() === lowerC
+    const idMatches = candidates.filter((c) => c.id.toLowerCase() === lowerC);
+    const labelMatches = candidates.filter((c) =>
+      c.label.toLowerCase() === lowerC || c.label.split(' · ')[0].toLowerCase() === lowerC
     );
-    if (!matched) continue;
+    const matches = idMatches.length > 0 ? idMatches : labelMatches;
+    if (matches.length !== 1) {
+      skippedRows++;
+      continue;
+    }
+    const matched = matches[0];
 
     const rawKind = (idxKind >= 0 ? cols[idxKind] : 'EXP').toUpperCase();
-    const kind: 'EXP' | 'REF' | 'CALC' | 'EXT' =
-      rawKind === 'REF' || rawKind === 'CALC' || rawKind === 'EXT' ? rawKind : 'EXP';
+    if (!['EXP', 'REF', 'CALC', 'EXT'].includes(rawKind)) {
+      skippedRows++;
+      continue;
+    }
+    const n = parseOptionalNumber(idxN >= 0 ? cols[idxN] : undefined, true);
+    const sd = parseOptionalNumber(idxSd >= 0 ? cols[idxSd] : undefined);
+    const sem = parseOptionalNumber(idxSem >= 0 ? cols[idxSem] : undefined);
+    if (n === null || sd === null || sem === null) {
+      skippedRows++;
+      continue;
+    }
 
     out.push({
       candidateId: matched.id,
       metric: rawMetric,
       value: numVal,
       unit: idxUnit >= 0 ? cols[idxUnit] ?? '' : '',
-      kind,
+      kind: rawKind as 'EXP' | 'REF' | 'CALC' | 'EXT',
       sample: idxSample >= 0 && cols[idxSample] ? cols[idxSample] : undefined,
       conditions: idxCond >= 0 && cols[idxCond] ? cols[idxCond] : undefined,
       source: idxSrc >= 0 && cols[idxSrc] ? cols[idxSrc] : undefined,
+      replicateSet: idxReplicateSet >= 0 && cols[idxReplicateSet] ? cols[idxReplicateSet] : undefined,
+      statistic: idxStatistic >= 0 && cols[idxStatistic] ? cols[idxStatistic] : undefined,
+      n,
+      sd,
+      sem,
     });
   }
-  return out;
+  return { rows: out, skippedRows };
+}
+
+export function parseMeasurementDelimitedText(
+  text: string,
+  candidates: Array<{ id: string; label: string }>
+): ParsedMeasurementRow[] {
+  return parseMeasurementDelimitedTextDetailed(text, candidates).rows;
 }
 
 

@@ -1,13 +1,227 @@
 import {
   backTranslateToDna,
   calculateProteinProperties,
+  getCompleteVariableDomainSequence,
   numberAntibodySequence,
 } from './sequenceTools';
 import type {
+  CandidateRecord,
   LibraryPart,
+  MeasurementObservation,
   ProjectDataset,
   SequenceComponent,
+  TapDistributionItem,
+  TapReferencePackage,
 } from './webviewTypes';
+
+export function measurementContextKey(observation: MeasurementObservation): string {
+  return JSON.stringify([
+    observation.unit.trim().toLowerCase(),
+    observation.kind,
+    observation.sample?.trim() ?? '',
+    observation.conditions?.trim() ?? '',
+    observation.source?.trim() ?? '',
+  ]);
+}
+
+export function groupMeasurementsByContext(
+  rows: MeasurementObservation[]
+): Array<{ key: string; label: string; rows: MeasurementObservation[] }> {
+  const groups = new Map<string, MeasurementObservation[]>();
+  for (const row of rows) {
+    const key = measurementContextKey(row);
+    const group = groups.get(key) ?? [];
+    group.push(row);
+    groups.set(key, group);
+  }
+  return Array.from(groups, ([key, contextRows]) => {
+    const first = contextRows[0];
+    const label = [
+      first.unit || 'unit unknown',
+      first.kind,
+      first.sample,
+      first.conditions,
+      first.source,
+    ].filter(Boolean).join(' · ');
+    return { key, label, rows: contextRows };
+  });
+}
+
+export interface MeasurementSummary {
+  mean: number;
+  sd: number | null;
+  sem: number | null;
+  n: number;
+}
+
+export function summarizeMeasurementRows(rows: MeasurementObservation[]): MeasurementSummary | null {
+  if (rows.length === 0 || rows.some((row) => !Number.isFinite(row.value))) return null;
+  if (rows.length === 1) {
+    const row = rows[0];
+    const n = row.n ?? 1;
+    const sd = row.sd ?? (row.sem !== undefined && row.n !== undefined
+      ? row.sem * Math.sqrt(n)
+      : null);
+    const sem = row.sem ?? (row.sd !== undefined && row.n !== undefined
+      ? row.sd / Math.sqrt(n)
+      : null);
+    return { mean: row.value, sd, sem, n };
+  }
+  const replicateSet = rows[0].replicateSet?.trim();
+  if (
+    !replicateSet ||
+    new Set(rows.map(measurementContextKey)).size !== 1 ||
+    !rows.every((row) => row.replicateSet === replicateSet && row.n === undefined &&
+      row.sd === undefined && row.sem === undefined && row.statistic === undefined)
+  ) return null;
+  const mean = rows.reduce((sum, row) => sum + row.value, 0) / rows.length;
+  const sd = Math.sqrt(rows.reduce((sum, row) => sum + (row.value - mean) ** 2, 0) / (rows.length - 1));
+  return { mean, sd, sem: sd / Math.sqrt(rows.length), n: rows.length };
+}
+
+export function findComparableTapDistribution(
+  reference: TapReferencePackage | null,
+  metric: string,
+  observations: MeasurementObservation[]
+): TapDistributionItem | undefined {
+  const rows = observations.filter((row) => row.metric === metric);
+  if (rows.length === 0 || rows.some((row) => row.kind !== 'CALC' || !row.unit.trim() || !row.conditions?.trim())) {
+    return undefined;
+  }
+  if (new Set(rows.map(measurementContextKey)).size !== 1) return undefined;
+  const first = rows[0];
+  return reference?.distributions.find((distribution) =>
+    distribution.metric.trim().toLowerCase() === metric.trim().toLowerCase() &&
+    distribution.unit.trim().toLowerCase() === first.unit.trim().toLowerCase() &&
+    distribution.conditions.trim() === first.conditions?.trim() &&
+    distribution.kind.trim().toLowerCase() === 'computed'
+  );
+}
+
+export function isProjectDataset(value: unknown): value is ProjectDataset {
+  if (!value || typeof value !== 'object') return false;
+  const project = value as Partial<ProjectDataset>;
+  if (
+    typeof project.id !== 'string' || !project.id ||
+    typeof project.title !== 'string' ||
+    typeof project.subtitle !== 'string' ||
+    typeof project.note !== 'string' ||
+    !Array.isArray(project.candidates) ||
+    project.candidates.length === 0 ||
+    !Array.isArray(project.components) ||
+    project.components.length === 0 ||
+    !Array.isArray(project.measurements) ||
+    !Array.isArray(project.structures) ||
+    !Number.isInteger(project.defaultPosition) || (project.defaultPosition ?? 0) < 1 ||
+    typeof project.defaultMetric !== 'string'
+  ) return false;
+
+  const candidateIds = new Set<string>();
+  const candidateOptionalStrings: Array<keyof CandidateRecord> = [
+    'format', 'payload', 'linker', 'conjugationSites', 'darDistribution', 'source', 'conditions', 'notes',
+  ];
+  for (const candidate of project.candidates) {
+    if (!candidate || typeof candidate.id !== 'string' || !candidate.id ||
+      typeof candidate.label !== 'string' || !candidate.label || candidateIds.has(candidate.id) ||
+      candidateOptionalStrings.some((key) => candidate[key] !== undefined && typeof candidate[key] !== 'string')) return false;
+    candidateIds.add(candidate.id);
+  }
+  const componentIds = new Set<string>();
+  const componentsById = new Map<string, SequenceComponent>();
+  const allowedRoles = new Set(['H', 'L', 'Peptide', 'Plasmid']);
+  for (const component of project.components) {
+    if (!component || typeof component.id !== 'string' || !component.id ||
+      componentIds.has(component.id) || !candidateIds.has(component.candidateId) ||
+      typeof component.label !== 'string' || typeof component.sequence !== 'string' ||
+      (component.kind !== 'AA' && component.kind !== 'DNA') ||
+      (component.chainRole !== undefined && !allowedRoles.has(component.chainRole)) ||
+      (component.circular !== undefined && typeof component.circular !== 'boolean') ||
+      (component.kind === 'DNA' && !/^[ACGTUNRYWSKMBDHVX]*$/i.test(component.sequence)) ||
+      (component.kind === 'AA' && !/^[A-Z*]*$/i.test(component.sequence)) ||
+      (component.features !== undefined && !Array.isArray(component.features)) ||
+      (component.linkedCodingComponentId !== undefined && typeof component.linkedCodingComponentId !== 'string') ||
+      (component.linkedProteinComponentId !== undefined && typeof component.linkedProteinComponentId !== 'string') ||
+      (component.positionMetrics !== undefined && (!component.positionMetrics || typeof component.positionMetrics !== 'object' ||
+        Array.isArray(component.positionMetrics)))) return false;
+    componentIds.add(component.id);
+    componentsById.set(component.id, component);
+    const featureIds = new Set<string>();
+    for (const feature of component.features ?? []) {
+      if (!feature || typeof feature.id !== 'string' || !feature.id || featureIds.has(feature.id) ||
+        typeof feature.label !== 'string' ||
+        !['CDS', 'CDR', 'FR', 'Signal peptide', 'Tag', 'Promoter', 'Feature'].includes(feature.type) ||
+        !Number.isInteger(feature.start) || !Number.isInteger(feature.end) ||
+        feature.start < 1 || feature.end < feature.start || feature.end > component.sequence.length ||
+        (feature.strand !== undefined && feature.strand !== 1 && feature.strand !== -1) ||
+        (feature.evidence !== undefined && !['experimental', 'inferred', 'mixed', 'unknown'].includes(feature.evidence)) ||
+        (feature.translation !== undefined && typeof feature.translation !== 'string') ||
+        (feature.verifiedTranslation !== undefined && typeof feature.verifiedTranslation !== 'string') ||
+        (feature.translationVerified !== undefined && typeof feature.translationVerified !== 'boolean') ||
+        (feature.codonStart !== undefined && ![1, 2, 3].includes(feature.codonStart)) ||
+        (feature.translationTable !== undefined && (!Number.isInteger(feature.translationTable) || feature.translationTable < 1)) ||
+        (feature.qualifierNote !== undefined && typeof feature.qualifierNote !== 'string') ||
+        (feature.intervals !== undefined && (!Array.isArray(feature.intervals) || feature.intervals.length === 0 ||
+          feature.intervals.some((interval) => !Array.isArray(interval) || interval.length !== 2 ||
+            !Number.isInteger(interval[0]) || !Number.isInteger(interval[1]) ||
+            interval[0] < 1 || interval[1] < interval[0] || interval[1] > component.sequence.length)))) return false;
+      if (feature.translationVerified === true &&
+        (typeof feature.translation !== 'string' || typeof feature.verifiedTranslation !== 'string')) return false;
+      featureIds.add(feature.id);
+    }
+    for (const [metric, values] of Object.entries(component.positionMetrics ?? {})) {
+      if (!metric || !values || typeof values !== 'object' || Array.isArray(values) ||
+        Object.entries(values).some(([position, score]) => !/^\d+$/.test(position) ||
+          Number(position) < 1 || Number(position) > component.sequence.length || !Number.isFinite(score))) return false;
+    }
+  }
+  const defaultComponent = componentsById.get(project.defaultComponentId ?? '');
+  if (!defaultComponent || defaultComponent.sequence.length > 0 && project.defaultPosition! > defaultComponent.sequence.length) return false;
+  if (project.defaultCompareComponentId !== undefined) {
+    const comparison = componentsById.get(project.defaultCompareComponentId);
+    if (!comparison || comparison.id === defaultComponent.id || comparison.kind !== defaultComponent.kind) return false;
+  }
+  for (const component of project.components) {
+    if (component.linkedCodingComponentId !== undefined) {
+      const coding = componentsById.get(component.linkedCodingComponentId);
+      if (component.kind !== 'AA' || !coding || coding.kind !== 'DNA' || coding.candidateId !== component.candidateId) return false;
+    }
+    if (component.linkedProteinComponentId !== undefined) {
+      const protein = componentsById.get(component.linkedProteinComponentId);
+      if (component.kind !== 'DNA' || !protein || protein.kind !== 'AA' || protein.candidateId !== component.candidateId) return false;
+    }
+  }
+  const measurementIds = new Set<string>();
+  for (const measurement of project.measurements) {
+    if (!measurement || !candidateIds.has(measurement.candidateId) ||
+      typeof measurement.id !== 'string' || !measurement.id || measurementIds.has(measurement.id) ||
+      typeof measurement.metric !== 'string' || !measurement.metric ||
+      typeof measurement.unit !== 'string' || !Number.isFinite(measurement.value) ||
+      !['EXP', 'REF', 'CALC', 'EXT'].includes(measurement.kind) ||
+      (['sample', 'conditions', 'source', 'replicateSet', 'statistic'] as const)
+        .some((key) => measurement[key] !== undefined && typeof measurement[key] !== 'string') ||
+      (measurement.n !== undefined && (!Number.isFinite(measurement.n) || measurement.n <= 0)) ||
+      (measurement.sd !== undefined && (!Number.isFinite(measurement.sd) || measurement.sd < 0)) ||
+      (measurement.sem !== undefined && (!Number.isFinite(measurement.sem) || measurement.sem < 0))) return false;
+    measurementIds.add(measurement.id);
+  }
+  const structureIds = new Set<string>();
+  for (const structure of project.structures) {
+    if (!structure || !candidateIds.has(structure.candidateId) ||
+      !componentIds.has(structure.componentId) || typeof structure.id !== 'string' || !structure.id ||
+      structureIds.has(structure.id) || typeof structure.label !== 'string' ||
+      typeof structure.pdbUrl !== 'string' || typeof structure.chain !== 'string' || !structure.chain ||
+      !['Experimental', 'Predicted', 'Example'].includes(structure.origin) ||
+      !['Cartoon', 'Stick', 'Sphere', 'Surface'].includes(structure.defaultStyle) ||
+      componentsById.get(structure.componentId)?.candidateId !== structure.candidateId ||
+      (structure.embeddedPdb !== undefined && typeof structure.embeddedPdb !== 'string')) return false;
+    if ((structure.partnerChain !== undefined && typeof structure.partnerChain !== 'string') ||
+      (structure.resolution !== undefined && typeof structure.resolution !== 'string') ||
+      (structure.sourceNote !== undefined && typeof structure.sourceNote !== 'string') ||
+      componentsById.get(structure.componentId)?.kind !== 'AA') return false;
+    structureIds.add(structure.id);
+  }
+  return true;
+}
 
 const C098_HEAVY =
   'EVQLVESGGGLIQPGGSLRLSCAASGFTVSSNYMSWVRQAPGKGLEWVSVIYSGGSTYYADSVKGRFTISRDNSKNTLYLQMNSLRAEDTAVYYCARDLYSSGGTDIWGQGTMVTVSSASTKGPSVFPLAPSSKSTSGGTAALGCLVKDYFPEPVTVSWNSGALTSGVHTFPAVLQSSGLYSLSSVVTVPSSSLGTQTYICNVNHKPSNTKVDKRVEPKSCDKTHHHHHH';
@@ -41,77 +255,43 @@ export function makeAntibodyDerivedMetrics(
   heavy: string,
   light: string
 ) {
-  const vhProps = calculateProteinProperties(heavy.slice(0, 118), 7.4);
-  const vlProps = calculateProteinProperties(light.slice(0, 107), 7.4);
-  const sfvcsp = Math.round(vhProps.netCharge * vlProps.netCharge * 100) / 100;
   const numberedH = numberAntibodySequence(heavy, 'H', 'imgt');
   const numberedL = numberAntibodySequence(light, 'L', 'imgt');
-  const cdrTotal =
-    numberedH.filter((r) => r.isCdr).length +
-    numberedL.filter((r) => r.isCdr).length;
+  const vhSequence = getCompleteVariableDomainSequence(heavy, 'H');
+  const vlSequence = getCompleteVariableDomainSequence(light, 'L');
+  const metrics: Array<{
+    id: string; candidateId: string; metric: string; value: number; unit: string;
+    kind: 'CALC'; conditions: string; source: string;
+  }> = [];
 
-  return [
-    {
-      id: `${candidateId}-sfvcsp`,
-      candidateId,
-      metric: 'SFvCSP',
-      value: sfvcsp,
-      unit: 'score',
-      kind: 'CALC' as const,
-      conditions: 'Q_VH × Q_VL (pH 7.4)',
-      source: 'Fv sequence',
-    },
-    {
+  if (vhSequence) {
+    const vhProps = calculateProteinProperties(vhSequence, 7.4);
+    metrics.push(
+      { id: `${candidateId}-gravy`, candidateId, metric: 'VH Hydropathy (GRAVY)', value: vhProps.gravy, unit: 'KD', kind: 'CALC', conditions: 'Biopython Kyte-Doolittle; Immunum-numbered H variable domain', source: 'Biopython ProtParam; Immunum 2.1.0; sequence' },
+      { id: `${candidateId}-charge`, candidateId, metric: 'VH Net charge (pH 7.4)', value: vhProps.netCharge, unit: 'e', kind: 'CALC', conditions: 'Biopython Bjellqvist pKa; pH 7.4; Immunum-numbered H variable domain', source: 'Biopython IsoelectricPoint; Immunum 2.1.0; sequence' },
+    );
+    if (vhProps.theoreticalPi !== null) {
+      metrics.push({ id: `${candidateId}-vhpi`, candidateId, metric: 'VH pI', value: vhProps.theoreticalPi, unit: 'pI', kind: 'CALC', conditions: 'Biopython Bjellqvist pI; Immunum-numbered H variable domain', source: 'Biopython ProtParam; Immunum 2.1.0; sequence' });
+    }
+  }
+  if (vlSequence) {
+    const vlProps = calculateProteinProperties(vlSequence, 7.4);
+    metrics.push({ id: `${candidateId}-vlcharge`, candidateId, metric: 'VL Net charge (pH 7.4)', value: vlProps.netCharge, unit: 'e', kind: 'CALC', conditions: 'Biopython Bjellqvist pKa; pH 7.4; Immunum-numbered K/L variable domain', source: 'Biopython IsoelectricPoint; Immunum 2.1.0; sequence' });
+  }
+  if (vhSequence && vlSequence) {
+    metrics.push({
       id: `${candidateId}-cdrlen`,
       candidateId,
       metric: 'Total CDR Length',
-      value: cdrTotal,
+      value: numberedH.filter((r) => r.chain === 'H' && r.domainIndex === 0 && r.isCdr).length +
+        numberedL.filter((r) => (r.chain === 'K' || r.chain === 'L') && r.domainIndex === 0 && r.isCdr).length,
       unit: 'aa',
-      kind: 'CALC' as const,
-      conditions: 'IMGT H+L CDR1-3',
-      source: 'Fv sequence',
-    },
-    {
-      id: `${candidateId}-gravy`,
-      candidateId,
-      metric: 'VH Hydropathy (GRAVY)',
-      value: vhProps.gravy,
-      unit: 'KD',
-      kind: 'CALC' as const,
-      conditions: 'Kyte-Doolittle (VH)',
-      source: 'Fv sequence',
-    },
-    {
-      id: `${candidateId}-charge`,
-      candidateId,
-      metric: 'VH Net charge (pH 7.4)',
-      value: vhProps.netCharge,
-      unit: 'e',
-      kind: 'CALC' as const,
-      conditions: 'pH 7.4 (VH)',
-      source: 'Fv sequence',
-    },
-    {
-      id: `${candidateId}-vlcharge`,
-      candidateId,
-      metric: 'VL Net charge (pH 7.4)',
-      value: vlProps.netCharge,
-      unit: 'e',
-      kind: 'CALC' as const,
-      conditions: 'pH 7.4 (VL)',
-      source: 'Fv sequence',
-    },
-    {
-      id: `${candidateId}-vhpi`,
-      candidateId,
-      metric: 'VH pI',
-      value: vhProps.theoreticalPi,
-      unit: 'pI',
-      kind: 'CALC' as const,
-      conditions: 'Theoretical pI (VH)',
-      source: 'Fv sequence',
-    },
-  ];
+      kind: 'CALC',
+      conditions: 'TAP 2; IMGT-defined CDRs; complete Fv sequence',
+      source: 'Immunum 2.1.0; complete H+K/L variable domains',
+    });
+  }
+  return metrics;
 }
 
 export function createPublicMaturationProject(): ProjectDataset {
@@ -163,7 +343,7 @@ export function createPublicMaturationProject(): ProjectDataset {
     linkedProteinComponentId: 'c098-h',
     features: [
       { id: 'c098-sp-dna', label: 'IgE SP', type: 'Signal peptide', start: 13, end: 69, strand: 1, evidence: 'inferred' },
-      { id: 'c098-cds-dna', label: c098HPlasmid.label, type: 'CDS', start: c098HPlasmid.cdsStart, end: c098HPlasmid.cdsEnd, strand: 1, evidence: 'inferred', translation: C098_HEAVY },
+      { id: 'c098-cds-dna', label: c098HPlasmid.label, type: 'CDS', start: c098HPlasmid.cdsStart, end: c098HPlasmid.cdsEnd, strand: 1, evidence: 'inferred', translation: C098_HEAVY, verifiedTranslation: C098_HEAVY, translationVerified: true, codonStart: 1, translationTable: 1 },
     ],
   };
 
@@ -206,7 +386,7 @@ export function createPublicMaturationProject(): ProjectDataset {
     linkedProteinComponentId: 'c099-h',
     features: [
       { id: 'c099-sp-dna', label: 'IgE SP', type: 'Signal peptide', start: 13, end: 69, strand: 1, evidence: 'inferred' },
-      { id: 'c099-cds-dna', label: c099HPlasmid.label, type: 'CDS', start: c099HPlasmid.cdsStart, end: c099HPlasmid.cdsEnd, strand: 1, evidence: 'inferred', translation: C099_HEAVY },
+      { id: 'c099-cds-dna', label: c099HPlasmid.label, type: 'CDS', start: c099HPlasmid.cdsStart, end: c099HPlasmid.cdsEnd, strand: 1, evidence: 'inferred', translation: C099_HEAVY, verifiedTranslation: C099_HEAVY, translationVerified: true, codonStart: 1, translationTable: 1 },
     ],
   };
 
@@ -366,7 +546,7 @@ export function createSyntheticExampleProject(): ProjectDataset {
         sequence: 'ATGGCTTAA',
         linkedProteinComponentId: 'ex-a-pep',
         features: [
-          { id: 'ex-a-cds', label: 'Reporter CDS', type: 'CDS', start: 1, end: 9, strand: 1, evidence: 'experimental', translation: 'MA' },
+          { id: 'ex-a-cds', label: 'Reporter CDS', type: 'CDS', start: 1, end: 9, strand: 1, evidence: 'experimental', translation: 'MA', verifiedTranslation: 'MA', translationVerified: true, codonStart: 1, translationTable: 1 },
         ],
       },
       {
@@ -388,6 +568,10 @@ export function createSyntheticExampleProject(): ProjectDataset {
             intervals: [[1, 4], [8, 12]],
             evidence: 'inferred',
             translation: 'MA',
+            verifiedTranslation: 'MA',
+            translationVerified: true,
+            codonStart: 1,
+            translationTable: 1,
           },
         ],
       },
@@ -399,7 +583,7 @@ export function createSyntheticExampleProject(): ProjectDataset {
         chainRole: 'Plasmid',
         sequence: 'ATGCCTATGGCTTAA',
         features: [
-          { id: 'ex-a-pre', label: 'Example precursor', type: 'CDS', start: 1, end: 15, strand: 1, evidence: 'experimental', translation: 'MPMA' },
+          { id: 'ex-a-pre', label: 'Example precursor', type: 'CDS', start: 1, end: 15, strand: 1, evidence: 'experimental', translation: 'MPMA', verifiedTranslation: 'MPMA', translationVerified: true, codonStart: 1, translationTable: 1 },
           { id: 'ex-a-mat', label: 'Example mature peptide', type: 'Feature', start: 7, end: 12, strand: 1, evidence: 'experimental' },
         ],
       },
@@ -421,7 +605,7 @@ export function createSyntheticExampleProject(): ProjectDataset {
         sequence: 'ATGAAATAA',
         linkedProteinComponentId: 'ex-b-pep',
         features: [
-          { id: 'ex-b-cds', label: 'Reporter CDS', type: 'CDS', start: 1, end: 9, strand: 1, evidence: 'experimental', translation: 'MK' },
+          { id: 'ex-b-cds', label: 'Reporter CDS', type: 'CDS', start: 1, end: 9, strand: 1, evidence: 'experimental', translation: 'MK', verifiedTranslation: 'MK', translationVerified: true, codonStart: 1, translationTable: 1 },
         ],
       },
     ],

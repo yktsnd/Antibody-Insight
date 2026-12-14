@@ -9,17 +9,23 @@ import {
   calculateHumanCai,
   calculatePrimerTm,
   calculateProteinProperties,
+  computeNumberedDiffPositions,
   computeDiffPositions,
   computeRegionIdentities,
   describeMutationDelta,
   detectSequenceLiabilities,
   dnaPosToAaPos,
-  findMotifMatches,
   findRestrictionSites,
+  findMotifMatches,
+  getCodingSequence,
+  mapPositionOnComponentSwitch,
   numberAntibodySequence,
+  initializeNumberingEngine,
   parseFastaText,
   parseGenBankText,
   parseMeasurementDelimitedText,
+  parseMeasurementDelimitedTextDetailed,
+  translateDna,
 } from './sequenceTools';
 import {
   computeStaticSap,
@@ -31,9 +37,23 @@ import {
 import {
   createPublicMaturationProject,
   createSyntheticExampleProject,
+  findComparableTapDistribution,
+  groupMeasurementsByContext,
+  isProjectDataset,
+  summarizeMeasurementRows,
 } from './webviewData';
 
 const ROOT = process.cwd();
+await initializeNumberingEngine(
+  fs.readFileSync(path.join(ROOT, 'src/vendor/immunum/immunum_bg.wasm'))
+);
+
+function pdbAtomLine(
+  serial: number, name: string, altLoc: string, resn: string, chain: string,
+  resi: number, x: number, occupancy: number, element = 'C'
+): string {
+  return `ATOM  ${String(serial).padStart(5)} ${name.padStart(4)}${altLoc || ' '}${resn.padStart(3)} ${chain}${String(resi).padStart(4)}    ${x.toFixed(3).padStart(8)}${'0.000'.padStart(8)}${'0.000'.padStart(8)}${occupancy.toFixed(2).padStart(6)}${'20.00'.padStart(6)}          ${element.padStart(2)}`;
+}
 
 test('Real 7N3G and 7N3H PDB parsing, sequence mapping, Kabsch superposition, and H-L contacts', () => {
   const pdb7n3g = fs.readFileSync(path.join(ROOT, 'public/structures/7N3G.pdb'), 'utf8');
@@ -80,26 +100,52 @@ test('Real 7N3G and 7N3H PDB parsing, sequence mapping, Kabsch superposition, an
     })
     .join('\n');
   const supSelf = superposePdbStructures(pdb7n3g, 'H', rotatedG, 'H');
-  assert.ok(supSelf.rmsd < 0.005, `Self-superposition RMSD must be ~0, got ${supSelf.rmsd}`);
+  assert.ok(supSelf.rmsd !== null && supSelf.rmsd < 0.005, `Self-superposition RMSD must be ~0, got ${supSelf.rmsd}`);
 
   // Kabsch 3D superposition of 7N3G (moving) onto 7N3H (fixed) Chain H (full Fab & VH domain)
   const supFull = superposePdbStructures(pdb7n3h, 'H', pdb7n3g, 'H');
   assert.ok(supFull.pairedCount >= 200, `Expected >=200 paired CA, got ${supFull.pairedCount}`);
-  assert.ok(supFull.rmsd > 0 && supFull.rmsd < 2.2, `Expected Fab RMSD < 2.2A, got ${supFull.rmsd}`);
+  assert.ok(supFull.rmsd !== null && supFull.rmsd > 0 && supFull.rmsd < 2.2, `Expected Fab RMSD < 2.2A, got ${supFull.rmsd}`);
   assert.ok(supFull.transformedPdb.includes('ATOM  '));
 
   const supVh = superposePdbStructures(pdb7n3h, 'H', pdb7n3g, 'H', { first: 1, last: 120 });
   assert.ok(supVh.pairedCount >= 110);
-  assert.ok(supVh.rmsd > 0 && supVh.rmsd < 2.0, `Expected VH RMSD < 2.0A, got ${supVh.rmsd}`);
+  assert.ok(supVh.rmsd !== null && supVh.rmsd > 0 && supVh.rmsd < 2.0, `Expected VH RMSD < 2.0A, got ${supVh.rmsd}`);
 
   // H <-> L interface contacts within 4.5 A
   const contacts = findInterfaceContacts(parsedH, 'H', 'L', mapH, 4.5);
   assert.ok(contacts.length >= 15, `Expected >=15 H-L interface residues, got ${contacts.length}`);
 
   // Static SAP scores
-  const sap = computeStaticSap(parsedH, 'H', 'L');
-  assert.ok(sap.totalPositiveSap > 5);
+  const sap = computeStaticSap(parsedH, 'H', c099H.sequence, mapH, 'L');
+  assert.ok(sap.totalPositiveSap > 0);
+  assert.ok(sap.scoredPositions > 0);
   assert.ok(typeof sap.scoresByResiKey['27'] === 'number');
+});
+
+test('PDB alternate locations, B-only conformers, and model boundaries', () => {
+  const pdb = [
+    pdbAtomLine(1, 'CA', 'A', 'ALA', 'H', 1, 1, 0.25),
+    pdbAtomLine(2, 'CA', 'B', 'ALA', 'H', 1, 2, 0.75),
+    pdbAtomLine(3, 'CA', 'B', 'GLY', 'H', 2, 3, 1),
+  ].join('\n');
+  const parsed = parsePdbText(pdb);
+  assert.equal(parsed.residuesByChain.H.length, 2);
+  assert.equal(parsed.residuesByChain.H[0].ca.altLoc, 'B');
+  assert.equal(parsed.residuesByChain.H[0].ca.x, 2);
+  assert.equal(parsed.residuesByChain.H[1].ca.altLoc, 'B');
+
+  const models = [
+    'MODEL        1',
+    pdbAtomLine(1, 'CA', '', 'ALA', 'H', 1, 4, 1),
+    'ENDMDL',
+    'MODEL        2',
+    pdbAtomLine(1, 'CA', '', 'ALA', 'H', 1, 9, 1),
+    'ENDMDL',
+  ].join('\n');
+  const firstModel = parsePdbText(models);
+  assert.equal(firstModel.modelCount, 2);
+  assert.equal(firstModel.residuesByChain.H[0].ca.x, 4);
 });
 
 test('IMGT antibody numbering, C098 vs C099 SHM region identity, and sequence analysis tools', () => {
@@ -122,19 +168,29 @@ test('IMGT antibody numbering, C098 vs C099 SHM region identity, and sequence an
   const regionRows = computeRegionIdentities(c099H, c098H, 'imgt');
   const totalMatches = regionRows.reduce((s, r) => s + r.matches, 0);
   const totalMismatches = regionRows.reduce((s, r) => s + r.mismatches, 0);
-  assert.equal(totalMatches + totalMismatches, c099H.sequence.length);
+  const totalGaps = regionRows.reduce((s, r) => s + r.gaps, 0);
+  assert.equal(totalMatches + totalMismatches + totalGaps, regionRows.reduce((s, r) => s + r.length, 0));
   assert.ok(totalMismatches >= 6, `Expected C098 vs C099 heavy SHM >= 6, got ${totalMismatches}`);
+  assert.ok(computeNumberedDiffPositions(c099H, c098H, 'imgt').has(27));
+
+  const nonAntibody = numberAntibodySequence('A'.repeat(120), 'H', 'imgt');
+  assert.ok(nonAntibody.every((r) => r.region === 'Unassigned' && r.schemePos === ''));
 
   const motifHits = findMotifMatches(c099H.sequence, 'GITVSS');
   assert.deepEqual(motifHits, [26]);
 
-  const props = calculateProteinProperties(c099H.sequence, 7.4);
-  assert.ok(props.molecularWeightDa > 23000 && props.molecularWeightDa < 26000);
-  assert.ok(props.theoreticalPi > 6.5 && props.theoreticalPi < 9.5);
+  const props = calculateProteinProperties('ACDEFGHIKLMNPQRSTVWY', 7.4);
+  assert.equal(props.valid, true);
+  assert.ok(Math.abs(props.molecularWeightDa - 2395.7134) < 1e-9);
+  assert.ok(props.theoreticalPi !== null && Math.abs(props.theoreticalPi - 6.784528636932373) < 1e-9);
+  assert.ok(Math.abs(props.netCharge - -0.3835436869159081) < 1e-12);
+  assert.ok(Math.abs(props.gravy - -0.49) < 1e-12);
+  assert.equal(props.extinctionReduced, 6990);
+  assert.ok(Math.abs(props.perResidueCharge.reduce((sum, value) => sum + value, 0) - props.netCharge) < 1e-12);
 
   const tm = calculatePrimerTm('GAATTCGCCACCATGGACTGG');
   assert.equal(tm.length, 21);
-  assert.ok(tm.tmC > 50);
+  assert.ok(tm.tmC !== null && Math.abs(tm.tmC - 59.67597482420547) < 1e-9);
 
   const dna = project.components.find((c) => c.id === 'c099-h-dna')!;
   const sites = findRestrictionSites(dna.sequence);
@@ -161,8 +217,14 @@ test('IMGT antibody numbering, C098 vs C099 SHM region identity, and sequence an
   const mappedBack = dnaPosToAaPos(dna, dnaPos27!, c099H.sequence);
   assert.equal(mappedBack?.aaPos, 27);
   assert.equal(mappedBack?.aa, 'I');
-  const cai = calculateHumanCai(dna.sequence.slice(66, 66 + 354));
-  assert.ok(cai > 0.7 && cai <= 1.0, `Expected high human CAI, got ${cai}`);
+  assert.equal(mapPositionOnComponentSwitch(dna, c099H, dnaPos27!), 27,
+    'Switching from a linked DNA construct back to its protein restores the mapped residue coordinate.');
+  assert.equal(mapPositionOnComponentSwitch(c099H, dna, 27), dnaPos27,
+    'Switching from protein to DNA lands at the first base of the verified codon.');
+  assert.equal(mapPositionOnComponentSwitch(dna, c098H, dnaPos27!), 1,
+    'Do not interpret a DNA base index as a protein residue when no verified link exists.');
+  assert.equal(calculateHumanCai(dna.sequence.slice(66, 66 + 354)), null,
+    'The browser build must not substitute a different CAI reference or method.');
 
   // GenBank & delimited measurement parsing
   const gbSample = `LOCUS       TestPlasmid 12 bp ds-DNA circular\nFEATURES\n     CDS             1..9\n                     /label="Reporter CDS"\nORIGIN\n        1 ATGGCTTAA\n//`;
@@ -170,6 +232,12 @@ test('IMGT antibody numbering, C098 vs C099 SHM region identity, and sequence an
   assert.equal(gbParsed?.circular, true);
   assert.equal(gbParsed?.sequence, 'ATGGCTTAA');
   assert.equal(gbParsed?.features[0].label, 'Reporter CDS');
+  assert.equal(gbParsed?.features[0].translation, 'MA');
+  assert.equal(gbParsed?.features[0].translationVerified, true);
+  assert.equal(getCodingSequence({
+    id: 'gb', candidateId: 'candidate', label: 'GenBank', kind: 'DNA',
+    sequence: gbParsed!.sequence, features: gbParsed!.features,
+  }), 'ATGGCTTAA');
 
   const csvRows = parseMeasurementDelimitedText(
     'candidate,metric,value,unit,kind\nC098,Titer,145,mg/L,EXP\nC099,Titer,210,mg/L,EXP',
@@ -178,6 +246,16 @@ test('IMGT antibody numbering, C098 vs C099 SHM region identity, and sequence an
   assert.equal(csvRows.length, 2);
   assert.equal(csvRows[1].candidateId, 'c099');
   assert.equal(csvRows[1].value, 210);
+  const csvWithUnsupportedRows = parseMeasurementDelimitedTextDetailed(
+    'candidate,metric,value,unit,kind\nC098,IC50,100,nM,EXP\nC099,IC50,ND,nM,EXP\nC099,IC50,<0.1,nM,EXP\nunknown,IC50,2,nM,EXP',
+    project.candidates
+  );
+  assert.equal(csvWithUnsupportedRows.rows.length, 1);
+  assert.equal(csvWithUnsupportedRows.skippedRows, 3,
+    'ND, censored values, and unknown candidates must not become measurements silently.');
+  assert.match(parseMeasurementDelimitedTextDetailed(
+    'candidate,metric,value\nC098,IC50,"100', project.candidates
+  ).error ?? '', /Unclosed/);
 });
 
 test('Bundled TAP-2 reference dataset, derived Fv metrics, and Synthetic example fixture integrity', () => {
@@ -188,29 +266,143 @@ test('Bundled TAP-2 reference dataset, derived Fv metrics, and Synthetic example
   const cdrLenDist = tapJson.distributions.find((d: { metric: string }) =>
     d.metric === 'Total CDR Length'
   );
-  const sfvcspDist = tapJson.distributions.find((d: { metric: string }) =>
-    d.metric === 'SFvCSP'
-  );
   assert.ok(cdrLenDist && cdrLenDist.members.length === 664);
-  assert.ok(sfvcspDist && sfvcspDist.members.length === 664);
 
   const pub = createPublicMaturationProject();
-  const c098Sfvcsp = pub.measurements.find(
-    (m) => m.candidateId === 'c098' && m.metric === 'SFvCSP'
-  );
-  const c099Sfvcsp = pub.measurements.find(
-    (m) => m.candidateId === 'c099' && m.metric === 'SFvCSP'
+  assert.equal(isProjectDataset(pub), true);
+  assert.equal(isProjectDataset(JSON.parse(JSON.stringify(pub))), true,
+    'A JSON export and reload must preserve the project data contract.');
+  assert.equal(isProjectDataset({ ...pub, defaultComponentId: 'missing' }), false);
+  assert.equal(isProjectDataset({
+    ...pub,
+    measurements: [{ ...pub.measurements[0], value: Number.NaN }],
+  }), false);
+  assert.equal(isProjectDataset({
+    ...pub,
+    structures: [{ ...pub.structures[0], componentId: 'missing' }],
+  }), false);
+  const firstComponent = pub.components[0];
+  assert.equal(isProjectDataset({
+    ...pub,
+    components: pub.components.map((component) => component.id === firstComponent.id
+      ? { ...component, positionMetrics: { SAP: { 0: 2 } } }
+      : component),
+  }), false, 'Stored position metrics must use valid 1-based residue positions.');
+  assert.equal(isProjectDataset({
+    ...pub,
+    candidates: [{ ...pub.candidates[0], notes: 17 }, ...pub.candidates.slice(1)],
+  }), false, 'Old or malformed candidate records must fall back safely.');
+  const cdrLength = pub.measurements.find(
+    (m) => m.candidateId === 'c099' && m.metric === 'Total CDR Length'
   );
   const c099Pi = pub.measurements.find(
     (m) => m.candidateId === 'c099' && m.metric === 'VH pI'
   );
-  assert.ok(c098Sfvcsp && c098Sfvcsp.value > -6 && c098Sfvcsp.value < 12.4);
-  assert.ok(c099Sfvcsp && c099Sfvcsp.value > -6 && c099Sfvcsp.value < 12.4);
+  assert.ok(cdrLength);
+  assert.equal(cdrLength?.unit, cdrLenDist.unit);
+  assert.equal(cdrLength?.conditions, cdrLenDist.conditions);
+  assert.ok(findComparableTapDistribution(tapJson, 'Total CDR Length', [cdrLength]));
+  assert.equal(findComparableTapDistribution(tapJson, 'Total CDR Length', [
+    cdrLength,
+    { ...cdrLength, candidateId: 'c098', conditions: 'different assay conditions' },
+  ]), undefined);
+  assert.equal(pub.measurements.some((m) => m.metric === 'SFvCSP'), false);
   assert.ok(c099Pi && c099Pi.value > 4 && c099Pi.value < 10);
+
+  const reportedMean = summarizeMeasurementRows([{
+    id: 'reported-mean', candidateId: 'c099', metric: 'Binding', value: 2,
+    unit: 'nM', kind: 'EXP', n: 4,
+  }]);
+  assert.equal(reportedMean?.sd, null);
+  assert.equal(reportedMean?.sem, null,
+    'A mean and sample count do not imply zero variability when no uncertainty was reported.');
+  const reportedSem = summarizeMeasurementRows([{
+    id: 'reported-sem', candidateId: 'c099', metric: 'Binding', value: 2,
+    unit: 'nM', kind: 'EXP', n: 4, sem: 0.25,
+  }]);
+  assert.equal(reportedSem?.sem, 0.25);
+  assert.equal(reportedSem?.sd, 0.5);
+  const replicates = summarizeMeasurementRows([1, 2, 3].map((value, index) => ({
+    id: `replicate-${index}`, candidateId: 'c099', metric: 'Binding', value,
+    unit: 'nM', kind: 'EXP' as const, replicateSet: 'run-1',
+  })));
+  assert.equal(replicates?.mean, 2);
+  assert.equal(replicates?.sd, 1);
+  assert.ok(Math.abs((replicates?.sem ?? 0) - Math.sqrt(1 / 3)) < 1e-12);
 
   const syn = createSyntheticExampleProject();
   assert.equal(syn.candidates.length, 2);
   const plasmid = syn.components.find((c) => c.id === 'ex-a-plasmid')!;
   assert.equal(plasmid.circular, true);
   assert.equal(plasmid.features?.[0].strand, -1);
+});
+
+test('FASTA, GenBank, DNA frame and circular restriction boundaries reject unsupported inference', () => {
+  const fasta = parseFastaText('>short DNA construct\nATG\n>ambiguous protein\nMXX\n>gap sequence\nAC-D');
+  assert.equal(fasta.length, 2);
+  assert.equal(fasta[0].kind, 'DNA');
+  assert.equal(fasta[1].kind, 'AA');
+  assert.equal(fasta[1].sequence, 'MXX');
+  assert.equal(translateDna('ATGN'), 'MX');
+  assert.equal(calculateHumanCai('ATGNNN'), null);
+  assert.deepEqual(calculatePrimerTm('ACGTN'), { length: 5, gcPct: null, tmC: null });
+  assert.equal(calculateProteinProperties('ACX').valid, false);
+  assert.ok(findRestrictionSites('TTCGAA', true).some((hit) => hit.enzyme === 'EcoRI' && hit.position === 4));
+  assert.deepEqual(findRestrictionSites('TTCGAA', false).filter((hit) => hit.enzyme === 'EcoRI'), []);
+
+  const reverseCds = {
+    id: 'reverse-cds', candidateId: 'candidate', label: 'Reverse CDS', kind: 'DNA' as const,
+    sequence: 'TTAACGAGCCAT', features: [{
+      id: 'cds', label: 'Joined CDS', type: 'CDS' as const, start: 1, end: 12,
+      intervals: [[1, 3], [7, 12]] as Array<[number, number]>, strand: -1 as const,
+      codonStart: 1 as const, translation: 'MA', verifiedTranslation: 'MA',
+      translationVerified: true, translationTable: 1,
+    }],
+  };
+  assert.equal(getCodingSequence(reverseCds), 'ATGGCTTAA');
+  assert.equal(getCodingSequence({
+    ...reverseCds,
+    features: [{ ...reverseCds.features[0], codonStart: 2 as const }],
+  }), 'TGGCTTAA');
+  assert.equal(getCodingSequence({ ...reverseCds, features: [] }), '');
+  assert.equal(getCodingSequence({
+    ...reverseCds,
+    features: [{ ...reverseCds.features[0], translationVerified: false }],
+  }), '');
+  assert.equal(aaPosToDnaPos(reverseCds, 1, 'M'), 12);
+  assert.equal(aaPosToDnaPos(reverseCds, 1, 'V'), null,
+    'A selected protein must be an exact region of its verified CDS translation.');
+  assert.equal(aaPosToDnaPos(reverseCds, 1.5, 'MA'), null);
+  const inconsistentCds = {
+    ...reverseCds,
+    sequence: reverseCds.sequence.slice(0, 9) + 'A' + reverseCds.sequence.slice(10),
+  };
+  assert.equal(dnaPosToAaPos(inconsistentCds, 10, 'MA'), null,
+    'A nucleotide that no longer translates to the verified CDS must not inherit an amino acid mapping.');
+  assert.equal(aaPosToDnaPos(inconsistentCds, 1, 'MA'), null);
+
+  const genbank = [
+    'LOCUS       ReverseJoined 12 bp DNA linear',
+    'FEATURES             Location/Qualifiers',
+    '     CDS             complement(join(1..3,7..12))',
+    '                     /codon_start=1',
+    '                     /transl_table=1',
+    '                     /product="Joined reporter"',
+    '                     /translation="M',
+    '                     A"',
+    'ORIGIN',
+    '        1 TTAACGAGCCAT',
+    '//',
+  ].join('\n');
+  const parsed = parseGenBankText(genbank);
+  const cds = parsed?.features.find((feature) => feature.type === 'CDS');
+  assert.equal(parsed?.sequence, 'TTAACGAGCCAT');
+  assert.equal(cds?.label, 'Joined reporter');
+  assert.equal(cds?.strand, -1);
+  assert.equal(cds?.translation, 'MA');
+  assert.equal(cds?.translationVerified, true);
+  const wrongTranslation = parseGenBankText(genbank.replace('                     A"', '                     V"'));
+  assert.equal(wrongTranslation?.features[0].translationVerified, false);
+  const outOfBounds = parseGenBankText(genbank.replace('complement(join(1..3,7..12))', 'complement(join(1..3,7..13))'));
+  assert.equal(outOfBounds?.features.length, 0);
 });

@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { findComparableTapDistribution, summarizeMeasurementRows } from '../../domain/webviewData';
 import type {
   CandidateRecord,
   MeasurementObservation,
@@ -59,6 +60,7 @@ interface AntibodiesPaneProps {
   isMaximized: boolean;
   onSelectComponent: (compId: string) => void;
   onOpenColumns: () => void;
+  onOpenRecords: () => void;
   onOpenCandidateDetails: (candidate: CandidateRecord) => void;
   onToggleMaximize: () => void;
 }
@@ -73,6 +75,7 @@ export const AntibodiesPane: React.FC<AntibodiesPaneProps> = ({
   isMaximized,
   onSelectComponent,
   onOpenColumns,
+  onOpenRecords,
   onOpenCandidateDetails,
   onToggleMaximize,
 }) => {
@@ -85,8 +88,7 @@ export const AntibodiesPane: React.FC<AntibodiesPaneProps> = ({
   const [sortCol, setSortCol] = useState<'candidate' | string>('candidate');
   const [sortAsc, setSortAsc] = useState(true);
 
-  const summaryByCandidateMetric = useMemo(() => {
-    const map = new Map<string, MeasurementObservation>();
+  const measurementGroups = useMemo(() => {
     const grouped = new Map<string, MeasurementObservation[]>();
     for (const m of project.measurements) {
       const key = `${m.candidateId}::${m.metric}`;
@@ -94,30 +96,40 @@ export const AntibodiesPane: React.FC<AntibodiesPaneProps> = ({
       list.push(m);
       grouped.set(key, list);
     }
-    for (const [key, list] of grouped.entries()) {
-      if (list.length === 1) {
+    return grouped;
+  }, [project.measurements]);
+
+  const summaryByCandidateMetric = useMemo(() => {
+    const map = new Map<string, MeasurementObservation | null>();
+    for (const [key, list] of measurementGroups.entries()) {
+      const summary = summarizeMeasurementRows(list);
+      if (summary && list.length === 1) {
         map.set(key, list[0]);
-      } else {
-        const mean = list.reduce((s, x) => s + x.value, 0) / list.length;
+      } else if (summary && summary.sd !== null && summary.sem !== null) {
         map.set(key, {
           ...list[0],
-          value: Math.round(mean * 100) / 100,
-          statistic: `Mean (n=${list.length})`,
+          value: Math.round(summary.mean * 100) / 100,
+          statistic: `Mean (n=${summary.n})`,
+          n: summary.n,
+          sd: summary.sd,
+          sem: summary.sem,
         });
+      } else {
+        map.set(key, null);
       }
     }
     return map;
-  }, [project.measurements]);
+  }, [measurementGroups]);
 
   const tapStatsByMetric = useMemo(() => {
-    const map = new Map<string, { sorted: number[]; q05: number; q95: number }>();
+    const map = new Map<string, { sorted: number[]; q05: number; q95: number; unit: string; kind: string; conditions: string }>();
     if (!tapReference) return map;
     for (const d of tapReference.distributions) {
       const sorted = d.members.map((m) => m.value).sort((a, b) => a - b);
       if (sorted.length === 0) continue;
       const q05 = sorted[Math.floor((sorted.length - 1) * 0.05)];
       const q95 = sorted[Math.ceil((sorted.length - 1) * 0.95)];
-      map.set(d.metric.toLowerCase(), { sorted, q05, q95 });
+      map.set(d.metric.toLowerCase(), { sorted, q05, q95, unit: d.unit, kind: d.kind, conditions: d.conditions });
     }
     return map;
   }, [tapReference]);
@@ -306,23 +318,38 @@ export const AntibodiesPane: React.FC<AntibodiesPaneProps> = ({
 
                   {visibleMetrics.map((metric) => {
                     const obs = summaryByCandidateMetric.get(`${cand.id}::${metric}`);
-                    if (!obs) {
+                    if (obs === undefined) {
                       return (
                         <td key={metric} className="text-[var(--secondary)]">
                           —
                         </td>
                       );
                     }
-                    const tap = tapStatsByMetric.get(metric.toLowerCase());
+                    if (obs === null) {
+                      const rows = measurementGroups.get(`${cand.id}::${metric}`) ?? [];
+                      const details = rows.map((row) => `${row.value} ${row.unit}; ${row.conditions ?? 'conditions unknown'}; ${row.source ?? 'source unknown'}`).join('\n');
+                      return (
+                        <td key={metric}>
+                          <button type="button" className="text-[11px] text-[var(--secondary)]" title={details} onClick={onOpenRecords}>
+                            {rows.length} records
+                          </button>
+                        </td>
+                      );
+                    }
+                    const tapRows = measurementGroups.get(`${cand.id}::${metric}`) ?? [];
+                    const tap = findComparableTapDistribution(tapReference ?? null, metric, tapRows);
+                    const tapStats = tapStatsByMetric.get(metric.toLowerCase());
                     let tapPct: number | null = null;
                     let isOutlier = false;
-                    if (tap) {
+                    if (tap && tapStats && obs.kind === 'CALC' &&
+                      obs.unit.trim().toLowerCase() === tap.unit.trim().toLowerCase() &&
+                      obs.conditions?.trim() === tap.conditions.trim()) {
                       let le = 0;
-                      for (const v of tap.sorted) {
+                      for (const v of tapStats.sorted) {
                         if (v <= obs.value) le++;
                       }
-                      tapPct = Math.max(1, Math.min(99, Math.round((le / tap.sorted.length) * 100)));
-                      isOutlier = obs.value < tap.q05 || obs.value > tap.q95;
+                      tapPct = Math.max(1, Math.min(99, Math.round((le / tapStats.sorted.length) * 100)));
+                      isOutlier = obs.value < tapStats.q05 || obs.value > tapStats.q95;
                     }
                     return (
                       <td key={metric} className="tabular-nums whitespace-nowrap">
@@ -337,7 +364,7 @@ export const AntibodiesPane: React.FC<AntibodiesPaneProps> = ({
                             className={`ml-1 text-[10.5px] font-semibold ${
                               isOutlier ? 'text-[var(--diff-mark)]' : 'text-[var(--accent)]'
                             }`}
-                            title={`TAP-2 n=${tap?.sorted.length}: P${tapPct} (5–95%: ${tap?.q05.toFixed(1)}..${tap?.q95.toFixed(1)})`}
+                            title={`TAP-2 n=${tapStats?.sorted.length}: P${tapPct} (5–95%: ${tapStats?.q05.toFixed(1)}..${tapStats?.q95.toFixed(1)})`}
                           >
                             {isOutlier ? `!P${tapPct}` : `P${tapPct}`}
                           </span>

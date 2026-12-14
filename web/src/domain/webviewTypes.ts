@@ -18,6 +18,11 @@ export interface SequenceFeature {
   intervals?: Array<[number, number]>;
   evidence?: 'experimental' | 'inferred' | 'mixed' | 'unknown';
   translation?: string;
+  verifiedTranslation?: string;
+  translationVerified?: boolean;
+  codonStart?: 1 | 2 | 3;
+  translationTable?: number;
+  qualifierNote?: string;
 }
 
 export interface SequenceComponent {
@@ -63,6 +68,8 @@ export interface StructureBinding {
   defaultStyle: StructureRepresentation;
   resolution?: string;
   sourceNote?: string;
+  /** Locally imported coordinates, kept with the project for offline restore/export. */
+  embeddedPdb?: string;
 }
 
 export interface CandidateRecord {

@@ -6,6 +6,8 @@ import {
   calculateProteinProperties,
   computeDiffPositions,
   detectSequenceLiabilities,
+  getCodingSequence,
+  getCompleteVariableDomainSequence,
   numberAntibodySequence,
   translateDna,
 } from '../../domain/sequenceTools';
@@ -14,13 +16,11 @@ import type {
   LibraryPart,
   NumberingScheme,
   ProjectDataset,
-  TapReferencePackage,
 } from '../../domain/webviewTypes';
 
 interface DesignWorkspaceProps {
   project: ProjectDataset;
   parts: LibraryPart[];
-  tapReference: TapReferencePackage | null;
   initialBaseComponentId: string;
   onAddComponentToProject: (
     candidateId: string,
@@ -37,7 +37,6 @@ interface DesignWorkspaceProps {
 export const DesignWorkspace: React.FC<DesignWorkspaceProps> = ({
   project,
   parts,
-  tapReference,
   initialBaseComponentId,
   onAddComponentToProject,
   onOpenInSequences,
@@ -223,39 +222,27 @@ export const DesignWorkspace: React.FC<DesignWorkspaceProps> = ({
 
   const designEval = useMemo(() => {
     if (baseComp.kind === 'AA') {
-      const baseProps = calculateProteinProperties(baseComp.sequence.slice(0, 118), 7.4);
-      const curProps = calculateProteinProperties(currentSeq.slice(0, 118), 7.4);
+      const baseVariable = getCompleteVariableDomainSequence(baseComp.sequence, baseComp.chainRole);
+      const currentVariable = getCompleteVariableDomainSequence(currentSeq, baseComp.chainRole);
+      const baseProps = baseVariable ? calculateProteinProperties(baseVariable, 7.4) : null;
+      const curProps = currentVariable ? calculateProteinProperties(currentVariable, 7.4) : null;
       const baseRisks = detectSequenceLiabilities(baseComp.sequence, baseComp.chainRole, 'imgt').length;
       const curRisks = detectSequenceLiabilities(currentSeq, baseComp.chainRole, 'imgt').length;
-      const partnerRole = baseComp.chainRole === 'H' ? 'L' : baseComp.chainRole === 'L' ? 'H' : undefined;
-      const partner = partnerRole
-        ? project.components.find(
-            (c) => c.candidateId === baseComp.candidateId && c.kind === 'AA' && c.chainRole === partnerRole
-          )
-        : undefined;
-      let sfvcsp: { val: number; pct: number | null } | null = null;
-      if (partner) {
-        const partnerCharge = calculateProteinProperties(partner.sequence.slice(0, 107), 7.4).netCharge;
-        const val = Math.round(curProps.netCharge * partnerCharge * 100) / 100;
-        const dist = tapReference?.distributions.find((d) => d.metric === 'SFvCSP');
-        let pct: number | null = null;
-        if (dist && dist.members.length > 0) {
-          const le = dist.members.filter((m) => m.value <= val).length;
-          pct = Math.max(1, Math.min(99, Math.round((le / dist.members.length) * 100)));
-        }
-        sfvcsp = { val, pct };
-      }
-      return { kind: 'AA' as const, baseProps, curProps, baseRisks, curRisks, sfvcsp };
+      return { kind: 'AA' as const, baseProps, curProps, baseRisks, curRisks };
     }
-    const gcCount = (currentSeq.toUpperCase().match(/[GC]/g) ?? []).length;
-    const gcPct = currentSeq.length > 0 ? Math.round((gcCount / currentSeq.length) * 1000) / 10 : 0;
-    const cds = baseComp.features?.find((f) => f.type === 'CDS');
-    const codingSlice = cds ? currentSeq.slice(cds.start - 1, cds.end) : currentSeq;
-    const cai = calculateHumanCai(codingSlice);
-    const trans = translateDna(codingSlice);
-    const internalStop = trans.slice(0, -1).includes('*');
+    const validDna = /^[ACGT]+$/i.test(currentSeq);
+    const gcCount = validDna ? (currentSeq.toUpperCase().match(/[GC]/g) ?? []).length : 0;
+    const gcPct = validDna && currentSeq.length > 0
+      ? Math.round((gcCount / currentSeq.length) * 1000) / 10
+      : null;
+    const codingSlice = getCodingSequence({ ...baseComp, sequence: currentSeq });
+    const cai = codingSlice ? calculateHumanCai(codingSlice) : null;
+    const trans = codingSlice ? translateDna(codingSlice) : '';
+    const internalStop = codingSlice
+      ? (trans.endsWith('*') ? trans.slice(0, -1) : trans).includes('*')
+      : null;
     return { kind: 'DNA' as const, gcPct, cai, internalStop };
-  }, [baseComp, currentSeq, project.components, tapReference]);
+  }, [baseComp, currentSeq]);
 
   const [diffChunk, setDiffChunk] = useState<number>(() =>
     typeof window !== 'undefined' && window.innerWidth <= 640 ? 20 : 30
@@ -670,38 +657,44 @@ export const DesignWorkspace: React.FC<DesignWorkspaceProps> = ({
               >
                 Risk {designEval.baseRisks}→{designEval.curRisks}
               </span>
-              <span className="text-[var(--secondary)]">
-                Charge {designEval.baseProps.netCharge}→<strong>{designEval.curProps.netCharge}</strong>
-              </span>
-              <span className="text-[var(--secondary)]">
-                GRAVY {designEval.baseProps.gravy}→<strong>{designEval.curProps.gravy}</strong>
-              </span>
-              <span className="text-[var(--secondary)]">
-                pI {designEval.baseProps.theoreticalPi}→<strong>{designEval.curProps.theoreticalPi}</strong>
-              </span>
-              {designEval.sfvcsp && (
-                <span className="text-[var(--accent)] font-semibold ml-auto">
-                  SFvCSP {designEval.sfvcsp.val}
-                  {designEval.sfvcsp.pct ? ` (P${designEval.sfvcsp.pct})` : ''}
-                </span>
+              {designEval.baseProps?.valid && designEval.curProps?.valid ? (
+                <>
+                  <span className="text-[var(--secondary)]">
+                    Charge {designEval.baseProps.netCharge.toFixed(2)}→<strong>{designEval.curProps.netCharge.toFixed(2)}</strong>
+                  </span>
+                  <span className="text-[var(--secondary)]">
+                    GRAVY {designEval.baseProps.gravy.toFixed(3)}→<strong>{designEval.curProps.gravy.toFixed(3)}</strong>
+                  </span>
+                  <span className="text-[var(--secondary)]">
+                    pI {designEval.baseProps.theoreticalPi?.toFixed(2) ?? '—'}→<strong>{designEval.curProps.theoreticalPi?.toFixed(2) ?? '—'}</strong>
+                  </span>
+                </>
+              ) : (
+                <span className="text-[var(--secondary)]">Complete IMGT variable domain unavailable</span>
               )}
             </>
           ) : (
             <>
               <span className="text-[var(--secondary)]">
-                GC <strong>{designEval.gcPct}%</strong>
+                GC <strong>{designEval.gcPct === null ? '—' : `${designEval.gcPct}%`}</strong>
               </span>
               <span className="text-[var(--secondary)]">
-                CAI <strong>{designEval.cai}</strong>
+                <span title="CAI is calculated in Python with the local, checksummed reference; this browser build does not bundle that dataset.">
+                  CAI <strong>{designEval.cai ?? '—'}</strong>
+                </span>
               </span>
               <span
                 className={
-                  designEval.internalStop
+                  designEval.internalStop === null
+                    ? 'text-[var(--secondary)]'
+                    : designEval.internalStop
                     ? 'font-semibold text-[var(--danger)]'
                     : 'font-semibold text-[var(--accent)]'
                 }
               >
-                {designEval.internalStop ? '! Stop' : 'ORF OK'}
+                {designEval.internalStop === null
+                  ? 'CDS required'
+                  : designEval.internalStop ? '! Stop' : 'ORF OK'}
               </span>
             </>
           )}
