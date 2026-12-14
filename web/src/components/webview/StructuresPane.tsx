@@ -11,7 +11,6 @@ import {
   type SequenceToPdbMapping,
 } from '../../domain/structuralAlignment';
 import {
-  computeDiffPositions,
   computeNumberedDiffPositions,
   KD_HYDROPATHY,
   numberAntibodySequence,
@@ -38,6 +37,7 @@ interface StructuresPaneProps {
   onChangePosition: (pos: number) => void;
   onToggleOverlay: () => void;
   onOpenStructureValues: (binding: StructureBinding, sapTotal?: number) => void;
+  onOpenImport?: () => void;
   onToggleMaximize: () => void;
   onInterfaceSeqPositionsChange?: (positions: number[]) => void;
   customPdbCache?: Record<string, string>;
@@ -90,6 +90,7 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
   onChangePosition,
   onToggleOverlay,
   onOpenStructureValues,
+  onOpenImport,
   onToggleMaximize,
   onInterfaceSeqPositionsChange,
   customPdbCache,
@@ -188,10 +189,10 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
   );
 
   const primaryMapping: SequenceToPdbMapping | null = useMemo(() => {
-    if (!parsedPrimary || !primaryBinding) return null;
+    if (component.kind !== 'AA' || !parsedPrimary || !primaryBinding) return null;
     const chainRes = parsedPrimary.residuesByChain[primaryBinding.chain] ?? [];
     return mapSequenceToPdb(component.sequence, chainRes);
-  }, [parsedPrimary, primaryBinding, component.sequence]);
+  }, [component.kind, parsedPrimary, primaryBinding, component.sequence]);
 
   const sapCalculation = useMemo(() => {
     if (!sapVisible || colorMode !== 'sap' || !parsedPrimary || !primaryBinding || !primaryMapping) {
@@ -252,8 +253,6 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
     () =>
       component.kind === 'AA' && compareComponent?.kind === 'AA'
         ? computeNumberedDiffPositions(component, compareComponent, scheme)
-        : compareComponent && compareComponent.kind === component.kind
-          ? computeDiffPositions(component.sequence, compareComponent.sequence)
         : new Set<number>(),
     [component, compareComponent, scheme]
   );
@@ -280,7 +279,15 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
   useEffect(() => {
     const container = primaryDivRef.current;
     if (!container || !primaryPdbText || !primaryBinding) {
-      primaryViewerRef.current = null;
+      if (primaryViewerRef.current) {
+        try {
+          primaryViewerRef.current.clear();
+        } catch {
+          // ignore
+        }
+        primaryViewerRef.current = null;
+      }
+      if (container) container.innerHTML = '';
       return;
     }
 
@@ -647,6 +654,7 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
         <select
           aria-label="Structure coloring"
           value={colorMode}
+          title="Color 3D structure by chain, Kyte-Doolittle water-repelling scale, crystallographic flexibility (B-factor), or exposed hydrophobic aggregation patches (SAP)"
           onChange={(e) => {
             const next = e.target.value as StructureColorMode;
             setColorMode(next);
@@ -654,9 +662,9 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
           }}
         >
           <option value="default">Chain</option>
-          <option value="hydropathy">Hydropathy</option>
-          <option value="bfactor">B-factor</option>
-          <option value="sap">SAP</option>
+          <option value="hydropathy">Water-repelling (KD)</option>
+          <option value="bfactor">Flexibility (B-factor)</option>
+          <option value="sap">Aggreg. risk (SAP)</option>
         </select>
 
         <div className="seg-group" role="group" aria-label="Structure tools">
@@ -681,7 +689,10 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
             aria-pressed={sapVisible && colorMode === 'sap'}
             onClick={handleCalculateSap}
             disabled={!parsedPrimary || !primaryMapping}
-            title={sapCalculation.error ?? 'Calculate static SAP from mapped heavy-atom SASA and optional chain context'}
+            title={
+              sapCalculation.error ??
+              'Surface Aggregation Propensity (SAP): highlights surface-exposed hydrophobic patches linked to aggregation risk'
+            }
           >
             SAP
           </button>
@@ -691,7 +702,7 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
               aria-pressed={contacts !== null}
               onClick={handleFindContacts}
               disabled={!parsedPrimary}
-              title={`Find ${primaryBinding.chain}↔${primaryBinding.partnerChain} contacts (≤4.5 Å)`}
+              title={`Find heavy↔light chain interface contacts (${primaryBinding.chain}↔${primaryBinding.partnerChain} ≤4.5 Å)`}
             >
               Interface
             </button>
@@ -702,7 +713,7 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
               aria-pressed={showMutations}
               onClick={() => setShowMutations((p) => !p)}
               disabled={!primaryPdbText}
-              title="Pin all compared sequence mutations on 3D structure"
+              title="Highlight all sequence differences vs compared chain on the 3D fold"
             >
               Mut {diffPositions.size}
             </button>
@@ -716,7 +727,7 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
             onClick={onToggleOverlay}
             title={`Superpose ${compareBinding.label} onto ${primaryBinding?.label ?? 'primary'}`}
           >
-            Overlay {compareBinding.label}
+            Overlay
           </button>
         )}
       </div>
@@ -743,7 +754,7 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
               aria-pressed={compLayout === 'parallel'}
               onClick={() => setCompLayout('parallel')}
             >
-              Side by side
+              Split
             </button>
           </div>
 
@@ -810,9 +821,9 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
           )}
 
           {/* Floating Active Coordinate Readout */}
-          <div id="structureContext" className="mol-coord-pill">
-            {primaryBinding ? (
-              activeResiKey ? (
+          {primaryBinding && (
+            <div id="structureContext" className="mol-coord-pill">
+              {activeResiKey ? (
                 <>
                   <strong>
                     {primaryBinding.chain}:{activeResiKey}
@@ -830,18 +841,34 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
                 </>
               ) : (
                 <span>
-                  pos {position} ({component.sequence[position - 1]}) unobserved
+                  pos {position} ({component.sequence[position - 1] ?? '—'}) unobserved
                 </span>
-              )
-            ) : (
-              <span>Select a chain with a bound structure</span>
-            )}
-          </div>
+              )}
+            </div>
+          )}
 
-          {loadError ? (
-            <div className="p-4 text-[12px] text-[var(--diff-mark)]">{loadError}</div>
+          {!primaryBinding ? (
+            <div
+              key="unbound-empty"
+              className="relative z-[2] flex flex-col items-center justify-center h-full gap-2 p-4 text-center text-[12px] text-[var(--secondary)]"
+            >
+              <span>
+                {component.kind === 'AA'
+                  ? `No PDB bound to ${component.label}. Drop a .pdb file or import one.`
+                  : 'Select an amino-acid chain to inspect or bind a 3D structure.'}
+              </span>
+              {component.kind === 'AA' && onOpenImport && (
+                <button type="button" onClick={onOpenImport}>
+                  Import PDB…
+                </button>
+              )}
+            </div>
+          ) : loadError ? (
+            <div key="load-error" className="p-4 text-[12px] text-[var(--diff-mark)]">
+              {loadError}
+            </div>
           ) : (
-            <div ref={primaryDivRef} id="molecule" className="mol-canvas" />
+            <div key="molecule-canvas" ref={primaryDivRef} id="molecule" className="mol-canvas" />
           )}
         </div>
 

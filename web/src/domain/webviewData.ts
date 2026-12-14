@@ -10,6 +10,7 @@ import type {
   MeasurementObservation,
   ProjectDataset,
   SequenceComponent,
+  SequenceKind,
   TapDistributionItem,
   TapReferencePackage,
 } from './webviewTypes';
@@ -96,6 +97,99 @@ export function findComparableTapDistribution(
     distribution.conditions.trim() === first.conditions?.trim() &&
     distribution.kind.trim().toLowerCase() === 'computed'
   );
+}
+
+export function sortedDistributionValues(distribution?: TapDistributionItem): number[] {
+  if (!distribution || distribution.members.length === 0) return [];
+  return distribution.members
+    .map((member) => member.value)
+    .filter((v) => Number.isFinite(v))
+    .sort((a, b) => a - b);
+}
+
+export function quantile(sorted: number[], p: number): number {
+  if (sorted.length === 0) return 0;
+  const idx = (sorted.length - 1) * p;
+  const lo = Math.floor(idx);
+  const hi = Math.ceil(idx);
+  if (lo === hi) return sorted[lo];
+  return sorted[lo] + (sorted[hi] - sorted[lo]) * (idx - lo);
+}
+
+export function percentileRank(sorted: number[], value: number): number {
+  if (sorted.length === 0) return 50;
+  let le = 0;
+  for (const v of sorted) {
+    if (v <= value) le++;
+  }
+  return Math.max(1, Math.min(99, Math.round((le / sorted.length) * 100)));
+}
+
+export type TapZone = 'normal' | 'borderline' | 'flag';
+
+export interface TapClassification {
+  value: number;
+  n: number;
+  min: number;
+  q05: number;
+  q25: number;
+  q50: number;
+  q75: number;
+  q95: number;
+  max: number;
+  percentile: number;
+  zone: TapZone;
+  zoneLabel: 'Normal' | 'Borderline' | 'Flag';
+  detailLabel: string;
+}
+
+export function classifyTapValue(
+  sortedRef: number[],
+  value: number
+): TapClassification | null {
+  if (sortedRef.length === 0 || !Number.isFinite(value)) return null;
+  const min = sortedRef[0];
+  const max = sortedRef[sortedRef.length - 1];
+  const q05 = quantile(sortedRef, 0.05);
+  const q25 = quantile(sortedRef, 0.25);
+  const q50 = quantile(sortedRef, 0.5);
+  const q75 = quantile(sortedRef, 0.75);
+  const q95 = quantile(sortedRef, 0.95);
+  const percentile = percentileRank(sortedRef, value);
+
+  let zone: TapZone = 'normal';
+  let zoneLabel: TapClassification['zoneLabel'] = 'Normal';
+  let detailLabel = 'Normal (5–95%)';
+
+  if (value < min || value > max) {
+    zone = 'flag';
+    zoneLabel = 'Flag';
+    detailLabel = 'Outside clinical range';
+  } else if (value < q05) {
+    zone = 'borderline';
+    zoneLabel = 'Borderline';
+    detailLabel = 'Borderline (low 5% tail)';
+  } else if (value > q95) {
+    zone = 'borderline';
+    zoneLabel = 'Borderline';
+    detailLabel = 'Borderline (high 5% tail)';
+  }
+
+  return {
+    value,
+    n: sortedRef.length,
+    min,
+    q05,
+    q25,
+    q50,
+    q75,
+    q95,
+    max,
+    percentile,
+    zone,
+    zoneLabel,
+    detailLabel,
+  };
 }
 
 export function isProjectDataset(value: unknown): value is ProjectDataset {
@@ -557,6 +651,7 @@ export function createSyntheticExampleProject(): ProjectDataset {
         chainRole: 'Plasmid',
         sequence: 'TTAACCCGCCAT',
         circular: true,
+        linkedProteinComponentId: 'ex-a-pep',
         features: [
           {
             id: 'ex-a-spliced',
@@ -786,3 +881,244 @@ export function createInitialLibraryParts(): LibraryPart[] {
     },
   ];
 }
+
+export interface FastaParsedEntry {
+  header: string;
+  sequence: string;
+  kind: SequenceKind;
+}
+
+export function inferFastaChainMetadata(
+  header: string,
+  sequence: string,
+  kind: SequenceKind
+): { candidateName: string; chainLabel: string; chainRole?: 'H' | 'L' } {
+  const trimmed = header.trim() || 'Imported';
+  let candidateName = trimmed;
+  let chainHint = '';
+
+  const pipeIdx = trimmed.indexOf('|');
+  if (pipeIdx > 0 && pipeIdx < trimmed.length - 1) {
+    candidateName = trimmed.slice(0, pipeIdx).trim();
+    chainHint = trimmed.slice(pipeIdx + 1).trim();
+  } else {
+    const suffixMatch = /^(.*?)[_\-\s]+(heavy(?:\s*chain)?|light(?:\s*chain)?|hc|lc|vh|vl|kappa|lambda|h|l)$/i.exec(trimmed);
+    if (suffixMatch && suffixMatch[1].trim()) {
+      candidateName = suffixMatch[1].trim();
+      chainHint = suffixMatch[2].trim();
+    }
+  }
+
+  let chainRole: 'H' | 'L' | undefined;
+  if (kind === 'AA') {
+    const token = (chainHint || trimmed).toLowerCase();
+    if (/^(heavy(?:\s*chain)?|hc|vh|h)$/.test(token) || /\b(heavy|vh|hc)\b/.test(trimmed.toLowerCase())) {
+      chainRole = 'H';
+    } else if (/^(light(?:\s*chain)?|lc|vl|kappa|lambda|l)$/.test(token) || /\b(light|vl|lc|kappa|lambda)\b/.test(trimmed.toLowerCase())) {
+      chainRole = 'L';
+    } else if (sequence.length >= 70) {
+      const numbered = numberAntibodySequence(sequence, undefined, 'imgt')
+        .filter((r) => r.region !== 'Unassigned' && r.domainIndex === 0 && r.chain);
+      const chains = new Set(numbered.map((r) => r.chain));
+      if (chains.size === 1) {
+        const only = Array.from(chains)[0];
+        if (only === 'H') chainRole = 'H';
+        else if (only === 'K' || only === 'L') chainRole = 'L';
+      }
+    }
+  }
+
+  const chainLabel =
+    chainHint ||
+    (chainRole === 'H' ? 'Heavy chain' : chainRole === 'L' ? 'Light chain' : trimmed.slice(0, 28));
+
+  return {
+    candidateName: candidateName.slice(0, 48),
+    chainLabel: chainLabel.slice(0, 28),
+    chainRole,
+  };
+}
+
+export interface FastaImportBatch {
+  candidates: CandidateRecord[];
+  components: SequenceComponent[];
+  measurements: MeasurementObservation[];
+}
+
+export function buildFastaImportBatch(
+  entries: FastaParsedEntry[],
+  options: {
+    targetCandidateId: string; // '__auto__' creates grouped candidates from headers
+    fallbackLabel?: string;
+    kindOverride?: 'auto' | SequenceKind;
+    timestamp?: number;
+  }
+): FastaImportBatch {
+  const ts = options.timestamp ?? Date.now();
+  const resolved = entries.map((entry) => {
+    const kind =
+      options.kindOverride && options.kindOverride !== 'auto'
+        ? options.kindOverride
+        : entry.kind;
+    const meta = inferFastaChainMetadata(entry.header, entry.sequence, kind);
+    return { ...entry, kind, ...meta };
+  });
+
+  if (options.targetCandidateId !== '__auto__') {
+    const components: SequenceComponent[] = resolved.map((item, idx) => ({
+      id: `imp-${ts}-${idx}`,
+      candidateId: options.targetCandidateId,
+      label:
+        resolved.length === 1 && options.fallbackLabel?.trim()
+          ? options.fallbackLabel.trim()
+          : item.chainLabel,
+      kind: item.kind,
+      chainRole: item.chainRole,
+      sequence: item.sequence,
+    }));
+    return { candidates: [], components, measurements: [] };
+  }
+
+  // Group entries by candidateName preserving insertion order
+  const groups = new Map<string, typeof resolved>();
+  for (const item of resolved) {
+    const key =
+      resolved.length === 1 && options.fallbackLabel?.trim() && item.candidateName === item.header.trim()
+        ? options.fallbackLabel.trim()
+        : item.candidateName;
+    const list = groups.get(key) ?? [];
+    list.push(item);
+    groups.set(key, list);
+  }
+
+  const candidates: CandidateRecord[] = [];
+  const components: SequenceComponent[] = [];
+  const measurements: MeasurementObservation[] = [];
+
+  let groupIdx = 0;
+  for (const [candLabel, groupItems] of groups.entries()) {
+    const idx = groupIdx++;
+    const candId = `cand-imp-${ts}-${idx}`;
+    candidates.push({ id: candId, label: candLabel });
+
+    const groupComps: SequenceComponent[] = groupItems.map((item, cIdx) => ({
+      id: `comp-imp-${ts}-${idx}-${cIdx}`,
+      candidateId: candId,
+      label:
+        resolved.length === 1 && options.fallbackLabel?.trim() && !item.chainRole
+          ? options.fallbackLabel.trim()
+          : item.chainLabel,
+      kind: item.kind,
+      chainRole: item.chainRole,
+      sequence: item.sequence,
+    }));
+    components.push(...groupComps);
+
+    const heavy = groupComps.find((c) => c.kind === 'AA' && c.chainRole === 'H');
+    const light = groupComps.find((c) => c.kind === 'AA' && c.chainRole === 'L');
+    if (heavy && light) {
+      measurements.push(...makeAntibodyDerivedMetrics(candId, heavy.sequence, light.sequence));
+    }
+  }
+
+  return { candidates, components, measurements };
+}
+
+export interface MetricGlossaryEntry {
+  shortLabel: string;
+  compactLabel: string;
+  summary: string;
+  tapStatus?: 'sequence' | 'structure';
+}
+
+export function getMetricGlossaryEntry(metric: string): MetricGlossaryEntry {
+  const key = metric.trim().toLowerCase();
+  if (key === 'total cdr length') {
+    return {
+      shortLabel: 'CDR Length',
+      compactLabel: 'CDR Len',
+      summary:
+        'Total amino acids across all 6 CDR loops (H+L); matched to 664 clinical antibodies (TAP-2).',
+      tapStatus: 'sequence',
+    };
+  }
+  if (key === 'vh hydropathy (gravy)') {
+    return {
+      shortLabel: 'VH Hydrophobicity (GRAVY)',
+      compactLabel: 'VH Hydrophob.',
+      summary:
+        'Average water-repelling score of VH (Kyte-Doolittle; higher = more hydrophobic / aggregation-prone, lower = more water-soluble).',
+    };
+  }
+  if (key === 'vh net charge (ph 7.4)') {
+    return {
+      shortLabel: 'VH Charge (pH 7.4)',
+      compactLabel: 'VH Charge',
+      summary: 'Net electrostatic charge of the VH domain at physiological pH 7.4.',
+    };
+  }
+  if (key === 'vl net charge (ph 7.4)') {
+    return {
+      shortLabel: 'VL Charge (pH 7.4)',
+      compactLabel: 'VL Charge',
+      summary: 'Net electrostatic charge of the VL domain at physiological pH 7.4.',
+    };
+  }
+  if (key === 'vh pi') {
+    return {
+      shortLabel: 'VH Isoelectric Pt (pI)',
+      compactLabel: 'VH pI',
+      summary: 'pH at which the VH domain has zero net electrical charge.',
+    };
+  }
+  if (key === 'cdr-vicinity psh') {
+    return {
+      shortLabel: 'Surface Hydrophobicity (PSH)',
+      compactLabel: 'PSH',
+      summary:
+        'TAP-2 CDR-vicinity surface hydrophobicity patch score; requires a 3D Fv structure model (ABodyBuilder2).',
+      tapStatus: 'structure',
+    };
+  }
+  if (key === 'cdr-vicinity ppc') {
+    return {
+      shortLabel: 'Positive Charge Patch (PPC)',
+      compactLabel: 'PPC',
+      summary:
+        'TAP-2 CDR-vicinity positive charge patch score; requires a 3D Fv structure model (ABodyBuilder2).',
+      tapStatus: 'structure',
+    };
+  }
+  if (key === 'cdr-vicinity pnc') {
+    return {
+      shortLabel: 'Negative Charge Patch (PNC)',
+      compactLabel: 'PNC',
+      summary:
+        'TAP-2 CDR-vicinity negative charge patch score; requires a 3D Fv structure model (ABodyBuilder2).',
+      tapStatus: 'structure',
+    };
+  }
+  if (key === 'sfvcsp') {
+    return {
+      shortLabel: 'Fv Charge Symmetry (SFvCSP)',
+      compactLabel: 'SFvCSP',
+      summary:
+        'TAP-2 structural VH×VL charge symmetry score; requires a 3D Fv structure model (ABodyBuilder2).',
+      tapStatus: 'structure',
+    };
+  }
+  if (key === 'sars-cov-2 pseudovirus neutralization ic50') {
+    return {
+      shortLabel: 'IC50 · WT(B)',
+      compactLabel: 'IC50 · WT(B)',
+      summary: 'Half-maximal neutralization concentration (lower = stronger potency).',
+    };
+  }
+  return {
+    shortLabel: metric,
+    compactLabel: metric,
+    summary: 'Project assay or calculated candidate measurement.',
+  };
+}
+
+
