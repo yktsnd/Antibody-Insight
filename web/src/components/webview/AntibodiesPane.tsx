@@ -1,5 +1,9 @@
-import React, { useMemo, useState } from 'react';
-import { findComparableTapDistribution, summarizeMeasurementRows } from '../../domain/webviewData';
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  findComparableTapDistribution,
+  getMetricGlossaryEntry,
+  summarizeMeasurementRows,
+} from '../../domain/webviewData';
 import type {
   CandidateRecord,
   MeasurementObservation,
@@ -35,14 +39,7 @@ export function getCandidatePalette(theme: 'light' | 'dark' = 'light'): string[]
 }
 
 function shortMetricHeader(metric: string): string {
-  if (metric === 'SARS-CoV-2 pseudovirus neutralization IC50') return 'IC50 · WT(B)';
-  if (metric === 'VH Hydropathy (GRAVY)') return 'VH GRAVY';
-  if (metric === 'VH Net charge (pH 7.4)') return 'VH Charge';
-  if (metric === 'VL Net charge (pH 7.4)') return 'VL Charge';
-  if (metric === 'Total CDR Length') return 'CDR Len';
-  if (metric === 'SFvCSP') return 'SFvCSP';
-  if (metric === 'VH pI') return 'VH pI';
-  return metric;
+  return getMetricGlossaryEntry(metric).compactLabel;
 }
 
 function shortComponentLabel(label: string): string {
@@ -54,6 +51,7 @@ interface AntibodiesPaneProps {
   project: ProjectDataset;
   selectedComponentId: string;
   selectedCandidateId: string;
+  compareCandidateId?: string;
   visibleMetrics: string[];
   theme?: 'light' | 'dark';
   tapReference?: TapReferencePackage | null;
@@ -69,6 +67,7 @@ export const AntibodiesPane: React.FC<AntibodiesPaneProps> = ({
   project,
   selectedComponentId,
   selectedCandidateId,
+  compareCandidateId,
   visibleMetrics,
   theme = 'light',
   tapReference,
@@ -82,11 +81,20 @@ export const AntibodiesPane: React.FC<AntibodiesPaneProps> = ({
   const [filterText, setFilterText] = useState('');
   const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>(() => {
     const init: Record<string, boolean> = {};
-    for (const c of project.candidates) init[c.id] = true;
+    const expandAll = project.candidates.length <= 3;
+    for (const c of project.candidates) {
+      init[c.id] = expandAll || c.id === selectedCandidateId;
+    }
     return init;
   });
   const [sortCol, setSortCol] = useState<'candidate' | string>('candidate');
   const [sortAsc, setSortAsc] = useState(true);
+
+  useEffect(() => {
+    setExpandedIds((prev) =>
+      prev[selectedCandidateId] ? prev : { ...prev, [selectedCandidateId]: true }
+    );
+  }, [selectedCandidateId]);
 
   const measurementGroups = useMemo(() => {
     const grouped = new Map<string, MeasurementObservation[]>();
@@ -222,6 +230,35 @@ export const AntibodiesPane: React.FC<AntibodiesPaneProps> = ({
           value={filterText}
           onChange={(e) => setFilterText(e.target.value)}
         />
+        {project.candidates.length > 1 && (
+          <button
+            type="button"
+            className="btn-ghost text-[11px] !px-1.5"
+            title={
+              filteredCandidates.every(
+                (c) => expandedIds[c.id] ?? (project.candidates.length <= 3 || c.id === selectedCandidateId)
+              )
+                ? 'Collapse to active candidate'
+                : 'Expand all candidates'
+            }
+            onClick={() => {
+              const allExpanded = filteredCandidates.every(
+                (c) => expandedIds[c.id] ?? (project.candidates.length <= 3 || c.id === selectedCandidateId)
+              );
+              const next: Record<string, boolean> = {};
+              for (const c of project.candidates) {
+                next[c.id] = allExpanded ? c.id === selectedCandidateId : true;
+              }
+              setExpandedIds(next);
+            }}
+          >
+            {filteredCandidates.every(
+              (c) => expandedIds[c.id] ?? (project.candidates.length <= 3 || c.id === selectedCandidateId)
+            )
+              ? 'Collapse'
+              : 'Expand'}
+          </button>
+        )}
       </div>
 
       <div id="candidates">
@@ -237,25 +274,31 @@ export const AntibodiesPane: React.FC<AntibodiesPaneProps> = ({
                   Candidate {sortCol === 'candidate' ? (sortAsc ? '↑' : '↓') : ''}
                 </button>
               </th>
-              {visibleMetrics.map((metric) => (
-                <th key={metric} title={metric}>
-                  <button
-                    type="button"
-                    className="candidate-summary-btn"
-                    onClick={() => handleSort(metric)}
-                  >
-                    {shortMetricHeader(metric)} {sortCol === metric ? (sortAsc ? '↑' : '↓') : ''}
-                  </button>
-                </th>
-              ))}
+              {visibleMetrics.map((metric) => {
+                const glossary = getMetricGlossaryEntry(metric);
+                return (
+                  <th key={metric} title={`${metric} — ${glossary.summary}`}>
+                    <button
+                      type="button"
+                      className="candidate-summary-btn"
+                      onClick={() => handleSort(metric)}
+                    >
+                      {shortMetricHeader(metric)} {sortCol === metric ? (sortAsc ? '↑' : '↓') : ''}
+                    </button>
+                  </th>
+                );
+              })}
             </tr>
           </thead>
           <tbody>
             {filteredCandidates.map((cand) => {
               const isCandSelected = cand.id === selectedCandidateId;
-              const expanded = expandedIds[cand.id] ?? true;
+              const expanded =
+                expandedIds[cand.id] ??
+                (project.candidates.length <= 3 || isCandSelected);
               const comps = componentsByCandidate.get(cand.id) ?? [];
               const swatch = colorIndexById.get(cand.id) ?? CANDIDATE_PALETTE[0];
+              const primaryComp = comps.find((c) => c.kind === 'AA') ?? comps[0];
 
               return (
                 <tr
@@ -264,20 +307,41 @@ export const AntibodiesPane: React.FC<AntibodiesPaneProps> = ({
                 >
                   <td>
                     <div className="flex items-center justify-between gap-1">
-                      <button
-                        type="button"
-                        className="candidate-summary-btn"
-                        onClick={() =>
-                          setExpandedIds((prev) => ({
-                            ...prev,
-                            [cand.id]: !(prev[cand.id] ?? true),
-                          }))
-                        }
-                      >
-                        <span className="text-[10px] opacity-60">{expanded ? '▾' : '▸'}</span>
-                        <span className="swatch" style={{ background: swatch }} />
-                        <span>{cand.label}</span>
-                      </button>
+                      <div className="flex items-center gap-1 min-w-0">
+                        <button
+                          type="button"
+                          className="btn-ghost text-[10px] opacity-65 !px-0.5 !py-0"
+                          aria-expanded={expanded}
+                          aria-label={`Toggle chains for ${cand.label}`}
+                          onClick={() =>
+                            setExpandedIds((prev) => ({
+                              ...prev,
+                              [cand.id]: !(prev[cand.id] ?? (project.candidates.length <= 3 || isCandSelected)),
+                            }))
+                          }
+                        >
+                          {expanded ? '▾' : '▸'}
+                        </button>
+                        <button
+                          type="button"
+                          className="candidate-summary-btn min-w-0"
+                          onClick={() => {
+                            setExpandedIds((prev) => ({ ...prev, [cand.id]: true }));
+                            if (primaryComp) onSelectComponent(primaryComp.id);
+                          }}
+                        >
+                          <span className="swatch" style={{ background: swatch }} />
+                          <span className="truncate">{cand.label}</span>
+                          {compareCandidateId === cand.id && !isCandSelected && (
+                            <span
+                              className="text-[9.5px] font-semibold px-1 rounded border border-[var(--strong-line)] text-[var(--secondary)] flex-shrink-0"
+                              title="Aligned reference in Sequences"
+                            >
+                              vs
+                            </span>
+                          )}
+                        </button>
+                      </div>
                       <button
                         type="button"
                         className="btn-ghost text-[12px] !px-1 !py-0"
@@ -331,7 +395,7 @@ export const AntibodiesPane: React.FC<AntibodiesPaneProps> = ({
                       return (
                         <td key={metric}>
                           <button type="button" className="text-[11px] text-[var(--secondary)]" title={details} onClick={onOpenRecords}>
-                            {rows.length} records
+                            {rows.length} pts
                           </button>
                         </td>
                       );
