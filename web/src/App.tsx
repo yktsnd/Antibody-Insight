@@ -1,0 +1,1438 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { AntibodiesPane } from './components/webview/AntibodiesPane';
+import { DesignWorkspace } from './components/webview/DesignWorkspace';
+import { LibraryWorkspace } from './components/webview/LibraryWorkspace';
+import { PlotsPane } from './components/webview/PlotsPane';
+import { SequencesPane } from './components/webview/SequencesPane';
+import { StructuresPane } from './components/webview/StructuresPane';
+import {
+  type ActiveDialog,
+  WebViewDialogs,
+} from './components/webview/WebViewDialogs';
+import {
+  aaPosToDnaPos,
+  dnaPosToAaPos,
+  formatFasta,
+  mapPositionOnComponentSwitch,
+  numberAntibodySequence,
+  parseFastaText,
+  parseGenBankText,
+  parseMeasurementDelimitedTextDetailed,
+} from './domain/sequenceTools';
+import { parsePdbText } from './domain/structuralAlignment';
+import { loadLocalProject, saveLocalProject } from './domain/localProjectStore';
+import {
+  createInitialLibraryParts,
+  createPublicMaturationProject,
+  createSyntheticExampleProject,
+  isProjectDataset,
+  makeAntibodyDerivedMetrics,
+} from './domain/webviewData';
+import type {
+  BookmarkItem,
+  CandidateRecord,
+  LibraryPart,
+  MeasurementObservation,
+  NumberingScheme,
+  PaneId,
+  ProjectDataset,
+  SequenceKind,
+  TapReferencePackage,
+  WorkspaceTab,
+} from './domain/webviewTypes';
+
+const PREFS_KEY = 'antibody-insight-webview-prefs-v1';
+const BOOKMARKS_KEY = 'antibody-insight-webview-bookmarks-v1';
+const LIBRARY_KEY = 'antibody-insight-webview-library-v1';
+const PROJECT_STORAGE_KEY = 'antibody-insight-webview-project-v1';
+
+function loadSavedProject(): ProjectDataset {
+  try {
+    const raw = localStorage.getItem(PROJECT_STORAGE_KEY);
+    if (raw) {
+      const parsed: unknown = JSON.parse(raw);
+      if (isProjectDataset(parsed)) return parsed;
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return createPublicMaturationProject();
+}
+
+interface SavedPrefs {
+  theme: 'light' | 'dark';
+  splitWidthPct: number;
+  splitHeightPct: number;
+}
+
+function loadPrefs(): SavedPrefs {
+  try {
+    const raw = localStorage.getItem(PREFS_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      return {
+        theme: parsed.theme === 'dark' ? 'dark' : 'light',
+        splitWidthPct:
+          typeof parsed.splitWidthPct === 'number' ? parsed.splitWidthPct : 39,
+        splitHeightPct:
+          typeof parsed.splitHeightPct === 'number' ? parsed.splitHeightPct : 44,
+      };
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return { theme: 'light', splitWidthPct: 39, splitHeightPct: 44 };
+}
+
+export function App() {
+  const initialPrefs = useMemo(() => loadPrefs(), []);
+  const [theme, setTheme] = useState<'light' | 'dark'>(initialPrefs.theme);
+  const [splitWidthPct, setSplitWidthPct] = useState(initialPrefs.splitWidthPct);
+  const [splitHeightPct, setSplitHeightPct] = useState(initialPrefs.splitHeightPct);
+  const [tab, setTab] = useState<WorkspaceTab>('project');
+
+  const [project, setProject] = useState<ProjectDataset>(() => loadSavedProject());
+  const [projectHydrated, setProjectHydrated] = useState(false);
+  const [projectGeneration, setProjectGeneration] = useState(0);
+  const [selectedComponentId, setSelectedComponentId] = useState(
+    project.defaultComponentId
+  );
+  const [compareComponentId, setCompareComponentId] = useState<string>(
+    project.defaultCompareComponentId ?? ''
+  );
+  const [position, setPosition] = useState<number>(project.defaultPosition);
+  const [scheme, setScheme] = useState<NumberingScheme>('imgt');
+  const [showDomains, setShowDomains] = useState(true);
+  const [showOverlay, setShowOverlay] = useState(false);
+  const [interfacePositions, setInterfacePositions] = useState<number[]>([]);
+  const [inspectedRefSnapshot, setInspectedRefSnapshot] = useState<{
+    compId: string;
+    compareId: string;
+    pos: number;
+  } | null>(null);
+
+  const [selectedMetric, setSelectedMetric] = useState(project.defaultMetric);
+  const [visibleMetrics, setVisibleMetrics] = useState<string[]>(() => {
+    return project.defaultMetric ? [project.defaultMetric] : [];
+  });
+  const [hiddenPanes, setHiddenPanes] = useState<PaneId[]>([]);
+  const [maximizedPane, setMaximizedPane] = useState<PaneId | null>(null);
+  const [dialog, setDialog] = useState<ActiveDialog>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [isDraggingFile, setIsDraggingFile] = useState(false);
+  const [statusMessage, setStatusMessage] = useState('Ready');
+  const [tapReference, setTapReference] = useState<TapReferencePackage | null>(null);
+  const [customPdbCache, setCustomPdbCache] = useState<Record<string, string>>({});
+
+  const [bookmarks, setBookmarks] = useState<BookmarkItem[]>(() => {
+    try {
+      const raw = localStorage.getItem(BOOKMARKS_KEY);
+      return raw ? JSON.parse(raw) : [];
+    } catch {
+      return [];
+    }
+  });
+
+  const [libraryParts, setLibraryParts] = useState<LibraryPart[]>(() => {
+    try {
+      const raw = localStorage.getItem(LIBRARY_KEY);
+      return raw ? JSON.parse(raw) : createInitialLibraryParts();
+    } catch {
+      return createInitialLibraryParts();
+    }
+  });
+
+  const workspaceRef = useRef<HTMLElement | null>(null);
+  const openJsonInputRef = useRef<HTMLInputElement | null>(null);
+  const menuWrapRef = useRef<HTMLDivElement | null>(null);
+
+  // Close header menu on outside click or Escape
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onPointerDown = (ev: MouseEvent) => {
+      if (menuWrapRef.current && !menuWrapRef.current.contains(ev.target as Node)) {
+        setMenuOpen(false);
+      }
+    };
+    const onKeyDown = (ev: KeyboardEvent) => {
+      if (ev.key === 'Escape') setMenuOpen(false);
+    };
+    window.addEventListener('mousedown', onPointerDown);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('mousedown', onPointerDown);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [menuOpen]);
+
+  // Sync data-theme attribute
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', theme);
+    try {
+      localStorage.setItem(
+        PREFS_KEY,
+        JSON.stringify({ theme, splitWidthPct, splitHeightPct })
+      );
+    } catch {
+      // ignore
+    }
+  }, [theme, splitWidthPct, splitHeightPct]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(BOOKMARKS_KEY, JSON.stringify(bookmarks));
+    } catch {
+      // ignore
+    }
+  }, [bookmarks]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(LIBRARY_KEY, JSON.stringify(libraryParts));
+    } catch {
+      // ignore
+    }
+  }, [libraryParts]);
+
+  useEffect(() => {
+    if (!projectHydrated) return;
+    try {
+      const serializable: ProjectDataset = {
+        ...project,
+        structures: project.structures
+          .filter((s) => !s.pdbUrl.startsWith('mem://'))
+      };
+      localStorage.setItem(PROJECT_STORAGE_KEY, JSON.stringify(serializable));
+    } catch {
+      // ignore storage quota errors
+    }
+  }, [project, projectHydrated]);
+
+  // Load TAP-2 664 clinical-stage Fv reference package once
+  useEffect(() => {
+    fetch('/references/tap2-clinical-stage.aipref.json')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((json) => {
+        if (json) setTapReference(json);
+      })
+      .catch(() => {
+        // optional
+      });
+  }, []);
+
+  const allMetrics = useMemo(() => {
+    const set = new Set<string>();
+    for (const m of project.measurements) set.add(m.metric);
+    return Array.from(set);
+  }, [project.measurements]);
+
+  const activeComponent = useMemo(
+    () =>
+      project.components.find((c) => c.id === selectedComponentId) ??
+      project.components[0],
+    [project.components, selectedComponentId]
+  );
+
+  const compareComponent = useMemo(
+    () => project.components.find((c) => c.id === compareComponentId),
+    [project.components, compareComponentId]
+  );
+
+  const activeCandidate = useMemo(
+    () => project.candidates.find((c) => c.id === activeComponent.candidateId),
+    [project.candidates, activeComponent.candidateId]
+  );
+
+  const activeNumbered = useMemo(() => {
+    if (activeComponent.kind !== 'AA') return undefined;
+    const nums = numberAntibodySequence(
+      activeComponent.sequence,
+      activeComponent.chainRole,
+      scheme
+    );
+    return nums.find((r) => r.seqPos === position && r.region !== 'Unassigned');
+  }, [activeComponent, position, scheme]);
+
+  const loadProjectDataset = (next: ProjectDataset) => {
+    setProject(next);
+    setProjectGeneration((generation) => generation + 1);
+    setSelectedComponentId(next.defaultComponentId);
+    setCompareComponentId(next.defaultCompareComponentId ?? '');
+    const defaultComponent = next.components.find((component) => component.id === next.defaultComponentId);
+    setPosition(Math.max(1, Math.min(defaultComponent?.sequence.length ?? 1, next.defaultPosition || 1)));
+    setSelectedMetric(next.defaultMetric);
+    const metrics = Array.from(new Set(next.measurements.map((m) => m.metric)));
+    const vis = next.defaultMetric ? [next.defaultMetric] : metrics.slice(0, 1);
+    setVisibleMetrics(vis);
+    setShowOverlay(false);
+    setShowDomains(true);
+    setScheme('imgt');
+    setInterfacePositions([]);
+    setInspectedRefSnapshot(null);
+    setHiddenPanes([]);
+    setMaximizedPane(null);
+    setDialog(null);
+    setCustomPdbCache({});
+    setTab('project');
+    setStatusMessage(`Loaded ${next.title}`);
+  };
+
+  useEffect(() => {
+    let cancelled = false;
+    void loadLocalProject()
+      .then((stored) => {
+        if (!cancelled && isProjectDataset(stored)) loadProjectDataset(stored);
+      })
+      .catch(() => {
+        // The synchronous localStorage snapshot remains available as a fallback.
+      })
+      .finally(() => {
+        if (!cancelled) setProjectHydrated(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!projectHydrated) return;
+    void saveLocalProject(project).catch((error: unknown) => {
+      const detail = error instanceof Error ? error.message : String(error);
+      setStatusMessage(`Local save failed; export the project JSON. ${detail}`);
+    });
+  }, [project, projectHydrated]);
+
+  const handleSelectComponent = (compId: string) => {
+    const nextComp = project.components.find((c) => c.id === compId);
+    if (!nextComp) return;
+    setInspectedRefSnapshot(null);
+    setSelectedComponentId(compId);
+    setPosition(mapPositionOnComponentSwitch(activeComponent, nextComp, position));
+    setStatusMessage('Ready');
+
+    // Keep same-kind/same-role comparison when switching components; never compare AA against DNA
+    const curCompare = project.components.find((c) => c.id === compareComponentId);
+    if (compareComponentId === compId || (curCompare && curCompare.kind !== nextComp.kind)) {
+      const sibling = nextComp.chainRole
+        ? project.components.find(
+            (c) =>
+              c.id !== compId &&
+              c.kind === nextComp.kind &&
+              c.chainRole === nextComp.chainRole
+          )
+        : undefined;
+      setCompareComponentId(sibling?.id ?? '');
+    } else if (!compareComponentId && nextComp.chainRole) {
+      const sibling = project.components.find(
+        (c) =>
+          c.id !== compId &&
+          c.kind === nextComp.kind &&
+          c.chainRole === nextComp.chainRole
+      );
+      if (sibling) setCompareComponentId(sibling.id);
+    }
+  };
+
+  const handleSelectCandidate = (candidateId: string) => {
+    const first =
+      project.components.find((c) => c.candidateId === candidateId && c.kind === 'AA') ??
+      project.components.find((c) => c.candidateId === candidateId);
+    if (first) handleSelectComponent(first.id);
+  };
+
+  const handleInspectAlignedReference = () => {
+    if (inspectedRefSnapshot) {
+      setSelectedComponentId(inspectedRefSnapshot.compId);
+      setCompareComponentId(inspectedRefSnapshot.compareId);
+      setPosition(inspectedRefSnapshot.pos);
+      setInspectedRefSnapshot(null);
+      setStatusMessage('Returned to aligned candidate');
+      return;
+    }
+    if (!compareComponent) return;
+    setInspectedRefSnapshot({
+      compId: activeComponent.id,
+      compareId: compareComponent.id,
+      pos: position,
+    });
+    const nextPos = Math.min(compareComponent.sequence.length, position);
+    setSelectedComponentId(compareComponent.id);
+    setCompareComponentId(activeComponent.id);
+    setPosition(nextPos);
+    setStatusMessage(`Inspecting aligned reference (${compareComponent.label} pos ${nextPos})`);
+  };
+
+  const handleJumpToLinkedDna = (aaPos: number) => {
+    if (!activeComponent.linkedCodingComponentId) return;
+    const dnaComp = project.components.find(
+      (c) => c.id === activeComponent.linkedCodingComponentId
+    );
+    if (!dnaComp) return;
+    const dnaPos = aaPosToDnaPos(dnaComp, aaPos, activeComponent.sequence);
+    setInspectedRefSnapshot(null);
+    setSelectedComponentId(dnaComp.id);
+    setCompareComponentId('');
+    setPosition(dnaPos ?? 1);
+    setStatusMessage(
+      `${activeComponent.sequence[aaPos - 1] ?? ''}${aaPos} → ${dnaComp.label} ${dnaPos ?? 1} bp`
+    );
+  };
+
+  const handleJumpToLinkedProtein = (dnaPos: number) => {
+    if (!activeComponent.linkedProteinComponentId) return;
+    const protComp = project.components.find(
+      (c) => c.id === activeComponent.linkedProteinComponentId
+    );
+    if (!protComp) return;
+    const mapped = dnaPosToAaPos(activeComponent, dnaPos, protComp.sequence);
+    setInspectedRefSnapshot(null);
+    setSelectedComponentId(protComp.id);
+    const sibling = project.components.find(
+      (c) =>
+        c.id !== protComp.id &&
+        c.kind === protComp.kind &&
+        c.chainRole === protComp.chainRole
+    );
+    setCompareComponentId(sibling?.id ?? '');
+    setPosition(mapped?.aaPos ?? 1);
+    setStatusMessage(
+      mapped
+        ? `${mapped.codon} → ${protComp.label} ${mapped.aa}${mapped.aaPos}`
+        : protComp.label
+    );
+  };
+
+  // Drag splitters
+  const startDrag = (axis: 'col' | 'row', e: React.MouseEvent) => {
+    e.preventDefault();
+    const container = workspaceRef.current;
+    if (!container) return;
+    const rect = container.getBoundingClientRect();
+
+    const onMove = (ev: MouseEvent) => {
+      if (axis === 'col') {
+        const pct = ((ev.clientX - rect.left) / rect.width) * 100;
+        setSplitWidthPct(Math.max(20, Math.min(75, Math.round(pct))));
+      } else {
+        const pct = ((ev.clientY - rect.top) / rect.height) * 100;
+        setSplitHeightPct(Math.max(20, Math.min(78, Math.round(pct))));
+      }
+    };
+    const onUp = () => {
+      window.removeEventListener('mousemove', onMove);
+      window.removeEventListener('mouseup', onUp);
+    };
+    window.addEventListener('mousemove', onMove);
+    window.addEventListener('mouseup', onUp);
+  };
+
+  const handleExportFasta = () => {
+    const fasta = project.components
+      .map((c) => {
+        const cand = project.candidates.find((x) => x.id === c.candidateId);
+        return formatFasta(`${cand?.label ?? c.candidateId} | ${c.label}`, c.sequence, c.kind);
+      })
+      .join('\n\n');
+    const blob = new Blob([fasta], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${project.id}.fasta`;
+    a.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    setStatusMessage(`Exported ${project.components.length} sequences to FASTA`);
+  };
+
+  const handleExportCsv = () => {
+    const header = 'candidate,metric,value,unit,kind,sample,conditions,source';
+    const rows = project.measurements.map((m) => {
+      const cand = project.candidates.find((c) => c.id === m.candidateId)?.label ?? m.candidateId;
+      const esc = (s?: string) => `"${(s ?? '').replace(/"/g, '""')}"`;
+      return [
+        esc(cand),
+        esc(m.metric),
+        m.value,
+        esc(m.unit),
+        esc(m.kind),
+        esc(m.sample),
+        esc(m.conditions),
+        esc(m.source),
+      ].join(',');
+    });
+    const blob = new Blob([[header, ...rows].join('\n')], {
+      type: 'text/csv;charset=utf-8',
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${project.id}-results.csv`;
+    a.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    setStatusMessage(`Exported ${project.measurements.length} measurements to CSV`);
+  };
+
+  const handleExportProjectJson = () => {
+    const json = JSON.stringify(project, null, 2);
+    const blob = new Blob([json], { type: 'application/json;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${project.id}.json`;
+    a.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    setStatusMessage(`Exported ${project.id}.json`);
+  };
+
+  const handleNewBlankProject = () => {
+    loadProjectDataset({
+      id: `project-${Date.now()}`,
+      title: 'Untitled antibody project',
+      subtitle: 'Local blank workspace — import FASTA or PDB to start',
+      note: '',
+      candidates: [
+        {
+          id: 'cand-1',
+          label: 'Candidate 1',
+        },
+      ],
+      components: [
+        {
+          id: 'cand-1-sequence',
+          candidateId: 'cand-1',
+          label: 'Sequence',
+          kind: 'AA',
+          sequence: '',
+        },
+      ],
+      measurements: [],
+      structures: [],
+      defaultComponentId: 'cand-1-sequence',
+      defaultPosition: 1,
+      defaultMetric: '',
+    });
+  };
+
+  const isVisible = (pane: PaneId) => {
+    if (hiddenPanes.includes(pane)) return false;
+    if (maximizedPane && maximizedPane !== pane) return false;
+    return true;
+  };
+
+  const importGenBankPayload = (candidateId: string, text: string) => {
+    const parsed = parseGenBankText(text);
+    if (!parsed) {
+      setStatusMessage('Invalid GenBank');
+      return;
+    }
+    const ts = Date.now();
+    const dnaId = `gb-dna-${ts}`;
+    const verifiedCds = parsed.features.filter(
+      (feature) => feature.type === 'CDS' && feature.translationVerified && feature.verifiedTranslation
+    );
+    const cds = verifiedCds.length === 1 ? verifiedCds[0] : undefined;
+    const protId = cds ? `gb-aa-${ts}` : undefined;
+    const newComps: ProjectDataset['components'] = [
+      {
+        id: dnaId,
+        candidateId,
+        label: parsed.label,
+        kind: parsed.kind,
+        circular: parsed.circular,
+        sequence: parsed.sequence,
+        features: parsed.features,
+        linkedProteinComponentId: protId,
+      },
+    ];
+    if (cds?.verifiedTranslation && protId) {
+      newComps.push({
+        id: protId,
+        candidateId,
+        label: cds.label,
+        kind: 'AA',
+        sequence: cds.verifiedTranslation,
+        linkedCodingComponentId: dnaId,
+      });
+    }
+    setProject((prev) => ({
+      ...prev,
+      components: [...prev.components, ...newComps],
+    }));
+    setSelectedComponentId(dnaId);
+    setCompareComponentId('');
+    setPosition(cds ? cds.start : 1);
+    setTab('project');
+    setStatusMessage(`Imported ${parsed.label} (${parsed.sequence.length} ${parsed.kind === 'DNA' ? 'bp' : 'aa'})`);
+  };
+
+  const importMeasurementsPayload = (text: string) => {
+    const parsedResult = parseMeasurementDelimitedTextDetailed(text, project.candidates);
+    const parsed = parsedResult.rows;
+    if (parsed.length === 0) {
+      setStatusMessage(parsedResult.error ?? 'No matching rows');
+      return;
+    }
+    const ts = Date.now();
+    const obs: MeasurementObservation[] = parsed.map((r, i) => ({
+      id: `csv-${ts}-${i}`,
+      ...r,
+    }));
+    const newMetrics = Array.from(new Set(obs.map((o) => o.metric)));
+    setProject((prev) => ({
+      ...prev,
+      measurements: [...prev.measurements, ...obs],
+    }));
+    setVisibleMetrics((prev) => {
+      const next = [...prev];
+      for (const m of newMetrics) {
+        if (!next.includes(m)) next.push(m);
+      }
+      return next;
+    });
+    if (newMetrics[0]) setSelectedMetric(newMetrics[0]);
+    setTab('project');
+    setStatusMessage(
+      parsedResult.skippedRows > 0
+        ? `Imported ${obs.length} measurements; skipped ${parsedResult.skippedRows} invalid or unmatched rows`
+        : `Imported ${obs.length} measurements`
+    );
+  };
+
+  const handleWorkspaceDrop = async (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    setIsDraggingFile(false);
+    const files = Array.from(e.dataTransfer.files);
+    if (files.length === 0) return;
+
+    for (const file of files) {
+      const lower = file.name.toLowerCase();
+      const text = await file.text();
+      if (lower.endsWith('.json') || lower.endsWith('.aip')) {
+        try {
+          const parsed: unknown = JSON.parse(text);
+          if (isProjectDataset(parsed)) loadProjectDataset(parsed);
+          else setStatusMessage('Invalid project JSON structure');
+        } catch {
+          setStatusMessage('Invalid JSON');
+        }
+      } else if (lower.endsWith('.gb') || lower.endsWith('.gbk') || lower.endsWith('.genbank')) {
+        importGenBankPayload(activeComponent.candidateId, text);
+      } else if (lower.endsWith('.csv') || lower.endsWith('.tsv')) {
+        importMeasurementsPayload(text);
+      } else if (lower.endsWith('.pdb') || lower.endsWith('.ent')) {
+        const parsed = parsePdbText(text);
+        if (parsed.chains.length === 0) {
+          setStatusMessage(`No polymer chains found in ${file.name}`);
+          continue;
+        }
+        const chain =
+          parsed.chains.includes(activeComponent.chainRole ?? 'H')
+            ? (activeComponent.chainRole ?? 'H')
+            : parsed.chains[0] ?? 'A';
+        const memUrl = `mem://drop-${Date.now()}-${file.name}`;
+        const label = file.name.replace(/\.(pdb|ent)$/i, '');
+        setCustomPdbCache((prev) => ({ ...prev, [memUrl]: text }));
+        setProject((prev) => ({
+          ...prev,
+          structures: [
+            ...prev.structures.filter((s) => s.componentId !== activeComponent.id),
+            {
+              id: `str-drop-${Date.now()}`,
+              candidateId: activeComponent.candidateId,
+              componentId: activeComponent.id,
+              label,
+              pdbUrl: memUrl,
+              origin: 'Experimental',
+              chain,
+              defaultStyle: 'Cartoon',
+              embeddedPdb: text,
+            },
+          ],
+        }));
+        setStatusMessage(`Loaded ${file.name} (${chain})`);
+      } else if (lower.endsWith('.fasta') || lower.endsWith('.fa') || lower.endsWith('.txt')) {
+        const entries = parseFastaText(text);
+        if (entries.length === 0) continue;
+        const candId = `cand-drop-${Date.now()}`;
+        const candLabel = file.name.replace(/\.(fasta|fa|txt)$/i, '');
+        const newComps = entries.map((entry, idx) => {
+          const h = entry.header.toLowerCase();
+          const role: 'H' | 'L' | undefined = entry.kind === 'AA'
+            ? /\b(heavy|vh|hc)\b/.test(h) ? 'H'
+              : /\b(light|vl|lc|kappa|lambda)\b/.test(h) ? 'L'
+                : undefined
+            : undefined;
+          return {
+            id: `comp-drop-${Date.now()}-${idx}`,
+            candidateId: candId,
+            label: entry.header.slice(0, 28),
+            kind: entry.kind,
+            chainRole: role,
+            sequence: entry.sequence,
+          };
+        });
+        let newMeas: MeasurementObservation[] = [];
+        const heavy = newComps.find((c) => c.kind === 'AA' && c.chainRole === 'H');
+        const light = newComps.find((c) => c.kind === 'AA' && c.chainRole === 'L');
+        if (heavy && light) {
+          newMeas = makeAntibodyDerivedMetrics(candId, heavy.sequence, light.sequence);
+        }
+        setProject((prev) => ({
+          ...prev,
+          candidates: [...prev.candidates, { id: candId, label: candLabel }],
+          components: [...prev.components, ...newComps],
+          measurements: [...prev.measurements, ...newMeas],
+        }));
+        setSelectedComponentId(newComps[0].id);
+        setPosition(1);
+        setTab('project');
+        setStatusMessage(`Imported ${newComps.length} seq`);
+      }
+    }
+  };
+
+  if (!projectHydrated) {
+    return (
+      <main className="flex min-h-screen items-center justify-center text-sm text-[var(--secondary)]">
+        Restoring local workspace…
+      </main>
+    );
+  }
+
+  return (
+    <div
+      className="wv-shell"
+      onDragOver={(e) => {
+        if (e.dataTransfer.types.includes('Files')) {
+          e.preventDefault();
+          if (!isDraggingFile) setIsDraggingFile(true);
+        }
+      }}
+      onDragLeave={(e) => {
+        if (e.currentTarget === e.target) setIsDraggingFile(false);
+      }}
+      onDrop={(e) => void handleWorkspaceDrop(e)}
+    >
+      {isDraggingFile && <div className="wv-drop-overlay">Drop FASTA / GB / PDB / CSV / JSON</div>}
+      {/* Header Chrome Matching WebView */}
+      <header className="wv-header">
+        <span className="brand">Antibody Insight</span>
+
+        <div className="wv-tabs" role="tablist" aria-label="Workspace tabs">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === 'project'}
+            onClick={() => setTab('project')}
+          >
+            Project
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === 'library'}
+            onClick={() => setTab('library')}
+          >
+            Library
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === 'design'}
+            onClick={() => setTab('design')}
+          >
+            Design
+          </button>
+        </div>
+
+        <button
+          type="button"
+          id="projectTitle"
+          className="project-pill"
+          title={`${project.subtitle} (click to switch)`}
+          onClick={() => setDialog({ type: 'example' })}
+        >
+          <span>{project.title}</span>
+          <span className="text-[10px] text-[var(--secondary)]">▾</span>
+        </button>
+
+        <nav className="wv-nav" aria-label="Workspace actions">
+          <button
+            type="button"
+            onClick={() => setDialog({ type: 'import' })}
+            title="Import FASTA or PDB"
+          >
+            Import
+          </button>
+
+          <input
+            ref={openJsonInputRef}
+            type="file"
+            accept=".json,.aip"
+            className="hidden"
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              e.target.value = '';
+              if (!f) return;
+              void f.text().then((txt) => {
+                try {
+                  const parsed: unknown = JSON.parse(txt);
+                  if (isProjectDataset(parsed)) {
+                    loadProjectDataset(parsed);
+                  } else {
+                    setStatusMessage('Invalid project JSON structure');
+                  }
+                } catch {
+                  setStatusMessage('Invalid project JSON file');
+                }
+              });
+            }}
+          />
+
+          <div ref={menuWrapRef} className="wv-menu-wrap">
+            <button
+              type="button"
+              aria-haspopup="menu"
+              aria-expanded={menuOpen}
+              onClick={() => setMenuOpen((o) => !o)}
+            >
+              Menu ▾
+            </button>
+            {menuOpen && (
+              <div className="wv-menu" role="menu">
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    handleNewBlankProject();
+                  }}
+                >
+                  <span>New project</span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    openJsonInputRef.current?.click();
+                  }}
+                >
+                  <span>Open JSON…</span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    setDialog({ type: 'example' });
+                  }}
+                >
+                  <span>Switch example…</span>
+                </button>
+                <div className="wv-menu-divider" />
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    handleExportProjectJson();
+                  }}
+                >
+                  <span>Export JSON</span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    handleExportFasta();
+                  }}
+                >
+                  <span>Export FASTA</span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    handleExportCsv();
+                  }}
+                >
+                  <span>Results CSV</span>
+                </button>
+                <div className="wv-menu-divider" />
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    setDialog({ type: 'bookmarks' });
+                  }}
+                >
+                  <span>Bookmarks…</span>
+                  {bookmarks.length > 0 && (
+                    <span className="text-[10.5px] text-[var(--secondary)] tabular-nums">
+                      {bookmarks.length}
+                    </span>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    setDialog({ type: 'note' });
+                  }}
+                >
+                  <span>Project note</span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    setDialog({ type: 'view' });
+                  }}
+                >
+                  <span>Layout & panes</span>
+                </button>
+              </div>
+            )}
+          </div>
+
+          <button
+            type="button"
+            id="themeToggle"
+            className="btn-ghost"
+            aria-label="Toggle dark theme"
+            aria-pressed={theme === 'dark'}
+            title={theme === 'dark' ? 'Light theme' : 'Dark theme'}
+            onClick={() => setTheme((t) => (t === 'light' ? 'dark' : 'light'))}
+          >
+            {theme === 'dark' ? '☀' : '☾'}
+          </button>
+        </nav>
+      </header>
+
+      {/* Main 4-Pane Project Workspace */}
+      {tab === 'project' && (
+        <main
+          ref={workspaceRef}
+          id="workspace"
+          className={maximizedPane ? 'has-maximized' : undefined}
+          style={
+            maximizedPane
+              ? undefined
+              : {
+                  gridTemplateColumns: `minmax(0, ${splitWidthPct}fr) 7px minmax(0, ${
+                    100 - splitWidthPct
+                  }fr)`,
+                  gridTemplateRows: `minmax(0, ${splitHeightPct}fr) 7px minmax(0, ${
+                    100 - splitHeightPct
+                  }fr)`,
+                }
+          }
+        >
+          {/* Top-Left: Antibodies */}
+          {isVisible('antibodies') && (
+            <div style={{ gridColumn: maximizedPane ? '1' : '1', gridRow: maximizedPane ? '1' : '1', minWidth: 0, minHeight: 0, display: 'flex' }}>
+              <AntibodiesPane
+                key={projectGeneration}
+                project={project}
+                selectedComponentId={activeComponent.id}
+                selectedCandidateId={activeComponent.candidateId}
+                visibleMetrics={visibleMetrics}
+                theme={theme}
+                tapReference={tapReference}
+                isMaximized={maximizedPane === 'antibodies'}
+                onSelectComponent={handleSelectComponent}
+                onOpenColumns={() => setDialog({ type: 'columns' })}
+                onOpenRecords={() => setDialog({ type: 'records' })}
+                onOpenCandidateDetails={(cand) =>
+                  setDialog({ type: 'candidateDetails', candidate: cand })
+                }
+                onToggleMaximize={() =>
+                  setMaximizedPane((p) => (p === 'antibodies' ? null : 'antibodies'))
+                }
+              />
+            </div>
+          )}
+
+          {/* Vertical Splitter */}
+          {!maximizedPane && (
+            <button
+              type="button"
+              className="splitter splitter-col"
+              style={{ gridColumn: '2', gridRow: '1 / 4' }}
+              aria-label="Resize left and right columns"
+              onMouseDown={(e) => startDrag('col', e)}
+            />
+          )}
+
+          {/* Top-Right: Sequences */}
+          {isVisible('sequences') && (
+            <div style={{ gridColumn: maximizedPane ? '1' : '3', gridRow: maximizedPane ? '1' : '1', minWidth: 0, minHeight: 0, display: 'flex' }}>
+              <SequencesPane
+                key={projectGeneration}
+                project={project}
+                component={activeComponent}
+                compareComponent={compareComponent}
+                position={position}
+                scheme={scheme}
+                theme={theme}
+                showDomains={showDomains}
+                inspectedReferenceActive={Boolean(inspectedRefSnapshot)}
+                isMaximized={maximizedPane === 'sequences'}
+                interfaceSeqPositions={interfacePositions}
+                onChangePosition={setPosition}
+                onChangeCompare={setCompareComponentId}
+                onChangeScheme={setScheme}
+                onToggleDomains={() => setShowDomains((p) => !p)}
+                onInspectAlignedReference={handleInspectAlignedReference}
+                onOpenInDesign={(compId) => {
+                  setSelectedComponentId(compId);
+                  setTab('design');
+                }}
+                onJumpToLinkedDna={handleJumpToLinkedDna}
+                onJumpToLinkedProtein={handleJumpToLinkedProtein}
+                onToggleMaximize={() =>
+                  setMaximizedPane((p) => (p === 'sequences' ? null : 'sequences'))
+                }
+              />
+            </div>
+          )}
+
+          {/* Horizontal Splitter */}
+          {!maximizedPane && (
+            <button
+              type="button"
+              className="splitter splitter-row"
+              style={{ gridColumn: '1 / 4', gridRow: '2' }}
+              aria-label="Resize top and bottom rows"
+              onMouseDown={(e) => startDrag('row', e)}
+            />
+          )}
+
+          {/* Bottom-Left: Plots */}
+          {isVisible('plots') && (
+            <div style={{ gridColumn: maximizedPane ? '1' : '1', gridRow: maximizedPane ? '1' : '3', minWidth: 0, minHeight: 0, display: 'flex' }}>
+              <PlotsPane
+                key={projectGeneration}
+                project={project}
+                selectedCandidateId={activeComponent.candidateId}
+                selectedMetric={selectedMetric}
+                theme={theme}
+                tapReference={tapReference}
+                isMaximized={maximizedPane === 'plots'}
+                onChangeMetric={setSelectedMetric}
+                onSelectCandidate={handleSelectCandidate}
+                onOpenRecords={() => setDialog({ type: 'records' })}
+                onOpenReference={() => setDialog({ type: 'reference' })}
+                onToggleMaximize={() =>
+                  setMaximizedPane((p) => (p === 'plots' ? null : 'plots'))
+                }
+              />
+            </div>
+          )}
+
+          {/* Bottom-Right: Structures */}
+          {isVisible('structures') && (
+            <div style={{ gridColumn: maximizedPane ? '1' : '3', gridRow: maximizedPane ? '1' : '3', minWidth: 0, minHeight: 0, display: 'flex' }}>
+              <StructuresPane
+                key={projectGeneration}
+                project={project}
+                component={activeComponent}
+                compareComponent={compareComponent}
+                position={position}
+                scheme={scheme}
+                theme={theme}
+                showOverlay={showOverlay}
+                isMaximized={maximizedPane === 'structures'}
+                onChangePosition={setPosition}
+                onToggleOverlay={() => setShowOverlay((p) => !p)}
+                onOpenStructureValues={(binding, sapTotal) =>
+                  setDialog({ type: 'structureValues', binding, sapTotal })
+                }
+                onToggleMaximize={() =>
+                  setMaximizedPane((p) => (p === 'structures' ? null : 'structures'))
+                }
+                onInterfaceSeqPositionsChange={setInterfacePositions}
+                customPdbCache={customPdbCache}
+              />
+            </div>
+          )}
+        </main>
+      )}
+
+      {/* Library Workspace Tab */}
+      {tab === 'library' && (
+        <LibraryWorkspace
+          key={projectGeneration}
+          project={project}
+          parts={libraryParts}
+          onAddPart={(part) => {
+            const hash = Math.abs(
+              part.sequence.split('').reduce((a, c) => ((a << 5) - a + c.charCodeAt(0)) | 0, 0)
+            )
+              .toString(16)
+              .padStart(8, '0');
+            setLibraryParts((prev) => [
+              {
+                ...part,
+                id: `lib-${Date.now()}`,
+                sha256Short: hash,
+                createdAt: new Date().toISOString().slice(0, 10),
+              },
+              ...prev,
+            ]);
+            setStatusMessage(`Registered Library part "${part.name}"`);
+          }}
+          onUpdatePart={(id, patch) => {
+            setLibraryParts((prev) =>
+              prev.map((p) => (p.id === id ? { ...p, ...patch } : p))
+            );
+            setStatusMessage('Updated Library part details');
+          }}
+          onDeletePart={(id) => {
+            setLibraryParts((prev) => prev.filter((p) => p.id !== id));
+            setStatusMessage('Deleted Library part');
+          }}
+          onCompareInSequences={(part, targetCompId) => {
+            const tempId = `lib-cmp-${part.id}`;
+            setProject((prev) => {
+              const withoutTemp = prev.components.filter((c) => c.id !== tempId);
+              return {
+                ...prev,
+                components: [
+                  ...withoutTemp,
+                  {
+                    id: tempId,
+                    candidateId: prev.candidates[0]?.id ?? 'c099',
+                    label: `Library: ${part.name}`,
+                    kind: part.kind,
+                    sequence: part.sequence,
+                  },
+                ],
+              };
+            });
+            setSelectedComponentId(targetCompId);
+            setCompareComponentId(tempId);
+            setTab('project');
+            setStatusMessage(`Comparing Library part "${part.name}" in Sequences`);
+          }}
+          onUseInProject={(part, candidateId, label) => {
+            const newId = `comp-${Date.now()}`;
+            setProject((prev) => ({
+              ...prev,
+              components: [
+                ...prev.components,
+                {
+                  id: newId,
+                  candidateId,
+                  label,
+                  kind: part.kind,
+                  sequence: part.sequence,
+                },
+              ],
+            }));
+            setSelectedComponentId(newId);
+            setTab('project');
+            setStatusMessage(`Added "${label}" from Library to Project`);
+          }}
+        />
+      )}
+
+      {/* Design EXT Tab */}
+      {tab === 'design' && (
+        <DesignWorkspace
+          key={projectGeneration}
+          project={project}
+          parts={libraryParts}
+          initialBaseComponentId={activeComponent.id}
+          onAddComponentToProject={(candidateId, label, kind, sequence, note, baseComponentId) => {
+            const baseComp =
+              project.components.find((c) => c.id === baseComponentId) ?? activeComponent;
+            const ts = Date.now();
+            const newCompId = `design-${ts}`;
+
+            if (candidateId === '__new__') {
+              const newCandId = `cand-design-${ts}`;
+              const newCandLabel = label.trim() || `${baseComp.label} var`;
+              const basePartner = project.components.find(
+                (c) =>
+                  c.candidateId === baseComp.candidateId &&
+                  c.kind === 'AA' &&
+                  c.chainRole &&
+                  c.chainRole !== baseComp.chainRole
+              );
+              const clonedPartnerId = basePartner ? `design-partner-${ts}` : undefined;
+              const newComps: ProjectDataset['components'] = [
+                {
+                  id: newCompId,
+                  candidateId: newCandId,
+                  label: baseComp.chainRole === 'L' ? 'Light chain' : baseComp.label,
+                  kind,
+                  chainRole: baseComp.chainRole ?? 'H',
+                  sequence,
+                },
+              ];
+              if (basePartner && clonedPartnerId) {
+                newComps.push({
+                  ...basePartner,
+                  id: clonedPartnerId,
+                  candidateId: newCandId,
+                });
+              }
+              const heavySeq =
+                baseComp.chainRole === 'L' ? (basePartner?.sequence ?? '') : sequence;
+              const lightSeq =
+                baseComp.chainRole === 'L' ? sequence : (basePartner?.sequence ?? '');
+              const derived =
+                kind === 'AA' && heavySeq && lightSeq
+                  ? makeAntibodyDerivedMetrics(newCandId, heavySeq, lightSeq)
+                  : [];
+
+              const parentStruct =
+                project.structures.find((s) => s.componentId === baseComp.id) ??
+                project.structures.find((s) => s.candidateId === baseComp.candidateId);
+              const newStructures = parentStruct
+                ? [
+                    {
+                      ...parentStruct,
+                      id: `str-design-${ts}`,
+                      candidateId: newCandId,
+                      componentId: newCompId,
+                      label: `${parentStruct.label}*`,
+                    },
+                  ]
+                : [];
+
+              setProject((prev) => ({
+                ...prev,
+                candidates: [
+                  ...prev.candidates,
+                  {
+                    id: newCandId,
+                    label: newCandLabel,
+                    format:
+                      project.candidates.find((c) => c.id === baseComp.candidateId)?.format ?? 'Fab',
+                    source: 'Design',
+                    notes: note || `Derived from ${baseComp.label}`,
+                  },
+                ],
+                components: [...prev.components, ...newComps],
+                measurements: [...prev.measurements, ...derived],
+                structures: [...prev.structures, ...newStructures],
+              }));
+              setVisibleMetrics((prev) => [...new Set([...prev, ...derived.map((item) => item.metric)])]);
+              setSelectedComponentId(newCompId);
+              setCompareComponentId(baseComp.id);
+              setTab('project');
+              setStatusMessage(`Saved candidate "${newCandLabel}"${note ? ` (${note})` : ''}`);
+              return;
+            }
+
+            setProject((prev) => ({
+              ...prev,
+              components: [
+                ...prev.components,
+                {
+                  id: newCompId,
+                  candidateId,
+                  label,
+                  kind,
+                  chainRole: baseComp.chainRole,
+                  sequence,
+                },
+              ],
+            }));
+            setSelectedComponentId(newCompId);
+            setCompareComponentId(baseComp.id);
+            setTab('project');
+            setStatusMessage(`Saved "${label}"${note ? ` (${note})` : ''}`);
+          }}
+          onOpenInSequences={(compId) => {
+            setSelectedComponentId(compId);
+            setTab('project');
+          }}
+          onViewBaseStructure={(compId) => {
+            setSelectedComponentId(compId);
+            setTab('project');
+          }}
+        />
+      )}
+
+      {/* Footer */}
+      <footer className="wv-footer">
+        <span id="activeContext">
+          {activeCandidate?.label} · {activeComponent.label} · pos {position} (
+          {activeComponent.sequence[position - 1]})
+          {activeNumbered
+            ? ` · ${scheme.toUpperCase()} ${activeNumbered.schemePos} (${activeNumbered.region})`
+            : ''}
+        </span>
+        <span id="status" role="status">
+          {statusMessage}
+        </span>
+      </footer>
+
+      {/* Modal Dialogs */}
+      <WebViewDialogs
+        dialog={dialog}
+        project={project}
+        allMetrics={allMetrics}
+        visibleMetrics={visibleMetrics}
+        hiddenPanes={hiddenPanes}
+        tapReference={tapReference}
+        bookmarks={bookmarks}
+        onClose={() => setDialog(null)}
+        onSwitchProject={(id) => {
+          loadProjectDataset(
+            id === 'synthetic-example'
+              ? createSyntheticExampleProject()
+              : createPublicMaturationProject()
+          );
+        }}
+        onToggleMetricColumn={(metric) => {
+          setVisibleMetrics((prev) =>
+            prev.includes(metric) ? prev.filter((m) => m !== metric) : [...prev, metric]
+          );
+        }}
+        onTogglePaneVisibility={(pane) => {
+          setHiddenPanes((prev) =>
+            prev.includes(pane) ? prev.filter((p) => p !== pane) : [...prev, pane]
+          );
+        }}
+        onResetLayout={() => {
+          setSplitWidthPct(39);
+          setSplitHeightPct(44);
+          setHiddenPanes([]);
+          setMaximizedPane(null);
+        }}
+        onSaveProjectNote={(note) => {
+          setProject((prev) => ({ ...prev, note }));
+          setStatusMessage('Saved project note');
+        }}
+        onSaveCandidateDetails={(id, patch: Partial<CandidateRecord>) => {
+          setProject((prev) => ({
+            ...prev,
+            candidates: prev.candidates.map((c) => (c.id === id ? { ...c, ...patch } : c)),
+          }));
+          setStatusMessage('Saved candidate molecular details');
+        }}
+        onAddMeasurement={(obs: Omit<MeasurementObservation, 'id'>) => {
+          setProject((prev) => ({
+            ...prev,
+            measurements: [
+              ...prev.measurements,
+              { ...obs, id: `obs-${Date.now()}` },
+            ],
+          }));
+          setSelectedMetric(obs.metric);
+          setStatusMessage(`Added ${obs.metric} = ${obs.value} ${obs.unit}`);
+        }}
+        onAddBookmark={(name) => {
+          setBookmarks((prev) => [
+            {
+              id: `bm-${Date.now()}`,
+              name,
+              projectId: project.id,
+              componentId: activeComponent.id,
+              compareComponentId: compareComponentId || undefined,
+              position,
+              metric: selectedMetric,
+              showDomains,
+              showOverlay,
+              createdAt: new Date().toLocaleDateString(),
+            },
+            ...prev,
+          ]);
+          setStatusMessage(`Saved bookmark "${name}"`);
+        }}
+        onRestoreBookmark={(bm) => {
+          const targetProject = bm.projectId === project.id
+            ? project
+            : bm.projectId === 'synthetic-example'
+              ? createSyntheticExampleProject()
+              : bm.projectId === 'public-maturation-pair'
+                ? createPublicMaturationProject()
+                : null;
+          if (!targetProject) {
+            setStatusMessage(`Bookmark "${bm.name}" belongs to an unavailable project`);
+            return;
+          }
+          const component = targetProject.components.find((item) => item.id === bm.componentId);
+          if (!component) {
+            setStatusMessage(`Bookmark "${bm.name}" no longer matches its sequence`);
+            return;
+          }
+          const compare = targetProject.components.find((item) => item.id === bm.compareComponentId);
+          if (targetProject.id !== project.id) loadProjectDataset(targetProject);
+          setSelectedComponentId(bm.componentId);
+          setCompareComponentId(compare && compare.kind === component.kind ? compare.id : '');
+          setPosition(Math.max(1, Math.min(component.sequence.length || 1, bm.position || 1)));
+          setSelectedMetric(targetProject.measurements.some((row) => row.metric === bm.metric)
+            ? bm.metric
+            : targetProject.defaultMetric);
+          setShowDomains(bm.showDomains);
+          setShowOverlay(Boolean(compare) && bm.showOverlay);
+          setStatusMessage(`Restored bookmark "${bm.name}"`);
+        }}
+        onDeleteBookmark={(id) =>
+          setBookmarks((prev) => prev.filter((b) => b.id !== id))
+        }
+        onImportFasta={(candidateId, label, kind: SequenceKind, sequence) => {
+          const newId = `imp-${Date.now()}`;
+          setProject((prev) => ({
+            ...prev,
+            components: [
+              ...prev.components,
+              { id: newId, candidateId, label, kind, sequence },
+            ],
+          }));
+          setSelectedComponentId(newId);
+          setPosition(1);
+          setStatusMessage(`Imported ${label} (${sequence.length} ${kind})`);
+        }}
+        onImportGenBank={(candidateId, text) => {
+          importGenBankPayload(candidateId, text);
+        }}
+        onImportMeasurements={(text) => {
+          importMeasurementsPayload(text);
+        }}
+        onImportPdb={(componentId, label, chain, pdbText) => {
+          const comp = project.components.find((c) => c.id === componentId);
+          if (!comp) return;
+          const parsedPdb = parsePdbText(pdbText);
+          if (!parsedPdb.chains.includes(chain)) {
+            setStatusMessage(`Chain ${chain} is not present in ${label}`);
+            return;
+          }
+          const memUrl = `mem://imported-${Date.now()}.pdb`;
+          setCustomPdbCache((prev) => ({ ...prev, [memUrl]: pdbText }));
+          setProject((prev) => ({
+            ...prev,
+            structures: [
+              ...prev.structures.filter((s) => s.componentId !== componentId),
+              {
+                id: `str-imp-${Date.now()}`,
+                candidateId: comp.candidateId,
+                componentId,
+                label,
+                pdbUrl: memUrl,
+                origin: 'Experimental',
+                chain,
+                defaultStyle: 'Cartoon',
+                embeddedPdb: pdbText,
+              },
+            ],
+          }));
+          setSelectedComponentId(componentId);
+          setStatusMessage(`Bound local PDB "${label}" (Chain ${chain})`);
+        }}
+      />
+    </div>
+  );
+}
+
+export default App;

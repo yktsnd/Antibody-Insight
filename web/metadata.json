@@ -1,0 +1,6 @@
+{
+  "name": "Antibody Insight",
+  "description": "Researcher-first therapeutic antibody discovery, sequence engineering, structural biology, TAP developability, expression analysis, and evidence-linked decision workbench.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
