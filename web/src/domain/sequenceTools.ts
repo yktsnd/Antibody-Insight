@@ -145,6 +145,8 @@ export function reverseComplement(dna: string): string {
  * using the locally bundled Immunum WebAssembly engine. Residues outside confidently
  * numbered variable domains remain unassigned.
  */
+const numberingCache = new Map<string, NumberedResidue[]>();
+
 export function numberAntibodySequence(
   sequence: string,
   chainRole: 'H' | 'L' | 'Peptide' | 'Plasmid' | undefined,
@@ -162,6 +164,10 @@ export function numberAntibodySequence(
   if (!numberingWasmReady || seq.length < 30 || chainRole === 'Peptide' || chainRole === 'Plasmid') {
     return unassigned();
   }
+
+  const cacheKey = `${scheme}:${chainRole ?? 'any'}:${seq}`;
+  const cached = numberingCache.get(cacheKey);
+  if (cached) return cached;
 
   const allowedChains = chainRole === 'H' ? ['H'] : chainRole === 'L' ? ['K', 'L'] : ['H', 'K', 'L'];
   const annotator = new Annotator(allowedChains, scheme);
@@ -216,6 +222,8 @@ export function numberAntibodySequence(
   } finally {
     annotator.free();
   }
+  if (numberingCache.size > 400) numberingCache.clear();
+  numberingCache.set(cacheKey, output);
   return output;
 }
 
@@ -851,6 +859,17 @@ export function mapPositionOnComponentSwitch(
   }
   // Different molecule coordinates are never carried over as if they matched.
   return 1;
+}
+
+export function areComponentsComparable(
+  a: SequenceComponent,
+  b: SequenceComponent
+): boolean {
+  if (a.id === b.id || a.kind !== b.kind) return false;
+  if (a.chainRole || b.chainRole) {
+    return a.chainRole === b.chainRole;
+  }
+  return true;
 }
 
 export function parseGenBankText(text: string): {

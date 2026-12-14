@@ -1,4 +1,6 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
+import { parseFastaText } from '../../domain/sequenceTools';
+import { getMetricGlossaryEntry } from '../../domain/webviewData';
 import type {
   BookmarkItem,
   CandidateRecord,
@@ -39,10 +41,16 @@ interface WebViewDialogsProps {
   onSaveProjectNote: (note: string) => void;
   onSaveCandidateDetails: (id: string, patch: Partial<CandidateRecord>) => void;
   onAddMeasurement: (obs: Omit<MeasurementObservation, 'id'>) => void;
+  onDeleteMeasurement: (id: string) => void;
   onAddBookmark: (name: string) => void;
   onRestoreBookmark: (bm: BookmarkItem) => void;
   onDeleteBookmark: (id: string) => void;
-  onImportFasta: (candidateId: string, label: string, kind: SequenceKind, seq: string) => void;
+  onImportFasta: (
+    candidateId: string,
+    label: string,
+    kind: 'auto' | SequenceKind,
+    rawText: string
+  ) => void;
   onImportGenBank: (candidateId: string, text: string) => void;
   onImportPdb: (componentId: string, label: string, chain: string, pdbText: string) => void;
   onImportMeasurements: (text: string) => void;
@@ -64,6 +72,7 @@ export const WebViewDialogs: React.FC<WebViewDialogsProps> = ({
   onSaveProjectNote,
   onSaveCandidateDetails,
   onAddMeasurement,
+  onDeleteMeasurement,
   onAddBookmark,
   onRestoreBookmark,
   onDeleteBookmark,
@@ -75,6 +84,7 @@ export const WebViewDialogs: React.FC<WebViewDialogsProps> = ({
   const [noteDraft, setNoteDraft] = useState(project.note);
   const [bmName, setBmName] = useState('');
   const [refSearch, setRefSearch] = useState('');
+  const [recordsSearch, setRecordsSearch] = useState('');
   const [selectedDistIdx, setSelectedDistIdx] = useState(0);
 
   // Manual observation entry state
@@ -87,10 +97,11 @@ export const WebViewDialogs: React.FC<WebViewDialogsProps> = ({
 
   // Import state
   const [importKind, setImportKind] = useState<'fasta' | 'gb' | 'pdb' | 'csv'>('fasta');
-  const [importCandId, setImportCandId] = useState(project.candidates[0]?.id ?? '');
+  const [importCandId, setImportCandId] = useState(project.candidates[0]?.id ?? '__auto__');
+  const [candManuallyPicked, setCandManuallyPicked] = useState(false);
   const [importCompId, setImportCompId] = useState(project.defaultComponentId);
   const [importLabel, setImportLabel] = useState('Imported chain');
-  const [importMolKind, setImportMolKind] = useState<SequenceKind>('AA');
+  const [importMolKind, setImportMolKind] = useState<'auto' | SequenceKind>('auto');
   const [importChain, setImportChain] = useState('H');
   const [importText, setImportText] = useState('');
 
@@ -101,7 +112,40 @@ export const WebViewDialogs: React.FC<WebViewDialogsProps> = ({
     if (dialog?.type === 'note') setNoteDraft(project.note);
     if (dialog?.type === 'candidateDetails') setCandDraft(dialog.candidate);
     if (dialog?.type === 'bookmarks') setBmName('');
-  }, [dialog, project.note]);
+    if (dialog?.type === 'records') {
+      setRecordsSearch('');
+      setObsCandId((prev) =>
+        project.candidates.some((c) => c.id === prev) ? prev : (project.candidates[0]?.id ?? '')
+      );
+      setObsMetric((prev) =>
+        prev || project.defaultMetric || allMetrics[0] || ''
+      );
+    }
+    if (dialog?.type === 'import') {
+      setCandManuallyPicked(false);
+      setImportCandId((prev) =>
+        prev === '__auto__' || project.candidates.some((c) => c.id === prev)
+          ? prev
+          : (project.candidates[0]?.id ?? '__auto__')
+      );
+      const aaComps = project.components.filter((c) => c.kind === 'AA');
+      setImportCompId((prev) =>
+        aaComps.some((c) => c.id === prev)
+          ? prev
+          : (aaComps[0]?.id ?? project.defaultComponentId ?? '')
+      );
+    }
+  }, [dialog, project.note, project.candidates, project.components, project.defaultMetric, project.defaultComponentId, allMetrics]);
+
+  const parsedFastaPreview = useMemo(() => {
+    if (dialog?.type !== 'import' || importKind !== 'fasta') return [];
+    const trimmed = importText.trim();
+    if (!trimmed) return [];
+    const normalized = trimmed.includes('>')
+      ? trimmed
+      : `>${importLabel.trim() || 'Imported'}\n${trimmed}`;
+    return parseFastaText(normalized);
+  }, [dialog, importKind, importText, importLabel]);
 
   React.useEffect(() => {
     if (!dialog) return;
@@ -130,7 +174,7 @@ export const WebViewDialogs: React.FC<WebViewDialogsProps> = ({
             {dialog.type === 'columns' && 'Columns'}
             {dialog.type === 'view' && 'Layout'}
             {dialog.type === 'records' && 'Records'}
-            {dialog.type === 'reference' && 'TAP-2 Reference (n=664)'}
+            {dialog.type === 'reference' && 'Clinical Benchmark · TAP-2 (n=664)'}
             {dialog.type === 'structureValues' && 'Structure Info'}
             {dialog.type === 'bookmarks' && 'Bookmarks'}
             {dialog.type === 'note' && 'Note'}
@@ -220,7 +264,12 @@ export const WebViewDialogs: React.FC<WebViewDialogsProps> = ({
                       else if (lower.endsWith('.gb') || lower.endsWith('.gbk') || lower.endsWith('.genbank')) setImportKind('gb');
                       else if (lower.endsWith('.csv') || lower.endsWith('.tsv')) setImportKind('csv');
                       else setImportKind('fasta');
-                      void f.text().then((t) => setImportText(t));
+                      void f.text().then((t) => {
+                        setImportText(t);
+                        if (!candManuallyPicked && (t.match(/^>/gm)?.length ?? 0) >= 2) {
+                          setImportCandId('__auto__');
+                        }
+                      });
                     }}
                   />
                   <span className="inline-block px-2 py-1 border border-[var(--line)] bg-[var(--subtle)] hover:bg-[var(--hover)] rounded text-[12px]">
@@ -236,8 +285,12 @@ export const WebViewDialogs: React.FC<WebViewDialogsProps> = ({
                     <select
                       className="w-full min-w-0"
                       value={importCandId}
-                      onChange={(e) => setImportCandId(e.target.value)}
+                      onChange={(e) => {
+                        setCandManuallyPicked(true);
+                        setImportCandId(e.target.value);
+                      }}
                     >
+                      <option value="__auto__">+ New candidate(s) from FASTA</option>
                       {project.candidates.map((c) => (
                         <option key={c.id} value={c.id}>
                           {c.label}
@@ -250,6 +303,8 @@ export const WebViewDialogs: React.FC<WebViewDialogsProps> = ({
                     <input
                       className="w-full min-w-0"
                       value={importLabel}
+                      disabled={parsedFastaPreview.length > 1}
+                      placeholder={parsedFastaPreview.length > 1 ? 'From FASTA headers' : 'Chain label'}
                       onChange={(e) => setImportLabel(e.target.value)}
                     />
                   </label>
@@ -258,8 +313,9 @@ export const WebViewDialogs: React.FC<WebViewDialogsProps> = ({
                     <select
                       className="w-full min-w-0"
                       value={importMolKind}
-                      onChange={(e) => setImportMolKind(e.target.value as SequenceKind)}
+                      onChange={(e) => setImportMolKind(e.target.value as 'auto' | SequenceKind)}
                     >
+                      <option value="auto">Auto</option>
                       <option value="AA">AA</option>
                       <option value="DNA">DNA</option>
                     </select>
@@ -273,7 +329,7 @@ export const WebViewDialogs: React.FC<WebViewDialogsProps> = ({
                     <span>Candidate</span>
                     <select
                       className="w-full min-w-0"
-                      value={importCandId}
+                      value={importCandId === '__auto__' ? (project.candidates[0]?.id ?? '') : importCandId}
                       onChange={(e) => setImportCandId(e.target.value)}
                     >
                       {project.candidates.map((c) => (
@@ -332,7 +388,7 @@ export const WebViewDialogs: React.FC<WebViewDialogsProps> = ({
                 className="w-full font-mono text-[11px]"
                 placeholder={
                   importKind === 'fasta'
-                    ? '>Seq\nEVQLV...'
+                    ? '>mAb1_HC\nEVQLV...\n>mAb1_LC\nEIVLT...'
                     : importKind === 'gb'
                       ? 'LOCUS       construct ...\nFEATURES ...\nORIGIN\n  1 atggactgg...'
                       : importKind === 'csv'
@@ -340,34 +396,57 @@ export const WebViewDialogs: React.FC<WebViewDialogsProps> = ({
                         : 'ATOM ...'
                 }
                 value={importText}
-                onChange={(e) => setImportText(e.target.value)}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setImportText(val);
+                  if (
+                    importKind === 'fasta' &&
+                    !candManuallyPicked &&
+                    (val.match(/^>/gm)?.length ?? 0) >= 2
+                  ) {
+                    setImportCandId('__auto__');
+                  }
+                }}
               />
 
-              <div className="strip justify-end">
+              <div className="strip justify-between items-center">
+                <span className="text-[11px] text-[var(--secondary)]">
+                  {importKind === 'fasta' && importText.trim()
+                    ? parsedFastaPreview.length > 0
+                      ? `${parsedFastaPreview.length} sequence${parsedFastaPreview.length > 1 ? 's' : ''} ready`
+                      : 'Invalid FASTA sequence characters'
+                    : ''}
+                </span>
                 <button
                   type="button"
                   className="btn-primary"
-                  disabled={!importText.trim()}
+                  disabled={
+                    !importText.trim() ||
+                    (importKind === 'fasta' && parsedFastaPreview.length === 0)
+                  }
                   onClick={() => {
                     if (importKind === 'fasta') {
-                      const cleaned = importText
-                        .split(/\r?\n/)
-                        .filter((l) => !l.startsWith('>'))
-                        .join('')
-                        .replace(/\s+/g, '')
-                        .toUpperCase();
-                      if (cleaned) {
-                        onImportFasta(importCandId, importLabel, importMolKind, cleaned);
-                        onClose();
-                      }
+                      const rawNormalized = importText.trim().includes('>')
+                        ? importText.trim()
+                        : `>${importLabel.trim() || 'Imported'}\n${importText.trim()}`;
+                      onImportFasta(importCandId, importLabel, importMolKind, rawNormalized);
+                      setImportText('');
+                      onClose();
                     } else if (importKind === 'gb') {
-                      onImportGenBank(importCandId, importText);
+                      const candTarget =
+                        importCandId === '__auto__'
+                          ? (project.candidates[0]?.id ?? '')
+                          : importCandId;
+                      onImportGenBank(candTarget, importText);
+                      setImportText('');
                       onClose();
                     } else if (importKind === 'csv') {
                       onImportMeasurements(importText);
+                      setImportText('');
                       onClose();
                     } else {
                       onImportPdb(importCompId, importLabel, importChain, importText);
+                      setImportText('');
                       onClose();
                     }
                   }}
@@ -381,16 +460,23 @@ export const WebViewDialogs: React.FC<WebViewDialogsProps> = ({
         {/* COLUMNS */}
         {dialog.type === 'columns' && (
           <div className="space-y-1.5 text-[12px]">
-            {allMetrics.map((m) => (
-              <label key={m} className="flex items-center gap-2 py-0.5">
-                <input
-                  type="checkbox"
-                  checked={visibleMetrics.includes(m)}
-                  onChange={() => onToggleMetricColumn(m)}
-                />
-                <span>{m}</span>
-              </label>
-            ))}
+            {allMetrics.map((m) => {
+              const glossary = getMetricGlossaryEntry(m);
+              return (
+                <label key={m} className="flex items-start gap-2 py-0.5" title={glossary.summary}>
+                  <input
+                    type="checkbox"
+                    className="mt-0.5"
+                    checked={visibleMetrics.includes(m)}
+                    onChange={() => onToggleMetricColumn(m)}
+                  />
+                  <span className="grid">
+                    <span className="font-medium">{glossary.shortLabel}</span>
+                    <span className="text-[11px] text-[var(--secondary)]">{glossary.summary}</span>
+                  </span>
+                </label>
+              );
+            })}
           </div>
         )}
 
@@ -418,6 +504,18 @@ export const WebViewDialogs: React.FC<WebViewDialogsProps> = ({
         {/* RECORDS */}
         {dialog.type === 'records' && (
           <div className="space-y-3 text-[12px]">
+            {project.measurements.length > 6 && (
+              <div className="strip !mb-1">
+                <input
+                  type="search"
+                  value={recordsSearch}
+                  onChange={(e) => setRecordsSearch(e.target.value)}
+                  placeholder="Filter candidate or metric…"
+                  aria-label="Filter measurement records"
+                  className="w-full"
+                />
+              </div>
+            )}
             <div className="max-h-60 overflow-auto border border-[var(--line)] rounded">
               <table className="w-full border-collapse text-[11px]">
                 <thead className="sticky top-0 z-[1]">
@@ -427,27 +525,52 @@ export const WebViewDialogs: React.FC<WebViewDialogsProps> = ({
                     <th className="p-1.5 text-right">Value</th>
                     <th className="p-1.5 text-left">Kind</th>
                     <th className="p-1.5 text-left">Source</th>
+                    <th className="p-1.5 text-right" aria-label="Delete" />
                   </tr>
                 </thead>
                 <tbody>
-                  {project.measurements.map((m) => {
-                    const cand = project.candidates.find((c) => c.id === m.candidateId);
-                    return (
-                      <tr key={m.id} className="border-b border-[var(--line)]">
-                        <td className="p-1.5 font-semibold">{cand?.label}</td>
-                        <td className="p-1.5">{m.metric}</td>
-                        <td className="p-1.5 text-right tabular-nums">
-                          {m.value.toLocaleString()} {m.unit}
-                        </td>
-                        <td className="p-1.5">
-                          <span className={`provenance ${m.kind}`}>{m.kind}</span>
-                        </td>
-                        <td className="p-1.5 text-[var(--secondary)]">
-                          {m.conditions || m.source || '—'}
-                        </td>
-                      </tr>
-                    );
-                  })}
+                  {project.measurements
+                    .filter((m) => {
+                      const q = recordsSearch.trim().toLowerCase();
+                      if (!q) return true;
+                      const candLabel =
+                        project.candidates.find((c) => c.id === m.candidateId)?.label ?? '';
+                      return (
+                        candLabel.toLowerCase().includes(q) ||
+                        m.metric.toLowerCase().includes(q) ||
+                        (m.conditions ?? '').toLowerCase().includes(q) ||
+                        (m.source ?? '').toLowerCase().includes(q)
+                      );
+                    })
+                    .map((m) => {
+                      const cand = project.candidates.find((c) => c.id === m.candidateId);
+                      return (
+                        <tr key={m.id} className="border-b border-[var(--line)]">
+                          <td className="p-1.5 font-semibold">{cand?.label}</td>
+                          <td className="p-1.5">{m.metric}</td>
+                          <td className="p-1.5 text-right tabular-nums">
+                            {m.value.toLocaleString()} {m.unit}
+                          </td>
+                          <td className="p-1.5">
+                            <span className={`provenance ${m.kind}`}>{m.kind}</span>
+                          </td>
+                          <td className="p-1.5 text-[var(--secondary)]">
+                            {m.conditions || m.source || '—'}
+                          </td>
+                          <td className="p-1 text-right">
+                            <button
+                              type="button"
+                              className="btn-ghost !px-1.5 !py-0 text-[11px]"
+                              aria-label={`Delete ${cand?.label ?? ''} ${m.metric}`}
+                              title="Remove record"
+                              onClick={() => onDeleteMeasurement(m.id)}
+                            >
+                              ×
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })}
                 </tbody>
               </table>
             </div>
@@ -555,6 +678,8 @@ export const WebViewDialogs: React.FC<WebViewDialogsProps> = ({
                 {(() => {
                   const dist = tapReference.distributions[selectedDistIdx];
                   if (!dist) return null;
+                  const glossary = getMetricGlossaryEntry(dist.metric);
+                  const isSeqReady = dist.kind.trim().toLowerCase() === 'computed';
                   const sorted = [...dist.members].sort((a, b) => a.value - b.value);
                   const min = sorted[0]?.value;
                   const p05 = sorted[Math.floor(sorted.length * 0.05)]?.value;
@@ -566,6 +691,25 @@ export const WebViewDialogs: React.FC<WebViewDialogsProps> = ({
                   );
                   return (
                     <>
+                      <div className="p-2 rounded border border-[var(--line)] bg-[var(--subtle)] space-y-1">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="font-semibold">{glossary.shortLabel}</span>
+                          <span
+                            className={`text-[10.5px] font-semibold px-1.5 py-0.5 rounded border ${
+                              isSeqReady
+                                ? 'border-[var(--accent)] text-[var(--accent)]'
+                                : 'border-[var(--strong-line)] text-[var(--secondary)]'
+                            }`}
+                          >
+                            {isSeqReady
+                              ? 'Auto-computed from sequence'
+                              : 'Requires 3D Fv model (ABodyBuilder2 / CSV)'}
+                          </span>
+                        </div>
+                        <div className="text-[11px] text-[var(--secondary)]">
+                          {glossary.summary}
+                        </div>
+                      </div>
                       <div className="text-[11px] text-[var(--secondary)] tabular-nums">
                         min {min} · P5 {p05} · med {med} · P95 {p95} · max {max} {dist.unit}
                       </div>

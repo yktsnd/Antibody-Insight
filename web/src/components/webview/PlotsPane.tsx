@@ -2,9 +2,15 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Plotly from 'plotly.js-basic-dist-min';
 import { getCandidatePalette } from './AntibodiesPane';
 import {
+  classifyTapValue,
   findComparableTapDistribution,
+  getMetricGlossaryEntry,
   groupMeasurementsByContext,
+  percentileRank,
+  quantile,
+  sortedDistributionValues,
   summarizeMeasurementRows,
+  type TapClassification,
 } from '../../domain/webviewData';
 import type {
   MeasureViewMode,
@@ -13,7 +19,7 @@ import type {
   TapReferencePackage,
 } from '../../domain/webviewTypes';
 
-type PlotStyle = 'bar' | 'dot' | 'box' | 'violin' | 'dist' | 'profile';
+type PlotStyle = 'bar' | 'box' | 'dist' | 'profile';
 
 interface PlotsPaneProps {
   project: ProjectDataset;
@@ -30,16 +36,11 @@ interface PlotsPaneProps {
 }
 
 function shortMetricLabel(metric: string): string {
-  const map: Record<string, string> = {
-    'SARS-CoV-2 pseudovirus neutralization IC50': 'IC50 · WT(B)',
-    'VH Hydropathy (GRAVY)': 'VH GRAVY',
-    'VH Net charge (pH 7.4)': 'VH Charge',
-    'VL Net charge (pH 7.4)': 'VL Charge',
-    'Total CDR Length': 'CDR Length',
-    'SFvCSP': 'SFvCSP',
-    'VH pI': 'VH pI',
-  };
-  return map[metric] ?? metric;
+  return getMetricGlossaryEntry(metric).shortLabel;
+}
+
+function compactMetricLabel(metric: string): string {
+  return getMetricGlossaryEntry(metric).compactLabel;
 }
 
 function matchingTapForMetric(
@@ -61,51 +62,13 @@ function singleContextRows(project: ProjectDataset, metric: string) {
   return contexts.length === 1 ? contexts[0].rows : [];
 }
 
-function quantile(sorted: number[], p: number): number {
-  if (sorted.length === 0) return 0;
-  const idx = (sorted.length - 1) * p;
-  const lo = Math.floor(idx);
-  const hi = Math.ceil(idx);
-  if (lo === hi) return sorted[lo];
-  return sorted[lo] + (sorted[hi] - sorted[lo]) * (idx - lo);
-}
-
-function percentileRank(sorted: number[], val: number): number {
-  if (sorted.length === 0) return 50;
-  let le = 0;
-  for (const v of sorted) {
-    if (v <= val) le++;
-  }
-  return Math.max(1, Math.min(99, Math.round((le / sorted.length) * 100)));
-}
-
-function computeKde(values: number[], steps = 64): Array<{ v: number; d: number }> {
-  if (values.length === 0) return [];
-  const sorted = [...values].sort((a, b) => a - b);
-  const min = sorted[0];
-  const max = sorted[sorted.length - 1];
-  const mean = values.reduce((s, x) => s + x, 0) / values.length;
-  const sd = Math.sqrt(
-    values.reduce((s, x) => s + (x - mean) ** 2, 0) / Math.max(1, values.length - 1)
-  );
-  const iqr = quantile(sorted, 0.75) - quantile(sorted, 0.25);
-  const spread = Math.min(sd || 1, iqr > 0 ? iqr / 1.34 : sd || 1);
-  const bw = Math.max((max - min) / 30 || 0.2, 0.9 * spread * Math.pow(values.length, -0.2));
-  const lo = min - bw * 1.4;
-  const hi = max + bw * 1.4;
-  const pts: Array<{ v: number; d: number }> = [];
-  const invNorm = 1 / (values.length * bw * Math.sqrt(2 * Math.PI));
-
-  for (let i = 0; i <= steps; i++) {
-    const v = lo + ((hi - lo) * i) / steps;
-    let sum = 0;
-    for (let j = 0; j < values.length; j++) {
-      const z = (v - values[j]) / bw;
-      sum += Math.exp(-0.5 * z * z);
-    }
-    pts.push({ v, d: sum * invNorm });
-  }
-  return pts;
+function formatPlotValue(v: number): string {
+  if (!Number.isFinite(v)) return '—';
+  if (Number.isInteger(v)) return String(v);
+  const abs = Math.abs(v);
+  if (abs >= 100) return v.toFixed(1);
+  if (abs >= 1) return v.toFixed(2);
+  return Number(v.toFixed(3)).toString();
 }
 
 function computeHistogramBins(values: number[], numBins = 22) {
@@ -160,9 +123,10 @@ export const PlotsPane: React.FC<PlotsPaneProps> = ({
   const [xAxisMode, setXAxisMode] = useState<'candidate' | string>('candidate');
   const [measureMode, setMeasureMode] = useState<MeasureViewMode>('SD');
   const [plotStyle, setPlotStyle] = useState<PlotStyle>('bar');
+  const [profileScope, setProfileScope] = useState<'tap' | 'all'>('tap');
   const [logY, setLogY] = useState(false);
   const [logX, setLogX] = useState(false);
-  const [showTapOverlay, setShowTapOverlay] = useState(false);
+  const [showTapOverlay, setShowTapOverlay] = useState(true);
   const [yContextKey, setYContextKey] = useState('');
   const [xContextKey, setXContextKey] = useState('');
 
@@ -171,6 +135,18 @@ export const PlotsPane: React.FC<PlotsPaneProps> = ({
     for (const m of project.measurements) seen.add(m.metric);
     return Array.from(seen);
   }, [project.measurements]);
+
+  const profileTapMetrics = useMemo(
+    () => availableMetrics.filter((m) => Boolean(matchingTapForMetric(project, tapReference, m))),
+    [availableMetrics, project, tapReference]
+  );
+
+  const profileAllMetrics = useMemo(
+    () => availableMetrics.filter((m) => singleContextRows(project, m).length > 0),
+    [availableMetrics, project]
+  );
+
+  const effectiveProfileAll = profileTapMetrics.length === 0 || profileScope === 'all';
 
   const yContextGroups = useMemo(
     () => groupMeasurementsByContext(project.measurements.filter((row) => row.metric === selectedMetric)),
@@ -231,6 +207,42 @@ export const PlotsPane: React.FC<PlotsPaneProps> = ({
   const unitLabel = metricObs[0]?.unit ?? '';
   const xUnitLabel = xMetricObs[0]?.unit ?? '';
 
+  const selectedTapVerdict = useMemo(() => {
+    if (
+      !showTapOverlay ||
+      !matchingTapDistY ||
+      xAxisMode !== 'candidate' ||
+      (plotStyle === 'profile' && effectiveProfileAll)
+    ) {
+      return null;
+    }
+    const rows = metricObs.filter((m) => m.candidateId === selectedCandidateId);
+    if (rows.length === 0) return null;
+    const summary = summarizeMeasurementRows(rows);
+    if (!summary) return null;
+    const sorted = sortedDistributionValues(matchingTapDistY);
+    const tapClass = classifyTapValue(sorted, summary.mean);
+    if (!tapClass) return null;
+    const cand = project.candidates.find((c) => c.id === selectedCandidateId);
+    return {
+      candidateName: cand?.label.split(' · ')[0] ?? selectedCandidateId,
+      unit: unitLabel || matchingTapDistY.unit,
+      tapClass,
+    };
+  }, [
+    showTapOverlay,
+    matchingTapDistY,
+    xAxisMode,
+    plotStyle,
+    effectiveProfileAll,
+    metricObs,
+    selectedCandidateId,
+    project.candidates,
+    unitLabel,
+  ]);
+
+  const tapRefMetricCount = tapReference?.distributions.length ?? 5;
+
   useEffect(() => {
     const el = plotRef.current;
     if (!el) return;
@@ -241,8 +253,16 @@ export const PlotsPane: React.FC<PlotsPaneProps> = ({
     const mutedColor = isDark ? '#9eb0c2' : '#5a6e82';
     const gridColor = isDark ? 'rgba(42, 55, 69, 0.7)' : 'rgba(220, 229, 238, 0.85)';
     const bgColor = isDark ? '#151c24' : '#ffffff';
-    const tapFill = isDark ? 'rgba(108, 212, 197, 0.12)' : 'rgba(15, 118, 110, 0.09)';
-    const tapLine = isDark ? '#6cd4c5' : '#0f766e';
+
+    // TAP-2 semantic palette: Emerald Green (Normal 5–95%), Amber (Borderline 5% tail), Rose (Outside)
+    const normFill = isDark ? 'rgba(52, 211, 153, 0.11)' : 'rgba(16, 185, 129, 0.09)';
+    const normBar = isDark ? 'rgba(52, 211, 153, 0.48)' : 'rgba(16, 185, 129, 0.44)';
+    const normLine = isDark ? '#34d399' : '#059669';
+    const tailFill = isDark ? 'rgba(251, 191, 36, 0.09)' : 'rgba(245, 158, 11, 0.08)';
+    const tailBar = isDark ? 'rgba(251, 191, 36, 0.46)' : 'rgba(245, 158, 11, 0.44)';
+    const tailLine = isDark ? '#fbbf24' : '#d97706';
+    const tapFill = normFill;
+    const tapLine = normLine;
 
     const traces: Plotly.Data[] = [];
     const shapes: Array<Partial<Plotly.Shape>> = [];
@@ -262,7 +282,9 @@ export const PlotsPane: React.FC<PlotsPaneProps> = ({
         const sd = summary.sd;
         const sem = summary.sem;
         const shortName = cand.label.split(' · ')[0];
-        const pct = ySortedTap.length > 0 ? percentileRank(ySortedTap, mean) : null;
+        const tapClass: TapClassification | null =
+          ySortedTap.length > 0 ? classifyTapValue(ySortedTap, mean) : null;
+        const pct = tapClass?.percentile ?? null;
         return {
           cand,
           shortName,
@@ -272,6 +294,7 @@ export const PlotsPane: React.FC<PlotsPaneProps> = ({
           mean,
           err: measureMode === 'SEM' ? sem : sd,
           pct,
+          tapClass,
         };
       })
       .filter((x): x is NonNullable<typeof x> => x !== null);
@@ -303,18 +326,37 @@ export const PlotsPane: React.FC<PlotsPaneProps> = ({
         ? 'log'
         : 'linear';
 
+    let yAxisRangeOverride: [number, number] | undefined;
+    let xAxisRangeOverride: [number, number] | undefined;
     let profileMetrics: string[] = [];
+    let profileMissingMetrics = new Set<string>();
 
     if (xAxisMode === 'candidate') {
       if (plotStyle === 'profile') {
-        const tapMatched = availableMetrics.filter((m) => Boolean(matchingTapForMetric(project, tapReference, m)));
-        const consistentMetrics = availableMetrics.filter((m) => singleContextRows(project, m).length > 0);
-        profileMetrics = tapMatched.length > 0 ? tapMatched : consistentMetrics;
+        const canonicalTapMetrics =
+          tapReference?.distributions.map((d) => d.metric) ?? profileTapMetrics;
+        profileMetrics = effectiveProfileAll
+          ? profileAllMetrics
+          : canonicalTapMetrics.length > 0
+          ? canonicalTapMetrics
+          : profileTapMetrics;
         const nM = profileMetrics.length;
         const nC = project.candidates.length;
 
-        if (tapMatched.length > 0) {
+        if (!effectiveProfileAll && profileTapMetrics.length > 0) {
           shapes.push(
+            {
+              type: 'rect',
+              xref: 'x',
+              yref: 'paper',
+              x0: 0,
+              x1: 5,
+              y0: 0,
+              y1: 1,
+              fillcolor: tailFill,
+              line: { width: 0 },
+              layer: 'below',
+            },
             {
               type: 'rect',
               xref: 'x',
@@ -323,8 +365,20 @@ export const PlotsPane: React.FC<PlotsPaneProps> = ({
               x1: 95,
               y0: 0,
               y1: 1,
-              fillcolor: tapFill,
-              line: { color: tapLine, width: 1, dash: 'dot' },
+              fillcolor: normFill,
+              line: { color: normLine, width: 1, dash: 'dot' },
+              layer: 'below',
+            },
+            {
+              type: 'rect',
+              xref: 'x',
+              yref: 'paper',
+              x0: 95,
+              x1: 100,
+              y0: 0,
+              y1: 1,
+              fillcolor: tailFill,
+              line: { width: 0 },
               layer: 'below',
             },
             {
@@ -335,22 +389,31 @@ export const PlotsPane: React.FC<PlotsPaneProps> = ({
               x1: 50,
               y0: 0,
               y1: 1,
-              line: { color: tapLine, width: 1.3, dash: 'dash' },
+              line: { color: normLine, width: 1.2, dash: 'dash' },
               layer: 'below',
             }
           );
-          annotations.push({
-            x: 50,
-            y: 1.01,
-            xref: 'x',
-            yref: 'paper',
-            text: 'TAP-2 5–95%',
-            showarrow: false,
-            font: { size: 10, color: tapLine },
-            yanchor: 'bottom',
+
+          // Annotate structural TAP-2 axes honestly with minimal text when no 3D values exist
+          profileMetrics.forEach((m, mIdx) => {
+            const hasDistMatch = Boolean(matchingTapForMetric(project, tapReference, m));
+            if (!hasDistMatch) {
+              profileMissingMetrics.add(m);
+              annotations.push({
+                x: 50,
+                y: mIdx,
+                xref: 'x',
+                yref: 'y',
+                text: 'Needs 3D',
+                showarrow: false,
+                font: { size: 9.5, color: mutedColor },
+                opacity: 0.72,
+              });
+            }
           });
         }
 
+        const laneSpan = Math.min(0.6, 0.24 * Math.max(0, nC - 1));
         project.candidates.forEach((cand, cIdx) => {
           const color = palette[cIdx % palette.length];
           const shortName = cand.label.split(' · ')[0];
@@ -360,69 +423,82 @@ export const PlotsPane: React.FC<PlotsPaneProps> = ({
           const hovers: string[] = [];
 
           profileMetrics.forEach((m, mIdx) => {
+            if (profileMissingMetrics.has(m)) return;
             const rows = singleContextRows(project, m).filter((obs) => obs.candidateId === cand.id);
             if (rows.length === 0) return;
             const summary = summarizeMeasurementRows(rows);
             if (!summary) return;
             const mean = summary.mean;
-            const dist = matchingTapForMetric(project, tapReference, m);
+            const dist = !effectiveProfileAll ? matchingTapForMetric(project, tapReference, m) : undefined;
             let score = 50;
+            let scoreTag = '';
+            let zoneTag = '';
             if (dist && dist.members.length > 0) {
               const sorted = getSortedTapValues(dist);
-              score = percentileRank(sorted, mean);
+              const tc = classifyTapValue(sorted, mean);
+              score = tc?.percentile ?? percentileRank(sorted, mean);
+              scoreTag = `P${score}`;
+              zoneTag = tc ? ` · ${tc.zoneLabel}` : '';
             } else {
-              const allVals = singleContextRows(project, m)
-                .map((obs) => obs.value);
+              const allVals = singleContextRows(project, m).map((obs) => obs.value);
               const lo = Math.min(...allVals);
               const hi = Math.max(...allVals);
               score = hi > lo ? Math.round(((mean - lo) / (hi - lo)) * 90 + 5) : 50;
+              const pct01 = hi > lo ? Math.round(((mean - lo) / (hi - lo)) * 100) : 50;
+              scoreTag = `${pct01}%`;
             }
-            const laneOffset = nC > 1 ? (cIdx - (nC - 1) / 2) * 0.22 : 0;
+            const laneOffset = nC > 1 ? ((cIdx / (nC - 1)) - 0.5) * laneSpan : 0;
             const yPos = mIdx + laneOffset;
             xs.push(score);
             ys.push(yPos);
-            const rawStr = Number.isInteger(mean) ? String(mean) : mean.toFixed(2);
-            hovers.push(`${shortName} · ${shortMetricLabel(m)}: ${rawStr} (P${score})`);
+            const rawStr = formatPlotValue(mean);
+            hovers.push(`${shortName} · ${shortMetricLabel(m)}: ${rawStr}${zoneTag} (${scoreTag})`);
 
-            annotations.push({
-              x: score,
-              y: yPos,
-              xref: 'x',
-              yref: 'y',
-              text: `${rawStr} (P${score})`,
-              showarrow: false,
-              xanchor: score > 78 ? 'right' : 'left',
-              xshift: score > 78 ? -8 : 8,
-              font: { size: 10, color: textColor },
-              bgcolor: bgColor,
-              borderpad: 1,
-            });
+            // Keep vertex labels minimal: only label the selected candidate with its concise value
+            if (isSel) {
+              const placeLeft = score > 74;
+              annotations.push({
+                x: score,
+                y: yPos,
+                xref: 'x',
+                yref: 'y',
+                text: dist ? `${rawStr} · ${scoreTag}` : rawStr,
+                showarrow: false,
+                xanchor: placeLeft ? 'right' : 'left',
+                xshift: placeLeft ? -8 : 8,
+                font: { size: 10, color: textColor },
+                bgcolor: bgColor,
+                borderpad: 1,
+              });
+            }
           });
 
           traces.push({
             type: 'scatter',
             mode: 'lines+markers',
             name: shortName,
+            showlegend: nC <= 6,
+            opacity: nC > 4 && !isSel ? 0.28 : 1,
             x: xs,
             y: ys,
             text: hovers,
             customdata: xs.map(() => cand.id),
-            line: { color, width: isSel ? 2.4 : 1.5 },
+            line: { color, width: isSel ? 2.6 : nC > 4 ? 1.1 : 1.5 },
             marker: {
               color,
-              size: isSel ? 11 : 8,
+              size: isSel ? 11 : nC > 4 ? 7 : 8,
               symbol: 'diamond',
-              line: { color: textColor, width: isSel ? 1.8 : 1 },
+              line: { color: textColor, width: isSel ? 1.8 : nC > 4 ? 0.5 : 1 },
             },
             hovertemplate: '%{text}<extra></extra>',
           });
         });
 
-        xTitleText = tapMatched.length > 0 ? 'TAP-2 Percentile (n=664)' : 'Normalized (%)';
+        xTitleText = !effectiveProfileAll ? 'TAP-2 (%ile)' : 'Range (%)';
         yTitleText = '';
         if (nM === 0) profileMetrics = [];
       } else if (plotStyle === 'dist') {
-        // 1D Distribution Histogram (TAP-2 664-Fv + candidate vertical pins)
+        // 1D Distribution Histogram (TAP-2 664-Fv Normal vs Borderline zones + grouped candidate pins)
         const refVals =
           showTapOverlay && ySortedTap.length > 0
             ? ySortedTap
@@ -433,8 +509,35 @@ export const PlotsPane: React.FC<PlotsPaneProps> = ({
         const q95 = ySortedTap.length > 0 ? quantile(ySortedTap, 0.95) : 0;
         const maxCount = Math.max(1, ...bins.map((b) => b.count));
 
+        const allDistX = [
+          ...refVals,
+          ...candSummaries.map((c) => c.mean),
+          ...(bins.length > 0 ? [bins[0].start, bins[bins.length - 1].end] : []),
+        ];
+        const minDistX = allDistX.length > 0 ? Math.min(...allDistX) : 0;
+        const maxDistX = allDistX.length > 0 ? Math.max(...allDistX) : 1;
+        const distSpan = Math.max(1e-6, maxDistX - minDistX);
+        if (!canLogY || !logY) {
+          xAxisRangeOverride = [minDistX - distSpan * 0.04, maxDistX + distSpan * 0.04];
+          yAxisRangeOverride = [0, maxCount * 1.16];
+        }
+
         if (showTapOverlay && ySortedTap.length > 0) {
+          const leftBound = minDistX - distSpan * 0.04;
+          const rightBound = maxDistX + distSpan * 0.04;
           shapes.push(
+            {
+              type: 'rect',
+              xref: 'x',
+              yref: 'paper',
+              x0: leftBound,
+              x1: q05,
+              y0: 0,
+              y1: 1,
+              fillcolor: tailFill,
+              line: { width: 0 },
+              layer: 'below',
+            },
             {
               type: 'rect',
               xref: 'x',
@@ -443,9 +546,41 @@ export const PlotsPane: React.FC<PlotsPaneProps> = ({
               x1: q95,
               y0: 0,
               y1: 1,
-              fillcolor: tapFill,
+              fillcolor: normFill,
               line: { width: 0 },
               layer: 'below',
+            },
+            {
+              type: 'rect',
+              xref: 'x',
+              yref: 'paper',
+              x0: q95,
+              x1: rightBound,
+              y0: 0,
+              y1: 1,
+              fillcolor: tailFill,
+              line: { width: 0 },
+              layer: 'below',
+            },
+            {
+              type: 'line',
+              xref: 'x',
+              yref: 'paper',
+              x0: q05,
+              x1: q05,
+              y0: 0,
+              y1: 1,
+              line: { color: normLine, width: 1.2, dash: 'dash' },
+            },
+            {
+              type: 'line',
+              xref: 'x',
+              yref: 'paper',
+              x0: q95,
+              x1: q95,
+              y0: 0,
+              y1: 1,
+              line: { color: normLine, width: 1.2, dash: 'dash' },
             },
             {
               type: 'line',
@@ -454,30 +589,52 @@ export const PlotsPane: React.FC<PlotsPaneProps> = ({
               x0: q50,
               x1: q50,
               y0: 0,
-              y1: 0.96,
-              line: { color: tapLine, width: 1.5, dash: 'dot' },
+              y1: 0.98,
+              line: { color: normLine, width: 1.6, dash: 'dot' },
             }
           );
+
+          const p5LabelFar = Math.abs(q50 - q05) / distSpan > 0.13;
+          const p95LabelFar = Math.abs(q95 - q50) / distSpan > 0.13;
+          if (p5LabelFar) {
+            annotations.push({
+              x: q05,
+              y: 1.02,
+              xref: 'x',
+              yref: 'paper',
+              text: 'P5',
+              showarrow: false,
+              font: { size: 9.5, color: normLine },
+              yanchor: 'bottom',
+            });
+          }
           annotations.push({
-            x: 0.99,
-            y: 0.99,
-            xref: 'paper',
+            x: q50,
+            y: 1.02,
+            xref: 'x',
             yref: 'paper',
-            text: `TAP-2 Med ${q50.toFixed(1)} · 5–95% (${q05.toFixed(1)}..${q95.toFixed(1)})`,
+            text: `Med ${formatPlotValue(q50)}`,
             showarrow: false,
-            bgcolor: bgColor,
-            bordercolor: tapLine,
-            borderwidth: 1,
-            borderpad: 3,
-            font: { size: 10, color: tapLine },
-            xanchor: 'right',
-            yanchor: 'top',
+            font: { size: 10, color: normLine },
+            yanchor: 'bottom',
           });
+          if (p95LabelFar) {
+            annotations.push({
+              x: q95,
+              y: 1.02,
+              xref: 'x',
+              yref: 'paper',
+              text: 'P95',
+              showarrow: false,
+              font: { size: 9.5, color: normLine },
+              yanchor: 'bottom',
+            });
+          }
         }
 
         traces.push({
           type: 'bar',
-          name: showTapOverlay && ySortedTap.length > 0 ? `TAP-2 (n=${ySortedTap.length})` : 'Count',
+          name: 'Count',
           x: bins.map((b) => b.center),
           y: bins.map((b) => b.count),
           width: bins.map((b) => (b.end - b.start) * 0.88),
@@ -485,93 +642,114 @@ export const PlotsPane: React.FC<PlotsPaneProps> = ({
             color: bins.map((b) =>
               showTapOverlay && ySortedTap.length > 0
                 ? b.center >= q05 && b.center <= q95
-                  ? isDark
-                    ? 'rgba(108, 212, 197, 0.48)'
-                    : 'rgba(15, 118, 110, 0.42)'
-                  : isDark
-                  ? 'rgba(148, 163, 184, 0.30)'
-                  : 'rgba(148, 163, 184, 0.42)'
-                : isDark
-                ? 'rgba(45, 212, 191, 0.45)'
-                : 'rgba(15, 118, 110, 0.45)'
+                  ? normBar
+                  : tailBar
+                : normBar
             ),
             line: { color: bgColor, width: 0.5 },
           },
-          showlegend: showTapOverlay && ySortedTap.length > 0,
-          hovertemplate: `Range %{x:.2f}<br>n = %{y}<extra></extra>`,
+          showlegend: false,
+          hovertemplate: `%{x:.2f} ${unitLabel}<br>n = %{y}<extra></extra>`,
         });
 
-        // Sort candidates by value so adjacent pins fan outward cleanly left vs right
-        const minRefX = refVals.length > 0 ? Math.min(...refVals) : 0;
-        const maxRefX = refVals.length > 0 ? Math.max(...refVals) : 1;
-        const spanRefX = Math.max(1e-6, maxRefX - minRefX);
+        // Cluster candidates with identical or very close values so pins and callouts never overlap
+        const minRefX = minDistX;
+        const spanRefX = distSpan;
         const orderedCands = [...candSummaries].sort((a, b) => a.mean - b.mean);
+        const clusters: Array<typeof orderedCands> = [];
+        for (const cs of orderedCands) {
+          const prevCluster = clusters[clusters.length - 1];
+          if (
+            prevCluster &&
+            Math.abs(cs.mean - prevCluster[0].mean) <= spanRefX * 0.018
+          ) {
+            prevCluster.push(cs);
+          } else {
+            clusters.push([cs]);
+          }
+        }
 
-        orderedCands.forEach((cs, rank) => {
-          const isSel = cs.cand.id === selectedCandidateId;
-          const pinPaperY = 0.78 - (rank % 3) * 0.14;
-          const relX = (cs.mean - minRefX) / spanRefX;
-          let ax = rank % 2 === 0 ? -56 : 56;
-          if (relX < 0.18) ax = 56;
-          if (relX > 0.82) ax = -56;
-          const ay = rank % 2 === 0 ? -18 : -28;
+        const isCrowded = orderedCands.length > 4;
+        clusters.forEach((cluster, cIdx) => {
+          const hasSelected = cluster.some((c) => c.cand.id === selectedCandidateId);
+          const anchorX = cluster.reduce((sum, c) => sum + c.mean, 0) / cluster.length;
+          const relX = (anchorX - minRefX) / spanRefX;
+          const basePinY = isCrowded ? (hasSelected ? 0.82 : 0.24 + (cIdx % 3) * 0.08) : 0.8 - (cIdx % 2) * 0.14;
 
+          const leadCand = cluster.find((c) => c.cand.id === selectedCandidateId) ?? cluster[0];
           shapes.push({
             type: 'line',
             xref: 'x',
             yref: 'paper',
-            x0: cs.mean,
-            x1: cs.mean,
+            x0: anchorX,
+            x1: anchorX,
             y0: 0,
-            y1: pinPaperY,
+            y1: basePinY,
             line: {
-              color: cs.color,
-              width: isSel ? 3 : 2,
+              color: leadCand.color,
+              width: hasSelected ? 2.6 : 1.5,
             },
           });
-          traces.push({
-            type: 'scatter',
-            mode: 'markers',
-            name: `${cs.shortName} (${cs.mean}${cs.pct ? ` · P${cs.pct}` : ''})`,
-            x: [cs.mean],
-            y: [maxCount * pinPaperY],
-            customdata: [cs.cand.id],
-            marker: {
-              color: cs.color,
-              size: isSel ? 12 : 9,
-              symbol: 'diamond',
-              line: { color: textColor, width: isSel ? 2 : 1 },
-            },
-            hovertemplate: `${cs.cand.label}<br>${cs.mean} ${unitLabel}${
-              cs.pct ? ` · P${cs.pct}` : ''
-            }<extra></extra>`,
+
+          cluster.forEach((cs, memberRank) => {
+            const isSel = cs.cand.id === selectedCandidateId;
+            const markerFracY = Math.max(0.14, basePinY - memberRank * 0.14);
+            const formattedVal = formatPlotValue(cs.mean);
+            const zoneSuffix = cs.tapClass ? ` · ${cs.tapClass.zoneLabel}` : '';
+            const pctSuffix = cs.pct ? ` · P${cs.pct}` : '';
+            traces.push({
+              type: 'scatter',
+              mode: 'markers',
+              name: `${cs.shortName} (${formattedVal})`,
+              showlegend: orderedCands.length <= 6,
+              x: [cs.mean],
+              y: [maxCount * markerFracY],
+              customdata: [cs.cand.id],
+              marker: {
+                color: cs.color,
+                size: isSel ? 13 : isCrowded ? 8 : 10,
+                symbol: 'diamond',
+                line: { color: textColor, width: isSel ? 2 : 1 },
+              },
+              hovertemplate: `${cs.cand.label}<br>${formattedVal} ${unitLabel}${zoneSuffix}${pctSuffix}<extra></extra>`,
+            });
           });
-          annotations.push({
-            x: cs.mean,
-            y: pinPaperY,
-            xref: 'x',
-            yref: 'paper',
-            ax,
-            ay,
-            text: `${cs.shortName}: ${cs.mean}${cs.pct ? ` (P${cs.pct})` : ''}`,
-            showarrow: true,
-            arrowhead: 0,
-            arrowwidth: 1.3,
-            arrowcolor: cs.color,
-            bgcolor: bgColor,
-            bordercolor: cs.color,
-            borderwidth: isSel ? 1.5 : 1,
-            borderpad: 3,
-            font: { size: 10.5, color: textColor },
-          });
+
+          if (!isCrowded || hasSelected) {
+            const leadVal = formatPlotValue(leadCand.mean);
+            const names = cluster.map((c) => c.shortName).join(' & ');
+            const calloutText = `${names}: ${leadVal}`;
+            let ax = cIdx % 2 === 0 ? -58 : 58;
+            if (relX < 0.25) ax = 58;
+            if (relX > 0.72) ax = -58;
+            const ay = cIdx % 2 === 0 ? -16 : -26;
+            annotations.push({
+              x: anchorX,
+              y: basePinY,
+              xref: 'x',
+              yref: 'paper',
+              ax,
+              ay,
+              text: calloutText,
+              showarrow: true,
+              arrowhead: 0,
+              arrowwidth: 1.4,
+              arrowcolor: leadCand.color,
+              bgcolor: bgColor,
+              bordercolor: leadCand.color,
+              borderwidth: hasSelected ? 1.6 : 1,
+              borderpad: 3,
+              font: { size: 10.5, color: textColor },
+            });
+          }
         });
 
         xTitleText = unitLabel
           ? `${shortMetricLabel(selectedMetric)} (${unitLabel})`
           : shortMetricLabel(selectedMetric);
-        yTitleText = 'mAbs';
+        yTitleText = 'mAbs (n)';
         xaxisType = canLogY && logY ? 'log' : 'linear';
-      } else if (plotStyle === 'box' || plotStyle === 'violin') {
+      } else if (plotStyle === 'box') {
         // Horizontal TAP-2 5th-95th clinical corridor behind everything
         if (showTapOverlay && ySortedTap.length > 0) {
           const q05 = quantile(ySortedTap, 0.05);
@@ -580,6 +758,14 @@ export const PlotsPane: React.FC<PlotsPaneProps> = ({
           const q75 = quantile(ySortedTap, 0.75);
           const q95 = quantile(ySortedTap, 0.95);
 
+          const allBoxY = [q05, q95, ...candSummaries.map((c) => c.mean)];
+          const minBoxY = Math.min(...allBoxY);
+          const maxBoxY = Math.max(...allBoxY);
+          const spanBoxY = Math.max(1e-6, maxBoxY - minBoxY);
+          if (!canLogY || !logY) {
+            yAxisRangeOverride = [minBoxY - spanBoxY * 0.12, maxBoxY + spanBoxY * 0.22];
+          }
+
           shapes.push(
             {
               type: 'rect',
@@ -589,8 +775,8 @@ export const PlotsPane: React.FC<PlotsPaneProps> = ({
               x1: 1,
               y0: q05,
               y1: q95,
-              fillcolor: tapFill,
-              line: { width: 0 },
+              fillcolor: normFill,
+              line: { color: normLine, width: 1, dash: 'dot' },
               layer: 'below',
             },
             {
@@ -601,67 +787,31 @@ export const PlotsPane: React.FC<PlotsPaneProps> = ({
               x1: 1,
               y0: q50,
               y1: q50,
-              line: { color: tapLine, width: 1.2, dash: 'dot' },
+              line: { color: normLine, width: 1.3, dash: 'dash' },
               layer: 'below',
             }
           );
 
-          const tapLabel = `TAP-2 (n=${ySortedTap.length})`;
-          if (plotStyle === 'violin') {
-            const kde = computeKde(ySortedTap, 56);
-            const maxD = Math.max(1e-6, ...kde.map((p) => p.d));
-            const halfW = 0.34;
-            const polyY = [
-              ...kde.map((p) => p.v),
-              ...[...kde].reverse().map((p) => p.v),
-            ];
-            const polyX = [
-              ...kde.map((p) => 0 - (p.d / maxD) * halfW),
-              ...[...kde].reverse().map((p) => 0 + (p.d / maxD) * halfW),
-            ];
-            traces.push({
-              type: 'scatter',
-              mode: 'lines',
-              fill: 'toself',
-              name: tapLabel,
-              x: polyX,
-              y: polyY,
-              fillcolor: isDark ? 'rgba(108, 212, 197, 0.25)' : 'rgba(15, 118, 110, 0.22)',
-              line: { color: tapLine, width: 1.5 },
-              hovertemplate: `TAP-2 (n=${ySortedTap.length})<br>5–95%: ${q05.toFixed(2)}..${q95.toFixed(2)}<br>Median: ${q50.toFixed(2)}<extra></extra>`,
-            });
-            // IQR thick vertical bar + median tick
-            traces.push({
-              type: 'scatter',
-              mode: 'lines+markers',
-              showlegend: false,
-              x: [0, 0, null, -0.14, 0.14],
-              y: [q25, q75, null, q50, q50],
-              line: { color: textColor, width: 3 },
-              marker: { size: 0.1, color: textColor },
-              hoverinfo: 'skip',
-            });
-          } else {
-            // Custom crisp boxplot from scatter traces
-            traces.push({
-              type: 'scatter',
-              mode: 'lines',
-              name: tapLabel,
-              x: [0, 0, null, -0.22, 0.22, 0.22, -0.22, -0.22, null, -0.22, 0.22],
-              y: [q05, q95, null, q25, q25, q75, q75, q25, null, q50, q50],
-              fill: 'toself',
-              fillcolor: isDark ? 'rgba(108, 212, 197, 0.24)' : 'rgba(15, 118, 110, 0.2)',
-              line: { color: tapLine, width: 1.8 },
-              hovertemplate: `TAP-2 (n=${ySortedTap.length})<br>5th: ${q05.toFixed(2)} · Q1: ${q25.toFixed(2)}<br>Med: ${q50.toFixed(2)} · Q3: ${q75.toFixed(2)} · 95th: ${q95.toFixed(2)}<extra></extra>`,
-            });
-          }
+          const tapLabel = `TAP-2`;
+          traces.push({
+            type: 'scatter',
+            mode: 'lines',
+            name: tapLabel,
+            x: [0, 0, null, -0.22, 0.22, 0.22, -0.22, -0.22, null, -0.22, 0.22],
+            y: [q05, q95, null, q25, q25, q75, q75, q25, null, q50, q50],
+            fill: 'toself',
+            fillcolor: isDark ? 'rgba(52, 211, 153, 0.22)' : 'rgba(16, 185, 129, 0.20)',
+            line: { color: normLine, width: 1.8 },
+            hovertemplate: `TAP-2 (n=${ySortedTap.length})<br>5th: ${q05.toFixed(2)} · Q1: ${q25.toFixed(2)}<br>Med: ${q50.toFixed(2)} · Q3: ${q75.toFixed(2)} · 95th: ${q95.toFixed(2)}<extra></extra>`,
+          });
 
           // Plot candidate markers cleanly at x = 1, 2... + dashed projection to x = 0
-          candSummaries.forEach((cs, idx) => {
+          candSummaries.forEach((cs) => {
             const groupIndex = rawCandidateGroups.findIndex((group) => group.cand.id === cs.cand.id);
             if (groupIndex < 0) return;
             const xPos = groupIndex + 1;
             const isSel = cs.cand.id === selectedCandidateId;
+            const showLabel = isSel || candSummaries.length <= 5;
             shapes.push({
               type: 'line',
               xref: 'x',
@@ -670,51 +820,46 @@ export const PlotsPane: React.FC<PlotsPaneProps> = ({
               x1: xPos,
               y0: cs.mean,
               y1: cs.mean,
-              line: { color: cs.color, width: 1.2, dash: 'dash' },
+              line: { color: cs.color, width: isSel ? 1.5 : 0.9, dash: 'dash' },
             });
+            const formattedVal = formatPlotValue(cs.mean);
+            const zoneTag = cs.tapClass ? ` · ${cs.tapClass.zoneLabel}` : '';
+            const badgeGlyph = cs.tapClass
+              ? cs.tapClass.zone === 'normal'
+                ? ' ✓'
+                : cs.tapClass.zone === 'borderline'
+                ? ' ⚠'
+                : ' !'
+              : '';
+            const nearMedian = Math.abs(cs.mean - q50) <= spanBoxY * 0.18 && cs.mean <= q50;
             traces.push({
               type: 'scatter',
-              mode: 'text+markers',
-              name: `${cs.shortName}${cs.pct ? ` · P${cs.pct}` : ''}`,
+              mode: showLabel ? 'text+markers' : 'markers',
+              name: cs.shortName,
               x: [xPos],
               y: [cs.mean],
-              text: [`${cs.mean}${cs.pct ? ` (P${cs.pct})` : ''}`],
-              textposition: 'top center',
+              text: showLabel ? [`${formattedVal}${badgeGlyph}`] : undefined,
+              textposition: nearMedian ? 'bottom center' : 'top center',
               customdata: [cs.cand.id],
               marker: {
                 color: cs.color,
-                size: isSel ? 14 : 11,
+                size: isSel ? 14 : 10,
                 symbol: 'diamond',
-                line: { color: textColor, width: isSel ? 2 : 1 },
+                line: { color: textColor, width: isSel ? 2.2 : 1 },
               },
-              hovertemplate: `${cs.cand.label}<br>%{y} ${unitLabel}${
+              hovertemplate: `${cs.cand.label}<br>${formattedVal} ${unitLabel}${zoneTag}${
                 cs.pct ? ` · P${cs.pct}` : ''
               }<extra></extra>`,
             });
           });
         } else {
-          // Box / Violin of each candidate's measurements
+          // Box of each candidate's measurements
           rawCandidateGroups.forEach((cs, idx) => {
             const vals = cs.rows.map((r) => r.value).sort((a, b) => a - b);
             const xCenter = idx;
-            if (vals.length >= 2 && plotStyle === 'violin') {
-              const kde = computeKde(vals, 36);
-              const maxD = Math.max(1e-6, ...kde.map((p) => p.d));
-              const halfW = 0.32;
-              traces.push({
-                type: 'scatter',
-                mode: 'lines',
-                fill: 'toself',
-                name: cs.shortName,
-                x: [
-                  ...kde.map((p) => xCenter - (p.d / maxD) * halfW),
-                  ...[...kde].reverse().map((p) => xCenter + (p.d / maxD) * halfW),
-                ],
-                y: [...kde.map((p) => p.v), ...[...kde].reverse().map((p) => p.v)],
-                fillcolor: cs.color + '44',
-                line: { color: cs.color, width: 1.5 },
-              });
-            } else if (vals.length >= 2) {
+            const isSel = cs.cand.id === selectedCandidateId;
+            const showLabel = isSel || rawCandidateGroups.length <= 5;
+            if (vals.length >= 2) {
               const q25 = quantile(vals, 0.25);
               const q50 = quantile(vals, 0.5);
               const q75 = quantile(vals, 0.75);
@@ -723,6 +868,7 @@ export const PlotsPane: React.FC<PlotsPaneProps> = ({
                 mode: 'lines',
                 fill: 'toself',
                 name: cs.shortName,
+                showlegend: rawCandidateGroups.length <= 6,
                 x: [xCenter, xCenter, null, xCenter - 0.2, xCenter + 0.2, xCenter + 0.2, xCenter - 0.2, xCenter - 0.2, null, xCenter - 0.2, xCenter + 0.2],
                 y: [vals[0], vals[vals.length - 1], null, q25, q25, q75, q75, q25, null, q50, q50],
                 fillcolor: cs.color + '33',
@@ -731,27 +877,36 @@ export const PlotsPane: React.FC<PlotsPaneProps> = ({
             }
             traces.push({
               type: 'scatter',
-              mode: 'text+markers',
+              mode: showLabel ? 'text+markers' : 'markers',
               name: cs.shortName,
               x: vals.map(() => xCenter),
               y: vals,
-              text: vals.map((v, i) => (i === 0 ? `${v}` : '')),
+              text: showLabel ? vals.map((v, i) => (i === 0 ? `${v}` : '')) : undefined,
               textposition: 'top center',
               customdata: vals.map(() => cs.cand.id),
               marker: {
                 color: cs.color,
-                size: cs.cand.id === selectedCandidateId ? 12 : 9,
-                line: { color: textColor, width: 1.5 },
+                size: isSel ? 12 : 9,
+                line: { color: textColor, width: isSel ? 2 : 1.2 },
               },
             });
           });
         }
       } else {
-        // Bar or Dot mode + optional horizontal TAP-2 clinical band
+        // Bar mode + optional horizontal TAP-2 clinical band
+        let yMaxEst = Math.max(
+          1,
+          ...candSummaries.map((c) => c.mean + (c.err ?? 0)),
+          ...rawCandidateGroups.flatMap((g) => g.rows.map((r) => r.value))
+        );
         if (showTapOverlay && ySortedTap.length > 0) {
           const q05 = quantile(ySortedTap, 0.05);
           const q50 = quantile(ySortedTap, 0.5);
           const q95 = quantile(ySortedTap, 0.95);
+          yMaxEst = Math.max(yMaxEst, q95) * 1.18;
+          if (!canLogY || !logY) {
+            yAxisRangeOverride = [0, yMaxEst];
+          }
           shapes.push(
             {
               type: 'rect',
@@ -761,8 +916,8 @@ export const PlotsPane: React.FC<PlotsPaneProps> = ({
               x1: 1,
               y0: q05,
               y1: q95,
-              fillcolor: tapFill,
-              line: { color: tapLine, width: 1, dash: 'dot' },
+              fillcolor: normFill,
+              line: { color: normLine, width: 1, dash: 'dot' },
               layer: 'below',
             },
             {
@@ -773,32 +928,21 @@ export const PlotsPane: React.FC<PlotsPaneProps> = ({
               x1: 1,
               y0: q50,
               y1: q50,
-              line: { color: tapLine, width: 1.4, dash: 'dash' },
+              line: { color: normLine, width: 1.4, dash: 'dash' },
               layer: 'below',
             }
           );
-          annotations.push({
-            x: 0.99,
-            y: q95,
-            xref: 'paper',
-            yref: 'y',
-            text: `TAP-2 5–95% (${q05.toFixed(1)}..${q95.toFixed(1)}) · Med ${q50.toFixed(1)}`,
-            showarrow: false,
-            xanchor: 'right',
-            yanchor: 'bottom',
-            bgcolor: bgColor,
-            borderpad: 2,
-            font: { size: 10, color: tapLine },
-          });
         }
 
         if (measureMode === 'individual') {
           rawCandidateGroups.forEach((cs) => {
+            const xLabel = rawCandidateGroups.length > 8 ? cs.shortName : cs.cand.label;
             traces.push({
               type: 'scatter',
               mode: 'markers',
               name: cs.shortName,
-              x: cs.rows.map(() => cs.cand.label),
+              showlegend: rawCandidateGroups.length <= 6,
+              x: cs.rows.map(() => xLabel),
               y: cs.rows.map((r) => r.value),
               customdata: cs.rows.map(() => cs.cand.id),
               marker: {
@@ -813,66 +957,54 @@ export const PlotsPane: React.FC<PlotsPaneProps> = ({
             });
           });
         } else {
-          const xVals = candSummaries.map((c) => c.cand.label);
+          const xVals = candSummaries.map((c) =>
+            candSummaries.length > 8 ? c.shortName : c.cand.label
+          );
           const yVals = candSummaries.map((c) => c.mean);
           const errArray = candSummaries.map((c) => c.err ?? 0);
           const hasReportedError = candSummaries.some((c) => c.err !== null && c.err > 0);
           const colors = candSummaries.map((c) => c.color);
           const candIds = candSummaries.map((c) => c.cand.id);
           const lineWidths = candSummaries.map((c) =>
-            c.cand.id === selectedCandidateId ? 1.5 : 0.6
+            c.cand.id === selectedCandidateId ? 2.4 : 0.6
           );
-          const labels = candSummaries.map((c) =>
-            c.pct && showTapOverlay ? `${c.mean} (P${c.pct})` : `${c.mean}`
-          );
+          const labels = candSummaries.map((c) => {
+            const valStr = formatPlotValue(c.mean);
+            if (!c.tapClass || !showTapOverlay) return valStr;
+            const glyph =
+              c.tapClass.zone === 'normal' ? '✓' : c.tapClass.zone === 'borderline' ? '⚠' : '!';
+            return `${valStr} ${glyph}`;
+          });
+          const placeLabelsInside =
+            showTapOverlay &&
+            ySortedTap.length > 0 &&
+            candSummaries.length <= 6 &&
+            candSummaries.every((c) => c.mean >= yMaxEst * 0.25);
 
-          traces.push(
-            plotStyle === 'bar'
-              ? {
-                  type: 'bar',
-                  x: xVals,
-                  y: yVals,
-                  text: labels,
-                  textposition: 'outside',
-                  customdata: candIds,
-                  name: shortMetricLabel(selectedMetric),
-                  error_y: {
-                    type: 'data',
-                    array: errArray,
-                    visible: hasReportedError,
-                    color: textColor,
-                  },
-                  marker: {
-                    color: colors,
-                    line: { color: textColor, width: lineWidths },
-                  },
-                  hovertemplate: `%{x}<br>%{y:,.2f} ${unitLabel}<extra></extra>`,
-                }
-              : {
-                  type: 'scatter',
-                  mode: 'text+markers',
-                  x: xVals,
-                  y: yVals,
-                  text: labels,
-                  textposition: 'top center',
-                  customdata: candIds,
-                  name: shortMetricLabel(selectedMetric),
-                  error_y: {
-                    type: 'data',
-                    array: errArray,
-                    visible: hasReportedError,
-                    color: textColor,
-                  },
-                  marker: {
-                    color: colors,
-                    size: candSummaries.map((c) =>
-                      c.cand.id === selectedCandidateId ? 14 : 10
-                    ),
-                    line: { color: textColor, width: lineWidths },
-                  },
-                  hovertemplate: `%{x}<br>%{y:,.2f} ${unitLabel}<extra></extra>`,
-                }
-          );
+          traces.push({
+            type: 'bar',
+            x: xVals,
+            y: yVals,
+            text: candSummaries.length <= 6 ? labels : undefined,
+            textposition: candSummaries.length <= 6 ? (placeLabelsInside ? 'inside' : 'outside') : 'none',
+            insidetextanchor: placeLabelsInside ? 'end' : undefined,
+            textfont: placeLabelsInside
+              ? { size: 11, color: isDark ? '#0b1219' : '#ffffff' }
+              : undefined,
+            customdata: candIds,
+            name: shortMetricLabel(selectedMetric),
+            error_y: {
+              type: 'data',
+              array: errArray,
+              visible: hasReportedError,
+              color: textColor,
+            },
+            marker: {
+              color: colors,
+              line: { color: textColor, width: lineWidths },
+            },
+            hovertemplate: `%{x}<br>%{y:,.2f} ${unitLabel}<extra></extra>`,
+          });
         }
       }
     } else {
@@ -1025,8 +1157,10 @@ export const PlotsPane: React.FC<PlotsPaneProps> = ({
       const spanY2D = Math.max(1e-6, maxY2D - minY2D);
 
       const orderedPts = [...scatterPts].sort((a, b) => a.x - b.x || a.y - b.y);
+      const isScatterCrowded = orderedPts.length > 4;
       orderedPts.forEach((pt, rank) => {
         const isSel = pt.candId === selectedCandidateId;
+        if (isScatterCrowded && !isSel) return;
         const relX = (pt.x - minX2D) / spanX2D;
         const relY = (pt.y - minY2D) / spanY2D;
         let ax = rank % 2 === 0 ? -62 : 62;
@@ -1067,28 +1201,34 @@ export const PlotsPane: React.FC<PlotsPaneProps> = ({
       automargin: true,
       zeroline: false,
       type: xaxisType,
+      range: xAxisRangeOverride,
     };
 
-    // Custom tick labels for Box/Violin with TAP-2 or Profile
+    // Custom tick labels for Box with TAP-2 or Profile, and angled ticks for dense Bar/Box
     if (xAxisMode === 'candidate' && plotStyle === 'profile') {
       customXAxis.range = [0, 100];
-      customXAxis.tickvals = [5, 25, 50, 75, 95];
-      customXAxis.ticktext = ['P5', 'P25', 'P50', 'P75', 'P95'];
-    } else if (
-      xAxisMode === 'candidate' &&
-      (plotStyle === 'box' || plotStyle === 'violin')
-    ) {
+      if (!effectiveProfileAll) {
+        customXAxis.tickvals = [5, 25, 50, 75, 95];
+        customXAxis.ticktext = ['P5', 'P25', 'P50', 'P75', 'P95'];
+      } else {
+        customXAxis.tickvals = [5, 27.5, 50, 72.5, 95];
+        customXAxis.ticktext = ['Min', '25%', '50%', '75%', 'Max'];
+      }
+    } else if (xAxisMode === 'candidate' && plotStyle === 'box') {
       const categoryGroups = rawCandidateGroups;
       if (showTapOverlay && ySortedTap.length > 0) {
         customXAxis.tickvals = [0, ...categoryGroups.map((_, i) => i + 1)];
         customXAxis.ticktext = [
-          `TAP-2 (n=${ySortedTap.length})`,
+          `Clinical (n=${ySortedTap.length})`,
           ...categoryGroups.map((c) => c.shortName),
         ];
       } else {
         customXAxis.tickvals = categoryGroups.map((_, i) => i);
         customXAxis.ticktext = categoryGroups.map((c) => c.shortName);
       }
+      if (categoryGroups.length > 7) customXAxis.tickangle = -35;
+    } else if (xAxisMode === 'candidate' && plotStyle === 'bar' && candSummaries.length > 7) {
+      customXAxis.tickangle = -35;
     }
 
     const customYAxis: Partial<Plotly.LayoutAxis> = {
@@ -1097,22 +1237,40 @@ export const PlotsPane: React.FC<PlotsPaneProps> = ({
       zeroline: false,
       automargin: true,
       type: yaxisType,
+      range: yAxisRangeOverride,
     };
     if (xAxisMode === 'candidate' && plotStyle === 'profile' && profileMetrics.length > 0) {
       customYAxis.tickvals = profileMetrics.map((_, i) => i);
-      customYAxis.ticktext = profileMetrics.map(shortMetricLabel);
-      customYAxis.autorange = 'reversed';
+      customYAxis.ticktext = profileMetrics.map((m) =>
+        profileMissingMetrics.has(m) ? `${compactMetricLabel(m)} (3D)` : compactMetricLabel(m)
+      );
+      customYAxis.range = [profileMetrics.length - 0.45, -0.55];
+      customYAxis.autorange = false;
     }
 
     const showLegend =
       (xAxisMode === 'candidate' &&
-        (measureMode === 'individual' || plotStyle === 'dist' || plotStyle === 'profile')) ||
+        ((measureMode === 'individual' && rawCandidateGroups.length <= 6) ||
+          (plotStyle === 'dist' && candSummaries.length <= 6) ||
+          (plotStyle === 'profile' && project.candidates.length <= 6))) ||
       (xAxisMode !== 'candidate' && showTapOverlay);
 
     const isProfile = xAxisMode === 'candidate' && plotStyle === 'profile';
+    const hasTopPaperLabel =
+      xAxisMode === 'candidate' && showTapOverlay && ySortedTap.length > 0 && plotStyle === 'dist';
+
+    const topMargin = isProfile
+      ? showLegend
+        ? 40
+        : 18
+      : showLegend && hasTopPaperLabel
+      ? 54
+      : showLegend || hasTopPaperLabel
+      ? 36
+      : 20;
 
     const layout: Partial<Plotly.Layout> = {
-      margin: { t: isProfile ? 52 : showLegend ? 36 : 22, r: 16, b: 42, l: 58 },
+      margin: { t: topMargin, r: 16, b: 42, l: 58 },
       paper_bgcolor: bgColor,
       plot_bgcolor: bgColor,
       font: {
@@ -1123,7 +1281,7 @@ export const PlotsPane: React.FC<PlotsPaneProps> = ({
       showlegend: showLegend,
       legend: {
         orientation: 'h',
-        y: isProfile ? 1.22 : 1.15,
+        y: isProfile ? 1.15 : hasTopPaperLabel ? 1.24 : 1.15,
         x: 0,
         font: { size: 10.5, color: mutedColor },
       },
@@ -1175,6 +1333,9 @@ export const PlotsPane: React.FC<PlotsPaneProps> = ({
     unitLabel,
     xUnitLabel,
     availableMetrics,
+    profileTapMetrics,
+    profileAllMetrics,
+    effectiveProfileAll,
     tapReference,
     onSelectCandidate,
   ]);
@@ -1215,17 +1376,17 @@ export const PlotsPane: React.FC<PlotsPaneProps> = ({
           type="button"
           className="btn-ghost"
           onClick={onOpenRecords}
-          title="Records"
+          title="Measurement records and provenance"
         >
-          Records
+          Data
         </button>
         <button
           type="button"
           className="btn-ghost"
           onClick={onOpenReference}
-          title="TAP-2"
+          title="Browse all 5 TAP-2 clinical antibody benchmark distributions (n=664)"
         >
-          TAP-2
+          Ref (664)
         </button>
         <button
           type="button"
@@ -1256,12 +1417,13 @@ export const PlotsPane: React.FC<PlotsPaneProps> = ({
             onChangeMetric(next);
             if (xAxisMode === next) setXAxisMode('candidate');
           }}
-          className="min-w-[105px] max-w-[155px]"
-          title={selectedMetric}
+          className="min-w-[115px] max-w-[185px]"
+          title={`${selectedMetric} — ${getMetricGlossaryEntry(selectedMetric).summary}`}
         >
           {availableMetrics.map((m) => (
             <option key={m} value={m}>
               {shortMetricLabel(m)}
+              {profileTapMetrics.includes(m) ? ' ★ TAP-2' : ''}
             </option>
           ))}
         </select>
@@ -1299,7 +1461,7 @@ export const PlotsPane: React.FC<PlotsPaneProps> = ({
           onChange={(e) => setXAxisMode(e.target.value)}
           className="max-w-[125px]"
         >
-          <option value="candidate">by Candidate</option>
+          <option value="candidate">Candidate</option>
           {availableMetrics
             .filter((m) => m !== selectedMetric)
             .map((m) => (
@@ -1326,7 +1488,7 @@ export const PlotsPane: React.FC<PlotsPaneProps> = ({
         {xAxisMode === 'candidate' && (
           <>
             <div className="seg-group" role="group" aria-label="Plot type">
-              {(['bar', 'dot', 'box', 'violin', 'dist', 'profile'] as PlotStyle[]).map((style) => (
+              {(['bar', 'box', 'dist', 'profile'] as PlotStyle[]).map((style) => (
                 <button
                   key={style}
                   type="button"
@@ -1344,12 +1506,8 @@ export const PlotsPane: React.FC<PlotsPaneProps> = ({
                 >
                   {style === 'bar'
                     ? 'Bar'
-                    : style === 'dot'
-                    ? 'Dot'
                     : style === 'box'
                     ? 'Box'
-                    : style === 'violin'
-                    ? 'Violin'
                     : style === 'dist'
                     ? 'Dist'
                     : 'Profile'}
@@ -1357,7 +1515,7 @@ export const PlotsPane: React.FC<PlotsPaneProps> = ({
               ))}
             </div>
 
-            {(plotStyle === 'bar' || plotStyle === 'dot') && (
+            {plotStyle === 'bar' && (
               <select
                 aria-label="Replicate statistic"
                 value={measureMode}
@@ -1368,6 +1526,29 @@ export const PlotsPane: React.FC<PlotsPaneProps> = ({
                 <option value="individual">Pts</option>
               </select>
             )}
+
+            {plotStyle === 'profile' &&
+              profileTapMetrics.length > 0 &&
+              profileAllMetrics.length > profileTapMetrics.length && (
+                <div className="seg-group" role="group" aria-label="Profile metrics">
+                  <button
+                    type="button"
+                    aria-pressed={profileScope === 'tap'}
+                    onClick={() => setProfileScope('tap')}
+                    title="Plot TAP-2 matched metrics on the 664 clinical-stage percentile scale"
+                  >
+                    TAP-2
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={profileScope === 'all'}
+                    onClick={() => setProfileScope('all')}
+                    title="Normalize all panel metrics across your loaded candidates"
+                  >
+                    All {profileAllMetrics.length}
+                  </button>
+                </div>
+              )}
           </>
         )}
 
@@ -1393,17 +1574,116 @@ export const PlotsPane: React.FC<PlotsPaneProps> = ({
           </button>
         )}
 
-        {hasAnyTapMatch && (
-          <button
-            type="button"
-            aria-pressed={showTapOverlay}
-            onClick={() => setShowTapOverlay((p) => !p)}
-            title="Overlay TAP-2 664 clinical-stage Fv reference"
-          >
-            TAP-2
-          </button>
+        {!(xAxisMode === 'candidate' && plotStyle === 'profile') && (
+          hasAnyTapMatch ? (
+            <button
+              type="button"
+              id="tapOverlayBtn"
+              aria-pressed={showTapOverlay}
+              onClick={() => setShowTapOverlay((p) => !p)}
+              title="Toggle TAP-2 clinical benchmark zone (664 clinical antibodies)"
+            >
+              TAP-2 (664)
+            </button>
+          ) : profileTapMetrics.length > 0 ? (
+            <button
+              type="button"
+              id="tapOverlayBtn"
+              onClick={() => {
+                onChangeMetric(profileTapMetrics[0]);
+                setXAxisMode('candidate');
+                setPlotStyle('dist');
+                setShowTapOverlay(true);
+              }}
+              title={`Compare ${shortMetricLabel(profileTapMetrics[0])} against 664 clinical antibodies`}
+            >
+              TAP-2 → {compactMetricLabel(profileTapMetrics[0])}
+            </button>
+          ) : (
+            <button
+              type="button"
+              id="tapOverlayBtn"
+              disabled
+              title="No TAP-2 clinical antibody metrics in this project"
+            >
+              No TAP-2
+            </button>
+          )
         )}
       </div>
+
+      {selectedTapVerdict ? (
+        <div
+          id="tapVerdictStrip"
+          className="flex flex-wrap items-center gap-x-2 gap-y-1 pb-1 text-[11px]"
+        >
+          <span
+            className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded border font-semibold ${
+              selectedTapVerdict.tapClass.zone === 'normal'
+                ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border-emerald-500/35'
+                : selectedTapVerdict.tapClass.zone === 'borderline'
+                ? 'bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-500/40'
+                : 'bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/40'
+            }`}
+            title={selectedTapVerdict.tapClass.detailLabel}
+          >
+            {selectedTapVerdict.tapClass.zone === 'normal'
+              ? '✓ Normal'
+              : selectedTapVerdict.tapClass.zone === 'borderline'
+              ? '⚠ 5% Tail'
+              : '! Outside'}
+          </span>
+          <span className="text-[var(--ink)] font-medium">
+            {selectedTapVerdict.candidateName} {formatPlotValue(selectedTapVerdict.tapClass.value)}{' '}
+            {selectedTapVerdict.unit}
+          </span>
+          <span className="text-[var(--secondary)]">
+            5–95%: {formatPlotValue(selectedTapVerdict.tapClass.q05)}–
+            {formatPlotValue(selectedTapVerdict.tapClass.q95)}
+          </span>
+          <span className="ml-auto inline-flex items-center gap-2 text-[10.5px] text-[var(--secondary)]">
+            <span className="inline-flex items-center gap-1" title="Middle 90% of 664 clinical mAbs">
+              <span className="inline-block w-2 h-2 rounded-full bg-emerald-500" />
+              5–95%
+            </span>
+            <span className="inline-flex items-center gap-1" title="Extreme 5% clinical tails">
+              <span className="inline-block w-2 h-2 rounded-full bg-amber-500" />
+              5%
+            </span>
+            <button
+              type="button"
+              className="btn-ghost !px-1 !py-0 text-[10.5px]"
+              onClick={onOpenReference}
+              title="1 of 5 TAP-2 benchmarks computed from sequence; 4 require 3D Fv models"
+            >
+              {profileTapMetrics.length}/{tapRefMetricCount} ↗
+            </button>
+          </span>
+        </div>
+      ) : plotStyle === 'profile' && !effectiveProfileAll && profileTapMetrics.length > 0 ? (
+        <div
+          id="tapVerdictStrip"
+          className="flex flex-wrap items-center gap-x-2 gap-y-1 pb-1 text-[11px]"
+        >
+          <span className="font-semibold text-[var(--ink)]">TAP-2 (664)</span>
+          <span className="inline-flex items-center gap-1 text-[var(--secondary)]">
+            <span className="inline-block w-2 h-2 rounded-full bg-emerald-500" />
+            5–95%
+          </span>
+          <span className="inline-flex items-center gap-1 text-[var(--secondary)]">
+            <span className="inline-block w-2 h-2 rounded-full bg-amber-500" />
+            5%
+          </span>
+          <button
+            type="button"
+            className="btn-ghost ml-auto !px-1 !py-0 text-[10.5px]"
+            onClick={onOpenReference}
+            title="1 of 5 TAP-2 benchmarks computed from sequence; 4 require 3D Fv models"
+          >
+            {profileTapMetrics.length}/{tapRefMetricCount} seq · {Math.max(0, tapRefMetricCount - profileTapMetrics.length)} 3D ↗
+          </button>
+        </div>
+      ) : null}
 
       <div id="plotContainer" ref={plotRef} />
     </section>

@@ -5,6 +5,7 @@ import test from 'node:test';
 import {
   aaPosToDnaPos,
   applyNamedVariants,
+  areComponentsComparable,
   buildDomainBands,
   calculateHumanCai,
   calculatePrimerTm,
@@ -35,11 +36,16 @@ import {
   superposePdbStructures,
 } from './structuralAlignment';
 import {
+  buildFastaImportBatch,
+  classifyTapValue,
   createPublicMaturationProject,
   createSyntheticExampleProject,
   findComparableTapDistribution,
+  getMetricGlossaryEntry,
   groupMeasurementsByContext,
+  inferFastaChainMetadata,
   isProjectDataset,
+  sortedDistributionValues,
   summarizeMeasurementRows,
 } from './webviewData';
 
@@ -333,8 +339,23 @@ test('Bundled TAP-2 reference dataset, derived Fv metrics, and Synthetic example
   const syn = createSyntheticExampleProject();
   assert.equal(syn.candidates.length, 2);
   const plasmid = syn.components.find((c) => c.id === 'ex-a-plasmid')!;
+  const synPep = syn.components.find((c) => c.id === 'ex-a-pep')!;
   assert.equal(plasmid.circular, true);
   assert.equal(plasmid.features?.[0].strand, -1);
+  assert.equal(plasmid.linkedProteinComponentId, 'ex-a-pep');
+  assert.equal(dnaPosToAaPos(plasmid, 12, synPep.sequence)?.aaPos, 1);
+  assert.equal(dnaPosToAaPos(plasmid, 12, synPep.sequence)?.aa, 'M');
+
+  // Outside-CDS DNA base still maps safely to pos 1 when jumping back to linked protein
+  const c099Dna = pub.components.find((c) => c.id === 'c099-h-dna')!;
+  const c099HComp = pub.components.find((c) => c.id === 'c099-h')!;
+  assert.equal(dnaPosToAaPos(c099Dna, 1, c099HComp.sequence), null);
+  assert.equal(mapPositionOnComponentSwitch(c099Dna, c099HComp, 1), 1);
+
+  // Repeated multi-antibody numbering calls return identical cached assignments
+  const firstRun = numberAntibodySequence(c099HComp.sequence, 'H', 'imgt');
+  const secondRun = numberAntibodySequence(c099HComp.sequence, 'H', 'imgt');
+  assert.deepEqual(secondRun, firstRun);
 });
 
 test('FASTA, GenBank, DNA frame and circular restriction boundaries reject unsupported inference', () => {
@@ -406,3 +427,115 @@ test('FASTA, GenBank, DNA frame and circular restriction boundaries reject unsup
   const outOfBounds = parseGenBankText(genbank.replace('complement(join(1..3,7..12))', 'complement(join(1..3,7..13))'));
   assert.equal(outOfBounds?.features.length, 0);
 });
+
+test('Multi-FASTA import groups paired heavy/light antibodies and computes Fv metrics cleanly', () => {
+  const pub = createPublicMaturationProject();
+  const c099H = pub.components.find((c) => c.id === 'c099-h')!;
+  const c099L = pub.components.find((c) => c.id === 'c099-l')!;
+  const c098H = pub.components.find((c) => c.id === 'c098-h')!;
+  const c098L = pub.components.find((c) => c.id === 'c098-l')!;
+
+  const metaPipe = inferFastaChainMetadata('mAb_Alpha | Heavy chain', c099H.sequence, 'AA');
+  assert.equal(metaPipe.candidateName, 'mAb_Alpha');
+  assert.equal(metaPipe.chainRole, 'H');
+
+  const metaSuffix = inferFastaChainMetadata('mAb_Alpha_LC', c099L.sequence, 'AA');
+  assert.equal(metaSuffix.candidateName, 'mAb_Alpha');
+  assert.equal(metaSuffix.chainRole, 'L');
+
+  // Without suffix, Immunum detects heavy vs light variable domain unambiguously
+  const metaAuto = inferFastaChainMetadata('CloneX_seq1', c099H.sequence, 'AA');
+  assert.equal(metaAuto.chainRole, 'H');
+
+  const multiFasta = [
+    `>mAbA_HC\n${c098H.sequence}`,
+    `>mAbA_LC\n${c098L.sequence}`,
+    `>mAbB_HC\n${c099H.sequence}`,
+    `>mAbB_LC\n${c099L.sequence}`,
+  ].join('\n');
+  const parsed = parseFastaText(multiFasta);
+  assert.equal(parsed.length, 4);
+
+  const batch = buildFastaImportBatch(parsed, {
+    targetCandidateId: '__auto__',
+    kindOverride: 'auto',
+    timestamp: 12345,
+  });
+  assert.equal(batch.candidates.length, 2);
+  assert.deepEqual(batch.candidates.map((c) => c.label), ['mAbA', 'mAbB']);
+  assert.equal(batch.components.length, 4);
+  assert.equal(batch.components.filter((c) => c.chainRole === 'H').length, 2);
+  assert.equal(batch.components.filter((c) => c.chainRole === 'L').length, 2);
+  assert.ok(batch.measurements.some((m) => m.metric === 'Total CDR Length'));
+  assert.ok(batch.measurements.some((m) => m.metric === 'VH Hydropathy (GRAVY)'));
+
+  const mergedDataset = {
+    ...pub,
+    candidates: [...pub.candidates, ...batch.candidates],
+    components: [...pub.components, ...batch.components],
+    measurements: [...pub.measurements, ...batch.measurements],
+  };
+  assert.equal(isProjectDataset(mergedDataset), true);
+});
+
+test('Chain comparability prevents Heavy/Light/DNA cross-alignment and metric glossary covers TAP-2 & biophysical terms', () => {
+  const pub = createPublicMaturationProject();
+  const c099H = pub.components.find((c) => c.id === 'c099-h')!;
+  const c098H = pub.components.find((c) => c.id === 'c098-h')!;
+  const c099L = pub.components.find((c) => c.id === 'c099-l')!;
+  const c098L = pub.components.find((c) => c.id === 'c098-l')!;
+  const c099Dna = pub.components.find((c) => c.id === 'c099-h-dna')!;
+  const c098Dna = pub.components.find((c) => c.id === 'c098-h-dna')!;
+
+  assert.equal(areComponentsComparable(c099H, c099H), false);
+  assert.equal(areComponentsComparable(c099H, c098H), true);
+  assert.equal(areComponentsComparable(c099L, c098L), true);
+  assert.equal(areComponentsComparable(c099H, c099L), false);
+  assert.equal(areComponentsComparable(c099H, c098L), false);
+  assert.equal(areComponentsComparable(c099H, c099Dna), false);
+  assert.equal(areComponentsComparable(c099Dna, c098Dna), true);
+
+  const tapJson = JSON.parse(
+    fs.readFileSync(path.join(ROOT, 'public/references/tap2-clinical-stage.aipref.json'), 'utf8')
+  );
+  assert.equal(tapJson.distributions.length, 5);
+  for (const dist of tapJson.distributions as Array<{ metric: string; kind: string }>) {
+    const entry = getMetricGlossaryEntry(dist.metric);
+    assert.ok(entry.shortLabel.length > 0);
+    assert.ok(entry.summary.length > 20);
+    assert.equal(
+      entry.tapStatus,
+      dist.kind.toLowerCase() === 'computed' ? 'sequence' : 'structure'
+    );
+  }
+  assert.match(getMetricGlossaryEntry('VH Hydropathy (GRAVY)').summary, /water-repelling/i);
+  assert.match(getMetricGlossaryEntry('VH pI').shortLabel, /Isoelectric/i);
+  assert.equal(getMetricGlossaryEntry('Custom Binding KD').shortLabel, 'Custom Binding KD');
+
+  const cdrDist = (tapJson.distributions as Array<{ metric: string; members: Array<{ id: string; value: number }> }>)
+    .find((d) => d.metric === 'Total CDR Length')!;
+  const sortedCdr = sortedDistributionValues(cdrDist as never);
+  assert.equal(sortedCdr.length, 664);
+
+  // C099 Total CDR Length is 46 -> inside 5th..95th (42..55) -> Normal
+  const norm = classifyTapValue(sortedCdr, 46)!;
+  assert.equal(norm.zone, 'normal');
+  assert.equal(norm.zoneLabel, 'Normal');
+  assert.equal(norm.q05, 42);
+  assert.equal(norm.q50, 48);
+  assert.equal(norm.q95, 55);
+
+  // Extreme 5% tails inside min..max -> Borderline
+  const lowTail = classifyTapValue(sortedCdr, norm.min)!;
+  assert.equal(lowTail.zone, 'borderline');
+  assert.match(lowTail.detailLabel, /low 5% tail/i);
+  const highTail = classifyTapValue(sortedCdr, norm.max)!;
+  assert.equal(highTail.zone, 'borderline');
+  assert.match(highTail.detailLabel, /high 5% tail/i);
+
+  // Outside observed clinical min..max -> Flag
+  assert.equal(classifyTapValue(sortedCdr, norm.min - 1)?.zone, 'flag');
+  assert.equal(classifyTapValue(sortedCdr, norm.max + 1)?.zone, 'flag');
+  assert.equal(classifyTapValue([], 46), null);
+});
+
