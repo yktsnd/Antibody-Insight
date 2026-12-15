@@ -146,6 +146,7 @@ export const WebViewDialogs: React.FC<WebViewDialogsProps> = ({
       : `>${importLabel.trim() || 'Imported'}\n${trimmed}`;
     return parseFastaText(normalized);
   }, [dialog, importKind, importText, importLabel]);
+  const needsFastaType = importMolKind === 'auto' && parsedFastaPreview.some((entry) => entry.kind === 'ambiguous');
 
   React.useEffect(() => {
     if (!dialog) return;
@@ -412,9 +413,11 @@ export const WebViewDialogs: React.FC<WebViewDialogsProps> = ({
               <div className="strip justify-between items-center">
                 <span className="text-[11px] text-[var(--secondary)]">
                   {importKind === 'fasta' && importText.trim()
-                    ? parsedFastaPreview.length > 0
-                      ? `${parsedFastaPreview.length} sequence${parsedFastaPreview.length > 1 ? 's' : ''} ready`
-                      : 'Invalid FASTA sequence characters'
+                    ? needsFastaType
+                      ? 'Ambiguous sequence. Choose AA or DNA for this file, or import mixed types separately.'
+                      : parsedFastaPreview.length > 0
+                        ? `${parsedFastaPreview.length} sequence${parsedFastaPreview.length > 1 ? 's' : ''} ready`
+                        : 'Invalid FASTA sequence characters'
                     : ''}
                 </span>
                 <button
@@ -422,7 +425,7 @@ export const WebViewDialogs: React.FC<WebViewDialogsProps> = ({
                   className="btn-primary"
                   disabled={
                     !importText.trim() ||
-                    (importKind === 'fasta' && parsedFastaPreview.length === 0)
+                    (importKind === 'fasta' && (parsedFastaPreview.length === 0 || needsFastaType))
                   }
                   onClick={() => {
                     if (importKind === 'fasta') {

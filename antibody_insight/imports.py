@@ -132,8 +132,12 @@ def _fasta_kind(seq, header):
     """Apply the Web importer's conservative length/header rule for unambiguous DNA."""
     clean = "".join(seq.split()).upper()
     dna_header = re.search(r"\b(dna|cdna|rna|nucleotide|plasmid|construct)\b", header, re.I)
-    if set(clean) <= set("ACGTUN") and (len(clean) >= 12 or dna_header or "U" in clean):
+    if dna_header and set(clean) <= ALPHABETS["DNA"]:
         return "DNA"
+    if set(clean) <= set("ACGTUN") and (len(clean) >= 12 or "U" in clean):
+        return "DNA"
+    if clean and set(clean) <= set("ACGTN") and not re.search(r"\b(aa|protein|peptide)\b", header, re.I):
+        raise ValueError("FASTA sequence type is ambiguous; choose Protein (AA) or DNA.")
     if set(clean) <= ALPHABETS["AA"]:
         return "AA"
     if set(clean) <= ALPHABETS["DNA"] and len(clean) >= 12:

@@ -162,7 +162,12 @@ def test_reference_comparison_is_unit_safe_condition_explicit_and_project_local(
                                   default_dir=ROOT / "examples" / "references")
     alternate = next(pair for pair in included["pairs"] if pair["label"] == "Example B")
     assert alternate["included"] is True and alternate["reason"] == ""
-    assert alternate["zone"] in {"Normal", "Borderline", "Flag"}
+    assert alternate["value"] == 55
+    assert alternate["zone"] is None and alternate["percentile"] is None
+    assert included["n_candidates"] == 1 and included["n_excluded"] == 1
+    missing = next(pair for pair in included["pairs"] if pair["label"] == "Example A")
+    assert not missing["included"] and missing["value"] is None
+    assert missing["zone"] is None and missing["percentile"] is None
 
     duplicate_file = tmp_path / "ambiguous.csv"
     project.commit(path, observation_file(duplicate_file, [("Example A", 71, CONDITIONS, "Candidate TAP run")]))
