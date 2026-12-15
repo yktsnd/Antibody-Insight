@@ -1,6 +1,7 @@
 import {
   backTranslateToDna,
   calculateProteinProperties,
+  type FastaParsedEntry,
   getCompleteVariableDomainSequence,
   numberAntibodySequence,
 } from './sequenceTools';
@@ -882,11 +883,7 @@ export function createInitialLibraryParts(): LibraryPart[] {
   ];
 }
 
-export interface FastaParsedEntry {
-  header: string;
-  sequence: string;
-  kind: SequenceKind;
-}
+export type { FastaParsedEntry } from './sequenceTools';
 
 export function inferFastaChainMetadata(
   header: string,
@@ -933,7 +930,7 @@ export function inferFastaChainMetadata(
     (chainRole === 'H' ? 'Heavy chain' : chainRole === 'L' ? 'Light chain' : trimmed.slice(0, 28));
 
   return {
-    candidateName: candidateName.slice(0, 48),
+    candidateName, // Group by the full identifier. Only the UI may shorten it.
     chainLabel: chainLabel.slice(0, 28),
     chainRole,
   };
@@ -960,6 +957,7 @@ export function buildFastaImportBatch(
       options.kindOverride && options.kindOverride !== 'auto'
         ? options.kindOverride
         : entry.kind;
+    if (kind === 'ambiguous') throw new Error('Choose AA or DNA for the ambiguous FASTA sequence.');
     const meta = inferFastaChainMetadata(entry.header, entry.sequence, kind);
     return { ...entry, kind, ...meta };
   });

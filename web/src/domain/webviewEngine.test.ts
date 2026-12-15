@@ -478,6 +478,39 @@ test('Multi-FASTA import groups paired heavy/light antibodies and computes Fv me
   assert.equal(isProjectDataset(mergedDataset), true);
 });
 
+test('FASTA grouping never pairs different full names sharing a display prefix', () => {
+  const prefix = 'X'.repeat(48);
+  const { components } = createPublicMaturationProject();
+  const heavy = components.find((c) => c.id === 'c099-h')!.sequence;
+  const light = components.find((c) => c.id === 'c099-l')!.sequence;
+  const options = { targetCandidateId: '__auto__', timestamp: 12345 };
+  const split = buildFastaImportBatch(parseFastaText(
+    `>${prefix}A_H\n${heavy}\n>${prefix}B | Light chain\n${light}`
+  ), options);
+  assert.deepEqual(split.candidates.map((c) => c.label), [prefix + 'A', prefix + 'B']);
+  assert.notEqual(split.components[0].candidateId, split.components[1].candidateId);
+  assert.deepEqual(split.measurements, []);
+
+  const paired = buildFastaImportBatch(parseFastaText(
+    `>${prefix}A_H\n${heavy}\n>${prefix}A | Light chain\n${light}`
+  ), options);
+  assert.deepEqual(paired.candidates.map((c) => c.label), [prefix + 'A']);
+  assert.ok(paired.measurements.length > 0);
+  assert.ok(paired.measurements.every((m) => m.candidateId === paired.candidates[0].id));
+});
+
+test('Short ambiguous FASTA needs an explicit type; Auto never imports just part of the file', () => {
+  const entries = parseFastaText('>fragment\nACGT\n>short DNA construct\nACGY\n>peptide\nACGT');
+  assert.deepEqual(entries.map((entry) => entry.kind), ['ambiguous', 'DNA', 'AA']);
+  const options = { targetCandidateId: '__auto__' };
+  assert.throws(() => buildFastaImportBatch(entries, options), /AA or DNA/);
+  for (const kind of ['AA', 'DNA'] as const) {
+    const batch = buildFastaImportBatch([entries[0]], { ...options, kindOverride: kind });
+    assert.equal(batch.components[0].kind, kind);
+    assert.equal(batch.components[0].sequence, 'ACGT');
+  }
+});
+
 test('Chain comparability prevents Heavy/Light/DNA cross-alignment and metric glossary covers TAP-2 & biophysical terms', () => {
   const pub = createPublicMaturationProject();
   const c099H = pub.components.find((c) => c.id === 'c099-h')!;

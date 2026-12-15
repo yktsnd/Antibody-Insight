@@ -317,7 +317,8 @@ def compare(path, key, axis, allow_condition_mismatch=False, default_dir=None, d
         reason = "" if included else ("Different method conditions" if value is not None and not conditions_match else basis)
         records = [row for row in source_rows if row["candidate"] == candidate["id"]]
         conditions = sorted({row.get("conditions", "") for row in records})
-        classification = classify_reference_value(sorted_numeric, value) if included else None
+        # Opting in shows the reported value, not a rank under a different method.
+        classification = classify_reference_value(sorted_numeric, value) if included and conditions_match else None
         pairs.append({**candidate, "value": value, "basis": basis, "included": included,
                       "reason": reason, "conditions": conditions,
                       "percentile": classification["percentile"] if classification else None,

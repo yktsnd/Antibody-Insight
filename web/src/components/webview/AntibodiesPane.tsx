@@ -325,6 +325,7 @@ export const AntibodiesPane: React.FC<AntibodiesPaneProps> = ({
                         <button
                           type="button"
                           className="candidate-summary-btn min-w-0"
+                          title={cand.label}
                           onClick={() => {
                             setExpandedIds((prev) => ({ ...prev, [cand.id]: true }));
                             if (primaryComp) onSelectComponent(primaryComp.id);

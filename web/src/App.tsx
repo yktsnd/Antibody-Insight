@@ -645,6 +645,10 @@ export function App() {
       } else if (lower.endsWith('.fasta') || lower.endsWith('.fa') || lower.endsWith('.txt')) {
         const entries = parseFastaText(text);
         if (entries.length === 0) continue;
+        if (entries.some((entry) => entry.kind === 'ambiguous')) {
+          setStatusMessage(`${file.name} not imported: choose AA or DNA in Import.`);
+          continue;
+        }
         const batch = buildFastaImportBatch(entries, {
           targetCandidateId: '__auto__',
           fallbackLabel: file.name.replace(/\.(fasta|fa|txt)$/i, ''),

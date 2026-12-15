@@ -51,9 +51,10 @@ def verify(output, executable=None, *, evidence=False):
             writer.writerow(imports.OBS_COLUMNS)
             writer.writerow(["Example A", "Total CDR Length", "70", "aa", "Computed", "Replay candidate A",
                              length["conditions"], "Synthetic TAP2 replay fixture", ""])
-            writer.writerow(["Example B", "Total CDR Length", "80", "aa", "Computed", "Replay candidate B",
+            # Use one context so both mismatches also appear in the local Profile / All view.
+            writer.writerow(["Example B", "Total CDR Length", "80", "aa", "Computed", "Replay comparison",
                              alternate_conditions, "Synthetic TAP2 replay fixture", ""])
-            writer.writerow(["Example C", "Total CDR Length", "90", "aa", "Computed", "Replay candidate C",
+            writer.writerow(["Example C", "Total CDR Length", "90", "aa", "Computed", "Replay comparison",
                              alternate_conditions, "Synthetic TAP2 replay fixture", ""])
         project.commit(path, imports.parse_file(source))
         data = project.summary(path)
@@ -136,11 +137,32 @@ def verify(output, executable=None, *, evidence=False):
             page.locator("#referenceDistribution").select_option("")
             page.wait_for_function("()=>view.plotStyle==='dist' && document.getElementById('plot').data?.[0]?.name==='Project observations' && document.getElementById('plot').data[0].y.reduce((a,b)=>a+b,0)>0")
             receipts["local_distribution"]="project observations"
+            page.get_by_role("button", name="Inspect candidate Example B", exact=True).click()
+            page.locator('#tree .candidate[data-selected="true"] button.part').filter(has_text="Peptide").click()
+            expect(page.locator("#identity")).to_contain_text("Example B / Peptide")
+            markers = page.locator("#plot .scatterlayer .trace .points path")
+            expect(markers).to_have_count(1)
+            markers.first.click(force=True)
+            expect(page.locator("#identity")).to_contain_text("Example A / Peptide")
+            expect(page.locator("#plotStyleDist")).to_have_attribute("aria-pressed", "true")
+            expect(page.locator("#metric")).to_have_value(axis_key)
+            receipts["local_dist_selection"] = "Example A / Peptide"
             page.locator("#referenceDistribution").select_option(reference_key)
             page.wait_for_function("()=>document.getElementById('plot').data?.[0]?.type==='bar' && document.getElementById('plot').data[0].y.reduce((a,b)=>a+b,0)===664")
             page.locator("#plotStyleProfile").click()
             page.wait_for_function("()=>view.plotStyle==='profile' && document.getElementById('plot').layout?.xaxis?.title?.text==='TAP-2 percentile'")
             assert page.evaluate("()=>document.getElementById('plot').data.length>0")
+            page.locator("#profileScopeAll").click()
+            expect(markers).to_have_count(3)
+            hovers = page.locator("#plot").evaluate("el=>el.data.flatMap(trace=>trace.text)")
+            assert "Flag · P99" in hovers[0] and length["conditions"] in hovers[0]
+            assert all("Project range" in text and alternate_conditions in text for text in hovers[1:])
+            markers.nth(1).click(force=True)
+            expect(page.locator("#identity")).to_contain_text("Example B / Peptide")
+            expect(page.locator("#plotStyleProfile")).to_have_attribute("aria-pressed", "true")
+            expect(page.locator("#metric")).to_have_value(axis_key)
+            receipts["profile_selection"] = "Example B / Peptide"
+            page.locator("#profileScopeTap").click()
             page.locator("#plotStyleBar").click()
             page.wait_for_function("()=>view.plotStyle==='bar' && document.getElementById('plot').data?.[0]?.type==='bar' && document.getElementById('plot').data[0].x.length>0")
             receipts["plot_modes"]=["bar","box","dist","profile"]
@@ -169,10 +191,15 @@ def verify(output, executable=None, *, evidence=False):
             receipts["explicit_override_plot_update_ms"] = round((time.perf_counter() - started) * 1000, 1)
             expect(page.locator("#plotInfo")).to_contain_text("differing conditions included")
 
-            markers=page.locator("#plot .scatterlayer .trace .points path")
             expect(markers).to_have_count(2)
             markers.nth(1).click(force=True)
             expect(page.locator("#identity")).to_contain_text("Example C")
+            verdict = page.locator("#tapVerdict")
+            expect(verdict).to_be_hidden()
+            expect(verdict).to_have_text("")
+            assert verdict.get_attribute("data-zone") is None and verdict.get_attribute("title") is None
+            expect(page.locator("#plotInfo")).to_contain_text("values only")
+            receipts["mismatched_values_unranked"] = True
             page.locator("#referenceDetails").click()
             expect(page.locator("#referenceDialog")).to_be_visible()
             expect(page.locator("#referenceMetadata")).to_contain_text("10.1038/s42003-023-05744-8")
@@ -208,6 +235,7 @@ def verify(output, executable=None, *, evidence=False):
                 expect(page.locator("#includeConditionMismatch")).to_be_checked()
                 expect(page.locator("#referenceStatus")).to_contain_text("broken.aipref.json")
                 expect(page.locator("#identity")).to_contain_text("Example C")
+                expect(page.locator("#tapVerdict")).to_be_hidden()
                 page.wait_for_function("()=>document.getElementById('plot').data?.[1]?.x.join(',')==='80,90'")
 
             resumed = run(path, output, True, executable, resume)
@@ -280,6 +308,7 @@ def verify(output, executable=None, *, evidence=False):
         assert book.sheetnames == ["Comparison", "Reference members", "Candidates"]
         assert len(list(book["Reference members"].values)) == 665
         comparisons = list(book["Comparison"].values)
+        assert ("Candidate conditions match", False) in comparisons
         assert ("Different conditions included", True) in comparisons
         candidate_rows = list(book["Candidates"].values)
         assert sum(row[9] is True for row in candidate_rows[1:]) == 2

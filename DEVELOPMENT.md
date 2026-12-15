@@ -2897,3 +2897,19 @@ Python版の参照比較は既に条件一致・不一致を検査し、不一�
 WebView2 158.0.4370.61のソース版GUI再走でBar/Box/Dist/Profile、3配列stackとsingle表示への復帰、AA/DNA混在FASTAの候補・鎖・型プレビューと確定保存、ローカル分布、664件のTAP-2比較、条件不一致の既定除外と明示override、Plot選択、別プロセス再開後の配列・参照・選択復元を確認した。FASTAは「Replay antibody」のHeavy/Light AA 2件と「Reporter construct」のDNA 1件として保存され、再開後にも存在した。結果は`docs/evidence/windows/web-pr2-parity-source-rerun9-20261215/reference-replay.json`。専用単体試験と回帰試験は383件成功（22.51秒）、変更したJavaScript 5ファイルの`node --check`と`git diff --check`も成功。GUI再走時のC:空きは開始325,099,520 bytes、終了324,538,368 bytes。今回出力したJSONは2,080 bytes、画像は102,785 bytes。研究者本人の受入、全受入条件、配布ビルドは未確認。配布ビルドは本変更の確認範囲外とし、実施していない。
 
 \n
+
+## 2026-12-15 PR #2 と Python 移植の独立レビュー対応
+
+**変更前スコープ（基点 05b9c5d、Q5/Q7/Q9/Q19/Q27、R-08/09/13/27/33、AC-08/10/12/17、V-04/12/17）：**
+
+- FASTA → Web の候補・鎖・計算対象。完全な候補名が同じ H/L は一組に保ち、先頭48文字だけが同じ別名は結合しない。両版の Auto では、短く型を決められない ACGT 列を無断で AA とせず、明示指定を残す。
+- TAP-2 → Python 版の候補値。条件一致時の分位・区分を保ち、不一致は既定で除外。明示表示しても元の値と条件差だけで、候補に分位・区分を付けない。欠測とゼロを区別する。
+- Python 版のローカル Dist / Profile → 一覧・配列・構造。候補点を選び、表示中の構成要素と一意に対応する場合は同じ種類・名称を優先する。ビンや古い描画から選択せず、軸・表示・選択を .ais 再開後も照合する。計算方式・保存形式は変更しない。
+
+**変更と検証結果：**
+
+- Web は候補の完全名でグループ化し、長い表示だけを UI で省略する。両版で Auto が短い A/C/G/T/N のみの列（12文字未満・型の手掛かりなし）を保留し、DNA と明記した ACGY は DNA と扱う。Web で先頭48文字が共通の別候補を再読込しても別 ID で、混成の指標は生成されなかった。曖昧な型のままでは Import は無効、明示指定で有効。曖昧なレコードを含むドロップはファイル単位で止まった。
+- Python では分位・区分を求める条件と値を表示する条件を分離した。従来の単体試験は異条件の明示表示時にも区分を要求しており、AC-10 と直前の開発記録に反するため修正した。同梱 TAP-2（664件）と合成 55 aa の一致条件では Normal / P96、別の定義では既定除外、明示表示でも値だけで判定・色・ツールチップなし。Profile の All は、一致条件の行に限って参照分位を保持し、不一致は Project range と明記する。従来は All で一致行まで Project range に変わっていた。
+- 候補点の選択を共通化し、対象 ID があるときはそれを優先し、曖昧な複数の構成要素から先頭を勝手に選ばない。同梱例を基にした合成データ（共通の測定条件、5% と 12.5%）で Bar / Box / ローカル Dist / Profile の A・B 間の Peptide 選択を確認。ビンは選択対象外。Dist の B と Profile の A をそれぞれ別の Desktop セッションで .ais から復元し、A の配列位置2、構造の鎖 A・残基 10A、比較相手、指標、表示形式を照合した。参照 Dist でも候補点を選択し、PNG 生成を確認した。
+- Linux / Python 3.12.16、書込可能な試験用データ領域とプロキシ用 socksio を使用。`python -B tests/run_suite.py` は変更前383件、変更後384件成功（6.25秒、既存プラグインの非推奨警告1件）。Web は Node 24、`npm run lint`、`npm run build`、`node --import tsx --test src/domain/webviewEngine.test.ts`（9件、変更前7件）成功。`node --check antibody_insight/ui/workbench.js`、`git diff --check` 成功。
+- 画面確認は Chromium 158 と Playwright で Web ビルドおよび Python ソース UI を操作。後者はテスト用ブリッジで Desktop / WindowAPI を呼び出し、追加した `tests/reference_replay.py` の Plot 部分も確認した。Windows WebView2、ネイティブのファイル選択、配布版、研究者受入は未確認。Stack の整列差と測定要約値の扱いは変更していない。
