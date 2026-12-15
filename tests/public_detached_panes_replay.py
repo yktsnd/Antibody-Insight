@@ -17,6 +17,7 @@ sys.path.insert(0, str(ROOT / "tests"))
 
 from antibody_insight import project
 from camera_replay import launch
+from desktop_replay import open_project_menu
 from panes_replay import all_pages, camera, drag_camera, same_camera, wait_closed, wait_for_camera, wait_pane
 from public_measurement_structure_replay import (ARTICLE, IC50, METRIC, PDB_ENTRIES, UNIT, build_project,
                                                  select_plot_candidate)
@@ -588,7 +589,7 @@ def exercise(path, out, executable, setup):
         expect(main.locator("#coordinate")).to_contain_text(range_label)
 
         # Hiding and restoring a pane must preserve the observation and reveal its full range.
-        main.locator("#layoutMenu").click()
+        open_project_menu(main, "layoutMenu")
         dialog = main.locator("#layoutDialog")
         expect(dialog).to_be_visible()
         sequence_visibility = main.locator("#paneVisibility label").filter(

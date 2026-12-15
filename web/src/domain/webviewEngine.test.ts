@@ -4,6 +4,7 @@ import path from 'node:path';
 import test from 'node:test';
 import './measurementDisplay.checks';
 import './alignment.checks';
+import './candidateSelection.checks';
 import {
   aaPosToDnaPos,
   applyNamedVariants,

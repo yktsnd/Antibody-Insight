@@ -23,6 +23,7 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "tests"))
 from antibody_insight import example, project
 from camera_replay import create_case, launch as launch_webview
+from desktop_replay import open_project_menu
 
 
 def all_pages(browser):
@@ -145,8 +146,8 @@ def run(path, out, executable=None):
         expect(main.locator("#coordinate")).to_contain_text("Chain A", timeout=20000)
         result["webview2"] = browser.version
 
-        # Hide and restore a pane from the visible View control.
-        main.get_by_role("button", name="View", exact=True).click()
+        # Hide and restore a pane from Layout & panes.
+        open_project_menu(main, "layoutMenu")
         plots_visibility = main.locator("#paneVisibility label").filter(has_text="Plots").locator("input")
         plots_visibility.uncheck()
         expect(main.locator("#plots")).to_be_hidden()

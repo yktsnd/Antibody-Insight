@@ -11,7 +11,7 @@ from Bio import SeqIO
 from Bio.PDB.MMCIF2Dict import MMCIF2Dict
 from playwright.sync_api import expect
 
-from desktop_replay import run
+from desktop_replay import open_project_menu, run
 from file_replay import choose_file
 from antibody_insight import imports, project, structures
 
@@ -102,7 +102,7 @@ def verify(public,output,executable=None):
             assert pixels>100,pixels
             output.with_name("overlay-export.png").write_bytes(destination.read_bytes())
             expected_camera.extend(page.evaluate("viewer.getView()"))
-            page.locator("#bookmarks").click()
+            open_project_menu(page, "bookmarks")
             page.locator("#bookmarkName").fill("Paired residue and fit range")
             page.locator("#addBookmark").click()
             expect(page.locator("#bookmarkStatus")).to_have_text("Observation saved.")
@@ -112,21 +112,21 @@ def verify(public,output,executable=None):
             page.locator("#movingModel").select_option("")
             page.locator("#pos").fill("12")
             page.locator("#pos").press("Enter")
-            page.locator("#note").click()
+            open_project_menu(page, "note")
             page.locator("#noteText").fill("Later project note")
             page.locator("#saveNote").click()
             expect(page.locator("#noteDialog")).not_to_be_visible()
         result=run(db,output.parent,False,executable,exercise)
         def restored(page,_pid):
             expect(page.locator("#pos")).to_have_value("12")
-            page.locator("#bookmarks").click()
+            open_project_menu(page, "bookmarks")
             page.locator("#bookmarkList").select_option(label="Paired residue and fit range")
             page.locator("#openBookmark").click()
             expect(page.locator("#fitSummary")).to_contain_text(f"{region_n}/110 paired positions with Cα · RMSD {region_rmsd:.3f} Å",timeout=25000)
             expect(page.locator("#coordinate")).to_have_text("Chain B · 52A · sequence 53")
             actual=page.evaluate("viewer.getView()")
             assert len(actual)==len(expected_camera)==8 and np.allclose(actual,expected_camera,atol=1e-6,rtol=0)
-            page.locator("#note").click()
+            open_project_menu(page, "note")
             expect(page.locator("#noteText")).to_have_value("Later project note")
         result["restart"]=run(db,output.parent,True,executable,restored)
     result.update(entry="1IGT",fixed="B",moving="D",matched=count,reference_rmsd_angstrom=rmsd,

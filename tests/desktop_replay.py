@@ -19,6 +19,14 @@ sys.path.insert(0,str(ROOT))
 from antibody_insight import example, project
 
 
+def open_project_menu(page, action):
+    """Use the visible toolbar menu before selecting a project action by ID."""
+    menu = page.locator("#projectMenu")
+    if not menu.is_visible():
+        page.locator("#projectMenuToggle").click()
+    menu.locator(f'button[role="menuitem"]#{action}').click()
+
+
 def check_replay_space(output):
     minimum = 256 * 1024**2
     output = Path(output).resolve()
@@ -142,7 +150,7 @@ def run(path, out, restart, executable=None, exercise=None, window_size=None, *,
                     expect(page.locator(f'#sequenceBody .base[data-base="{position}"]')).to_have_attribute(
                         "data-range-selected","true")
                 replay_details["dna_range_reopened"]={"source_bases":[8,9],"active_position":9,"restored":True}
-                page.locator("#note").click()
+                open_project_menu(page, "note")
                 assert page.locator("#noteText").input_value()=="Retain original sample A."
             else:
                 page.locator(".base").nth(1).click()
@@ -243,7 +251,7 @@ def run(path, out, restart, executable=None, exercise=None, window_size=None, *,
                 page.locator("#tree .part").nth(1).click()
                 expect(page.locator("#coordinate")).to_contain_text("Chain A")
                 page.locator(".base").nth(1).click()
-                page.locator("#note").click()
+                open_project_menu(page, "note")
                 page.locator("#noteText").fill("Retain original sample A.")
                 page.locator("#saveNote").click()
                 page.locator("#noteDialog").wait_for(state="hidden")

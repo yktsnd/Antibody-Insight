@@ -10,6 +10,7 @@ import {
   type ParsedPdbStructure,
   type SequenceToPdbMapping,
 } from '../../domain/structuralAlignment';
+import { boundStructure } from '../../domain/candidateSelection';
 import { alignSequences, mappedPosition } from '../../domain/alignment';
 import {
   KD_HYDROPATHY,
@@ -105,8 +106,11 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
   const [contacts, setContacts] = useState<InterfaceContact[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
 
-  const [primaryPdbText, setPrimaryPdbText] = useState<string | null>(null);
-  const [comparePdbText, setComparePdbText] = useState<string | null>(null);
+  // Tag loaded coordinates with their binding: an outstanding fetch for a
+  // different chain must never leave its coordinates under the new label.
+  type LoadedPdb = { binding: StructureBinding; text: string };
+  const [primaryPdb, setPrimaryPdb] = useState<LoadedPdb | null>(null);
+  const [comparePdb, setComparePdb] = useState<LoadedPdb | null>(null);
 
   const primaryDivRef = useRef<HTMLDivElement | null>(null);
   const overlayDivRef = useRef<HTMLDivElement | null>(null);
@@ -121,18 +125,12 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
     onInterfaceChangeRef.current?.(contacts ? contacts.map((c) => c.seqPos) : []);
   }, [contacts]);
 
-  const primaryBinding = useMemo(() => {
-    const exact = project.structures.find((s) => s.componentId === component.id);
-    if (exact) return exact;
-    return project.structures.find((s) => s.candidateId === component.candidateId);
-  }, [project.structures, component.id, component.candidateId]);
-
-  const compareBinding = useMemo(() => {
-    if (!compareComponent) return undefined;
-    const exact = project.structures.find((s) => s.componentId === compareComponent.id);
-    if (exact) return exact;
-    return project.structures.find((s) => s.candidateId === compareComponent.candidateId);
-  }, [project.structures, compareComponent]);
+  const primaryBinding = boundStructure(project.structures, component);
+  const compareBinding = primaryBinding && compareComponent
+    ? boundStructure(project.structures, compareComponent)
+    : undefined;
+  const primaryPdbText = primaryPdb && primaryPdb.binding === primaryBinding ? primaryPdb.text : null;
+  const comparePdbText = comparePdb && comparePdb.binding === compareBinding ? comparePdb.text : null;
 
   useEffect(() => {
     if (primaryBinding) {
@@ -150,12 +148,12 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
     let cancelled = false;
     setLoadError(null);
     if (!primaryBinding) {
-      setPrimaryPdbText(null);
+      setPrimaryPdb(null);
       return;
     }
     loadPdbText(primaryBinding.pdbUrl, customPdbCache, primaryBinding.embeddedPdb)
       .then((txt) => {
-        if (!cancelled) setPrimaryPdbText(txt);
+        if (!cancelled) setPrimaryPdb({ binding: primaryBinding, text: txt });
       })
       .catch((err) => {
         if (!cancelled) setLoadError(String(err));
@@ -168,15 +166,15 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
   useEffect(() => {
     let cancelled = false;
     if (!showOverlay || !compareBinding) {
-      setComparePdbText(null);
+      setComparePdb(null);
       return;
     }
     loadPdbText(compareBinding.pdbUrl, customPdbCache, compareBinding.embeddedPdb)
       .then((txt) => {
-        if (!cancelled) setComparePdbText(txt);
+        if (!cancelled) setComparePdb({ binding: compareBinding, text: txt });
       })
       .catch(() => {
-        if (!cancelled) setComparePdbText(null);
+        if (!cancelled) setComparePdb(null);
       });
     return () => {
       cancelled = true;
@@ -292,6 +290,10 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
       if (primaryViewerRef.current) {
         try {
           primaryViewerRef.current.clear();
+          if (container && primaryBinding) {
+            primaryViewerRef.current.render();
+            return;
+          }
         } catch {
           // ignore
         }
@@ -490,6 +492,7 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
   useEffect(() => {
     const container = overlayDivRef.current;
     if (!showOverlay || compLayout !== 'parallel' || !container || !superposition || !compareBinding) {
+      if (container) container.replaceChildren();
       overlayViewerRef.current = null;
       return;
     }
@@ -831,7 +834,7 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
           )}
 
           {/* Floating Active Coordinate Readout */}
-          {primaryBinding && (
+          {primaryBinding && primaryPdbText && (
             <div id="structureContext" className="mol-coord-pill">
               {activeResiKey ? (
                 <>

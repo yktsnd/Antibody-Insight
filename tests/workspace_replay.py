@@ -6,8 +6,25 @@ from pathlib import Path
 
 from playwright.sync_api import expect
 
-from desktop_replay import run
+from desktop_replay import open_project_menu, run
 from antibody_insight import example, imports, project
+
+
+def assert_matrix_boundaries(page):
+    # Independent of column count and viewport width, the child-row button
+    # and its length must not reach into the first measurement cell.
+    assert page.locator("#tree").evaluate("""tree => {
+        const count = document.querySelector('#count'), search = document.querySelector('#filter');
+        if (count.scrollWidth > count.clientWidth + 1 ||
+            count.getBoundingClientRect().right > search.getBoundingClientRect().left) return false;
+        const buttons = [...tree.querySelectorAll('.candidate[open] .part')];
+        return buttons.length > 0 && buttons.every(button => {
+            const edge = button.nextElementSibling.getBoundingClientRect().left;
+            return button.scrollWidth <= button.clientWidth + 1 &&
+                button.getBoundingClientRect().right <= edge + 0.5 &&
+                button.querySelector('.component-size').getBoundingClientRect().right <= edge;
+        });
+    }""")
 
 
 def verify(output, executable=None):
@@ -17,7 +34,7 @@ def verify(output, executable=None):
         project.create_project(path)
         example.populate(path)
         source = root / "Additional candidate.csv"
-        source.write_text("candidate,component,kind,sequence\nExample C,Chain,AA,MA\n", encoding="utf-8")
+        source.write_text("candidate,component,kind,sequence\nExample C,LongComponentLabelWithoutSeparators,AA,MA\n", encoding="utf-8")
         project.commit(path, imports.parse_file(source))
         measurements = root / "Additional metric.csv"
         measurements.write_text(
@@ -51,6 +68,7 @@ def verify(output, executable=None):
             expect(b.locator("summary .candidate-value").first).to_have_text("12.5 %")
             expect(c.locator("summary .candidate-value").first).to_have_text("—")
             expect(table.locator(".provenance")).to_have_text(["EXP", "REF"])
+            assert_matrix_boundaries(page)
             page.get_by_role("button", name="Sort by Example recovery", exact=False).click()
             expect(table.locator('.candidate-identity > button[aria-label^="Inspect candidate "]')).to_have_text(
                 ["Example B", "Example A", "Example C"])
@@ -62,11 +80,10 @@ def verify(output, executable=None):
             page.locator("#columnsDialog .close").click()
             expect(table.locator(".provenance")).to_have_text(["EXP"])
             page.get_by_role("button", name="Plot Example recovery", exact=False).click()
-            page.get_by_role("button", name="Bars", exact=True).click()
-            page.wait_for_function("()=>document.getElementById('plot').data?.[0]?.type==='bar'")
+            page.locator("#plotStyleBar").click()
+            expect(page.locator("#plotStyleBar")).to_have_attribute("aria-pressed", "true")
+            expect(page.locator("#plot .barlayer .point")).to_have_count(2)
             page.wait_for_function("()=>document.getElementById('plot').data?.[0]?.y.join(',')==='0,12.5'")
-            page.get_by_role("button", name="Bars", exact=True).click()
-            page.wait_for_function("()=>document.getElementById('plot').data?.[0]?.type==='scatter'")
             assert page.evaluate("""() => {
               const point=document.getElementById('plot').data[0];
               return point.marker.color.every((color,i)=>{
@@ -76,13 +93,31 @@ def verify(output, executable=None):
                 return row && getComputedStyle(row.querySelector('.candidate-swatch')).backgroundColor===rgb;
               });
             }""")
+            # The same value must lead to the same component by all three routes.
+            bar = page.locator("#plot .barlayer .point").nth(1).bounding_box()
+            assert bar
+            page.mouse.click(bar["x"] + bar["width"] / 2, bar["y"] + bar["height"] / 2)
+            expect(page.locator("#identity")).to_have_text("Example B / Peptide")
             page.get_by_role("button", name="Inspect candidate Example A", exact=True).click()
-            expect(page.locator("#identity")).to_contain_text("Peptide")
+            expect(page.locator("#identity")).to_have_text("Example A / Peptide")
+            b.locator("summary .candidate-value").first.click()
+            page.locator("#plotMatrixSelection").click()
+            expect(page.locator("#identity")).to_have_text("Example B / Peptide")
+            expect(page.locator("#plot .barlayer .point")).to_have_count(1)
+            assert page.locator("#plot").evaluate("el=>el.data[0].y") == [12.5]
+            page.locator("#clearPlotMatrixSelection").click()
+            page.get_by_role("button", name="Inspect candidate Example A", exact=True).click()
+            expect(page.locator("#identity")).to_have_text("Example A / Peptide")
+            observations["candidate_routes"] = {"component": "Peptide", "value": 12.5, "unit": "%",
+                "routes": ["bar", "inspect candidate", "plot selection"]}
             page.locator("#motif").fill("A")
             page.locator("#motif").press("Enter")
             expect(page.locator("#matchCount")).to_have_text("1/1")
             expect(page.locator("#coordinate")).to_contain_text("10A · sequence 2")
             expect(page.locator('[data-base="2"]')).to_have_class("base motif-hit")
+            page.get_by_role("button", name="Inspect candidate Example A", exact=True).click()
+            expect(page.locator("#pos")).to_have_value("2")
+            expect(page.locator("#coordinate")).to_contain_text("10A · sequence 2")
             page.get_by_role("button", name="Maximize Structures").click()
             expect(page.locator("#sequences")).to_be_hidden()
             expect(page.locator("#coordinate")).to_contain_text("10A · sequence 2")
@@ -106,7 +141,7 @@ def verify(output, executable=None):
             expect(page.locator("#pos")).to_have_value("11")
             expect(page.locator("#matchCount")).to_have_text("1/1")
             expect(page.locator(".motif-hit")).to_have_count(5)
-            page.get_by_role("button", name="Dark mode", exact=True).click()
+            page.locator("#themeToggle").click()
             expect(page.locator("html")).to_have_attribute("data-theme", "dark")
             page.screenshot(path=str(output.with_name("workspace-dark-plasmid.png")))
 
@@ -124,7 +159,7 @@ def verify(output, executable=None):
             expect(page.locator("#pos")).to_have_value("11")
             page.get_by_role("button", name="Restore Sequences").click()
             expect(page.locator("#plots")).to_be_visible()
-            page.get_by_role("button", name="View", exact=True).click()
+            open_project_menu(page, "layoutMenu")
             page.get_by_role("checkbox", name="Plots", exact=True).uncheck()
             page.locator("#layoutDialog .close").click()
             expect(page.locator("#plots")).to_be_hidden()
@@ -207,7 +242,7 @@ def verify(output, executable=None):
             expect(page.locator("#axisContext")).to_contain_text("Y Y output · mg")
             expect(page.locator("#axisContext")).to_contain_text("X X input · AU")
             expect(page.locator("#plotInfo")).to_have_text("Pearson r (descriptive) not reported (<3 paired candidates) · 2 paired candidates · 0 excluded")
-            expect(page.locator("#plot .point")).to_have_count(2)
+            expect(page.locator("#plot .scatterlayer .point")).to_have_count(2)
             assert page.locator("#plot").evaluate("el=>el.data[0].x.join(',')==='2,1'&&el.data[0].y.join(',')==='4,2'")
             page.screenshot(path=str(output.with_name("two-metric-selection.png")))
             observations["two_metric_range"] = {"candidate_order": ["Example B", "Example A"],
@@ -241,11 +276,11 @@ def verify(output, executable=None):
             page.mouse.wheel(0, -120)
             page.wait_for_function("prior=>viewer.getView().some((value,index)=>Math.abs(value-prior[index])>1e-6)", arg=before_camera)
             observations["bookmark_camera"] = page.evaluate("viewer.getView()")
-            page.locator("#note").click()
+            open_project_menu(page, "note")
             page.locator("#noteText").fill("Full-state resume synthetic note")
             page.locator("#saveNote").click()
             expect(page.locator("#noteDialog")).not_to_be_visible()
-            page.locator("#bookmarks").click()
+            open_project_menu(page, "bookmarks")
             page.locator("#bookmarkName").fill("Range comparison with structure")
             page.locator("#addBookmark").click()
             expect(page.locator("#bookmarkStatus")).to_have_text("Observation saved.")
@@ -253,10 +288,10 @@ def verify(output, executable=None):
             # A point still selects the same candidate in Sequences and Structures.
             point = page.locator("#plot .point").first.bounding_box()
             page.mouse.click(point["x"]+point["width"]/2, point["y"]+point["height"]/2)
-            expect(page.locator("#identity")).to_contain_text("Example B")
+            expect(page.locator("#identity")).to_have_text("Example B / Peptide")
             expect(page.locator("#coordinate")).to_have_text("No coordinates registered")
             expect(page.locator("#plotInfo")).to_have_text("Pearson r (descriptive) not reported (<3 paired candidates) · 2 paired candidates · 0 excluded")
-            page.locator("#bookmarks").click()
+            open_project_menu(page, "bookmarks")
             page.locator("#bookmarkList").select_option(label="Range comparison with structure")
             page.locator("#openBookmark").click()
             expect(page.locator("#identity")).to_have_text("Example A / Peptide")
@@ -267,7 +302,7 @@ def verify(output, executable=None):
                 abs(a - b) <= 1e-6 for a, b in zip(restored_camera, observations["bookmark_camera"])
             ), {"expected": observations["bookmark_camera"], "actual": restored_camera}
             expect(page.locator("#plotInfo")).to_have_text("Pearson r (descriptive) not reported (<3 paired candidates) · 2 paired candidates · 0 excluded")
-            page.locator("#note").click()
+            open_project_menu(page, "note")
             expect(page.locator("#noteText")).to_have_value("Full-state resume synthetic note")
             page.locator("#noteDialog .close").click()
             observations["bookmark_restored"] = {"component": "Example A / Peptide", "position": 2,
@@ -275,7 +310,7 @@ def verify(output, executable=None):
             saved = page.evaluate("async()=>{const data=await window.pywebview.api.current();return data.state}")
             assert saved["plotSelection"]["candidateIds"] == saved["matrixSelection"]["candidateIds"]
             assert len(saved["plotSelection"]["candidateIds"]) == 2
-            page.get_by_role("button", name="View", exact=True).click()
+            open_project_menu(page, "layoutMenu")
             page.get_by_role("checkbox", name="Plots", exact=True).uncheck()
             page.locator("#layoutDialog .close").click()
             expect(page.locator("#plots")).to_be_hidden()
@@ -308,10 +343,10 @@ def verify(output, executable=None):
             assert len(restored_camera) == len(observations["bookmark_camera"]) and all(
                 abs(a - b) <= 1e-6 for a, b in zip(restored_camera, observations["bookmark_camera"])
             ), {"expected": observations["bookmark_camera"], "actual": restored_camera}
-            page.locator("#bookmarks").click()
+            open_project_menu(page, "bookmarks")
             expect(page.locator("#bookmarkList")).to_have_value("Range comparison with structure")
             page.locator("#bookmarkDialog .close").click()
-            page.locator("#note").click()
+            open_project_menu(page, "note")
             expect(page.locator("#noteText")).to_have_value("Full-state resume synthetic note")
             page.locator("#noteDialog .close").click()
             observations["restart_state"] = {"component": "Example A / Peptide", "position": 2,
@@ -320,7 +355,7 @@ def verify(output, executable=None):
                 "matrix_candidates": 2, "plot_candidates": 2, "camera_restored": True,
                 "bookmark_restored": True, "project_note_restored": True}
             page.screenshot(path=str(output.with_name("workspace-maximized-after-restart.png")))
-            page.get_by_role("button", name="View", exact=True).click()
+            open_project_menu(page, "layoutMenu")
             page.get_by_role("checkbox", name="Structures", exact=True).uncheck()
             expect(page.locator("#structures")).to_be_hidden()
             state = page.evaluate("async()=>{const data=await window.pywebview.api.current();return data.state}")
@@ -344,6 +379,8 @@ def verify(output, executable=None):
             page.set_viewport_size({"width": 820, "height": 600})
             page.wait_for_function("()=>{const box=document.getElementById('workspace');return box.scrollWidth===box.clientWidth}")
             page.wait_for_function("()=>{const box=document.getElementById('plot');return box._fullLayout?.width <= box.clientWidth + 1}")
+            assert_matrix_boundaries(page)
+            observations["component_cells_contained"] = True
             observations["narrow_plot_width"]=page.locator("#plot").evaluate("box=>box._fullLayout.width")
             expect(page.locator("#axisContext")).to_contain_text("Y Y output · mg")
             expect(page.locator("#axisContext")).to_contain_text("X X input · AU")

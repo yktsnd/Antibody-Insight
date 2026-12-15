@@ -7,6 +7,7 @@ import type {
   MeasurementObservation,
   PaneId,
   ProjectDataset,
+  SequenceComponent,
   SequenceKind,
   StructureBinding,
   TapReferencePackage,
@@ -23,6 +24,7 @@ export type ActiveDialog =
   | { type: 'bookmarks' }
   | { type: 'note' }
   | { type: 'candidateDetails'; candidate: CandidateRecord }
+  | { type: 'chooseComponent'; candidate: CandidateRecord }
   | null;
 
 interface WebViewDialogsProps {
@@ -34,6 +36,7 @@ interface WebViewDialogsProps {
   tapReference: TapReferencePackage | null;
   bookmarks: BookmarkItem[];
   onClose: () => void;
+  onChooseComponent: (component: SequenceComponent) => void;
   onSwitchProject: (id: 'public-maturation-pair' | 'synthetic-example') => void;
   onToggleMetricColumn: (metric: string) => void;
   onTogglePaneVisibility: (pane: PaneId) => void;
@@ -65,6 +68,7 @@ export const WebViewDialogs: React.FC<WebViewDialogsProps> = ({
   tapReference,
   bookmarks,
   onClose,
+  onChooseComponent,
   onSwitchProject,
   onToggleMetricColumn,
   onTogglePaneVisibility,
@@ -180,11 +184,25 @@ export const WebViewDialogs: React.FC<WebViewDialogsProps> = ({
             {dialog.type === 'bookmarks' && 'Bookmarks'}
             {dialog.type === 'note' && 'Note'}
             {dialog.type === 'candidateDetails' && dialog.candidate.label}
+            {dialog.type === 'chooseComponent' && `Choose a sequence · ${dialog.candidate.label}`}
           </h2>
-          <button type="button" onClick={onClose} aria-label="Close">
+          <button type="button" onClick={onClose} aria-label="Close" autoFocus={dialog.type === 'chooseComponent'}>
             ×
           </button>
         </div>
+
+        {dialog.type === 'chooseComponent' && (
+          <div className="grid gap-2">
+            {project.components.filter(c => c.candidateId === dialog.candidate.id).map(c => (
+              <button key={c.id} type="button" className="flex items-center gap-2 text-left"
+                onClick={() => { onChooseComponent(c); onClose(); }}>
+                <span className="kind-tag">{c.kind}</span>
+                <span className="flex-1">{c.label} · {c.sequence.length} {c.kind === 'AA' ? 'aa' : 'nt'}</span>
+                <span className="text-[var(--secondary)]">{c.id}</span>
+              </button>
+            ))}
+          </div>
+        )}
 
         {/* OPEN EXAMPLE */}
         {dialog.type === 'example' && (

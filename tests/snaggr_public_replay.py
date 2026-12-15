@@ -197,20 +197,103 @@ def build_project(path, public_data):
             "observation_count": len(snapshot["observations"])}
 
 
-def select_plot_candidate(page, case, setup, bar_indices):
-    component_id = setup["candidate_ids"][case["label"]]
-    row = page.locator(f'#tree .candidate[data-key="{component_id}"]')
-    point = page.locator("#plot .point").nth(bar_indices[case["label"]])
-    bounds = point.bounding_box()
-    if not bounds:
-        raise AssertionError(f"The measured plot point is not visible for {case['label']}")
-    # Plotly's transparent nsewdrag rectangle sits above the SVG mark in the
-    # DOM hit-test order. Click its visible screen coordinates as a researcher
-    # would, so the test exercises Plotly's real plotly_click handler.
-    page.mouse.click(bounds["x"] + bounds["width"] / 2,
-                     bounds["y"] + bounds["height"] / 2)
-    expect(row).to_have_attribute("data-selected", "true")
+def drawn_series(page, chart):
+    """Wait for Plotly to finish drawing the expected marks, not just its input data."""
+    # Both bar and scatter traces have .point nodes; their actual SVG layers differ.
+    marks = page.locator("#plot .barlayer .point path" if chart == "bar"
+                         else "#plot .scatterlayer .points path.point")
+    expect(marks).to_have_count(len(CASES), timeout=30000)
+    expect(page.locator("#exportPlot")).to_be_enabled(timeout=30000)
     expect(page.locator("#plot .point")).to_have_count(len(CASES))
+    trace = page.locator("#plot").evaluate("""plot => {
+        const [t] = plot.data;
+        return {type:t.type, mode:t.mode, x:t.x, y:t.y, customdata:t.customdata,
+            uncertainty:plot.data.some(s => s.error_y?.visible || s.error_x?.visible)};
+    }""")
+    if (trace["type"] != chart or (chart == "scatter" and trace.get("mode") != "markers")
+            or any(len(trace[key]) != len(CASES) for key in ("x", "y", "customdata"))):
+        raise AssertionError(f"Expected one {chart} mark per study variant: {trace}")
+    if trace["uncertainty"]:
+        raise AssertionError("The Plot displays error bars for records with no reported error.")
+    return marks, trace
+
+
+def select_reported_bars(page, setup):
+    # Each variant has two chains. Start on a different candidate's heavy
+    # chain so the first measured bar can select its counterpart, not guess.
+    label = CASES[-1]["label"]
+    chain = "Fab heavy-chain construct (His-tagged)"
+    anchor = setup["component_ids"][(label, chain)]
+    page.locator(f'#tree .part[data-key="{anchor}"]').click()
+    expect(page.locator("#identity")).to_contain_text(label + " / " + chain)
+    page.locator("#metric").select_option(label=f"{METRIC} · {UNIT}")
+    page.locator("#plotStyleBar").click()
+    return reported_bars(page, setup["candidate_ids"])
+
+
+def reported_bars(page, candidate_ids):
+    """Observe the current plot without repairing state on return or reopen."""
+    label = f"{METRIC} · {UNIT}"
+    bar = page.locator("#plotStyleBar")
+    expect(bar).to_be_visible()
+    expect(bar).to_have_attribute("aria-pressed", "true")
+    expect(page.locator("#metric option:checked")).to_have_text(label)
+    expect(page.locator("#axisContext")).to_have_text(f"Y {label}")
+    expect(page.locator("#measureView option:checked")).to_contain_text("SD if reported")
+    expect(page.locator("#plotInfo")).to_contain_text(f"{len(CASES)} summary values")
+    _, trace = drawn_series(page, "bar")
+    plotted = [{"id": row[0], "label": row[2], "value": value}
+               for row, value in zip(trace["customdata"], trace["y"], strict=True)]
+    expected = {case["label"]: (candidate_ids[case["label"]], case["dimer_percent"]) for case in CASES}
+    if ({row["label"]: (row["id"], row["value"]) for row in plotted} != expected
+            or trace["x"] != [row["id"] for row in plotted]
+            or any("Reported value" not in row[3] or "n=unknown" not in row[3] for row in trace["customdata"])):
+        raise AssertionError(f"The bars no longer match the reported study records: {trace}")
+    return plotted
+
+
+def paired_scatter(page):
+    # Choosing a numeric X axis draws a scatter plot without a separate style toggle.
+    expect(page.locator("#axisContext > span")).to_have_text(
+        [f"Y {SAP_METRIC} · SAP score", f"X {METRIC} · {UNIT}"], timeout=30000)
+    expect(page.locator("#plotInfo")).to_contain_text(f"{len(CASES)} paired candidates", timeout=30000)
+    _, trace = drawn_series(page, "scatter")
+    return trace
+
+
+def select_plot_candidate(page, case, setup, chart="bar"):
+    candidate_id = setup["candidate_ids"][case["label"]]
+    row = page.locator(f'#tree .candidate[data-key="{candidate_id}"]')
+    marks, trace = drawn_series(page, chart)
+    # Resolve the ID on the current draw; a prior point index can now belong to another candidate.
+    indices = [i for i, data in enumerate(trace["customdata"]) if data[0] == candidate_id]
+    if len(indices) != 1 or trace["customdata"][indices[0]][2] != case["label"]:
+        raise AssertionError(f"The {chart} does not identify exactly one mark for {case['label']}.")
+    # The study scatter targets the heavy chain; a candidate-only bar
+    # preserves the selected chain. Use the imported IDs, not the mark, as the oracle.
+    chain = "Fab heavy-chain construct (His-tagged)"
+    if chart == "bar":
+        current = page.locator('#tree .part[aria-current="true"]').get_attribute("data-key")
+        chain = next(name for (_, name), key in setup["component_ids"].items() if key == current)
+    target = setup["component_ids"][(case["label"], chain)]
+    point = marks.nth(indices[0])
+    point.scroll_into_view_if_needed()
+    bounds = point.bounding_box()
+    if not bounds or bounds["width"] <= 0 or bounds["height"] <= 0:
+        raise AssertionError(f"The measured plot point is not visible for {case['label']}")
+    # Plotly's overlay handles the click. Wait for the actual hover target
+    # before clicking so a rapid second selection cannot use the prior mark.
+    x = bounds["x"] + bounds["width"] / 2
+    y = bounds["y"] + bounds["height"] / 2
+    page.mouse.move(x, y)
+    hover = page.locator("#plot .hoverlayer .hovertext")
+    expect(hover).to_contain_text(case["label"])
+    expect(hover).to_contain_text(f"{case['dimer_percent']:g}")
+    page.mouse.click(x, y)
+    expect(row).to_have_attribute("data-selected", "true")
+    expect(row.locator(f'.part[data-key="{target}"]')).to_have_attribute("aria-current", "true")
+    expect(page.locator("#identity")).to_contain_text(case["label"] + " / " + chain)
+    expect(marks).to_have_count(len(CASES))
 
 
 def verify_context_sap_independently(path, public_data, setup, gui_results):
@@ -338,34 +421,14 @@ def exercise(page, _pid, setup, output):
     page.on("request", capture_request)
 
     expect(page.locator("#tree .candidate")).to_have_count(len(CASES), timeout=30000)
-    metric_option = page.locator("#metric").evaluate(
-        "(select, metric) => [...select.options].find(option => option.text.startsWith(metric))?.value", METRIC)
-    if not metric_option:
-        raise AssertionError("The reported AUC dimer-fraction series is unavailable in Plots.")
-    page.locator("#metric").select_option(metric_option)
-    expect(page.locator("#plotBars")).to_be_visible(timeout=30000)
-    if page.locator("#plotBars").get_attribute("aria-pressed") != "true":
-        page.locator("#plotBars").click()
-    expect(page.locator("#plotBars")).to_have_attribute("aria-pressed", "true")
-    expect(page.locator("#plot .point")).to_have_count(len(CASES), timeout=30000)
-
-    plotted = page.locator("#plot").evaluate(
-        "element => element.data[0].customdata.map(row => ({id:row[0],label:row[2],value:element.data[0].y[element.data[0].customdata.indexOf(row)]}))")
-    bar_indices = {row["label"]: index for index, row in enumerate(plotted)}
-    expected_labels = {case["label"] for case in CASES}
-    if set(bar_indices) != expected_labels or len(plotted) != len(CASES):
-        raise AssertionError(f"The measured-value plot does not contain exactly the four study variants: {plotted}")
-    expected_values = {case["label"]: case["dimer_percent"] for case in CASES}
-    if {row["label"]: row["value"] for row in plotted} != expected_values:
-        raise AssertionError(f"The plot values differ from the cited table rows: {plotted}")
-    expect(page.locator("#plotInfo")).to_contain_text("4 summary values")
+    plotted = select_reported_bars(page, setup)
     page.screenshot(path=str(output / "auc-dimer-fraction-plot.png"))
 
     by_pdb = {case["pdb"]: case for case in CASES}
     # Move from the reported difference to H98 in two exact deposited chains.
     for pdb in ("6MXR", "6MXS"):
         case = by_pdb[pdb]
-        select_plot_candidate(page, case, setup, bar_indices)
+        select_plot_candidate(page, case, setup)
         component = setup["component_ids"][(case["label"], "Fab heavy-chain construct (His-tagged)")]
         page.locator(f'#tree .part[data-key="{component}"]').click()
         expect(page.locator("#identity")).to_contain_text(case["label"] + " / Fab heavy-chain construct")
@@ -379,9 +442,9 @@ def exercise(page, _pid, setup, output):
         page.screenshot(path=str(output / f"{pdb.lower()}-H98-sequence-structure.png"))
 
     # The light-chain mutation has an insertion-coded author residue, L30B.
-    select_plot_candidate(page, by_pdb["6MY5"], setup, bar_indices)
+    select_plot_candidate(page, by_pdb["6MY5"], setup)
     case = by_pdb["6MY4"]
-    select_plot_candidate(page, case, setup, bar_indices)
+    select_plot_candidate(page, case, setup)
     component = setup["component_ids"][(case["label"], "Fab light chain")]
     page.locator(f'#tree .part[data-key="{component}"]').click()
     expect(page.locator("#identity")).to_contain_text(case["label"] + " / Fab light chain")
@@ -395,8 +458,7 @@ def exercise(page, _pid, setup, output):
 
     # Keep the last inspected variant and exact residue selected for the
     # save/reopen round trip, while confirming that the comparison plot remains.
-    expect(page.locator("#metric option:checked")).to_contain_text(METRIC)
-    expect(page.locator("#plot .point")).to_have_count(len(CASES))
+    reported_bars(page, setup["candidate_ids"])
     page.locator("#measurementDetails").click()
     expect(page.locator("#recordRows")).to_contain_text(TABLE, timeout=30000)
     expect(page.locator("#recordRows")).to_contain_text(CONDITIONS)
@@ -412,7 +474,7 @@ def exercise(page, _pid, setup, output):
         for row in setup["coordinates"]
     }
     for case in CASES:
-        select_plot_candidate(page, case, setup, bar_indices)
+        select_plot_candidate(page, case, setup)
         heavy = sap_structure_indices[(case["label"], "H")]
         light = sap_structure_indices[(case["label"], "L")]
         component = setup["component_ids"][(case["label"], "Fab heavy-chain construct (His-tagged)")]
@@ -479,17 +541,10 @@ def exercise(page, _pid, setup, output):
     if not auc_option:
         raise AssertionError("The reported AUC series is not available as the context SAP plot's X axis.")
     page.locator("#xMetric").select_option(auc_option)
-    if page.locator("#plotBars").get_attribute("aria-pressed") == "true":
-        page.locator("#plotBars").click()
-    expect(page.locator("#plotInfo")).to_contain_text("4 paired candidates", timeout=30000)
-    expect(page.locator("#plot .point")).to_have_count(len(CASES), timeout=30000)
-    sap_plot = page.locator("#plot").evaluate(
-        "element => ({x:element.data[0].x,y:element.data[0].y,customdata:element.data[0].customdata})")
-    sap_indices = {}
+    sap_plot = paired_scatter(page)
     plotted_sap = {}
     for index, row in enumerate(sap_plot["customdata"]):
         label = row[2]
-        sap_indices[label] = index
         plotted_sap[label] = {"candidate_id": row[0], "AUC_dimer_fraction_percent": sap_plot["x"][index],
                               "static_context_SAP": sap_plot["y"][index]}
     if set(plotted_sap) != {case["label"] for case in CASES} or len(sap_plot["x"]) != len(CASES):
@@ -503,7 +558,7 @@ def exercise(page, _pid, setup, output):
             raise AssertionError(f"The plotted SAP/AUC pair differs for {case['label']}: {point}")
     page.screenshot(path=str(output / "auc-versus-context-sap.png"))
     for case in CASES:
-        select_plot_candidate(page, case, setup, sap_indices)
+        select_plot_candidate(page, case, setup, chart="scatter")
     selected_case = by_pdb["6MY5"]
     page.locator("#measurementDetails").click()
     expect(page.locator("#recordRows")).to_contain_text(selected_case["label"], timeout=30000)
@@ -517,14 +572,15 @@ def exercise(page, _pid, setup, output):
 
     # Return to the exact insertion-coded light-chain mutation used by the
     # earlier plot-to-sequence-to-structure check before persisting the view.
-    select_plot_candidate(page, by_pdb["6MY4"], setup, sap_indices)
+    select_plot_candidate(page, by_pdb["6MY4"], setup, chart="scatter")
     component = setup["component_ids"][(by_pdb["6MY4"]["label"], "Fab light chain")]
     page.locator(f'#tree .part[data-key="{component}"]').click()
     expect(page.locator("#identity")).to_contain_text(by_pdb["6MY4"]["label"] + " / Fab light chain")
     page.locator("#pos").fill("32")
     page.locator("#pos").press("Enter")
     expect(page.locator("#coordinate")).to_have_text("Chain L · 30B · sequence 32", timeout=30000)
-    expect(page.locator("#plot .point")).to_have_count(len(CASES))
+    if paired_scatter(page) != sap_plot:
+        raise AssertionError("The paired candidate values changed while inspecting residues.")
     page.screenshot(path=str(output / "workspace-before-restart.png"))
     page.evaluate("async () => { await save(); return true; }")
 
@@ -570,10 +626,7 @@ def resume_mode(path, output, executable, setup, expected):
             .to_have_attribute("data-selected", "true")
         expect(page.locator("#metric option:checked")).to_contain_text(SAP_METRIC)
         expect(page.locator("#xMetric option:checked")).to_contain_text(METRIC)
-        expect(page.locator("#plotBars")).to_have_attribute("aria-pressed", "false")
-        expect(page.locator("#plot .point")).to_have_count(len(CASES))
-        restored = page.locator("#plot").evaluate(
-            "element => ({x:element.data[0].x,y:element.data[0].y,customdata:element.data[0].customdata})")
+        restored = paired_scatter(page)
         points = {row[2]: {"candidate_id": row[0], "AUC_dimer_fraction_percent": restored["x"][index],
                            "static_context_SAP": restored["y"][index]}
                   for index, row in enumerate(restored["customdata"])}

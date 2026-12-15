@@ -193,7 +193,7 @@ async function applySharedView(event) {
     const positionChanged = view.position !== previous.position;
     const rangeChanged = !equalStateValue(view.sequenceRange, previous.sequenceRange);
     const cameraChanged = !equalStateValue(view.cameras, previous.cameras);
-    const plotChanged = ["metric", "xMetric", "measureView", "plotBars", "plotStyle", "profileScope", "referenceDistribution",
+    const plotChanged = ["metric", "xMetric", "measureView", "plotBars", "plotStyle", "profileScope", "profileReferenceKey", "referenceDistribution",
       "includeConditionMismatch", "featureSpace", "featureSpaceStatus"].some(key => view[key] !== previous[key])
       || !equalStateValue(view.featureSpaceAxes,previous.featureSpaceAxes)
       || !equalStateValue(view.plotSelection,previous.plotSelection);
@@ -232,7 +232,7 @@ async function applySharedView(event) {
     }
     if (plotChanged) {
       by("includeConditionMismatch").checked = Boolean(view.includeConditionMismatch);
-      if (["metric", "xMetric", "referenceDistribution", "includeConditionMismatch"]
+      if (["metric", "xMetric", "plotStyle", "referenceDistribution", "includeConditionMismatch"]
           .some(key => view[key] !== previous[key]) || !equalStateValue(view.plotSelection,previous.plotSelection)) await prepareAxes();
       else await drawPlot();
     }
@@ -286,8 +286,9 @@ function drawTree() {
     selectCandidate.disabled=!parts.length;
     selectCandidate.onclick=event=>{
       event.preventDefault();
-      const target=parts.find(p=>p.id===view.component)||parts[0];
-      if(target&&target.id!==view.component)select(target.id).catch(report);
+      const target=candidateTarget({candidate:c.id});
+      if(!target)return requestComponent(c.id);
+      if(target.id!==view.component)select(target.id).catch(report);
     };
     const detailsButton=node("button","i");detailsButton.className="candidate-details-button";
     detailsButton.setAttribute("aria-label","Molecular details for "+c.label);
@@ -429,13 +430,18 @@ async function alignStack(restore=false){
   if(!detail||aligning)return;
   const version=ticket,session=project.session,component=detail.id;
   aligning=true;
-  if(!restore)view.stackSequences=true;
   drawSequence();
   try{
     const result=await api().align_stack(session,component);
     if(version!==ticket||session!==project?.session||component!==view.component)return;
-    stackAlignment=result;alignment=null;view.alignRecords=false;view.alignmentWindow=0;
-    if(!restore)await save();
+    stackAlignment=result;alignment=null;view.alignRecords=false;
+    if(!restore){
+      view.stackSequences=true;
+      // null follows the selected residue; a saved numeric offset is a
+      // deliberate page choice even if the selection is on another page.
+      view.alignmentWindow=null;
+      await save();
+    }
   }finally{
     if(version===ticket){aligning=false;drawSequence();}
   }
@@ -1819,6 +1825,7 @@ function referenceFitsAxis(reference,metric){
     reference.kind===metric.kind&&reference.region===(metric.region||"");
 }
 function prepareReferenceOptions(){
+  if (view?.plotStyle==="profile") return null;
   const select=by("referenceDistribution"), metric=metricGroups.find(([key])=>key===view.metric)?.[1]?.[0];
   const references=project?.reference_distributions||[];
   const issues=project?.reference_issues||[];
@@ -2299,14 +2306,50 @@ async function drawFeatureSpacePlot(){
     await clear();
   }
 }
-function profileReferenceChoice(){
-  const references=project?.reference_distributions||[];
-  const isTap2=item=>/tap\s*-?2/i.test([item.label,item.dataset?.title,item.dataset?.version].filter(Boolean).join(" "));
-  const selected=references.find(item=>item.key===view.referenceDistribution);
-  return selected&&isTap2(selected)?selected:references.find(isTap2);
+const isTap2Reference=item=>/tap\s*-?2/i.test(
+  [item.label,item.dataset?.title,item.dataset?.version].filter(Boolean).join(" "));
+const profileReferenceLabel=item=>[item.dataset?.title||item.label,item.dataset?.version].filter(Boolean).join(" · ");
+function showProfileReferenceStatus(messages){
+  by("referenceStatus").textContent=messages.join(" · ");
+  by("referenceStatus").hidden=!messages.length;
 }
-async function loadProfileReference(){
-  const choice=profileReferenceChoice(),session=project?.session;
+function prepareProfileReferenceOptions(){
+  const references=project.reference_distributions||[];
+  const saved=typeof view.profileReferenceKey==="string";
+  const prior=view.referenceDistribution||"";
+  const priorReference=references.find(item=>item.key===prior);
+  // Older Projects saved only the shared Dist picker. If that exact key is missing,
+  // do not infer which package it meant from the remaining local references.
+  const inherited=prior&&(!priorReference||isTap2Reference(priorReference))?prior:"";
+  const preferred=saved?view.profileReferenceKey:inherited;
+  const packages=new Map();
+  for(const item of references.filter(isTap2Reference)){
+    if(!packages.has(item.hash)||item.key===preferred)packages.set(item.hash,item);
+  }
+  const options=[...packages.values()];
+  const key=preferred||(!saved&&options.length===1?options[0].key:"");
+  if(!saved&&key){view.profileReferenceKey=key;save().catch(report);}
+  const choice=options.find(item=>item.key===key);
+  const picker=by("referenceDistribution");
+  picker.replaceChildren(opt("None",""),...options.map(item=>{
+    const label=profileReferenceLabel(item);
+    return opt(options.some(other=>other!==item&&profileReferenceLabel(other)===label)
+      ?label+" · "+item.hash.slice(0,12):label,item.key);
+  }));
+  if(key&&!choice)picker.append(opt("Unavailable reference version · "+key.slice(0,12),key));
+  picker.value=key;
+  by("referenceMismatchWrap").hidden=true;
+  for(const id of ["referenceDetails","exportReference"])by(id).disabled=true;
+  const messages=[];
+  if(key&&!choice)messages.push("Import the original reference file to restore this Profile.");
+  else if(choice)messages.push(profileReferenceLabel(choice));
+  else if(!saved&&options.length>1)messages.push("Choose a TAP-2 reference version.");
+  if(project.reference_issues?.length)messages.push("Some local reference files are unavailable · "+project.reference_issues.join(" · "));
+  showProfileReferenceStatus(messages);
+  return {choice,messages};
+}
+async function loadProfileReference(choice){
+  const session=project?.session;
   if(!choice||!session)return null;
   if(profileReferenceCache?.session===session&&profileReferenceCache.key===choice.key)return profileReferenceCache.value;
   if(profileReferenceRequest?.session===session&&profileReferenceRequest.key===choice.key)return profileReferenceRequest.promise;
@@ -2380,29 +2423,35 @@ function boxReadings(groups){
   }
   return boxes;
 }
+// Candidate-level values do not identify a chain. Resolve all entry points the
+// same way, independently of row order, and never substitute for an explicit ID.
+function candidateTarget({candidate,component,coordinateComponent}){
+  const parts=project.components.filter(part=>part.candidate===candidate);
+  if(component)return parts.find(part=>part.id===component);
+  if(coordinateComponent){
+    const matches=parts.filter(part=>part.label===coordinateComponent);
+    return matches.length===1?matches[0]:null;
+  }
+  const current=selectedComponent();
+  if(current?.candidate===candidate)return current;
+  if(parts.length===1)return parts[0];
+  if(!current)return null;
+  const matches=parts.filter(part=>part.kind===current.kind&&part.label===current.label);
+  return matches.length===1?matches[0]:null;
+}
+function requestComponent(candidate){
+  const group=[...by("tree").querySelectorAll(".candidate")].find(row=>row.dataset.key===candidate);
+  if(group){group.open=true;group.scrollIntoView({block:"nearest"});}
+  msg("Choose a component for "+owner(candidate)+".");
+}
 function bindCandidateMarkers(box,session,version,decode=data=>data){
   box.removeAllListeners("plotly_click");
   box.on("plotly_click",event=>{
     if(project?.session!==session||version!==plotTicket)return;
     const data=decode(event.points?.[0]?.customdata);
     if(!data?.candidate)return; // Histogram bins and uncertainty traces have no candidate.
-    const parts=project.components.filter(part=>part.candidate===data.candidate);
-    const current=selectedComponent();
-    let target;
-    if(data.component)target=parts.find(part=>part.id===data.component);
-    else if(data.coordinateComponent)target=parts.find(part=>part.label===data.coordinateComponent);
-    else if(current?.candidate===data.candidate)target=current;
-    else if(parts.length===1)target=parts[0];
-    else{
-      const matches=parts.filter(part=>part.kind===current?.kind&&part.label===current.label);
-      if(matches.length===1)target=matches[0];
-    }
-    if(!target){
-      const group=[...by("tree").querySelectorAll(".candidate")].find(row=>row.dataset.key===data.candidate);
-      if(group){group.open=true;group.scrollIntoView({block:"nearest"});}
-      msg("Choose a component for "+owner(data.candidate)+".");
-      return;
-    }
+    const target=candidateTarget(data);
+    if(!target)return requestComponent(data.candidate);
     const feature=target.kind==="DNA"&&Number.isInteger(data.feature)?data.feature:null;
     if(target.id===view.component&&feature===null)return;
     if(feature!==null)view.codonFeature=feature;
@@ -2427,10 +2476,8 @@ function profileSeries(key,rows,candidates){
     source:first.source||"",region:first.region||"",points,ambiguous,missing};
 }
 function profileTapDistribution(reference,series){
-  if(!reference||!series||!(["Computed","Sequence computed","Structure computed"].includes(series.kind)))return null;
-  return (reference.distributions||[]).find(item=>item.metric.trim().toLowerCase()===series.metric.trim().toLowerCase()&&
-    item.unit.trim()===series.unit.trim()&&item.kind.trim().toLowerCase()==="computed"&&
-    item.conditions===series.conditions&&String(item.region||"").trim()===series.region.trim());
+  if(!reference||series?.kind!=="Computed")return null;
+  return (reference.distributions||[]).find(item=>referenceFitsAxis(item,series)&&item.conditions===series.conditions);
 }
 function plotQuantile(sorted,p){
   if(!sorted.length)return 0;
@@ -2458,8 +2505,12 @@ async function drawProfilePlot(){
   for(const [id,style] of [["plotStyleBar","bar"],["plotStyleBox","box"],["plotStyleDist","dist"],["plotStyleProfile","profile"]])
     by(id).setAttribute("aria-pressed",String(view.plotStyle===style));
   if(!project){by("plotInfo").textContent="Open a project.";return;}
+  const {choice,messages}=prepareProfileReferenceOptions();
   let reference=null;
-  try{reference=await loadProfileReference();}catch(error){if(version!==plotTicket)return;}
+  try{reference=await loadProfileReference(choice);}catch(error){
+    if(version!==plotTicket||project?.session!==session)return;
+    showProfileReferenceStatus([...messages,"Could not load the selected reference version; re-import the original file."]);
+  }
   if(version!==plotTicket||project?.session!==session)return;
   const candidates=plotCandidates(),selected=selectedComponent()?.candidate;
   const allSeries=metricGroups.map(([key,rows])=>profileSeries(key,rows,candidates))
@@ -2521,7 +2572,8 @@ async function drawProfilePlot(){
       const y=metricIndex+(candidates.length>1?(candidateIndex/(candidates.length-1)-.5)*laneSpan:0);
       xs.push(score);ys.push(y);
       hovers.push([candidate.label,series.metric+" · "+value+(series.unit?" "+series.unit:""),readingLabel(row),
-        series.distribution?zone+" · "+tag:"Project range · "+tag,series.conditions||"Conditions unknown",series.source].map(safeLabel).join("<br>"));
+        series.distribution?zone+" · "+tag:"Project range · "+tag,series.conditions||"Conditions unknown",series.source,
+        series.distribution?profileReferenceLabel(choice):""].filter(Boolean).map(safeLabel).join("<br>"));
       if(candidate.id===selected){
         const placeLeft=score>74;
         annotations.push({x:score,y,xref:"x",yref:"y",text:formatPlotValue(value)+(series.distribution?" · "+tag:""),
@@ -2547,7 +2599,7 @@ async function drawProfilePlot(){
       }),range:[prepared.length-.45,-.55],automargin:true,gridcolor:grid},
     shapes,annotations,font:{color:themeColor("--text-main")},paper_bgcolor:themeColor("--surface"),plot_bgcolor:themeColor("--subtle")};
   const description=[
-    ...(tapSeries.length?[reference.dataset?.title||reference.dataset?.version||"TAP-2",
+    ...(tapSeries.length?[profileReferenceLabel(choice),
       "Matched percentiles describe cohort position, not clinical risk."]:[]),
     ...(effectiveAll?["Project range uses the plotted candidates; constant series are centered."]:[]),
     ...prepared.map((series,index)=>["#"+(index+1),series.metric,series.unit,series.kind,series.conditions,series.source,
@@ -3377,7 +3429,13 @@ action("exportSequence",saveSequenceDiagram);
 action("measureView",()=>{view.measureView=by("measureView").value;drawPlot();return save();},"change");
 action("plotBars",()=>{view.plotBars=!view.plotBars;drawPlot();return save();});
 for(const [id,style] of [["plotStyleBar","bar"],["plotStyleBox","box"],["plotStyleDist","dist"],["plotStyleProfile","profile"]])
-  action(id,()=>{view.plotStyle=style;view.featureSpace=false;if(style!=="bar"&&view.xMetric){view.xMetric="";by("xMetric").value="";comparison=null;}drawPlot();return save();});
+  action(id,()=>{
+    const leavingProfile=view.plotStyle==="profile"&&style!=="profile";
+    view.plotStyle=style;view.featureSpace=false;
+    if(style!=="bar"&&view.xMetric){view.xMetric="";by("xMetric").value="";comparison=null;}
+    if(leavingProfile){const restored=refreshReference();return Promise.all([restored,save()]);}
+    drawPlot();return save();
+  });
 action("profileScopeTap",()=>{view.profileScope="tap";drawPlot();return save();});
 action("profileScopeAll",()=>{view.profileScope="all";drawPlot();return save();});
 action("featureSpaceToggle",()=>{view.featureSpace=!view.featureSpace;drawPlot();return save();});
@@ -3579,6 +3637,11 @@ window.addEventListener("ai-local-model-state",event=>{
 action("saveSequenceTemplate",async()=>{if(await api().save_import_template(project.session,"sequence"))msg("Sequence import template saved.");});
 action("saveMeasurementTemplate",async()=>{if(await api().save_import_template(project.session,"measurement"))msg("Measurement import template saved.");});
 action("referenceDistribution",async()=>{
+  if(view.plotStyle==="profile"){
+    view.profileReferenceKey=by("referenceDistribution").value;
+    drawPlot();
+    return save();
+  }
   view.referenceDistribution=by("referenceDistribution").value;view.includeConditionMismatch=false;
   by("includeConditionMismatch").checked=false;
   const result=refreshReference();await Promise.all([result,save()]);

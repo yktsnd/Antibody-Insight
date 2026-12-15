@@ -60,6 +60,7 @@ interface AntibodiesPaneProps {
   tapReference?: TapReferencePackage | null;
   isMaximized: boolean;
   onSelectComponent: (compId: string) => void;
+  onSelectCandidate: (candidateId: string) => void;
   onOpenColumns: () => void;
   onOpenRecords: () => void;
   onOpenCandidateDetails: (candidate: CandidateRecord) => void;
@@ -76,6 +77,7 @@ export const AntibodiesPane: React.FC<AntibodiesPaneProps> = ({
   tapReference,
   isMaximized,
   onSelectComponent,
+  onSelectCandidate,
   onOpenColumns,
   onOpenRecords,
   onOpenCandidateDetails,
@@ -279,7 +281,6 @@ export const AntibodiesPane: React.FC<AntibodiesPaneProps> = ({
                 (project.candidates.length <= 3 || isCandSelected);
               const comps = componentsByCandidate.get(cand.id) ?? [];
               const swatch = colorIndexById.get(cand.id) ?? CANDIDATE_PALETTE[0];
-              const primaryComp = comps.find((c) => c.kind === 'AA') ?? comps[0];
 
               return (
                 <tr
@@ -309,7 +310,7 @@ export const AntibodiesPane: React.FC<AntibodiesPaneProps> = ({
                           title={cand.label}
                           onClick={() => {
                             setExpandedIds((prev) => ({ ...prev, [cand.id]: true }));
-                            if (primaryComp) onSelectComponent(primaryComp.id);
+                            onSelectCandidate(cand.id);
                           }}
                         >
                           <span className="swatch" style={{ background: swatch }} />

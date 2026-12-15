@@ -556,12 +556,7 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
             id="modeAlignBtn"
             disabled={compareChoices.length === 0}
             aria-pressed={effectiveViewMode === 'align'}
-            onClick={() => {
-              setViewMode('align');
-              if (!validCompareComponent && compareChoices[0]) {
-                onChangeCompare(compareChoices[0].id);
-              }
-            }}
+            onClick={() => setViewMode('align')}
             title={
               compareChoices.length > 0
                 ? 'Alignment view comparing same-type chains'

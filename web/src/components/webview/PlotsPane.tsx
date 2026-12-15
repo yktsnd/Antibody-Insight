@@ -6,6 +6,7 @@ import {
   findComparableTapDistribution,
   getMetricGlossaryEntry,
   groupMeasurementsByContext,
+  measurementContextKey,
   percentileRank,
   quantile,
   sortedDistributionValues,
@@ -18,12 +19,14 @@ import type {
   TapReferencePackage,
 } from '../../domain/webviewTypes';
 
-type PlotStyle = 'bar' | 'box' | 'dist' | 'profile';
+import type { PlotView } from '../../domain/workspaceSelection';
 
 interface PlotsPaneProps {
   project: ProjectDataset;
   selectedCandidateId: string;
   selectedMetric: string;
+  initialView?: PlotView;
+  onViewChange: (view: PlotView) => void;
   theme: 'light' | 'dark';
   tapReference: TapReferencePackage | null;
   isMaximized: boolean;
@@ -120,6 +123,8 @@ export const PlotsPane: React.FC<PlotsPaneProps> = ({
   project,
   selectedCandidateId,
   selectedMetric,
+  initialView,
+  onViewChange,
   theme,
   tapReference,
   isMaximized,
@@ -130,15 +135,17 @@ export const PlotsPane: React.FC<PlotsPaneProps> = ({
   onToggleMaximize,
 }) => {
   const plotRef = useRef<HTMLDivElement | null>(null);
-  const [xAxisMode, setXAxisMode] = useState<'candidate' | string>('candidate');
-  const [measureMode, setMeasureMode] = useState<MeasureViewMode>('SD');
-  const [plotStyle, setPlotStyle] = useState<PlotStyle>('bar');
-  const [profileScope, setProfileScope] = useState<'tap' | 'all'>('tap');
-  const [logY, setLogY] = useState(false);
-  const [logX, setLogX] = useState(false);
-  const [showTapOverlay, setShowTapOverlay] = useState(true);
-  const [yContextKey, setYContextKey] = useState('');
-  const [xContextKey, setXContextKey] = useState('');
+  const initialX = project.measurements[initialView?.xRow ?? -1];
+  const initialY = project.measurements[initialView?.yRow ?? -1];
+  const [xAxisMode, setXAxisMode] = useState(initialX?.metric ?? 'candidate');
+  const [measureMode, setMeasureMode] = useState<MeasureViewMode>(initialView?.measureMode ?? 'SD');
+  const [plotStyle, setPlotStyle] = useState<PlotView['plotStyle']>(initialView?.plotStyle ?? 'bar');
+  const [profileScope, setProfileScope] = useState<'tap' | 'all'>(initialView?.profileScope ?? 'tap');
+  const [logY, setLogY] = useState(initialView?.logY ?? false);
+  const [logX, setLogX] = useState(initialView?.logX ?? false);
+  const [showTapOverlay, setShowTapOverlay] = useState(initialView?.showTapOverlay ?? true);
+  const [yContextKey, setYContextKey] = useState(() => initialY ? measurementContextKey(initialY) : '');
+  const [xContextKey, setXContextKey] = useState(() => initialX ? measurementContextKey(initialX) : '');
 
   const availableMetrics = useMemo(() => {
     const seen = new Set<string>();
@@ -168,6 +175,12 @@ export const PlotsPane: React.FC<PlotsPaneProps> = ({
   const xMetricObs = activeXContext?.rows ?? [];
   const matchingTapDistY = activeYContext?.tap;
   const matchingTapDistX = activeXContext?.tap;
+
+  const xRow = project.measurements.indexOf(xMetricObs[0]);
+  const yRow = project.measurements.indexOf(metricObs[0]);
+  useEffect(() => {
+    onViewChange({ xRow, yRow, plotStyle, measureMode, profileScope, logX, logY, showTapOverlay });
+  }, [onViewChange, xRow, yRow, plotStyle, measureMode, profileScope, logX, logY, showTapOverlay]);
 
   const hasSummaries = candidates.some(c => c.summaryRows.length);
   const rawMode = plotStyle === 'box' || (plotStyle === 'bar' && (!hasSummaries || measureMode === 'individual'));
@@ -1412,7 +1425,7 @@ export const PlotsPane: React.FC<PlotsPaneProps> = ({
         {xAxisMode === 'candidate' && (
           <>
             <div className="seg-group" role="group" aria-label="Plot type">
-              {(['bar', 'box', 'dist', 'profile'] as PlotStyle[]).map((style) => (
+              {(['bar', 'box', 'dist', 'profile'] as PlotView['plotStyle'][]).map((style) => (
                 <button
                   key={style}
                   type="button"

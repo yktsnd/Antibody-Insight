@@ -5,7 +5,7 @@ import tempfile
 from pathlib import Path
 
 from playwright.sync_api import expect
-from desktop_replay import ROOT, run
+from desktop_replay import ROOT, open_project_menu, run
 from file_replay import choose_file
 from antibody_insight import example,project,structures
 
@@ -56,7 +56,7 @@ def verify(output,executable=None):
             assert page.locator("#plot").evaluate("el=>el.data[0].y[0]")==2.4
             page.screenshot(path=str(output.with_suffix(".png")))
             page.locator("#structureDialog .close").click()
-            page.locator("#note").click()
+            open_project_menu(page, "note")
             page.locator("#saveNote").click()
             expect(page.locator("#noteDialog")).not_to_be_visible()
         receipt=run(db,output.parent,False,executable,exercise)

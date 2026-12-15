@@ -318,10 +318,10 @@ async function plotMatrixSelection(){
   presentation().hidden=hidden.filter(id=>id!=="plots");clearFocusedPane();applyLayout();
   const refresh=prepareAxes();
   const current=selectedComponent();
-  const target=current&&ids.includes(current.candidate)?current:
-    project.components.find(component=>component.candidate===ids[0]);
+  const target=current&&ids.includes(current.candidate)?current:candidateTarget({candidate:ids[0]});
   if(target&&target.id!==view.component)await select(target.id);
   drawTree();drawPlot();await refresh;await save();
+  if(!target)return requestComponent(ids[0]);
   msg(`Plots updated for ${ids.length} selected candidates.`);
 }
 async function clearPlotMatrixSelection(){

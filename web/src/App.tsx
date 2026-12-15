@@ -20,8 +20,15 @@ import {
   parseGenBankText,
   parseMeasurementDelimitedTextDetailed,
 } from './domain/sequenceTools';
+import { candidatePosition, referenceForComponent, resolveCandidateComponent } from './domain/candidateSelection';
 import { parsePdbText } from './domain/structuralAlignment';
 import { loadLocalProject, saveLocalProject } from './domain/localProjectStore';
+import {
+  rememberWorkspaceSelection,
+  restoreWorkspaceSelection,
+  type PlotView,
+  type WorkspaceSelection,
+} from './domain/workspaceSelection';
 import {
   buildFastaImportBatch,
   createInitialLibraryParts,
@@ -39,6 +46,7 @@ import type {
   NumberingScheme,
   PaneId,
   ProjectDataset,
+  SequenceComponent,
   SequenceKind,
   TapReferencePackage,
   WorkspaceTab,
@@ -96,6 +104,8 @@ export function App() {
 
   const [project, setProject] = useState<ProjectDataset>(() => loadSavedProject());
   const [projectHydrated, setProjectHydrated] = useState(false);
+  const datasetOpened = useRef(false);
+  const [plotView, setPlotView] = useState<PlotView>();
   const [projectGeneration, setProjectGeneration] = useState(0);
   const [selectedComponentId, setSelectedComponentId] = useState(
     project.defaultComponentId
@@ -257,20 +267,23 @@ export function App() {
     return nums.find((r) => r.seqPos === position && r.region !== 'Unassigned');
   }, [activeComponent, position, scheme]);
 
-  const loadProjectDataset = (next: ProjectDataset) => {
+  const loadProjectDataset = (next: ProjectDataset, view?: WorkspaceSelection) => {
+    datasetOpened.current = true;
     setProject(next);
     setProjectGeneration((generation) => generation + 1);
-    setSelectedComponentId(next.defaultComponentId);
-    setCompareComponentId(next.defaultCompareComponentId ?? '');
-    const defaultComponent = next.components.find((component) => component.id === next.defaultComponentId);
-    setPosition(Math.max(1, Math.min(defaultComponent?.sequence.length ?? 1, next.defaultPosition || 1)));
-    setSelectedMetric(next.defaultMetric);
+    setSelectedComponentId(view?.componentId ?? next.defaultComponentId);
+    setCompareComponentId(view?.compareId ?? next.defaultCompareComponentId ?? '');
+    const defaultComponent = next.components.find(c => c.id === next.defaultComponentId);
+    setPosition(view?.position ?? Math.max(1, Math.min(defaultComponent?.sequence.length ?? 1, next.defaultPosition || 1)));
+    setPlotView(view?.plot);
+    const metric = next.measurements[view?.plot?.yRow ?? -1]?.metric ?? next.defaultMetric;
+    setSelectedMetric(metric);
     const metrics = Array.from(new Set(next.measurements.map((m) => m.metric)));
-    const vis = next.defaultMetric ? [next.defaultMetric] : metrics.slice(0, 1);
+    const vis = metric ? [metric] : metrics.slice(0, 1);
     setVisibleMetrics(vis);
     setShowOverlay(false);
     setShowDomains(true);
-    setScheme('imgt');
+    setScheme(view?.scheme ?? 'imgt');
     setInterfacePositions([]);
     setInspectedRefSnapshot(null);
     setHiddenPanes([]);
@@ -284,11 +297,11 @@ export function App() {
   useEffect(() => {
     let cancelled = false;
     void loadLocalProject()
-      .then((stored) => {
-        if (!cancelled && isProjectDataset(stored)) loadProjectDataset(stored);
-      })
-      .catch(() => {
-        // The synchronous localStorage snapshot remains available as a fallback.
+      .catch(() => null) // Fall back to the synchronous localStorage snapshot.
+      .then(async (stored) => {
+        const next = isProjectDataset(stored) ? stored : project;
+        const view = await restoreWorkspaceSelection(next);
+        if (!cancelled && !datasetOpened.current && (next !== project || view)) loadProjectDataset(next, view);
       })
       .finally(() => {
         if (!cancelled) setProjectHydrated(true);
@@ -306,6 +319,16 @@ export function App() {
     });
   }, [project, projectHydrated]);
 
+  useEffect(() => {
+    if (!projectHydrated) return;
+    return rememberWorkspaceSelection(project, {
+      componentId: selectedComponentId, compareId: compareComponentId, position, scheme, plot: plotView,
+    });
+  }, [projectHydrated, project, selectedComponentId, compareComponentId, position, scheme, plotView]);
+
+  const referenceIdFor = (next: SequenceComponent) =>
+    referenceForComponent(project.components, activeComponent, next, compareComponent)?.id ?? '';
+
   const handleSelectComponent = (compId: string, alignedPosition?: number) => {
     const nextComp = project.components.find((c) => c.id === compId);
     if (!nextComp) return;
@@ -316,21 +339,29 @@ export function App() {
     setPosition(alignedPosition ?? mapPositionOnComponentSwitch(activeComponent, nextComp, position));
     setStatusMessage('Ready');
 
-    // Enforce scientifically comparable pairings (same molecule kind and chain role)
-    const curCompare = project.components.find((c) => c.id === compareComponentId);
-    if (alignedPosition !== undefined) {
-      setCompareComponentId(activeComponent.id);
-    } else if (!curCompare || !areComponentsComparable(nextComp, curCompare)) {
-      const sibling = project.components.find((c) => areComponentsComparable(nextComp, c));
-      setCompareComponentId(sibling?.id ?? '');
-    }
+    setCompareComponentId(alignedPosition !== undefined ? activeComponent.id : referenceIdFor(nextComp));
+  };
+
+  const selectCandidateComponent = (next: SequenceComponent) => {
+    if (next.id === activeComponent.id) return;
+    const aligned = candidatePosition(activeComponent, next, position, scheme);
+    setInspectedRefSnapshot(null);
+    setSelectedComponentId(next.id);
+    setPosition(aligned ?? 1);
+    setCompareComponentId(referenceIdFor(next));
+    setStatusMessage(aligned === null ? 'No unique position match. Showing the start of the sequence.' : 'Ready');
   };
 
   const handleSelectCandidate = (candidateId: string) => {
-    const first =
-      project.components.find((c) => c.candidateId === candidateId && c.kind === 'AA') ??
-      project.components.find((c) => c.candidateId === candidateId);
-    if (first) handleSelectComponent(first.id);
+    const candidate = project.candidates.find(c => c.id === candidateId);
+    if (!candidate) return;
+    const next = resolveCandidateComponent(project.components, activeComponent, candidateId);
+    if (next) selectCandidateComponent(next);
+    else if (project.components.some(c => c.candidateId === candidateId)) {
+      setDialog({ type: 'chooseComponent', candidate });
+    } else {
+      setStatusMessage(`${candidate.label} has no sequence. Selection unchanged.`);
+    }
   };
 
   const handleSwapCompare = (alignedPosition: number) => {
@@ -370,10 +401,9 @@ export function App() {
     );
     if (!dnaComp) return;
     const dnaPos = aaPosToDnaPos(dnaComp, aaPos, activeComponent.sequence);
-    const siblingDna = project.components.find((c) => areComponentsComparable(dnaComp, c));
     setInspectedRefSnapshot(null);
     setSelectedComponentId(dnaComp.id);
-    setCompareComponentId(siblingDna?.id ?? '');
+    setCompareComponentId(referenceIdFor(dnaComp));
     setPosition(dnaPos ?? 1);
     setStatusMessage(
       `${activeComponent.sequence[aaPos - 1] ?? ''}${aaPos} → ${dnaComp.label} ${dnaPos ?? 1} bp`
@@ -389,8 +419,7 @@ export function App() {
     const mapped = dnaPosToAaPos(activeComponent, dnaPos, protComp.sequence);
     setInspectedRefSnapshot(null);
     setSelectedComponentId(protComp.id);
-    const sibling = project.components.find((c) => areComponentsComparable(protComp, c));
-    setCompareComponentId(sibling?.id ?? '');
+    setCompareComponentId(referenceIdFor(protComp));
     setPosition(mapped?.aaPos ?? 1);
     setStatusMessage(
       mapped
@@ -925,6 +954,7 @@ export function App() {
                 tapReference={tapReference}
                 isMaximized={maximizedPane === 'antibodies'}
                 onSelectComponent={handleSelectComponent}
+                onSelectCandidate={handleSelectCandidate}
                 onOpenColumns={() => setDialog({ type: 'columns' })}
                 onOpenRecords={() => setDialog({ type: 'records' })}
                 onOpenCandidateDetails={(cand) =>
@@ -1003,6 +1033,8 @@ export function App() {
                 project={project}
                 selectedCandidateId={activeComponent.candidateId}
                 selectedMetric={selectedMetric}
+                initialView={plotView}
+                onViewChange={setPlotView}
                 theme={theme}
                 tapReference={tapReference}
                 isMaximized={maximizedPane === 'plots'}
@@ -1279,6 +1311,7 @@ export function App() {
         tapReference={tapReference}
         bookmarks={bookmarks}
         onClose={() => setDialog(null)}
+        onChooseComponent={selectCandidateComponent}
         onSwitchProject={(id) => {
           loadProjectDataset(
             id === 'synthetic-example'

@@ -1,0 +1,91 @@
+{
+  "basis": "Publicly deposited static therapeutic Fab data, viewed and compared only.",
+  "reference": {
+    "source_doi": "10.1038/s42003-023-05744-8",
+    "license": "CC BY 4.0",
+    "bundled_package_sha256": "189fb0138180d79d510f94d196fafeaf940f9028f702c6a24b6404fed3a4cded",
+    "count": 664,
+    "kind": "Computed",
+    "unit": "aa",
+    "conditions": "TAP 2; IMGT-defined CDRs; complete Fv sequence",
+    "both_cases_in_reference": true,
+    "psh_excluded": "The paper's public PDB archive contains three model runs per candidate; their mapping to the displayed workbook values was not verified. The displayed experimental structures are not substituted."
+  },
+  "case": {
+    "Rituximab": {
+      "experiment": "2OSL",
+      "resolution_angstrom": 2.6,
+      "modeling_basis": "Raybould et al. TAP-2 author values",
+      "experimental_file_sha256": "3778ad9af9946fce3908386d8561350446ac852a6a584c4fdc9f15f51127f812",
+      "fvl": 47,
+      "total-cdr-length": {
+        "value": 47.0,
+        "percentile": 44,
+        "zone": "Normal"
+      },
+      "sample_sequence_position": 104,
+      "IMGT": "112.1",
+      "author_residue": "104",
+      "cdr3_sequence_span": [
+        97,
+        110
+      ]
+    },
+    "Obinutuzumab": {
+      "experiment": "3PP3",
+      "resolution_angstrom": 2.508,
+      "modeling_basis": "Raybould et al. TAP-2 author values",
+      "experimental_file_sha256": "9ab264efaa7f6982251d1ee4b5630d19af4302537ee096ddb5bb51043ef8e40e",
+      "fvl": 51,
+      "total-cdr-length": {
+        "value": 51.0,
+        "percentile": 78,
+        "zone": "Normal"
+      },
+      "sample_sequence_position": 103,
+      "IMGT": "112",
+      "author_residue": "103",
+      "cdr3_sequence_span": [
+        97,
+        108
+      ]
+    }
+  },
+  "hero": {
+    "candidate": "Rituximab",
+    "showed_cdr_h3_sequence_range": [
+      97,
+      110
+    ],
+    "mapped_residues": 14,
+    "imgt": "111",
+    "pdb": "2OSL",
+    "author_chain": "H",
+    "author_residue": 103
+  },
+  "ui": {
+    "browser": "158.0.8127.0",
+    "linux_desktop_window_api_bridge": true,
+    "page_errors": [],
+    "external_requests": [],
+    "gif_s": 10.7,
+    "reopen_code_unchanged": true,
+    "light_dark_and_390px_readme_preview": true,
+    "link_checks": {
+      "anchors": 10,
+      "relative": 16,
+      "external": [
+        "https://github.com/yktsnd/Antibody-Insight/actions/workflows/web.yml",
+        "https://github.com/yktsnd/Antibody-Insight/actions/workflows/web.yml/badge.svg?branch=main",
+        "https://www.rcsb.org/structure/2OSL",
+        "https://www.rcsb.org/structure/3PP3",
+        "https://doi.org/10.1038/s42003-023-05744-8",
+        "http://127.0.0.1:3000/"
+      ]
+    }
+  },
+  "limitations": [
+    "Not a new measurement, treatment comparison, inference about the effect of a residue or validation outside the original cohort.",
+    "Not a Windows/EXE, native UI, hosted website or independent researcher acceptance test."
+  ]
+}

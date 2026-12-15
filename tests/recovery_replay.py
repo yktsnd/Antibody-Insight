@@ -11,7 +11,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from playwright.sync_api import expect
-from desktop_replay import check_replay_space, run
+from desktop_replay import check_replay_space, open_project_menu, run
 from file_replay import choose_file, close_project_window
 from antibody_insight import example, imports, project
 
@@ -115,7 +115,7 @@ def verify(output, executable, *, evidence=False):
             expect(page.locator("#coordinate")).to_contain_text("10A")
             expect(page.locator("#plot .point").first).to_be_visible()
             expect(page.locator("#molecule canvas").first).to_be_visible()
-            page.locator("#note").click()
+            open_project_menu(page, "note")
             page.locator("#noteText").fill("Offline observation at A 10A.")
             page.locator("#saveNote").click()
             expect(page.locator("#noteDialog")).not_to_be_visible()
@@ -150,14 +150,14 @@ def verify(output, executable, *, evidence=False):
             assert sorted(values) == [0, 12.5], values
             restored_plot.update(metric="Example recovery", unit="%", values=values)
             expect(page.locator("#molecule canvas").first).to_be_visible()
-            page.locator("#note").click()
+            open_project_menu(page, "note")
             expect(page.locator("#noteText")).to_have_value(state["note"])
             page.locator("#noteDialog").press("Escape")
             expect(page.locator("#noteDialog")).not_to_be_visible()
             if evidence:
                 page.screenshot(path=str(output.with_name("restored-local-workspace.png")))
             before_open = page.evaluate("async()=> await window.pywebview.api.current()")
-            page.get_by_role("button", name="Open", exact=True).click()
+            open_project_menu(page, "openProject")
             choose_file(pid, damaged)
             expect(page.locator("#status")).to_contain_text("file is not a database")
             after_open = page.evaluate("async()=> await window.pywebview.api.current()")

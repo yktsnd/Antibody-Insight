@@ -17,9 +17,12 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "tests"))
 
 from antibody_insight import imports, project
-from desktop_replay import run
+from desktop_replay import open_project_menu, run
 from file_replay import choose_file
-from snaggr_public_replay import CASES, CONDITIONS, METRIC, TABLE, UNIT, chains_from_cif, select_plot_candidate
+from snaggr_public_replay import (
+    CASES, CONDITIONS, METRIC, TABLE, UNIT, chains_from_cif,
+    reported_bars, select_plot_candidate, select_reported_bars,
+)
 
 
 HEAVY_LABEL = "Fab heavy-chain construct (His-tagged)"
@@ -146,26 +149,6 @@ def verify_project(path, expected_sequences, sequence_file, measurement_file, ex
         candidate_ids, component_ids
 
 
-def select_metric_and_bar_indices(page):
-    option = page.locator("#metric").evaluate(
-        "(select, label) => [...select.options].find(item => item.text.startsWith(label))?.value", METRIC)
-    if not option:
-        raise AssertionError("The imported reported measurement is unavailable in Plots.")
-    page.locator("#metric").select_option(option)
-    expect(page.locator("#plot .point")).to_have_count(len(CASES), timeout=30000)
-    expect(page.locator("#measureView option:checked")).to_contain_text("SD if reported")
-    if page.locator("#plot").evaluate("element => element.data.some(trace => trace.error_y?.visible === true)"):
-        raise AssertionError("The Plot displays error bars for values with no reported error or n.")
-    if page.locator("#plotBars").get_attribute("aria-pressed") != "true":
-        page.locator("#plotBars").click()
-    plotted = page.locator("#plot").evaluate("""element => element.data.flatMap(trace =>
-      (trace.customdata || []).map((row, index) => ({label:row[2],value:trace.y?.[index]})))""")
-    expected = {case["label"]: case["dimer_percent"] for case in CASES}
-    if len(plotted) != len(CASES) or {row["label"]: row["value"] for row in plotted} != expected:
-        raise AssertionError("The measurement Plot no longer matches the four source records.")
-    return option, {row["label"]: index for index, row in enumerate(plotted)}, plotted
-
-
 def wait_for_structure(page, candidate, label, pdb, chain, coordinate=None):
     expect(page.locator("#structureIdentity")).to_contain_text(candidate + " / " + label)
     expect(page.locator("#fit")).to_be_enabled(timeout=30000)
@@ -195,10 +178,10 @@ def import_structure(page, pid, candidate, label, component_id, path, chain, coo
     wait_for_structure(page, candidate, label, path.name.removesuffix(".cif"), chain)
 
 
-def compare_variant_site(page, query_case, reference_case, candidate_ids, component_ids, bar_indices,
+def compare_variant_site(page, query_case, reference_case, candidate_ids, component_ids,
                          label, position, query_symbol, reference_symbol,
                          query_coordinate, reference_coordinate, screenshot_path):
-    select_plot_candidate(page, query_case, {"candidate_ids": candidate_ids}, bar_indices)
+    select_plot_candidate(page, query_case, {"candidate_ids": candidate_ids, "component_ids": component_ids})
     query_component = component_ids[(query_case["label"], label)]
     reference_component = component_ids[(reference_case["label"], label)]
     page.locator(f'#tree .part[data-key="{query_component}"]').click()
@@ -277,12 +260,12 @@ def initial_gui(page, pid, paths, output, expected_sequences, measurements, coor
     before, candidate_ids, component_ids = verify_project(
         paths["database"], expected_sequences, paths["sequence"], paths["measurement"], coordinate_hashes,
         require_structures=False)
-    option, bar_indices, plotted = select_metric_and_bar_indices(page)
-    setup = {"candidate_ids": candidate_ids}
+    setup = {"candidate_ids": candidate_ids, "component_ids": component_ids}
+    plotted = select_reported_bars(page, setup)
     by_pdb = {case["pdb"]: case for case in CASES}
     inspected = []
     for case in CASES:
-        select_plot_candidate(page, case, setup, bar_indices)
+        select_plot_candidate(page, case, setup)
         for author, label, position, symbol, coordinate in (
                 ("H", HEAVY_LABEL, 102, case["h98"], "Chain H · 98 · sequence 102"),
                 ("L", LIGHT_LABEL, 32, case["l30b"], "Chain L · 30B · sequence 32")):
@@ -299,26 +282,26 @@ def initial_gui(page, pid, paths, output, expected_sequences, measurements, coor
 
     sequence_comparisons = [
         compare_variant_site(page, by_pdb["6MXR"], by_pdb["6MXS"], candidate_ids,
-                             component_ids, bar_indices, HEAVY_LABEL, 102, "M", "F",
+                             component_ids, HEAVY_LABEL, 102, "M", "F",
                              "Chain H · 98 · sequence 102", "Chain H · 98 · sequence 102",
                              output / "heavy-chain-alignment.png"),
         compare_variant_site(page, by_pdb["6MXR"], by_pdb["6MY4"], candidate_ids,
-                             component_ids, bar_indices, LIGHT_LABEL, 32, "S", "R",
+                             component_ids, LIGHT_LABEL, 32, "S", "R",
                              "Chain L · 30B · sequence 32", "Chain L · 30B · sequence 32",
                              output / "light-chain-alignment.png"),
         compare_variant_site(page, by_pdb["6MXS"], by_pdb["6MY5"], candidate_ids,
-                             component_ids, bar_indices, LIGHT_LABEL, 32, "S", "R",
+                             component_ids, LIGHT_LABEL, 32, "S", "R",
                              "Chain L · 30B · sequence 32", "Chain L · 30B · sequence 32",
                              output / "light-chain-alignment-f-background.png"),
         compare_variant_site(page, by_pdb["6MY4"], by_pdb["6MY5"], candidate_ids,
-                             component_ids, bar_indices, HEAVY_LABEL, 102, "M", "F",
+                             component_ids, HEAVY_LABEL, 102, "M", "F",
                              "Chain H · 98 · sequence 102", "Chain H · 98 · sequence 102",
                              output / "heavy-chain-alignment-r-background.png"),
     ]
 
     # Select the final point again to make the persisted target explicit.
     case = by_pdb["6MY5"]
-    select_plot_candidate(page, case, setup, bar_indices)
+    select_plot_candidate(page, case, setup)
     component_id = component_ids[(case["label"], LIGHT_LABEL)]
     page.locator(f'#tree .part[data-key="{component_id}"]').click()
     page.locator("#pos").fill("32")
@@ -326,8 +309,7 @@ def initial_gui(page, pid, paths, output, expected_sequences, measurements, coor
     wait_for_structure(page, case["label"], LIGHT_LABEL, "6MY5", "L",
                        "Chain L · 30B · sequence 32")
     expect(page.locator('#sequenceBody .base[data-base="32"]')).to_have_text("R")
-    expect(page.locator("#plot .point")).to_have_count(len(CASES))
-    expect(page.locator("#metric option:checked")).to_contain_text(METRIC)
+    reported_bars(page, candidate_ids)
     expect(page.locator(f'#tree .candidate[data-key="{candidate_ids[case["label"]]}"]'))\
         .to_have_attribute("data-selected", "true")
 
@@ -376,7 +358,7 @@ def initial_gui(page, pid, paths, output, expected_sequences, measurements, coor
 
     results_csv = paths["results_csv"]
     expect(page.locator("#exportDataCsv")).to_be_enabled()
-    page.locator("#exportDataCsv").click()
+    open_project_menu(page, "exportDataCsv")
     choose_file(pid, results_csv)
     expect(page.locator("#status")).to_contain_text("Project results saved as CSV", timeout=30000)
     raw_csv = results_csv.read_bytes()
@@ -439,13 +421,7 @@ def reopened_gui(page, paths, expected_sequences, coordinate_hashes):
     if ([item["symbol"] for item in differences] != ["R", "S"] or len(differences) != 2
             or any("query 32 · reference 32" not in item["title"] for item in differences)):
         raise AssertionError("The reopened sequence comparison or its coordinate mapping changed.")
-    expect(page.locator("#metric option:checked")).to_contain_text(METRIC)
-    expect(page.locator("#plot .point")).to_have_count(len(CASES), timeout=30000)
-    details = page.locator("#plot").evaluate("""element => element.data.flatMap(trace =>
-      (trace.customdata || []).map((row, index) => ({label:row[2],value:trace.y?.[index]})))""")
-    expected_values = {item["label"]: item["dimer_percent"] for item in CASES}
-    if {row["label"]: row["value"] for row in details} != expected_values:
-        raise AssertionError("The saved Plot values changed after reopening the project.")
+    reported_bars(page, candidate_ids)
     page.locator("#measurementDetails").click()
     expect(page.locator("#recordRows")).to_contain_text(TABLE)
     expect(page.locator("#recordRows")).to_contain_text(CONDITIONS)

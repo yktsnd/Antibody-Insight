@@ -1,0 +1,229 @@
+{
+  "date": "2026-12-15",
+  "base": "a09f4023a7f3bfe0f422f3ceb65a01ebf33d4cca",
+  "scope": "Offline Linux source UI and Web build, bundled examples and synthetic measurements; not product acceptance.",
+  "platform": {
+    "python": "3.12.16",
+    "node": "v24.24.0",
+    "chromium": "158.0.8127.0",
+    "desktop": "Playwright via a test bridge to Desktop and WindowAPI. Native OS file choices replaced with fixture paths.",
+    "web": "Local build served by Playwright request routing, not a deployed site."
+  },
+  "checks": {
+    "python": "python -B tests/run_suite.py: 384 passed before and after; existing AnyIO warning",
+    "web": "npm run lint, npm run build, node --import tsx --test src/domain/webviewEngine.test.ts: 25 before, 33 after",
+    "ui": "Node syntax checks for workbench.js and workspace.js; Playwright on the built Web client and Python source."
+  },
+  "desktop": {
+    "baseline_identity_after_selecting_B": {
+      "bar-B": "Example B / Peptide",
+      "inspect-B": "Example B / Reporter",
+      "range-B": "Example B / Reporter",
+      "restart": "Example B / Reporter"
+    },
+    "workspace_replay": {
+      "candidate_routes": {
+        "component": "Peptide",
+        "value": 12.5,
+        "unit": "%",
+        "routes": [
+          "bar",
+          "inspect candidate",
+          "plot selection"
+        ]
+      },
+      "structure_residue": "A 10A",
+      "two_metric_range": {
+        "candidate_order": [
+          "Example B",
+          "Example A"
+        ],
+        "metrics": [
+          "X input",
+          "Y output"
+        ],
+        "paired_candidates": 2,
+        "pearson_r": null,
+        "pearson_r_reported": false,
+        "pearson_r_limit": "fewer than 3 paired candidates",
+        "sorted_table_order_respected": true,
+        "ambiguous_candidate_excluded": true
+      },
+      "bookmark_restored": {
+        "component": "Example A / Peptide",
+        "position": 2,
+        "camera_restored": true,
+        "plot_range_restored": true,
+        "project_note_preserved": true
+      },
+      "narrow_viewport": [
+        820,
+        600
+      ],
+      "component_cells_contained": true,
+      "restart": {
+        "component": "Example A / Peptide",
+        "position": 2,
+        "style": "Cartoon",
+        "theme": "dark",
+        "plot_hidden": true,
+        "maximized_pane": "structures",
+        "matrix_candidates": 2,
+        "plot_candidates": 2,
+        "camera_restored": true,
+        "bookmark_restored": true,
+        "project_note_restored": true
+      }
+    },
+    "selection_replay": {
+      "saved": {
+        "position": 30,
+        "first_column": 49,
+        "metric": "Example recovery",
+        "value": 12.5,
+        "unit": "%"
+      },
+      "restored": {
+        "component": "Example B / Peptide",
+        "first_column": 49,
+        "position": 30,
+        "bookmark_first_column": 25,
+        "position_highlighted": true,
+        "ambiguous_candidate_requires_choice": true
+      },
+      "before": "Position 30, manually browsing 49–60 of 60; reopen showed 1–24."
+    },
+    "profile_replay": {
+      "single_version_pinned_on_first_open": true,
+      "multiple_versions_require_choice": true,
+      "explicit_none_saved": true,
+      "new_version_keeps_saved_percentile": 99,
+      "explicit_alternate_percentile": 1,
+      "missing_version_uses_project_range_only": true,
+      "reimport_restores_exact_version": true,
+      "all_scope_keeps_mismatched_conditions_unranked": true
+    },
+    "reference_replay": {
+      "reference_count": 664,
+      "mismatched_conditions_excluded_by_default": true,
+      "mismatched_values_unranked": true,
+      "backup_is_byte_identical": true,
+      "restored_cohort_members": 664
+    },
+    "measurement_replay": {
+      "box_selection": "Example A / Peptide",
+      "box_individual_values": [
+        0,
+        2,
+        4
+      ],
+      "local_distribution_candidates": [
+        2,
+        5
+      ],
+      "summary_only_box_empty": true,
+      "raw_replicates_do_not_show_the_mean_percentile": true,
+      "reopened_local_distribution": true
+    },
+    "component_cells": {
+      "widths_px": [
+        768,
+        820,
+        920,
+        1236
+      ],
+      "before": "Button extended 16 px into the first measurement cell. Count clipped in narrow layouts.",
+      "after": "Both button and text inside their own cell; count fully visible and separate from search at every tested width."
+    },
+    "menus": {
+      "bookmarks": "saved, repeated name rejected",
+      "note": "saved, previously expanded menu",
+      "layoutMenu": "plots hidden",
+      "restored": "layout restored and toggled, later note retained, bookmark position 2, chain A 10A",
+      "openProject": "bad local fixture rejected, active project preserved; OS picker simulated"
+    },
+    "representative": {
+      "initial_value": 2.4,
+      "viewed_value": 7.1,
+      "plotted_while_viewing_alternative": 2.4,
+      "plotted_after_explicit_change": 7.1
+    },
+    "snaggr_replay_subset": {
+      "scope": "Exercises only the measurement display and export steps. No structure import or scientific calculation; synthetic second axis.",
+      "sessions": 7,
+      "reported_values": 4,
+      "excel_template_and_preview": true,
+      "png_dimensions": [
+        1920,
+        1200
+      ],
+      "csv": "Four exact values, units, source hashes, no invented errors or replicate counts.",
+      "checks": [
+        "Same ID and chain on Bar and paired scatter; reopen preserved values.",
+        "Box has no individual readings; Dist has four candidates; Profile has eight points on two axes.",
+        "Rejected swapped IDs, wrong value and Dist instead of Bar."
+      ]
+    }
+  },
+  "web": {
+    "baseline": {
+      "bar_target": "c098-h",
+      "reloaded": {
+        "seq": "c099-h",
+        "mode": [
+          "Bar"
+        ]
+      }
+    },
+    "candidate_routes": {
+      "parent c099": "c099-l",
+      "parent c098": "c098-l",
+      "Bar C098": "c098-l",
+      "Bar C099": "c099-l",
+      "Dist C098": "c098-l",
+      "Dist C099": "c099-l",
+      "Profile C098": "c098-l",
+      "Profile C099": "c099-l"
+    },
+    "light_position_27_verified": true,
+    "unbound": {
+      "DNA C098": {
+        "seq": "c098-h-dna",
+        "residue": null
+      },
+      "duplicate chosen": {
+        "seq": "alternate-light",
+        "residue": null
+      },
+      "missing structure": {
+        "seq": "c098-l",
+        "residue": null
+      }
+    },
+    "restore": {
+      "seq": "c098-l",
+      "compare": "c099-l",
+      "mode": [
+        "Dist"
+      ]
+    },
+    "two_axes_restored": [
+      "Demo signal",
+      "Example recovery"
+    ],
+    "same_ids_changed_data": {
+      "seq": "ex-a-pep",
+      "metric": "Example recovery",
+      "mode": [
+        "Bar"
+      ]
+    },
+    "limits": "Browser-local selection and plot state need Web Crypto and storage. Explicit JSON import uses project defaults. No camera or full layout restore tested for Web.",
+    "page_errors": []
+  },
+  "not_verified": [
+    "Windows WebView2, native dialogs, multi-monitor and DPI behavior",
+    "Current packaged EXE or ZIP",
+    "Full public-structure replay and independent researcher acceptance"
+  ]
+}

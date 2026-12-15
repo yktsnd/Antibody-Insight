@@ -17,6 +17,110 @@ from file_replay import choose_file
 from antibody_insight import example, imports, project, references
 
 
+def verify_profile_versions(path, output, executable, published, length):
+    """A Profile must not change cohorts when a Project or library is reopened."""
+    root = path.parent
+    profile_path = root / "Profile reference snapshot.ais"
+    shutil.copy2(path, profile_path)
+    with project.connection(profile_path) as db:
+        view = project.saved_view(db)
+        view.update(plotStyle="profile", profileScope="tap", referenceDistribution="")
+        view.pop("profileReferenceKey", None)
+        db.execute("UPDATE meta SET value=? WHERE key='view'", (json.dumps(view),))
+
+    original_key = published["sha"] + ":" + length["id"]
+    alternate = json.loads(published["raw"])
+    alternate["dataset"]["version"] = "Synthetic alternate Profile cohort"
+    distribution = next(d for d in alternate["distributions"] if d["id"] == length["id"])
+    distribution["members"] = [{"id": f"Fixture {i}", "value": 80 + i} for i in range(5)]
+    alternate["distributions"] = [distribution]
+    fixture = root / "Profile alternate.aipref.json"
+    fixture.write_text(json.dumps(alternate), encoding="utf-8")
+    packet = references.parse_file(fixture)
+    alternate_key = packet["sha"] + ":" + length["id"]
+    library = root / "profile-references"
+    previous = os.environ.get("ANTIBODY_INSIGHT_REFERENCE_HOME")
+    os.environ["ANTIBODY_INSIGHT_REFERENCE_HOME"] = str(library)
+
+    def wait_profile(page, percentile=False):
+        expected = "TAP-2 percentile" if percentile else "Project range (%)"
+        expect(page.locator("#plotStyleProfile")).to_have_attribute("aria-pressed", "true")
+        page.wait_for_function(
+            f"()=>document.getElementById('plot').layout?.xaxis?.title?.text==={json.dumps(expected)}"
+        )
+
+    def hovers(page):
+        return page.locator("#plot").evaluate("el=>el.data.flatMap(trace=>trace.text).filter(Boolean)")
+
+    def single_version(page, _pid):
+        wait_profile(page, percentile=True)
+        expect(page.locator("#referenceDistribution")).to_have_value(original_key)
+        assert any("Flag · P99" in text for text in hovers(page))
+
+    def multiple_versions(page, _pid):
+        wait_profile(page)
+        expect(page.locator("#referenceStatus")).to_contain_text("Choose a TAP-2 reference version")
+        assert hovers(page) and all("Project range" in text for text in hovers(page))
+        page.locator("#referenceDistribution").select_option(original_key)
+        wait_profile(page, percentile=True)
+        page.locator("#referenceDistribution").select_option("")
+        wait_profile(page)
+        assert hovers(page) and all("Project range" in text for text in hovers(page))
+
+    def unchanged_then_choose(page, _pid):
+        single_version(page, _pid)
+        expect(page.locator("#referenceDistribution option")).to_have_count(3)
+        page.locator("#referenceDistribution").select_option(alternate_key)
+        expect(page.locator("#referenceStatus")).to_contain_text(alternate["dataset"]["version"])
+        page.wait_for_function("()=>document.getElementById('plot').data?.some(t=>t.text.some(x=>x?.includes('Flag · P1<')))")
+        page.locator("#profileScopeAll").click()
+        page.wait_for_function("()=>document.getElementById('plot').layout?.xaxis?.title?.text==='TAP-2 percentile / Project range (%)'")
+        assert sum("Project range" in text and "alternate CDR definition" in text for text in hovers(page)) == 2
+
+    def missing_then_restore(page, pid):
+        wait_profile(page)
+        expect(page.locator("#referenceDistribution")).to_have_value(alternate_key)
+        expect(page.locator("#referenceStatus")).to_contain_text("Import the original reference file")
+        assert len(hovers(page)) >= 3 and all("Project range" in text for text in hovers(page))
+        page.locator("#addReference").click()
+        page.locator("#chooseFile").click()
+        choose_file(pid, fixture)
+        expect(page.locator("#preview")).to_contain_text("5 / 5")
+        page.locator("#confirm").click()
+        expect(page.locator("#status")).to_contain_text("registered on this device")
+        expect(page.locator("#referenceDistribution")).to_have_value(alternate_key)
+        page.wait_for_function("()=>document.getElementById('plot').layout?.xaxis?.title?.text==='TAP-2 percentile / Project range (%)'")
+        assert sum("Flag · P1<" in text for text in hovers(page)) == 1
+        assert sum("Project range" in text and "alternate CDR definition" in text for text in hovers(page)) == 2
+
+    try:
+        ambiguous_path = root / "Ambiguous Profile references.ais"
+        shutil.copy2(profile_path, ambiguous_path)
+        run(profile_path, output, True, executable, single_version)
+        with project.connection(profile_path) as db:
+            assert project.saved_view(db)["profileReferenceKey"] == original_key
+        references.save(packet, library)
+        run(ambiguous_path, output, True, executable, multiple_versions)
+        with project.connection(ambiguous_path) as db:
+            assert project.saved_view(db)["profileReferenceKey"] == ""
+        run(profile_path, output, True, executable, unchanged_then_choose)
+        with project.connection(profile_path) as db:
+            state = project.saved_view(db)
+            assert state["profileReferenceKey"] == alternate_key and state["profileScope"] == "all"
+        os.environ["ANTIBODY_INSIGHT_REFERENCE_HOME"] = str(root / "profile-references-reopened")
+        run(profile_path, output, True, executable, missing_then_restore)
+        assert (root / "profile-references-reopened" / (packet["sha"] + ".aipref.json")).read_bytes() == packet["raw"]
+    finally:
+        if previous is None:
+            del os.environ["ANTIBODY_INSIGHT_REFERENCE_HOME"]
+        else:
+            os.environ["ANTIBODY_INSIGHT_REFERENCE_HOME"] = previous
+    return {"single_version_pinned_on_first_open": True, "multiple_versions_require_choice": True, "explicit_none_saved": True,
+            "new_version_keeps_saved_percentile": 99, "explicit_alternate_percentile": 1,
+            "missing_version_uses_project_range_only": True, "reimport_restores_exact_version": True,
+            "all_scope_keeps_mismatched_conditions_unranked": True}
+
+
 def verify(output, executable=None, *, evidence=False):
     check_replay_space(output)
     with tempfile.TemporaryDirectory() as tmp:
@@ -340,6 +444,7 @@ def verify(output, executable=None, *, evidence=False):
                         different_version_remained_available=True, restored_condition_override=True,
                         restored_cohort_members=664, restored_values_aa=[80, 90],
                         synthetic_fixture=True)
+        receipts["profile_versions"] = verify_profile_versions(path, output, executable, published, length)
         (output / "reference-replay.json").write_text(json.dumps(receipts, indent=2), encoding="utf-8")
 
 

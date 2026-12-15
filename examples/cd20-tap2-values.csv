@@ -1,0 +1,3 @@
+candidate,metric,value,unit,kind,sample,conditions,source,event_time
+Rituximab,Total CDR Length,47,aa,Computed,,TAP 2; IMGT-defined CDRs; complete Fv sequence,"Raybould et al. (2024), Supplementary Data 1",
+Obinutuzumab,Total CDR Length,51,aa,Computed,,TAP 2; IMGT-defined CDRs; complete Fv sequence,"Raybould et al. (2024), Supplementary Data 1",
