@@ -51,10 +51,10 @@ def verify(output, executable=None, *, evidence=False):
             writer.writerow(imports.OBS_COLUMNS)
             writer.writerow(["Example A", "Total CDR Length", "70", "aa", "Computed", "Replay candidate A",
                              length["conditions"], "Synthetic TAP2 replay fixture", ""])
-            # Use one context so both mismatches also appear in the local Profile / All view.
-            writer.writerow(["Example B", "Total CDR Length", "80", "aa", "Computed", "Replay comparison",
+            # Different sample IDs under the same alternate method remain comparable locally.
+            writer.writerow(["Example B", "Total CDR Length", "80", "aa", "Computed", "Replay B",
                              alternate_conditions, "Synthetic TAP2 replay fixture", ""])
-            writer.writerow(["Example C", "Total CDR Length", "90", "aa", "Computed", "Replay comparison",
+            writer.writerow(["Example C", "Total CDR Length", "90", "aa", "Computed", "Replay C",
                              alternate_conditions, "Synthetic TAP2 replay fixture", ""])
         project.commit(path, imports.parse_file(source))
         data = project.summary(path)
@@ -99,6 +99,22 @@ def verify(output, executable=None, *, evidence=False):
             expect(page.locator("#tapVerdict")).to_contain_text(packet["dataset"]["title"])
             expect(page.locator("#tapVerdict")).to_contain_text("conditions match")
 
+            # The saved TAP package is not a reference for measured recovery (%).
+            # Keep it available on return without attempting an incompatible calculation.
+            recovery = page.locator("#metric option").filter(has_text="Example recovery")
+            page.locator("#metric").select_option(recovery.get_attribute("value"))
+            expect(page.locator("#referenceDistribution option:checked")).to_contain_text("Paused")
+            expect(page.locator("#referenceDetails")).to_be_disabled()
+            expect(page.locator("#exportReference")).to_be_disabled()
+            expect(page.locator("#tapVerdict")).to_have_text("")
+            expect(page.locator("#axisContext")).to_contain_text("Candidates per bin")
+            assert page.locator("#plot").evaluate("el=>el.data[1].x.join(',')==='0,12.5'")
+            page.locator("#metric").select_option(axis_key)
+            expect(page.locator("#referenceDistribution")).to_have_value(reference_key)
+            expect(page.locator("#plotInfo")).to_contain_text("664 numeric")
+            expect(page.locator("#tapVerdict")).to_be_visible()
+            receipts["reference_paused_across_incompatible_axis"] = True
+
             stack = page.get_by_role("button", name="Stack 3", exact=True)
             expect(stack).to_be_visible()
             stack.click()
@@ -131,12 +147,12 @@ def verify(output, executable=None, *, evidence=False):
 
             page.locator("#plotStyleBox").click()
             page.wait_for_function("()=>view.plotStyle==='box' && document.getElementById('plot').data?.length>0")
-            expect(page.locator("#plotInfo")).to_contain_text("observations")
+            expect(page.locator("#plotInfo")).to_contain_text("1 individual observation")
             page.locator("#plotStyleDist").click()
             page.wait_for_function("()=>view.plotStyle==='dist' && document.getElementById('plot').data?.[0]?.type==='bar' && document.getElementById('plot').data[0].y.reduce((a,b)=>a+b,0)===664")
             page.locator("#referenceDistribution").select_option("")
-            page.wait_for_function("()=>view.plotStyle==='dist' && document.getElementById('plot').data?.[0]?.name==='Project observations' && document.getElementById('plot').data[0].y.reduce((a,b)=>a+b,0)>0")
-            receipts["local_distribution"]="project observations"
+            page.wait_for_function("()=>view.plotStyle==='dist' && document.getElementById('plot').data?.[0]?.name==='Project candidates' && document.getElementById('plot').data[0].y.reduce((a,b)=>a+b,0)>0")
+            receipts["local_distribution"]="project candidates"
             page.get_by_role("button", name="Inspect candidate Example B", exact=True).click()
             page.locator('#tree .candidate[data-selected="true"] button.part').filter(has_text="Peptide").click()
             expect(page.locator("#identity")).to_contain_text("Example B / Peptide")
@@ -153,11 +169,13 @@ def verify(output, executable=None, *, evidence=False):
             page.wait_for_function("()=>view.plotStyle==='profile' && document.getElementById('plot').layout?.xaxis?.title?.text==='TAP-2 percentile'")
             assert page.evaluate("()=>document.getElementById('plot').data.length>0")
             page.locator("#profileScopeAll").click()
-            expect(markers).to_have_count(3)
-            hovers = page.locator("#plot").evaluate("el=>el.data.flatMap(trace=>trace.text)")
-            assert "Flag · P99" in hovers[0] and length["conditions"] in hovers[0]
-            assert all("Project range" in text and alternate_conditions in text for text in hovers[1:])
-            markers.nth(1).click(force=True)
+            # A and B each have a recovery value with their own sample ID, in addition to the three TAP values.
+            expect(markers).to_have_count(5)
+            hovers = page.locator("#plot").evaluate("el=>el.data.flatMap(trace=>trace.text).filter(Boolean)")
+            assert sum("Flag · P99" in text and length["conditions"] in text for text in hovers)==1
+            assert sum("Project range" in text and alternate_conditions in text for text in hovers)==2
+            assert sum("Example recovery" in text and "Project range" in text for text in hovers)==2
+            markers.nth(3).click(force=True)
             expect(page.locator("#identity")).to_contain_text("Example B / Peptide")
             expect(page.locator("#plotStyleProfile")).to_have_attribute("aria-pressed", "true")
             expect(page.locator("#metric")).to_have_value(axis_key)

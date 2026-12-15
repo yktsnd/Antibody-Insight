@@ -10,8 +10,8 @@ import {
   type ParsedPdbStructure,
   type SequenceToPdbMapping,
 } from '../../domain/structuralAlignment';
+import { alignSequences, mappedPosition } from '../../domain/alignment';
 import {
-  computeNumberedDiffPositions,
   KD_HYDROPATHY,
   numberAntibodySequence,
 } from '../../domain/sequenceTools';
@@ -249,13 +249,22 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
     [component, scheme]
   );
 
-  const diffPositions = useMemo(
-    () =>
-      component.kind === 'AA' && compareComponent?.kind === 'AA'
-        ? computeNumberedDiffPositions(component, compareComponent, scheme)
-        : new Set<number>(),
-    [component, compareComponent, scheme]
+  const alignment = useMemo(() =>
+    primaryBinding?.componentId === component.id && component.kind === 'AA' && compareComponent?.kind === 'AA'
+      ? alignSequences(component, [compareComponent], scheme)
+      : null,
+    [component, compareComponent, primaryBinding, scheme]
   );
+  const diffPositions = useMemo(() => {
+    const substitutions = new Set<number>();
+    if (alignment?.tracks[1]?.unique) {
+      for (const column of alignment.diffColumns) {
+        const pos = alignment.tracks[0].positions[column];
+        if (pos !== null && alignment.tracks[1].positions[column] !== null) substitutions.add(pos);
+      }
+    }
+    return substitutions;
+  }, [alignment]);
 
   const activeResiKey = primaryMapping?.seqPosToResiKey.get(position);
   const activeNumbered = numbered.find((r) => r.seqPos === position && r.region !== 'Unassigned');
@@ -271,8 +280,9 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
     () => contacts?.find((c) => c.seqPos === position),
     [contacts, position]
   );
-  const compareAa = compareComponent?.sequence[position - 1];
-  const activeAa = component.sequence[position - 1];
+  const comparePos = alignment && mappedPosition(alignment, 1, position);
+  const compareAa = comparePos ? compareComponent?.sequence[comparePos - 1]?.toUpperCase() : undefined;
+  const activeAa = component.sequence[position - 1]?.toUpperCase();
   const isMutatedPos = Boolean(compareAa && activeAa && compareAa !== activeAa);
 
   // Render primary 3Dmol viewer (and overlay if in overlay mode)

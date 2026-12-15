@@ -1,0 +1,127 @@
+{
+  "date": "2026-12-15",
+  "scope": "Linux source UI, bundled examples and synthetic fixtures. Not a release or Windows acceptance result.",
+  "platform": {
+    "python": "3.12.16",
+    "node": "v24.24.0",
+    "chromium": "158.0.8127.0",
+    "native_file_dialogs": "Not tested. Reference chooser paths supplied by test adapter.",
+    "pywebview": "Playwright calling Desktop / WindowAPI with a local bridge, two fresh sessions for the measurement replay."
+  },
+  "checks": {
+    "desktop_suite": "python -B tests/run_suite.py: 384 passed; existing AnyIO pytest warning",
+    "web_suite": "node --import tsx --test src/domain/webviewEngine.test.ts: 25 passed",
+    "web_build": "npm run lint and npm run build passed",
+    "ci_runner_limit": "npx tsx IPC listen was denied locally, so the same entry point ran with the Node loader."
+  },
+  "desktop_measurement_replay": {
+    "candidates": 2,
+    "individual_points": 3,
+    "calculated_mean": 2,
+    "calculated_sd": 2,
+    "calculated_sem": 1.1547005383792517,
+    "reported_sem": 0.5,
+    "missing_observations": 1,
+    "reported_value_without_error_plot_has_no_error_bars": true,
+    "reported_uncertainty_retained_in_bar_plot": true,
+    "raw_replicates_do_not_show_the_mean_percentile": true,
+    "rendered_box_min_quartiles_max": [
+      0,
+      1,
+      2,
+      3,
+      4
+    ],
+    "box_selection": "Example A / Peptide",
+    "box_individual_values": [
+      0,
+      2,
+      4
+    ],
+    "local_distribution_candidates": [
+      2,
+      5
+    ],
+    "profile_project_range": [
+      0,
+      100
+    ],
+    "summary_only_box_empty": true,
+    "reopened_local_distribution": true,
+    "separate_runs_and_conditions": true
+  },
+  "desktop_reference_replay": {
+    "reference_paused_across_incompatible_axis": true,
+    "reference_count": 664,
+    "mismatched_conditions_excluded_by_default": true,
+    "mismatched_values_unranked": true,
+    "local_dist_selection": "Example A / Peptide",
+    "profile_selection": "Example B / Peptide",
+    "selected_from_plot": "Example C",
+    "restored_cohort_members": 664,
+    "restored_values_aa": [
+      80,
+      90
+    ]
+  },
+  "web_measurements": {
+    "demo_signal_contexts": 1,
+    "computed_and_reported_au": [
+      2,
+      5
+    ],
+    "individual_au": [
+      0,
+      2,
+      4
+    ],
+    "box_min_quartiles_max": [
+      0,
+      1,
+      2,
+      3,
+      4
+    ],
+    "summary_only_public_values": [
+      1551,
+      27
+    ],
+    "summary_only_public_box_traces": 0,
+    "mixed_units_sort_enabled": false,
+    "mixed_contexts_sort_enabled": false,
+    "same_context_sort_enabled": true,
+    "signed_axis_limits": [
+      -17.7,
+      22.42
+    ],
+    "signed_axis_test": "Synthetic reference and signed bars with errors. The bundled SFvCSP package was not reclassified.",
+    "captions": {
+      "edge summary": "Plots 1 summary · 1 raw only · 1 missing",
+      "edge readings": "Plots 1 reading · 1 summary only · 1 missing",
+      "edge Box": "Plots 1 reading · 1 summary only · 1 missing",
+      "edge Dist": "Plots 2 candidates · 1 missing",
+      "two sets Dist": "Plots 0 candidates · 2 ambiguous · 1 missing"
+    }
+  },
+  "web_stack": {
+    "inputs": [
+      "ACDEFG",
+      "ACDMEFG",
+      "ACDFG"
+    ],
+    "display": [
+      "ACD-EFG",
+      "ACDMEFG",
+      "ACD--FG"
+    ],
+    "insertions": 1,
+    "deletions": 1,
+    "substitutions": 0,
+    "mapped_source_positions": [
+      "E4 / E5",
+      "F5 / F4"
+    ],
+    "mixed_numbering": "Pair and Stack retain the same mapped T27, V28, S29 and gap in the mixed-numbering fixture.",
+    "cross_check": "5244 synthetic unnumbered pairs against Python align_pair, 2543 ties, no differences in path or ambiguity flag."
+  }
+}

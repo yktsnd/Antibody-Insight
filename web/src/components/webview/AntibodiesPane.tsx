@@ -1,8 +1,11 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  classifyTapValue,
   findComparableTapDistribution,
+  sortedDistributionValues,
   getMetricGlossaryEntry,
-  summarizeMeasurementRows,
+  displayedMeasurement,
+  measurementSortBlocks,
 } from '../../domain/webviewData';
 import type {
   CandidateRecord,
@@ -87,7 +90,9 @@ export const AntibodiesPane: React.FC<AntibodiesPaneProps> = ({
     }
     return init;
   });
-  const [sortCol, setSortCol] = useState<'candidate' | string>('candidate');
+  const [requestedSortCol, setSortCol] = useState('candidate');
+  const sortBlocks = useMemo(() => measurementSortBlocks(project.measurements), [project.measurements]);
+  const sortCol = sortBlocks.has(requestedSortCol) ? 'candidate' : requestedSortCol;
   const [sortAsc, setSortAsc] = useState(true);
 
   useEffect(() => {
@@ -99,7 +104,7 @@ export const AntibodiesPane: React.FC<AntibodiesPaneProps> = ({
   const measurementGroups = useMemo(() => {
     const grouped = new Map<string, MeasurementObservation[]>();
     for (const m of project.measurements) {
-      const key = `${m.candidateId}::${m.metric}`;
+      const key = JSON.stringify([m.candidateId, m.metric]);
       const list = grouped.get(key) ?? [];
       list.push(m);
       grouped.set(key, list);
@@ -108,39 +113,12 @@ export const AntibodiesPane: React.FC<AntibodiesPaneProps> = ({
   }, [project.measurements]);
 
   const summaryByCandidateMetric = useMemo(() => {
-    const map = new Map<string, MeasurementObservation | null>();
-    for (const [key, list] of measurementGroups.entries()) {
-      const summary = summarizeMeasurementRows(list);
-      if (summary && list.length === 1) {
-        map.set(key, list[0]);
-      } else if (summary && summary.sd !== null && summary.sem !== null) {
-        map.set(key, {
-          ...list[0],
-          value: Math.round(summary.mean * 100) / 100,
-          statistic: `Mean (n=${summary.n})`,
-          n: summary.n,
-          sd: summary.sd,
-          sem: summary.sem,
-        });
-      } else {
-        map.set(key, null);
-      }
-    }
-    return map;
+    return new Map(Array.from(measurementGroups, ([key, rows]) =>
+      [key, displayedMeasurement(rows)] as const));
   }, [measurementGroups]);
 
-  const tapStatsByMetric = useMemo(() => {
-    const map = new Map<string, { sorted: number[]; q05: number; q95: number; unit: string; kind: string; conditions: string }>();
-    if (!tapReference) return map;
-    for (const d of tapReference.distributions) {
-      const sorted = d.members.map((m) => m.value).sort((a, b) => a - b);
-      if (sorted.length === 0) continue;
-      const q05 = sorted[Math.floor((sorted.length - 1) * 0.05)];
-      const q95 = sorted[Math.ceil((sorted.length - 1) * 0.95)];
-      map.set(d.metric.toLowerCase(), { sorted, q05, q95, unit: d.unit, kind: d.kind, conditions: d.conditions });
-    }
-    return map;
-  }, [tapReference]);
+  const tapValues = useMemo(() => new Map(tapReference?.distributions.map(d =>
+    [d, sortedDistributionValues(d)] as const)), [tapReference]);
 
   const palette = useMemo(() => getCandidatePalette(theme), [theme]);
 
@@ -180,8 +158,8 @@ export const AntibodiesPane: React.FC<AntibodiesPaneProps> = ({
           ? a.label.localeCompare(b.label)
           : b.label.localeCompare(a.label);
       }
-      const ma = summaryByCandidateMetric.get(`${a.id}::${sortCol}`)?.value ?? Number.POSITIVE_INFINITY;
-      const mb = summaryByCandidateMetric.get(`${b.id}::${sortCol}`)?.value ?? Number.POSITIVE_INFINITY;
+      const ma = summaryByCandidateMetric.get(JSON.stringify([a.id, sortCol]))?.mean ?? Number.POSITIVE_INFINITY;
+      const mb = summaryByCandidateMetric.get(JSON.stringify([b.id, sortCol]))?.mean ?? Number.POSITIVE_INFINITY;
       return sortAsc ? ma - mb : mb - ma;
     });
 
@@ -276,15 +254,18 @@ export const AntibodiesPane: React.FC<AntibodiesPaneProps> = ({
               </th>
               {visibleMetrics.map((metric) => {
                 const glossary = getMetricGlossaryEntry(metric);
+                const reason = sortBlocks.get(metric);
                 return (
-                  <th key={metric} title={`${metric} — ${glossary.summary}`}>
+                  <th key={metric} title={reason ? `${metric}: ${reason}. Numeric sorting disabled.` : `${metric} — ${glossary.summary}`}>
                     <button
                       type="button"
                       className="candidate-summary-btn"
+                      disabled={Boolean(reason)}
                       onClick={() => handleSort(metric)}
                     >
                       {shortMetricHeader(metric)} {sortCol === metric ? (sortAsc ? '↑' : '↓') : ''}
                     </button>
+                    {reason && <div className="text-[10px] font-normal">{reason}</div>}
                   </th>
                 );
               })}
@@ -382,56 +363,49 @@ export const AntibodiesPane: React.FC<AntibodiesPaneProps> = ({
                   </td>
 
                   {visibleMetrics.map((metric) => {
-                    const obs = summaryByCandidateMetric.get(`${cand.id}::${metric}`);
-                    if (obs === undefined) {
+                    const key = JSON.stringify([cand.id, metric]);
+                    const summary = summaryByCandidateMetric.get(key);
+                    if (summary === undefined) {
                       return (
                         <td key={metric} className="text-[var(--secondary)]">
                           —
                         </td>
                       );
                     }
-                    if (obs === null) {
-                      const rows = measurementGroups.get(`${cand.id}::${metric}`) ?? [];
+                    const rows = measurementGroups.get(key)!;
+                    if (summary === null) {
                       const details = rows.map((row) => `${row.value} ${row.unit}; ${row.conditions ?? 'conditions unknown'}; ${row.source ?? 'source unknown'}`).join('\n');
                       return (
                         <td key={metric}>
                           <button type="button" className="text-[11px] text-[var(--secondary)]" title={details} onClick={onOpenRecords}>
-                            {rows.length} pts
+                            {rows.length} records
                           </button>
                         </td>
                       );
                     }
-                    const tapRows = measurementGroups.get(`${cand.id}::${metric}`) ?? [];
-                    const tap = findComparableTapDistribution(tapReference ?? null, metric, tapRows);
-                    const tapStats = tapStatsByMetric.get(metric.toLowerCase());
-                    let tapPct: number | null = null;
-                    let isOutlier = false;
-                    if (tap && tapStats && obs.kind === 'CALC' &&
-                      obs.unit.trim().toLowerCase() === tap.unit.trim().toLowerCase() &&
-                      obs.conditions?.trim() === tap.conditions.trim()) {
-                      let le = 0;
-                      for (const v of tapStats.sorted) {
-                        if (v <= obs.value) le++;
-                      }
-                      tapPct = Math.max(1, Math.min(99, Math.round((le / tapStats.sorted.length) * 100)));
-                      isOutlier = obs.value < tapStats.q05 || obs.value > tapStats.q95;
-                    }
+                    const obs = rows[0];
+                    const tap = findComparableTapDistribution(tapReference ?? null, metric, rows);
+                    const verdict = tap && classifyTapValue(tapValues.get(tap) ?? [], summary.mean);
+                    const isOutlier = verdict && verdict.zone !== 'normal';
+                    const details = [`${summary.mean} ${obs.unit}`, summary.basis, summary.basis !== 'Individual' && `n=${summary.n ?? 'unknown'}`,
+                      summary.sd !== null && `SD ${summary.sd}`, summary.sem !== null && `SEM ${summary.sem}`,
+                      obs.conditions, obs.source].filter(Boolean).join(' · ');
                     return (
-                      <td key={metric} className="tabular-nums whitespace-nowrap">
+                      <td key={metric} className="tabular-nums whitespace-nowrap" title={details}>
                         <span className="font-semibold">
-                          {obs.value.toLocaleString()}
+                          {summary.mean.toLocaleString(undefined, { maximumSignificantDigits: 5 })}
                         </span>{' '}
                         {obs.unit && (
                           <span className="text-[11px] text-[var(--secondary)]">{obs.unit}</span>
                         )}
-                        {tapPct !== null ? (
+                        {verdict ? (
                           <span
                             className={`ml-1 text-[10.5px] font-semibold ${
                               isOutlier ? 'text-[var(--diff-mark)]' : 'text-[var(--accent)]'
                             }`}
-                            title={`TAP-2 n=${tapStats?.sorted.length}: P${tapPct} (5–95%: ${tapStats?.q05.toFixed(1)}..${tapStats?.q95.toFixed(1)})`}
+                            title={`TAP-2 n=${verdict.n}: P${verdict.percentile} (5–95%: ${verdict.q05.toFixed(1)}..${verdict.q95.toFixed(1)})`}
                           >
-                            {isOutlier ? `!P${tapPct}` : `P${tapPct}`}
+                            {isOutlier ? '!' : ''}P{verdict.percentile}
                           </span>
                         ) : (
                           <span className={`provenance ${obs.kind}`}>{obs.kind}</span>
