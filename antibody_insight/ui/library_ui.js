@@ -11,11 +11,9 @@
   let projectRefreshTicket = 0;
 
   function setHeaderTitle() {
-    const title = workspaceMode === "library"
-      ? (dataset?.open ? dataset.title + " · Library" : "No Library open")
-      : workspaceMode === "design" ? (project?.title || "No project open") + " · Design extension"
-        : (project?.title || "No project open");
-    by("projectTitle").textContent = title;
+    const title = project?.title || "No project open";
+    by("projectTitleLabel").textContent = title;
+    by("projectTitle").title = `${title} · Switch project`;
   }
 
   function setWorkspaceMode(mode) {
@@ -24,7 +22,7 @@
     by("workspace").hidden = workspaceMode !== "project";
     by("libraryWorkspace").hidden = workspaceMode !== "library";
     by("designWorkspace").hidden = workspaceMode !== "design";
-    by("projectActions").hidden = workspaceMode !== "project";
+    by("projectActions").hidden = false;
     by("libraryActions").hidden = workspaceMode !== "library";
     by("designActions").hidden = workspaceMode !== "design";
     by("projectTab").setAttribute("aria-pressed", String(workspaceMode === "project"));
@@ -145,7 +143,8 @@
       row.onclick = () => openPart(part.id).catch(report);
       container.append(row);
     }
-    by("libraryCount").textContent = dataset?.open ? visibleParts.length + " parts" : "";
+    by("libraryCount").textContent = dataset?.open
+      ? String(dataset.total_count ?? dataset.count ?? 0) : "0";
   }
 
   function setCategories(categories) {
@@ -163,12 +162,14 @@
     dataset = result;
     visibleParts = result?.parts || [];
     setCategories(result?.categories || []);
+    by("clearLibraryFilter").hidden = !query && !category;
     by("libraryWorkspace").classList.toggle("has-library", Boolean(result?.open));
     by("libraryEmpty").textContent = !result?.open
-      ? (result?.issue || "Create or open a local Library dataset to register reusable sequences and construct parts.")
-      : result.count === 0 ? "No matching parts. Register a sequence file or save a selected Project part."
-        : "Select a part to inspect its sequence, annotations and source.";
-    by("libraryEmpty").hidden = Boolean(result?.open && result.count > 0 && selectedPart);
+      ? (result?.issue || "")
+      : result.total_count === 0 ? "No parts yet."
+        : result.count === 0 ? "No matching parts."
+        : "Select a part.";
+    by("libraryEmpty").hidden = !result?.issue && (!result?.open || result.count > 0);
     renderList();
     setHeaderTitle();
     // Search filters the list, not the active detail. Keep the selected part
@@ -261,7 +262,7 @@
 
   function clearDetail() {
     selectedPart = null;
-    by("libraryPartTitle").textContent = "No part selected";
+    by("libraryPartTitle").textContent = "Library";
     by("libraryPartKind").textContent = "";
     by("libraryFacts").replaceChildren();
     by("libraryAnnotations").hidden = true;

@@ -2847,4 +2847,53 @@ AmpRのsource `/translation`は終止記号込み288残基、注釈座標から�
 
 **実行結果:** 既存Node依存を使ったTypeScript `tsc --noEmit`成功、domain suite 5/5成功、Vite production build成功、`git diff --check`成功。ビルドはminify後2.18 MB（gzip約685 kB）の単一JS chunkで、3Dmol由来の`eval`警告とVite設定の将来互換警告が出る。UIはプロジェクト実データと公開7N3G/7N3Hを使ったローカルブラウザーで操作確認済み。
 
-**残る確認:** この端末の`npm`コマンドが利用できず、さらに`web/node_modules`が別のTemp環境へのjunctionであるため、`npm ci`は実行していない。ワークスペース/ディスクの依存環境を変更せず、GitHub Actionsにクリーン環境の`npm ci`・lint・build・domain testsを追加した。push後のCI結果を確認してからPRをマージする。IMGT/Kabat全配列の独立参照による全数照合、実研究者の受入、製品要求全体の受入はこのWeb PRの検証ではなく、合格扱いしない。
+**CI/マージ:** この端末では`npm`コマンドを利用できず、`web/node_modules`も別のTemp環境へのjunctionであるため、ローカルでは`npm ci`を実行しなかった。初回のGitHub CIはjunction由来lockfileの欠落を検出したため、空の一時作業域でnpm registry由来のlockfileを再生成。再実行ではクリーンrunner上で`npm ci`・lint・production build・domain testsがすべて成功した。PR #1をSquash merge（`0a200178e39e2067ce8b1b2be616ca15c36b4c7f`）。IMGT/Kabat全配列の独立参照による全数照合、実研究者の受入、製品要求全体の受入は未確認であり、合格扱いしない。
+
+## 2026-12-14 Python版4ペインの候補色を観察ビューへ接続（変更前スコープ）
+
+**変更前スコープ:** Q5/Q43、R-08/R-45、AC-02/03/06の操作理解を支える表示、V-17に関係する候補色の一貫性を改善する。対象は`antibody_insight/ui/workbench.js`と`workspace.css`。抗体一覧・Plotで使う既存の候補識別色を、Sequences/Structuresの同一候補表示へ小さな色票として再利用する。操作は合成Example projectで候補Aのsequence/structureを選択し、候補Bへ切り替えて両paneの表示を追う。入出力は`.ais`の既存candidate/componentと画面だけで、DBや科学値は変更しない。正常例は両paneの文字labelと色票が同じcandidateを示し、切替時に両方同時に変わること。境界例はproject/component未選択でlabelと色票を残さず、candidate名・構成要素名を省略しないこと。実データの色や意味、測定値、配列・構造mappingは変更せず、デザイン仕様の候補識別色と一致させる。
+
+## 2026-12-14 Python版Sequencesペインの最小表示高（変更前スコープ）
+
+**変更前スコープ:** Q5/Q43、R-08/R-45、AC-02/03/06の観察操作で、Propertiesを開いても配列/翻訳対応へ届く状態を保つ。対象は`antibody_insight/ui/workspace.css`の`#sequenceBody`。実画面再走は合成Example plasmidで範囲選択後にPropertiesとRNA解析を開き、RNA trackから翻訳先ペプチドへ進む。入出力は既存`.ais`、位置track、Sequencesペイン。正常例は解析パネルと塩基・コドン内容の両方が見え、Inspect peptide操作が使えること。境界例は低いウィンドウでPropertiesが開いた状態、解析結果がない状態、未選択状態。科学値、候補選択、配列範囲、見た目の配色・書体・配置は変更しない。再走で配列本文が押しつぶされた場合は、最小表示高を確保してパネル側をスクロール可能にする。
+
+**実装・検証結果:** `#sequenceBody`に5remの最小高を設定し、Propertiesが開いても配列本文を独立してスクロールできるようにした。Windows 1239×824、WebView2 158.0.4370.61で`tests/desktop_replay.py --evidence`の開始・再開が両方成功し、DNA範囲→RNA位置track→対応ペプチド構造→元DNA位置への復帰を確認。別の実画面操作ではExample AからExample Bへの切替でSequencesとStructuresの色票が両方`rgb(19, 123, 115)`から`rgb(189, 99, 11)`に変わり、両ペインのcandidate表示が一致した。候補切替時に測定値や科学値は変更していない。`.\.venv\Scripts\python.exe -B .\tests\run_suite.py`は377件成功（20.77秒）、`node --check antibody_insight/ui/workbench.js`と`git diff --check`も成功。画面とJSONは`docs/evidence/windows/python-ui-20261214/`に保存した。実データでの研究者評価、AC-02等の製品受入全体、複数DPI/モニターはここでは検証していない。
+
+## 2026-12-14 Python版のペイン文言を簡潔化（変更前スコープ）
+
+**変更前スコープ:** 研究者本人の今回の指摘「WEB版は文字数少なくて快適だ」とQ5/Q43、R-08/R-45に基づき、Python版の4ペインとPropertiesで操作ボタン・見出しと重複する説明を減らす。対象は`antibody_insight/ui/workbench.js`と`properties.js`の未選択・未登録・未計算状態の短文。入出力は既存project、登録済み構造/測定値、画面文言のみ。正常例は未選択、データなし、未計算の各状態を短い英語で区別し、隣接するボタンと情報から次の操作が分かること。境界例は構造座標の未登録と未選択、測定値ゼロ件、CDS未注釈、RNA未計算を混同せず、計算済みの条件・出典・ハッシュ等の詳細情報と、チェーン/注釈の複製時に測定結果を再割当しない保証文を保持すること。配色・書体・配置・科学計算・データは変更しない。
+## 2026-12-14 Web版UIのPython版への移植（継続中）
+
+**変更前スコープ:** 研究者本人の最新指示「WEB版UIはなるべく完全に近い形で移植」に基づき、Web版React UIをPython版WebView2で使うための機能・表示差を縮める。根拠はQ5/Q17/Q23/Q39/Q43、R-07/R-08/R-45。対象はPython版の`antibody_insight/ui/index.html`・`workbench.js`・`workspace.js`・`library_ui.js`・`design_ui.js`・`workspace.css`・Library件数用の`antibody_insight/library.py`と`tests/test_library.py`、Web版の`web/src/App.tsx`・`web/src/index.css`の常時共通ヘッダー、簡潔な操作メニュー、タブ切替時の操作配置、4ペイン、色・文字・余白・操作フィードバック。既存のPython API、`.ais`保存、オフライン処理を維持し、外部フォント/CDN接続を製品実行時に追加しない。正常例はProject/Library/Designの切替後も共通ヘッダーを保ち、各作業内で文脈に沿う操作が使え、Project 4ペインの選択連動も保持されること。境界例は未選択project、長い候補名/プロジェクト名、ダークモード、無効操作、狭い画面でも科学データと必須ラベルが欠けないこと。科学計算、元データ、測定値、保存形式、機密データの扱いは変更しない。WebとPythonの機能差は実装・実測で照合し、未移植機能を完了扱いしない。
+
+**今回の実装・確認:** 共通ヘッダーをWeb版のProject/Library/Designタブ、プロジェクトピル、`Import`・`Menu`・テーマ切替の階層へ寄せ、全タブで共通表示する。Python固有のLibraryデータ管理とDesignの作成/保存/出力は、各作業ペイン内に配置する。Project 4ペインの39:61・44:56初期比率、余白、カード面、見出し、ボタン、ローカル同梱のIBM Plex Sans/JetBrains Mono、ライト/ダークの共通色トークン、選択/無効/hover状態のフィードバックをWeb版に合わせた。長いプロジェクト名は操作ボタン幅を押し広げず省略表示し、hover titleとアクセシブル名には全名を残す。幅767px以下の縦積みCSSも移植した。科学計算、保存形式、オフライン境界は変更していない。
+
+WebView2 158.0.4370.61でデスクトップ幅1236×824の4ペインを実表示確認し、ライト/ダーク切替、メニュー項目と無効状態、プロジェクトピルから既存ダイアログが開くことを確認した。幅786pxの空プロジェクト画面も確認し、再起動後に「No project open」のaccessible label/tooltipが更新されることを確認した。実名の長いプロジェクト名での省略表示はコードに実装したがGUI未確認。WebとPythonで保存・取込方式が異なるため、WebのJSON操作をそのまま移さず、Python版の`.ais`項目を残した。幅767px以下の縦積みはCSSに実装したが、ウィンドウをそこまで縮めるComputer Useの操作は成功せず未確認。全回帰377件成功（21.54秒）、`node --check`を変更したJavaScript 4ファイルで実行、`git diff --check`成功。検証後のC:空きは716,812,288 bytesで、AGENTS.mdのビルド条件1 GiBを満たさないため、配布ビルドは実行しない。
+
+### 2026-12-14 画面ごとの残差を追加調整
+
+React版と照合し、Project/Library/Designの全画面で共通ヘッダーとproject titleを保つ。Designのタブ/見出しからPython固有の`EXT`表示を外し、`Design`・`Diff`・`Sequences ↗`の短い見出しへそろえた。差分数はWeb版と同じ位置ごとの比較で表示する。Heavy/Lightペア機能は残し、Designの主作業面を先に見せるため折りたたみ既定にした。Libraryは`Library`と全体件数を見出しに出し、絞り込み後の一致件数とは分ける。`+ New part`から既存のソースファイル登録へ進む。ローカルLibraryの新規作成/選択とProject componentの登録は詳細側に保持し、重複していた空状態説明を省いた。Design未選択文も`Choose a sequence.`へ短縮した。`library.summary()`に全体件数を追加し、検索中もWeb版と同じ全体件数を維持する。
+
+WebView2 158.0.4370.61、1236×824でLibraryとDesignを再起動後に目視確認した。Libraryは`Library 0`、`+ New part`（Library未作成時disabled）、New/Open libraryを表示し、中央の説明文を出さない。検索語の入力でClearを表示し、Clear後に再度隠れることも確認した。Designはペア操作を閉じて`Design`・Base sequence・短い未選択文・`Diff`・`Sequences ↗`を表示し、ペア欄の展開/折りたたみで既存操作を維持する。Libraryのライト/ダーク表示も実画面で確認した。実projectや実Libraryを開いた状態の新旧比較、Library登録/出力、絞り込み中の件数、Designの差分数が変化する状態は未確認。幅767px以下の実画面確認も未了。回帰377件成功（19.79秒）、`node --check`対象2 JavaScript成功、Library検索時の全体/一致件数分離テスト追加、`git diff --check`成功。測定時のC:空き745,627,648 bytes（約711 MiB）で1 GiB未満のためビルドしない。
+
+## 2026-12-15 日常のGUI確認と容量管理
+
+変更前の対象は Q12/Q35、R-43、AC-22、V-11 の一時プロファイル検証と開発手順。入力は合成案件、出力は正常終了と残留有無のJSON。通常の開発はソース起動とし、配布確認時だけexeとZIPを生成する。正常終了で試験自身のプロファイルが消えること、異常終了や他プロセスの同時起動でも別の試験のファイルを削除・計上しないことを対象とする。
+正常終了のGUI試験を、試験親が作成した専用Tempと起動したGUIのPIDに限定した。ソース版を実際に起動し、専用領域にEBWebViewができたこと、ウィンドウを閉じた後の終了コード0、プロファイル残留0件を確認した。結果は docs/evidence/windows/profile-cleanup-source-20261215.json。開始直前のCドライブ空き391,946,240 bytes、終了後 391725056 bytes。ドライブ全体の差からアプリ単体の使用量は推定しない。今回の実測範囲は正常終了。
+
+
+## 2026-12-15 PR #2 Web版の変更意図をPython版へ移植（継続中）
+
+GitHub PR #2「Improve TAP-2 visualizations and simplify plot UI text」をmainへマージした。主な意図は、TAP-2参照分布と候補値を同じ尺度で読むこと、配列取込時に候補名・鎖を整理して比較を始めやすくすること、注釈DNA・複数候補配列の比較を見やすくすること、狭い画面で操作を保つこと。Web側の変更はPlots、FASTA取込、Sequences、Structures、Design、Antibodies、Dialogs、responsive CSSに及ぶ。
+
+Python版の参照比較は既に条件一致・不一致を検査し、不一致を既定で除外し、参照ヒストグラムと出典情報を表示していた。今回、その既存経路にWeb版と同じ分位点（5/25/50/75/95%）、条件整合時に限った候補percentile / Normal・Borderline・Flag区分、Bar/Box/Dist/Profile表示、FASTA Auto分類、3件以上のbase-anchored stack比較を接続した。Auto分類はWeb版同様、プロジェクトへのFASTA取込だけに置き、Libraryの既存ファイル登録方式は増やしていない。比較区分は参照集団内の位置を示し、臨床的リスクとは表現しない。条件不一致は既定で除外し、明示的に含めても不一致と表示する。新しい独自分析モードやPython専用の比較機能は追加しない。
+
+対象境界は空・欠測の参照、候補値が最小/最大を外れる場合、下位/上位5%尾部、条件不一致、同一候補の曖昧な複数測定。対象試験はtests/test_references.py、通常利用経路はPlotsの既存reference controls。科学値、単位、測定条件、出典、保存形式は変更しない。
+
+### 実装・検証結果（2026-12-15）
+
+`alignment.align_stack`で選択配列を基準に各同種配列を独立にpairwise alignmentし、挿入列を統合して表示する。Web版同様、全配列の同時最適化（MSA）とは扱わない。FASTA AutoはWeb版の長さ・ヘッダー・曖昧塩基ルールに合わせ、判定不能時は明示選択を要求する。
+
+WebView2 158.0.4370.61のソース版GUI再走でBar/Box/Dist/Profile、3配列stackとsingle表示への復帰、AA/DNA混在FASTAの候補・鎖・型プレビューと確定保存、ローカル分布、664件のTAP-2比較、条件不一致の既定除外と明示override、Plot選択、別プロセス再開後の配列・参照・選択復元を確認した。FASTAは「Replay antibody」のHeavy/Light AA 2件と「Reporter construct」のDNA 1件として保存され、再開後にも存在した。結果は`docs/evidence/windows/web-pr2-parity-source-rerun9-20261215/reference-replay.json`。専用単体試験と回帰試験は383件成功（22.51秒）、変更したJavaScript 5ファイルの`node --check`と`git diff --check`も成功。GUI再走時のC:空きは開始325,099,520 bytes、終了324,538,368 bytes。今回出力したJSONは2,080 bytes、画像は102,785 bytes。研究者本人の受入、全受入条件、配布ビルドは未確認。配布ビルドは本変更の確認範囲外とし、実施していない。
+
+\n

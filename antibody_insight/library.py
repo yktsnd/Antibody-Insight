@@ -349,8 +349,9 @@ def summary(path, query="", category=None):
                                    topology,origin,notes,source_hash,filename,imported
                               FROM part""" + clause + " ORDER BY rowid", args).fetchall()
         categories = [row[0] for row in db.execute("SELECT DISTINCT category FROM part ORDER BY category")]
+        total_count = db.execute("SELECT COUNT(*) FROM part").fetchone()[0]
         return {"title": _path(path).stem, "parts": [dict(row) for row in rows],
-                "categories": categories, "count": len(rows)}
+                "categories": categories, "count": len(rows), "total_count": total_count}
 
 
 def detail(path, part_id):

@@ -522,6 +522,15 @@
   function renderResult() {
     by("designBaseSequence").textContent = draft ? sequenceText(draft.base.seq) : "";
     by("designFinalSequence").textContent = result ? sequenceText(result.sequence) : "";
+    const diffCount = by("designDiffCount");
+    if (draft && result) {
+      let differences = 0;
+      const before = draft.base.seq;
+      const after = result.sequence;
+      for (let i = 0; i < Math.max(before.length, after.length); i++)
+        if (before[i] !== after[i]) differences++;
+      diffCount.textContent = differences + " Δ";
+    } else diffCount.textContent = "";
     renderLatestEdit();
     const qc = by("designQC"); qc.replaceChildren();
     if (draft && result) {

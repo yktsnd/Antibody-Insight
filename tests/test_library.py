@@ -48,6 +48,10 @@ def test_create_open_validate_and_duplicate_labels(case):
     assert library.validate(path) is True
     result = library.summary(path)
     assert result["count"] == 3
+    assert result["total_count"] == 3
+    filtered = library.summary(path, query="Optimized")
+    assert filtered["count"] == 1
+    assert filtered["total_count"] == 3
     assert len([row for row in result["parts"] if row["label"] == "Signal peptide"]) == 2
     assert {row["kind"] for row in result["parts"]} == {"AA", "DNA"}
     assert all(row["id"] in ids for row in result["parts"])

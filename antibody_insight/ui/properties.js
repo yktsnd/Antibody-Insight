@@ -99,7 +99,7 @@ function drawCodonMetricControls(data){
     feature.append(option);
   }
   if(!options.length){
-    controls.hidden=true;status.textContent="";panel.replaceChildren(node("p","No annotated CDS is available for codon analysis."));return;
+    controls.hidden=true;status.textContent="";panel.replaceChildren(node("p","No annotated CDS."));return;
   }
   let selected=options.find(item=>item.index===Number(view.codonFeature));
   if(!selected||(!selected.available&&!selected.rna_available))
@@ -110,7 +110,7 @@ function drawCodonMetricControls(data){
   const analysis=(data?.analyses||[]).filter(item=>item.feature_index===selected.index&&item.host===host.value).at(-1);
   panel.replaceChildren();
   if(!analysis){
-    if(selected.available)panel.append(node("p","Whole-CDS metrics are calculated on request and saved with their reference conditions."));
+    if(selected.available)panel.append(node("p","Not calculated."));
     return;
   }
   const summary=node("dl");summary.className="property-values codon-values";
@@ -158,13 +158,13 @@ function drawRnaMetricControls(data,ranges={}){
   const analysis=saved?.feature_index===selected.index&&saved.region_key===regionKey?saved:null;
   panel.replaceChildren();
   if(!analysis){
-    if(rnaAvailable)panel.append(node("p","RNA folding runs on request and is saved with its input range and conditions."));
+    if(rnaAvailable)panel.append(node("p","Not calculated."));
     else panel.append(node("p",selected.rna_reason||selected.reason||"RNA folding is unavailable for this CDS."));
     return;
   }
   const heading=node("p",analysis.feature+" · "+analysis.region+" · "+Number(analysis.mfe_kcal_mol).toFixed(2)+" kcal/mol");
   heading.className="rna-metric-summary";
-  const trackNote=node("p","Local unpaired probability is aligned to DNA positions. Select its position track to inspect bases and color the corresponding sequence.");
+  const trackNote=node("p","Local unpaired probability · DNA-aligned. Select a position to inspect its sequence.");
   trackNote.className="property-note";
   const folded=node("details"),label=node("summary","RNA structure · "+analysis.rna_sequence.length+" nt");
   const pre=node("pre");pre.className="rna-structure";
