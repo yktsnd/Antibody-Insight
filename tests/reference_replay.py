@@ -73,6 +73,12 @@ def verify(output, executable=None, *, evidence=False):
         workbook_path = root / "TAP2 reference comparison.xlsx"
         plot_path = root / "TAP2 reference comparison.png"
         saved_reference = root / "Reference backup.aipref.json"
+        fasta_path = root / "Grouped candidates.fasta"
+        fasta_path.write_text(
+            ">Replay antibody | Heavy chain\nEVQLVESGGGLVQPGGSLRLSCAASGFTFSSYAMSWVRQAPGKGLEWVSAISGSGGSTYYADSVKGRFTISRDNSKNTLYLQMNSLRAEDTAVYYCAR\n"
+            ">Replay antibody_Light chain\nDIQMTQSPSSLSASVGDRVTITCRASQSVSSSYLAWYQQKPGKAPKLLIYDASSLQSGVPSRFSGSGSGTDFTLTISSLQPEDFATYYCQQYNSYPYTFGQGTKVEIK\n"
+            ">Reporter construct\nATGGCTTAA\n", encoding="utf-8"
+        )
         receipts = {}
 
         def exercise(page, pid):
@@ -88,6 +94,56 @@ def verify(output, executable=None, *, evidence=False):
             assert page.evaluate("()=>document.getElementById('plot').data[1].yaxis==='y2'")
             assert page.locator("#referenceDistribution").input_value()==reference_key
             assert page.locator("#includeConditionMismatch").is_checked() is False
+            expect(page.locator("#tapVerdict")).to_be_visible()
+            expect(page.locator("#tapVerdict")).to_contain_text(packet["dataset"]["title"])
+            expect(page.locator("#tapVerdict")).to_contain_text("conditions match")
+
+            stack = page.get_by_role("button", name="Stack 3", exact=True)
+            expect(stack).to_be_visible()
+            stack.click()
+            expect(page.locator("#sequenceBody .stack-sequence-line")).to_have_count(3)
+            expect(page.locator("#sequenceBody")).to_contain_text("3 sequences · base-anchored")
+            assert page.evaluate("()=>view.stackSequences===true")
+            page.get_by_role("button", name="Return to sequence", exact=True).click()
+            assert page.evaluate("()=>view.stackSequences!==true")
+            receipts["stacked_sequences"]={"tracks":3,"base_anchored":True,"return_to_sequence":True}
+
+            page.locator("#import").click()
+            page.locator("#inputKind").select_option("auto")
+            page.locator("#chooseFile").click()
+            choose_file(pid,fasta_path)
+            preview_table=page.locator("#preview table[data-record-preview] tr")
+            expect(preview_table).to_have_count(4,timeout=15000)
+            preview_records=preview_table.evaluate_all(
+                "rows=>rows.slice(1).map(row=>{const cells=row.querySelectorAll('td');return {candidate:cells[0].querySelector('input').value,component:cells[1].querySelector('input').value,kind:cells[2].textContent.trim()};})")
+            assert preview_records==[
+                {"candidate":"Replay antibody","component":"Heavy chain","kind":"AA"},
+                {"candidate":"Replay antibody","component":"Light chain","kind":"AA"},
+                {"candidate":"Reporter construct","component":"Reporter construct","kind":"DNA"},
+            ],preview_records
+            receipts["fasta_auto_preview"]=preview_records
+            page.locator("#confirm").click()
+            expect(page.locator("#status")).to_contain_text("Reviewed records saved.")
+            expect(page.locator("#tree")).to_contain_text("Replay antibody")
+            expect(page.locator("#tree")).to_contain_text("Reporter construct")
+            receipts["fasta_import_saved"] = True
+
+            page.locator("#plotStyleBox").click()
+            page.wait_for_function("()=>view.plotStyle==='box' && document.getElementById('plot').data?.length>0")
+            expect(page.locator("#plotInfo")).to_contain_text("observations")
+            page.locator("#plotStyleDist").click()
+            page.wait_for_function("()=>view.plotStyle==='dist' && document.getElementById('plot').data?.[0]?.type==='bar' && document.getElementById('plot').data[0].y.reduce((a,b)=>a+b,0)===664")
+            page.locator("#referenceDistribution").select_option("")
+            page.wait_for_function("()=>view.plotStyle==='dist' && document.getElementById('plot').data?.[0]?.name==='Project observations' && document.getElementById('plot').data[0].y.reduce((a,b)=>a+b,0)>0")
+            receipts["local_distribution"]="project observations"
+            page.locator("#referenceDistribution").select_option(reference_key)
+            page.wait_for_function("()=>document.getElementById('plot').data?.[0]?.type==='bar' && document.getElementById('plot').data[0].y.reduce((a,b)=>a+b,0)===664")
+            page.locator("#plotStyleProfile").click()
+            page.wait_for_function("()=>view.plotStyle==='profile' && document.getElementById('plot').layout?.xaxis?.title?.text==='TAP-2 percentile'")
+            assert page.evaluate("()=>document.getElementById('plot').data.length>0")
+            page.locator("#plotStyleBar").click()
+            page.wait_for_function("()=>view.plotStyle==='bar' && document.getElementById('plot').data?.[0]?.type==='bar' && document.getElementById('plot').data[0].x.length>0")
+            receipts["plot_modes"]=["bar","box","dist","profile"]
 
             # Register the local fixture through the usual review and confirmation controls.
             page.locator("#addReference").click()
@@ -98,6 +154,7 @@ def verify(output, executable=None, *, evidence=False):
             expect(page.locator("#preview")).to_contain_text("CC BY 4.0")
             page.locator("#confirm").click()
             expect(page.locator("#status")).to_contain_text("registered on this device")
+            page.locator("#plotStyleDist").click()
             page.wait_for_function("()=>{const d=document.getElementById('plot').data;return d?.[0]?.type==='bar' && d[0].y.reduce((a,b)=>a+b,0)===664}", timeout=30000)
 
             started = time.perf_counter()
@@ -160,6 +217,8 @@ def verify(output, executable=None, *, evidence=False):
             os.environ["ANTIBODY_INSIGHT_REFERENCE_HOME"] = str(other_library)
 
             def restore_snapshot(page, pid):
+                expect(page.locator("#tree")).to_contain_text("Replay antibody")
+                expect(page.locator("#tree")).to_contain_text("Reporter construct")
                 expect(page.locator("#referenceDistribution")).to_have_value(reference_key)
                 expect(page.locator("#referenceStatus")).to_contain_text("Import the original reference file")
                 expect(page.locator("#referenceDistribution").locator("option:checked")).to_contain_text(
@@ -167,6 +226,7 @@ def verify(output, executable=None, *, evidence=False):
                 assert page.locator("#referenceDistribution option").evaluate_all(
                     "(items,key)=>items.some(item=>item.value===key)", published["sha"] + ":" + length["id"])
                 expect(page.locator("#referenceDetails")).to_be_disabled()
+                page.locator("#projectMenuToggle").click()
                 page.locator("#note").click()
                 page.locator("#noteText").fill("The original reference file is in the comparison backup.")
                 page.locator("#saveNote").click()
@@ -197,6 +257,18 @@ def verify(output, executable=None, *, evidence=False):
             else:
                 os.environ["ANTIBODY_INSIGHT_REFERENCE_HOME"] = previous
         assert library.is_dir() and any(library.glob("*.aipref.json"))
+        saved_project = project.summary(path)
+        grouped_candidate = next(row for row in saved_project["candidates"] if row["label"] == "Replay antibody")
+        grouped_components = [row for row in saved_project["components"] if row["candidate"] == grouped_candidate["id"]]
+        assert {(row["label"], row["kind"]) for row in grouped_components} == {
+            ("Heavy chain", "AA"), ("Light chain", "AA")}
+        reporter_candidate = next(row for row in saved_project["candidates"] if row["label"] == "Reporter construct")
+        reporter_components = [row for row in saved_project["components"] if row["candidate"] == reporter_candidate["id"]]
+        assert [(row["label"], row["kind"]) for row in reporter_components] == [("Reporter construct", "DNA")]
+        reopened_project = project.summary(moved)
+        reopened_labels = {row["label"] for row in reopened_project["candidates"]}
+        assert {"Replay antibody", "Reporter construct"} <= reopened_labels
+        receipts["fasta_import_persisted_after_reopen"] = True
         with project.connection(path) as db:
             source_hashes = {row[0] for row in db.execute("SELECT hash FROM source")}
             assert packet["sha"] not in source_hashes

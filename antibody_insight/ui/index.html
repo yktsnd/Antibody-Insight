@@ -5,14 +5,15 @@
 <script defer src="vendor/plotly.js-basic-dist-min/plotly-basic.min.js"></script>
 <script defer src="workbench.js"></script><script defer src="library_ui.js"></script><script defer src="design_ui.js"></script><script defer src="numbering.js"></script><script defer src="regions.js"></script><script defer src="properties.js"></script><script defer src="workspace.js"></script><script defer src="maps.js"></script><script defer src="assistant.js"></script></head>
 <body><header><b class="brand">Antibody Insight</b>
-<nav class="workspace-tabs" aria-label="Workspace"><button id="projectTab" aria-pressed="true">Project</button><button id="libraryTab" aria-pressed="false">Library</button><button id="designTab" aria-pressed="false">Design <small>EXT</small></button></nav><span id="projectTitle">No project open</span>
-<nav id="projectActions" aria-label="Project"><button id="newProject">New</button><button id="openProject">Open</button><button id="example">Open example</button><button id="assistantToggle" aria-controls="assistantPanel" aria-expanded="false" disabled>Assistant <small>EXT</small></button>
-<button id="import" disabled>Import…</button><button id="export" disabled>Export FASTA…</button><button id="exportDataCsv" disabled>Results CSV…</button><button id="bookmarks" disabled>Bookmarks…</button><button id="note" disabled>Project note</button>
-<button id="layoutMenu" aria-haspopup="dialog">View</button><button id="themeToggle" aria-label="Dark mode" aria-pressed="false" title="Dark mode">☾</button></nav>
-<nav id="libraryActions" aria-label="Library" hidden><button id="newLibrary">New library…</button><button id="openLibrary">Open library…</button>
-<button id="libraryImport" disabled>Register from file…</button><button id="librarySaveComponent" disabled>Register selected part…</button>
-<button id="libraryExport" disabled>Export FASTA…</button></nav>
-  <nav id="designActions" aria-label="Design" hidden><button id="newDesign">New design…</button><button id="designExport" disabled>Export FASTA…</button><button id="designExportVariants" disabled>Export variants FASTA…</button><button id="designExportGenbank" hidden disabled>Export GenBank…</button><button id="designAdd" disabled>Add to Project…</button></nav></header>
+<nav class="workspace-tabs" aria-label="Workspace"><button id="projectTab" aria-pressed="true">Project</button><button id="libraryTab" aria-pressed="false">Library</button><button id="designTab" aria-pressed="false">Design</button></nav><button id="projectTitle" class="project-pill" type="button" title="Switch project"><span id="projectTitleLabel">No project open</span></button>
+<nav id="projectActions" aria-label="Project"><button id="import" disabled>Import</button>
+<div class="wv-menu-wrap"><button id="projectMenuToggle" type="button" aria-haspopup="menu" aria-expanded="false">Menu ▾</button><div id="projectMenu" class="wv-menu" role="menu" hidden>
+<button id="newProject" type="button" role="menuitem">New project</button><button id="openProject" type="button" role="menuitem">Open project…</button><button id="example" type="button" role="menuitem">Switch example…</button><div class="wv-menu-divider"></div>
+<button id="export" type="button" role="menuitem" disabled>Export FASTA</button><button id="exportDataCsv" type="button" role="menuitem" disabled>Results CSV</button><div class="wv-menu-divider"></div>
+<button id="bookmarks" type="button" role="menuitem" disabled>Bookmarks…</button><button id="note" type="button" role="menuitem" disabled>Project note</button><button id="layoutMenu" type="button" role="menuitem" aria-haspopup="dialog">Layout &amp; panes</button><div class="wv-menu-divider"></div>
+<button id="assistantToggle" type="button" role="menuitem" aria-controls="assistantPanel" aria-expanded="false" disabled>Assistant <small>EXT</small></button></div></div>
+<button id="themeToggle" class="btn-ghost" aria-label="Toggle dark theme" aria-pressed="false" title="Dark theme">☾</button></nav>
+</header>
 <main id="workspace">
 <section id="antibodies" aria-labelledby="antibodiesTitle"><div class="pane-heading"><h1 id="antibodiesTitle">Antibodies <small id="count"></small></h1>
 <input id="filter" type="search" aria-label="Search names, notes, and design intent" placeholder="Text search"><button id="columnsMenu" aria-haspopup="dialog" disabled>Columns</button></div>
@@ -37,10 +38,12 @@
 <select id="measureView" aria-label="Measurement display"><option value="SD">Summary values · SD if reported</option><option value="SEM">Summary values · SEM if reported</option><option value="individual">Individual readings</option></select>
 <button id="plotBars" aria-pressed="false" hidden>Bars</button>
 <button id="measurementDetails" aria-label="Source records" title="Source records">Records…</button><button id="exportComparison" hidden>Export comparison…</button></div>
+<div id="plotStyles" class="plot-style-tools" role="group" aria-label="Plot type" hidden><button id="plotStyleBar" aria-pressed="true">Bar</button><button id="plotStyleBox" aria-pressed="false">Box</button><button id="plotStyleDist" aria-pressed="false">Dist</button><button id="plotStyleProfile" aria-pressed="false">Profile</button></div>
+<div id="profileScope" class="plot-style-tools" role="group" aria-label="Profile metrics" hidden><button id="profileScopeTap" aria-pressed="true">TAP-2</button><button id="profileScopeAll" aria-pressed="false">All</button></div>
 <div id="referenceControls" hidden><label>Reference <select id="referenceDistribution" aria-label="Reference distribution"><option value="">None</option></select></label>
 <label id="referenceMismatchWrap" hidden><input id="includeConditionMismatch" type="checkbox"> Include candidates with different conditions</label>
 <button id="referenceDetails" disabled>Source…</button><button id="exportReference" disabled>Export…</button><button id="addReference">Import reference…</button><small id="referenceStatus" role="status" hidden></small></div>
-<p id="axisContext" aria-label="Displayed plot axes" hidden></p><div id="plot"></div><div id="plotInfo" class="caption"></div></section>
+<p id="axisContext" aria-label="Displayed plot axes" hidden></p><div id="plot"></div><div id="plotInfo" class="caption"></div><output id="tapVerdict" class="tap-verdict" role="status" aria-live="polite" hidden></output></section>
 <section id="structures" aria-labelledby="structuresTitle"><div class="pane-heading"><h1 id="structuresTitle">Structures <small id="structureIdentity"></small><small id="coordinate"></small></h1><button class="save-image" id="exportStructure" disabled>Save structure PNG…</button></div><div id="referenceScope" hidden></div>
  <div class="strip"><select id="model" aria-label="Coordinate file"></select><select id="style" aria-label="Structure representation"><option>Stick</option><option>Cartoon</option><option>Sphere</option><option>Surface</option></select><select id="structureColor" aria-label="Structure coloring" disabled><option value="default">Default colors</option><option value="hydropathy">Hydropathy</option><option value="positionMetric" hidden>Imported position track</option><option value="sap" hidden>SAP · static selected chain</option></select><select id="sapContext" aria-label="Protein context or interface partner chain" title="Optional protein chain used for static SAP context or explicit interface proximity"><option value="">Isolated chain</option></select><button id="fit">Fit</button><button id="focusResidue" disabled>Focus residue</button><button id="calculateSAP" disabled>Calculate SAP</button><button id="findInterfaceResidues" disabled>Find interface residues</button><button id="structureMetrics" disabled>Structure values…</button><output id="sapStatus" role="status" aria-live="polite"></output><output id="interfaceStatus" role="status" aria-live="polite"></output></div>
 <div id="overlayControls" class="strip" hidden><select id="movingModel" aria-label="Overlay structure"></select><button id="toggleOverlay" aria-pressed="true">Show overlay</button>
@@ -54,16 +57,16 @@
 </main>
 <main id="designWorkspace" hidden>
 <section id="designEditor">
-<div class="pane-heading"><h1>Design Workbench <small>EXTENSION</small></h1></div>
-<fieldset class="design-operation chain-pair-tools"><legend>Pair Heavy and Light chains</legend>
+<div class="pane-heading"><h1>Design</h1><nav id="designActions" aria-label="Design"><button id="newDesign">New design…</button><button id="designAdd" title="Add this design to the selected Project candidate" aria-label="Add design to Project" disabled>Save</button></nav></div>
+<details class="design-operation chain-pair-tools"><summary>Pair Heavy and Light chains</summary>
 <div class="chain-pair-controls"><label>Heavy source <select id="chainPairHeavy"><option value="">Choose a Project or Library sequence</option></select></label><label>Light source <select id="chainPairLight"><option value="">Choose a Project or Library sequence</option></select></label><label>New candidate name <input id="chainPairCandidate" maxlength="200" autocomplete="off"></label></div>
 <label>Design intent <input id="chainPairIntent" maxlength="20000" autocomplete="off" placeholder="Why are these chains being paired?"></label>
 <div class="strip"><button id="previewChainPair">Review pair</button><button id="saveChainPair" disabled>Save as new candidate</button><button id="exportChainPair" disabled>Export paired FASTA…</button><output id="chainPairStatus" role="status" aria-live="polite"></output></div>
 <div id="chainPairReview" class="chain-pair-review" hidden></div>
 <small>Select the chain roles explicitly. Sequence and exact annotations are retained with source hashes. Pairing does not predict compatibility, binding, expression, or structure.</small>
-</fieldset>
+</details>
 <div class="strip design-source"><label>Base sequence <select id="designBase"><option value="">Choose a Project or Library sequence</option></select></label><button id="loadDesignBase" disabled>Open as base</button></div>
-<p id="designEmpty" class="design-empty">Select an explicit Project or Library sequence to start a local design draft.</p>
+<p id="designEmpty" class="design-empty">Choose a sequence.</p>
 <div id="designForm" hidden>
 <div class="design-base-summary"><strong id="designBaseTitle"></strong><small id="designBaseSource"></small><button id="designBaseStructure" hidden>View base structure · WT only</button></div>
 <div class="design-target"><label>Use in candidate <select id="designCandidate"><option value="">Choose a Project candidate</option></select></label><label>Component name <input id="designName" maxlength="200"></label></div>
@@ -95,7 +98,8 @@
 </div>
 </section>
 <section id="designReview">
-<div class="pane-heading"><h1>Before / after</h1><button id="compareDesignBase" disabled>Open in Sequences</button></div>
+<div class="pane-heading"><h1>Diff <small id="designDiffCount"></small></h1><button id="compareDesignBase" disabled>Sequences ↗</button></div>
+<nav id="designExportActions" class="design-export-actions" aria-label="Export design"><button id="designExport" title="Export design FASTA" disabled>FASTA…</button><button id="designExportVariants" title="Export named variants FASTA" disabled>Variants…</button><button id="designExportGenbank" title="Export design GenBank" hidden disabled>GenBank…</button></nav>
 <div id="designQC" class="design-qc"></div>
 <div id="designWarnings" class="design-warnings" role="status" aria-live="polite" hidden></div>
 <div id="designLatestEdit" class="design-latest-edit" role="status" aria-live="polite" hidden></div>
@@ -107,12 +111,13 @@
 </main>
 <main id="libraryWorkspace" hidden>
 <section id="libraryCatalog" aria-labelledby="libraryTitle">
-<div class="pane-heading"><h1 id="libraryTitle">Reusable Parts <small id="libraryCount"></small></h1><input id="libraryFilter" type="search" aria-label="Search library parts" placeholder="Search parts"></div>
-<div class="strip"><select id="libraryCategoryFilter" aria-label="Filter by category"><option value="">All categories</option></select><button id="clearLibraryFilter">Clear</button></div><div id="libraryParts" role="list" aria-label="Library parts"></div>
+<div class="pane-heading"><h1 id="libraryTitle">Library <small id="libraryCount"></small></h1><input id="libraryFilter" type="search" aria-label="Search library parts" placeholder="Search parts"><button id="libraryImport" class="library-primary" disabled>+ New part</button></div>
+<div class="strip"><select id="libraryCategoryFilter" aria-label="Filter by category"><option value="">All categories</option></select><button id="clearLibraryFilter" hidden>Clear</button></div><div id="libraryParts" role="list" aria-label="Library parts"></div>
 </section>
 <section id="libraryDetail" aria-labelledby="libraryPartTitle">
-<div class="pane-heading"><h1 id="libraryPartTitle">No part selected</h1><small id="libraryPartKind"></small></div>
-<div class="strip library-actions"><label>Compare with <select id="libraryCompareComponent" disabled><option value="">Choose a Project sequence</option></select></label><button id="libraryCompare" disabled>Compare in Sequences</button><label>Use in candidate <select id="libraryTargetCandidate" disabled><option value="">Choose a Project candidate</option></select></label><input id="libraryComponentLabel" aria-label="Project component name" placeholder="Component name" maxlength="120"><button id="libraryUse" disabled>Use in Project</button><button id="libraryDelete" disabled>Delete</button></div>
+<div class="pane-heading"><h1 id="libraryPartTitle">Library</h1><small id="libraryPartKind"></small></div>
+<nav id="libraryActions" class="library-workspace-actions" aria-label="Library actions" hidden><button id="newLibrary">New library…</button><button id="openLibrary">Open library…</button><button id="librarySaveComponent" disabled>Register selected part…</button></nav>
+<div class="strip library-actions"><label>Compare with <select id="libraryCompareComponent" disabled><option value="">Choose a Project sequence</option></select></label><button id="libraryCompare" disabled>Compare in Sequences</button><label>Use in candidate <select id="libraryTargetCandidate" disabled><option value="">Choose a Project candidate</option></select></label><input id="libraryComponentLabel" aria-label="Project component name" placeholder="Component name" maxlength="120"><button id="libraryUse" disabled>Use in Project</button><button id="libraryDelete" disabled>Delete</button><button id="libraryExport" disabled>Export FASTA…</button></div>
 <dl id="libraryFacts" class="library-facts"></dl><div id="libraryAnnotations" class="library-annotations" hidden><h2>Source annotations · <span id="libraryAnnotationCount">0</span></h2><div id="libraryAnnotationRows"></div></div><pre id="librarySequence" class="library-sequence" aria-label="Part sequence"></pre>
 <div class="library-notes"><h2>Source and notes</h2><p id="librarySource"></p><div class="library-editor"><label>Part name <input id="libraryEditName" maxlength="120"></label><label>Category <input id="libraryEditCategory" maxlength="80"></label></div><textarea id="libraryNotes" rows="4" aria-label="Library part notes" placeholder="Notes (optional)"></textarea><div class="strip"><label>Origin / host <input id="libraryOrigin" maxlength="200" placeholder="Optional; do not infer"></label><button id="saveLibraryMetadata" disabled>Save details</button></div></div>
 <p id="libraryEmpty" class="library-empty">Create or open a local Library dataset to register reusable sequences and construct parts.</p>
@@ -135,7 +140,7 @@
 <dialog id="layoutDialog" class="compact-dialog"><form method="dialog"><button aria-label="Close" class="close">×</button></form><h2>View</h2><div id="paneVisibility"></div><button id="resetLayout">Reset layout</button></dialog>
 <dialog id="columnsDialog" class="compact-dialog"><form method="dialog"><button aria-label="Close" class="close">×</button></form><h2>Metric columns</h2><div id="metricColumns"></div><button id="resetColumns">Automatic columns</button></dialog>
 <dialog id="importDialog"><form method="dialog"><button aria-label="Close" class="close">×</button></form><h2>Import data</h2>
-<label>File content <select id="inputKind"><option value="AA">Protein FASTA, annotated DNA or template</option><option value="DNA">DNA FASTA</option><option value="Structure">PDB / mmCIF for selected component</option><option value="Position metrics">Position metrics for selected sequence</option><option value="Structure position metrics">Position metrics for selected structure</option><option value="Reference">Reference distributions</option></select></label>
+<label>File content <select id="inputKind"><option value="auto">FASTA · Auto</option><option value="AA">Protein FASTA, annotated DNA or template</option><option value="DNA">DNA FASTA</option><option value="Structure">PDB / mmCIF for selected component</option><option value="Position metrics">Position metrics for selected sequence</option><option value="Structure position metrics">Position metrics for selected structure</option><option value="Reference">Reference distributions</option></select></label>
 <button id="chooseFile">Choose file…</button>
 <button id="aiMapWorkbook" type="button" disabled title="Connect a local model in Research assistant first">AI map a nonstandard workbook…</button>
 <small id="aiWorkbookPrivacy">Select an .xlsx worksheet, review the proposed column mapping and every imported record, then save. Only a small sample is sent to the connected local model.</small>

@@ -3,6 +3,7 @@ import csv
 import hashlib
 import io
 import math
+import re
 import warnings
 import zipfile
 
@@ -86,6 +87,58 @@ def record(candidate, component, kind, seq, features=None, topology=None):
         raise ValueError("Candidate key and component label are required.")
     return dict(candidate=candidate.strip(), component=component.strip(), kind=kind,
                 sequence=sequence(seq, kind), features=features or [], topology=topology)
+
+
+def _fasta_identity(header, seq, kind):
+    """Keep FASTA's reported header while grouping only explicit candidate/chain names."""
+    header = header.strip() or "Imported"
+    candidate, chain_hint = header, ""
+    if "|" in header:
+        left, right = header.split("|", 1)
+        if left.strip() and right.strip():
+            candidate, chain_hint = left.strip(), right.strip()
+    else:
+        suffix = re.fullmatch(
+            r"(.+?)[_\-\s]+(heavy(?:\s*chain)?|light(?:\s*chain)?|hc|lc|vh|vl|kappa|lambda|h|l)",
+            header, flags=re.IGNORECASE,
+        )
+        if suffix:
+            candidate, chain_hint = suffix.group(1).strip(), suffix.group(2).strip()
+
+    role = None
+    hint = chain_hint.casefold()
+    if hint in {"heavy", "heavy chain", "hc", "vh", "h"} or re.search(r"\b(heavy|hc|vh)\b", header, re.I):
+        role = "H"
+    elif hint in {"light", "light chain", "lc", "vl", "kappa", "lambda", "l"} or re.search(
+            r"\b(light|lc|vl|kappa|lambda)\b", header, re.I):
+        role = "L"
+    elif kind == "AA" and len(seq) >= 70:
+        # Match Web's optional chain inference through the same local numbering engine.
+        try:
+            from . import numbering
+            domains = numbering.domains(seq, "imgt")["domains"]
+            if domains and domains[0]["chain"] == "H":
+                role = "H"
+            elif domains and domains[0]["chain"] in {"K", "L"}:
+                role = "L"
+        except (ValueError, RuntimeError):
+            pass
+
+    label = chain_hint or ("Heavy chain" if role == "H" else "Light chain" if role == "L" else header[:28])
+    return candidate, label
+
+
+def _fasta_kind(seq, header):
+    """Apply the Web importer's conservative length/header rule for unambiguous DNA."""
+    clean = "".join(seq.split()).upper()
+    dna_header = re.search(r"\b(dna|cdna|rna|nucleotide|plasmid|construct)\b", header, re.I)
+    if set(clean) <= set("ACGTUN") and (len(clean) >= 12 or dna_header or "U" in clean):
+        return "DNA"
+    if set(clean) <= ALPHABETS["AA"]:
+        return "AA"
+    if set(clean) <= ALPHABETS["DNA"] and len(clean) >= 12:
+        raise ValueError("Ambiguous nucleotide symbols need an explicit DNA FASTA type.")
+    raise ValueError("FASTA sequence type is ambiguous; choose Protein (AA) or DNA.")
 
 
 def rows(data, extension):
@@ -743,9 +796,16 @@ def parse_file(path, fasta_kind="AA"):
         text = data.decode("utf-8-sig")
         if not text.startswith(">"):
             raise ValueError("FASTA must begin with a record header.")
+        if fasta_kind not in {"AA", "DNA", "auto"}:
+            raise ValueError("Choose Protein (AA), DNA, or automatic FASTA typing.")
         mode = "sequence"
-        records = [record(r.id, r.description, fasta_kind, str(r.seq))
-                   for r in SeqIO.parse(io.StringIO(text), "fasta")]
+        records = []
+        for item in SeqIO.parse(io.StringIO(text), "fasta"):
+            header = item.description.strip() or item.id
+            raw = str(item.seq)
+            kind = _fasta_kind(raw, header) if fasta_kind == "auto" else fasta_kind
+            candidate, component = _fasta_identity(header, raw, kind)
+            records.append(record(candidate, component, kind, raw))
     else:
         raise ValueError("Unsupported file type.")
     if not records:

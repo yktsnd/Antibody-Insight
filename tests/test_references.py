@@ -10,6 +10,15 @@ PACKAGE = ROOT / "examples" / "references" / "tap2-clinical-stage.aipref.json"
 CONDITIONS = "TAP 2; IMGT-defined CDRs; complete Fv sequence"
 
 
+def test_reference_classification_reports_cohort_position_at_boundaries():
+    values = list(range(20))
+    assert references.classify_reference_value(values, -1) == {"percentile": 1, "zone": "Flag"}
+    assert references.classify_reference_value(values, 0) == {"percentile": 5, "zone": "Borderline"}
+    assert references.classify_reference_value(values, 19) == {"percentile": 99, "zone": "Borderline"}
+    assert references.classify_reference_value(values, 20) == {"percentile": 99, "zone": "Flag"}
+    assert references.classify_reference_value([], 4) is None
+
+
 def reference_packet():
     return references.parse_file(PACKAGE)
 
@@ -39,6 +48,21 @@ def test_public_tap2_package_preserves_cohort_and_provenance():
     assert total["members"][0] == {"id": "Abagovomab", "value": 46}
     assert total["members"][-1] == {"id": "Zuberitamab", "value": 48}
     assert len({member["id"] for member in total["members"]}) == 664
+
+
+def test_profile_endpoint_returns_only_numeric_values_for_the_verified_reference(tmp_path):
+    ref = reference_packet()
+    key = ref["sha"] + ":total-cdr-length"
+    value = references.profile(key, ROOT / "examples" / "references", tmp_path)
+
+    total = next(item for item in value["distributions"] if item["id"] == "total-cdr-length")
+    assert value["key"] == ref["sha"]
+    assert total["metric"] == "Total CDR Length"
+    assert total["unit"] == "aa"
+    assert total["n"] == 664
+    assert len(total["values"]) == 664
+    source = next(item for item in ref["distributions"] if item["id"] == "total-cdr-length")
+    assert sorted(total["values"]) == sorted(member["value"] for member in source["members"])
 
 
 def small_package():
@@ -105,10 +129,17 @@ def test_reference_comparison_is_unit_safe_condition_explicit_and_project_local(
     axis = ["Total CDR Length", "aa", "Computed", CONDITIONS, "Candidate TAP run"]
     result = references.compare(path, ref["key"], axis, default_dir=ROOT / "examples" / "references")
     assert result["conditions_match"] is True
+    assert result["reference_summary"]["n"] == 664
+    assert result["reference_summary"]["minimum"] <= result["reference_summary"]["q05"]
+    assert result["reference_summary"]["q05"] <= result["reference_summary"]["median"]
+    assert result["reference_summary"]["median"] <= result["reference_summary"]["q95"]
+    assert result["reference_summary"]["q95"] <= result["reference_summary"]["maximum"]
     assert sum(bin_["count"] for bin_ in result["bins"]) == 664
     candidates = {pair["label"]: pair for pair in result["pairs"]}
     assert candidates["Example A"]["value"] == 70
     assert candidates["Example A"]["included"] is True
+    assert candidates["Example A"]["zone"] in {"Normal", "Borderline", "Flag"}
+    assert 1 <= candidates["Example A"]["percentile"] <= 99
     assert candidates["Example B"]["value"] == 0
     assert candidates["Example B"]["included"] is True
 
@@ -126,10 +157,12 @@ def test_reference_comparison_is_unit_safe_condition_explicit_and_project_local(
     alternate = next(pair for pair in excluded["pairs"] if pair["label"] == "Example B")
     assert excluded["conditions_match"] is False
     assert alternate["included"] is False and alternate["reason"] == "Different method conditions"
+    assert alternate["zone"] is None and alternate["percentile"] is None
     included = references.compare(path, ref["key"], alternate_axis, True,
                                   default_dir=ROOT / "examples" / "references")
     alternate = next(pair for pair in included["pairs"] if pair["label"] == "Example B")
     assert alternate["included"] is True and alternate["reason"] == ""
+    assert alternate["zone"] in {"Normal", "Borderline", "Flag"}
 
     duplicate_file = tmp_path / "ambiguous.csv"
     project.commit(path, observation_file(duplicate_file, [("Example A", 71, CONDITIONS, "Candidate TAP run")]))

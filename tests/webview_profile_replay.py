@@ -15,17 +15,22 @@ from playwright.sync_api import sync_playwright
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from antibody_insight import project
+from desktop_replay import check_replay_space
 
 
 WM_CLOSE = 0x0010
 
 
-def find_window():
+def find_window(process_id):
     user32 = ctypes.WinDLL("user32", use_last_error=True)
     callback_type = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
     found = []
 
     def inspect(hwnd, _):
+        owner = wintypes.DWORD()
+        user32.GetWindowThreadProcessId(hwnd, ctypes.byref(owner))
+        if owner.value != process_id:
+            return True
         length = user32.GetWindowTextLengthW(hwnd)
         title = ctypes.create_unicode_buffer(length + 1)
         user32.GetWindowTextW(hwnd, title, len(title))
@@ -37,6 +42,7 @@ def find_window():
     callback = callback_type(inspect)
     user32.EnumWindows.argtypes = [callback_type, wintypes.LPARAM]
     user32.EnumWindows.restype = wintypes.BOOL
+    user32.GetWindowThreadProcessId.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.DWORD)]
     user32.GetWindowTextLengthW.argtypes = [wintypes.HWND]
     user32.GetWindowTextW.argtypes = [wintypes.HWND, wintypes.LPWSTR, ctypes.c_int]
     user32.PostMessageW.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
@@ -48,27 +54,31 @@ def verify(output, executable=None):
     if os.name != "nt":
         raise RuntimeError("This replay requires Windows.")
 
-    temp_root = Path(tempfile.gettempdir())
+    check_replay_space(output)
     prefix = "antibody-insight-webview-"
-    existing = {path.resolve() for path in temp_root.glob(prefix + "*") if path.is_dir()}
-    _, existing_window = find_window()
-    if existing_window:
-        raise RuntimeError("Close an existing Antibody Insight window before the profile cleanup replay.")
     with tempfile.TemporaryDirectory(prefix="antibody-insight-normal-close-") as workspace:
+        temp_root = Path(workspace) / "temp"
+        temp_root.mkdir()
+        pid_file = Path(workspace) / "application.pid"
         database = Path(workspace) / "Profile cleanup.ais"
         project.create_project(database)
         with socket.socket() as sock:
             sock.bind(("127.0.0.1", 0))
             port = sock.getsockname()[1]
         environment = os.environ.copy()
+        for name in ("TEMP", "TMP", "TMPDIR"):
+            environment[name] = str(temp_root)
+        environment["PYTHONDONTWRITEBYTECODE"] = "1"
         environment.pop("ANTIBODY_INSIGHT_WEBVIEW_STORAGE_PATH", None)
+        environment.pop("WEBVIEW2_USER_DATA_FOLDER", None)
         if executable is None:
             command = [
                 sys.executable,
                 "-c",
-                "import sys,webview; from antibody_insight.desktop import launch; "
+                "import os,sys,webview; from pathlib import Path; from antibody_insight.desktop import launch; "
+                "Path(sys.argv[3]).write_text(str(os.getpid()), encoding='ascii'); "
                 "webview.settings['REMOTE_DEBUGGING_PORT']=int(sys.argv[1]); launch(sys.argv[2])",
-                str(port), str(database),
+                str(port), str(database), str(pid_file),
             ]
             cwd = ROOT
         else:
@@ -101,12 +111,12 @@ def verify(output, executable=None):
                 page.wait_for_load_state("domcontentloaded", timeout=20000)
                 page.wait_for_selector("#status", timeout=20000)
                 page.wait_for_function("document.readyState === 'complete'", timeout=20000)
-            created = [path.resolve() for path in temp_root.glob(prefix + "*")
-                       if path.is_dir() and path.resolve() not in existing]
-            if created:
-                profile = created[0]
-            user32, window = find_window()
-            assert profile and profile.exists(), "The app did not create its private temporary profile."
+            created = [path for path in temp_root.glob(prefix + "*") if path.is_dir()]
+            assert len(created) == 1, f"Expected one private profile in the child's temp folder, found {created}."
+            profile = created[0]
+            assert (profile / "EBWebView").is_dir(), "The profile did not contain WebView2 data."
+            native_pid = child.pid if executable else int(pid_file.read_text(encoding="ascii"))
+            user32, window = find_window(native_pid)
             assert window, "The app window did not become available for a normal-close replay."
             assert user32.PostMessageW(window, WM_CLOSE, 0, 0), "Windows did not accept WM_CLOSE."
             child.wait(timeout=20)
@@ -116,6 +126,7 @@ def verify(output, executable=None):
                 f"The app exited with code {child.returncode}. stdout={stdout[-2000:]} stderr={stderr[-4000:]}"
             )
             assert not profile.exists(), f"The app left its temporary profile at {profile}."
+            assert not list(temp_root.rglob("EBWebView")), "WebView2 data remained in the child's temp folder."
             result = {
                 "pass": True,
                 "application": "packaged" if executable else "source",

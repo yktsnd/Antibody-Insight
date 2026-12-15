@@ -218,6 +218,37 @@ def _resolve(key, default_dir=None, directory=None):
     return packet, distribution
 
 
+def classify_reference_value(sorted_values, value):
+    """Describe a value's position in a matched reference cohort, without implying clinical risk."""
+    if len(sorted_values) == 0 or value is None:
+        return None
+    import numpy as np
+    quantiles = np.percentile(sorted_values, [5, 95])
+    percentile = max(1, min(99, int(100 * int(np.searchsorted(sorted_values, value, side="right")) / len(sorted_values) + 0.5)))
+    if value < sorted_values[0] or value > sorted_values[-1]:
+        zone = "Flag"
+    elif value < quantiles[0] or value > quantiles[1]:
+        zone = "Borderline"
+    else:
+        zone = "Normal"
+    return {"percentile": percentile, "zone": zone}
+
+
+def profile(key, default_dir=None, directory=None):
+    """Return one verified reference package's numeric series for Profile plotting."""
+    packet, _ = _resolve(key, default_dir, directory)
+    return {
+        "key": packet["sha"],
+        "dataset": packet["dataset"],
+        "distributions": [
+            {**_metadata(packet, item, packet["sha"]),
+             "values": [member["value"] for member in item["members"]
+                        if member["value"] is not None]}
+            for item in packet["distributions"]
+        ],
+    }
+
+
 def package_bytes(key, directory=None):
     """Return the verified bytes of the exact package used in the comparison."""
     packet, _ = _resolve(key, directory=directory)
@@ -267,6 +298,13 @@ def compare(path, key, axis, allow_condition_mismatch=False, default_dir=None, d
     numeric = [member["value"] for member in members if member["value"] is not None]
     import numpy as np
     counts, edges = np.histogram(np.asarray(numeric, dtype=float), bins="fd")
+    sorted_numeric = np.sort(np.asarray(numeric, dtype=float))
+    quantiles = np.percentile(sorted_numeric, [5, 25, 50, 75, 95]) if numeric else []
+    reference_summary = ({
+        "n": len(numeric), "minimum": float(sorted_numeric[0]), "q05": float(quantiles[0]),
+        "q25": float(quantiles[1]), "median": float(quantiles[2]), "q75": float(quantiles[3]),
+        "q95": float(quantiles[4]), "maximum": float(sorted_numeric[-1]),
+    } if numeric else {"n": 0})
     bins = [{"left": float(left), "right": float(right), "count": int(count)}
             for left, right, count in zip(edges[:-1], edges[1:], counts, strict=True)]
     pairs = []
@@ -279,12 +317,15 @@ def compare(path, key, axis, allow_condition_mismatch=False, default_dir=None, d
         reason = "" if included else ("Different method conditions" if value is not None and not conditions_match else basis)
         records = [row for row in source_rows if row["candidate"] == candidate["id"]]
         conditions = sorted({row.get("conditions", "") for row in records})
+        classification = classify_reference_value(sorted_numeric, value) if included else None
         pairs.append({**candidate, "value": value, "basis": basis, "included": included,
                       "reason": reason, "conditions": conditions,
+                      "percentile": classification["percentile"] if classification else None,
+                      "zone": classification["zone"] if classification else None,
                       "sources": [{"source": row.get("source", ""), "file": row.get("filename", ""),
                                    "row": row.get("row_no"), "sha256": row.get("hash", ""), "record": row.get("id", "")}
                                   for row in records]})
-    return {"reference": reference, "members": members, "bins": bins, "candidate_axis": axis,
+    return {"reference": reference, "reference_summary": reference_summary, "members": members, "bins": bins, "candidate_axis": axis,
             "conditions_match": conditions_match, "condition_mismatch_included": allow_condition_mismatch,
             "pairs": pairs, "n_candidates": sum(pair["included"] for pair in pairs),
             "n_excluded": sum(not pair["included"] for pair in pairs),

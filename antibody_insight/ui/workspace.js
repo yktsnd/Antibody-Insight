@@ -5,6 +5,22 @@ const paneColumns=[["antibodies","plots"],["sequences","structures"]];
 const palette=["#137b73","#bd630b","#3769d4","#be4855","#8656bc","#326b98","#72713b","#b65284"];
 let paletteProject, candidateColors, focusedPane, localPresentation={};
 let matrixDrag=null,matrixPreview=null,suppressMatrixClick=false;
+const projectMenuToggle=by("projectMenuToggle"),projectMenu=by("projectMenu"),projectMenuWrap=projectMenuToggle.parentElement;
+function setProjectMenu(open){
+  projectMenu.hidden=!open;
+  projectMenuToggle.setAttribute("aria-expanded",String(open));
+  if(open)projectMenu.querySelector("button:not(:disabled)")?.focus();
+}
+projectMenuToggle.addEventListener("click",()=>setProjectMenu(projectMenu.hidden));
+projectMenu.addEventListener("click",event=>{
+  if(event.target.closest("button"))setProjectMenu(false);
+});
+document.addEventListener("pointerdown",event=>{
+  if(!projectMenuWrap.contains(event.target))setProjectMenu(false);
+});
+document.addEventListener("keydown",event=>{
+  if(event.key==="Escape"&&!projectMenu.hidden){setProjectMenu(false);projectMenuToggle.focus();}
+});
 
 function candidateColor(id){
   if(paletteProject!==project || !candidateColors){

@@ -4,6 +4,7 @@ import binascii
 import json
 import hashlib
 import os
+import re
 import sqlite3
 import tempfile
 import time
@@ -1629,6 +1630,61 @@ class Desktop:
         finally:
             self._alignment_lock.release()
 
+    def align_stack(self, session, component):
+        from .alignment import align_stack
+        with self._lock:
+            self._check(session)
+            path = self._path
+        base = project.component_detail(path, component)
+        base_role = self._sequence_chain_role(base["label"], base["kind"])
+        with project.connection(path) as db:
+            rows = [dict(row) for row in db.execute(
+                "SELECT id,candidate,label,kind FROM component ORDER BY rowid")]
+            candidates = {row["id"]: row["label"] for row in db.execute("SELECT id,label FROM candidate")}
+        comparable = []
+        for row in rows:
+            if row["kind"] != base["kind"]:
+                continue
+            role = self._sequence_chain_role(row["label"], row["kind"])
+            if base_role or role:
+                if role != base_role:
+                    continue
+            elif row["label"].strip().casefold() != base["label"].strip().casefold():
+                continue
+            comparable.append(row)
+        if component not in {row["id"] for row in comparable} or len(comparable) < 3:
+            raise ValueError("Stack comparison needs at least three same-type, comparable sequences.")
+        comparable.sort(key=lambda row: (row["id"] != component, rows.index(row)))
+        shown = comparable[:24]
+        tracks = []
+        for row in shown:
+            detail = base if row["id"] == component else project.component_detail(path, row["id"])
+            tracks.append(dict(id=row["id"], candidate=row["candidate"],
+                               candidate_label=candidates.get(row["candidate"], ""), label=row["label"],
+                               kind=row["kind"], sequence=detail["seq"]))
+        if not self._alignment_lock.acquire(blocking=False):
+            raise ValueError("An alignment is running. Try again when it finishes.")
+        try:
+            result = align_stack(tracks[0], tracks[1:])
+            result["comparable_count"] = len(comparable)
+            result["truncated"] = len(comparable) > len(shown)
+            with self._lock:
+                self._check(session)
+            return result
+        finally:
+            self._alignment_lock.release()
+
+    @staticmethod
+    def _sequence_chain_role(label, kind):
+        if kind != "AA":
+            return None
+        tokens = set(re.split(r"[^a-z0-9]+", label.casefold()))
+        if tokens & {"heavy", "hc", "vh", "h"}:
+            return "H"
+        if tokens & {"light", "lc", "vl", "kappa", "lambda", "l"}:
+            return "L"
+        return None
+
     def compare_regions(self,session,choices):
         from .regions import MAX_ROWS, compare_regions, describe_region
         if not isinstance(choices,list) or not 2<=len(choices)<=MAX_ROWS:
@@ -2266,6 +2322,11 @@ class Desktop:
             if version == self._reference_version:
                 self._reference_comparison = token, result
             return dict(token=token, **{key:value for key,value in result.items() if key!="members"})
+
+    def reference_profile(self, session, key):
+        with self._lock:
+            self._check(session)
+        return references.profile(key, EXAMPLES / "references", self._reference_dir)
 
     def reference_details(self, session, token):
         with self._lock:
