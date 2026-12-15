@@ -706,10 +706,14 @@ export function describeMutationDelta(fromAa: string, toAa: string): string {
   return cf === ct ? `${cf} (cons)` : `${cf}→${ct}`;
 }
 
-export function parseFastaText(
-  text: string
-): Array<{ header: string; sequence: string; kind: SequenceKind }> {
-  const entries: Array<{ header: string; sequence: string; kind: SequenceKind }> = [];
+export interface FastaParsedEntry {
+  header: string;
+  sequence: string;
+  kind: SequenceKind | 'ambiguous';
+}
+
+export function parseFastaText(text: string): FastaParsedEntry[] {
+  const entries: FastaParsedEntry[] = [];
   let currentHeader = '';
   let seqLines: string[] = [];
 
@@ -717,11 +721,13 @@ export function parseFastaText(
     const raw = seqLines.join('').replace(/\s/g, '').toUpperCase();
     if (!raw || !/^[A-Z*]+$/.test(raw)) return;
     const dnaHeader = /\b(dna|cdna|rna|nucleotide|plasmid|construct)\b/i.test(currentHeader);
-    const isDna = /^[ACGTUN]+$/.test(raw) && (raw.length >= 12 || dnaHeader || /U/.test(raw));
+    const isDna = (dnaHeader && /^[ACGTRYSWKMBDHVN]+$/.test(raw)) ||
+      (/^[ACGTUN]+$/.test(raw) && (raw.length >= 12 || /U/.test(raw)));
+    const ambiguous = !isDna && /^[ACGTN]+$/.test(raw) && !/\b(aa|protein|peptide)\b/i.test(currentHeader);
     entries.push({
       header: currentHeader || `Imported ${entries.length + 1}`,
       sequence: raw,
-      kind: isDna ? 'DNA' : 'AA',
+      kind: isDna ? 'DNA' : ambiguous ? 'ambiguous' : 'AA',
     });
   };
 
