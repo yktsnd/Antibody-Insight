@@ -2,7 +2,7 @@
 
 **作成日:** 2026-11-28  
 **対象:** Antibody Insight デスクトップアプリケーション（英語UI・ローカル完結型）  
-**根拠資料:** `Antibody_Insight_Design_Brief.md`、[製品要求仕様書 v1.1](../requirements/Antibody_Insight_Product_Requirements_with_Interview.md)、[聞き取り原文 Q1–Q43](../requirements/Antibody_Insight_Interview_Record.md)
+**根拠資料:** [公開製品要件](../requirements/Product_Requirements_Public.md)
 
 ---
 

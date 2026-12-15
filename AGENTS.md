@@ -1,10 +1,10 @@
 # Antibody Insight 開発規則
 
-起動時に [開発指示](docs/requirements/Antibody_Insight_Agent_Launch_Prompt.md)、[仕様 v1.1](docs/requirements/Antibody_Insight_Product_Requirements_with_Interview.md)、[聞き取り原文](docs/requirements/Antibody_Insight_Interview_Record.md)、[ゴール](GOAL.md)、[開発記録](DEVELOPMENT.md) を読む。最新の明示指示、本人の発言（後の訂正を優先）、確定仕様、技術候補の順で判断する。
+起動時に [公開製品要件](docs/requirements/Product_Requirements_Public.md)、[ゴール](GOAL.md)、[設計仕様](docs/design/DESIGN_SPEC.ja.md)、[開発記録](DEVELOPMENT.md) を読む。実装を変える前に、該当する要件と受入条件、既存の実測を対応づける。
 
 Antibodies、Sequences、Structures、Plots を中心に、同じ対象を往復して研究者が判断できることを優先する。基本版の受領・観察・検証・出力を維持する。Design、Advanced Analytics、AI Integration は同じ製品の拡張。フェーズによる要求削減をしない。英語で製品を提供し、日本語で管理・報告する。
 
-変更前に Q/R/AC/V、操作、入出力、対象、正常例と境界例を記す。科学計算・描画は既存ライブラリを優先し、対象・座標・単位・欠測・出典を独立の値と照合する。研究資料は端末内に保つ。確定要求、科学的意味、ライセンス区分の変更、外部共有、破壊的操作は依頼者に確認する。各変更で実行・GUI確認・修正を繰り返し、証拠と残課題を開発記録に残す。再開時は最新の実測から再走し、製品全体の合格には各受入条件の実測を要する。
+変更前に、公開要件・受入条件との対応、操作、入出力、対象、正常例と境界例を記す。科学計算・描画は既存ライブラリを優先し、対象・座標・単位・欠測・出典を独立の値と照合する。研究資料は端末内に保つ。確定要求、科学的意味、ライセンス区分の変更、外部共有、破壊的操作は依頼者に確認する。各変更で実行・GUI確認・修正を繰り返し、証拠と残課題を開発記録に残す。再開時は最新の実測から再走し、完了判定は実際に確認した受入条件と実行環境に限る。
 
 Windows の Python 3.12 用仮想環境に `requirements-dev.txt` を入れる。日常のUI確認は `.\start.ps1` でソースを起動する。GUI再走も通常はソースで実行する。配布確認時だけ `.\build.ps1` でexeとZIPを作り、再走スクリプトに `--executable dist/AntibodyInsight/AntibodyInsight.exe` を渡す。回帰試験は `.\.venv\Scripts\python.exe -B .\tests\run_suite.py`（一時basetempを使用し、bytecodeとpytest cacheを残さない）。
 
