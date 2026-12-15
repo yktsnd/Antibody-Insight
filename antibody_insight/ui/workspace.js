@@ -311,6 +311,7 @@ async function plotMatrixSelection(){
   if(!ids.length||!keys.length)return;
   view.plotSelection={candidateIds:ids,metricKeys:keys};
   view.xMetric=keys.length===2?keys[0]:"";view.metric=keys[keys.length-1];
+  if(view.xMetric)view.plotStyle="bar";
   by("metric").value=view.metric;
   view.referenceDistribution="";view.includeConditionMismatch=false;
   const hidden=presentation().hidden||[];
@@ -423,6 +424,7 @@ function componentMatrixValues(keys){
 }
 function matrixValueLabel(value){
   const numeric=Number(value);
+  if(numeric===0)return "0";
   return Number.isFinite(numeric)?new Intl.NumberFormat("en-US",{
     maximumSignificantDigits:12,useGrouping:false,
   }).format(numeric):String(value);
@@ -458,7 +460,7 @@ function matrixCell(rows,candidate,key,label){
     else if(valid.length>1){
       cell.textContent=String(valid.length)+" values";cell.title="Multiple records or replicate sets. Inspect Source records in Plots.";
     }else{
-      const row=valid[0], basis=row.origin?row.origin+" mean":row.sample;
+      const row=valid[0], basis=row.statistic==="Reported"?"Reported value":row.origin?row.origin+" mean":row.sample;
       const exactValue=String(row.value),displayValue=matrixValueLabel(row.value);
       cell.textContent=displayValue+" "+row.unit;
       const error=row.sd??row.sem;

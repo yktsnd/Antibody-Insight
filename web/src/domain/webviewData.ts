@@ -18,12 +18,27 @@ import type {
 
 export function measurementContextKey(observation: MeasurementObservation): string {
   return JSON.stringify([
-    observation.unit.trim().toLowerCase(),
+    observation.metric,
+    observation.unit.trim(),
     observation.kind,
-    observation.sample?.trim() ?? '',
     observation.conditions?.trim() ?? '',
     observation.source?.trim() ?? '',
   ]);
+}
+
+// A single numeric sort across a metric is only meaningful within one context.
+export function measurementSortBlocks(rows: MeasurementObservation[]) {
+  const first = new Map<string, MeasurementObservation>();
+  const reasons = new Map<string, 'Mixed units' | 'Mixed contexts'>();
+  for (const row of rows) {
+    const other = first.get(row.metric);
+    if (!other) first.set(row.metric, row);
+    else if (row.unit.trim() !== other.unit.trim()) reasons.set(row.metric, 'Mixed units');
+    else if (!reasons.has(row.metric) && measurementContextKey(row) !== measurementContextKey(other)) {
+      reasons.set(row.metric, 'Mixed contexts');
+    }
+  }
+  return reasons;
 }
 
 export function groupMeasurementsByContext(
@@ -41,7 +56,6 @@ export function groupMeasurementsByContext(
     const label = [
       first.unit || 'unit unknown',
       first.kind,
-      first.sample,
       first.conditions,
       first.source,
     ].filter(Boolean).join(' · ');
@@ -53,32 +67,96 @@ export interface MeasurementSummary {
   mean: number;
   sd: number | null;
   sem: number | null;
-  n: number;
+  n: number | null;
+  basis: 'Individual' | 'Calculated mean' | 'Reported mean' | 'Reported value';
+}
+
+// Older projects omit "Individual". An error or count is summary metadata,
+// never evidence that the reported value is itself an individual reading.
+export function isIndividualMeasurement(row: MeasurementObservation): boolean {
+  const statistic = row.statistic?.trim().toLowerCase();
+  return (!statistic || statistic === 'individual') &&
+    row.n === undefined && row.sd === undefined && row.sem === undefined;
 }
 
 export function summarizeMeasurementRows(rows: MeasurementObservation[]): MeasurementSummary | null {
-  if (rows.length === 0 || rows.some((row) => !Number.isFinite(row.value))) return null;
+  const first = rows[0];
+  if (!first || rows.some((row) => !Number.isFinite(row.value))) return null;
   if (rows.length === 1) {
-    const row = rows[0];
-    const n = row.n ?? 1;
-    const sd = row.sd ?? (row.sem !== undefined && row.n !== undefined
-      ? row.sem * Math.sqrt(n)
+    const individual = isIndividualMeasurement(first);
+    const statistic = first.statistic?.trim().toLowerCase();
+    if (!individual && statistic && statistic !== 'mean' && statistic !== 'reported') return null;
+    const grouped = individual && Boolean(first.replicateSet?.trim());
+    const n = grouped ? 1 : first.n ?? null;
+    const sd = first.sd ?? (first.sem !== undefined && n !== null
+      ? first.sem * Math.sqrt(n)
       : null);
-    const sem = row.sem ?? (row.sd !== undefined && row.n !== undefined
-      ? row.sd / Math.sqrt(n)
+    const sem = first.sem ?? (first.sd !== undefined && n !== null
+      ? first.sd / Math.sqrt(n)
       : null);
-    return { mean: row.value, sd, sem, n };
+    const basis = individual ? (grouped ? 'Calculated mean' : 'Individual')
+      : statistic === 'mean' ? 'Reported mean' : 'Reported value';
+    return { mean: first.value, sd, sem, n, basis };
   }
-  const replicateSet = rows[0].replicateSet?.trim();
+  const replicateSet = first.replicateSet?.trim();
   if (
     !replicateSet ||
     new Set(rows.map(measurementContextKey)).size !== 1 ||
-    !rows.every((row) => row.replicateSet === replicateSet && row.n === undefined &&
-      row.sd === undefined && row.sem === undefined && row.statistic === undefined)
+    !rows.every((row) => row.candidateId === first.candidateId &&
+      row.replicateSet?.trim() === replicateSet && isIndividualMeasurement(row))
   ) return null;
   const mean = rows.reduce((sum, row) => sum + row.value, 0) / rows.length;
   const sd = Math.sqrt(rows.reduce((sum, row) => sum + (row.value - mean) ** 2, 0) / (rows.length - 1));
-  return { mean, sd, sem: sd / Math.sqrt(rows.length), n: rows.length };
+  return { mean, sd, sem: sd / Math.sqrt(rows.length), n: rows.length, basis: 'Calculated mean' };
+}
+
+// The low-level summary helper can convert errors for a simple sample mean.
+// A published result need not use that estimator: display supplied errors only.
+export function displayedMeasurement(rows: MeasurementObservation[]): MeasurementSummary | null {
+  const value = summarizeMeasurementRows(rows);
+  if (!value || rows.length !== 1) return value;
+  return { ...value, sd: rows[0].sd ?? null, sem: rows[0].sem ?? null };
+}
+
+// Within a single series, keep raw rows and submitted/calculated summaries
+// separate. Candidate-level plots require exactly one unambiguous value.
+export function measurementSeries(candidates: ProjectDataset['candidates'], rows: MeasurementObservation[]) {
+  const byCandidate = new Map<string, MeasurementObservation[]>();
+  for (const row of rows) {
+    const readings = byCandidate.get(row.candidateId) ?? [];
+    readings.push(row);
+    byCandidate.set(row.candidateId, readings);
+  }
+  return candidates.map((cand, idx) => {
+    const records = byCandidate.get(cand.id) ?? [];
+    const individuals = records.filter(isIndividualMeasurement);
+    const summaryRows = records.filter(row => !isIndividualMeasurement(row) || row.replicateSet?.trim());
+    const summary = displayedMeasurement(summaryRows);
+    const value = summaryRows.length === records.length ? summary : displayedMeasurement(records);
+    return { cand, idx, records, individuals, summaryRows, summary, value };
+  });
+}
+
+export function measurementCsv(project: ProjectDataset): string {
+  const header = 'candidate,metric,value,unit,kind,sample,conditions,source,replicate_set,statistic,n,sd,sem';
+  // CSV import matches IDs before labels, including shortened labels. Keep
+  // readable names only when they round-trip to the same unique candidate.
+  const owners = new Map<string, string | null>();
+  for (const { id, label } of project.candidates) {
+    for (const alias of [id, label, label.split(' · ')[0]]) {
+      const key = alias.toLowerCase();
+      owners.set(key, !owners.has(key) || owners.get(key) === id ? id : null);
+    }
+  }
+  const labels = new Map(project.candidates.map(({ id, label }) =>
+    [id, owners.get(label.trim().toLowerCase()) === id ? label : id]));
+  const esc = (s?: string) => `"${(s ?? '').replace(/"/g, '""')}"`;
+  const rows = project.measurements.map((m) => [
+    esc(labels.get(m.candidateId) ?? m.candidateId), esc(m.metric), m.value, esc(m.unit),
+    esc(m.kind), esc(m.sample), esc(m.conditions), esc(m.source), esc(m.replicateSet),
+    esc(m.statistic), m.n, m.sd, m.sem,
+  ].join(','));
+  return [header, ...rows].join('\n');
 }
 
 export function findComparableTapDistribution(
@@ -94,7 +172,7 @@ export function findComparableTapDistribution(
   const first = rows[0];
   return reference?.distributions.find((distribution) =>
     distribution.metric.trim().toLowerCase() === metric.trim().toLowerCase() &&
-    distribution.unit.trim().toLowerCase() === first.unit.trim().toLowerCase() &&
+    distribution.unit.trim() === first.unit.trim() &&
     distribution.conditions.trim() === first.conditions?.trim() &&
     distribution.kind.trim().toLowerCase() === 'computed'
   );
@@ -106,6 +184,18 @@ export function sortedDistributionValues(distribution?: TapDistributionItem): nu
     .map((member) => member.value)
     .filter((v) => Number.isFinite(v))
     .sort((a, b) => a - b);
+}
+
+export function tapBarRange(
+  points: Array<{ value: number; error?: number | null }>, q05: number, q95: number
+): [number, number] {
+  let low = Math.min(0, q05);
+  let high = Math.max(0, q95);
+  for (const { value, error } of points) {
+    low = Math.min(low, value - (error ?? 0));
+    high = Math.max(high, value + (error ?? 0));
+  }
+  return low === high ? [-1, 1] : [low * 1.18, high * 1.18];
 }
 
 export function quantile(sorted: number[], p: number): number {

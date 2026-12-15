@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { getCandidatePalette } from './AntibodiesPane';
+import { alignSequences, mappedPosition } from '../../domain/alignment';
 import {
   aaPosToDnaPos,
   areComponentsComparable,
@@ -8,8 +9,6 @@ import {
   calculateHumanCai,
   calculatePrimerTm,
   calculateProteinProperties,
-  computeDiffPositions,
-  computeNumberedDiffPositions,
   computeRegionIdentities,
   describeMutationDelta,
   detectSequenceLiabilities,
@@ -91,12 +90,12 @@ interface SequencesPaneProps {
   isMaximized: boolean;
   interfaceSeqPositions?: number[];
   onChangePosition: (pos: number) => void;
-  onSelectComponent?: (compId: string) => void;
+  onSelectComponent?: (compId: string, alignedPosition?: number) => void;
   onChangeCompare: (compId: string) => void;
-  onSwapCompare?: () => void;
+  onSwapCompare?: (pos: number) => void;
   onChangeScheme: (scheme: NumberingScheme) => void;
   onToggleDomains: () => void;
-  onInspectAlignedReference: () => void;
+  onInspectAlignedReference: (pos: number | null) => void;
   onOpenInDesign: (compId: string) => void;
   onJumpToLinkedDna?: (aaPos: number) => void;
   onJumpToLinkedProtein?: (dnaPos: number) => void;
@@ -162,17 +161,24 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
   const candidateColor =
     palette[(candidateIndex >= 0 ? candidateIndex : 0) % palette.length];
 
-  const compareIndex = useMemo(
-    () =>
-      compareComponent
-        ? project.candidates.findIndex((c) => c.id === compareComponent.candidateId)
-        : -1,
-    [project.candidates, compareComponent]
-  );
-  const compareCandidate = compareIndex >= 0 ? project.candidates[compareIndex] : undefined;
-  const compareColor =
-    palette[(compareIndex >= 0 ? compareIndex : 0) % palette.length];
-
+  // The same candidate can have several comparable records. Keep their
+  // short labels distinct and stable across swaps and changes in row order.
+  const trackNames = useMemo(() => {
+    const groups = new Map<string, SequenceComponent[]>();
+    const names = new Map<string, string>();
+    const labels = new Map(project.candidates.map(c => [c.id, c.label.split(' · ')[0]]));
+    for (const c of project.components) {
+      const name = labels.get(c.candidateId) ?? c.candidateId;
+      const key = [c.kind, c.chainRole, name].join(':');
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key)!.push(c);
+      names.set(c.id, name);
+    }
+    for (const group of groups.values()) {
+      if (group.length > 1) group.forEach((c, i) => names.set(c.id, `#${i + 1} ${names.get(c.id)}`));
+    }
+    return names;
+  }, [project.candidates, project.components]);
   const compareChoices = useMemo(
     () => project.components.filter((c) => areComponentsComparable(component, c)),
     [project.components, component]
@@ -198,91 +204,34 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
     [component, scheme]
   );
 
-  const stackTracks = useMemo(() => {
-    const matching = project.components.filter(
-      (c) => c.id === component.id || areComponentsComparable(component, c)
-    );
-    const ordered = [
-      component,
-      ...(activeCompare && matching.some((m) => m.id === activeCompare.id)
-        ? [activeCompare]
-        : []),
-      ...matching.filter(
-        (m) => m.id !== component.id && m.id !== activeCompare?.id
-      ),
-    ];
-    return ordered.slice(0, 24).map((comp) => {
-      const candIdx = project.candidates.findIndex((c) => c.id === comp.candidateId);
-      const candLabel =
-        candIdx >= 0 ? project.candidates[candIdx].label.split(' · ')[0] : comp.candidateId;
-      const color = palette[(candIdx >= 0 ? candIdx : 0) % palette.length];
-      const byKey = new Map<string, string>();
-      if (comp.kind === 'AA') {
-        const rows = numberAntibodySequence(comp.sequence, comp.chainRole, scheme);
-        for (const r of rows) {
-          if (r.region !== 'Unassigned' && r.chain && r.domainIndex !== undefined) {
-            byKey.set(`${r.chain}:${r.domainIndex}:${r.schemePos}`, r.aa);
-          }
-        }
-      }
-      return { comp, candLabel, color, byKey };
-    });
-  }, [project.components, project.candidates, component, activeCompare, palette, scheme]);
+  const stackCount = Math.min(24, compareChoices.length + 1);
+  const effectiveStackMode = effectiveViewMode === 'align' && stackMode && stackCount >= 3;
+  const alignment = useMemo(() => {
+    const references = activeCompare ? [activeCompare] : [];
+    if (effectiveStackMode) references.push(...compareChoices.filter(c => c.id !== activeCompare?.id).slice(0, 23 - references.length));
+    return alignSequences(component, references, scheme);
+  }, [component, activeCompare, effectiveStackMode, compareChoices, scheme]);
 
-  const effectiveStackMode =
-    effectiveViewMode === 'align' && stackMode && stackTracks.length >= 3;
-
-  const secondaryTracks = useMemo(() => {
-    if (effectiveViewMode === 'single') return [];
-    if (effectiveStackMode) return stackTracks.slice(1);
-    if (!activeCompare) return [];
-    const byKey = new Map<string, string>();
-    if (activeCompare.kind === 'AA') {
-      const rows = numberAntibodySequence(activeCompare.sequence, activeCompare.chainRole, scheme);
-      for (const r of rows) {
-        if (r.region !== 'Unassigned' && r.chain && r.domainIndex !== undefined) {
-          byKey.set(`${r.chain}:${r.domainIndex}:${r.schemePos}`, r.aa);
-        }
-      }
-    }
-    return [
-      {
-        comp: activeCompare,
-        candLabel: compareCandidate?.label.split(' · ')[0] ?? 'Ref',
-        color: compareColor,
-        byKey,
-      },
-    ];
-  }, [effectiveViewMode, effectiveStackMode, stackTracks, activeCompare, compareCandidate, compareColor, scheme]);
-
-  const diffPositions = useMemo(
-    () =>
-      !activeCompare
-        ? new Set<number>()
-        : component.kind === 'AA'
-          ? computeNumberedDiffPositions(component, activeCompare, scheme)
-          : computeDiffPositions(component.sequence, activeCompare.sequence),
-    [component, activeCompare, scheme]
-  );
-
-  const effectiveDiffPositions = useMemo(() => {
-    if (effectiveViewMode === 'single') return new Set<number>();
-    if (!effectiveStackMode) return diffPositions;
-    const union = new Set<number>(diffPositions);
-    for (const track of stackTracks.slice(1)) {
-      const d =
-        component.kind === 'AA'
-          ? computeNumberedDiffPositions(component, track.comp, scheme)
-          : computeDiffPositions(component.sequence, track.comp.sequence);
-      for (const p of d) union.add(p);
-    }
-    return union;
-  }, [effectiveViewMode, effectiveStackMode, diffPositions, stackTracks, component, scheme]);
-
-  const sortedDiffs = useMemo(
-    () => Array.from(effectiveDiffPositions).sort((a, b) => a - b),
-    [effectiveDiffPositions]
-  );
+  const basePositions = alignment.tracks[0].positions;
+  const effectiveDiffPositions = alignment.diffPositions;
+  const [gapFocus, setGapFocus] = useState<number | null>(null);
+  useEffect(() => setGapFocus(null), [alignment, position]);
+  const secondaryTracks = useMemo(() => alignment.tracks.slice(1).map((track, i) => {
+    const comp = track.component;
+    const candIdx = project.candidates.findIndex(c => c.id === comp.candidateId);
+    const fullLabel = project.candidates[candIdx]?.label ?? comp.candidateId;
+    return {
+      comp,
+      candLabel: trackNames.get(comp.id) ?? fullLabel,
+      fullLabel,
+      color: palette[Math.max(0, candIdx) % palette.length],
+      positions: track.positions,
+      unique: track.unique,
+      target: gapFocus === null ? mappedPosition(alignment, i + 1, position) : null,
+    };
+  }), [alignment, palette, project.candidates, position, trackNames, gapFocus]);
+  const refPosition = activeCompare ? secondaryTracks[0]?.target ?? null : null;
+  const uncertain = secondaryTracks.some(t => !t.unique);
 
   const domainBands = useMemo(
     () => (component.kind === 'AA' ? buildDomainBands(numbered, effectiveDiffPositions) : []),
@@ -451,7 +400,8 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
   useEffect(() => {
     const container = seqBodyRef.current;
     if (!container) return;
-    const target = container.querySelector<HTMLElement>(`[data-pos="${position}"]`);
+    const target = container.querySelector<HTMLElement>(gapFocus === null
+      ? `[data-pos="${position}"]` : `[data-column="${gapFocus + 1}"]`);
     if (!target) return;
     const cRect = container.getBoundingClientRect();
     const tRect = target.getBoundingClientRect();
@@ -469,19 +419,19 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
         rowBlocks.scrollLeft += tRect.right - (bRect.right - 16);
       }
     }
-  }, [position, component.id]);
+  }, [position, component.id, alignment, gapFocus, zoomChunk]);
 
   const stepDiff = (dir: -1 | 1) => {
-    if (sortedDiffs.length === 0) return;
-    if (dir === 1) {
-      const next = sortedDiffs.find((p) => p > position) ?? sortedDiffs[0];
-      onChangePosition(next);
-    } else {
-      const prev =
-        [...sortedDiffs].reverse().find((p) => p < position) ??
-        sortedDiffs[sortedDiffs.length - 1];
-      onChangePosition(prev);
-    }
+    if (!alignment.diffColumns.size) return;
+    const current = gapFocus ?? basePositions.indexOf(position);
+    const diffs = [...alignment.diffColumns];
+    if (dir === -1) diffs.reverse();
+    const next = diffs.find(c => (c - current) * dir > 0) ?? diffs[0];
+    const nextPos = basePositions[next];
+    // An insertion has no base residue. Focus its column without changing the
+    // selected molecule or inventing a coordinate for the structure viewer.
+    setGapFocus(nextPos === null ? next : null);
+    if (nextPos !== null) onChangePosition(nextPos);
   };
 
   const stepMotif = (dir: -1 | 1) => {
@@ -520,18 +470,20 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
 
   const sequenceRows = useMemo(() => {
     const seq = component.sequence.toUpperCase();
-    const rows: Array<{ startPos: number; chars: string[] }> = [];
-    for (let i = 0; i < seq.length; i += zoomChunk) {
+    const rows: Array<{ column: number; startPos: number | string; chars: string[] }> = [];
+    for (let column = 0; column < basePositions.length; column += zoomChunk) {
+      const positions = basePositions.slice(column, column + zoomChunk);
       rows.push({
-        startPos: i + 1,
-        chars: seq.slice(i, i + zoomChunk).split(''),
+        column,
+        startPos: positions.find(p => p !== null) ?? '–',
+        chars: positions.map(p => p === null ? '-' : seq[p - 1]),
       });
     }
     return rows;
-  }, [component.sequence, zoomChunk]);
+  }, [component.sequence, basePositions, zoomChunk]);
 
-  const queryTrackName = candidate?.label.split(' · ')[0] ?? 'Query';
-  const compareTrackName = compareCandidate?.label.split(' · ')[0] ?? 'Ref';
+  const queryTrackName = trackNames.get(component.id) ?? 'Query';
+  const compareTrackName = trackNames.get(activeCompare?.id ?? '') ?? 'Ref';
 
   const handleSectionKeyDown = (e: React.KeyboardEvent<HTMLElement>) => {
     const tag = (e.target as HTMLElement | null)?.tagName;
@@ -573,7 +525,7 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
         >
           Design ↗
         </button>
-        <button type="button" className="btn-ghost" onClick={handleSaveSvg}>
+        <button type="button" className="btn-ghost" title="Export the active sequence only" onClick={handleSaveSvg}>
           SVG
         </button>
         <button
@@ -629,9 +581,7 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
             className="max-w-[205px]"
           >
             {project.components.map((c) => {
-              const candLabel =
-                project.candidates.find((cand) => cand.id === c.candidateId)?.label.split(' · ')[0] ??
-                '';
+              const candLabel = trackNames.get(c.id);
               return (
                 <option key={c.id} value={c.id}>
                   {candLabel} · {c.label} ({c.kind})
@@ -650,9 +600,7 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
             >
               <option value="">Pick reference…</option>
               {compareChoices.map((c) => {
-                const candLabel =
-                  project.candidates.find((cand) => cand.id === c.candidateId)?.label.split(' · ')[0] ??
-                  '';
+                const candLabel = trackNames.get(c.id);
                 return (
                   <option key={c.id} value={c.id}>
                     vs {candLabel} · {c.label}
@@ -666,44 +614,51 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
                 type="button"
                 id="swapCompareBtn"
                 className="btn-ghost !px-1.5"
-                onClick={onSwapCompare}
+                disabled={refPosition === null}
+                onClick={() => refPosition !== null && onSwapCompare(refPosition)}
                 aria-label="Swap active and reference sequences"
-                title={`Swap ${queryTrackName} and ${compareTrackName}`}
+                title={refPosition === null ? 'No unique aligned residue' : `Swap ${queryTrackName} and ${compareTrackName}`}
               >
                 ⇄
               </button>
             )}
 
-            {stackTracks.length >= 3 && (
+            {stackCount >= 3 && (
               <button
                 type="button"
                 id="stackAlignBtn"
                 aria-pressed={effectiveStackMode}
                 onClick={() => setStackMode((p) => !p)}
-                title={`Stack all ${stackTracks.length} comparable ${component.chainRole ?? component.kind} sequences`}
+                title={`Stack ${stackCount} of ${compareChoices.length + 1} comparable ${component.chainRole ?? component.kind} sequences`}
               >
-                Stack {stackTracks.length}
+                Stack {stackCount}{compareChoices.length >= 24 ? `/${compareChoices.length + 1}` : ''}
               </button>
             )}
 
-            {sortedDiffs.length > 0 && (
-              <div className="seg-group" title="Step sequence differences">
+            {alignment.error && <small role="status">{alignment.error}</small>}
+            {alignment.method && (
+              <small title="Shared domains: same chain and scheme position. Unnumbered spans: independent global pairs to the first row (+2 match, −1 mismatch, −5 gap open, −1 extend); not a joint multiple alignment.">
+                {alignment.method}{uncertain ? ' · Multiple optimal paths' : ''}{gapFocus !== null ? ' · Base gap' : ''}
+              </small>
+            )}
+            {alignment.diffColumns.size > 0 && (
+              <div className="seg-group" title="Different columns, including insertions and deletions">
                 <button
                   type="button"
                   aria-label="Previous difference"
                   onClick={() => stepDiff(-1)}
                 >
-                  ◀
+                  ‹
                 </button>
                 <span className="px-1.5 text-[11px] font-semibold text-[var(--diff-mark)] tabular-nums">
-                  {sortedDiffs.length} Δ
+                  {alignment.diffColumns.size} Δ
                 </span>
                 <button
                   type="button"
                   aria-label="Next difference"
                   onClick={() => stepDiff(1)}
                 >
-                  ▶
+                  ›
                 </button>
               </div>
             )}
@@ -890,7 +845,7 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
               {activeResidue}
               {position}
               {activeAaCodon ? ` · ${activeAaCodon}` : ''}
-              {activeNumbered ? ` · ${scheme.toUpperCase()} ${activeNumbered.schemePos}` : ''}
+              {activeNumbered?.schemePos ? ` · ${scheme.toUpperCase()} ${activeNumbered.schemePos}` : ''}
             </span>
 
             <div className="ml-auto flex items-center gap-1">
@@ -911,11 +866,13 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
                   id="inspectReferenceBtn"
                   className="text-[11px]"
                   aria-pressed={inspectedReferenceActive}
-                  onClick={onInspectAlignedReference}
+                  disabled={!inspectedReferenceActive && refPosition === null}
+                  onClick={() => onInspectAlignedReference(refPosition)}
                   title={
                     inspectedReferenceActive
                       ? 'Return to active candidate in 3D'
-                      : `Inspect compared structure (${compareTrackName})`
+                      : refPosition === null ? 'No unique aligned residue'
+                      : `Inspect compared structure (${compareTrackName} · ${refPosition})`
                   }
                 >
                   {inspectedReferenceActive ? '← Active' : '3D Ref'}
@@ -1247,29 +1204,24 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
               blocks.push({ offset: b, chars: row.chars.slice(b, b + 10) });
             }
             return (
-              <div key={row.startPos} className="aln-row">
+              <div key={row.column} className="aln-row">
                 {/* Left Track Label Gutter */}
                 <div className="aln-gutter">
                   <div className="aln-gutter-ruler">{row.startPos}</div>
-                  <div className="aln-track-label" title={`${queryTrackName} · ${component.label}`}>
+                  <div className="aln-track-label" title={`${candidate?.label ?? queryTrackName} · ${component.label}`}>
                     <span className="swatch" style={{ background: candidateColor }} />
-                    <span>{queryTrackName}</span>
+                    <span className="truncate">{queryTrackName}</span>
                   </div>
                   {secondaryTracks.map((track) => (
                     <button
                       key={track.comp.id}
                       type="button"
                       className="aln-track-label is-ref is-clickable"
-                      onClick={() =>
-                        effectiveStackMode && onSelectComponent
-                          ? onSelectComponent(track.comp.id)
-                          : onInspectAlignedReference()
-                      }
-                      title={
-                        effectiveStackMode
-                          ? `Switch to ${track.candLabel} · ${track.comp.label}`
-                          : `Switch tracks (${track.candLabel})`
-                      }
+                      disabled={track.target === null && (effectiveStackMode || !inspectedReferenceActive)}
+                      onClick={() => effectiveStackMode && track.target !== null
+                        ? onSelectComponent?.(track.comp.id, track.target)
+                        : onInspectAlignedReference(track.target)}
+                      title={`${track.fullLabel} · ${track.comp.label} · ${track.target ?? 'No unique aligned residue'}`}
                     >
                       <span className="swatch" style={{ background: track.color }} />
                       <span className="truncate">{track.candLabel}</span>
@@ -1282,7 +1234,8 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
                   {blocks.map((block) => (
                     <div key={block.offset} className="aln-block">
                       {block.chars.map((ch, bIdx) => {
-                        const pos = row.startPos + block.offset + bIdx;
+                        const column = row.column + block.offset + bIdx;
+                        const pos = basePositions[column] ?? 0; // 0 is never a selectable record position
                         const numInfo = numbered[pos - 1];
                         const prevNumInfo = pos > 1 ? numbered[pos - 2] : undefined;
                         const isRowStart = block.offset === 0 && bIdx === 0;
@@ -1290,22 +1243,11 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
                           showDomains &&
                           Boolean(numInfo?.isCdr) &&
                           (isRowStart || !prevNumInfo || prevNumInfo.region !== numInfo.region);
-                        const isSelected = pos === position;
-                        const isDiff = effectiveDiffPositions.has(pos);
+                        const isSelected = pos > 0 && pos === position;
+                        const isDiff = alignment.diffColumns.has(column);
                         const isMotif = motifHitPositions.has(pos);
-                        const compareCh =
-                          secondaryTracks.length === 1
-                            ? (component.kind === 'AA' &&
-                              numInfo &&
-                              numInfo.region !== 'Unassigned' &&
-                              numInfo.chain &&
-                              numInfo.domainIndex !== undefined &&
-                              secondaryTracks[0].byKey.size > 0
-                                ? (secondaryTracks[0].byKey.get(
-                                    `${numInfo.chain}:${numInfo.domainIndex}:${numInfo.schemePos}`
-                                  ) ?? '-')
-                                : secondaryTracks[0].comp.sequence[pos - 1])
-                            : undefined;
+                        const comparePos = secondaryTracks.length === 1 ? secondaryTracks[0].positions[column] : null;
+                        const compareCh = comparePos ? secondaryTracks[0].comp.sequence[comparePos - 1].toUpperCase() : null;
                         const dnaFeat = component.kind === 'DNA' ? primaryFeatureAtPos.get(pos) : undefined;
                         const prevDnaFeat =
                           component.kind === 'DNA' && pos > 1
@@ -1322,10 +1264,9 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
                         const riskHits = showRisks ? liabilityByPos.get(pos) : undefined;
                         const isRisk = Boolean(riskHits && riskHits.length > 0);
                         const isIface = component.kind === 'AA' && interfaceSet.has(pos);
-                        const deltaTag =
-                          diffPositions.has(pos) && compareCh && compareCh !== '-'
-                            ? ` · Δ ${compareCh}→${ch} (${describeMutationDelta(compareCh, ch)})`
-                            : '';
+                        const deltaTag = isDiff && pos && compareCh && !uncertain
+                          ? ` · Δ ${compareCh}→${ch}${component.kind === 'AA' ? ' (' + describeMutationDelta(compareCh, ch) + ')' : ''}`
+                          : '';
                         const riskTag =
                           riskHits && riskHits.length > 0
                             ? ` · ${riskHits.map((h) => `${h.label} (${h.motif})`).join(', ')}`
@@ -1334,13 +1275,15 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
                         const resiteTag =
                           resiteList && resiteList.length > 0 ? ` · Cut: ${resiteList.join(', ')}` : '';
                         const ifaceTag = isIface ? ' · H↔L contact' : '';
-                        const showTick = pos % 10 === 0;
+                        const showTick = pos > 0 && pos % 10 === 0;
                         const showCdrBar = showDomains && Boolean(numInfo?.isCdr);
 
                         return (
                           <div
-                            key={pos}
-                            data-pos={pos}
+                            key={column}
+                            data-column={column + 1}
+                            data-pos={pos || undefined}
+                            style={gapFocus === column ? { outline: '2px solid var(--pick)' } : undefined}
                             className={`aln-col ${isSelected ? 'is-selected' : ''} ${
                               isDiff ? 'is-diff-col' : ''
                             }`}
@@ -1376,43 +1319,35 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
                               } ${isIface ? 'is-iface' : ''}`}
                               aria-pressed={isSelected ? 'true' : undefined}
                               title={
-                                numInfo
+                                !pos ? `${queryTrackName} · gap` : numInfo?.schemePos
                                   ? `${queryTrackName} ${ch}${pos} · ${scheme.toUpperCase()} ${numInfo.schemePos} (${numInfo.region})${ifaceTag}${deltaTag}${riskTag}`
                                   : `${queryTrackName} ${ch}${pos}${featTag}${resiteTag}${ifaceTag}${deltaTag}${riskTag}`
                               }
-                              onClick={() => onChangePosition(pos)}
+                              disabled={!pos}
+                              onClick={() => { setGapFocus(null); onChangePosition(pos); }}
                             >
                               {ch}
                             </button>
 
                             {/* Compared / Stacked Reference Tracks */}
                             {secondaryTracks.map((track) => {
-                              const mappedCh =
-                                component.kind === 'AA' &&
-                                numInfo &&
-                                numInfo.region !== 'Unassigned' &&
-                                numInfo.chain &&
-                                numInfo.domainIndex !== undefined &&
-                                track.byKey.size > 0
-                                  ? (track.byKey.get(
-                                      `${numInfo.chain}:${numInfo.domainIndex}:${numInfo.schemePos}`
-                                    ) ?? '-')
-                                  : (track.comp.sequence[pos - 1] ?? '-');
+                              const trackPos = track.positions[column];
+                              const mappedCh = trackPos === null ? '-' : track.comp.sequence[trackPos - 1].toUpperCase();
                               const isTrackDiff = mappedCh !== ch;
-                              const isSame = mappedCh === ch;
-                              const trackDelta =
-                                isTrackDiff && mappedCh !== '-'
-                                  ? ` · Δ ${mappedCh}→${ch} (${describeMutationDelta(mappedCh, ch)})`
-                                  : '';
+                              let detail = '';
+                              if (isTrackDiff && trackPos === null) detail = ` · deletion of ${ch}${pos}`;
+                              else if (isTrackDiff && !pos) detail = ' · insertion';
+                              else if (isTrackDiff && track.unique) detail = ` · Δ ${mappedCh}→${ch}`;
                               return (
                                 <button
                                   key={track.comp.id}
                                   type="button"
                                   className={`aln-ref ${isTrackDiff ? 'is-diff' : ''}`}
-                                  title={`${track.candLabel} ${mappedCh}${pos}${trackDelta}`}
-                                  onClick={() => onChangePosition(pos)}
+                                  title={`${track.fullLabel} · ${track.comp.label} · ${trackPos === null ? 'gap' : mappedCh + trackPos}${detail}`}
+                                  disabled={trackPos === null || !onSelectComponent}
+                                  onClick={() => trackPos !== null && onSelectComponent?.(track.comp.id, trackPos)}
                                 >
-                                  {isSame ? '·' : mappedCh}
+                                  {isTrackDiff || trackPos === null ? mappedCh : '·'}
                                 </button>
                               );
                             })}

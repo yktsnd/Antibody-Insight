@@ -195,7 +195,8 @@ async function applySharedView(event) {
     const cameraChanged = !equalStateValue(view.cameras, previous.cameras);
     const plotChanged = ["metric", "xMetric", "measureView", "plotBars", "plotStyle", "profileScope", "referenceDistribution",
       "includeConditionMismatch", "featureSpace", "featureSpaceStatus"].some(key => view[key] !== previous[key])
-      || !equalStateValue(view.featureSpaceAxes,previous.featureSpaceAxes);
+      || !equalStateValue(view.featureSpaceAxes,previous.featureSpaceAxes)
+      || !equalStateValue(view.plotSelection,previous.plotSelection);
     const sequenceChanged = ["alignRecords", "alignmentWindow", "cdsFeature", "codingLink", "windowSpans",
       "numberingOpen", "numberingScheme", "numberingRegion", "regionsOpen", "regions", "propertiesOpen",
       "propertiesScope", "propertyPH", "positionMetric", "positionMetricByComponent", "positionMetricComponent",
@@ -232,7 +233,7 @@ async function applySharedView(event) {
     if (plotChanged) {
       by("includeConditionMismatch").checked = Boolean(view.includeConditionMismatch);
       if (["metric", "xMetric", "referenceDistribution", "includeConditionMismatch"]
-          .some(key => view[key] !== previous[key])) await prepareAxes();
+          .some(key => view[key] !== previous[key]) || !equalStateValue(view.plotSelection,previous.plotSelection)) await prepareAxes();
       else await drawPlot();
     }
     drawTree();
@@ -1790,8 +1791,11 @@ function prepareMetric(){
     if(!groups.has(key))groups.set(key,[]); groups.get(key).push(r);
   }
   metricGroups=[...groups];const select=by("metric");
+  const counts=new Map();
+  for(const [,[row]] of metricGroups)counts.set(metricLabel(row),(counts.get(metricLabel(row))||0)+1);
   select.replaceChildren(...metricGroups.map(([key,[r]])=>{
-    const option=opt(metricLabel(r),key);option.title=fullMetricLabel(r);return option;
+    const short=metricLabel(r),full=fullMetricLabel(r);
+    const option=opt(counts.get(short)>1?full:short,key);option.title=full;return option;
   }));
   select.append(opt("Component length · amino acids","AA"),opt("Component length · nucleotides","DNA"));
   if(![...select.options].some(o=>o.value===view.metric))view.metric=select.options[0].value;
@@ -1809,6 +1813,11 @@ function prepareAxes(){
   prepareReferenceOptions();
   return Promise.all([refreshComparison(),refreshReference()]);
 }
+function referenceFitsAxis(reference,metric){
+  // Method conditions are handled separately by the explicit values-only override.
+  return metric&&reference.metric===metric.metric&&reference.unit===metric.unit&&
+    reference.kind===metric.kind&&reference.region===(metric.region||"");
+}
 function prepareReferenceOptions(){
   const select=by("referenceDistribution"), metric=metricGroups.find(([key])=>key===view.metric)?.[1]?.[0];
   const references=project?.reference_distributions||[];
@@ -1819,10 +1828,10 @@ function prepareReferenceOptions(){
   if(issues.length)messages.push("Some local reference files are unavailable · "+issues.join(" · "));
   by("referenceStatus").textContent=messages.join(" · ");
   by("referenceStatus").hidden=!messages.length;
-  const compatible=metric?references.filter(r=>r.metric===metric.metric&&r.unit===metric.unit&&r.kind===metric.kind&&r.region===(metric.region||"")):[];
+  const compatible=references.filter(r=>referenceFitsAxis(r,metric));
   const options=[opt("None", ""),...compatible.map(r=>opt(r.label+" · n="+r.n+"/"+r.members_total+" · "+r.dataset.version+(r.conditions===metric.conditions?"":" · conditions differ"),r.key))];
   if(view.referenceDistribution&&!compatible.some(r=>r.key===view.referenceDistribution)){
-    options.push(opt(known?"Unavailable for this metric · "+known.label:"Unavailable reference version · "+view.referenceDistribution.slice(0,12),view.referenceDistribution));
+    options.push(opt(known?"Paused for this metric · "+known.label:"Unavailable reference version · "+view.referenceDistribution.slice(0,12),view.referenceDistribution));
   }
   select.replaceChildren(...options);select.value=view.referenceDistribution||"";
   const selected=compatible.find(r=>r.key===view.referenceDistribution);
@@ -1832,6 +1841,7 @@ function prepareReferenceOptions(){
   if(!mismatch&&!missing)view.includeConditionMismatch=false;
   by("referenceDetails").disabled=!selected||!referenceComparison||referenceComparison.reference.key!==selected.key;
   by("exportReference").disabled=!selected||!referenceComparison||referenceComparison.reference.key!==selected.key;
+  return selected;
 }
 async function refreshComparison(){
   const version=++comparisonTicket;
@@ -1844,11 +1854,9 @@ async function refreshComparison(){
 }
 async function refreshReference(){
   const version=++referenceTicket, key=view?.referenceDistribution, session=project?.session;
-  referenceComparison=null;prepareReferenceOptions();
-  if(!project||!key){drawPlot();return;}
-  const axis=metricGroups.find(([id])=>id===view.metric);
-  const referenceSet=(project.reference_distributions||[]).find(r=>r.key===key);
-  if(!axis||!referenceSet){drawPlot();return;}
+  referenceComparison=null;
+  const active=prepareReferenceOptions();
+  if(!active){drawPlot();return;}
   const result=await api().compare_reference(session,key,JSON.parse(view.metric),Boolean(view.includeConditionMismatch));
   if(version!==referenceTicket||project?.session!==session||view.referenceDistribution!==key)return;
   referenceComparison=result;prepareReferenceOptions();drawPlot();
@@ -2165,7 +2173,7 @@ async function drawFeatureSpacePlot(){
   renderedPlot=null;by("exportPlot").disabled=true;by("exportComparison").disabled=true;
   by("exportComparison").hidden=true;by("featureSpaceControls").hidden=false;by("plotAxes").hidden=true;
   by("measurementControls").hidden=true;by("referenceControls").hidden=true;
-  by("plotStyles").hidden=true;by("profileScope").hidden=true;by("tapVerdict").hidden=true;by("plotBars").hidden=true;
+  by("plotStyles").hidden=true;by("profileScope").hidden=true;clearReferenceVerdict();by("plotBars").hidden=true;
   by("featureSpaceToggle").setAttribute("aria-pressed","true");
   featureSpaceInputs();showFeatureSpaceLegend(view.featureSpaceClusterCount);
   by("featureSpaceLoadingsPanel").hidden=true;by("featureSpaceExcludedPanel").hidden=true;
@@ -2310,12 +2318,67 @@ async function loadProfileReference(){
     return value;
   }finally{if(profileReferenceRequest?.promise===promise)profileReferenceRequest=null;}
 }
-function profileContextKey(row){
-  return JSON.stringify([row.unit,row.kind,row.sample||"",row.conditions||"",row.source||"",row.region||""]);
+// seriesKey already fixes metric, unit, kind, conditions, source and region.
+// A sample ID identifies a reading, not a new assay. Mirror comparison.series_values:
+// only a numeric summary OR a single ungrouped reading may stand for a candidate.
+function plotCandidates(){
+  const ids=view.plotSelection?.candidateIds;
+  if(!Array.isArray(ids))return project.candidates;
+  const selected=new Set(ids);
+  return project.candidates.filter(candidate=>selected.has(candidate.id));
 }
-// Candidate-level values do not imply a chain. Keep an explicit source target when one exists.
-function candidatePlotRow(summaries,observations){
-  return summaries.length===1?summaries[0]:!summaries.length&&observations.length===1?observations[0]:null;
+function plotReadings(rows,summaries,candidates){
+  const groups=new Map(candidates.map(candidate=>[candidate.id,{candidate,individual:[],summaries:[],blanks:0}]));
+  for(const row of rows){
+    const group=groups.get(row.candidate);
+    if(!group||row.statistic!=="Individual")continue;
+    if(Number.isFinite(row.value))group.individual.push(row);
+    else group.blanks++;
+  }
+  for(const row of summaries){
+    if(row.origin&&Number.isFinite(row.value))groups.get(row.candidate)?.summaries.push(row);
+  }
+  return [...groups.values()];
+}
+function readingLabel(row,display){
+  if(!row.origin)return [row.kind.includes("computed")||row.kind==="Computed"?"Single record":"Individual",
+    row.sample,row.replicate_set].filter(Boolean).join(" · ");
+  const label=[row.statistic==="Reported"?"Reported value":row.origin+" mean",row.replicate_set,
+    row.n==null?"n=unknown":"n="+row.n];
+  for(const type of display?[display]:["SD","SEM"]){
+    const error=row[type.toLowerCase()];
+    if(error!=null)label.push(type+" "+formatPlotValue(error));
+    else if(display&&row.statistic!=="Reported")label.push(type+" unknown");
+  }
+  return label.filter(Boolean).join(" · ");
+}
+function plotOmissions(groups,individual){
+  let missing=0,hidden=0,ambiguous=0,blanks=0;
+  for(const group of groups){
+    blanks+=group.blanks;
+    if(!group.summaries.length&&!group.individual.length)missing++;
+    else if(!(individual?group.individual:group.summaries).length)hidden++;
+    else if(!individual&&group.summaries.length>1)ambiguous++;
+  }
+  if(!hidden&&!ambiguous&&!blanks)return missing?missing+(missing===1?" candidate":" candidates")+" without a plotted value":"";
+  return [hidden&&hidden+(individual?" summary only":" individual only"),ambiguous&&ambiguous+" ambiguous",
+    missing&&missing+" missing",blanks&&blanks+(blanks===1?" blank reading":" blank readings")].filter(Boolean).join(" · ");
+}
+function boxReadings(groups){
+  const boxes=[];
+  for(const {candidate,individual} of groups){
+    const sets=new Map();
+    for(const row of individual){
+      const key=row.replicate_set;
+      if(!sets.has(key))sets.set(key,[]);
+      sets.get(key).push(row);
+    }
+    for(const [set,rows] of sets){
+      const name=candidate.label+(sets.size>1?" · "+(set||"Ungrouped"):"");
+      boxes.push({id:candidate.id,name,rows,box:Boolean(set)&&rows.length>1});
+    }
+  }
+  return boxes;
 }
 function bindCandidateMarkers(box,session,version,decode=data=>data){
   box.removeAllListeners("plotly_click");
@@ -2349,39 +2412,39 @@ function bindCandidateMarkers(box,session,version,decode=data=>data){
 function candidateMarker(row){
   return {candidate:row.candidate,component:row.component,coordinateComponent:row.coordinate_component,feature:row.feature_index};
 }
-function profileSeries(key,rows){
-  const raw=rows.filter(row=>Number.isFinite(row.value));
-  if(!raw.length||new Set(raw.map(profileContextKey)).size!==1)return null;
+function profileSeries(key,rows,candidates){
   const first=rows[0];
-  const summaries=(project?.summaries||[]).filter(row=>seriesKey(row)===key);
+  const summaries=(project.summaries||[]).filter(row=>seriesKey(row)===key);
   const points=new Map();
-  for(const candidate of project?.candidates||[]){
-    const saved=summaries.filter(row=>row.candidate===candidate.id);
-    const observed=rows.filter(row=>row.candidate===candidate.id);
-    const row=candidatePlotRow(saved,observed);
-    if(Number.isFinite(row?.value))points.set(candidate.id,row);
+  let ambiguous=0,missing=0;
+  for(const group of plotReadings(rows,summaries,candidates)){
+    const values=[...group.summaries,...group.individual.filter(row=>!row.replicate_set)];
+    if(values.length===1)points.set(group.candidate.id,values[0]);
+    else if(values.length)ambiguous++;
+    else missing++;
   }
   return {key,metric:first.metric,unit:first.unit,kind:first.kind,conditions:first.conditions||"",
-    source:first.source||"",region:first.region||"",points};
+    source:first.source||"",region:first.region||"",points,ambiguous,missing};
 }
 function profileTapDistribution(reference,series){
   if(!reference||!series||!(["Computed","Sequence computed","Structure computed"].includes(series.kind)))return null;
   return (reference.distributions||[]).find(item=>item.metric.trim().toLowerCase()===series.metric.trim().toLowerCase()&&
-    item.unit.trim().toLowerCase()===series.unit.trim().toLowerCase()&&item.kind.trim().toLowerCase()==="computed"&&
+    item.unit.trim()===series.unit.trim()&&item.kind.trim().toLowerCase()==="computed"&&
     item.conditions===series.conditions&&String(item.region||"").trim()===series.region.trim());
 }
-function profileQuantile(sorted,p){
+function plotQuantile(sorted,p){
   if(!sorted.length)return 0;
   const index=(sorted.length-1)*p,low=Math.floor(index),high=Math.ceil(index);
   return low===high?sorted[low]:sorted[low]+(sorted[high]-sorted[low])*(index-low);
 }
 function formatPlotValue(value){
+  if(value===0)return "0";
   return Number.isFinite(value)?new Intl.NumberFormat("en",{maximumSignificantDigits:4}).format(value):"—";
 }
 function profileClassify(sorted,value){
   if(!sorted.length||!Number.isFinite(value))return null;
   const percentile=Math.max(1,Math.min(99,Math.round(sorted.filter(item=>item<=value).length/sorted.length*100)));
-  const q05=profileQuantile(sorted,.05),q95=profileQuantile(sorted,.95);
+  const q05=plotQuantile(sorted,.05),q95=plotQuantile(sorted,.95);
   return {percentile,zone:value<sorted[0]||value>sorted[sorted.length-1]?"Flag":value<q05||value>q95?"Borderline":"Normal"};
 }
 async function drawProfilePlot(){
@@ -2391,24 +2454,28 @@ async function drawProfilePlot(){
   by("measurementControls").hidden=true;by("referenceControls").hidden=false;
   by("plotStyles").hidden=Boolean(view.xMetric)||!metricGroups.length;
   by("profileScope").hidden=true;by("featureSpaceToggle").setAttribute("aria-pressed","false");
-  by("tapVerdict").hidden=true;
+  clearReferenceVerdict();
   for(const [id,style] of [["plotStyleBar","bar"],["plotStyleBox","box"],["plotStyleDist","dist"],["plotStyleProfile","profile"]])
     by(id).setAttribute("aria-pressed",String(view.plotStyle===style));
   if(!project){by("plotInfo").textContent="Open a project.";return;}
   let reference=null;
   try{reference=await loadProfileReference();}catch(error){if(version!==plotTicket)return;}
   if(version!==plotTicket||project?.session!==session)return;
-  const allSeries=metricGroups.map(([key,rows])=>profileSeries(key,rows)).filter(Boolean)
-    .filter(series=>series.points.size)
+  const candidates=plotCandidates(),selected=selectedComponent()?.candidate;
+  const allSeries=metricGroups.map(([key,rows])=>profileSeries(key,rows,candidates))
     .map(series=>({...series,distribution:profileTapDistribution(reference,series)}));
-  const tapSeries=allSeries.filter(series=>series.distribution);
+  const tapSeries=allSeries.filter(series=>series.distribution&&series.points.size);
   const effectiveAll=!tapSeries.length||view.profileScope==="all";
   const metrics=effectiveAll?allSeries:tapSeries;
   by("profileScope").hidden=!(tapSeries.length>0&&allSeries.length>tapSeries.length&&!view.xMetric);
   by("profileScopeTap").setAttribute("aria-pressed",String(!effectiveAll));
   by("profileScopeAll").setAttribute("aria-pressed",String(effectiveAll));
-  if(!metrics.length){
-    by("plotInfo").textContent="No single-context candidate metrics are available for this profile.";
+  const missing=metrics.reduce((n,series)=>n+series.missing,0);
+  const ambiguous=metrics.reduce((n,series)=>n+series.ambiguous,0);
+  const cells=(count,reason)=>count&&count+" "+reason+(count===1?" cell":" cells");
+  const coverage=[cells(missing,"missing"),cells(ambiguous,"ambiguous")].filter(Boolean).join(" · ");
+  if(!metrics.some(series=>series.points.size)){
+    by("plotInfo").textContent=["No candidate values to plot",coverage].filter(Boolean).join(" · ");
     displayAxes("Percentile / Project range","Metric",0);
     plotDraw=plotDraw.catch(report).then(async()=>{
       if(project?.session!==session||version!==plotTicket)return;
@@ -2419,7 +2486,6 @@ async function drawProfilePlot(){
     });
     await plotDraw;return;
   }
-  const candidates=project.candidates||[],selected=selectedComponent()?.candidate;
   const shapes=[],annotations=[],traces=[];
   if(!effectiveAll&&metrics.length){
     shapes.push(
@@ -2437,7 +2503,11 @@ async function drawProfilePlot(){
   candidates.forEach((candidate,candidateIndex)=>{
     const color=candidateColor(candidate.id),xs=[],ys=[],hovers=[],customdata=[];
     prepared.forEach((series,metricIndex)=>{
-      const row=series.points.get(candidate.id);if(!row)return;
+      const row=series.points.get(candidate.id);
+      if(!row){
+        xs.push(null);ys.push(null);hovers.push(null);customdata.push(null);
+        return;
+      }
       const value=row.value;
       customdata.push(candidateMarker(row));
       let score,tag,zone="";
@@ -2445,13 +2515,13 @@ async function drawProfilePlot(){
         const verdict=profileClassify(series.sorted,value);if(!verdict)return;
         score=verdict.percentile;tag="P"+verdict.percentile;zone=verdict.zone;
       }else{
-        score=series.max>series.min?((value-series.min)/(series.max-series.min))*90+5:50;
-        tag=Math.round(series.max>series.min?((value-series.min)/(series.max-series.min))*100:50)+"%";
+        score=series.max>series.min?((value-series.min)/(series.max-series.min))*100:50;
+        tag=series.max>series.min?Math.round(score)+"%":"no spread";
       }
       const y=metricIndex+(candidates.length>1?(candidateIndex/(candidates.length-1)-.5)*laneSpan:0);
       xs.push(score);ys.push(y);
-      hovers.push([candidate.label,series.metric+" · "+value+(series.unit?" "+series.unit:""),
-        series.distribution?zone+" · "+tag:"Project range · "+tag,series.conditions||"Conditions unknown",series.source].join("<br>"));
+      hovers.push([candidate.label,series.metric+" · "+value+(series.unit?" "+series.unit:""),readingLabel(row),
+        series.distribution?zone+" · "+tag:"Project range · "+tag,series.conditions||"Conditions unknown",series.source].map(safeLabel).join("<br>"));
       if(candidate.id===selected){
         const placeLeft=score>74;
         annotations.push({x:score,y,xref:"x",yref:"y",text:formatPlotValue(value)+(series.distribution?" · "+tag:""),
@@ -2459,23 +2529,29 @@ async function drawProfilePlot(){
           bgcolor:themeColor("--surface"),borderpad:1});
       }
     });
-    if(xs.length)traces.push({type:"scatter",mode:"lines+markers",name:candidate.label,showlegend:candidates.length<=6,
+    if(xs.some(Number.isFinite))traces.push({type:"scatter",mode:"lines+markers",connectgaps:false,name:candidate.label,showlegend:candidates.length<=6,
       opacity:(candidates.length>4&&candidate.id!==selected)?0.28:1,x:xs,y:ys,text:hovers,customdata,
       line:{color,width:candidate.id===selected?2.5:candidates.length>4?1:1.4},
       marker:{color,size:candidate.id===selected?10:candidates.length>4?7:8,symbol:"diamond",
         line:{color:themeColor("--text-main"),width:candidate.id===selected?1.5:.6}},hovertemplate:"%{text}<extra></extra>"});
   });
-  const muted=themeColor("--text-muted"),grid=themeColor("--line");
+  const grid=themeColor("--line");
   const layout={autosize:true,margin:{l:120,r:18,t:12,b:34},showlegend:candidates.length<=6,dragmode:false,
-    xaxis:{title:{text:effectiveAll?"Range (%)":"TAP-2 percentile"},range:[0,100],automargin:true,gridcolor:grid},
+    xaxis:{title:{text:effectiveAll?(tapSeries.length?"TAP-2 percentile / Project range (%)":"Project range (%)"):"TAP-2 percentile"},
+      range:effectiveAll?[-3,103]:[0,100],automargin:true,gridcolor:grid},
     yaxis:{title:{text:""},tickmode:"array",tickvals:prepared.map((_,i)=>i),
-      ticktext:prepared.map(series=>[series.metric,series.unit].filter(Boolean).join(" · ")),range:[prepared.length-.45,-.55],automargin:true,gridcolor:grid},
+      ticktext:prepared.map((series,index)=>{
+        const duplicate=prepared.some(other=>other!==series&&other.metric===series.metric&&other.unit===series.unit);
+        const basis=effectiveAll&&tapSeries.length?(series.distribution?"TAP-2":"Project"):"";
+        return safeLabel([series.metric,series.unit,duplicate?"#"+(index+1):"",basis].filter(Boolean).join(" · "));
+      }),range:[prepared.length-.45,-.55],automargin:true,gridcolor:grid},
     shapes,annotations,font:{color:themeColor("--text-main")},paper_bgcolor:themeColor("--surface"),plot_bgcolor:themeColor("--subtle")};
   const description=[
-    reference?.dataset?.title||reference?.dataset?.version||"No local reference package",
-    !tapSeries.length?"Profile coordinates use the loaded Project candidate range.":effectiveAll?"Profile coordinates use TAP-2 percentiles where matched; other metrics use the loaded Project candidate range.":"Profile coordinates are percentiles within matched TAP-2 reference distributions.",
-    "Reference percentiles describe cohort position only; they are not clinical risk estimates.",
-    ...prepared.map(series=>[series.metric,series.unit,series.kind,series.conditions,series.source,
+    ...(tapSeries.length?[reference.dataset?.title||reference.dataset?.version||"TAP-2",
+      "Matched percentiles describe cohort position, not clinical risk."]:[]),
+    ...(effectiveAll?["Project range uses the plotted candidates; constant series are centered."]:[]),
+    ...prepared.map((series,index)=>["#"+(index+1),series.metric,series.unit,series.kind,series.conditions,series.source,
+      series.points.size+" shown",series.missing+" missing",series.ambiguous+" ambiguous",
       series.distribution?"Reference · "+series.distribution.label+" · n="+series.distribution.n:"Project range"].filter(Boolean).join(" · "))
   ];
   plotDraw=plotDraw.catch(report).then(async()=>{
@@ -2484,10 +2560,9 @@ async function drawProfilePlot(){
     if(version!==plotTicket)return;
     bindCandidateMarkers(box,session,version);
     by("exportPlot").disabled=!traces.length;
-    by("plotInfo").textContent=prepared.length+" metrics · "+candidates.length+" candidates · "+
-      (!tapSeries.length?"Project-range normalization":effectiveAll?"TAP-2 percentiles for matched metrics; other metrics use Project range":"matched TAP-2 cohort percentiles")+
-      (reference?" · "+(reference.dataset?.title||reference.dataset?.version||"reference"):" · local reference unavailable");
-    displayAxes(effectiveAll?"Percentile / Project range":"TAP-2 percentile","Metric",candidates.length);
+    by("plotInfo").textContent=[prepared.length+" series",traces.length+"/"+candidates.length+" candidates",coverage]
+      .filter(Boolean).join(" · ");
+    displayAxes("Metric",layout.xaxis.title.text,0);
     renderedPlot=traces.length?{traces,layout,session,version,description,candidates:null}:null;
   });
   await plotDraw;
@@ -2495,80 +2570,83 @@ async function drawProfilePlot(){
 function histogramBins(values,count=22){
   if(!values.length)return [];
   const min=Math.min(...values),max=Math.max(...values),span=max-min;
-  const width=span?span/count:Math.max(Math.abs(min)*.02,1);
+  if(!span){
+    const radius=Math.max(Math.abs(min)*.01,.5);
+    return [{left:min-radius,right:min+radius,count:values.length}];
+  }
+  const width=span/count;
   const bins=Array.from({length:count},(_,i)=>({left:min+i*width,right:min+(i+1)*width,count:0}));
-  for(const value of values){const index=span?Math.min(count-1,Math.floor((value-min)/width)):0;bins[index].count++;}
+  for(const value of values){const index=Math.min(count-1,Math.floor((value-min)/width));bins[index].count++;}
   return bins;
 }
 async function drawLocalDistributionPlot(){
   const version=++plotTicket,session=project?.session,box=by("plot"),series=metricGroups.find(([key])=>key===view.metric);
   renderedPlot=null;by("exportPlot").disabled=true;by("exportComparison").hidden=true;by("exportComparison").disabled=true;
-  by("featureSpaceControls").hidden=true;by("plotAxes").hidden=true;by("measurementControls").hidden=true;
+  by("featureSpaceControls").hidden=true;by("plotAxes").hidden=false;by("measurementControls").hidden=!series;
+  by("metricAxisLabel").textContent="Metric";by("xlabel").hidden=true;by("measureView").hidden=true;
   by("referenceControls").hidden=false;by("profileScope").hidden=true;by("plotStyles").hidden=!series||Boolean(view.xMetric);
-  by("featureSpaceToggle").setAttribute("aria-pressed","false");by("tapVerdict").hidden=true;
+  by("featureSpaceToggle").setAttribute("aria-pressed","false");clearReferenceVerdict();
   for(const [id,style] of [["plotStyleBar","bar"],["plotStyleBox","box"],["plotStyleDist","dist"],["plotStyleProfile","profile"]])
     by(id).setAttribute("aria-pressed",String(view.plotStyle===style));
   if(!series){by("plotInfo").textContent="Choose a metric to show its distribution.";return;}
   const [key,rows]=series;
-  if(new Set(rows.map(profileContextKey)).size!==1){
-    by("plotInfo").textContent="This metric contains multiple measurement contexts; one context is required for a distribution.";
-    displayAxes("Observations per bin","",0);
-    plotDraw=plotDraw.catch(report).then(async()=>{
-      if(project?.session!==session||version!==plotTicket)return;
-      await Plotly.react(box,[],{autosize:true,margin:{l:48,r:10,t:8,b:38},
-        paper_bgcolor:themeColor("--surface"),plot_bgcolor:themeColor("--subtle")},{displayModeBar:false,responsive:true});
-    });
-    await plotDraw;return;
-  }
-  const finite=rows.filter(row=>Number.isFinite(row.value));
-  const selection=new Set(Array.isArray(view.plotSelection?.candidateIds)?view.plotSelection.candidateIds:project.candidates.map(c=>c.id));
-  const values=finite.filter(row=>selection.has(row.candidate)).map(row=>row.value),bins=histogramBins(values);
-  const summaryRows=(project.summaries||[]).filter(row=>seriesKey(row)===key);
+  const candidates=plotCandidates();
+  const {points:eligible,missing,ambiguous}=profileSeries(key,rows,candidates);
   const points=[];
-  for(const candidate of project.candidates){
-    if(!selection.has(candidate.id))continue;
-    const summaries=summaryRows.filter(row=>row.candidate===candidate.id);
-    const observed=finite.filter(row=>row.candidate===candidate.id);
-    const row=candidatePlotRow(summaries,observed);
-    if(Number.isFinite(row?.value))points.push({candidate,value:row.value,marker:candidateMarker(row)});
+  for(const candidate of candidates){
+    const row=eligible.get(candidate.id);
+    if(row)points.push({candidate,value:row.value,marker:candidateMarker(row),basis:readingLabel(row)});
   }
+  const bins=histogramBins(points.map(point=>point.value));
   const color=themeColor("--accent"),grid=themeColor("--line"),label=metricLabel(rows[0]);
   const traces=[];
-  if(bins.length)traces.push({type:"bar",name:"Project observations",x:bins.map(bin=>(bin.left+bin.right)/2),
+  if(bins.length)traces.push({type:"bar",name:"Project candidates",x:bins.map(bin=>(bin.left+bin.right)/2),
     y:bins.map(bin=>bin.count),width:bins.map(bin=>(bin.right-bin.left)*.88),marker:{color,opacity:.7},
     customdata:bins.map(bin=>[bin.left,bin.right,bin.count]),hovertemplate:"%{customdata[0]:.5g}–%{customdata[1]:.5g} · n=%{customdata[2]}<extra>Project</extra>"});
   if(points.length)traces.push({type:"scatter",mode:"markers",name:"Candidates",x:points.map(point=>point.value),
     y:points.map((_,index)=>.035+.09*(index%5)),yaxis:"y2",customdata:points.map(point=>point.marker),
-    text:points.map(point=>safeLabel(point.candidate.label)),
+    text:points.map(point=>safeLabel(point.candidate.label+" · "+point.basis)),
     marker:{size:points.map(point=>point.candidate.id===selectedComponent()?.candidate?11:9),
       color:points.map(point=>candidateColor(point.candidate.id)),line:{width:1,color:themeColor("--text-main")}},
     hovertemplate:"%{text} · %{x}<extra>Candidate</extra>"});
   const layout={autosize:true,margin:{l:48,r:10,t:8,b:38},xaxis:{title:{text:label},automargin:true,gridcolor:grid},
-    yaxis:{title:{text:"Observations per bin"},rangemode:"tozero",automargin:true,gridcolor:grid},
+    yaxis:{title:{text:"Candidates per bin"},rangemode:"tozero",automargin:true,gridcolor:grid},
     yaxis2:{overlaying:"y",side:"right",range:[0,1],visible:false,fixedrange:true,showgrid:false,zeroline:false},
     bargap:.06,showlegend:false,dragmode:false,font:{color:themeColor("--text-main")},
     paper_bgcolor:themeColor("--surface"),plot_bgcolor:themeColor("--subtle")};
   plotDraw=plotDraw.catch(report).then(async()=>{
     if(project?.session!==session||version!==plotTicket)return;
-    await Plotly.react(box,traces,layout,{displayModeBar:false,responsive:true});
+    const screenLayout={...layout,margin:{l:42,r:10,t:8,b:28},
+      xaxis:{...layout.xaxis,title:undefined},yaxis:{...layout.yaxis,title:undefined}};
+    await Plotly.react(box,traces,screenLayout,{displayModeBar:false,responsive:true});
     if(version!==plotTicket)return;
     bindCandidateMarkers(box,session,version);
     const context=rows[0];
-    by("plotInfo").textContent=values.length+" numeric observations · "+points.length+" candidate values · "+
-      [context.conditions||"conditions unknown",context.source||"source unknown"].join(" · ");
-    displayAxes("Observations per bin",label,values.length);
+    const coverage=[points.length+(points.length===1?" candidate value":" candidate values"),
+      missing&&missing+" missing",ambiguous&&ambiguous+" ambiguous"].filter(Boolean).join(" · ");
+    by("plotInfo").textContent=[coverage,context.conditions||"conditions unknown",context.source||"source unknown"].join(" · ");
+    displayAxes("Candidates per bin",label,points.length);
     by("exportPlot").disabled=!traces.length;
     renderedPlot=traces.length?{traces,layout,session,version,
       description:[label,context.kind,context.conditions||"Conditions unknown",context.source||"Source unknown",
-        "Local Project values; no external cohort comparison."],
+        coverage,"One candidate value per bin entry. No external cohort comparison."],
       candidates:points.map(point=>({name:point.candidate.label,value:point.value}))}:null;
   });
   await plotDraw;
 }
+function clearReferenceVerdict(){
+  const verdict=by("tapVerdict");
+  verdict.textContent="";verdict.removeAttribute("data-zone");verdict.removeAttribute("title");verdict.hidden=true;
+}
 function drawPlot(){
   if(view?.featureSpace){drawFeatureSpacePlot().catch(report);return;}
   if(view?.plotStyle==="profile"){drawProfilePlot().catch(report);return;}
-  if(view?.plotStyle==="dist"&&!view?.referenceDistribution){drawLocalDistributionPlot().catch(report);return;}
+  const metric=metricGroups.find(([key])=>key===view?.metric);
+  const selectedReference=(project?.reference_distributions||[]).find(r=>r.key===view?.referenceDistribution);
+  const paused=selectedReference&&!referenceFitsAxis(selectedReference,metric?.[1][0]);
+  if(view?.plotStyle==="dist"&&metric&&(!view.referenceDistribution||paused)){
+    drawLocalDistributionPlot().catch(report);return;
+  }
   by("featureSpaceControls").hidden=true;by("plotAxes").hidden=false;
   by("plotStyles").hidden=!project||!metricGroups.some(([key])=>key===view.metric)||Boolean(view.xMetric);
   by("profileScope").hidden=true;
@@ -2580,13 +2658,11 @@ function drawPlot(){
   by("exportPlot").disabled=true;
   by("exportComparison").disabled=true;
   const item=selectedComponent(), selected=item?.candidate;
-  const metric=metricGroups.find(([key])=>key===view.metric);
-  const referenceMode=view.plotStyle==="dist"&&Boolean(view.referenceDistribution);
+  const referenceMode=view.plotStyle==="dist"&&Boolean(view.referenceDistribution)&&!paused;
   const boxMode=Boolean(metric)&&view.plotStyle==="box"&&!view.xMetric;
-  const selectedReference=(project?.reference_distributions||[]).find(r=>r.key===view.referenceDistribution);
-  let points=[],axis="",missing=0,traces=[],boxGroups=null,boxSource="",boxIssue="";
-  const summaries=selectedSummaries();
-  const hasSummaries=summaries.some(r=>r.origin);
+  let points=[],axis="",traces=[],boxGroups=null;
+  const groups=metric&&!referenceMode&&!view.xMetric?plotReadings(metric[1],selectedSummaries(),plotCandidates()):[];
+  const hasSummaries=groups.some(group=>group.summaries.length);
   const display=hasSummaries ? (view.measureView||"SD") : "individual";
   by("measurementControls").hidden=!metric;
   by("referenceControls").hidden=!project;
@@ -2614,7 +2690,9 @@ function drawPlot(){
       y:bins.map(b=>b.count),width:bins.map(b=>b.right-b.left),
       customdata:bins.map(b=>[b.left,b.right,b.count]),marker:{color:themeColor("--accent"),opacity:.68},
       hovertemplate:"%{customdata[0]:.5g}–%{customdata[1]:.5g} · n=%{customdata[2]}<extra>Reference</extra>"};
-    const candidatePairs=(result?.pairs||[]).filter(p=>p.included);
+    const scope=new Set(plotCandidates().map(candidate=>candidate.id));
+    const pairs=(result?.pairs||[]).filter(pair=>scope.has(pair.id));
+    const candidatePairs=pairs.filter(pair=>pair.included);
     points=candidatePairs.map((pair,index)=>({key:pair.id,name:pair.label,x:pair.value,
       y:.035+(.095*(index%5)),label:pair.basis+(result.conditions_match?"":" · conditions differ · value only"),
       component:pair.component||""}));
@@ -2630,7 +2708,7 @@ function drawPlot(){
     if(bins.length)traces.push(histogram);
     if(points.length)traces.push(candidateTrace);
     chartHasData=Boolean(bins.length);
-    const included=result?.n_candidates||0, excluded=result?.n_excluded||0;
+    const included=candidatePairs.length,excluded=pairs.length-included;
     by("plotInfo").textContent=data?
       "n="+data.n+" numeric / "+data.members_total+" reference members · "+data.missing+" missing · "+included+" candidate values shown · "+excluded+" excluded"+
         (result.conditions_match?" · conditions match":view.includeConditionMismatch?" · differing conditions included":" · differing conditions excluded"):
@@ -2664,65 +2742,38 @@ function drawPlot(){
     axis=metricLabel(metric[1][0]);
     xTitle="";
   }else if(boxMode&&metric){
-    const rows=metric[1],selectedIds=new Set(Array.isArray(view.plotSelection?.candidateIds)?view.plotSelection.candidateIds:(project?.candidates||[]).map(c=>c.id));
-    axis=metricLabel(rows[0]);
-    if(new Set(rows.map(profileContextKey)).size!==1){
-      boxIssue="This metric contains multiple measurement contexts; one context is required for a box plot.";
-      boxGroups=[];
-    }else{
-      const individual=rows.filter(row=>row.statistic==="Individual"&&Number.isFinite(row.value));
-      const useIndividual=individual.length>0,sourceRows=useIndividual?individual:summaries.filter(row=>Number.isFinite(row.value));
-      boxSource=useIndividual?"individual observations":"summary values";
-      boxGroups=(project?.candidates||[]).filter(candidate=>selectedIds.has(candidate.id)).map(candidate=>({
-        id:candidate.id,name:candidate.label,values:sourceRows.filter(row=>row.candidate===candidate.id).map(row=>row.value),
-      })).filter(group=>group.values.length);
-      points=boxGroups.flatMap(group=>group.values.map(value=>({key:group.id,name:group.name,y:value})));
-      missing=(project?.candidates||[]).filter(candidate=>selectedIds.has(candidate.id)&&!boxGroups.some(group=>group.id===candidate.id)).length;
-      const summary=referenceComparison?.reference?.key===view.referenceDistribution&&referenceComparison.conditions_match
-        ?referenceComparison.reference_summary:null;
-      if(summary?.n){
-        const fill=themeColor("--accent");
-        layout.shapes=[
-          {type:"rect",xref:"paper",yref:"y",x0:0,x1:1,y0:summary.q05,y1:summary.q95,fillcolor:"rgba(16,185,129,.10)",line:{color:fill,width:.8,dash:"dot"},layer:"below"},
-          {type:"rect",xref:"paper",yref:"y",x0:0,x1:1,y0:summary.q25,y1:summary.q75,fillcolor:"rgba(16,185,129,.12)",line:{width:0},layer:"below"},
-          {type:"line",xref:"paper",yref:"y",x0:0,x1:1,y0:summary.median,y1:summary.median,line:{color:fill,width:1.2,dash:"dash"},layer:"below"},
-        ];
-      }
+    axis=metricLabel(metric[1][0]);
+    boxGroups=boxReadings(groups);
+    points=boxGroups.flatMap(group=>group.rows.map(row=>({key:group.id,name:group.name,y:row.value})));
+    const summary=referenceComparison?.reference?.key===view.referenceDistribution&&referenceComparison.conditions_match
+      ?referenceComparison.reference_summary:null;
+    if(summary?.n&&points.length){
+      const fill=themeColor("--accent");
+      layout.shapes=[
+        {type:"rect",xref:"paper",yref:"y",x0:0,x1:1,y0:summary.q05,y1:summary.q95,fillcolor:"rgba(16,185,129,.10)",line:{color:fill,width:.8,dash:"dot"},layer:"below"},
+        {type:"rect",xref:"paper",yref:"y",x0:0,x1:1,y0:summary.q25,y1:summary.q75,fillcolor:"rgba(16,185,129,.12)",line:{width:0},layer:"below"},
+        {type:"line",xref:"paper",yref:"y",x0:0,x1:1,y0:summary.median,y1:summary.median,line:{color:fill,width:1.2,dash:"dash"},layer:"below"},
+      ];
     }
   }else if(metric){
-    const rows=metric[1];
-    if(display==="individual"){
-      points=rows.filter(r=>r.statistic==="Individual"&&r.value!==null)
-        .map(r=>({key:r.candidate,component:r.component||"",feature:r.feature_index,coordinateComponent:r.coordinate_component,name:owner(r.candidate),
-          y:r.value,label:r.sample||r.kind}));
-    }else{
-      points=summaries.filter(r=>r.value!==null).map(r=>{
-        const err=display==="SD"?r.sd:r.sem;
-        const label=[r.statistic==="Reported"?"Reported value":r.origin+" mean",r.replicate_set,
-          r.n==null?(r.statistic==="Reported"?"":"n=unknown"):"n="+r.n,
-          err==null?(r.statistic==="Reported"?"":display+" unknown"):display+" "+err].filter(Boolean).join(" · ");
-        return {key:r.candidate,name:owner(r.candidate),y:r.value,error:err,label};
-      });
+    axis=metricLabel(metric[1][0]);
+    for(const {candidate,individual,summaries} of groups){
+      if(display==="individual"){
+        for(const row of individual)points.push({key:candidate.id,component:row.component||"",feature:row.feature_index,
+          coordinateComponent:row.coordinate_component,name:candidate.label,y:row.value,label:readingLabel(row)});
+      }else if(summaries.length===1){
+        const row=summaries[0];
+        points.push({key:candidate.id,name:candidate.label,y:row.value,error:row[display.toLowerCase()],label:readingLabel(row,display)});
+      }
     }
-    missing=(project?.candidates||[]).filter(c=>!points.some(p=>p.key===c.id)).length;
-    axis=metricLabel(rows[0]);
   }else{
     const kind=view.metric;
     points=(project?.components||[]).filter(c=>c.kind===kind).map(c=>({key:c.candidate,component:c.id,name:owner(c.candidate),y:c.size,label:c.label}));
     axis=kind==="DNA"?"Length (nt)":"Length (aa)";
   }
-  if(Array.isArray(view.plotSelection?.candidateIds)){
+  if(!metric&&Array.isArray(view.plotSelection?.candidateIds)){
     const selectedCandidates=new Set(view.plotSelection.candidateIds);
     points=points.filter(point=>selectedCandidates.has(point.key));
-    if(!referenceMode&&metric&&!view.xMetric){
-      missing=view.plotSelection.candidateIds.filter(id=>!points.some(point=>point.key===id)).length;
-    }
-    if(referenceMode&&referenceComparison?.reference?.key===view.referenceDistribution){
-      const data=referenceComparison.reference;
-      by("plotInfo").textContent=data.n+" numeric / "+data.members_total+" reference members · "+data.missing+
-        " missing · "+points.length+" selected candidate values shown"+
-        (referenceComparison.conditions_match?" · conditions match":view.includeConditionMismatch?" · differing conditions included":" · differing conditions excluded");
-    }
   }
   if(!referenceMode&&!boxMode){
     const plotted=new Set(points.map(p=>p.key));
@@ -2735,13 +2786,20 @@ function drawPlot(){
       hovertemplate:"%{customdata[2]} · %{customdata[3]}<br>%{y}<extra></extra>"};
     by("plotBars").hidden=true;
     by("plotBars").setAttribute("aria-pressed","false");
-    if(view.plotStyle==="bar"&&metric&&!view.xMetric&&points.length){trace.type="bar";delete trace.mode;delete trace.marker.size;}
+    // Overlapping bars on a repeated candidate obscure individual readings.
+    if(view.plotStyle==="bar"&&metric&&!view.xMetric&&points.length&&plotted.size===points.length){
+      trace.type="bar";delete trace.mode;delete trace.marker.size;
+      if(points.some(point=>point.y===0)){
+        trace.text=points.map(point=>point.y===0?"0":"");
+        trace.textposition="outside";
+      }
+    }
     layout={...layout,xaxis:{...layout.xaxis,type:"category",categoryorder:"array",categoryarray:labels,
       tickmode:"array",tickvals:labels,ticktext:labels.map(k=>safeLabel(owner(k)))}};
     const valueLabel=metric?.[1][0].kind==="Structure computed"?" structure values":
       metric?.[1][0].kind==="Sequence computed"?" sequence values":display==="individual"?" observations":" summary values";
-    by("plotInfo").textContent=metric?points.length+valueLabel+" · "+missing+
-      (missing===1?" candidate":" candidates")+" without a plotted value":"";
+    by("plotInfo").textContent=metric?[points.length+(points.length===1?valueLabel.slice(0,-1):valueLabel),
+      plotOmissions(groups,display==="individual")].filter(Boolean).join(" · "):"";
     if(metric&&view.xMetric){
       const [name,unit]=JSON.parse(view.xMetric);
       const xSeries=metricGroups.find(([key])=>key===view.xMetric)?.[1]?.[0];
@@ -2791,34 +2849,42 @@ function drawPlot(){
     by("plotBars").hidden=true;by("plotBars").setAttribute("aria-pressed","false");
     by("exportReference").disabled=!referenceComparison||referenceComparison.reference.key!==view.referenceDistribution;
     by("referenceDetails").disabled=!referenceComparison||referenceComparison.reference.key!==view.referenceDistribution;
-    const shown=boxGroups||[], selectedSet=new Set(points.map(point=>point.key));
-    for(const group of shown){
-      if(!selectedSet.has(group.id))continue;
+    // The bundled Plotly Basic build has no box trace. Draw the same linear
+    // quartiles and min–max whiskers as Web, leaving each reading clickable.
+    const shapes=layout.shapes??=[];
+    for(const [index,group] of boxGroups.entries()){
       const color=candidateColor(group.id),selectedNow=group.id===selected;
-      if(group.values.length>1){
-        traces.push({type:"box",name:group.name,x:Array(group.values.length).fill(group.id),y:group.values,
-          boxpoints:"outliers",jitter:0,marker:{color,size:selectedNow?6:4},line:{color,width:selectedNow?2:1.2},
-          customdata:Array.from({length:group.values.length},()=>[group.id,"",group.name]),
-          hovertemplate:"%{customdata[2]} · %{y}<extra>Observation range</extra>"});
-      }else{
-        traces.push({type:"scatter",mode:"markers",name:group.name,x:[group.id],y:group.values,
-          marker:{color,size:selectedNow?11:8,symbol:"diamond",line:{color:themeColor("--text-main"),width:selectedNow?1.5:.8}},
-          customdata:[[group.id,"",group.name]],hovertemplate:"%{customdata[2]} · %{y}<extra>Single value</extra>"});
+      const values=group.rows.map(row=>row.value);
+      let summary="";
+      if(group.box){
+        const sorted=[...values].sort((a,b)=>a-b);
+        const q1=plotQuantile(sorted,.25),median=plotQuantile(sorted,.5),q3=plotQuantile(sorted,.75);
+        const style={xref:"x",yref:"y",layer:"below",line:{color,width:selectedNow?2:1.2}};
+        shapes.push(
+          {...style,name:"Reading range",type:"line",x0:index,x1:index,y0:sorted[0],y1:sorted.at(-1)},
+          {...style,name:"Reading quartiles",type:"rect",x0:index-.2,x1:index+.2,y0:q1,y1:q3,fillcolor:color+"33"},
+          {...style,name:"Reading median",type:"line",x0:index-.2,x1:index+.2,y0:median,y1:median}
+        );
+        summary="<br>n="+sorted.length+" · Min / Q1 / Median / Q3 / Max<br>"+
+          [sorted[0],q1,median,q3,sorted.at(-1)].map(formatPlotValue).join(" / ");
       }
+      traces.push({name:safeLabel(group.name),type:"scatter",mode:"markers",x:values.map(()=>index),y:values,
+        customdata:group.rows.map(row=>[group.id,row.component||"",safeLabel(group.name),safeLabel(readingLabel(row)),
+          row.feature_index,row.coordinate_component]),
+        marker:{color,size:selectedNow?10:8,symbol:group.box?"circle":"diamond",
+          line:{color:themeColor("--text-main"),width:selectedNow?1.5:.8}},
+        hovertemplate:"%{customdata[2]} · %{y}<br>%{customdata[3]}"+summary+"<extra></extra>"});
     }
-    const ordered=shown.filter(group=>selectedSet.has(group.id));
-    layout={...layout,xaxis:{...layout.xaxis,type:"category",categoryorder:"array",categoryarray:ordered.map(group=>group.id),
-      tickmode:"array",tickvals:ordered.map(group=>group.id),ticktext:ordered.map(group=>safeLabel(group.name))}};
+    layout.xaxis={...layout.xaxis,type:"linear",range:[-.5,Math.max(1,boxGroups.length)-.5],zeroline:false,showgrid:false,
+      tickmode:"array",tickvals:boxGroups.map((_,i)=>i),ticktext:boxGroups.map(group=>safeLabel(group.name))};
     const summary=referenceComparison?.reference?.key===view.referenceDistribution&&referenceComparison.conditions_match
       ?referenceComparison.reference_summary:null;
     const referenceLabel=selectedReference?.dataset?.title||selectedReference?.label||"Reference";
-    by("plotInfo").textContent=boxIssue||points.length+" "+boxSource+" · "+missing+
-      (missing===1?" candidate":" candidates")+" without a plotted value"+
-      (summary?" · "+referenceLabel+" 5th–95th corridor · n="+summary.n:view.referenceDistribution?" · Reference conditions do not match":"");
+    const readings=points.length===1?"1 individual observation":points.length+" individual observations";
+    by("plotInfo").textContent=[points.length?readings:"No individual readings",
+      plotOmissions(groups,true),summary&&points.length?referenceLabel+" 5th–95th corridor · n="+summary.n:
+        selectedReference&&!paused&&selectedReference.conditions!==metric[1][0].conditions?"Reference conditions do not match":""].filter(Boolean).join(" · ");
     chartHasData=traces.length>0;
-    renderedPlot=traces.length?{traces,layout,session,version,reference:false,
-      description:[metricLabel(metric[1][0]),"Candidate distributions",by("plotInfo").textContent],
-      candidates:points.map(point=>({name:point.name,value:point.y}))}:null;
   }else{
     by("plotBars").hidden=true;
     by("plotBars").setAttribute("aria-pressed","false");
@@ -2831,7 +2897,11 @@ function drawPlot(){
   const compared=referenceComparison?.reference?.key===view.referenceDistribution?referenceComparison:null;
   const selectedPair=compared?.pairs?.find(pair=>pair.id===selected);
   const tapSummary=compared?.reference_summary;
-  if(compared?.conditions_match&&selectedPair?.included&&selectedPair.zone&&selectedPair.percentile!=null&&tapSummary?.n){
+  // The comparison may rank a mean. Do not attach that rank to its constituent readings.
+  const selectedPoints=points.filter(point=>point.key===selected);
+  const shown=selectedPoints.length===1?(referenceMode?selectedPoints[0].x:selectedPoints[0].y):null;
+  if(compared?.conditions_match&&selectedPair?.included&&shown===selectedPair.value&&
+    selectedPair.zone&&selectedPair.percentile!=null&&tapSummary?.n){
     const referenceName=compared.reference.dataset?.title||compared.reference.label||"Reference";
     verdict.textContent=owner(selectedPair.id)+" · "+referenceName+" "+selectedPair.zone+" · P"+selectedPair.percentile+
       " · n="+tapSummary.n+" · conditions match";
@@ -2841,7 +2911,7 @@ function drawPlot(){
       " · "+compared.reference.label;
     verdict.hidden=false;
   }else{
-    verdict.textContent="";verdict.removeAttribute("data-zone");verdict.removeAttribute("title");verdict.hidden=true;
+    clearReferenceVerdict();
   }
   if(compared&&!compared.conditions_match&&compared.condition_mismatch_included&&!view.xMetric){
     by("plotInfo").textContent+=referenceMode||boxMode?" · values only":" · conditions differ · values only";
@@ -2876,8 +2946,8 @@ function drawPlot(){
           ];
         }else{
           const selectedMetric=metric?metricLabel(yRow)+" · "+yKind:by("metric").selectedOptions[0]?.text;
-          description=[selectedMetric,by("measureView").selectedOptions[0]?.text,
-            by("plotInfo").textContent,"Full source records and conditions · Results CSV"];
+          description=[selectedMetric,boxMode?"Individual readings by replicate set · linear quartiles · min–max whiskers":by("measureView").selectedOptions[0]?.text,
+            by("plotInfo").textContent,yRow?.conditions,yRow?.source,"Full source records · Results CSV"];
         }
         renderedPlot={traces,layout,session,version,description:description.filter(Boolean),reference:false,
           scatter:Boolean(view.xMetric),candidates};
