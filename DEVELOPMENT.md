@@ -2913,3 +2913,19 @@ WebView2 158.0.4370.61のソース版GUI再走でBar/Box/Dist/Profile、3配列s
 - 候補点の選択を共通化し、対象 ID があるときはそれを優先し、曖昧な複数の構成要素から先頭を勝手に選ばない。同梱例を基にした合成データ（共通の測定条件、5% と 12.5%）で Bar / Box / ローカル Dist / Profile の A・B 間の Peptide 選択を確認。ビンは選択対象外。Dist の B と Profile の A をそれぞれ別の Desktop セッションで .ais から復元し、A の配列位置2、構造の鎖 A・残基 10A、比較相手、指標、表示形式を照合した。参照 Dist でも候補点を選択し、PNG 生成を確認した。
 - Linux / Python 3.12.16、書込可能な試験用データ領域とプロキシ用 socksio を使用。`python -B tests/run_suite.py` は変更前383件、変更後384件成功（6.25秒、既存プラグインの非推奨警告1件）。Web は Node 24、`npm run lint`、`npm run build`、`node --import tsx --test src/domain/webviewEngine.test.ts`（9件、変更前7件）成功。`node --check antibody_insight/ui/workbench.js`、`git diff --check` 成功。
 - 画面確認は Chromium 158 と Playwright で Web ビルドおよび Python ソース UI を操作。後者はテスト用ブリッジで Desktop / WindowAPI を呼び出し、追加した `tests/reference_replay.py` の Plot 部分も確認した。Windows WebView2、ネイティブのファイル選択、配布版、研究者受入は未確認。Stack の整列差と測定要約値の扱いは変更していない。
+
+## 2026-12-15 研究データ表示の再検証（PR #3 の変更を含む作業コピー）
+
+**変更前の確認条件：**
+
+- Q28/28-1/30、R-17/18/27、AC-09/10/17、V-04/12/17。両版で同梱例の個別値 0, 2, 4 AU（別の sample ID、同じ Run 1）と、個別値がなく平均 5 AU・SEM 0.5・n 不明の候補を比較する。個別値だけを数える Bar / Box と、候補単位の Dist / Profile を区別し、別条件・別単位・複数の代表値・欠測のある場合も確認する。対象 ID、単位、元の値と .ais 再開を照合し、保存形式や計算条件は変更しない。
+- Q1/2/5/19/29、R-08/19/22、AC-01/02、V-07/09/17。Web の Stack で ACDEFG / ACDMEFG / ACDFG を基準配列と比較し、挿入と欠失がそれぞれ1、置換0で、挿入列の後もクリック位置が元の配列と一致することを確認する。ギャップ、番号付け、長い入力も対象とする。
+
+**実測と判断：**
+
+- 変更前は同じ測定で sample ID が違うだけで Web の系列が分かれ、Python も同梱の Demo signal と Example recovery で Box / Dist / Profile を表示できなかった。変更後は単位（大文字小文字を含む）・種類・条件・出典の違いを保ちつつ、sample ID は読取値に付けておく。別の反復群や、群を指定していない複数の測定を一つの平均にはしない。Web の異なる単位・条件の列には理由を表示し、数値での並べ替えを無効にした。CSV では反復群、統計量、n、SD、SEM を保持し、ラベルが他の候補や ID と衝突する場合は ID を使う。
+- 両版とも個別 0, 2, 4 AU と、報告平均 5 AU（SEM 0.5、n 不明）の同梱例で、個別表示と Box は前者の3点だけ、Dist は 2 と 5 の候補2件。Python の同梱 Plotly Basic は box 指定を受けても折れ線しか描画しなかったため、Web と同じ線形補間による四分位と最小・最大のひげを図形で描く。実際の SVG で 0 / 1 / 2 / 3 / 4 に対応する箱と線、個別3点を確認し、中央の点から Example B / Peptide → Example A / Peptide へ移動。合成した測定参照群 0〜4 では平均 2 の P60 を個別3点・Box に表示せず、平均と参照 Dist にだけ表示する。
+- A=個別10、B=報告平均20（n=5）、C=欠測では、個別・Box は A だけ、要約は B だけ、候補単位では A と B。Python は絞り込み後の候補数も照合。664件の TAP-2 参照を選んだまま別指標へ移ると読込中で止まっていた。変更後は参照を一時停止して回収率 0 / 12.5 % を表示し、元の指標に戻ると同じ参照を復元する。別条件で表示を許可した値は無判定のまま。Excel・PNG、参照ファイルの復元と .ais 再開も確認した。
+- Web Stack は従来の6列ではなく7列（ACD-EFG / ACDMEFG / ACD--FG）で、挿入1、欠失1、置換0。E4 ↔ E5、F5 ↔ F4 は元位置に対応し、ギャップや同点の対応先を推定しない。C098 / C099 の例で IMGT と Kabat、未採番の3本目を足したときの列と3D表示を確認した。既存の Python 整列と未採番の合成例 5,244 組（同点 2,543 組）を比較し経路・一意性の相違なし。これは基準配列に対する独立の整列であり、多重整列の最適性や欠失の由来を示すものではない。上限を超える比較は元の添字で代替しない。
+- [Linux ソース版の実測](docs/evidence/linux/measurement-stack-source-20261215.json)。Python 3.12.16 で `python -B tests/run_suite.py` は変更前後とも384件合格（既存の警告1件）。Node 24.24.0 で `npm run lint`、`npm run build`、`node --import tsx --test src/domain/webviewEngine.test.ts` は25件合格（既存9、測定9、Stack 7）。ローカルの `npx tsx` は IPC 作成が拒否されたため Node ローダーで同じテスト入口を実行。ビルドの Vite 設定・バンドルサイズ・3Dmol.js の警告は残る。
+- 画面は Linux Chromium 158 + Playwright。Web のビルドで7経路、Python はテスト用ブリッジから Desktop / WindowAPI を呼んで `tests/measurement_replay.py` と `tests/reference_replay.py` を再走（ファイル選択は代替）。Windows WebView2・実際のファイル選択・配布版・研究者受入は未確認。Web の CSV は空の数値欄を無効行として数え、Python のように欠測行そのものは保存しない。Web のプロジェクト形式や Python の .ais 形式、科学計算、依存関係は変更していない。

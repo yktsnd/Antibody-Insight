@@ -29,6 +29,7 @@ import {
   createSyntheticExampleProject,
   isProjectDataset,
   makeAntibodyDerivedMetrics,
+  measurementCsv,
 } from './domain/webviewData';
 import type {
   BookmarkItem,
@@ -305,17 +306,21 @@ export function App() {
     });
   }, [project, projectHydrated]);
 
-  const handleSelectComponent = (compId: string) => {
+  const handleSelectComponent = (compId: string, alignedPosition?: number) => {
     const nextComp = project.components.find((c) => c.id === compId);
     if (!nextComp) return;
+    if (alignedPosition !== undefined && (!areComponentsComparable(activeComponent, nextComp) ||
+        !Number.isInteger(alignedPosition) || alignedPosition < 1 || alignedPosition > nextComp.sequence.length)) return;
     setInspectedRefSnapshot(null);
     setSelectedComponentId(compId);
-    setPosition(mapPositionOnComponentSwitch(activeComponent, nextComp, position));
+    setPosition(alignedPosition ?? mapPositionOnComponentSwitch(activeComponent, nextComp, position));
     setStatusMessage('Ready');
 
     // Enforce scientifically comparable pairings (same molecule kind and chain role)
     const curCompare = project.components.find((c) => c.id === compareComponentId);
-    if (!curCompare || !areComponentsComparable(nextComp, curCompare)) {
+    if (alignedPosition !== undefined) {
+      setCompareComponentId(activeComponent.id);
+    } else if (!curCompare || !areComponentsComparable(nextComp, curCompare)) {
       const sibling = project.components.find((c) => areComponentsComparable(nextComp, c));
       setCompareComponentId(sibling?.id ?? '');
     }
@@ -328,16 +333,16 @@ export function App() {
     if (first) handleSelectComponent(first.id);
   };
 
-  const handleSwapCompare = () => {
+  const handleSwapCompare = (alignedPosition: number) => {
     if (!compareComponent || !areComponentsComparable(activeComponent, compareComponent)) return;
     setInspectedRefSnapshot(null);
     setSelectedComponentId(compareComponent.id);
     setCompareComponentId(activeComponent.id);
-    setPosition(mapPositionOnComponentSwitch(activeComponent, compareComponent, position));
+    setPosition(alignedPosition);
     setStatusMessage(`Swapped active sequence to ${compareComponent.label}`);
   };
 
-  const handleInspectAlignedReference = () => {
+  const handleInspectAlignedReference = (nextPos: number | null) => {
     if (inspectedRefSnapshot) {
       setSelectedComponentId(inspectedRefSnapshot.compId);
       setCompareComponentId(inspectedRefSnapshot.compareId);
@@ -346,13 +351,12 @@ export function App() {
       setStatusMessage('Returned to aligned candidate');
       return;
     }
-    if (!compareComponent) return;
+    if (!compareComponent || nextPos === null) return;
     setInspectedRefSnapshot({
       compId: activeComponent.id,
       compareId: compareComponent.id,
       pos: position,
     });
-    const nextPos = Math.min(compareComponent.sequence.length, position);
     setSelectedComponentId(compareComponent.id);
     setCompareComponentId(activeComponent.id);
     setPosition(nextPos);
@@ -437,22 +441,7 @@ export function App() {
   };
 
   const handleExportCsv = () => {
-    const header = 'candidate,metric,value,unit,kind,sample,conditions,source';
-    const rows = project.measurements.map((m) => {
-      const cand = project.candidates.find((c) => c.id === m.candidateId)?.label ?? m.candidateId;
-      const esc = (s?: string) => `"${(s ?? '').replace(/"/g, '""')}"`;
-      return [
-        esc(cand),
-        esc(m.metric),
-        m.value,
-        esc(m.unit),
-        esc(m.kind),
-        esc(m.sample),
-        esc(m.conditions),
-        esc(m.source),
-      ].join(',');
-    });
-    const blob = new Blob([[header, ...rows].join('\n')], {
+    const blob = new Blob([measurementCsv(project)], {
       type: 'text/csv;charset=utf-8',
     });
     const url = URL.createObjectURL(blob);

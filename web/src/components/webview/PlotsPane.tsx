@@ -9,13 +9,12 @@ import {
   percentileRank,
   quantile,
   sortedDistributionValues,
-  summarizeMeasurementRows,
-  type TapClassification,
+  measurementSeries,
+  tapBarRange,
 } from '../../domain/webviewData';
 import type {
   MeasureViewMode,
   ProjectDataset,
-  TapDistributionItem,
   TapReferencePackage,
 } from '../../domain/webviewTypes';
 
@@ -43,29 +42,41 @@ function compactMetricLabel(metric: string): string {
   return getMetricGlossaryEntry(metric).compactLabel;
 }
 
-function matchingTapForMetric(
-  project: ProjectDataset,
-  tapReference: TapReferencePackage | null,
-  metric: string
-) {
-  const contexts = groupMeasurementsByContext(
-    project.measurements.filter((row) => row.metric === metric)
-  );
-  if (contexts.length !== 1) return undefined;
-  return findComparableTapDistribution(tapReference, metric, contexts[0].rows);
+type CandidateValues = ReturnType<typeof measurementSeries>;
+type CandidateValue = NonNullable<CandidateValues[number]['value']>;
+
+function valueBasis(value: CandidateValue): string {
+  return value.basis === 'Individual' ? 'Single record' : `${value.basis} · n=${value.n ?? 'unknown'}`;
 }
 
-function singleContextRows(project: ProjectDataset, metric: string) {
-  const contexts = groupMeasurementsByContext(
-    project.measurements.filter((row) => row.metric === metric)
-  );
-  return contexts.length === 1 ? contexts[0].rows : [];
+function measurementCounts(
+  candidates: CandidateValues,
+  mode: 'individual' | 'summary' | 'candidate' | 'profile' | 'paired',
+  xCandidates?: CandidateValues
+) {
+  let shown = 0, missing = 0, excluded = 0, ambiguous = 0;
+  candidates.forEach((candidate, idx) => {
+    if (!candidate.records.length || (xCandidates && !xCandidates[idx]?.records.length)) missing++;
+    else if (mode === 'individual') {
+      if (candidate.individuals.length) shown += candidate.individuals.length;
+      else excluded++;
+    } else if (mode === 'summary' && !candidate.summaryRows.length) excluded++;
+    else if ((mode === 'summary' ? candidate.summary : candidate.value) &&
+      (!xCandidates || xCandidates[idx].value)) shown++;
+    else ambiguous++;
+  });
+  const unit = { individual: 'reading', summary: 'summary', candidate: 'candidate', profile: 'value', paired: 'pair' }[mode];
+  const label = shown === 1 ? unit : mode === 'summary' ? 'summaries' : unit + 's';
+  const caption = [`${shown} ${label}`, excluded && `${excluded} ${mode === 'summary' ? 'raw only' : 'summary only'}`,
+    ambiguous && `${ambiguous} ambiguous`, missing && `${missing} missing`].filter(Boolean).join(' · ');
+  return { caption, shown };
 }
 
 function formatPlotValue(v: number): string {
   if (!Number.isFinite(v)) return '—';
   if (Number.isInteger(v)) return String(v);
   const abs = Math.abs(v);
+  if (abs < 0.001) return v.toExponential(2);
   if (abs >= 100) return v.toFixed(1);
   if (abs >= 1) return v.toFixed(2);
   return Number(v.toFixed(3)).toString();
@@ -78,8 +89,7 @@ function computeHistogramBins(values: number[], numBins = 22) {
   if (min === max) {
     return [{ center: min, start: min - 0.5, end: max + 0.5, count: values.length }];
   }
-  const uniqueInts = new Set(values).size;
-  const isIntegerLike = values.every((v) => Number.isInteger(v)) && uniqueInts <= 32;
+  const isIntegerLike = max - min < 32 && values.every(Number.isSafeInteger);
   if (isIntegerLike) {
     const bins: Array<{ center: number; start: number; end: number; count: number }> = [];
     for (let v = min; v <= max; v++) {
@@ -136,45 +146,35 @@ export const PlotsPane: React.FC<PlotsPaneProps> = ({
     return Array.from(seen);
   }, [project.measurements]);
 
-  const profileTapMetrics = useMemo(
-    () => availableMetrics.filter((m) => Boolean(matchingTapForMetric(project, tapReference, m))),
-    [availableMetrics, project, tapReference]
-  );
+  const series = useMemo(() => groupMeasurementsByContext(project.measurements).map(group => {
+    const metric = group.rows[0].metric;
+    const candidates = measurementSeries(project.candidates, group.rows);
+    const values = candidates.flatMap(c => c.value ? [c.value.mean] : []);
+    const tap = findComparableTapDistribution(tapReference, metric, group.rows);
+    return { ...group, metric, candidates, tap, sorted: sortedDistributionValues(tap),
+      min: Math.min(...values), max: Math.max(...values) };
+  }), [project.candidates, project.measurements, tapReference]);
 
-  const profileAllMetrics = useMemo(
-    () => availableMetrics.filter((m) => singleContextRows(project, m).length > 0),
-    [availableMetrics, project]
-  );
-
-  const effectiveProfileAll = profileTapMetrics.length === 0 || profileScope === 'all';
-
-  const yContextGroups = useMemo(
-    () => groupMeasurementsByContext(project.measurements.filter((row) => row.metric === selectedMetric)),
-    [project.measurements, selectedMetric]
-  );
-  const activeYContext = yContextGroups.find((group) => group.key === yContextKey) ?? yContextGroups[0];
+  const profileTapSeries = useMemo(() => series.filter(group => group.tap), [series]);
+  const profileTapMetrics = Array.from(new Set(profileTapSeries.map(group => group.metric)));
+  const effectiveProfileAll = profileTapSeries.length === 0 || profileScope === 'all';
+  const profileSeries = effectiveProfileAll ? series : profileTapSeries;
+  const yContextGroups = series.filter(group => group.metric === selectedMetric);
+  const activeYContext = yContextGroups.find(group => group.key === yContextKey) ?? yContextGroups[0];
   const metricObs = activeYContext?.rows ?? [];
-
-  const xContextGroups = useMemo(
-    () => xAxisMode === 'candidate'
-      ? []
-      : groupMeasurementsByContext(project.measurements.filter((row) => row.metric === xAxisMode)),
-    [project.measurements, xAxisMode]
-  );
-  const activeXContext = xContextGroups.find((group) => group.key === xContextKey) ?? xContextGroups[0];
+  const candidates = activeYContext?.candidates ?? [];
+  const xContextGroups = series.filter(group => group.metric === xAxisMode && xAxisMode !== 'candidate');
+  const activeXContext = xContextGroups.find(group => group.key === xContextKey) ?? xContextGroups[0];
   const xMetricObs = activeXContext?.rows ?? [];
+  const matchingTapDistY = activeYContext?.tap;
+  const matchingTapDistX = activeXContext?.tap;
 
-  const matchingTapDistY = useMemo(
-    () => findComparableTapDistribution(tapReference, selectedMetric, metricObs),
-    [tapReference, selectedMetric, metricObs]
-  );
-
-  const matchingTapDistX = useMemo(
-    () => xAxisMode !== 'candidate'
-      ? findComparableTapDistribution(tapReference, xAxisMode, xMetricObs)
-      : undefined,
-    [tapReference, xAxisMode, xMetricObs]
-  );
+  const hasSummaries = candidates.some(c => c.summaryRows.length);
+  const rawMode = plotStyle === 'box' || (plotStyle === 'bar' && (!hasSummaries || measureMode === 'individual'));
+  const summaryMode = plotStyle === 'bar' && !rawMode && xAxisMode === 'candidate';
+  const counts = xAxisMode !== 'candidate' ? measurementCounts(candidates, 'paired', activeXContext?.candidates ?? [])
+    : plotStyle === 'profile' ? measurementCounts(profileSeries.flatMap(group => group.candidates), 'profile')
+    : measurementCounts(candidates, rawMode ? 'individual' : summaryMode ? 'summary' : 'candidate');
 
   const hasAnyTapMatch = Boolean(matchingTapDistY || matchingTapDistX);
 
@@ -216,12 +216,10 @@ export const PlotsPane: React.FC<PlotsPaneProps> = ({
     ) {
       return null;
     }
-    const rows = metricObs.filter((m) => m.candidateId === selectedCandidateId);
-    if (rows.length === 0) return null;
-    const summary = summarizeMeasurementRows(rows);
-    if (!summary) return null;
-    const sorted = sortedDistributionValues(matchingTapDistY);
-    const tapClass = classifyTapValue(sorted, summary.mean);
+    const selected = candidates.find(c => c.cand.id === selectedCandidateId);
+    const summary = summaryMode ? selected?.summary : selected?.value;
+    if (!summary || (rawMode && selected?.individuals.length !== 1)) return null;
+    const tapClass = classifyTapValue(activeYContext.sorted, summary.mean);
     if (!tapClass) return null;
     const cand = project.candidates.find((c) => c.id === selectedCandidateId);
     return {
@@ -232,10 +230,13 @@ export const PlotsPane: React.FC<PlotsPaneProps> = ({
   }, [
     showTapOverlay,
     matchingTapDistY,
+    activeYContext,
     xAxisMode,
     plotStyle,
     effectiveProfileAll,
-    metricObs,
+    candidates,
+    rawMode,
+    summaryMode,
     selectedCandidateId,
     project.candidates,
     unitLabel,
@@ -268,46 +269,35 @@ export const PlotsPane: React.FC<PlotsPaneProps> = ({
     const shapes: Array<Partial<Plotly.Shape>> = [];
     const annotations: Array<Partial<Plotly.Annotations>> = [];
 
-    const ySortedTap = getSortedTapValues(matchingTapDistY);
-    const xSortedTap = getSortedTapValues(matchingTapDistX);
+    const ySortedTap = activeYContext?.sorted ?? [];
+    const xSortedTap = activeXContext?.sorted ?? [];
 
-    // Precompute candidate summary stats for Y metric
-    const candSummaries = project.candidates
-      .map((cand, idx) => {
-        const rows = metricObs.filter((m) => m.candidateId === cand.id);
-        if (rows.length === 0) return null;
-        const summary = summarizeMeasurementRows(rows);
-        if (!summary) return null;
-        const mean = summary.mean;
-        const sd = summary.sd;
-        const sem = summary.sem;
-        const shortName = cand.label.split(' · ')[0];
-        const tapClass: TapClassification | null =
-          ySortedTap.length > 0 ? classifyTapValue(ySortedTap, mean) : null;
-        const pct = tapClass?.percentile ?? null;
-        return {
-          cand,
-          shortName,
-          idx,
-          color: palette[idx % palette.length],
-          rows,
-          mean,
-          err: measureMode === 'SEM' ? sem : sd,
-          pct,
-          tapClass,
-        };
-      })
-      .filter((x): x is NonNullable<typeof x> => x !== null);
+    const candSummaries = candidates.flatMap(({ cand, idx, value, summary }) => {
+      const point = summaryMode ? summary : value;
+      if (!point) return [];
+      const tapClass = showTapOverlay ? classifyTapValue(ySortedTap, point.mean) : null;
+      return [{
+        cand, idx, mean: point.mean, shortName: cand.label.split(' · ')[0],
+        color: palette[idx % palette.length], basis: valueBasis(point),
+        err: measureMode === 'SEM' ? point.sem : point.sd,
+        pct: tapClass?.percentile, tapClass,
+      }];
+    });
 
-    const rawCandidateGroups = project.candidates
-      .map((cand, idx) => ({
-        cand,
-        shortName: cand.label.split(' · ')[0],
-        idx,
-        color: palette[idx % palette.length],
-        rows: metricObs.filter((row) => row.candidateId === cand.id),
-      }))
-      .filter((group) => group.rows.length > 0);
+    const rawCandidateGroups = candidates.flatMap(({ cand, idx, individuals }) => {
+      if (!individuals.length) return [];
+      const groups = new Map<string, typeof individuals>();
+      for (const row of individuals) {
+        const key = plotStyle === 'box' ? row.replicateSet?.trim() ?? '' : '';
+        if (!groups.has(key)) groups.set(key, []);
+        groups.get(key)!.push(row);
+      }
+      return Array.from(groups, ([set, readings]) => ({
+        cand, color: palette[idx % palette.length], set,
+        shortName: cand.label.split(' · ')[0] + (groups.size > 1 ? ` · ${set || 'ungrouped'}` : ''),
+        rows: readings,
+      }));
+    });
 
     let xTitleText = xAxisMode === 'candidate' ? '' : shortMetricLabel(xAxisMode);
     let yTitleText = unitLabel
@@ -328,19 +318,15 @@ export const PlotsPane: React.FC<PlotsPaneProps> = ({
 
     let yAxisRangeOverride: [number, number] | undefined;
     let xAxisRangeOverride: [number, number] | undefined;
-    let profileMetrics: string[] = [];
-    let profileMissingMetrics = new Set<string>();
+    const profileLabels = plotStyle !== 'profile' ? [] : profileSeries.map(group => {
+      const short = compactMetricLabel(group.metric);
+      const name = effectiveProfileAll && group.tap ? `${short} (P)` : short;
+      const contexts = profileSeries.filter(other => other.metric === group.metric);
+      return contexts.length > 1 ? `${name} · ${contexts.indexOf(group) + 1}` : name;
+    });
 
     if (xAxisMode === 'candidate') {
       if (plotStyle === 'profile') {
-        const canonicalTapMetrics =
-          tapReference?.distributions.map((d) => d.metric) ?? profileTapMetrics;
-        profileMetrics = effectiveProfileAll
-          ? profileAllMetrics
-          : canonicalTapMetrics.length > 0
-          ? canonicalTapMetrics
-          : profileTapMetrics;
-        const nM = profileMetrics.length;
         const nC = project.candidates.length;
 
         if (!effectiveProfileAll && profileTapMetrics.length > 0) {
@@ -393,24 +379,6 @@ export const PlotsPane: React.FC<PlotsPaneProps> = ({
               layer: 'below',
             }
           );
-
-          // Annotate structural TAP-2 axes honestly with minimal text when no 3D values exist
-          profileMetrics.forEach((m, mIdx) => {
-            const hasDistMatch = Boolean(matchingTapForMetric(project, tapReference, m));
-            if (!hasDistMatch) {
-              profileMissingMetrics.add(m);
-              annotations.push({
-                x: 50,
-                y: mIdx,
-                xref: 'x',
-                yref: 'y',
-                text: 'Needs 3D',
-                showarrow: false,
-                font: { size: 9.5, color: mutedColor },
-                opacity: 0.72,
-              });
-            }
-          });
         }
 
         const laneSpan = Math.min(0.6, 0.24 * Math.max(0, nC - 1));
@@ -418,41 +386,31 @@ export const PlotsPane: React.FC<PlotsPaneProps> = ({
           const color = palette[cIdx % palette.length];
           const shortName = cand.label.split(' · ')[0];
           const isSel = cand.id === selectedCandidateId;
-          const xs: number[] = [];
-          const ys: number[] = [];
+          const xs: Array<number | null> = [];
+          const ys: Array<number | null> = [];
           const hovers: string[] = [];
 
-          profileMetrics.forEach((m, mIdx) => {
-            if (profileMissingMetrics.has(m)) return;
-            const rows = singleContextRows(project, m).filter((obs) => obs.candidateId === cand.id);
-            if (rows.length === 0) return;
-            const summary = summarizeMeasurementRows(rows);
-            if (!summary) return;
-            const mean = summary.mean;
-            const dist = !effectiveProfileAll ? matchingTapForMetric(project, tapReference, m) : undefined;
-            let score = 50;
-            let scoreTag = '';
-            let zoneTag = '';
-            if (dist && dist.members.length > 0) {
-              const sorted = getSortedTapValues(dist);
-              const tc = classifyTapValue(sorted, mean);
-              score = tc?.percentile ?? percentileRank(sorted, mean);
-              scoreTag = `P${score}`;
-              zoneTag = tc ? ` · ${tc.zoneLabel}` : '';
-            } else {
-              const allVals = singleContextRows(project, m).map((obs) => obs.value);
-              const lo = Math.min(...allVals);
-              const hi = Math.max(...allVals);
-              score = hi > lo ? Math.round(((mean - lo) / (hi - lo)) * 90 + 5) : 50;
-              const pct01 = hi > lo ? Math.round(((mean - lo) / (hi - lo)) * 100) : 50;
-              scoreTag = `${pct01}%`;
+          profileSeries.forEach((group, mIdx) => {
+            const value = group.candidates[cIdx].value;
+            if (!value) {
+              xs.push(null);
+              ys.push(null);
+              hovers.push('');
+              return;
             }
+            const mean = value.mean;
+            const tc = classifyTapValue(group.sorted, mean);
+            const spread = group.max > group.min;
+            const score = tc ? tc.percentile : spread ? (mean - group.min) / (group.max - group.min) * 100 : 50;
+            const scoreTag = tc ? `P${score} · ${tc.zoneLabel}`
+              : spread ? `Project range · ${formatPlotValue(score)}%` : 'Project range · no spread';
             const laneOffset = nC > 1 ? ((cIdx / (nC - 1)) - 0.5) * laneSpan : 0;
             const yPos = mIdx + laneOffset;
             xs.push(score);
             ys.push(yPos);
             const rawStr = formatPlotValue(mean);
-            hovers.push(`${shortName} · ${shortMetricLabel(m)}: ${rawStr}${zoneTag} (${scoreTag})`);
+            hovers.push(`${shortName} · ${shortMetricLabel(group.metric)}: ${rawStr} ${group.rows[0].unit}` +
+              `<br>${valueBasis(value)} · ${scoreTag}<br>${group.label}`);
 
             // Keep vertex labels minimal: only label the selected candidate with its concise value
             if (isSel) {
@@ -462,7 +420,7 @@ export const PlotsPane: React.FC<PlotsPaneProps> = ({
                 y: yPos,
                 xref: 'x',
                 yref: 'y',
-                text: dist ? `${rawStr} · ${scoreTag}` : rawStr,
+                text: tc ? `${rawStr} · P${tc.percentile}` : rawStr,
                 showarrow: false,
                 xanchor: placeLeft ? 'right' : 'left',
                 xshift: placeLeft ? -8 : 8,
@@ -473,9 +431,11 @@ export const PlotsPane: React.FC<PlotsPaneProps> = ({
             }
           });
 
+          if (!xs.some(x => x !== null)) return;
           traces.push({
             type: 'scatter',
             mode: 'lines+markers',
+            connectgaps: false,
             name: shortName,
             showlegend: nC <= 6,
             opacity: nC > 4 && !isSel ? 0.28 : 1,
@@ -494,15 +454,15 @@ export const PlotsPane: React.FC<PlotsPaneProps> = ({
           });
         });
 
-        xTitleText = !effectiveProfileAll ? 'TAP-2 (%ile)' : 'Range (%)';
+        xTitleText = !effectiveProfileAll ? 'TAP-2 percentile' :
+          profileTapMetrics.length ? 'TAP-2 percentile (P) / Project range (%)' : 'Project range (%)';
         yTitleText = '';
-        if (nM === 0) profileMetrics = [];
       } else if (plotStyle === 'dist') {
         // 1D Distribution Histogram (TAP-2 664-Fv Normal vs Borderline zones + grouped candidate pins)
         const refVals =
           showTapOverlay && ySortedTap.length > 0
             ? ySortedTap
-            : metricObs.map((m) => m.value);
+            : candSummaries.map(c => c.mean);
         const bins = computeHistogramBins(refVals, 22);
         const q05 = ySortedTap.length > 0 ? quantile(ySortedTap, 0.05) : 0;
         const q50 = ySortedTap.length > 0 ? quantile(ySortedTap, 0.5) : 0;
@@ -634,7 +594,7 @@ export const PlotsPane: React.FC<PlotsPaneProps> = ({
 
         traces.push({
           type: 'bar',
-          name: 'Count',
+          name: showTapOverlay && ySortedTap.length ? 'Reference members' : 'Candidates',
           x: bins.map((b) => b.center),
           y: bins.map((b) => b.count),
           width: bins.map((b) => (b.end - b.start) * 0.88),
@@ -644,12 +604,12 @@ export const PlotsPane: React.FC<PlotsPaneProps> = ({
                 ? b.center >= q05 && b.center <= q95
                   ? normBar
                   : tailBar
-                : normBar
+                : isDark ? 'rgba(148, 163, 184, 0.52)' : 'rgba(100, 116, 139, 0.40)'
             ),
             line: { color: bgColor, width: 0.5 },
           },
           showlegend: false,
-          hovertemplate: `%{x:.2f} ${unitLabel}<br>n = %{y}<extra></extra>`,
+          hovertemplate: `%{x} ${unitLabel}<br>n = %{y}<extra></extra>`,
         });
 
         // Cluster candidates with identical or very close values so pins and callouts never overlap
@@ -711,14 +671,15 @@ export const PlotsPane: React.FC<PlotsPaneProps> = ({
                 symbol: 'diamond',
                 line: { color: textColor, width: isSel ? 2 : 1 },
               },
-              hovertemplate: `${cs.cand.label}<br>${formattedVal} ${unitLabel}${zoneSuffix}${pctSuffix}<extra></extra>`,
+              hovertemplate: `${cs.cand.label}<br>${formattedVal} ${unitLabel}${zoneSuffix}${pctSuffix}<br>${cs.basis}<extra></extra>`,
             });
           });
 
           if (!isCrowded || hasSelected) {
             const leadVal = formatPlotValue(leadCand.mean);
             const names = cluster.map((c) => c.shortName).join(' & ');
-            const calloutText = `${names}: ${leadVal}`;
+            const calloutText = cluster.every(c => c.mean === leadCand.mean)
+              ? `${names}: ${leadVal}` : `${leadCand.shortName}: ${leadVal}`;
             let ax = cIdx % 2 === 0 ? -58 : 58;
             if (relX < 0.25) ax = 58;
             if (relX > 0.72) ax = -58;
@@ -747,7 +708,7 @@ export const PlotsPane: React.FC<PlotsPaneProps> = ({
         xTitleText = unitLabel
           ? `${shortMetricLabel(selectedMetric)} (${unitLabel})`
           : shortMetricLabel(selectedMetric);
-        yTitleText = 'mAbs (n)';
+        yTitleText = showTapOverlay && ySortedTap.length ? 'Reference members (n)' : 'Candidates (n)';
         xaxisType = canLogY && logY ? 'log' : 'linear';
       } else if (plotStyle === 'box') {
         // Horizontal TAP-2 5th-95th clinical corridor behind everything
@@ -758,7 +719,7 @@ export const PlotsPane: React.FC<PlotsPaneProps> = ({
           const q75 = quantile(ySortedTap, 0.75);
           const q95 = quantile(ySortedTap, 0.95);
 
-          const allBoxY = [q05, q95, ...candSummaries.map((c) => c.mean)];
+          const allBoxY = [q05, q95, ...rawCandidateGroups.flatMap(c => c.rows.map(r => r.value))];
           const minBoxY = Math.min(...allBoxY);
           const maxBoxY = Math.max(...allBoxY);
           const spanBoxY = Math.max(1e-6, maxBoxY - minBoxY);
@@ -805,108 +766,54 @@ export const PlotsPane: React.FC<PlotsPaneProps> = ({
             hovertemplate: `TAP-2 (n=${ySortedTap.length})<br>5th: ${q05.toFixed(2)} · Q1: ${q25.toFixed(2)}<br>Med: ${q50.toFixed(2)} · Q3: ${q75.toFixed(2)} · 95th: ${q95.toFixed(2)}<extra></extra>`,
           });
 
-          // Plot candidate markers cleanly at x = 1, 2... + dashed projection to x = 0
-          candSummaries.forEach((cs) => {
-            const groupIndex = rawCandidateGroups.findIndex((group) => group.cand.id === cs.cand.id);
-            if (groupIndex < 0) return;
-            const xPos = groupIndex + 1;
-            const isSel = cs.cand.id === selectedCandidateId;
-            const showLabel = isSel || candSummaries.length <= 5;
-            shapes.push({
-              type: 'line',
-              xref: 'x',
-              yref: 'y',
-              x0: 0,
-              x1: xPos,
-              y0: cs.mean,
-              y1: cs.mean,
-              line: { color: cs.color, width: isSel ? 1.5 : 0.9, dash: 'dash' },
-            });
-            const formattedVal = formatPlotValue(cs.mean);
-            const zoneTag = cs.tapClass ? ` · ${cs.tapClass.zoneLabel}` : '';
-            const badgeGlyph = cs.tapClass
-              ? cs.tapClass.zone === 'normal'
-                ? ' ✓'
-                : cs.tapClass.zone === 'borderline'
-                ? ' ⚠'
-                : ' !'
-              : '';
-            const nearMedian = Math.abs(cs.mean - q50) <= spanBoxY * 0.18 && cs.mean <= q50;
-            traces.push({
-              type: 'scatter',
-              mode: showLabel ? 'text+markers' : 'markers',
-              name: cs.shortName,
-              x: [xPos],
-              y: [cs.mean],
-              text: showLabel ? [`${formattedVal}${badgeGlyph}`] : undefined,
-              textposition: nearMedian ? 'bottom center' : 'top center',
-              customdata: [cs.cand.id],
-              marker: {
-                color: cs.color,
-                size: isSel ? 14 : 10,
-                symbol: 'diamond',
-                line: { color: textColor, width: isSel ? 2.2 : 1 },
-              },
-              hovertemplate: `${cs.cand.label}<br>${formattedVal} ${unitLabel}${zoneTag}${
-                cs.pct ? ` · P${cs.pct}` : ''
-              }<extra></extra>`,
-            });
-          });
-        } else {
-          // Box of each candidate's measurements
-          rawCandidateGroups.forEach((cs, idx) => {
-            const vals = cs.rows.map((r) => r.value).sort((a, b) => a - b);
-            const xCenter = idx;
-            const isSel = cs.cand.id === selectedCandidateId;
-            const showLabel = isSel || rawCandidateGroups.length <= 5;
-            if (vals.length >= 2) {
-              const q25 = quantile(vals, 0.25);
-              const q50 = quantile(vals, 0.5);
-              const q75 = quantile(vals, 0.75);
-              traces.push({
-                type: 'scatter',
-                mode: 'lines',
-                fill: 'toself',
-                name: cs.shortName,
-                showlegend: rawCandidateGroups.length <= 6,
-                x: [xCenter, xCenter, null, xCenter - 0.2, xCenter + 0.2, xCenter + 0.2, xCenter - 0.2, xCenter - 0.2, null, xCenter - 0.2, xCenter + 0.2],
-                y: [vals[0], vals[vals.length - 1], null, q25, q25, q75, q75, q25, null, q50, q50],
-                fillcolor: cs.color + '33',
-                line: { color: cs.color, width: 1.8 },
-              });
-            }
-            traces.push({
-              type: 'scatter',
-              mode: showLabel ? 'text+markers' : 'markers',
-              name: cs.shortName,
-              x: vals.map(() => xCenter),
-              y: vals,
-              text: showLabel ? vals.map((v, i) => (i === 0 ? `${v}` : '')) : undefined,
-              textposition: 'top center',
-              customdata: vals.map(() => cs.cand.id),
-              marker: {
-                color: cs.color,
-                size: isSel ? 12 : 9,
-                line: { color: textColor, width: isSel ? 2 : 1.2 },
-              },
-            });
-          });
         }
+        // Only explicitly grouped readings define a box. Multiple ungrouped
+        // records remain separate points, never an inferred distribution.
+        rawCandidateGroups.forEach((cs, idx) => {
+          const vals = cs.rows.map(r => r.value);
+          const xCenter = idx + (showTapOverlay && ySortedTap.length > 0 ? 1 : 0);
+          const isSel = cs.cand.id === selectedCandidateId;
+          if (cs.set && vals.length >= 2) {
+            const sorted = [...vals].sort((a, b) => a - b);
+            const q25 = quantile(sorted, 0.25);
+            const q50 = quantile(sorted, 0.5);
+            const q75 = quantile(sorted, 0.75);
+            traces.push({
+              type: 'scatter', mode: 'lines', fill: 'toself', name: cs.shortName,
+              showlegend: false, hoverinfo: 'skip',
+              x: [xCenter, xCenter, null, xCenter - 0.2, xCenter + 0.2, xCenter + 0.2, xCenter - 0.2, xCenter - 0.2, null, xCenter - 0.2, xCenter + 0.2],
+              y: [sorted[0], sorted[sorted.length - 1], null, q25, q25, q75, q75, q25, null, q50, q50],
+              fillcolor: cs.color + '33', line: { color: cs.color, width: 1.8 },
+            });
+          }
+          traces.push({
+            type: 'scatter',
+            mode: vals.length === 1 && (isSel || rawCandidateGroups.length <= 5) ? 'text+markers' : 'markers',
+            name: cs.shortName, showlegend: false,
+            x: vals.map(() => xCenter), y: vals,
+            text: vals.map(formatPlotValue), textposition: 'top center',
+            customdata: vals.map(() => cs.cand.id),
+            marker: {
+              color: cs.color, size: isSel ? 12 : 9,
+              line: { color: textColor, width: isSel ? 2 : 1.2 },
+            },
+            hovertext: cs.rows.map(row => [cs.cand.label, 'Individual', row.sample, cs.set].filter(Boolean).join(' · ')),
+            hovertemplate: `%{hovertext}<br>%{y} ${unitLabel}<extra></extra>`,
+          });
+        });
       } else {
         // Bar mode + optional horizontal TAP-2 clinical band
-        let yMaxEst = Math.max(
-          1,
-          ...candSummaries.map((c) => c.mean + (c.err ?? 0)),
-          ...rawCandidateGroups.flatMap((g) => g.rows.map((r) => r.value))
-        );
+        let yMaxEst = 1;
         if (showTapOverlay && ySortedTap.length > 0) {
           const q05 = quantile(ySortedTap, 0.05);
           const q50 = quantile(ySortedTap, 0.5);
           const q95 = quantile(ySortedTap, 0.95);
-          yMaxEst = Math.max(yMaxEst, q95) * 1.18;
-          if (!canLogY || !logY) {
-            yAxisRangeOverride = [0, yMaxEst];
-          }
+          const displayed = rawMode
+            ? rawCandidateGroups.flatMap(g => g.rows)
+            : candSummaries.map(c => ({ value: c.mean, error: c.err }));
+          const range = tapBarRange(displayed, q05, q95);
+          yMaxEst = range[1];
+          if (!canLogY || !logY) yAxisRangeOverride = range;
           shapes.push(
             {
               type: 'rect',
@@ -934,15 +841,14 @@ export const PlotsPane: React.FC<PlotsPaneProps> = ({
           );
         }
 
-        if (measureMode === 'individual') {
+        if (rawMode) {
           rawCandidateGroups.forEach((cs) => {
-            const xLabel = rawCandidateGroups.length > 8 ? cs.shortName : cs.cand.label;
             traces.push({
               type: 'scatter',
               mode: 'markers',
               name: cs.shortName,
               showlegend: rawCandidateGroups.length <= 6,
-              x: cs.rows.map(() => xLabel),
+              x: cs.rows.map(() => cs.cand.id),
               y: cs.rows.map((r) => r.value),
               customdata: cs.rows.map(() => cs.cand.id),
               marker: {
@@ -953,16 +859,13 @@ export const PlotsPane: React.FC<PlotsPaneProps> = ({
                   width: cs.cand.id === selectedCandidateId ? 2 : 1,
                 },
               },
-              hovertemplate: `${cs.cand.label}<br>%{y} ${unitLabel}<extra></extra>`,
+              hovertext: cs.rows.map(row => [cs.cand.label, 'Individual', row.sample, row.replicateSet].filter(Boolean).join(' · ')),
+              hovertemplate: `%{hovertext}<br>%{y} ${unitLabel}<extra></extra>`,
             });
           });
         } else {
-          const xVals = candSummaries.map((c) =>
-            candSummaries.length > 8 ? c.shortName : c.cand.label
-          );
+          const xVals = candSummaries.map(c => c.cand.id);
           const yVals = candSummaries.map((c) => c.mean);
-          const errArray = candSummaries.map((c) => c.err ?? 0);
-          const hasReportedError = candSummaries.some((c) => c.err !== null && c.err > 0);
           const colors = candSummaries.map((c) => c.color);
           const candIds = candSummaries.map((c) => c.cand.id);
           const lineWidths = candSummaries.map((c) =>
@@ -993,17 +896,18 @@ export const PlotsPane: React.FC<PlotsPaneProps> = ({
               : undefined,
             customdata: candIds,
             name: shortMetricLabel(selectedMetric),
-            error_y: {
-              type: 'data',
-              array: errArray,
-              visible: hasReportedError,
-              color: textColor,
-            },
             marker: {
               color: colors,
               line: { color: textColor, width: lineWidths },
             },
-            hovertemplate: `%{x}<br>%{y:,.2f} ${unitLabel}<extra></extra>`,
+            hovertext: candSummaries.map(c => `${c.cand.label}<br>${c.basis} · ${measureMode} ${c.err ?? 'unknown'}`),
+            hovertemplate: `%{hovertext}<br>%{y} ${unitLabel}<extra></extra>`,
+          });
+          const errors = candSummaries.flatMap((c, i) => c.err === null ? [] : [{ x: xVals[i], y: c.mean, error: c.err }]);
+          if (errors.length) traces.push({
+            type: 'scatter', mode: 'none', name: measureMode, hoverinfo: 'skip', showlegend: false,
+            x: errors.map(e => e.x), y: errors.map(e => e.y),
+            error_y: { type: 'data', array: errors.map(e => e.error), visible: true, color: textColor },
           });
         }
       }
@@ -1052,7 +956,7 @@ export const PlotsPane: React.FC<PlotsPaneProps> = ({
                 size: 5,
                 opacity: 0.32,
               },
-              hovertemplate: `%{text}<br>${shortMetricLabel(xAxisMode)}: %{x:.2f}<br>${shortMetricLabel(selectedMetric)}: %{y:.2f}<extra></extra>`,
+              hovertemplate: '%{text}<extra></extra>',
             });
           }
         } else if (matchingTapDistX && xSortedTap.length > 0) {
@@ -1088,17 +992,15 @@ export const PlotsPane: React.FC<PlotsPaneProps> = ({
         x: number;
         y: number;
         label: string;
+        hover: string;
         candId: string;
         color: string;
       }
       const scatterPts: ScatterPoint[] = [];
 
       project.candidates.forEach((cand, idx) => {
-        const xr = xMetricObs.filter((m) => m.candidateId === cand.id);
-        const yr = metricObs.filter((m) => m.candidateId === cand.id);
-        if (xr.length === 0 || yr.length === 0) return;
-        const xSummary = summarizeMeasurementRows(xr);
-        const ySummary = summarizeMeasurementRows(yr);
+        const xSummary = activeXContext?.candidates[idx]?.value;
+        const ySummary = candidates[idx]?.value;
         if (!xSummary || !ySummary) return;
         const xMean = xSummary.mean;
         const yMean = ySummary.mean;
@@ -1110,11 +1012,15 @@ export const PlotsPane: React.FC<PlotsPaneProps> = ({
           showTapOverlay && ySortedTap.length > 0
             ? `P${percentileRank(ySortedTap, yMean)}`
             : '';
-        const pctTag = px || py ? ` (${[px, py].filter(Boolean).join(', ')})` : '';
+        const pctTag = px || py ? ` (${[px && 'X ' + px, py && 'Y ' + py].filter(Boolean).join(', ')})` : '';
         scatterPts.push({
           x: xMean,
           y: yMean,
           label: `${cand.label.split(' · ')[0]}${pctTag}`,
+          hover: [cand.label,
+            `${shortMetricLabel(xAxisMode)}: ${xMean} ${xUnitLabel} · ${valueBasis(xSummary)} ${px}`,
+            `${shortMetricLabel(selectedMetric)}: ${yMean} ${unitLabel} · ${valueBasis(ySummary)} ${py}`,
+          ].join('<br>'),
           candId: cand.id,
           color: palette[idx % palette.length],
         });
@@ -1126,7 +1032,7 @@ export const PlotsPane: React.FC<PlotsPaneProps> = ({
         name: 'Candidates',
         x: scatterPts.map((p) => p.x),
         y: scatterPts.map((p) => p.y),
-        text: scatterPts.map((p) => p.label),
+        text: scatterPts.map((p) => p.hover),
         customdata: scatterPts.map((p) => p.candId),
         marker: {
           color: scatterPts.map((p) => p.color),
@@ -1137,7 +1043,7 @@ export const PlotsPane: React.FC<PlotsPaneProps> = ({
             width: scatterPts.map((p) => (p.candId === selectedCandidateId ? 2.2 : 1.2)),
           },
         },
-        hovertemplate: `%{text}<br>${shortMetricLabel(xAxisMode)}: %{x:.2f}<br>${shortMetricLabel(selectedMetric)}: %{y:.2f}<extra></extra>`,
+        hovertemplate: '%{text}<extra></extra>',
       });
 
       // Staggered callout annotations so adjacent points never overlap
@@ -1206,13 +1112,13 @@ export const PlotsPane: React.FC<PlotsPaneProps> = ({
 
     // Custom tick labels for Box with TAP-2 or Profile, and angled ticks for dense Bar/Box
     if (xAxisMode === 'candidate' && plotStyle === 'profile') {
-      customXAxis.range = [0, 100];
+      customXAxis.range = [-5, 105];
       if (!effectiveProfileAll) {
         customXAxis.tickvals = [5, 25, 50, 75, 95];
         customXAxis.ticktext = ['P5', 'P25', 'P50', 'P75', 'P95'];
       } else {
-        customXAxis.tickvals = [5, 27.5, 50, 72.5, 95];
-        customXAxis.ticktext = ['Min', '25%', '50%', '75%', 'Max'];
+        customXAxis.tickvals = [0, 25, 50, 75, 100];
+        customXAxis.ticktext = ['0', '25', '50', '75', '100'];
       }
     } else if (xAxisMode === 'candidate' && plotStyle === 'box') {
       const categoryGroups = rawCandidateGroups;
@@ -1227,8 +1133,12 @@ export const PlotsPane: React.FC<PlotsPaneProps> = ({
         customXAxis.ticktext = categoryGroups.map((c) => c.shortName);
       }
       if (categoryGroups.length > 7) customXAxis.tickangle = -35;
-    } else if (xAxisMode === 'candidate' && plotStyle === 'bar' && candSummaries.length > 7) {
-      customXAxis.tickangle = -35;
+    } else if (xAxisMode === 'candidate' && plotStyle === 'bar') {
+      const groups = rawMode ? rawCandidateGroups : candSummaries;
+      customXAxis.type = 'category';
+      customXAxis.tickvals = groups.map(c => c.cand.id);
+      customXAxis.ticktext = groups.map(c => groups.length > 8 ? c.shortName : c.cand.label);
+      if (groups.length > 7) customXAxis.tickangle = -35;
     }
 
     const customYAxis: Partial<Plotly.LayoutAxis> = {
@@ -1239,18 +1149,26 @@ export const PlotsPane: React.FC<PlotsPaneProps> = ({
       type: yaxisType,
       range: yAxisRangeOverride,
     };
-    if (xAxisMode === 'candidate' && plotStyle === 'profile' && profileMetrics.length > 0) {
-      customYAxis.tickvals = profileMetrics.map((_, i) => i);
-      customYAxis.ticktext = profileMetrics.map((m) =>
-        profileMissingMetrics.has(m) ? `${compactMetricLabel(m)} (3D)` : compactMetricLabel(m)
-      );
-      customYAxis.range = [profileMetrics.length - 0.45, -0.55];
+    if (xAxisMode === 'candidate' && plotStyle === 'profile' && profileLabels.length > 0) {
+      customYAxis.tickvals = profileLabels.map((_, i) => i);
+      customYAxis.ticktext = profileLabels;
+      customYAxis.range = [profileLabels.length - 0.45, -0.55];
       customYAxis.autorange = false;
+    }
+
+    if (!counts.shown) {
+      annotations.push({
+        x: 0.5, y: 0.5, xref: 'paper', yref: 'paper', showarrow: false,
+        text: rawMode && hasSummaries && xAxisMode === 'candidate'
+          ? 'No individual readings.<br>See Bar → SD or SEM for summaries.'
+          : 'No unambiguous candidate values',
+        font: { color: mutedColor }, bgcolor: bgColor,
+      });
     }
 
     const showLegend =
       (xAxisMode === 'candidate' &&
-        ((measureMode === 'individual' && rawCandidateGroups.length <= 6) ||
+        ((plotStyle === 'bar' && rawMode && rawCandidateGroups.length <= 6) ||
           (plotStyle === 'dist' && candSummaries.length <= 6) ||
           (plotStyle === 'profile' && project.candidates.length <= 6))) ||
       (xAxisMode !== 'candidate' && showTapOverlay);
@@ -1332,9 +1250,15 @@ export const PlotsPane: React.FC<PlotsPaneProps> = ({
     xMetricObs,
     unitLabel,
     xUnitLabel,
-    availableMetrics,
-    profileTapMetrics,
-    profileAllMetrics,
+    activeXContext,
+    activeYContext,
+    candidates,
+    counts.shown,
+    hasSummaries,
+    rawMode,
+    summaryMode,
+    profileTapMetrics.length,
+    profileSeries,
     effectiveProfileAll,
     tapReference,
     onSelectCandidate,
@@ -1370,7 +1294,7 @@ export const PlotsPane: React.FC<PlotsPaneProps> = ({
     <section id="plots" className="pane-section" aria-labelledby="plotsTitle">
       <div className="pane-heading">
         <h1 id="plotsTitle">
-          Plots <small title={activeYContext?.label}>{metricObs.length} pts</small>
+          Plots <small title={[counts.caption, activeYContext?.label].filter(Boolean).join(' · ')}>{counts.caption}</small>
         </h1>
         <button
           type="button"
@@ -1423,12 +1347,12 @@ export const PlotsPane: React.FC<PlotsPaneProps> = ({
           {availableMetrics.map((m) => (
             <option key={m} value={m}>
               {shortMetricLabel(m)}
-              {profileTapMetrics.includes(m) ? ' ★ TAP-2' : ''}
+              {(m === selectedMetric ? matchingTapDistY : profileTapMetrics.includes(m)) ? ' ★ TAP-2' : ''}
             </option>
           ))}
         </select>
 
-        {yContextGroups.length > 1 && (
+        {yContextGroups.length > 1 && (plotStyle !== 'profile' || xAxisMode !== 'candidate') && (
           <select
             aria-label="Y-axis measurement context"
             value={activeYContext?.key ?? ''}
@@ -1518,7 +1442,8 @@ export const PlotsPane: React.FC<PlotsPaneProps> = ({
             {plotStyle === 'bar' && (
               <select
                 aria-label="Replicate statistic"
-                value={measureMode}
+                value={hasSummaries ? measureMode : 'individual'}
+                disabled={!hasSummaries}
                 onChange={(e) => setMeasureMode(e.target.value as MeasureViewMode)}
               >
                 <option value="SD">SD</option>
@@ -1529,7 +1454,7 @@ export const PlotsPane: React.FC<PlotsPaneProps> = ({
 
             {plotStyle === 'profile' &&
               profileTapMetrics.length > 0 &&
-              profileAllMetrics.length > profileTapMetrics.length && (
+              series.length > profileTapSeries.length && (
                 <div className="seg-group" role="group" aria-label="Profile metrics">
                   <button
                     type="button"
@@ -1543,9 +1468,9 @@ export const PlotsPane: React.FC<PlotsPaneProps> = ({
                     type="button"
                     aria-pressed={profileScope === 'all'}
                     onClick={() => setProfileScope('all')}
-                    title="Normalize all panel metrics across your loaded candidates"
+                    title="Show matched TAP-2 percentiles and project ranges for all other series"
                   >
-                    All {profileAllMetrics.length}
+                    All {series.length}
                   </button>
                 </div>
               )}
@@ -1591,6 +1516,7 @@ export const PlotsPane: React.FC<PlotsPaneProps> = ({
               id="tapOverlayBtn"
               onClick={() => {
                 onChangeMetric(profileTapMetrics[0]);
+                setYContextKey(profileTapSeries[0].key);
                 setXAxisMode('candidate');
                 setPlotStyle('dist');
                 setShowTapOverlay(true);
@@ -1680,7 +1606,7 @@ export const PlotsPane: React.FC<PlotsPaneProps> = ({
             onClick={onOpenReference}
             title="1 of 5 TAP-2 benchmarks computed from sequence; 4 require 3D Fv models"
           >
-            {profileTapMetrics.length}/{tapRefMetricCount} seq · {Math.max(0, tapRefMetricCount - profileTapMetrics.length)} 3D ↗
+            {profileTapMetrics.length}/{tapRefMetricCount} matched ↗
           </button>
         </div>
       ) : null}
@@ -1689,8 +1615,3 @@ export const PlotsPane: React.FC<PlotsPaneProps> = ({
     </section>
   );
 };
-
-function getSortedTapValues(dist?: TapDistributionItem): number[] {
-  if (!dist) return [];
-  return dist.members.map((m) => m.value).sort((a, b) => a - b);
-}

@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { parseFastaText } from '../../domain/sequenceTools';
-import { getMetricGlossaryEntry } from '../../domain/webviewData';
+import { getMetricGlossaryEntry, isIndividualMeasurement } from '../../domain/webviewData';
 import type {
   BookmarkItem,
   CandidateRecord,
@@ -526,6 +526,7 @@ export const WebViewDialogs: React.FC<WebViewDialogsProps> = ({
                     <th className="p-1.5 text-left">Candidate</th>
                     <th className="p-1.5 text-left">Metric</th>
                     <th className="p-1.5 text-right">Value</th>
+                    <th className="p-1.5 text-left">Record</th>
                     <th className="p-1.5 text-left">Kind</th>
                     <th className="p-1.5 text-left">Source</th>
                     <th className="p-1.5 text-right" aria-label="Delete" />
@@ -541,6 +542,8 @@ export const WebViewDialogs: React.FC<WebViewDialogsProps> = ({
                       return (
                         candLabel.toLowerCase().includes(q) ||
                         m.metric.toLowerCase().includes(q) ||
+                        (m.sample ?? '').toLowerCase().includes(q) ||
+                        (m.replicateSet ?? '').toLowerCase().includes(q) ||
                         (m.conditions ?? '').toLowerCase().includes(q) ||
                         (m.source ?? '').toLowerCase().includes(q)
                       );
@@ -552,13 +555,20 @@ export const WebViewDialogs: React.FC<WebViewDialogsProps> = ({
                           <td className="p-1.5 font-semibold">{cand?.label}</td>
                           <td className="p-1.5">{m.metric}</td>
                           <td className="p-1.5 text-right tabular-nums">
-                            {m.value.toLocaleString()} {m.unit}
+                            {m.value} {m.unit}
+                          </td>
+                          <td className="p-1.5">
+                            {isIndividualMeasurement(m) ? 'Individual' : [
+                              m.statistic || 'Reported', `n=${m.n ?? 'unknown'}`,
+                              m.sd !== undefined && `SD ${m.sd}`, m.sem !== undefined && `SEM ${m.sem}`,
+                            ].filter(Boolean).join(' · ')}
+                            <div className="text-[var(--secondary)]">{[m.sample, m.replicateSet].filter(Boolean).join(' · ')}</div>
                           </td>
                           <td className="p-1.5">
                             <span className={`provenance ${m.kind}`}>{m.kind}</span>
                           </td>
                           <td className="p-1.5 text-[var(--secondary)]">
-                            {m.conditions || m.source || '—'}
+                            {[m.conditions, m.source].filter(Boolean).join(' · ') || '—'}
                           </td>
                           <td className="p-1 text-right">
                             <button
@@ -633,9 +643,10 @@ export const WebViewDialogs: React.FC<WebViewDialogsProps> = ({
               <button
                 type="button"
                 className="btn-primary mt-2"
+                disabled={!obsMetric.trim() || !obsVal.trim() || !Number.isFinite(Number(obsVal))}
                 onClick={() => {
                   const val = Number(obsVal);
-                  if (!obsMetric.trim() || !Number.isFinite(val)) return;
+                  if (!obsMetric.trim() || !obsVal.trim() || !Number.isFinite(val)) return;
                   onAddMeasurement({
                     candidateId: obsCandId,
                     metric: obsMetric.trim(),
