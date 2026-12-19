@@ -2187,7 +2187,7 @@ async function drawFeatureSpacePlot(){
   const axes=(view.featureSpaceAxes||[]).map(key=>JSON.parse(key));
   const clear=async()=>{
     const grid=themeColor("--line");
-    const layout={autosize:true,margin:{l:55,r:12,t:8,b:42},
+    const layout={autosize:true,margin:{l:55,r:12,t:8,b:42},hovermode:'closest',
       xaxis:{title:{text:"PC1"},automargin:true,gridcolor:grid,gridwidth:.5,zerolinecolor:grid,zerolinewidth:.5},
       yaxis:{title:{text:"PC2"},automargin:true,gridcolor:grid,gridwidth:.5,zerolinecolor:grid,zerolinewidth:.5},
       showlegend:false,dragmode:false,font:{family:'"IBM Plex Sans",system-ui,sans-serif',color:themeColor("--text-main")},
@@ -2240,7 +2240,7 @@ async function drawFeatureSpacePlot(){
         line:{width:scores.map(row=>row.candidate===selectedComponent()?.candidate?2:1),color:themeColor("--text-main")}},
       hovertemplate:"%{customdata[1]}<br>PC1 %{x:.3f} · PC2 %{y:.3f}<br>%{customdata[3]}<br>%{customdata[10]}<br>%{customdata[4]}<extra></extra>"};
     const grid=themeColor("--line"),pc1=100*result.explained_variance[0],pc2=100*result.explained_variance[1];
-    const layout={autosize:true,margin:{l:58,r:12,t:8,b:44},
+    const layout={autosize:true,margin:{l:58,r:12,t:8,b:44},hovermode:'closest',
       xaxis:{title:{text:"PC1 · "+pc1.toFixed(1)+"% variance"},automargin:true,gridcolor:grid,gridwidth:.5,zerolinecolor:grid,zerolinewidth:.5},
       yaxis:{title:{text:"PC2 · "+pc2.toFixed(1)+"% variance"},automargin:true,gridcolor:grid,gridwidth:.5,zerolinecolor:grid,zerolinewidth:.5},
       showlegend:false,dragmode:false,font:{family:'"IBM Plex Sans",system-ui,sans-serif',color:themeColor("--text-main")},
@@ -2591,7 +2591,7 @@ async function drawProfilePlot(){
         line:{color:themeColor("--text-main"),width:candidate.id===selected?1.5:.6}},hovertemplate:"%{text}<extra></extra>"});
   });
   const grid=themeColor("--line");
-  const layout={autosize:true,margin:{l:120,r:18,t:12,b:34},showlegend:candidates.length<=6,dragmode:false,
+  const layout={autosize:true,margin:{l:120,r:18,t:12,b:34},hovermode:'closest',showlegend:candidates.length<=6,dragmode:false,
     xaxis:{title:{text:effectiveAll?(tapSeries.length?"TAP-2 percentile / Project range (%)":"Project range (%)"):"TAP-2 percentile"},
       range:effectiveAll?[-3,103]:[0,100],automargin:true,gridcolor:grid,gridwidth:.5},
     yaxis:{title:{text:""},tickmode:"array",tickvals:prepared.map((_,i)=>i),
@@ -2665,7 +2665,7 @@ async function drawLocalDistributionPlot(){
     marker:{size:points.map(point=>point.candidate.id===selectedComponent()?.candidate?11:9),
       color:points.map(point=>candidateColor(point.candidate.id)),line:{width:1,color:themeColor("--text-main")}},
     hovertemplate:"%{text} · %{x}<extra>Candidate</extra>"});
-  const layout={autosize:true,margin:{l:48,r:10,t:8,b:38},xaxis:{title:{text:label},automargin:true,gridcolor:grid,gridwidth:.5},
+  const layout={autosize:true,margin:{l:48,r:10,t:8,b:38},hovermode:'closest',xaxis:{title:{text:label},automargin:true,gridcolor:grid,gridwidth:.5},
     yaxis:{title:{text:"Candidates per bin"},rangemode:"tozero",automargin:true,gridcolor:grid,gridwidth:.5},
     yaxis2:{overlaying:"y",side:"right",range:[0,1],visible:false,fixedrange:true,showgrid:false,zeroline:false},
     bargap:.06,showlegend:false,dragmode:false,font:{family:'"IBM Plex Sans",system-ui,sans-serif',color:themeColor("--text-main")},
@@ -2732,7 +2732,7 @@ function drawPlot(){
   by("measureView").disabled=!hasSummaries;
   const box=by("plot"), session=project?.session, grid=themeColor("--line");
   let xTitle="Candidate";
-  let layout={autosize:true,margin:{l:52,r:12,t:8,b:40},
+  let layout={autosize:true,margin:{l:52,r:12,t:8,b:40},hovermode:'closest',
     xaxis:{type:"category",automargin:true,gridcolor:grid,gridwidth:.5},
     yaxis:{title:{text:safeLabel(axis)},automargin:true,gridcolor:grid,gridwidth:.5,zerolinecolor:grid,zerolinewidth:.5},showlegend:false,dragmode:false,
     font:{family:'"IBM Plex Sans",system-ui,sans-serif',color:themeColor("--text-main")},paper_bgcolor:'transparent',plot_bgcolor:'transparent',

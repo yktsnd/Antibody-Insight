@@ -130,7 +130,8 @@ button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visi
   outline:2px solid var(--accent);
   outline-offset:1px;
 }
-button:disabled{opacity:.42;cursor:not-allowed}
+input:focus-visible,select:focus-visible,textarea:focus-visible{box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 15%,transparent)}
+button:disabled{opacity:.5;cursor:not-allowed}
 button[aria-pressed=true]{background:var(--active);border-color:var(--accent);color:var(--ink);font-weight:600}
 button.btn-ghost{background:transparent;border-color:transparent;color:var(--secondary);padding:3px 6px}
 button.btn-ghost:not(:disabled):hover{background:var(--hover);color:var(--ink)}
