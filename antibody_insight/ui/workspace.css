@@ -162,6 +162,7 @@ button.btn-ghost[aria-pressed=true]{background:var(--active);color:var(--accent)
   border-radius:7px;
   background:var(--surface);
   box-shadow:0 10px 28px rgba(15,25,35,.16);
+  animation:menuSlideIn 150ms ease-out;
 }
 [data-theme=dark] .wv-menu{box-shadow:0 10px 28px rgba(0,0,0,.5)}
 .wv-menu button{
@@ -749,6 +750,7 @@ body.detached-window .splitter{display:none!important}
 .btn-primary:not(:disabled):hover{background:color-mix(in srgb, var(--accent) 85%, #000)!important;border-color:color-mix(in srgb, var(--accent) 85%, #000)!important}
 
 /* ── Premium polish: loading skeleton ── */
+@keyframes menuSlideIn{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:translateY(0)}}
 @keyframes shimmer{0%{background-position:-200% 0}100%{background-position:200% 0}}
 .skeleton{background:linear-gradient(90deg,var(--subtle) 25%,var(--hover) 50%,var(--subtle) 75%);background-size:200% 100%;animation:shimmer 1.5s ease infinite;border-radius:4px}
 

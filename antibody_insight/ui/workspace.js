@@ -69,7 +69,8 @@ function clearFocusedPane(){
   if(!detachedPaneId)delete presentation().maximizedPane;
 }
 function applyTheme(){
-  const dark=presentation().theme==="dark";
+  const saved=presentation().theme;
+  const dark=saved?saved==="dark":matchMedia("(prefers-color-scheme:dark)").matches;
   document.documentElement.dataset.theme=dark?"dark":"light";
   by("themeToggle").setAttribute("aria-pressed",String(dark));
   for(const scene of [viewer,parallelViewer]){

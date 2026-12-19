@@ -1,0 +1,16 @@
+{
+  "name": "Antibody Insight",
+  "short_name": "AbInsight",
+  "description": "Scientific workbench for antibody maturation comparison, IMGT/Kabat sequence engineering, and 3D structure analysis.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f4f7fa",
+  "theme_color": "#0f766e",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'><rect width='512' height='512' rx='96' fill='%230f766e'/><text x='256' y='380' font-size='320' text-anchor='middle' fill='white'>🔬</text></svg>",
+      "sizes": "512x512",
+      "type": "image/svg+xml"
+    }
+  ]
+}

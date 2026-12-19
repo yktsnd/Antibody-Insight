@@ -92,7 +92,8 @@ function loadPrefs(): SavedPrefs {
   } catch {
     // ignore storage errors
   }
-  return { theme: 'light', splitWidthPct: 39, splitHeightPct: 44 };
+  const systemDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+  return { theme: systemDark ? 'dark' : 'light', splitWidthPct: 39, splitHeightPct: 44 };
 }
 
 export function App() {
