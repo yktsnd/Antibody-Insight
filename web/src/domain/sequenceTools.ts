@@ -621,7 +621,7 @@ export function buildSequenceSvg(
     const startPos = r * cols + 1;
     const y = padY + r * cellH;
     parts.push(
-      `<text x="44" y="${y + 15}" text-anchor="end" font-family="Consolas, monospace" font-size="11" fill="#4b5f72">${startPos}</text>`
+      `<text x="44" y="${y + 15}" text-anchor="end" font-family="JetBrains Mono, Consolas, monospace" font-size="11" fill="#4b5f72">${startPos}</text>`
     );
     for (let c = 0; c < cols; c++) {
       const idx = r * cols + c;
@@ -634,7 +634,7 @@ export function buildSequenceSvg(
       const fg = isSel ? '#ffffff' : '#172a3b';
       parts.push(
         `<rect x="${x}" y="${y}" width="20" height="20" rx="2" fill="${fill}"/>` +
-          `<text x="${x + 10}" y="${y + 14}" text-anchor="middle" font-family="Consolas, monospace" font-size="12" font-weight="600" fill="${fg}">${chars[idx]}</text>`
+          `<text x="${x + 10}" y="${y + 14}" text-anchor="middle" font-family="JetBrains Mono, Consolas, monospace" font-size="12" font-weight="600" fill="${fg}">${chars[idx]}</text>`
       );
     }
   }

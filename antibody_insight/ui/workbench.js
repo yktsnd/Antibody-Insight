@@ -1177,10 +1177,10 @@ function saveSequenceDiagram(){
         const ink=selected?"#ffffff":"#15383b";
         const x=left+index*cellWidth;
         out.push(`<rect x="${x}" y="${y-17}" width="28" height="29" rx="2" fill="${fill}"/>`);
-        out.push(`<text x="${x+14}" y="${y+2}" fill="${ink}" font-family="Consolas,monospace" font-size="15" font-weight="700" text-anchor="middle">${escape(cell?.letter||"–")}</text>`);
+        out.push(`<text x="${x+14}" y="${y+2}" fill="${ink}" font-family="JetBrains Mono,Consolas,monospace" font-size="15" font-weight="700" text-anchor="middle">${escape(cell?.letter||"–")}</text>`);
         const position=cell?.position;
         if(index===0||index%5===0||index===lineColumns.length-1){
-          out.push(`<text x="${x+14}" y="${y+20}" fill="#5a6e82" font-family="Consolas,monospace" font-size="9" text-anchor="middle">${escape(position??"–")}</text>`);
+          out.push(`<text x="${x+14}" y="${y+20}" fill="#5a6e82" font-family="JetBrains Mono,Consolas,monospace" font-size="9" text-anchor="middle">${escape(position??"–")}</text>`);
         }
       });
     });

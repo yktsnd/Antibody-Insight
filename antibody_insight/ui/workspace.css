@@ -656,7 +656,6 @@ body.detached-window .splitter{display:none!important}
   #sequenceZoom{width:95px}
   .pane-tools #pos{width:55px}
   .pane-tools #reference{max-width:155px}
-  header{gap:5px}
   #projectTitle{max-width:16vw}
   #projectActions{gap:2px}
   #libraryActions,#designActions,#designExportActions{gap:4px}
