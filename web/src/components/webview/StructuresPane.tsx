@@ -827,9 +827,29 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
       {/* 3Dmol Viewer Canvas Container */}
       <div id="structureViewport">
         <div className="mol-box">
-          {primaryBinding && showOverlay && (
+          {primaryBinding && primaryPdbText && (
             <div className="mol-label-overlay">
               {primaryBinding.label} · {primaryBinding.chain}
+              {primaryBinding.resolution ? ` · ${primaryBinding.resolution}` : ''}
+              <span
+                className="inline-block ml-1 px-1 rounded text-[9px] font-bold tracking-wide"
+                style={{
+                  background: primaryBinding.origin === 'Experimental' ? 'var(--exp)' : primaryBinding.origin === 'Predicted' ? 'var(--ext)' : 'var(--ref)',
+                  color: primaryBinding.origin === 'Experimental' ? 'var(--exp-fg)' : primaryBinding.origin === 'Predicted' ? 'var(--ext-fg)' : 'var(--ref-fg)',
+                }}
+              >
+                {primaryBinding.origin === 'Experimental' ? 'EXP' : primaryBinding.origin === 'Predicted' ? 'PRED' : 'REF'}
+              </span>
+            </div>
+          )}
+
+          {/* Floating RMSD chip (top-right) when overlay is active */}
+          {showOverlay && superposition && superposition.rmsd !== null && (
+            <div
+              className="mol-coord-pill"
+              style={{ left: 'auto', right: 8, bottom: 'auto', top: 8 }}
+            >
+              RMSD {superposition.rmsd.toFixed(2)} Å · {superposition.pairedCount} Cα
             </div>
           )}
 
@@ -889,6 +909,16 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
           <div className="mol-box">
             <div className="mol-label-overlay">
               {compareBinding.label} · {compareBinding.chain}
+              {compareBinding.resolution ? ` · ${compareBinding.resolution}` : ''}
+              <span
+                className="inline-block ml-1 px-1 rounded text-[9px] font-bold tracking-wide"
+                style={{
+                  background: compareBinding.origin === 'Experimental' ? 'var(--exp)' : compareBinding.origin === 'Predicted' ? 'var(--ext)' : 'var(--ref)',
+                  color: compareBinding.origin === 'Experimental' ? 'var(--exp-fg)' : compareBinding.origin === 'Predicted' ? 'var(--ext-fg)' : 'var(--ref-fg)',
+                }}
+              >
+                {compareBinding.origin === 'Experimental' ? 'EXP' : compareBinding.origin === 'Predicted' ? 'PRED' : 'REF'}
+              </span>
             </div>
             <div ref={overlayDivRef} id="overlayMolecule" className="mol-canvas" />
           </div>

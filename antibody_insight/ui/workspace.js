@@ -552,7 +552,8 @@ function updateStructureContext(data){
   const candidate=selectedComponent().candidate;
   const representative=project.representatives?.[candidate]===view.model;
   box.replaceChildren();
-  const line=node("div");line.append(candidateSwatch(candidate),node("span",data.filename+" · "+data.origin));
+  const label=data.filename+" · "+data.origin+(data.resolution?" · "+data.resolution:"");
+  const line=node("div");line.append(candidateSwatch(candidate),node("span",label));
   if(representative){
     const badge=node("strong","Rep");badge.title="Representative structure";line.append(badge);
   }
