@@ -1219,13 +1219,9 @@ button.aln-track-label.is-clickable:hover {
 
 .btn-primary {
   background: var(--accent) !important;
-  color: #ffffff !important;
+  color: var(--pick-text, #ffffff) !important;
   border-color: var(--accent) !important;
   font-weight: 600;
-}
-
-[data-theme="dark"] .btn-primary {
-  color: #0b2225 !important;
 }
 
 /* Responsive Mobile Portrait */
@@ -1598,6 +1594,17 @@ button.aln-track-label.is-clickable:hover {
     box-shadow: none;
     border: 1px solid #ccc;
     margin-bottom: 8px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }
 
