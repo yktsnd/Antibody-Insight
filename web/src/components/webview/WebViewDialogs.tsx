@@ -240,7 +240,7 @@ export const WebViewDialogs: React.FC<WebViewDialogsProps> = ({
         {/* IMPORT */}
         {dialog.type === 'import' && (
           <div className="space-y-3 text-[12px]">
-            <div className="strip">
+            <div className="strip" role="group" aria-label="Import format">
                 <button
                   type="button"
                   aria-pressed={importKind === 'fasta'}
