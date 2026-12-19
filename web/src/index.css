@@ -1253,6 +1253,25 @@ button.aln-track-label.is-clickable:hover {
 }
 
 /* Responsive Mobile Portrait */
+@media (max-width: 900px) {
+  .pane-heading {
+    gap: 4px;
+  }
+
+  .wv-header {
+    gap: 5px;
+  }
+
+  .project-pill {
+    max-width: 16vw;
+  }
+
+  .seg-group button {
+    padding: 2px 5px !important;
+    font-size: 11px;
+  }
+}
+
 @media (max-width: 767px) {
   .wv-shell {
     height: auto;
