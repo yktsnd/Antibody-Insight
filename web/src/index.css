@@ -393,6 +393,8 @@ body,
   padding: 0 !important;
   margin: 0;
   position: relative;
+  user-select: none;
+  touch-action: none;
 }
 
 .splitter-col {
