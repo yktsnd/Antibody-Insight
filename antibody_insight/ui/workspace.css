@@ -50,6 +50,7 @@
   --card-shadow:0 1px 3px rgba(16,30,46,.06), 0 1px 2px rgba(16,30,46,.04);
   font:13px/1.35 "IBM Plex Sans",system-ui,-apple-system,sans-serif;
   -webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;
+  accent-color:var(--accent);
   color:var(--text-main);
   background:var(--chrome);
   transition:color 200ms ease, background-color 200ms ease;
@@ -762,6 +763,10 @@ body.detached-window .splitter{display:none!important}
 /* ── Premium polish: details/summary transitions ── */
 details>summary{transition:color 120ms ease}
 details[open]>summary{color:var(--ink)}
+
+/* ── Premium polish: branded text selection ── */
+::selection{background:color-mix(in srgb,var(--accent) 25%,transparent);color:inherit}
+[data-theme=dark] ::selection{background:color-mix(in srgb,var(--accent) 35%,transparent)}
 
 /* ── Premium polish: smooth focus ring for all interactive elements ── */
 *:focus-visible{transition:outline-offset 80ms ease}
