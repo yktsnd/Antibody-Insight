@@ -29,7 +29,7 @@ body.ai-assistant-open>footer{width:calc(100vw - var(--assistant-panel-width))}
 #assistantForm{border-top:1px solid var(--line);padding-top:8px}
 #assistantInput{display:block;width:100%;resize:vertical;min-height:72px;background:var(--surface);color:var(--text-main);border-color:var(--strong-line)}
 #assistantSend{float:right;margin:5px 0 0;background:var(--accent);color:var(--pick-text);border-color:var(--accent)}
-#assistantStatus[data-state="error"]{color:#b64935}
+#assistantStatus[data-state="error"]{color:var(--danger)}
 #assistantStatus[data-state="ready"]{color:var(--pick)}
 .ai-workbook-mapping{margin:10px 0;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--subtle);max-height:55vh;overflow:auto}
 .ai-workbook-mapping h3{margin:0 0 7px;font-size:14px}
