@@ -531,6 +531,7 @@ export const DesignWorkspace: React.FC<DesignWorkspaceProps> = ({
               <legend>Codon optimize</legend>
               <div className="strip !mb-1">
                 <select
+                  aria-label="Codon optimization host"
                   value={codonHost}
                   onChange={(e) => setCodonHost(e.target.value as 'human' | 'mouse')}
                 >

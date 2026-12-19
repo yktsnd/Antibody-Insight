@@ -136,6 +136,7 @@ body,
   background: var(--surface);
   color: var(--text-main);
   border-bottom: 1px solid var(--line);
+  user-select: none;
 }
 
 .brand {
@@ -1268,6 +1269,7 @@ button.aln-track-label.is-clickable:hover {
   min-height: 24px;
   padding: 3px 12px;
   background: var(--surface);
+  user-select: none;
   border-top: 1px solid var(--line);
   box-shadow: 0 -1px 3px rgba(0, 0, 0, 0.04);
   color: var(--secondary);
