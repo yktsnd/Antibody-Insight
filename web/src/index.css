@@ -49,8 +49,13 @@
   --calc-fg: #185c49;
   --danger: #dc2626;
   --text-muted: #8d9bab;
+  --text-faint: #a8b5c3;
+  --accent-hover: #0d5f59;
+  --compare-row: #fef7e6;
   --card-shadow: 0 1px 3px rgba(16, 30, 46, 0.06), 0 1px 2px rgba(16, 30, 46, 0.04);
   font: 13px "IBM Plex Sans", system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
   color: var(--text-main);
   background: var(--chrome);
 }
@@ -87,6 +92,9 @@
   --calc-fg: #9ce0cb;
   --danger: #f87171;
   --text-muted: #6b7c8e;
+  --text-faint: #556475;
+  --accent-hover: #2dd4bf;
+  --compare-row: #2f2411;
   --card-shadow: 0 2px 6px rgba(0, 0, 0, 0.3), 0 1px 2px rgba(0, 0, 0, 0.2);
   --menu-shadow: rgba(0, 0, 0, 0.5);
 }
@@ -392,12 +400,15 @@ body,
 }
 
 .pane-heading h1 small {
-  font-weight: 500;
-  font-size: 11.5px;
-  color: var(--secondary);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  font-weight: 600;
+  font-size: 10.5px;
+  color: var(--text-muted);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  padding: 0 5px;
+  border-radius: 10px;
+  font-variant-numeric: tabular-nums;
+  vertical-align: middle;
 }
 
 .pane-focus {
@@ -427,6 +438,31 @@ body,
   cursor: row-resize;
 }
 
+.splitter::before {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  border-radius: 1px;
+  background: var(--strong-line);
+  opacity: 0.5;
+  transition: opacity 120ms ease, background-color 120ms ease;
+}
+.splitter-col::before {
+  left: 3px;
+  top: 40%;
+  bottom: 40%;
+  width: 1px;
+}
+.splitter-row::before {
+  top: 3px;
+  left: 40%;
+  right: 40%;
+  height: 1px;
+}
+.splitter:hover::before {
+  opacity: 1;
+  background: var(--accent);
+}
 .splitter::after {
   content: "";
   position: absolute;
@@ -566,6 +602,11 @@ body,
 .candidate-row.is-active {
   background: color-mix(in srgb, var(--active) 65%, transparent);
   box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.candidate-row.is-compare {
+  background: color-mix(in srgb, var(--compare-row) 55%, transparent);
+  box-shadow: inset 3px 0 0 var(--diff-mark);
 }
 
 .candidate-summary-btn {

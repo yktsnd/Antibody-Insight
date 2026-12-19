@@ -285,7 +285,7 @@ export const AntibodiesPane: React.FC<AntibodiesPaneProps> = ({
               return (
                 <tr
                   key={cand.id}
-                  className={`candidate-row ${isCandSelected ? 'is-active' : ''}`}
+                  className={`candidate-row ${isCandSelected ? 'is-active' : ''} ${compareCandidateId === cand.id && !isCandSelected ? 'is-compare' : ''}`}
                 >
                   <td>
                     <div className="flex items-center justify-between gap-1">
