@@ -1158,8 +1158,8 @@ function saveSequenceDiagram(){
     `<title>${escape("Sequence view · "+queryName+(currentReference?" compared with "+referenceName:""))}</title>`,
     `<desc>${escape(metadata.join(". "))}</desc>`,
     `<rect x="0" y="0" width="${width}" height="${height}" fill="#ffffff"/>`,
-    `<text x="40" y="42" fill="#15383b" font-family="IBM Plex Sans,system-ui,sans-serif" font-size="22" font-weight="700">${escape(currentReference?"Sequence comparison":"Sequence view")}</text>`];
-  wrapped.forEach((line,index)=>out.push(`<text x="40" y="${metaTop+index*metaLineHeight}" fill="#395558" font-family="IBM Plex Sans,system-ui,sans-serif" font-size="12">${escape(line)}</text>`));
+    `<text x="40" y="42" fill="#172a3b" font-family="IBM Plex Sans,system-ui,sans-serif" font-size="22" font-weight="700">${escape(currentReference?"Sequence comparison":"Sequence view")}</text>`];
+  wrapped.forEach((line,index)=>out.push(`<text x="40" y="${metaTop+index*metaLineHeight}" fill="#5a6e82" font-family="IBM Plex Sans,system-ui,sans-serif" font-size="12">${escape(line)}</text>`));
   for(let line=0;line<lineCount;line++){
     const lineColumns=columns.slice(line*cellsPerLine,(line+1)*cellsPerLine);
     const top=gridTop+line*lineHeight;
@@ -1167,7 +1167,7 @@ function saveSequenceDiagram(){
     if(currentReference)rows.push({key:"reference",label:"Reference",record:currentReference});
     rows.forEach((row,rowIndex)=>{
       const y=top+22+rowIndex*38;
-      out.push(`<text x="40" y="${y+4}" fill="#15383b" font-family="IBM Plex Sans,system-ui,sans-serif" font-size="13" font-weight="700">${escape(row.label)}</text>`);
+      out.push(`<text x="40" y="${y+4}" fill="#172a3b" font-family="IBM Plex Sans,system-ui,sans-serif" font-size="13" font-weight="700">${escape(row.label)}</text>`);
       lineColumns.forEach((column,index)=>{
         const cell=column[row.key],query=column.query,referenceCell=column.reference;
         const difference=Boolean(currentReference)&&(!query||!referenceCell||query.letter!==referenceCell.letter);
@@ -1180,11 +1180,11 @@ function saveSequenceDiagram(){
         out.push(`<text x="${x+14}" y="${y+2}" fill="${ink}" font-family="Consolas,monospace" font-size="15" font-weight="700" text-anchor="middle">${escape(cell?.letter||"–")}</text>`);
         const position=cell?.position;
         if(index===0||index%5===0||index===lineColumns.length-1){
-          out.push(`<text x="${x+14}" y="${y+20}" fill="#5c7474" font-family="Consolas,monospace" font-size="9" text-anchor="middle">${escape(position??"–")}</text>`);
+          out.push(`<text x="${x+14}" y="${y+20}" fill="#5a6e82" font-family="Consolas,monospace" font-size="9" text-anchor="middle">${escape(position??"–")}</text>`);
         }
       });
     });
-    if(lineCount>1)out.push(`<text x="${width-40}" y="${top+14}" fill="#5c7474" font-family="IBM Plex Sans,system-ui,sans-serif" font-size="10" text-anchor="end">Block ${line+1}/${lineCount}</text>`);
+    if(lineCount>1)out.push(`<text x="${width-40}" y="${top+14}" fill="#5a6e82" font-family="IBM Plex Sans,system-ui,sans-serif" font-size="10" text-anchor="end">Block ${line+1}/${lineCount}</text>`);
   }
   const notes=[];
   if(isAligned){
@@ -1201,7 +1201,7 @@ function saveSequenceDiagram(){
     else notes.push("Selected query residue · dark teal · difference/gap · amber");
   }else if(selectedRange)notes.push("Selected query residue · dark teal · selected range · pale green");
   else notes.push("Selected query residue · dark teal");
-  notes.forEach((line,index)=>out.push(`<text x="40" y="${footerTop+index*18+12}" fill="#395558" font-family="IBM Plex Sans,system-ui,sans-serif" font-size="12">${escape(line)}</text>`));
+  notes.forEach((line,index)=>out.push(`<text x="40" y="${footerTop+index*18+12}" fill="#5a6e82" font-family="IBM Plex Sans,system-ui,sans-serif" font-size="12">${escape(line)}</text>`));
   out.push("</svg>");
   const snapshot=out.join("");
   return api().export_sequence_svg(project.session,snapshot).then(saved=>{if(saved)msg("Sequence SVG saved.");});
@@ -1771,18 +1771,18 @@ async function saveStructureImage(){
   }));
   if(version!==modelTicket)throw new Error("The displayed structure changed.");
   const canvas=node("canvas"),context=canvas.getContext("2d");
-  context.font="16px Segoe UI, sans-serif";
+  context.font='16px "IBM Plex Sans",system-ui,sans-serif';
   const width=images.reduce((sum,image)=>sum+image.width,0);
   const height=Math.max(...images.map(image=>image.height));
   canvas.width=Math.ceil(Math.max(width,...caption.map(s=>context.measureText(s).width+36)));
   canvas.height=height+26*caption.length+24;
-  context.fillStyle="#f4f8f7";context.fillRect(0,0,canvas.width,canvas.height);
+  context.fillStyle="#eef2f6";context.fillRect(0,0,canvas.width,canvas.height);
   let x=(canvas.width-width)/2;
   for(const image of images){
     context.drawImage(image,x,canvas.height-height);
     x+=image.width;
   }
-  context.font="16px Segoe UI, sans-serif";context.fillStyle="#18383a";
+  context.font='16px "IBM Plex Sans",system-ui,sans-serif';context.fillStyle="#172a3b";
   caption.forEach((line,i)=>context.fillText(line,18,26+i*26));
   if(await api().export_structure_image(session,canvas.toDataURL()))msg("Structure image saved.");
 }

@@ -236,7 +236,7 @@ function drawCircularMap(canvas,selected){
   }
   tick(from(view.position-.5),85,140,themeColor("--diff-mark"),4);
   ctx.fillStyle=themeColor("--text-main");ctx.textAlign="center";ctx.textBaseline="middle";
-  ctx.font="600 22px Segoe UI";
+  ctx.font='600 22px "IBM Plex Sans",system-ui,sans-serif';
   ctx.fillText(detail.seq.length.toLocaleString()+" nt",0,0);
   ctx.restore();
 }

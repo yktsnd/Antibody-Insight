@@ -614,7 +614,7 @@ export function buildSequenceSvg(
   const parts: string[] = [
     `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">`,
     `<rect width="100%" height="100%" fill="#ffffff"/>`,
-    `<text x="16" y="24" font-family="Segoe UI, sans-serif" font-size="14" font-weight="600" fill="#172a3b">${title.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</text>`,
+    `<text x="16" y="24" font-family="IBM Plex Sans, system-ui, sans-serif" font-size="14" font-weight="600" fill="#172a3b">${title.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</text>`,
   ];
 
   for (let r = 0; r < rows; r++) {
