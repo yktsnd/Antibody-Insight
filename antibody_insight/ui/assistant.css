@@ -1,7 +1,7 @@
 #assistantPanel {
   position:fixed;z-index:50;inset:0 0 0 auto;width:var(--assistant-panel-width,min(360px,94vw));display:flex;flex-direction:column;
   padding:12px;background:var(--surface);color:var(--text-main);border-left:1px solid var(--line);
-  box-shadow:-8px 0 28px #10242a35;min-height:0
+  box-shadow:-8px 0 28px var(--assistant-shadow,rgba(16,36,42,.21));min-height:0
 }
 #assistantPanel[hidden]{display:none}
 body.ai-assistant-open{--assistant-panel-width:min(360px,94vw)}

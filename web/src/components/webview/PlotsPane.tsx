@@ -1637,7 +1637,7 @@ export const PlotsPane: React.FC<PlotsPaneProps> = ({
         </div>
       ) : null}
 
-      <div id="plotContainer" ref={plotRef} />
+      <div id="plotContainer" ref={plotRef} role="img" aria-label="Measurement chart" />
     </section>
   );
 };

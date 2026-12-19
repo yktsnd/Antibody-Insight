@@ -43,6 +43,7 @@
   --calc:#e6f4ef;
   --calc-fg:#185c49;
   --danger:#dc2626;
+  --text-muted:#8d9bab;
   --card-shadow:0 1px 3px rgba(16,30,46,.06), 0 1px 2px rgba(16,30,46,.04);
   font:13px/1.35 "IBM Plex Sans",system-ui,-apple-system,sans-serif;
   color:var(--text-main);
@@ -80,7 +81,9 @@
   --calc:#1a3b33;
   --calc-fg:#9ce0cb;
   --danger:#f87171;
+  --text-muted:#6b7c8e;
   --card-shadow:0 2px 6px rgba(0,0,0,.3), 0 1px 2px rgba(0,0,0,.2);
+  --assistant-shadow:rgba(0,0,0,.45);
 }
 
 header {
@@ -126,7 +129,7 @@ button,select,input,textarea,header button {
 select,input,textarea{background:var(--surface)}
 button:not(:disabled):hover{border-color:var(--strong-line);background-color:var(--hover)}
 summary:hover{border-color:var(--accent)}
-button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible {
+button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible,a:focus-visible,.candidate-identity:focus-visible {
   outline:2px solid var(--accent);
   outline-offset:1px;
 }
@@ -757,7 +760,7 @@ details[open]>summary{color:var(--ink)}
 @media print{
   header,footer,.splitter,.pane-heading button,.workspace-tabs{display:none!important}
   :root,[data-theme=dark]{--surface:#fff;--chrome:#fff;--subtle:#f8f8f8;--text-main:#111;--ink:#111;--secondary:#444;--line:#ccc;--strong-line:#999;--card-shadow:none;color-scheme:light}
-  section{break-inside:avoid;border:1px solid #ccc;box-shadow:none;border-radius:0}
+  section{break-inside:avoid;border:1px solid var(--line);box-shadow:none;border-radius:0}
   main{display:block!important;padding:0!important;gap:0!important}
   main>section{margin-bottom:12px}
   body{height:auto;overflow:visible}

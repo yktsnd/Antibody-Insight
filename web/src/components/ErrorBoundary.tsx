@@ -57,7 +57,7 @@ export class ErrorBoundary extends React.Component<React.PropsWithChildren, Stat
             marginTop: '0.5rem',
             padding: '0.5rem 1.5rem',
             background: 'var(--accent)',
-            color: '#fff',
+            color: 'var(--pick-text, #fff)',
             border: 'none',
             borderRadius: 6,
             fontWeight: 500,

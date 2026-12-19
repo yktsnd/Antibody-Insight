@@ -4,6 +4,8 @@
 
 :root{font:13px/1.35 "IBM Plex Sans",system-ui,-apple-system,sans-serif;color:var(--text-main,#142230);background:var(--chrome,#eef2f6);--ink:#172a3b;--accent:#0f766e;--line:#e1e8ef}
 *{box-sizing:border-box}
+.skip-link{position:absolute;left:-9999px;top:0;z-index:9999;padding:8px 16px;background:var(--accent);color:#fff;font-weight:600;font-size:13px;border-radius:0 0 6px 0;text-decoration:none}
+.skip-link:focus{left:0}
 body{margin:0;height:100vh;display:flex;flex-direction:column}
 
 header{display:flex;align-items:center;gap:20px;padding:12px 18px;background:var(--surface,#fff);color:var(--text-main,#142230);border-bottom:1px solid var(--line,#e1e8ef);flex-wrap:wrap}

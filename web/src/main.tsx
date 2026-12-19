@@ -8,7 +8,17 @@ const rootNode = document.getElementById('root');
 if (!rootNode) throw new Error('Application root is missing.');
 
 const root = createRoot(rootNode);
-root.render(<main role="status">Loading local sequence tools…</main>);
+root.render(
+  <main role="status" className="app-loading-screen">
+    <span className="app-loading-name">Antibody Insight</span>
+    <span className="app-loading-status">Loading local sequence tools…</span>
+  </main>
+);
 void initializeNumberingEngine()
   .then(() => root.render(<ErrorBoundary><App /></ErrorBoundary>))
-  .catch(() => root.render(<main role="alert">Local sequence tools could not be loaded. Restart Antibody Insight and try again.</main>));
+  .catch(() => root.render(
+    <main role="alert" className="app-loading-screen">
+      <span className="app-loading-name" style={{color: 'var(--danger, #dc2626)'}}>Load Error</span>
+      <span className="app-loading-status">Local sequence tools could not be loaded. Restart Antibody Insight and try again.</span>
+    </main>
+  ));

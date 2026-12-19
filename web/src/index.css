@@ -1,5 +1,22 @@
 @import "tailwindcss";
 
+.skip-link {
+  position: absolute;
+  left: -9999px;
+  top: 0;
+  z-index: 9999;
+  padding: 8px 16px;
+  background: var(--accent);
+  color: #fff;
+  font-weight: 600;
+  font-size: 13px;
+  border-radius: 0 0 6px 0;
+  text-decoration: none;
+}
+.skip-link:focus {
+  left: 0;
+}
+
 :root {
   color-scheme: light;
   --surface: #ffffff;
@@ -31,6 +48,7 @@
   --calc: #e6f4ef;
   --calc-fg: #185c49;
   --danger: #dc2626;
+  --text-muted: #8d9bab;
   --card-shadow: 0 1px 3px rgba(16, 30, 46, 0.06), 0 1px 2px rgba(16, 30, 46, 0.04);
   font: 13px "IBM Plex Sans", system-ui, -apple-system, sans-serif;
   color: var(--text-main);
@@ -68,6 +86,7 @@
   --calc: #1a3b33;
   --calc-fg: #9ce0cb;
   --danger: #f87171;
+  --text-muted: #6b7c8e;
   --card-shadow: 0 2px 6px rgba(0, 0, 0, 0.3), 0 1px 2px rgba(0, 0, 0, 0.2);
   --menu-shadow: rgba(0, 0, 0, 0.5);
 }
@@ -256,7 +275,10 @@ body,
 .wv-shell select:focus-visible,
 .wv-shell input:focus-visible,
 .wv-shell textarea:focus-visible,
-.wv-shell summary:focus-visible {
+.wv-shell summary:focus-visible,
+.wv-shell .candidate-row:focus-visible,
+.wv-shell .lib-part-row:focus-visible,
+.wv-shell a:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
@@ -873,6 +895,9 @@ button.aln-track-label.is-clickable:hover {
 .aln-feat-bar.feat-signal { background: #d97706; }
 .aln-feat-bar.feat-tag { background: #7c3aed; }
 .aln-feat-bar.feat-other { background: #475569; }
+[data-theme="dark"] .aln-feat-bar.feat-signal { background: #fbbf24; }
+[data-theme="dark"] .aln-feat-bar.feat-tag { background: #c4b5fd; }
+[data-theme="dark"] .aln-feat-bar.feat-other { background: #94a3b8; }
 
 .aln-feat-tag {
   position: absolute;
@@ -1246,6 +1271,10 @@ button.aln-track-label.is-clickable:hover {
   padding: 14px 16px;
   box-shadow: 0 18px 48px rgba(0, 0, 0, 0.28);
   animation: modalFadeIn 200ms ease-out;
+}
+
+[data-theme="dark"] .wv-modal {
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.55);
 }
 
 .wv-modal h2 {
@@ -1649,9 +1678,31 @@ button.aln-track-label.is-clickable:hover {
   .pane-section {
     break-inside: avoid;
     box-shadow: none;
-    border: 1px solid #ccc;
+    border: 1px solid var(--line);
     margin-bottom: 8px;
   }
+}
+
+/* Branded loading / error splash shown before React hydrates */
+.app-loading-screen {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+  gap: 0.75rem;
+  background: var(--chrome);
+  font-family: "IBM Plex Sans", system-ui, sans-serif;
+}
+.app-loading-name {
+  font-size: 1.25rem;
+  font-weight: 650;
+  letter-spacing: -0.5px;
+  color: var(--accent);
+}
+.app-loading-status {
+  color: var(--secondary);
+  font-size: 0.875rem;
 }
 
 @media (prefers-reduced-motion: reduce) {

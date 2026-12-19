@@ -1127,7 +1127,7 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
                   const x = 110 + 94 * Math.cos(angle);
                   const y = 110 + 94 * Math.sin(angle);
                   return (
-                    <circle cx={x} cy={y} r="4.5" fill="#d77217" stroke="#fff" strokeWidth="1.2" />
+                    <circle cx={x} cy={y} r="4.5" fill="var(--diff-mark)" stroke="var(--surface)" strokeWidth="1.2" />
                   );
                 })()}
                 <text

@@ -171,9 +171,9 @@ export const WebViewDialogs: React.FC<WebViewDialogsProps> = ({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="wv-modal" role="dialog" aria-modal="true">
+      <div className="wv-modal" role="dialog" aria-modal="true" aria-labelledby="wv-dialog-title">
         <div className="flex items-center justify-between border-b border-[var(--line)] pb-2 mb-3">
-          <h2 className="!m-0">
+          <h2 id="wv-dialog-title" className="!m-0">
             {dialog.type === 'example' && 'Datasets'}
             {dialog.type === 'import' && 'Import'}
             {dialog.type === 'columns' && 'Columns'}
@@ -405,6 +405,7 @@ export const WebViewDialogs: React.FC<WebViewDialogsProps> = ({
               <textarea
                 rows={6}
                 className="w-full font-mono text-[11px]"
+                aria-label="Paste data to import"
                 placeholder={
                   importKind === 'fasta'
                     ? '>mAb1_HC\nEVQLV...\n>mAb1_LC\nEIVLT...'
@@ -624,6 +625,7 @@ export const WebViewDialogs: React.FC<WebViewDialogsProps> = ({
                   value={obsMetric}
                   onChange={(e) => setObsMetric(e.target.value)}
                   placeholder="Metric name"
+                  aria-label="Metric name"
                 />
                 <div className="flex gap-1 min-w-0">
                   <input
@@ -632,11 +634,13 @@ export const WebViewDialogs: React.FC<WebViewDialogsProps> = ({
                     value={obsVal}
                     onChange={(e) => setObsVal(e.target.value)}
                     className="flex-1 min-w-0 sm:w-20"
+                    aria-label="Value"
                   />
                   <input
                     value={obsUnit}
                     onChange={(e) => setObsUnit(e.target.value)}
                     placeholder="Unit"
+                    aria-label="Unit"
                     className="w-20 sm:w-16"
                   />
                 </div>
@@ -655,6 +659,7 @@ export const WebViewDialogs: React.FC<WebViewDialogsProps> = ({
                   value={obsCond}
                   onChange={(e) => setObsCond(e.target.value)}
                   placeholder="Conditions / assay note"
+                  aria-label="Conditions"
                   className="w-full min-w-0 sm:col-span-2"
                 />
               </div>
@@ -810,6 +815,7 @@ export const WebViewDialogs: React.FC<WebViewDialogsProps> = ({
                 value={bmName}
                 onChange={(e) => setBmName(e.target.value)}
                 placeholder="Label…"
+                aria-label="Bookmark name"
                 className="flex-1"
               />
               <button
@@ -863,6 +869,7 @@ export const WebViewDialogs: React.FC<WebViewDialogsProps> = ({
             <textarea
               rows={9}
               className="w-full"
+              aria-label="Project note"
               value={noteDraft}
               onChange={(e) => setNoteDraft(e.target.value)}
             />

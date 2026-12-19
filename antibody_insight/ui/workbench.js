@@ -3111,7 +3111,7 @@ async function savePlot(){
   const annotations=lines.map((text,index)=>({xref:"paper",yref:"paper",x:0.01,
     y:1+(top-(20+16*index))/plotHeight,
     yanchor:"top",showarrow:false,align:"left",text,
-    font:{size:index===0?13:9,color:snapshot.layout.font?.color||"#1f2937"}}));
+    font:{size:index===0?13:9,color:snapshot.layout.font?.color||themeColor("--ink")}}));
   const layout={...snapshot.layout,margin:{...snapshot.layout.margin,t:top},annotations};
   const traces=structuredClone(snapshot.traces);
   const candidateTrace=snapshot.scatter
@@ -3122,7 +3122,7 @@ async function savePlot(){
     if(snapshot.featureSpace){
       candidateTrace.text=snapshot.candidates.map((_,index)=>String(index+1));
       candidateTrace.textposition=featureLabelPositions(snapshot.candidates);
-      candidateTrace.textfont={size:8,color:snapshot.layout.font?.color||"#1f2937"};
+      candidateTrace.textfont={size:8,color:snapshot.layout.font?.color||themeColor("--ink")};
     }else{
       const parts=snapshot.candidates.map(candidate=>candidate.name.split(" · "));
       const shared=parts.length&&parts.every(item=>item[0]===parts[0][0]);

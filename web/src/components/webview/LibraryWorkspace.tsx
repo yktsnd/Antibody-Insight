@@ -390,6 +390,7 @@ export const LibraryWorkspace: React.FC<LibraryWorkspaceProps> = ({
               <textarea
                 rows={2}
                 className="w-full"
+                aria-label="Notes"
                 value={editNotes}
                 onChange={(e) => setEditNotes(e.target.value)}
               />

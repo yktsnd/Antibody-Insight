@@ -242,7 +242,7 @@ export const AntibodiesPane: React.FC<AntibodiesPaneProps> = ({
       </div>
 
       <div id="candidates">
-        <table className="candidate-table">
+        <table className="candidate-table" aria-label="Antibody candidates">
           <thead>
             <tr>
               <th>

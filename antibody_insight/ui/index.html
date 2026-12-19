@@ -4,7 +4,7 @@
 <title>Antibody Insight</title><link rel="stylesheet" href="screen.css"><link rel="stylesheet" href="workspace.css"><link rel="stylesheet" href="assistant.css">
 <script defer src="vendor/plotly.js-basic-dist-min/plotly-basic.min.js"></script>
 <script defer src="workbench.js"></script><script defer src="library_ui.js"></script><script defer src="design_ui.js"></script><script defer src="numbering.js"></script><script defer src="regions.js"></script><script defer src="properties.js"></script><script defer src="workspace.js"></script><script defer src="maps.js"></script><script defer src="assistant.js"></script></head>
-<body><header><b class="brand">Antibody Insight</b>
+<body><a href="#workspace" class="skip-link">Skip to workspace</a><header><b class="brand">Antibody Insight</b>
 <nav class="workspace-tabs" aria-label="Workspace"><button id="projectTab" aria-pressed="true">Project</button><button id="libraryTab" aria-pressed="false">Library</button><button id="designTab" aria-pressed="false">Design</button></nav><button id="projectTitle" class="project-pill" type="button" title="Switch project"><span id="projectTitleLabel">No project open</span></button>
 <nav id="projectActions" aria-label="Project"><button id="import" disabled>Import</button>
 <div class="wv-menu-wrap"><button id="projectMenuToggle" type="button" aria-haspopup="menu" aria-expanded="false">Menu ▾</button><div id="projectMenu" class="wv-menu" role="menu" hidden>
@@ -137,9 +137,9 @@
 <form id="assistantForm"><label for="assistantInput">Message</label><textarea id="assistantInput" rows="3" maxlength="6000" placeholder="Ask about a candidate, sequence, measurement, or plot" disabled></textarea><button id="assistantSend" disabled>Send</button></form>
 </aside>
 <footer><span id="activeContext" hidden></span><span role="status" id="status">Open a project or explore the synthetic example.</span></footer>
-<dialog id="layoutDialog" class="compact-dialog"><form method="dialog"><button aria-label="Close" class="close">×</button></form><h2>View</h2><div id="paneVisibility"></div><button id="resetLayout">Reset layout</button></dialog>
-<dialog id="columnsDialog" class="compact-dialog"><form method="dialog"><button aria-label="Close" class="close">×</button></form><h2>Metric columns</h2><div id="metricColumns"></div><button id="resetColumns">Automatic columns</button></dialog>
-<dialog id="importDialog"><form method="dialog"><button aria-label="Close" class="close">×</button></form><h2>Import data</h2>
+<dialog id="layoutDialog" class="compact-dialog" aria-labelledby="layoutDialogTitle"><form method="dialog"><button aria-label="Close" class="close">×</button></form><h2 id="layoutDialogTitle">View</h2><div id="paneVisibility"></div><button id="resetLayout">Reset layout</button></dialog>
+<dialog id="columnsDialog" class="compact-dialog" aria-labelledby="columnsDialogTitle"><form method="dialog"><button aria-label="Close" class="close">×</button></form><h2 id="columnsDialogTitle">Metric columns</h2><div id="metricColumns"></div><button id="resetColumns">Automatic columns</button></dialog>
+<dialog id="importDialog" aria-labelledby="importDialogTitle"><form method="dialog"><button aria-label="Close" class="close">×</button></form><h2 id="importDialogTitle">Import data</h2>
 <label>File content <select id="inputKind"><option value="auto">FASTA · Auto</option><option value="AA">Protein FASTA, annotated DNA or template</option><option value="DNA">DNA FASTA</option><option value="Structure">PDB / mmCIF for selected component</option><option value="Position metrics">Position metrics for selected sequence</option><option value="Structure position metrics">Position metrics for selected structure</option><option value="Reference">Reference distributions</option></select></label>
 <button id="chooseFile">Choose file…</button>
 <button id="aiMapWorkbook" type="button" disabled title="Connect a local model in Research assistant first">AI map a nonstandard workbook…</button>
@@ -151,8 +151,8 @@
 <label id="measurementPasteLabel" for="measurementText">Paste a tab-separated table with column headings</label>
 <textarea id="measurementText" rows="3"></textarea><button id="reviewPaste">Review table</button></details>
 <div id="preview"></div><div id="importError" role="alert"></div><button id="confirm" hidden>Save reviewed records</button></dialog>
-<dialog id="noteDialog"><form method="dialog"><button aria-label="Close" class="close">×</button></form><h2>Project note</h2><textarea id="noteText" rows="10"></textarea><button id="saveNote">Save note</button></dialog>
-<dialog id="candidateDetailsDialog" class="candidate-details-dialog"><form method="dialog"><button aria-label="Close" class="close">×</button></form><h2>Candidate molecular details</h2><p id="candidateDetailsName" class="candidate-details-name"></p>
+<dialog id="noteDialog" aria-labelledby="noteDialogTitle"><form method="dialog"><button aria-label="Close" class="close">×</button></form><h2 id="noteDialogTitle">Project note</h2><textarea id="noteText" rows="10"></textarea><button id="saveNote">Save note</button></dialog>
+<dialog id="candidateDetailsDialog" class="candidate-details-dialog" aria-labelledby="candidateDetailsTitle"><form method="dialog"><button aria-label="Close" class="close">×</button></form><h2 id="candidateDetailsTitle">Candidate molecular details</h2><p id="candidateDetailsName" class="candidate-details-name"></p>
 <div class="candidate-details-grid">
 <label>Candidate format<input id="candidateMoleculeFormat" maxlength="20000"></label>
 <label>Payload / drug<textarea id="candidatePayload" rows="2" maxlength="20000"></textarea></label>
@@ -164,19 +164,19 @@
 <label>Other reported details<textarea id="candidateDetailsNotes" rows="3" maxlength="20000"></textarea></label>
 </div>
 <p class="candidate-details-boundary">Descriptions are stored as reported. Residue sites are not mapped to sequence or structure here. DAR remains a distribution and is not represented as one molecular structure.</p>
-<p id="candidateDetailsError" role="alert"></p><button id="saveCandidateDetails">Save details</button></dialog>
-<dialog id="recordsDialog"><form method="dialog"><button aria-label="Close" class="close">×</button></form><h2>Measurement records</h2><div id="recordRows"></div></dialog>
-<dialog id="referenceDialog"><form method="dialog"><button aria-label="Close" class="close">×</button></form><h2 id="referenceTitle">Reference distribution</h2><button id="saveReferencePackage">Save reference file…</button><span id="referenceSaveStatus" role="status"></span><div id="referenceMetadata"></div><h3>Published members</h3><div id="referenceMembers"></div><h3>Candidate values</h3><div id="referenceCandidates"></div></dialog>
-<dialog id="structureDialog"><form method="dialog"><button aria-label="Close" class="close">×</button></form><h2>Structure values</h2><p id="structureTarget"></p><p id="representativeStatus"></p>
-<button id="setRepresentative">Use for candidate metrics</button><div id="structureRows"></div></dialog>
-<dialog id="bookmarkDialog"><form method="dialog"><button aria-label="Close" class="close">×</button></form><h2>Bookmarks</h2><div class="strip"><select id="bookmarkList" aria-label="Saved bookmark"></select><button id="openBookmark">Restore</button></div>
-<label>Bookmark name <input id="bookmarkName" maxlength="100"></label><button id="addBookmark">Save observation</button><p id="bookmarkStatus" role="status"></p></dialog>
-<dialog id="libraryImportDialog"><form method="dialog"><button aria-label="Close" class="close">×</button></form><h2>Register a sequence file</h2><label>FASTA sequence type <select id="libraryFastaKind"><option value="AA">Protein (AA)</option><option value="DNA">DNA</option></select></label><p>Annotated DNA and protein GenBank records retain source feature locations. FASTA type is explicit because FASTA headers do not establish molecule type.</p><button id="chooseLibraryFile">Choose file…</button></dialog>
-<dialog id="libraryRegisterDialog"><form method="dialog"><button aria-label="Close" class="close">×</button></form><h2>Register reusable part</h2>
+<p id="candidateDetailsError" role="alert"></p><button id="saveCandidateDetails" class="btn-primary">Save details</button></dialog>
+<dialog id="recordsDialog" aria-labelledby="recordsDialogTitle"><form method="dialog"><button aria-label="Close" class="close">×</button></form><h2 id="recordsDialogTitle">Measurement records</h2><div id="recordRows"></div></dialog>
+<dialog id="referenceDialog" aria-labelledby="referenceTitle"><form method="dialog"><button aria-label="Close" class="close">×</button></form><h2 id="referenceTitle">Reference distribution</h2><button id="saveReferencePackage">Save reference file…</button><span id="referenceSaveStatus" role="status"></span><div id="referenceMetadata"></div><h3>Published members</h3><div id="referenceMembers"></div><h3>Candidate values</h3><div id="referenceCandidates"></div></dialog>
+<dialog id="structureDialog" aria-labelledby="structureDialogTitle"><form method="dialog"><button aria-label="Close" class="close">×</button></form><h2 id="structureDialogTitle">Structure values</h2><p id="structureTarget"></p><p id="representativeStatus"></p>
+<button id="setRepresentative" class="btn-primary">Use for candidate metrics</button><div id="structureRows"></div></dialog>
+<dialog id="bookmarkDialog" aria-labelledby="bookmarkDialogTitle"><form method="dialog"><button aria-label="Close" class="close">×</button></form><h2 id="bookmarkDialogTitle">Bookmarks</h2><div class="strip"><select id="bookmarkList" aria-label="Saved bookmark"></select><button id="openBookmark">Restore</button></div>
+<label>Bookmark name <input id="bookmarkName" maxlength="100"></label><button id="addBookmark" class="btn-primary">Save observation</button><p id="bookmarkStatus" role="status"></p></dialog>
+<dialog id="libraryImportDialog" aria-labelledby="libraryImportTitle"><form method="dialog"><button aria-label="Close" class="close">×</button></form><h2 id="libraryImportTitle">Register a sequence file</h2><label>FASTA sequence type <select id="libraryFastaKind"><option value="AA">Protein (AA)</option><option value="DNA">DNA</option></select></label><p>Annotated DNA and protein GenBank records retain source feature locations. FASTA type is explicit because FASTA headers do not establish molecule type.</p><button id="chooseLibraryFile">Choose file…</button></dialog>
+<dialog id="libraryRegisterDialog" aria-labelledby="libraryRegisterTitle"><form method="dialog"><button aria-label="Close" class="close">×</button></form><h2 id="libraryRegisterTitle">Register reusable part</h2>
 <p id="libraryRegisterSource"></p><div class="library-registration-grid">
 <label>Source record <select id="libraryRecord" aria-label="Source record"></select></label>
 <label>Sequence region <select id="libraryFeature" aria-label="Sequence region"><option value="">Whole record</option></select></label>
 <label>Part name <input id="libraryNewName" maxlength="120" required></label><label>Category <input id="libraryNewCategory" maxlength="80" placeholder="Free-form, e.g. Signal peptide" required></label>
 <label>Origin / host <input id="libraryNewOrigin" maxlength="200" placeholder="Optional; do not infer"></label><label class="library-registration-notes">Notes <textarea id="libraryNewNotes" rows="3"></textarea></label></div>
-<p id="libraryRegisterPreview"></p><small>Extraction requires one exact interval on a defined DNA strand. Other annotations remain available on the full record.</small><button id="confirmLibraryPart">Save to Library</button></dialog>
+<p id="libraryRegisterPreview"></p><small>Extraction requires one exact interval on a defined DNA strand. Other annotations remain available on the full record.</small><button id="confirmLibraryPart" class="btn-primary">Save to Library</button></dialog>
 </body></html>

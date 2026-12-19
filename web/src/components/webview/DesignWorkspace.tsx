@@ -625,6 +625,7 @@ export const DesignWorkspace: React.FC<DesignWorkspaceProps> = ({
                 max={currentSeq.length + 1}
                 value={partPos}
                 onChange={(e) => setPartPos(Number(e.target.value) || 1)}
+                aria-label="Insert position"
               />
               <button
                 type="button"
@@ -645,6 +646,7 @@ export const DesignWorkspace: React.FC<DesignWorkspaceProps> = ({
                 className="w-full font-mono text-[11px]"
                 value={variantText}
                 onChange={(e) => setVariantText(e.target.value)}
+                aria-label="Variant mutations"
               />
               <div className="strip mt-2 !mb-0">
                 <button
