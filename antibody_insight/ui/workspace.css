@@ -277,7 +277,7 @@ section {
 }
 .candidate-identity>.candidate-details-button{
   flex:0 0 22px;width:22px;height:22px;padding:0;border:1px solid var(--line);
-  border-radius:50%;text-align:center;font-size:11px;font-weight:700;color:var(--secondary)
+  border-radius:50%;text-align:center;font-size:11px;font-weight:700;color:var(--secondary);transition:border-color 120ms ease,color 120ms ease,background 120ms ease
 }
 .candidate-identity>.candidate-details-button[data-has-details=true]{
   border-color:var(--accent);color:var(--accent);background:var(--subtle)
