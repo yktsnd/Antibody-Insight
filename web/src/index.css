@@ -529,9 +529,14 @@ body,
   border-radius: 3px;
 }
 
+.seg-group button:hover {
+  color: var(--ink) !important;
+}
+
 .seg-group button[aria-pressed="true"] {
   background: var(--surface) !important;
   color: var(--ink) !important;
+  font-weight: 600;
   box-shadow: 0 1px 1px rgba(0, 0, 0, 0.06);
 }
 
