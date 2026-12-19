@@ -1061,6 +1061,7 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
                 <span className="font-semibold">Primer Tm</span>
                 <input
                   type="text"
+                  aria-label="Primer sequence"
                   value={primerSeq}
                   onChange={(e) => setPrimerSeq(e.target.value)}
                   className="w-full sm:w-52 min-w-0 font-mono text-[11.5px]"

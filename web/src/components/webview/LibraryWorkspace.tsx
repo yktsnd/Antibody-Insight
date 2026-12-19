@@ -316,6 +316,7 @@ export const LibraryWorkspace: React.FC<LibraryWorkspaceProps> = ({
               </select>
               <input
                 type="text"
+                aria-label="Component name"
                 value={componentLabel}
                 onChange={(e) => setComponentLabel(e.target.value)}
                 placeholder="Name"
