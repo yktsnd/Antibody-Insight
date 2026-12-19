@@ -153,6 +153,7 @@ button.btn-ghost[aria-pressed=true]{background:var(--active);color:var(--accent)
   background:var(--surface);
   box-shadow:0 10px 28px rgba(15,25,35,.16);
 }
+[data-theme=dark] .wv-menu{box-shadow:0 10px 28px rgba(0,0,0,.5)}
 .wv-menu button{
   display:flex;
   align-items:center;
@@ -422,6 +423,7 @@ small,.caption,.strip label,dialog label,#seqScale:not([hidden]),#numberedPositi
   -webkit-backdrop-filter:blur(8px);
   box-shadow:0 2px 8px rgba(15,23,42,.08);
 }
+[data-theme=dark] #structureContext{box-shadow:0 2px 8px rgba(0,0,0,.3)}
 #structureContext>div,#activeContext{display:flex;align-items:center;gap:6px;min-width:0}
 #structureContext span:not(.candidate-swatch){white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
 #structureContext strong{color:var(--accent)}
@@ -739,6 +741,7 @@ body.detached-window .splitter{display:none!important}
 
 /* ── Premium polish: tooltip overlay ── */
 .tooltip{position:absolute;z-index:30;padding:4px 8px;background:color-mix(in srgb, var(--surface) 92%, transparent);border:1px solid var(--line);border-radius:5px;font-size:11px;color:var(--ink);box-shadow:0 2px 8px rgba(15,23,42,.1);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);pointer-events:none;white-space:nowrap}
+[data-theme=dark] .tooltip{box-shadow:0 4px 16px rgba(0,0,0,.35)}
 
 /* ── Premium polish: details/summary transitions ── */
 details>summary{transition:color 120ms ease}
