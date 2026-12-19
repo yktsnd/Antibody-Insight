@@ -1216,6 +1216,7 @@ export const PlotsPane: React.FC<PlotsPaneProps> = ({
         color: textColor,
       },
       showlegend: showLegend,
+      hovermode: 'closest' as const,
       legend: {
         orientation: 'h',
         y: isProfile ? 1.15 : hasTopPaperLabel ? 1.24 : 1.15,
