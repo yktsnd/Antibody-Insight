@@ -1755,6 +1755,11 @@ button.aln-track-label.is-clickable:hover {
 .app-loading-status {
   color: var(--secondary);
   font-size: 0.875rem;
+  animation: loadingPulse 1.6s ease-in-out infinite;
+}
+@keyframes loadingPulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.4; }
 }
 
 @media (prefers-reduced-motion: reduce) {

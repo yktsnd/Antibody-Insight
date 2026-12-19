@@ -131,7 +131,7 @@ th,td{padding:4px 7px;text-align:left;border-bottom:1px solid var(--line)}
 
 /* Numbering panel */
 #numberedPosition{margin-left:8px;color:var(--secondary,#5a6e82);font-size:12px}
-#numberingPanel{margin:6px 0 10px;padding:8px;background:var(--subtle,#f7f9fb)}
+#numberingPanel{margin:6px 0 10px;padding:8px;background:var(--subtle,#f7f9fb);transition:background-color 150ms ease,border-color 150ms ease}
 #numberingPanel .strip{margin-bottom:4px}
 #numberingPanel select{max-width:180px}
 .numbered-cohort{display:flex;flex-wrap:wrap;gap:4px;margin:5px 0}
@@ -149,7 +149,7 @@ th,td{padding:4px 7px;text-align:left;border-bottom:1px solid var(--line)}
 
 /* Regions panel */
 #sequenceModes{display:flex;flex-wrap:wrap;align-items:center;gap:5px}
-#regionsPanel{margin:6px 0 10px;padding:8px;background:var(--subtle,#f7f9fb)}
+#regionsPanel{margin:6px 0 10px;padding:8px;background:var(--subtle,#f7f9fb);transition:background-color 150ms ease,border-color 150ms ease}
 #regionsPanel .strip{margin-bottom:4px}
 #regionsPanel th>small{display:block;overflow:hidden;text-overflow:ellipsis}
 #regionsPanel input{width:65px}
@@ -160,10 +160,11 @@ th,td{padding:4px 7px;text-align:left;border-bottom:1px solid var(--line)}
 #regionComparison th{padding-block:3px}
 
 /* Properties panel */
-#propertiesPanel{margin:6px 0 10px;padding:8px;background:var(--subtle,#f7f9fb)}
+#propertiesPanel{margin:6px 0 10px;padding:8px;background:var(--subtle,#f7f9fb);transition:background-color 150ms ease,border-color 150ms ease}
 #proteinChargeControls input{width:5rem}
 .property-values{display:grid;grid-template-columns:repeat(auto-fit,minmax(111px,1fr));gap:6px;margin:6px 0 10px}
-.property-values>div{border-left:2px solid var(--accent,#0f766e);padding:4px 7px}
+.property-values>div{border-left:2px solid var(--accent,#0f766e);padding:4px 7px;transition:border-color 120ms ease,box-shadow 120ms ease}
+.property-values>div:hover{border-color:var(--strong-line,#cbd6e2);box-shadow:0 1px 3px rgba(0,0,0,.06)}
 .property-values dt,.property-method{font-size:12px}
 .property-values dd{margin:2px 0 0;font-size:14px;font-weight:600;font-variant-numeric:tabular-nums}
 #propertyReadout{display:block;font-size:12px;margin-bottom:4px}
