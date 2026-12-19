@@ -1325,6 +1325,10 @@ button.aln-track-label.is-clickable:hover {
   box-shadow: 0 18px 48px rgba(0, 0, 0, 0.55);
 }
 
+[data-theme="dark"] .wv-footer {
+  box-shadow: 0 -1px 3px rgba(0, 0, 0, 0.18);
+}
+
 .wv-modal h2 {
   margin: 0 0 10px;
   font-size: 15px;
