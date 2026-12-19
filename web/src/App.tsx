@@ -696,8 +696,13 @@ export function App() {
 
   if (!projectHydrated) {
     return (
-      <main className="flex min-h-screen items-center justify-center text-sm text-[var(--secondary)]">
-        Restoring local workspace…
+      <main className="flex min-h-screen flex-col items-center justify-center gap-3" style={{ background: 'var(--chrome)' }}>
+        <span className="brand" style={{ fontSize: 18, color: 'var(--accent)', letterSpacing: '-0.4px' }}>
+          Antibody Insight
+        </span>
+        <span className="text-xs" style={{ color: 'var(--secondary)' }}>
+          Restoring local workspace…
+        </span>
       </main>
     );
   }

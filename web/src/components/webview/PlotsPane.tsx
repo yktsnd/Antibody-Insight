@@ -266,7 +266,9 @@ export const PlotsPane: React.FC<PlotsPaneProps> = ({
     const textColor = isDark ? '#e6edf4' : '#142230';
     const mutedColor = isDark ? '#9eb0c2' : '#5a6e82';
     const gridColor = isDark ? 'rgba(42, 55, 69, 0.7)' : 'rgba(220, 229, 238, 0.85)';
-    const bgColor = isDark ? '#151c24' : '#ffffff';
+    const zeroColor = isDark ? 'rgba(62, 79, 97, 0.5)' : 'rgba(203, 214, 226, 0.6)';
+    const bgColor = 'transparent';
+    const tooltipBg = isDark ? '#151c24' : '#ffffff';
 
     // TAP-2 semantic palette: Emerald Green (Normal 5–95%), Amber (Borderline 5% tail), Rose (Outside)
     const normFill = isDark ? 'rgba(52, 211, 153, 0.11)' : 'rgba(16, 185, 129, 0.09)';
@@ -438,7 +440,7 @@ export const PlotsPane: React.FC<PlotsPaneProps> = ({
                 xanchor: placeLeft ? 'right' : 'left',
                 xshift: placeLeft ? -8 : 8,
                 font: { size: 10, color: textColor },
-                bgcolor: bgColor,
+                bgcolor: tooltipBg,
                 borderpad: 1,
               });
             }
@@ -709,7 +711,7 @@ export const PlotsPane: React.FC<PlotsPaneProps> = ({
               arrowhead: 0,
               arrowwidth: 1.4,
               arrowcolor: leadCand.color,
-              bgcolor: bgColor,
+              bgcolor: tooltipBg,
               bordercolor: leadCand.color,
               borderwidth: hasSelected ? 1.6 : 1,
               borderpad: 3,
@@ -868,7 +870,7 @@ export const PlotsPane: React.FC<PlotsPaneProps> = ({
                 color: cs.color,
                 size: cs.cand.id === selectedCandidateId ? 13 : 9,
                 line: {
-                  color: cs.cand.id === selectedCandidateId ? textColor : '#ffffff',
+                  color: cs.cand.id === selectedCandidateId ? textColor : (isDark ? '#1b242f' : '#ffffff'),
                   width: cs.cand.id === selectedCandidateId ? 2 : 1,
                 },
               },
@@ -1101,7 +1103,7 @@ export const PlotsPane: React.FC<PlotsPaneProps> = ({
           arrowhead: 0,
           arrowwidth: 1.4,
           arrowcolor: pt.color,
-          bgcolor: bgColor,
+          bgcolor: tooltipBg,
           bordercolor: pt.color,
           borderwidth: isSel ? 1.6 : 1,
           borderpad: 3,
@@ -1117,6 +1119,8 @@ export const PlotsPane: React.FC<PlotsPaneProps> = ({
     const customXAxis: Partial<Plotly.LayoutAxis> = {
       title: xTitleText ? { text: xTitleText } : undefined,
       gridcolor: gridColor,
+      gridwidth: 0.5,
+      zerolinecolor: zeroColor,
       automargin: true,
       zeroline: false,
       type: xaxisType,
@@ -1157,6 +1161,8 @@ export const PlotsPane: React.FC<PlotsPaneProps> = ({
     const customYAxis: Partial<Plotly.LayoutAxis> = {
       title: yTitleText ? { text: yTitleText } : undefined,
       gridcolor: gridColor,
+      gridwidth: 0.5,
+      zerolinecolor: zeroColor,
       zeroline: false,
       automargin: true,
       type: yaxisType,
@@ -1175,7 +1181,7 @@ export const PlotsPane: React.FC<PlotsPaneProps> = ({
         text: rawMode && hasSummaries && xAxisMode === 'candidate'
           ? 'No individual readings.<br>See Bar → SD or SEM for summaries.'
           : 'No unambiguous candidate values',
-        font: { color: mutedColor }, bgcolor: bgColor,
+        font: { color: mutedColor }, bgcolor: tooltipBg,
       });
     }
 
@@ -1216,6 +1222,11 @@ export const PlotsPane: React.FC<PlotsPaneProps> = ({
         x: 0,
         font: { size: 10.5, color: mutedColor },
       },
+      hoverlabel: {
+        bgcolor: tooltipBg,
+        bordercolor: gridColor,
+        font: { family: '"IBM Plex Sans", system-ui, sans-serif', size: 11, color: textColor },
+      },
       xaxis: customXAxis,
       yaxis: customYAxis,
       shapes,
@@ -1225,6 +1236,7 @@ export const PlotsPane: React.FC<PlotsPaneProps> = ({
     const config: Partial<Plotly.Config> = {
       responsive: true,
       displayModeBar: false,
+      scrollZoom: false,
     };
 
     void Plotly.react(el, traces, layout, config);

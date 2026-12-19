@@ -1158,8 +1158,8 @@ function saveSequenceDiagram(){
     `<title>${escape("Sequence view · "+queryName+(currentReference?" compared with "+referenceName:""))}</title>`,
     `<desc>${escape(metadata.join(". "))}</desc>`,
     `<rect x="0" y="0" width="${width}" height="${height}" fill="#ffffff"/>`,
-    `<text x="40" y="42" fill="#15383b" font-family="Segoe UI,Arial,sans-serif" font-size="22" font-weight="700">${escape(currentReference?"Sequence comparison":"Sequence view")}</text>`];
-  wrapped.forEach((line,index)=>out.push(`<text x="40" y="${metaTop+index*metaLineHeight}" fill="#395558" font-family="Segoe UI,Arial,sans-serif" font-size="12">${escape(line)}</text>`));
+    `<text x="40" y="42" fill="#15383b" font-family="IBM Plex Sans,system-ui,sans-serif" font-size="22" font-weight="700">${escape(currentReference?"Sequence comparison":"Sequence view")}</text>`];
+  wrapped.forEach((line,index)=>out.push(`<text x="40" y="${metaTop+index*metaLineHeight}" fill="#395558" font-family="IBM Plex Sans,system-ui,sans-serif" font-size="12">${escape(line)}</text>`));
   for(let line=0;line<lineCount;line++){
     const lineColumns=columns.slice(line*cellsPerLine,(line+1)*cellsPerLine);
     const top=gridTop+line*lineHeight;
@@ -1167,7 +1167,7 @@ function saveSequenceDiagram(){
     if(currentReference)rows.push({key:"reference",label:"Reference",record:currentReference});
     rows.forEach((row,rowIndex)=>{
       const y=top+22+rowIndex*38;
-      out.push(`<text x="40" y="${y+4}" fill="#15383b" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="700">${escape(row.label)}</text>`);
+      out.push(`<text x="40" y="${y+4}" fill="#15383b" font-family="IBM Plex Sans,system-ui,sans-serif" font-size="13" font-weight="700">${escape(row.label)}</text>`);
       lineColumns.forEach((column,index)=>{
         const cell=column[row.key],query=column.query,referenceCell=column.reference;
         const difference=Boolean(currentReference)&&(!query||!referenceCell||query.letter!==referenceCell.letter);
@@ -1184,7 +1184,7 @@ function saveSequenceDiagram(){
         }
       });
     });
-    if(lineCount>1)out.push(`<text x="${width-40}" y="${top+14}" fill="#5c7474" font-family="Segoe UI,Arial,sans-serif" font-size="10" text-anchor="end">Block ${line+1}/${lineCount}</text>`);
+    if(lineCount>1)out.push(`<text x="${width-40}" y="${top+14}" fill="#5c7474" font-family="IBM Plex Sans,system-ui,sans-serif" font-size="10" text-anchor="end">Block ${line+1}/${lineCount}</text>`);
   }
   const notes=[];
   if(isAligned){
@@ -1201,7 +1201,7 @@ function saveSequenceDiagram(){
     else notes.push("Selected query residue · dark teal · difference/gap · amber");
   }else if(selectedRange)notes.push("Selected query residue · dark teal · selected range · pale green");
   else notes.push("Selected query residue · dark teal");
-  notes.forEach((line,index)=>out.push(`<text x="40" y="${footerTop+index*18+12}" fill="#395558" font-family="Segoe UI,Arial,sans-serif" font-size="12">${escape(line)}</text>`));
+  notes.forEach((line,index)=>out.push(`<text x="40" y="${footerTop+index*18+12}" fill="#395558" font-family="IBM Plex Sans,system-ui,sans-serif" font-size="12">${escape(line)}</text>`));
   out.push("</svg>");
   const snapshot=out.join("");
   return api().export_sequence_svg(project.session,snapshot).then(saved=>{if(saved)msg("Sequence SVG saved.");});
@@ -2188,13 +2188,14 @@ async function drawFeatureSpacePlot(){
   const clear=async()=>{
     const grid=themeColor("--line");
     const layout={autosize:true,margin:{l:55,r:12,t:8,b:42},
-      xaxis:{title:{text:"PC1"},automargin:true,gridcolor:grid,zerolinecolor:grid},
-      yaxis:{title:{text:"PC2"},automargin:true,gridcolor:grid,zerolinecolor:grid},
-      showlegend:false,dragmode:false,font:{color:themeColor("--text-main")},
-      paper_bgcolor:themeColor("--surface"),plot_bgcolor:themeColor("--subtle")};
+      xaxis:{title:{text:"PC1"},automargin:true,gridcolor:grid,gridwidth:.5,zerolinecolor:grid,zerolinewidth:.5},
+      yaxis:{title:{text:"PC2"},automargin:true,gridcolor:grid,gridwidth:.5,zerolinecolor:grid,zerolinewidth:.5},
+      showlegend:false,dragmode:false,font:{family:'"IBM Plex Sans",system-ui,sans-serif',color:themeColor("--text-main")},
+      paper_bgcolor:'transparent',plot_bgcolor:'transparent',
+      hoverlabel:{bgcolor:themeColor("--surface"),bordercolor:themeColor("--line"),font:{family:'"IBM Plex Sans",system-ui,sans-serif',color:themeColor("--text-main"),size:11}}};
     plotDraw=plotDraw.catch(report).then(async()=>{
       if(project?.session!==session||version!==plotTicket)return;
-      await Plotly.react(box,[],layout,{displayModeBar:false,responsive:true});
+      await Plotly.react(box,[],layout,{displayModeBar:false,responsive:true,scrollZoom:false});
     });
     await plotDraw;
   };
@@ -2240,10 +2241,11 @@ async function drawFeatureSpacePlot(){
       hovertemplate:"%{customdata[1]}<br>PC1 %{x:.3f} · PC2 %{y:.3f}<br>%{customdata[3]}<br>%{customdata[10]}<br>%{customdata[4]}<extra></extra>"};
     const grid=themeColor("--line"),pc1=100*result.explained_variance[0],pc2=100*result.explained_variance[1];
     const layout={autosize:true,margin:{l:58,r:12,t:8,b:44},
-      xaxis:{title:{text:"PC1 · "+pc1.toFixed(1)+"% variance"},automargin:true,gridcolor:grid,zerolinecolor:grid},
-      yaxis:{title:{text:"PC2 · "+pc2.toFixed(1)+"% variance"},automargin:true,gridcolor:grid,zerolinecolor:grid},
-      showlegend:false,dragmode:false,font:{color:themeColor("--text-main")},
-      paper_bgcolor:themeColor("--surface"),plot_bgcolor:themeColor("--subtle")};
+      xaxis:{title:{text:"PC1 · "+pc1.toFixed(1)+"% variance"},automargin:true,gridcolor:grid,gridwidth:.5,zerolinecolor:grid,zerolinewidth:.5},
+      yaxis:{title:{text:"PC2 · "+pc2.toFixed(1)+"% variance"},automargin:true,gridcolor:grid,gridwidth:.5,zerolinecolor:grid,zerolinewidth:.5},
+      showlegend:false,dragmode:false,font:{family:'"IBM Plex Sans",system-ui,sans-serif',color:themeColor("--text-main")},
+      paper_bgcolor:'transparent',plot_bgcolor:'transparent',
+      hoverlabel:{bgcolor:themeColor("--surface"),bordercolor:themeColor("--line"),font:{family:'"IBM Plex Sans",system-ui,sans-serif',color:themeColor("--text-main"),size:11}}};
     const description=["PCA · calculated features only",
       "PC1 "+pc1.toFixed(1)+"% · PC2 "+pc2.toFixed(1)+"% of standardized feature variance",
       result.features.map(feature=>featureSpaceAxisLabel(feature)).join("; "),
@@ -2254,7 +2256,7 @@ async function drawFeatureSpacePlot(){
       result.excluded_candidates.length+" candidates excluded for missing or ambiguous feature values."];
     plotDraw=plotDraw.catch(report).then(async()=>{
       if(project?.session!==session||version!==plotTicket)return;
-      await Plotly.react(box,[trace],layout,{displayModeBar:false,responsive:true});
+      await Plotly.react(box,[trace],layout,{displayModeBar:false,responsive:true,scrollZoom:false});
       if(project?.session!==session||version!==plotTicket)return;
       const counts={measured:0,unmeasured:0,value_missing:0};
       for(const row of scores)counts[row.measurement]=(counts[row.measurement]||0)+1;
@@ -2531,9 +2533,10 @@ async function drawProfilePlot(){
     plotDraw=plotDraw.catch(report).then(async()=>{
       if(project?.session!==session||version!==plotTicket)return;
       await Plotly.react(box,[],{autosize:true,margin:{l:120,r:18,t:12,b:34},
-        xaxis:{range:[0,100],gridcolor:themeColor("--line")},yaxis:{visible:false},
-        font:{color:themeColor("--text-main")},paper_bgcolor:themeColor("--surface"),plot_bgcolor:themeColor("--subtle")},
-      {displayModeBar:false,responsive:true});
+        xaxis:{range:[0,100],gridcolor:themeColor("--line"),gridwidth:.5},yaxis:{visible:false},
+        font:{family:'"IBM Plex Sans",system-ui,sans-serif',color:themeColor("--text-main")},paper_bgcolor:'transparent',plot_bgcolor:'transparent',
+        hoverlabel:{bgcolor:themeColor("--surface"),bordercolor:themeColor("--line"),font:{family:'"IBM Plex Sans",system-ui,sans-serif',color:themeColor("--text-main"),size:11}}},
+      {displayModeBar:false,responsive:true,scrollZoom:false});
     });
     await plotDraw;return;
   }
@@ -2590,14 +2593,15 @@ async function drawProfilePlot(){
   const grid=themeColor("--line");
   const layout={autosize:true,margin:{l:120,r:18,t:12,b:34},showlegend:candidates.length<=6,dragmode:false,
     xaxis:{title:{text:effectiveAll?(tapSeries.length?"TAP-2 percentile / Project range (%)":"Project range (%)"):"TAP-2 percentile"},
-      range:effectiveAll?[-3,103]:[0,100],automargin:true,gridcolor:grid},
+      range:effectiveAll?[-3,103]:[0,100],automargin:true,gridcolor:grid,gridwidth:.5},
     yaxis:{title:{text:""},tickmode:"array",tickvals:prepared.map((_,i)=>i),
       ticktext:prepared.map((series,index)=>{
         const duplicate=prepared.some(other=>other!==series&&other.metric===series.metric&&other.unit===series.unit);
         const basis=effectiveAll&&tapSeries.length?(series.distribution?"TAP-2":"Project"):"";
         return safeLabel([series.metric,series.unit,duplicate?"#"+(index+1):"",basis].filter(Boolean).join(" · "));
-      }),range:[prepared.length-.45,-.55],automargin:true,gridcolor:grid},
-    shapes,annotations,font:{color:themeColor("--text-main")},paper_bgcolor:themeColor("--surface"),plot_bgcolor:themeColor("--subtle")};
+      }),range:[prepared.length-.45,-.55],automargin:true,gridcolor:grid,gridwidth:.5},
+    shapes,annotations,font:{family:'"IBM Plex Sans",system-ui,sans-serif',color:themeColor("--text-main")},paper_bgcolor:'transparent',plot_bgcolor:'transparent',
+    hoverlabel:{bgcolor:themeColor("--surface"),bordercolor:themeColor("--line"),font:{family:'"IBM Plex Sans",system-ui,sans-serif',color:themeColor("--text-main"),size:11}}};
   const description=[
     ...(tapSeries.length?[profileReferenceLabel(choice),
       "Matched percentiles describe cohort position, not clinical risk."]:[]),
@@ -2608,7 +2612,7 @@ async function drawProfilePlot(){
   ];
   plotDraw=plotDraw.catch(report).then(async()=>{
     if(project?.session!==session||version!==plotTicket)return;
-    await Plotly.react(box,traces,layout,{displayModeBar:false,responsive:true});
+    await Plotly.react(box,traces,layout,{displayModeBar:false,responsive:true,scrollZoom:false});
     if(version!==plotTicket)return;
     bindCandidateMarkers(box,session,version);
     by("exportPlot").disabled=!traces.length;
@@ -2661,16 +2665,17 @@ async function drawLocalDistributionPlot(){
     marker:{size:points.map(point=>point.candidate.id===selectedComponent()?.candidate?11:9),
       color:points.map(point=>candidateColor(point.candidate.id)),line:{width:1,color:themeColor("--text-main")}},
     hovertemplate:"%{text} · %{x}<extra>Candidate</extra>"});
-  const layout={autosize:true,margin:{l:48,r:10,t:8,b:38},xaxis:{title:{text:label},automargin:true,gridcolor:grid},
-    yaxis:{title:{text:"Candidates per bin"},rangemode:"tozero",automargin:true,gridcolor:grid},
+  const layout={autosize:true,margin:{l:48,r:10,t:8,b:38},xaxis:{title:{text:label},automargin:true,gridcolor:grid,gridwidth:.5},
+    yaxis:{title:{text:"Candidates per bin"},rangemode:"tozero",automargin:true,gridcolor:grid,gridwidth:.5},
     yaxis2:{overlaying:"y",side:"right",range:[0,1],visible:false,fixedrange:true,showgrid:false,zeroline:false},
-    bargap:.06,showlegend:false,dragmode:false,font:{color:themeColor("--text-main")},
-    paper_bgcolor:themeColor("--surface"),plot_bgcolor:themeColor("--subtle")};
+    bargap:.06,showlegend:false,dragmode:false,font:{family:'"IBM Plex Sans",system-ui,sans-serif',color:themeColor("--text-main")},
+    paper_bgcolor:'transparent',plot_bgcolor:'transparent',
+    hoverlabel:{bgcolor:themeColor("--surface"),bordercolor:themeColor("--line"),font:{family:'"IBM Plex Sans",system-ui,sans-serif',color:themeColor("--text-main"),size:11}}};
   plotDraw=plotDraw.catch(report).then(async()=>{
     if(project?.session!==session||version!==plotTicket)return;
     const screenLayout={...layout,margin:{l:42,r:10,t:8,b:28},
       xaxis:{...layout.xaxis,title:undefined},yaxis:{...layout.yaxis,title:undefined}};
-    await Plotly.react(box,traces,screenLayout,{displayModeBar:false,responsive:true});
+    await Plotly.react(box,traces,screenLayout,{displayModeBar:false,responsive:true,scrollZoom:false});
     if(version!==plotTicket)return;
     bindCandidateMarkers(box,session,version);
     const context=rows[0];
@@ -2728,9 +2733,10 @@ function drawPlot(){
   const box=by("plot"), session=project?.session, grid=themeColor("--line");
   let xTitle="Candidate";
   let layout={autosize:true,margin:{l:52,r:12,t:8,b:40},
-    xaxis:{type:"category",automargin:true,gridcolor:grid},
-    yaxis:{title:{text:safeLabel(axis)},automargin:true,gridcolor:grid,zerolinecolor:grid},showlegend:false,dragmode:false,
-    font:{color:themeColor("--text-main")},paper_bgcolor:themeColor("--surface"),plot_bgcolor:themeColor("--subtle")};
+    xaxis:{type:"category",automargin:true,gridcolor:grid,gridwidth:.5},
+    yaxis:{title:{text:safeLabel(axis)},automargin:true,gridcolor:grid,gridwidth:.5,zerolinecolor:grid,zerolinewidth:.5},showlegend:false,dragmode:false,
+    font:{family:'"IBM Plex Sans",system-ui,sans-serif',color:themeColor("--text-main")},paper_bgcolor:'transparent',plot_bgcolor:'transparent',
+    hoverlabel:{bgcolor:themeColor("--surface"),bordercolor:themeColor("--line"),font:{family:'"IBM Plex Sans",system-ui,sans-serif',color:themeColor("--text-main"),size:11}}};
   let chartHasData=false;
   if(referenceMode){
     const result=referenceComparison?.reference?.key===view.referenceDistribution?referenceComparison:null;
@@ -2754,8 +2760,8 @@ function drawPlot(){
         line:{width:points.map(p=>p.key===selected?2:1),color:themeColor("--text-main")}},
       hovertemplate:"%{customdata[3]} · %{x} %{customdata[4]}<extra>Candidate</extra>"};
     layout={...layout,margin:{l:50,r:10,t:8,b:40},
-      xaxis:{title:{text:safeLabel(xTitle)},automargin:true,gridcolor:grid,zerolinecolor:grid},
-      yaxis:{title:{text:"Reference members per bin"},rangemode:"tozero",automargin:true,gridcolor:grid,zerolinecolor:grid},
+      xaxis:{title:{text:safeLabel(xTitle)},automargin:true,gridcolor:grid,gridwidth:.5,zerolinecolor:grid,zerolinewidth:.5},
+      yaxis:{title:{text:"Reference members per bin"},rangemode:"tozero",automargin:true,gridcolor:grid,gridwidth:.5,zerolinecolor:grid,zerolinewidth:.5},
       yaxis2:{overlaying:"y",side:"right",range:[0,1],visible:false,fixedrange:true,showgrid:false,zeroline:false},bargap:.06};
     if(bins.length)traces.push(histogram);
     if(points.length)traces.push(candidateTrace);
@@ -2858,7 +2864,7 @@ function drawPlot(){
       xTitle=xSeries?metricLabel(xSeries):name+" ("+unit+")";
       trace.x=points.map(p=>p.x);
       trace.hovertemplate="%{customdata[2]}<br>X %{x} · Y %{y}<br>%{customdata[3]}<extra></extra>";
-      layout.xaxis={title:{text:safeLabel(xTitle)},automargin:true,gridcolor:grid,zerolinecolor:grid};
+      layout.xaxis={title:{text:safeLabel(xTitle)},automargin:true,gridcolor:grid,gridwidth:.5,zerolinecolor:grid,zerolinewidth:.5};
       const correlationLabel=!comparison?"Comparing candidates…":comparison.r==null?
         (comparison.n<3?"not reported (<3 paired candidates)":"undefined"):comparison.r.toFixed(3);
       by("plotInfo").textContent=comparison?"Pearson r (descriptive) "+correlationLabel+
@@ -2976,7 +2982,7 @@ function drawPlot(){
     xaxis:{...layout.xaxis,title:undefined},yaxis:{...layout.yaxis,title:undefined}};
   plotDraw=plotDraw.catch(report).then(async()=>{
     if(project?.session!==session || version!==plotTicket)return;
-    await Plotly.react(box,traces,screenLayout,{displayModeBar:false,responsive:true});
+    await Plotly.react(box,traces,screenLayout,{displayModeBar:false,responsive:true,scrollZoom:false});
     if(version!==plotTicket)return;
     if(chartHasData){
       if(!referenceMode){

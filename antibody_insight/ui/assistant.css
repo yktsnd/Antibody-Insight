@@ -42,3 +42,40 @@ body.ai-assistant-open>footer{width:calc(100vw - var(--assistant-panel-width))}
 .ai-workbook-mapping th,.ai-workbook-mapping td{padding:4px 6px;border:1px solid var(--line);white-space:pre-wrap;overflow-wrap:anywhere}
 .ai-workbook-mapping button{margin:5px 6px 5px 0}
 #aiWorkbookPrivacy{display:block;max-width:760px;margin:5px 0;color:var(--secondary);line-height:1.35}
+
+/* --- Polished interactions & animations --- */
+
+/* Slide-in animation for the assistant panel */
+@keyframes slideInRight { from { transform: translateX(100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+#assistantPanel:not([hidden]) { animation: slideInRight 250ms ease-out; }
+
+/* Glassmorphism backdrop on the panel */
+#assistantPanel { backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+
+/* Custom scrollbar for messages */
+#assistantMessages::-webkit-scrollbar { width: 5px; }
+#assistantMessages::-webkit-scrollbar-track { background: transparent; }
+#assistantMessages::-webkit-scrollbar-thumb { background: var(--strong-line); border-radius: 3px; }
+#assistantMessages::-webkit-scrollbar-thumb:hover { background: var(--secondary); }
+
+/* Message entrance animation */
+@keyframes messageIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.assistant-message { animation: messageIn 200ms ease-out; }
+
+/* Accent send button */
+#assistantSend:not(:disabled) { background: var(--accent); color: var(--pick-text); border-color: var(--accent); font-weight: 650; }
+#assistantSend:not(:disabled):hover { filter: brightness(1.1); }
+
+/* Typing indicator */
+.assistant-typing { display: flex; gap: 4px; padding: 8px 12px; }
+.assistant-typing span { width: 6px; height: 6px; border-radius: 50%; background: var(--secondary); animation: typingDot 1.2s infinite; }
+.assistant-typing span:nth-child(2) { animation-delay: 0.2s; }
+.assistant-typing span:nth-child(3) { animation-delay: 0.4s; }
+@keyframes typingDot { 0%, 60%, 100% { transform: translateY(0); opacity: 0.4; } 30% { transform: translateY(-4px); opacity: 1; } }
+
+/* Better input focus ring */
+#assistantInput:focus { border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 15%, transparent); }
+
+/* AI chip hover micro-interaction */
+.ai-chip { transition: all 120ms ease; }
+.ai-chip:hover { filter: brightness(1.05); transform: translateY(-1px); }
