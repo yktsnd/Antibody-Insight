@@ -72,7 +72,10 @@ function applyTheme(){
   const saved=presentation().theme;
   const dark=saved?saved==="dark":matchMedia("(prefers-color-scheme:dark)").matches;
   document.documentElement.dataset.theme=dark?"dark":"light";
-  by("themeToggle").setAttribute("aria-pressed",String(dark));
+  const toggle=by("themeToggle");
+  toggle.setAttribute("aria-pressed",String(dark));
+  toggle.textContent=dark?"☀":"☾";
+  toggle.title=dark?"Light theme":"Dark theme";
   for(const scene of [viewer,parallelViewer]){
     if(scene){scene.setBackgroundColor(themeColor("--molecule-bg"));scene.render();}
   }
