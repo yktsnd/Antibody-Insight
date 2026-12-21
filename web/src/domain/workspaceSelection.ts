@@ -1,4 +1,5 @@
 import { areComponentsComparable } from './sequenceTools';
+import { demoStorageKey } from './demoMode';
 import type { MeasureViewMode, NumberingScheme, ProjectDataset } from './webviewTypes';
 
 export interface PlotView {
@@ -22,7 +23,7 @@ export interface WorkspaceSelection {
   plot?: PlotView;
 }
 
-const KEY = 'antibody-insight-webview-selection-v1';
+const KEY = demoStorageKey('antibody-insight-webview-selection-v1');
 // Imported projects can reuse every ID. Hash once per immutable project
 // revision, not on every residue click. No second copy of the research data.
 const hashes = new WeakMap<ProjectDataset, Promise<string>>();

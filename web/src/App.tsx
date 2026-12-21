@@ -1,3 +1,5 @@
+import { StructureAtlas } from './StructureAtlas';
+import { demoStorageKey, PUBLIC_DEMO } from './domain/demoMode';
 import { CircleHelp, ListTree, AlignLeft, ChartColumn, Box, ChevronDown, Moon, Sun, Upload, Menu, FilePlus2, FolderOpen, PanelsTopLeft, FileJson, FileText, FileSpreadsheet, Keyboard, X, BookMarked, NotebookPen, PanelsLeftBottom } from 'lucide-react';
 import { PaneFrame } from './components/webview/PaneActions';
 import { t, paneOrder } from './workspaceText';
@@ -57,14 +59,14 @@ import type {
   WorkspaceTab,
 } from './domain/webviewTypes';
 
-const PREFS_KEY = 'antibody-insight-webview-prefs-v1';
-const BOOKMARKS_KEY = 'antibody-insight-webview-bookmarks-v1';
-const LIBRARY_KEY = 'antibody-insight-webview-library-v1';
-const PROJECT_STORAGE_KEY = 'antibody-insight-webview-project-v1';
+const PREFS_KEY = demoStorageKey('antibody-insight-webview-prefs-v1');
+const BOOKMARKS_KEY = demoStorageKey('antibody-insight-webview-bookmarks-v1');
+const LIBRARY_KEY = demoStorageKey('antibody-insight-webview-library-v1');
+const PROJECT_STORAGE_KEY = demoStorageKey('antibody-insight-webview-project-v1');
 
 function loadSavedProject(): ProjectDataset {
   try {
-    const raw = localStorage.getItem(PROJECT_STORAGE_KEY);
+    const raw = exampleOnly ? null : localStorage.getItem(PROJECT_STORAGE_KEY);
     if (raw) {
       const parsed: unknown = JSON.parse(raw);
       if (isProjectDataset(parsed)) return parsed;
@@ -83,7 +85,7 @@ interface SavedPrefs {
 
 function loadPrefs(): SavedPrefs {
   try {
-    const raw = localStorage.getItem(PREFS_KEY);
+    const raw = exampleOnly ? null : localStorage.getItem(PREFS_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
       return {
@@ -101,14 +103,23 @@ function loadPrefs(): SavedPrefs {
   return { theme: systemDark ? 'dark' : 'light', splitWidthPct: 39, splitHeightPct: 44 };
 }
 
+const route = new URLSearchParams(location.search);
+const synthetic = route.get('example') === 'synthetic';
+const exampleOnly = PUBLIC_DEMO || synthetic || route.get('example') === 'compare';
+
 export function App() {
+  if (synthetic || route.get('example') === 'compare' || (!PUBLIC_DEMO && route.has('workspace'))) return <Workbench />;
+  return <StructureAtlas id={route.get('pdb') ?? ''} />;
+}
+
+function Workbench() {
   const initialPrefs = useMemo(() => loadPrefs(), []);
   const [theme, setTheme] = useState<'light' | 'dark'>(initialPrefs.theme);
   const [splitWidthPct, setSplitWidthPct] = useState(initialPrefs.splitWidthPct);
   const [splitHeightPct, setSplitHeightPct] = useState(initialPrefs.splitHeightPct);
   const [tab, setTab] = useState<WorkspaceTab>('project');
 
-  const [project, setProject] = useState<ProjectDataset>(() => loadSavedProject());
+  const [project, setProject] = useState<ProjectDataset>(() => synthetic ? createSyntheticExampleProject() : exampleOnly ? createPublicMaturationProject() : loadSavedProject());
   const [structureContext, setStructureContext] = useState('');
   const [storage, setStorage] = useState<'saving' | 'saved' | 'failed'>('saving');
   const shortcuts = useRef<HTMLDialogElement>(null);
@@ -137,14 +148,14 @@ export function App() {
   const [visibleMetrics, setVisibleMetrics] = useState<string[]>(() => {
     return project.defaultMetric ? [project.defaultMetric] : [];
   });
-  const [mobilePane, setMobilePane] = useState<PaneId>('antibodies');
+  const [mobilePane, setMobilePane] = useState<PaneId>(exampleOnly && !synthetic ? 'sequences' : 'antibodies');
   const [alignRequest, setAlignRequest] = useState(0);
   const [showHint, setShowHint] = useState(() => {
-    try { return !localStorage.getItem('ai.compare-hint.v1'); } catch { return true; }
+    try { return exampleOnly || !localStorage.getItem(demoStorageKey('ai.compare-hint.v1')); } catch { return true; }
   });
   function dismissHint() {
     setShowHint(false);
-    try { localStorage.setItem('ai.compare-hint.v1', 'seen'); } catch { /* Session only */ }
+    try { if (!exampleOnly) localStorage.setItem(demoStorageKey('ai.compare-hint.v1'), 'seen'); } catch { /* Session only */ }
   }
   const [hiddenPanes, setHiddenPanes] = useState<PaneId[]>([]);
   const [maximizedPane, setMaximizedPane] = useState<PaneId | null>(null);
@@ -158,7 +169,7 @@ export function App() {
 
   const [bookmarks, setBookmarks] = useState<BookmarkItem[]>(() => {
     try {
-      const raw = localStorage.getItem(BOOKMARKS_KEY);
+      const raw = exampleOnly ? null : localStorage.getItem(BOOKMARKS_KEY);
       return raw ? JSON.parse(raw) : [];
     } catch {
       return [];
@@ -167,7 +178,7 @@ export function App() {
 
   const [libraryParts, setLibraryParts] = useState<LibraryPart[]>(() => {
     try {
-      const raw = localStorage.getItem(LIBRARY_KEY);
+      const raw = exampleOnly ? null : localStorage.getItem(LIBRARY_KEY);
       return raw ? JSON.parse(raw) : createInitialLibraryParts();
     } catch {
       return createInitialLibraryParts();
@@ -201,7 +212,7 @@ export function App() {
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
     try {
-      localStorage.setItem(
+      if (!exampleOnly) localStorage.setItem(
         PREFS_KEY,
         JSON.stringify({ theme, splitWidthPct, splitHeightPct })
       );
@@ -212,7 +223,7 @@ export function App() {
 
   useEffect(() => {
     try {
-      localStorage.setItem(BOOKMARKS_KEY, JSON.stringify(bookmarks));
+      if (!exampleOnly) localStorage.setItem(BOOKMARKS_KEY, JSON.stringify(bookmarks));
     } catch {
       // ignore
     }
@@ -220,21 +231,21 @@ export function App() {
 
   useEffect(() => {
     try {
-      localStorage.setItem(LIBRARY_KEY, JSON.stringify(libraryParts));
+      if (!exampleOnly) localStorage.setItem(LIBRARY_KEY, JSON.stringify(libraryParts));
     } catch {
       // ignore
     }
   }, [libraryParts]);
 
   useEffect(() => {
-    if (!projectHydrated) return;
+    if (exampleOnly || !projectHydrated) return;
     try {
       const serializable: ProjectDataset = {
         ...project,
         structures: project.structures
           .filter((s) => !s.pdbUrl.startsWith('mem://'))
       };
-      localStorage.setItem(PROJECT_STORAGE_KEY, JSON.stringify(serializable));
+      if (!exampleOnly) localStorage.setItem(PROJECT_STORAGE_KEY, JSON.stringify(serializable));
     } catch {
       // ignore storage quota errors
     }
@@ -242,7 +253,7 @@ export function App() {
 
   // Load TAP-2 664 clinical-stage Fv reference package once
   useEffect(() => {
-    fetch('/references/tap2-clinical-stage.aipref.json')
+    fetch(import.meta.env.BASE_URL + 'references/tap2-clinical-stage.aipref.json')
       .then((r) => (r.ok ? r.json() : null))
       .then((json) => {
         if (json) setTapReference(json);
@@ -310,6 +321,7 @@ export function App() {
 
   useEffect(() => {
     let cancelled = false;
+    if (exampleOnly) { setProjectHydrated(true); return; }
     void loadLocalProject()
       .catch(() => null) // Fall back to the synchronous localStorage snapshot.
       .then(async (stored) => {
@@ -326,7 +338,7 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    if (!projectHydrated) return;
+    if (exampleOnly || !projectHydrated) return;
     let current = true;
     setStorage('saving');
     void saveLocalProject(project).then(() => {
@@ -341,7 +353,7 @@ export function App() {
   }, [project, projectHydrated]);
 
   useEffect(() => {
-    if (!projectHydrated) return;
+    if (exampleOnly || !projectHydrated) return;
     return rememberWorkspaceSelection(project, {
       componentId: selectedComponentId, compareId: compareComponentId, position, scheme, plot: plotView,
     });
@@ -790,7 +802,7 @@ export function App() {
     const key = event.key.toLowerCase();
     if (pane) focusPane(pane);
     else if (key === 'd') setTheme(theme === 'dark' ? 'light' : 'dark');
-    else if (key === 'i') setDialog({ type: 'import' });
+    else if (key === 'i' && !exampleOnly) setDialog({ type: 'import' });
     else if (key === 'e') event.shiftKey ? handleExportCsv() : handleExportFasta();
     else return;
     event.preventDefault();
@@ -828,13 +840,14 @@ export function App() {
 
   return (
     <div
-      className={tab === 'project' ? 'wv-shell project-shell' : 'wv-shell'}
+      className={'wv-shell' + (tab === 'project' ? ' project-shell' : '') + (exampleOnly ? ' sample-only' : '')}
       onKeyDown={event => {
         if ((event.target as HTMLElement).ownerDocument === document) return;
         workspaceKeys(event.nativeEvent);
       }}
       onDragOver={(e) => {
         if (e.dataTransfer.types.includes('Files')) {
+          if (exampleOnly) { e.preventDefault(); return; }
           e.preventDefault();
           if (!isDraggingFile) setIsDraggingFile(true);
         }
@@ -842,12 +855,14 @@ export function App() {
       onDragLeave={(e) => {
         if (e.currentTarget === e.target) setIsDraggingFile(false);
       }}
-      onDrop={(e) => void handleWorkspaceDrop(e)}
+      onDrop={(e) => exampleOnly ? e.preventDefault() : void handleWorkspaceDrop(e)}
     >
       {isDraggingFile && <div className="wv-drop-overlay">Drop FASTA / GB / PDB / CSV / JSON</div>}
       {/* Header Chrome Matching WebView */}
       <header className="wv-header">
-        <span className="brand">Antibody Insight</span>
+        <a href="?" className="brand" title="All structure examples">Antibody Insight</a>
+        <a href="?" className="examples-link">Structures</a>
+        {exampleOnly && <button onClick={() => location.reload()}>Reset example</button>}
 
         <div className="wv-tabs" role="tablist" aria-label="Workspace tabs">
           <button
@@ -886,10 +901,10 @@ export function App() {
           type="button"
           id="projectTitle"
           className="project-pill"
-          title={`${project.subtitle} (click to switch)`}
-          onClick={() => setDialog({ type: 'example' })}
+          title={exampleOnly ? 'All structure examples' : `${project.subtitle} (click to switch)`}
+          onClick={() => exampleOnly ? location.assign('?') : setDialog({ type: 'example' })}
         >
-          <i className={'storage-dot ' + storage} title={t(storage)} aria-label={t(storage)} />
+          {!exampleOnly && <i className={'storage-dot ' + storage} title={t(storage)} aria-label={t(storage)} />}
           <span>{project.title}</span>
           <small>{project.candidates.length} {t(project.candidates.length === 1 ? 'candidate' : 'candidates')}</small>
           <ChevronDown size={13} />
@@ -1058,7 +1073,7 @@ export function App() {
 
       {tab === 'project' && showHint && project.candidates.length > 1 && (
         <aside className="compare-hint">
-          <span>Choose a chain, then tap <b>vs</b> on another candidate to compare. <span className="wide-hint">Shift+click also works.</span></span>
+          {compareComponent ? <span>Select a highlighted difference to find it in 3D.</span> : <span>Choose a chain, then tap <b>vs</b> on another candidate to compare. <span className="wide-hint">Shift+click also works.</span></span>}
           <button type="button" aria-label="Dismiss comparison tip" onClick={dismissHint}><X size={14} /></button>
         </aside>
       )}
@@ -1147,7 +1162,7 @@ export function App() {
                   onChangeScheme={setScheme}
                   onToggleDomains={() => setShowDomains((p) => !p)}
                   onInspectAlignedReference={handleInspectAlignedReference}
-                  onOpenInDesign={(compId) => {
+                  onOpenInDesign={exampleOnly ? undefined : (compId) => {
                     setSelectedComponentId(compId);
                     setDesignInitialPos(position);
                     setTab('design');
@@ -1218,7 +1233,7 @@ export function App() {
                   onOpenStructureValues={(binding, sapTotal) =>
                     setDialog({ type: 'structureValues', binding, sapTotal })
                   }
-                  onOpenImport={() => setDialog({ type: 'import', pdbComponentId: activeComponent.id })}
+                  onOpenImport={exampleOnly ? undefined : () => setDialog({ type: 'import', pdbComponentId: activeComponent.id })}
                   onToggleMaximize={() =>
                     setMaximizedPane((p) => (p === 'structures' ? null : 'structures'))
                   }
@@ -1445,7 +1460,7 @@ export function App() {
           {structureContext && <span title={structureContext}>{structureContext}</span>}
         </div>
         <span id="status" role="status" title={statusMessage}>{statusMessage === 'Ready' ? '' : statusMessage}</span>
-        <small title={t(storage)}>{storage === 'saved' ? t('local') : t(storage)}</small>
+        {exampleOnly ? <small>Example · Unsaved</small> : <small title={t(storage)}>{storage === 'saved' ? t('local') : t(storage)}</small>}
         <button type="button" title={t('shortcuts') + ' (?)'} aria-label={t('shortcuts')}
           onClick={() => shortcuts.current?.showModal()}><Keyboard size={15} /></button>
       </footer>
@@ -1468,7 +1483,7 @@ export function App() {
           <dt>Ctrl + Alt + 1–4</dt><dd>{paneOrder.map(id => t(id)).join(' · ')}</dd>
           <dt>← / →</dt><dd>Move along a sequence or switch tabs</dd>
           <dt>Shift + ← / →</dt><dd>Select a sequence range</dd>
-          <dt>Ctrl + D / I</dt><dd>Toggle theme / Import</dd>
+          <dt>Ctrl + D{!exampleOnly && " / I"}</dt><dd>Toggle theme{!exampleOnly && " / Import"}</dd>
           <dt>Ctrl + Alt + E / + Shift</dt><dd>Project FASTA / Results CSV</dd>
           <dt>Esc</dt><dd>Close dialog, menu or enlarged pane</dd>
         </dl>
@@ -1487,11 +1502,7 @@ export function App() {
         onClose={() => setDialog(null)}
         onChooseComponent={dialog?.type === 'chooseComponent' && dialog.references ? compareWith : selectCandidateComponent}
         onSwitchProject={(id) => {
-          loadProjectDataset(
-            id === 'synthetic-example'
-              ? createSyntheticExampleProject()
-              : createPublicMaturationProject()
-          );
+          location.assign(id === 'synthetic-example' ? '?example=synthetic' : '?example=compare');
         }}
         onToggleMetricColumn={(metric) => {
           setVisibleMetrics((prev) =>

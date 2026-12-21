@@ -4,18 +4,35 @@
     <img width="450" src="docs/assets/antibody-insight-lockup-light.png" alt="Antibody Insight">
   </picture>
 </h1>
-<p align="center"><strong>Compare antibodies from plot to structure</strong></p>
-<p align="center">Select an antibody in a TAP-2 plot, find its CDR in the sequence, and inspect the corresponding residue in 3D.</p>
+<p align="center"><strong>Where does this residue sit in the antibody?</strong></p>
+<p align="center">Explore a whole IgG, a Fab or a complex, then share the exact chain and residue with a colleague.</p>
 
 <p align="center">
-  <a href="#verification"><img src="docs/assets/source-preview.svg" alt="Status: source preview"></a>
-  <a href="https://github.com/yktsnd/Antibody-Insight/actions/workflows/web.yml"><img src="https://github.com/yktsnd/Antibody-Insight/actions/workflows/web.yml/badge.svg?branch=main" alt="Web UI checks on main"></a>
+  <a href="#web-preview">Run the Web preview locally</a> ·
+  <a href="docs/structure-examples.md">Browse 10 structures</a> ·
+  <a href="#windows-desktop">Windows source preview</a> ·
+  <a href="#real-example">CD20 comparison</a>
 </p>
-<p align="center">
-  <a href="#real-example">CD20 example</a>
-  · <a href="#windows-desktop">Windows</a>
-  · <a href="#web-preview">Web preview</a>
-</p>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/structures-dark.png">
+  <img width="1280" src="docs/assets/structures.png" alt="Choose whole antibody, Fab fragment or antibody and target. Each preview opens the labeled PDB entry.">
+</picture>
+
+**Try it with a colleague.** Open **Antibody & target → 1N8Z**. Select **C** for HER2 or **B** for the heavy chain, move the slider and choose **Copy ID**. The copied text identifies the PDB entry, author chain and residue, including insertion codes. **Local link** reopens the selection on the same running server. On another computer, start the same preview and append the query beginning with `?` to its address.
+
+[View the residue screen](docs/assets/structure-view.png) · [Therapeutic examples (CSV)](web/public/atlas/therapeutic-examples.csv) · [Coordinate sources](web/public/structures/atlas/SOURCES.md)
+
+The examples contain protein coordinates only. Missing positions stay missing. A single crystal structure cannot establish motion, affinity or a clinical effect.
+
+## Real example
+
+**How does a plotted value connect to the structure?** In the Windows CD20 example, follow the selected candidate through three views.
+
+```text
+TAP-2 plot          →  Heavy-chain sequence  →  Experimental Fab
+Rituximab · P44       CDR-H3 · IMGT 111       2OSL · H103
+```
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/desktop-compare-dark.png">
@@ -24,7 +41,7 @@
 
 **Rituximab** sits at the 44th percentile for total CDR length. The teal band marks CDR-H3 (positions 97–110). The orange residue is IMGT 111, chain H residue 103 in PDB 2OSL. [View full size](docs/assets/desktop-compare.png).
 
-## Real example
+The recording below moves one residue further on Rituximab, from H103 in the still to H104 in the GIF.
 
 | Candidate | Total CDR length · TAP-2 position | CDR-H3 residue inspected in the GIF |
 | --- | --- | --- |
@@ -68,7 +85,7 @@ npm ci
 npm run dev -- --host 127.0.0.1 --strictPort
 ```
 
-Open [127.0.0.1:3000](http://127.0.0.1:3000/). **Menu → Export JSON** saves a Web data copy. Opening JSON uses the dataset’s defaults. Reloading the same dataset can restore the last selection and plots in the same browser when storage and Web Crypto are available. The Web app does not open desktop `.ais` files.
+Open [127.0.0.1:3000](http://127.0.0.1:3000/). Open a structure or choose **Compare** for C098 / C099. Both paths use bundled data and leave the saved project alone. **Reset example** discards temporary changes. In the local build, choose [My workspace](http://127.0.0.1:3000/?workspace=1) to open your own data. **Menu → Export JSON** saves a Web data copy. Opening JSON uses the dataset’s defaults. Reloading the same dataset can restore the last selection and plots in the same browser when storage and Web Crypto are available. The Web app does not open desktop `.ais` files.
 
 #### Follow a selection across panes
 

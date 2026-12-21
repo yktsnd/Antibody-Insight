@@ -1,0 +1,6 @@
+pdb_id,antibody_name,us_brand,target,construct,retained_author_chains,rcsb_url,fda_brand_label_url,notes
+1N8Z,trastuzumab,Herceptin,HER2,Fab complex,A light | B heavy | C HER2,https://www.rcsb.org/structure/1N8Z,https://www.accessdata.fda.gov/drugsatfda_docs/label/2026/103792s5359lbl.pdf,HER2 extracellular domain with Herceptin Fab
+5JXE,pembrolizumab,Keytruda,PD-1,Fab complex,A PD-1 | F light | G heavy,https://www.rcsb.org/structure/5JXE,https://www.accessdata.fda.gov/drugsatfda_docs/label/2026/125514s194lbl.pdf,Selected deposited chains
+5B8C,pembrolizumab,Keytruda,PD-1,Fv complex,A light variable | B heavy variable | C PD-1,https://www.rcsb.org/structure/5B8C,https://www.accessdata.fda.gov/drugsatfda_docs/label/2026/125514s194lbl.pdf,Variable domains with PD-1
+3WD5,adalimumab,Humira,TNF-alpha,Fab complex,A TNF-alpha | L light | H heavy,https://www.rcsb.org/structure/3WD5,https://www.accessdata.fda.gov/drugsatfda_docs/label/2025/125057s425lbl.pdf,One TNF-alpha chain retained
+6BGT,trastuzumab variant,Herceptin,HER2,Mutant Fab complex,A light | B heavy | C HER2,https://www.rcsb.org/structure/6BGT,https://www.accessdata.fda.gov/drugsatfda_docs/label/2026/103792s5359lbl.pdf,Brand refers to parent antibody; deposited mutant is a research construct

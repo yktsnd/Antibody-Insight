@@ -563,11 +563,20 @@ function updateStructureContext(data){
   const representative=project.representatives?.[candidate]===view.model;
   box.replaceChildren();
   const label=data.filename+" · "+data.origin+(data.resolution?" · "+data.resolution:"");
-  const line=node("div");line.append(candidateSwatch(candidate),node("span",label));
+  const line=node("div");line.className="structure-role-line";
+  line.append(candidateSwatch(candidate),node("span","Active · "+label));
   if(representative){
     const badge=node("strong","Rep");badge.title="Representative structure";line.append(badge);
   }
   box.append(line);
+  if(movingModel&&overlayFit&&view.overlays?.[view.model]?.shown!==false){
+    let target;
+    try{target=project.components.find(c=>c.id===JSON.parse(view.overlays?.[view.model]?.target||"[]")[0]);}catch{}
+    const compare=node("div");compare.className="structure-role-line compare-role";
+    if(target)compare.append(candidateSwatch(target.candidate));
+    compare.append(node("span","Compare · "+overlayFit.moving.filename+" · "+overlayFit.moving.origin));
+    box.append(compare);
+  }
 }
 function displayAxes(y,x,count){
   const box=by("axisContext");

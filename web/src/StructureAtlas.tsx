@@ -1,0 +1,148 @@
+import { useEffect, useRef, useState } from 'react';
+import { ArrowLeft, ArrowRight, ExternalLink, Link2, Moon, RotateCcw, Sun } from 'lucide-react';
+import { type AtlasEntry, atlasColor, atlasProject, entries, topics } from './domain/atlas';
+import { PaneFrame } from './components/webview/PaneActions';
+import { StructuresPane } from './components/webview/StructuresPane';
+import { PUBLIC_DEMO } from './domain/demoMode';
+import './atlas.css';
+
+function Directory() {
+  const [query, setQuery] = useState('');
+  const [expanded,setExpanded]=useState<number[]>([]);
+  const filtered = entries.filter(e => [e.id, e.title, e.note, ({Trastuzumab:"Herceptin",Pembrolizumab:"Keytruda",Adalimumab:"Humira"} as Record<string,string>)[e.title.split(" ")[0]], ...topics[e.topic]].join(' ').toLowerCase().includes(query.trim().toLowerCase()));
+  return <main id="workspace" className="atlas-directory">
+    <div className="atlas-intro">
+      <div><small>STRUCTURE EXAMPLES</small><h1>What would you like to see?</h1></div>
+      <input type="search" aria-label="Search structures" placeholder="PDB ID, antibody or target" value={query} onChange={e=>setQuery(e.target.value)} />
+    </div>
+    <div className="atlas-topics">
+      {topics.map(([label,question],i)=>{
+        const items = filtered.filter(e=>e.topic===i);
+        if (!items.length) return null;
+        const open=expanded.includes(i) || !!query.trim();
+        return <section key={label}>
+          <a className="atlas-cover" href={'?pdb='+items[0].id}>
+            <div><small>{label}</small><code>{items[0].id} <ArrowRight size={14}/></code></div>
+            <img src={import.meta.env.BASE_URL+'atlas/'+items[0].id+'.webp'} alt="" />
+            <h2>{question}</h2>
+          </a>
+          {!query.trim() && <button className="atlas-expand" aria-expanded={open} onClick={()=>setExpanded(open?expanded.filter(x=>x!==i):[...expanded,i])}>{open?'Hide list':'All '+items.length+' structures'} {open?'−':'+'}</button>}
+          <div className={open?'':'atlas-collapsed'}>{items.map(e=><a key={e.id} href={'?pdb='+e.id} className="atlas-row">
+            <code>{e.id}</code><span>{e.title}</span><small>{e.resolution} Å</small>
+          </a>)}</div>
+        </section>;
+      })}
+    </div>
+    {!filtered.length && <p role="status">No bundled entry matches. Try 1IGT or HER2. <button onClick={()=>setQuery('')}>Clear search</button></p>}
+    <div className="atlas-bottom"><span>Experimental structures · Protein coordinates only · No upload required</span>
+      <a download href={import.meta.env.BASE_URL+"atlas/therapeutic-examples.csv"}>Therapeutic examples ↓ CSV</a>
+      <a href="?example=compare">Compare measurements and sequences · C098 / C099 →</a>
+    </div>
+  </main>;
+}
+
+function Explorer({entry, theme}:{entry:AtlasEntry; theme:'light'|'dark'}) {
+  const [data,setData]=useState<ReturnType<typeof atlasProject>>();
+  const [failed,setFailed]=useState(false);
+  const [chain,setChain]=useState(Object.keys(entry.chains)[0]);
+  const [position,setPosition]=useState(1);
+  const [full,setFull]=useState(false);
+  const [feedback,setFeedback]=useState('');
+  const details=useRef<HTMLDialogElement>(null);
+  const route=new URLSearchParams(location.search);
+  useEffect(()=>{
+    const cancel=new AbortController();
+    fetch(import.meta.env.BASE_URL+'structures/atlas/'+entry.id+'.pdb',{signal:cancel.signal})
+      .then(response=>{if(!response.ok)throw Error();return response.text()})
+      .then(text=>{
+        if(cancel.signal.aborted)return;
+        const loaded=atlasProject(entry,text);
+        const selected=route.get('chain') || '';
+        const key=route.get('residue');
+        if(Object.hasOwn(entry.chains,selected)){
+          setChain(selected);
+          const index=loaded.parsed.residuesByChain[selected].findIndex(r=>r.resiKey===key);
+          if(index>=0)setPosition(index+1);
+          else if(key)setFeedback('Residue unavailable. Showing first observed residue.');
+        } else if(selected) setFeedback('Chain unavailable. Showing the first chain.');
+        setData(loaded);
+      }).catch(()=>{if(!cancel.signal.aborted)setFailed(true)});
+    return ()=>cancel.abort();
+  },[entry]);
+  if(failed)return <main id="workspace" className="atlas-directory" role="alert">Could not load {entry.id}. <button onClick={()=>location.reload()}>Retry</button> <a href="?">All examples</a></main>;
+  if(!data)return <main id="workspace" className="atlas-directory" role="status">Opening {entry.id}…</main>;
+  const {project,parsed}=data;
+  const component=project.components.find(c=>c.id.endsWith('-'+chain))!;
+  const residues=parsed.residuesByChain[chain];
+  const selected=residues[position-1];
+  const source='https://www.rcsb.org/structure/'+entry.id;
+  const change=(next:number)=>{setPosition(next);setFeedback('')};
+  const local=['127.0.0.1','localhost','[::1]'].includes(location.hostname);
+  const copy=async(reference=false)=>{
+    if(reference){
+      const label='PDB '+entry.id+' · '+chain+':'+selected.resiKey+' · '+selected.resn;
+      try{await navigator.clipboard.writeText(label);setFeedback('Copied · '+label)}
+      catch{setFeedback(label)}
+      return;
+    }
+    const url=new URL(location.pathname,location.origin);
+    url.search=new URLSearchParams({pdb:entry.id,chain,residue:selected.resiKey}).toString();
+    try {await navigator.clipboard.writeText(url.href);setFeedback('Link copied · '+entry.id+' '+chain+':'+selected.resiKey)}
+    catch {setFeedback(url.href)}
+  };
+  const first=Math.min(Math.max(0,position-7),Math.max(0,residues.length-13));
+  return <main id="workspace" className={'atlas-explorer'+(full?' atlas-max':'')}>
+    <aside>
+      <a href="?"><ArrowLeft size={14}/> All examples</a>
+      <h1>{entry.title}</h1>
+      <div className="atlas-metadata"><a href={source} target="_blank" rel="noreferrer">{entry.id} <ExternalLink size={12}/></a> · X-ray · {entry.resolution} Å</div>
+      <p>{entry.note}</p>
+      <div className="atlas-chains" aria-label="Protein chains">
+        {Object.entries(entry.chains).map(([c,label])=><button key={c} aria-pressed={c===chain} onClick={()=>{setChain(c);change(1)}}>
+          <i style={{background:atlasColor(project,c)}}/><strong>{c}</strong> {label} <small>{parsed.residuesByChain[c].length} observed</small>
+        </button>)}
+      </div>
+      <div className="atlas-siblings"><small>{topics[entry.topic][0]}</small><div>
+        {entries.filter(e=>e.topic===entry.topic).map(e=><a href={'?pdb='+e.id} title={e.title} key={e.id} aria-current={entry===e?'page':undefined}>{e.id}</a>)}
+      </div></div>
+    </aside>
+    <div className="atlas-viewer">
+      <PaneFrame id="structures" theme={theme} onCandidate={()=>{}} onMessage={setFeedback}>
+        <StructuresPane key={chain} project={project} component={component} position={position}
+          scheme="imgt" theme={theme} isMaximized={full} showOverlay={false}
+          onToggleMaximize={()=>setFull(v=>!v)} onChangePosition={change} onToggleOverlay={()=>{}}
+          onOpenStructureValues={()=>details.current?.showModal()} />
+      </PaneFrame>
+    </div>
+    <section className="atlas-track">
+      <div><strong>{entry.id} · {chain}:{selected.resiKey} · {selected.resn}</strong>
+        <button onClick={()=>copy(true)}>Copy ID</button>
+        <button onClick={()=>copy()}><Link2 size={14}/> {local?'Local link':'Copy link'}</button>
+        <a href={'?pdb='+entry.id} title="Reset example view"><RotateCcw size={14}/> Reset</a>
+      </div>
+      <div className="atlas-range"><input type="range" aria-label="Observed residue" min={1} max={residues.length} value={position} onChange={e=>change(Number(e.target.value))}/><small>{first+1}–{Math.min(first+13,residues.length)} / {residues.length}</small></div>
+      <div className="atlas-residues">{residues.slice(first,first+13).map((r,i)=><button key={r.resiKey} aria-pressed={r===selected} onClick={()=>change(first+i+1)}>{r.aa1}<small>{r.resiKey}</small></button>)}</div>
+      <small role="status">{feedback || 'PDB author numbering · Observed residues only. Gaps are not filled.'}</small>
+    </section>
+    <dialog className="shortcut-sheet" ref={details}><button onClick={()=>details.current?.close()}>Close</button>
+      <h2>{entry.id} · {chain}:{selected.resiKey}</h2>
+      <p>{selected.resn} · Cα B-factor {selected.bfactor} Å²</p><p>{entry.note}</p>
+      <a href={source} target="_blank" rel="noreferrer">RCSB PDB · Original entry and citation ↗</a>
+    </dialog>
+  </main>;
+}
+
+export function StructureAtlas({id}:{id:string}){
+  const [theme,setTheme]=useState<'light'|'dark'>(()=>matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');
+  useEffect(()=>{document.documentElement.dataset.theme=theme},[theme]);
+  const entry=entries.find(e=>e.id===id.toUpperCase());
+  return <div className="wv-shell atlas-shell">
+    <header className="wv-header"><a className="brand" href="?">Antibody Insight</a>
+      <a href="?example=compare">Compare</a>
+      {!PUBLIC_DEMO && <a href="?workspace=1">My workspace</a>}
+      <button aria-label="Toggle theme" onClick={()=>setTheme(theme==='light'?'dark':'light')}>{theme==='light'?<Moon size={15}/>:<Sun size={15}/>}</button>
+    </header>
+    {id&&!entry&&<p role="alert">No such bundled entry. Choose a structure below.</p>}
+    {entry?<Explorer entry={entry} theme={theme}/>:<Directory/>}
+  </div>;
+}

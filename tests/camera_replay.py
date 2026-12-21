@@ -115,12 +115,12 @@ def launch(path, executable=None):
                 child.kill()
                 child.wait(timeout=5)
         finally:
-            for attempt in range(12):
+            for attempt in range(60):
                 try:
                     webview_storage.cleanup()
                     break
                 except PermissionError:
-                    if attempt == 11:
+                    if attempt == 59:
                         raise
                     time.sleep(.25)
 

@@ -1,0 +1,103 @@
+.wv-shell.atlas-shell{display:flex;flex-direction:column;overflow:auto;color:var(--ink);font-size:14px}
+.atlas-shell a{color:var(--accent);text-decoration:none;display:inline-flex;align-items:center;gap:6px}
+.atlas-shell a:hover{text-decoration:underline}
+.atlas-shell .wv-header{display:flex;gap:18px;flex:none;height:52px;padding:0 3%}
+.atlas-shell .brand{margin-right:auto;font-weight:750;color:var(--ink);font-size:17px}
+.atlas-directory{width:min(94%,1140px);margin:clamp(22px,6vh,80px) auto}
+.atlas-intro,.atlas-bottom,.atlas-cover>div,.atlas-track>div{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.atlas-intro{margin-bottom:26px}
+.atlas-intro h1{font-size:clamp(24px,3vw,36px);letter-spacing:-.04em;margin:6px 0}
+.atlas-directory .atlas-intro input{height:38px;padding:0 12px;width:min(100%,280px);font-size:14px}
+.atlas-shell small,.atlas-bottom,.atlas-metadata,.atlas-explorer aside p{color:var(--secondary);font-size:12px;line-height:1.6}
+.atlas-intro small,.atlas-cover small,.atlas-siblings>small{font-weight:700;color:var(--accent);letter-spacing:.08em}
+.atlas-topics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+.atlas-topics section,.atlas-track,.atlas-explorer aside{border:1px solid var(--line);border-radius:14px;background:var(--surface);overflow:hidden}
+.atlas-topics section:hover{border-color:var(--accent)}
+.atlas-shell .atlas-cover{display:block;padding:18px}
+.atlas-cover small{font-size:15px;letter-spacing:0}
+.atlas-cover img{display:block;width:100%;aspect-ratio:1.62;object-fit:contain;margin:10px auto}
+.atlas-cover h2{font-size:16px;margin:0;letter-spacing:-.02em;color:var(--ink);min-height:2.6em;line-height:1.3}
+.atlas-shell .atlas-row{display:grid;grid-template-columns:4em 1fr auto;font-size:13px;min-height:44px;padding:6px 16px;border-top:1px solid var(--line)}
+.atlas-row span{color:var(--ink)}
+.atlas-row code{font-weight:700}
+.atlas-row:hover,.atlas-cover:hover{background:var(--chrome)}
+.atlas-bottom{margin:20px 0}
+.atlas-explorer{display:grid;flex:1;min-height:540px;padding:12px;gap:12px;grid-template-columns:280px minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto}
+.atlas-explorer aside{grid-row:span 2;padding:18px;overflow:auto}
+.atlas-explorer h1{font-size:23px;line-height:1.2;letter-spacing:-.03em;margin:28px 0 8px}
+.atlas-chains{display:grid;gap:6px;margin:22px 0}
+.atlas-shell .atlas-chains button{display:flex;align-items:center;gap:8px;height:42px;padding:6px 10px;font-size:14px}
+.atlas-chains small{margin-left:auto;color:inherit}
+.atlas-siblings a{padding:8px;font-size:12px}
+.atlas-siblings a[aria-current]{font-weight:bold;text-decoration:underline}
+.atlas-viewer{display:flex;min-width:0;min-height:0;overflow:hidden}
+.atlas-viewer>section,.atlas-viewer>div{flex:1;min-width:0}
+.atlas-track{padding:12px 16px}
+.atlas-track strong{margin-right:auto}
+.atlas-track input[type=range]{display:block;width:100%;margin:7px auto;accent-color:var(--accent)}
+.atlas-track .atlas-residues{display:grid;gap:3px;grid-template-columns:repeat(13,1fr);margin-bottom:5px}
+.atlas-shell .atlas-residues button{height:46px;padding:2px 0;font:600 15px monospace;display:block;min-width:0}
+.atlas-residues small{display:block;color:inherit;font-size:11px}
+.atlas-track>small{overflow-wrap:anywhere}
+.atlas-explorer.atlas-max{display:flex}
+.atlas-max .atlas-viewer{flex:1}
+.atlas-max aside,.atlas-max .atlas-track,.sample-only .wv-tabs,.sample-only .wv-menu-wrap,.sample-only button[title="Import FASTA or PDB"]{display:none}
+@media(max-width:860px){
+.atlas-topics{grid-template-columns:1fr}
+.atlas-shell .atlas-cover{position:relative;padding:14px 14px 8px 36%;min-height:116px}
+.atlas-cover img{position:absolute;width:34%;left:0;top:0;height:100%;margin:0}
+.atlas-cover h2{margin-top:8px;font-size:14px}
+.atlas-directory{max-width:540px}
+.atlas-shell .wv-header{gap:9px;font-size:12px}
+.atlas-shell .brand{font-size:14px}
+.atlas-explorer{display:flex;flex-direction:column;min-height:auto;padding:5px;gap:6px}
+.atlas-viewer{height:52dvh;min-height:355px;flex:none}
+.atlas-explorer aside{padding:10px;overflow:visible;order:3}
+.atlas-explorer h1{margin:8px 0;font-size:18px}
+.atlas-chains{margin:8px 0;grid-template-columns:1fr 1fr}
+.atlas-chains small{display:none}
+.atlas-track{padding:7px;overflow:visible}
+.atlas-track>div{font-size:12px;gap:5px}
+.atlas-track .atlas-residues{gap:1px}
+.atlas-residues small{font-size:9px;letter-spacing:-.08em}
+.atlas-max .atlas-viewer{min-height:85dvh}
+}
+
+.atlas-cover code,.atlas-track button{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+.atlas-shell button.atlas-expand{display:none}
+.atlas-track .atlas-range{flex-wrap:nowrap}
+.atlas-range small{white-space:nowrap;font-variant-numeric:tabular-nums}
+.atlas-shell .atlas-track>div:first-child button{display:inline-flex;align-items:center}
+.atlas-shell .atlas-residues button{text-align:center}
+[data-theme=dark] .atlas-cover img{filter:brightness(1.4)}
+@media(max-width:860px){
+.atlas-shell button.atlas-expand{display:block;width:100%;border:0;border-top:1px solid var(--line);height:32px;color:var(--accent)}
+.atlas-collapsed{display:none}
+.atlas-directory{margin:16px auto}
+.atlas-intro{margin-bottom:12px;gap:4px}
+.atlas-topics{gap:9px}
+.atlas-shell .atlas-cover{min-height:95px;padding:9px 9px 6px 32%}
+.atlas-cover img{width:31%}
+.atlas-cover small{font-size:13px}
+.atlas-cover h2{margin-top:4px;font-size:13px}
+.atlas-cover>div{gap:2px}
+.atlas-cover code{font-size:11px}
+.atlas-track .atlas-residues button{display:block}
+}
+
+.atlas-chains i{height:10px;width:10px;border-radius:3px}
+.atlas-shell .atlas-chains button[aria-pressed=true]{outline:2px solid var(--accent);outline-offset:-2px}
+@media(max-width:860px){
+.atlas-explorer:not(.atlas-max) aside{display:contents}
+.atlas-explorer aside>a,.atlas-explorer aside p,.atlas-siblings,.atlas-metadata{order:4;margin:0 8px}
+.atlas-explorer h1{font-size:16px;margin:2px 6px}
+.atlas-chains{display:flex;flex-wrap:wrap;margin:0;gap:4px}
+.atlas-shell .atlas-chains button{font-size:12px;gap:4px;height:34px;padding:0 6px;flex:1;white-space:nowrap}
+.atlas-viewer{height:48dvh;min-height:320px}
+.atlas-track strong{width:100%}
+}
+
+@media(max-width:480px){
+.sample-only .wv-header .brand{display:none}
+.sample-only .examples-link{padding:4px 8px;color:var(--accent);font-weight:600}
+}

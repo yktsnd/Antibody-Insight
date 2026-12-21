@@ -517,7 +517,21 @@ function updateStudioEmptyStructure(){
 const originalStructureContext=updateStructureContext;
 updateStructureContext=function(data){originalStructureContext(data);updateStudioEmptyStructure();};
 by("sequenceModes").parentElement.querySelector(".pane-tools").append(by("sequenceModes"));
+const sequenceKey=node("details");sequenceKey.className="studio-sequence-key";
+sequenceKey.append(node("summary","Key"));
+const keyBody=node("div");keyBody.className="sequence-key-body";
+for(const [style,label] of [
+  ["key-active","Selected residue"],["key-compare","Corresponding comparison position"],
+  ["key-diff","Different letter or gap"],["key-range","Selected range"]
+]){
+  const line=node("div"),mark=node("i");mark.className=style;mark.setAttribute("aria-hidden","true");
+  line.append(mark,node("span",label));keyBody.append(line);
+}
+keyBody.append(node("small","Active → Compare. Region bands identify numbered regions. Raw positions use record indices."));
+sequenceKey.append(keyBody);by("sequenceModes").append(sequenceKey);
 updateStudioEmptyStructure();
+const barStyleButton=by("plotStyleBar"),barStyleLabel=node("span","Bar");
+barStyleButton.replaceChildren(studioIcon("plot"),barStyleLabel);
 const logControl=node("div");logControl.className="studio-log-control";logControl.id="studioLogControl";logControl.hidden=true;
 const logButton=node("button","Log Y");logButton.type="button";logButton.setAttribute("aria-pressed","false");
 const logHint=node("span");logControl.append(logButton,logHint);by("plotStyles").after(logControl);
@@ -529,10 +543,12 @@ logButton.onclick=()=>{
 function updateStudioLogY(metric,points,referenceMode,boxMode){
   const eligible=Boolean(metric&&!referenceMode&&!boxMode&&!view.xMetric&&view.plotStyle==="bar"&&points.length);
   logControl.hidden=!eligible;
+  barStyleLabel.textContent="Bar";barStyleButton.title="Bar display";
   if(!eligible)return false;
   const values=points.map(point=>point.y);
   const positive=points.every(p=>Number.isFinite(p.y)&&p.y>(p.error??0)&&p.y>0);
   const enabled=positive&&view.logYMetric===view.metric;
+  if(enabled){barStyleLabel.textContent="Points";barStyleButton.title="Point display on logarithmic Y";}
   logButton.disabled=!positive;
   logButton.setAttribute("aria-pressed",String(enabled));
   logButton.title=positive?"Use a logarithmic Y axis with point markers":"Log Y requires positive values and lower error bounds";

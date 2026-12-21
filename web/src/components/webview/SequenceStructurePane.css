@@ -3,8 +3,41 @@
 }
 
 #sequences .sequence-control-bar {
+  position: relative;
   gap: 3px 5px;
   margin-bottom: 2px;
+}
+
+.sequence-short-name,
+.sequence-identity-details {
+  display: none;
+}
+
+.sequence-identity-details summary {
+  cursor: pointer;
+  color: var(--secondary);
+  font-size: 11px;
+}
+
+.sequence-identity-details > div {
+  position: absolute;
+  right: 0;
+  top: 100%;
+  z-index: 12;
+  width: min(280px, 85vw);
+  display: grid;
+  gap: 3px;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--surface);
+  color: var(--ink);
+  overflow-wrap: anywhere;
+  font-size: 11px;
+}
+
+.sequence-identity-details small {
+  color: var(--secondary);
 }
 
 #sequences .sequence-control-bar > *,
@@ -120,6 +153,9 @@
   #sequences .sequence-alignment-info { order: 5; }
   #sequences .sequence-control-bar > button { order: 5; }
   #sequences .sequence-detail-bar { gap: 3px; }
+  #sequences .sequence-identity-details { display: block; order: 6; }
+  #sequences .sequence-long-name { display: none; }
+  #sequences .sequence-short-name { display: inline; }
 }
 
 .sequence-aligned-row {

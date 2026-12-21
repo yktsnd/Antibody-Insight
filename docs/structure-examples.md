@@ -1,0 +1,44 @@
+# Structure examples
+
+The structure atlas contains ten selected public PDB entries for exploring antibody architecture, fragments and antibody–target complexes. The examples are a small teaching and inspection set. They are not a representative survey of antibodies or a basis for clinical decisions.
+
+## Whole antibodies
+
+These intact IgG structures let the reader inspect the arrangement of the arms and Fc. Each entry represents a different antibody and a deposited crystal structure.
+
+| Entry | Reason for inclusion |
+| --- | --- |
+| [1IGT](https://www.rcsb.org/structure/1IGT) | Intact mouse IgG2a, Mab231 |
+| [1IGY](https://www.rcsb.org/structure/1IGY) | Intact mouse IgG1, Mab61.1.3 |
+| [1HZH](https://www.rcsb.org/structure/1HZH) | Intact human IgG b12 |
+
+The relative arm positions can be influenced by crystal packing. Missing coordinates remain missing.
+
+## Fab fragments
+
+These entries provide two examples of heavy and light chains. They come from different antibodies and cannot establish a before-and-after conformational change.
+
+| Entry | Reason for inclusion |
+| --- | --- |
+| [1HIL](https://www.rcsb.org/structure/1HIL) | 17/9 Fab, with no antigen chain in this extract |
+| [1DBJ](https://www.rcsb.org/structure/1DBJ) | DB3 Fab′, with the deposited steroid ligand omitted from the extract |
+
+## Antibodies and targets
+
+The five entries illustrate Fab or Fv fragments beside their deposited target chains. The linked FDA labels identify the US brand names of the parent therapeutic antibodies. They do not establish that a deposited fragment or variant is identical to a marketed product.
+
+| Entry | Reason for inclusion | Parent brand |
+| --- | --- | --- |
+| [1N8Z](https://www.rcsb.org/structure/1N8Z) | Trastuzumab Fab and HER2 extracellular domain | [Herceptin](https://www.accessdata.fda.gov/drugsatfda_docs/label/2026/103792s5359lbl.pdf) |
+| [5JXE](https://www.rcsb.org/structure/5JXE) | Pembrolizumab Fab and PD-1 | [Keytruda](https://www.accessdata.fda.gov/drugsatfda_docs/label/2026/125514s194lbl.pdf) |
+| [5B8C](https://www.rcsb.org/structure/5B8C) | Pembrolizumab Fv and PD-1, for comparison of fragment coverage | [Keytruda](https://www.accessdata.fda.gov/drugsatfda_docs/label/2026/125514s194lbl.pdf) |
+| [3WD5](https://www.rcsb.org/structure/3WD5) | Adalimumab Fab and one deposited TNF-α chain | [Humira](https://www.accessdata.fda.gov/drugsatfda_docs/label/2025/125057s425lbl.pdf) |
+| [6BGT](https://www.rcsb.org/structure/6BGT) | Research trastuzumab Fab variant and HER2 | [Herceptin](https://www.accessdata.fda.gov/drugsatfda_docs/label/2026/103792s5359lbl.pdf) |
+
+The [downloadable CSV](../web/public/atlas/therapeutic-examples.csv) lists the five entries, retained author chain IDs, RCSB sources and FDA brand-label links. Brand names provide identification only. The examples do not support claims about efficacy, safety or clinical outcomes.
+
+## Data and offline use
+
+The bundled PDB extracts retain selected `ATOM` records with original author chain IDs, residue numbering and alternate-location fields. They omit headers, `HETATM` records, model delimiters, waters and other chains. They do not reconstruct biological assemblies or missing atoms. In particular, the TNF-α trimer and the steroid in 1DBJ are absent from these extracts. Consult each original RCSB entry for complete coordinates, experimental details and assembly information.
+
+The application uses bundled files for the atlas. The source and FDA links require a network connection when opened. The [source list](../web/public/structures/atlas/SOURCES.md) credits the original authors and describes reproduction. PDB archive data are available under [CC0 1.0](https://www.wwpdb.org/about/usage-policies). Cite the original structure authors and publications when using the data.

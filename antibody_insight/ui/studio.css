@@ -78,6 +78,63 @@ footer{display:flex;align-items:center;gap:8px}
 #sequences #sequenceModes .studio-text-icon{white-space:nowrap}
 .studio-log-control:not([hidden]){display:flex;align-items:center;gap:6px;font-size:11px;color:var(--secondary)}
 .studio-log-control button[aria-pressed=true]{background:var(--active);border-color:var(--accent)}
+/* Candidate identity, active row, comparison row, and residue marks have separate roles. */
+.candidate[data-selected=true]{box-shadow:none}
+.candidate[data-selected=true]>summary,.component-row[data-selected=true]{
+  background:var(--row-active);box-shadow:inset 3px 0 var(--candidate-color)
+}
+.candidate[data-compare=true]:not([data-selected=true])>summary,
+.component-row[data-compare=true]:not([data-selected=true]){
+  background:var(--row-compare);box-shadow:inset 3px 0 var(--candidate-color)
+}
+.component-row .part[aria-current=true]{background:transparent;color:var(--text-main)}
+.candidate-compare-badge{
+  display:inline-block;flex:none;border:1px solid var(--strong-line);border-radius:3px;
+  padding:0 3px;color:var(--secondary);font-size:10px;font-weight:650;line-height:1.3
+}
+.candidate-swatch,#identity .candidate-swatch,#structureIdentity .candidate-swatch{
+  width:9px;height:9px;border-radius:2px;outline:1px solid color-mix(in srgb,var(--ink) 20%,transparent)
+}
+.sequence-line .sequence-role-label{
+  display:flex;align-items:center;justify-content:flex-end;gap:4px;
+  width:76px;min-width:76px;padding-right:5px;white-space:nowrap
+}
+.sequence-line .sequence-role-label .candidate-swatch{width:9px;height:9px;padding:0;flex:none}
+.sequence-line[data-sequence-role=compare] .sequence-role-label{border-right:1px dashed var(--strong-line)}
+button.base.comparison-position:not([aria-pressed=true]){
+  outline:1px dashed var(--secondary);outline-offset:-2px
+}
+.structure-role-line.compare-role{border-top:1px dashed var(--strong-line);padding-top:3px;margin-top:3px}
+.studio-sequence-key{position:relative;font-size:11px;color:var(--secondary)}
+.studio-sequence-key summary{cursor:pointer;border:1px solid var(--line);border-radius:4px;padding:3px 6px;list-style:none}
+.studio-sequence-key summary::-webkit-details-marker{display:none}
+.sequence-key-body{
+  position:absolute;top:100%;left:0;z-index:20;width:200px;padding:8px;
+  background:var(--surface);border:1px solid var(--strong-line);border-radius:5px;box-shadow:var(--card-shadow)
+}
+.sequence-key-body>div{display:flex;align-items:center;gap:6px;margin:3px 0}
+.sequence-key-body i{display:inline-block;width:13px;height:13px;border-radius:2px;flex:none}
+.sequence-key-body .key-active{background:var(--pick);border:2px solid var(--ink)}
+.sequence-key-body .key-compare{border:1px dashed var(--secondary)}
+.sequence-key-body .key-diff{background:var(--diff);position:relative}
+.sequence-key-body .key-diff::after{
+  content:"";position:absolute;right:1px;top:1px;width:4px;height:4px;
+  border-radius:50%;background:var(--diff-mark)
+}
+.sequence-key-body .key-range{background:var(--range-fill);border:1px solid var(--accent)}
+.sequence-key-body small{display:block;margin-top:5px}
+@media(max-width:1050px){
+  #sequences .sequence-role-label{width:65px;min-width:65px}
+  .candidate-label-single,.candidate-label .candidate-target,.candidate-label .candidate-variant{
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;overflow-wrap:normal
+  }
+  .candidate .part{display:flex;align-items:center;min-width:0;overflow-wrap:normal}
+  .component-label{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left}
+  #activeContext{max-width:80%}
+  #activeContext .active-feature{display:none}
+  .studio-context-name{max-width:24vw}
+  #status:empty{display:none}
+}
 .candidate-value,.component-value{container-type:inline-size}
 @container (max-width:120px){
   .matrix-number{font-size:0}

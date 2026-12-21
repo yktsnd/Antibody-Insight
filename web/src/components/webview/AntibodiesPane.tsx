@@ -339,6 +339,7 @@ export const AntibodiesPane: React.FC<AntibodiesPaneProps> = ({
               return (
                 <tr
                   key={cand.id}
+                  style={{ '--candidate-ink': swatch } as React.CSSProperties}
                   className={`candidate-row ${isCandSelected ? 'is-active' : ''} ${compareCandidateId === cand.id && !isCandSelected ? 'is-compare' : ''}`}
                 >
                   <td>
@@ -361,6 +362,7 @@ export const AntibodiesPane: React.FC<AntibodiesPaneProps> = ({
                         <button
                           type="button"
                           className="candidate-summary-btn min-w-0"
+                          aria-current={isCandSelected ? 'true' : undefined}
                           title={isCandSelected ? cand.label : cand.label + " · Shift+click to compare"}
                           draggable
                           onDragStart={event => {

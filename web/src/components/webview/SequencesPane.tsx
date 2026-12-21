@@ -99,7 +99,7 @@ interface SequencesPaneProps {
   onChangeScheme: (scheme: NumberingScheme) => void;
   onToggleDomains: () => void;
   onInspectAlignedReference: (pos: number | null) => void;
-  onOpenInDesign: (compId: string) => void;
+  onOpenInDesign?: (compId: string) => void;
   onJumpToLinkedDna?: (aaPos: number) => void;
   onJumpToLinkedProtein?: (dnaPos: number) => void;
   onToggleMaximize: () => void;
@@ -172,6 +172,11 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
   const candidate = candidateIndex >= 0 ? project.candidates[candidateIndex] : undefined;
   const candidateColor =
     candidateIndex >= 0 ? palette[candidateIndex % palette.length] : '#87939e';
+  const atlasComponentIds = useMemo(() => new Set(project.structures
+    .filter(binding => binding.id.startsWith('atlas-') &&
+      project.components.some(c => c.id === binding.componentId && c.candidateId === binding.candidateId))
+    .map(binding => binding.componentId)), [project.structures, project.components]);
+  const isAtlas = atlasComponentIds.has(component.id);
 
   // The same candidate can have several comparable records. Keep their
   // short labels distinct and stable across swaps and changes in row order.
@@ -191,6 +196,16 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
     }
     return names;
   }, [project.candidates, project.components]);
+  const shortTrackNames = useMemo(() => {
+    const names = new Map<string, string>();
+    project.components.forEach((comp, index) => {
+      const name = trackNames.get(comp.id) ?? comp.candidateId;
+      names.set(comp.id, name.length > 14 ? `${name.slice(0, 9)}… #${index + 1}` : name);
+    });
+    return names;
+  }, [project.components, trackNames]);
+  const candidateLabel = (comp: SequenceComponent) =>
+    project.candidates.find(c => c.id === comp.candidateId)?.label ?? comp.candidateId;
   const compareChoices = useMemo(
     () => project.components.filter((c) => areComponentsComparable(component, c)),
     [project.components, component]
@@ -210,19 +225,29 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
 
   const numbered = useMemo(
     () =>
-      component.kind === 'AA'
+      !isAtlas && component.kind === 'AA'
         ? numberAntibodySequence(component.sequence, component.chainRole, scheme)
         : [],
-    [component, scheme]
+    [component, scheme, isAtlas]
   );
 
   const stackCount = Math.min(24, compareChoices.length + 1);
-  const effectiveStackMode = effectiveViewMode === 'align' && stackMode && stackCount >= 3;
+  const effectiveStackMode = !isAtlas && effectiveViewMode === 'align' && stackMode && stackCount >= 3;
   const alignment = useMemo(() => {
     const references = activeCompare ? [activeCompare] : [];
     if (effectiveStackMode) references.push(...compareChoices.filter(c => c.id !== activeCompare?.id).slice(0, 23 - references.length));
+    if (isAtlas || references.some(c => atlasComponentIds.has(c.id))) {
+      // Coordinate-only records use an explicit pairwise alignment without
+      // antibody numbering. Preserve the original record identities in tracks.
+      const records = [component, ...references];
+      const unnumbered = records.map(c => ({ ...c, chainRole: 'Peptide' as const }));
+      const result = alignSequences(unnumbered[0], unnumbered.slice(1), scheme);
+      return { ...result, tracks: result.tracks.map(track => ({
+        ...track, component: records.find(c => c.id === track.component.id) ?? track.component,
+      })) };
+    }
     return alignSequences(component, references, scheme);
-  }, [component, activeCompare, effectiveStackMode, compareChoices, scheme]);
+  }, [component, activeCompare, effectiveStackMode, compareChoices, scheme, isAtlas, atlasComponentIds]);
 
   const basePositions = alignment.tracks[0].positions;
   const effectiveDiffPositions = alignment.diffPositions;
@@ -253,10 +278,10 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
 
   const liabilityHits = useMemo(
     () =>
-      component.kind === 'AA'
+      !isAtlas && component.kind === 'AA'
         ? detectSequenceLiabilities(component.sequence, component.chainRole, scheme)
         : [],
-    [component.kind, component.sequence, component.chainRole, scheme]
+    [component.kind, component.sequence, component.chainRole, scheme, isAtlas]
   );
 
   const liabilityByPos = useMemo(() => {
@@ -273,10 +298,10 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
 
   const regionRows = useMemo(
     () =>
-      activeCompare && component.kind === 'AA'
+      !isAtlas && activeCompare && !atlasComponentIds.has(activeCompare.id) && component.kind === 'AA'
         ? computeRegionIdentities(component, activeCompare, scheme)
         : [],
-    [component, activeCompare, scheme]
+    [component, activeCompare, scheme, isAtlas, atlasComponentIds]
   );
 
   // Unified search: numeric position jump (#27, 27, I27) vs sequence motif
@@ -301,13 +326,15 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
 
   const proteinProps = useMemo(
     () =>
-      component.kind === 'AA'
+      !isAtlas && component.kind === 'AA'
         ? calculateProteinProperties(component.sequence, propPh)
         : null,
-    [component, propPh]
+    [component, propPh, isAtlas]
   );
 
-  const primerMetrics = useMemo(() => calculatePrimerTm(primerSeq), [primerSeq]);
+  const primerMetrics = useMemo(() => isAtlas
+    ? { tmC: null, length: 0, gcPct: null }
+    : calculatePrimerTm(primerSeq), [primerSeq, isAtlas]);
 
   const restrictionHits = useMemo(
     () => (component.kind === 'DNA' ? findRestrictionSites(component.sequence, component.circular) : []),
@@ -580,13 +607,13 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
             {queryTrackName} · {component.label} ({component.sequence.length})
           </small>
         </h1>
-        <button
+        {!isAtlas && onOpenInDesign && <button
           type="button"
           className="btn-ghost"
           onClick={() => onOpenInDesign(component.id)}
         >
           Design ↗
-        </button>
+        </button>}
         <button type="button" className="btn-ghost" title="Export the active sequence only" onClick={handleSaveSvg}>
           SVG
         </button>
@@ -634,7 +661,7 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
               const candLabel = trackNames.get(c.id);
               return (
                 <option key={c.id} value={c.id}>
-                  {candLabel} · {c.label} ({c.kind})
+                  {shortTrackNames.get(c.id) ?? candLabel} · {c.label} ({c.kind})
                 </option>
               );
             })}
@@ -653,7 +680,7 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
                 const candLabel = trackNames.get(c.id);
                 return (
                   <option key={c.id} value={c.id}>
-                    vs {candLabel} · {c.label}
+                    vs {shortTrackNames.get(c.id) ?? candLabel} · {c.label}
                   </option>
                 );
               })}
@@ -692,7 +719,9 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
               <details className="sequence-alignment-info">
                 <summary title="Alignment method and uncertainty" aria-label="Alignment method">ⓘ</summary>
                 <div>{alignment.method}{uncertain ? ' · Multiple optimal paths' : ''}{gapFocus !== null ? ' · Base gap' : ''}
-                  <p>Shared domains use chain and scheme positions. Unnumbered spans use independent global pairs to the first row (+2 match, −1 mismatch, −5 gap open, −1 extend).</p>
+                  <p>{isAtlas || (activeCompare && atlasComponentIds.has(activeCompare.id))
+                    ? 'Coordinate sequences use pairwise alignment (+2 match, −1 mismatch, −5 gap open, −1 extend). No antibody numbering is applied.'
+                    : 'Shared domains use chain and scheme positions. Unnumbered spans use independent global pairs to the first row (+2 match, −1 mismatch, −5 gap open, −1 extend).'}</p>
                 </div>
               </details>
             )}
@@ -755,7 +784,7 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
         )}
 
         <div className="seg-group sequence-view-tools">
-          {((component.kind === 'AA' && (component.sequence.length >= 70 || componentFeatures.length > 0)) ||
+          {!isAtlas && ((component.kind === 'AA' && (component.sequence.length >= 70 || componentFeatures.length > 0)) ||
             (component.kind === 'DNA' && (componentFeatures.length > 0 || restrictionHits.length > 0))) && (
             <button
               type="button"
@@ -771,7 +800,7 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
               Regions
             </button>
           )}
-          {component.kind === 'AA' && component.sequence.length >= 70 && (
+          {!isAtlas && component.kind === 'AA' && component.sequence.length >= 70 && (
             <button
               type="button"
               aria-pressed={showRisks}
@@ -781,7 +810,7 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
               Risk{liabilityHits.length > 0 ? ` ${liabilityHits.length}` : ''}
             </button>
           )}
-          {effectiveViewMode === 'align' && activeCompare && component.kind === 'AA' && (
+          {!isAtlas && effectiveViewMode === 'align' && activeCompare && !atlasComponentIds.has(activeCompare.id) && component.kind === 'AA' && (
             <button
               type="button"
               aria-pressed={showIdentityTable}
@@ -791,7 +820,7 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
               % ID
             </button>
           )}
-          <button
+          {!isAtlas && <button
             type="button"
             aria-pressed={showProperties}
             onClick={() => setShowProperties((p) => !p)}
@@ -802,7 +831,7 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
             }
           >
             Props
-          </button>
+          </button>}
           {component.kind === 'DNA' && (
             <button
               type="button"
@@ -814,10 +843,23 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
             </button>
           )}
         </div>
+        <details className="sequence-identity-details">
+          <summary aria-label="Full sequence and candidate identities">Names</summary>
+          <div>
+            <strong>Active</strong>
+            <span>{candidateLabel(component)} · {component.label}</span>
+            <small>{component.candidateId} · {component.id}</small>
+            {activeCompare && <>
+              <strong>Compare</strong>
+              <span>{candidateLabel(activeCompare)} · {activeCompare.label}</span>
+              <small>{activeCompare.candidateId} · {activeCompare.id}</small>
+            </>}
+          </div>
+        </details>
       </div>
 
       {/* Slim Region & Feature Strip for AA */}
-      {component.kind === 'AA' &&
+      {!isAtlas && component.kind === 'AA' &&
           (component.kind === 'AA' ||
           (showDomains && (domainBands.length > 0 || componentFeatures.length > 0)) ||
           (codingComp && onJumpToLinkedDna) ||
@@ -1018,7 +1060,7 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
 
       <div id="sequenceBody" ref={seqBodyRef}>
         {/* Identity Breakdown Table */}
-        {showIdentityTable && regionRows.length > 0 && (
+        {!isAtlas && showIdentityTable && regionRows.length > 0 && (
           <div className="panel-box overflow-auto">
             <table className="w-full text-[11.5px] border-collapse tabular-nums">
               <thead>
@@ -1048,7 +1090,7 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
         )}
 
         {/* Properties Panel */}
-        {showProperties && (
+        {!isAtlas && showProperties && (
           <div id="propertiesPanel" className="panel-box">
             {proteinProps?.valid ? (
               <>
@@ -1264,11 +1306,12 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
               <div key={row.column} className="aln-row">
                 {/* Left Track Label Gutter */}
                 <div className="aln-gutter">
-                  {showDomains && component.kind === 'AA' && <div className="sequence-band-gutter" aria-hidden="true" />}
+                  {!isAtlas && showDomains && component.kind === 'AA' && <div className="sequence-band-gutter" aria-hidden="true" />}
                   <div className="aln-gutter-ruler">{row.startPos}</div>
                   <div className="aln-track-label" title={`${candidate?.label ?? queryTrackName} · ${component.label}`}>
                     <span className="swatch" style={{ background: candidateColor }} />
-                    <span className="truncate">{queryTrackName}</span>
+                    <span className="truncate sequence-long-name">{queryTrackName}</span>
+                    <span className="truncate sequence-short-name">{shortTrackNames.get(component.id) ?? queryTrackName}</span>
                   </div>
                   {secondaryTracks.map((track) => (
                     <button
@@ -1282,7 +1325,8 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
                       title={`${track.fullLabel} · ${track.comp.label} · ${track.target ?? 'No unique aligned residue'}`}
                     >
                       <span className="swatch" style={{ background: track.color }} />
-                      <span className="truncate">{track.candLabel}</span>
+                      <span className="truncate sequence-long-name">{track.candLabel}</span>
+                      <span className="truncate sequence-short-name">{shortTrackNames.get(track.comp.id) ?? track.candLabel}</span>
                     </button>
                   ))}
                 </div>
@@ -1290,7 +1334,7 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
                 {/* Aligned 10-residue blocks */}
                 <div className="aln-blocks">
                   <div className="sequence-aligned-row">
-                    {showDomains && component.kind === 'AA' && (
+                    {!isAtlas && showDomains && component.kind === 'AA' && (
                       <div className="sequence-region-bands" style={{ gridTemplateColumns: `repeat(${row.chars.length}, var(--sequence-cell-width))` }}>
                         {regionRuns.filter(span => span.start < row.column + row.chars.length && span.start + span.length > row.column).map(span => {
                           const start = Math.max(span.start, row.column);
@@ -1328,12 +1372,12 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
                         const dnaTone = dnaFeat ? featureToneClass(dnaFeat.type) : '';
                         const resiteList = component.kind === 'DNA' && showDomains ? restrictionByPos.get(pos) : undefined;
                         const aaCls =
-                          component.kind === 'AA'
+                          component.kind === 'AA' && !isAtlas
                             ? getAaColorClass(ch, aaColorMode, Boolean(numInfo?.isCdr))
                             : dnaTone;
                         const riskHits = showRisks ? liabilityByPos.get(pos) : undefined;
                         const isRisk = Boolean(riskHits && riskHits.length > 0);
-                        const isIface = component.kind === 'AA' && interfaceSet.has(pos);
+                        const isIface = !isAtlas && component.kind === 'AA' && interfaceSet.has(pos);
                         const deltaTag = isDiff && pos && compareCh && !uncertain
                           ? ` · Δ ${compareCh}→${ch}${component.kind === 'AA' ? ' (' + describeMutationDelta(compareCh, ch) + ')' : ''}`
                           : '';

@@ -1,6 +1,7 @@
 import type { ProjectDataset } from './webviewTypes';
+import { demoStorageKey } from './demoMode';
 
-const DATABASE_NAME = 'antibody-insight-local';
+const DATABASE_NAME = demoStorageKey('antibody-insight-local');
 const DATABASE_VERSION = 1;
 const STORE_NAME = 'workspace';
 const PROJECT_KEY = 'current-project';

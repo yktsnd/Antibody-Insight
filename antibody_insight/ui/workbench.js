@@ -278,10 +278,14 @@ function drawTree() {
     visibleCandidates++;
     const group = node("details"), head = node("summary");
     group.className = "candidate"; group.dataset.key = c.id;
+    const compareComponent=project.components.find(part=>part.id===view.reference);
+    const isCompare=compareComponent?.candidate===c.id;
+    group.style.setProperty("--candidate-color",candidateColor(c.id));
+    group.dataset.compare=String(isCompare);
     group.open = open.has(c.id) || parts.some(p=>p.id===view.component) || project.candidates.length <= 5;
     group.dataset.selected=String(selectedComponent()?.candidate===c.id);
     const identity=node("span");identity.className="candidate-identity";
-    const selectCandidate=node("button");selectCandidate.replaceChildren(candidateLabelView(c.label));selectCandidate.title=c.label;
+    const selectCandidate=node("button");selectCandidate.replaceChildren(candidateLabelView(c.label));selectCandidate.title=c.label+" · Shift-click to compare";
     selectCandidate.setAttribute("aria-label","Inspect candidate "+c.label);
     selectCandidate.disabled=!parts.length;
     selectCandidate.onclick=event=>{
@@ -302,16 +306,28 @@ function drawTree() {
       const current=project?.candidates.find(candidate=>candidate.id===c.id);
       if(current)openCandidateDetails(current);
     };
-    identity.append(candidateSwatch(c.id),selectCandidate,detailsButton);head.append(identity);
+    identity.append(candidateSwatch(c.id),selectCandidate);
+    if(isCompare&&group.dataset.selected!=="true"){
+      const badge=node("small","vs");badge.className="candidate-compare-badge";
+      badge.title="Comparison candidate";badge.setAttribute("aria-label","Comparison candidate");identity.append(badge);
+    }
+    identity.append(detailsButton);head.append(identity);
     head.append(...keys.map(key=>matrixCell(values.get(key).get(c.id),c.id,key,c.label)));
     group.append(head);
     for (const part of parts) {
       const row=node("div");row.className="component-row";row.dataset.key=part.id;
       row.dataset.selected=String(part.id===view.component);
-      const btn = node("button",part.label); btn.className="part"; btn.dataset.key=part.id;
+      row.dataset.compare=String(part.id===view.reference);
+      row.style.setProperty("--candidate-color",candidateColor(c.id));
+      const btn = node("button"); btn.className="part"; btn.dataset.key=part.id;
+      const partName=node("span",part.label);partName.className="component-label";btn.append(partName);
+      btn.title=part.label+" · Shift-click to compare";
       btn.setAttribute("aria-current",String(part.id===view.component));
       const badge=node("small",part.kind);badge.className="alphabet-badge";btn.prepend(badge);
       const size=node("small",part.size+" "+(part.kind==="DNA"?"nt":"aa"));size.className="component-size";btn.append(size);
+      if(part.id===view.reference&&part.id!==view.component){
+        const badge=node("small","vs");badge.className="candidate-compare-badge";badge.title="Comparison component";btn.append(badge);
+      }
       btn.onclick = event => (event.shiftKey?compareCandidate(c.id,part.id):select(part.id)).catch(report);
       row.append(btn,...keys.map(key=>componentMatrixCell(componentValues.get(key).get(part.id),part,key)));
       group.append(row);
@@ -400,6 +416,7 @@ async function select(id, restore=false, position=1, feature=null, compareWith="
 async function readReference() {
   const version=++refTicket, key=view.reference;
   reference=alignment=null;aligning=false;
+  drawTree();
   const libraryVisibleHere=!detachedPaneId||detachedPaneId==="sequences";
   if(key && (!key.startsWith("library:")||libraryVisibleHere) &&
       by("reference").selectedOptions[0]?.dataset.unavailable!=="true") {
@@ -857,7 +874,9 @@ function drawSequence() {
   if(codingFeatures.length&&!zoomedLetters&&(alignment||stackAlignment||width<=96))drawCoding(body,codingFeatures);
   const row=(s,offset,other,isReference)=>{
     const line=node("div"); line.className="sequence-line";
-    line.append(node("span",isReference?"Ref":String(offset+1)));
+    line.dataset.sequenceRole=isReference?"compare":"active";
+    line.append(reference?sequenceRoleLabel(isReference?"Compare":"Active",isReference?reference:detail,offset+1):
+      node("span",String(offset+1)));
     for(let i=offset;i<Math.min(offset+24,end);i++){
       const base=node("button",s[i] || "–");base.className="base";
       if(!isReference)base.dataset.base=i+1;
@@ -865,8 +884,9 @@ function drawSequence() {
       if(other && s[i]!==other[i]) base.classList.add("diff");
       const inRange=!isReference&&range&&i+1>=range.start&&i+1<=range.end;
       base.dataset.rangeSelected=String(Boolean(inRange));
-      base.setAttribute("aria-pressed",String(i+1===pos));
-      base.title=(isReference?"Reference":"Selected")+" position "+(i+1)+(inRange?" · selected range":"");
+      base.setAttribute("aria-pressed",String(!isReference&&i+1===pos));
+      if(isReference&&i+1===pos)base.classList.add("comparison-position");
+      base.title=(isReference?"Compare (record position)":"Active")+" position "+(i+1)+(inRange?" · selected range":"");
       if(!isReference){base.onpointerdown=event=>beginSequenceRange(event,i+1);base.onclick=()=>at(i+1);}
       line.append(base);
     }
@@ -1013,6 +1033,13 @@ function drawSequence() {
   }
   body.append(info);
 }
+function sequenceRoleLabel(role,record,position=null){
+  const label=node("span");label.className="sequence-role-label";
+  if(record?.candidate&&project?.candidates.some(c=>c.id===record.candidate))label.append(candidateSwatch(record.candidate));
+  label.append(document.createTextNode(role+(position==null?"":" "+position)));
+  label.title=[role,record?.candidate?owner(record.candidate):record?.dataset,record?.label].filter(Boolean).join(" · ");
+  return label;
+}
 function drawStackAlignment(body){
   const stack=stackAlignment, tracks=stack.tracks, index=stack.columns.findIndex(column=>column.base_position===view.position);
   const range=activeSequenceRange(), width=24;
@@ -1079,8 +1106,9 @@ function drawAlignment(body) {
   const raw=node("button","Raw positions");
   raw.onclick=()=>{alignment=null;view.alignRecords=false;drawSequence();save().catch(report);};
   strip.append(raw);body.append(strip);
-  for(const [label,n,record] of [["Query",0,detail],["Ref",1,reference]]){
-    const line=node("div");line.className="sequence-line";line.append(node("span",label));
+  for(const [label,n,record] of [["Active",0,detail],["Compare",1,reference]]){
+    const line=node("div");line.className="sequence-line";line.dataset.sequenceRole=n?"compare":"active";
+    line.append(sequenceRoleLabel(label,record));
     for(let i=start;i<stop;i++){
       const pair=a.columns[i], p=pair[n], q=pair[0], r=pair[1];
       const btn=node("button",p===null?"–":record.seq[p-1]);btn.className="base";
@@ -1088,7 +1116,8 @@ function drawAlignment(body) {
       if(q===null || r===null || detail.seq[q-1]!==reference.seq[r-1])btn.classList.add("diff");
       const inRange=!n&&q!==null&&range&&q>=range.start&&q<=range.end;
       btn.dataset.rangeSelected=String(Boolean(inRange));
-      btn.disabled=q===null;btn.setAttribute("aria-pressed",String(q===view.position));
+      btn.disabled=q===null;btn.setAttribute("aria-pressed",String(!n&&q===view.position));
+      if(n&&q===view.position&&r!==null)btn.classList.add("comparison-position");
       btn.title="Column "+(i+1)+" · query "+(q??"gap")+" · reference "+(r??"gap");
       if(q!==null){btn.onpointerdown=event=>beginSequenceRange(event,q);btn.onclick=()=>at(q);}
       line.append(btn);
@@ -3017,6 +3046,7 @@ function drawPlot(){
     by("plotInfo").textContent+=referenceMode||boxMode?" · values only":" · conditions differ · values only";
   }
   if(!referenceMode)layout.yaxis={...layout.yaxis,title:{text:safeLabel(axis)}};
+  if(logY)by("plotInfo").textContent+=" · Log Y · points";
   chartHasData=chartHasData||(!referenceMode&&points.length>0);
   displayAxes(referenceMode?"Reference members per bin":axis,
     referenceMode?axis:xTitle,referenceMode?(selectedReference?.n||points.length):boxMode?(boxGroups||[]).length:points.length);
