@@ -82,19 +82,22 @@ def verify(output, executable=None):
             page.get_by_role("button", name="Plot Example recovery", exact=False).click()
             page.locator("#plotStyleBar").click()
             expect(page.locator("#plotStyleBar")).to_have_attribute("aria-pressed", "true")
-            expect(page.locator("#plot .barlayer .point")).to_have_count(2)
-            page.wait_for_function("()=>document.getElementById('plot').data?.[0]?.y.join(',')==='0,12.5'")
+            expect(page.locator("#plot .barlayer .point")).to_have_count(1)
+            expect(page.locator("#plot .scatterlayer .point")).to_have_count(1)
+            page.wait_for_function("()=>document.getElementById('plot').data?.flatMap(t=>t.y).join(',')==='0,12.5'")
             assert page.evaluate("""() => {
-              const point=document.getElementById('plot').data[0];
-              return point.marker.color.every((color,i)=>{
+              const traces=document.getElementById('plot').data;
+              return traces[0].type==='scatter' && traces[0].y[0]===0 &&
+                     traces[1].type==='bar' && traces[1].y[0]===12.5 &&
+                     traces.every(point=>point.marker.color.every((color,i)=>{
                 const key=point.customdata[i][0];
                 const row=[...document.querySelectorAll('#tree .candidate')].find(item=>item.dataset.key===key);
                 const hex=color.slice(1), rgb=`rgb(${parseInt(hex.slice(0,2),16)}, ${parseInt(hex.slice(2,4),16)}, ${parseInt(hex.slice(4,6),16)})`;
                 return row && getComputedStyle(row.querySelector('.candidate-swatch')).backgroundColor===rgb;
-              });
+              }));
             }""")
             # The same value must lead to the same component by all three routes.
-            bar = page.locator("#plot .barlayer .point").nth(1).bounding_box()
+            bar = page.locator("#plot .barlayer .point").first.bounding_box()
             assert bar
             page.mouse.click(bar["x"] + bar["width"] / 2, bar["y"] + bar["height"] / 2)
             expect(page.locator("#identity")).to_have_text("Example B / Peptide")
@@ -221,7 +224,7 @@ def verify(output, executable=None):
             page.locator("#plotMatrixSelection").click()
             expect(page.locator("#plotInfo")).to_have_text("2 observations · 1 candidate without a plotted value")
             assert page.locator("#plot").evaluate("el=>el.data[0].y.includes(0)")
-            plotted = page.locator("#plot").evaluate("el=>el.data[0].customdata.map(row=>row[2])")
+            plotted = page.locator("#plot").evaluate("el=>el.data.flatMap(t=>t.customdata.map(row=>row[2]))")
             assert plotted == ["Example A", "Example B"], plotted
             page.screenshot(path=str(output.with_name("single-metric-selection.png")))
             observations["single_metric_range"] = {"candidates": ["Example A", "Example B", "Example C"],
