@@ -1,8 +1,8 @@
-import { ChevronDown, Moon, Sun, Upload, Menu, FilePlus2, FolderOpen, PanelsTopLeft, FileJson, FileText, FileSpreadsheet, Keyboard, X, BookMarked, NotebookPen, PanelsLeftBottom } from 'lucide-react';
+import { CircleHelp, ListTree, AlignLeft, ChartColumn, Box, ChevronDown, Moon, Sun, Upload, Menu, FilePlus2, FolderOpen, PanelsTopLeft, FileJson, FileText, FileSpreadsheet, Keyboard, X, BookMarked, NotebookPen, PanelsLeftBottom } from 'lucide-react';
 import { PaneFrame } from './components/webview/PaneActions';
 import { t, paneOrder } from './workspaceText';
 import { getCandidatePalette } from './components/webview/AntibodiesPane';
-import { mappedCodon } from './domain/sequenceTools';
+import { mappedCodon, comparisonChoices } from './domain/sequenceTools';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AntibodiesPane } from './components/webview/AntibodiesPane';
 import { DesignWorkspace } from './components/webview/DesignWorkspace';
@@ -137,6 +137,15 @@ export function App() {
   const [visibleMetrics, setVisibleMetrics] = useState<string[]>(() => {
     return project.defaultMetric ? [project.defaultMetric] : [];
   });
+  const [mobilePane, setMobilePane] = useState<PaneId>('antibodies');
+  const [alignRequest, setAlignRequest] = useState(0);
+  const [showHint, setShowHint] = useState(() => {
+    try { return !localStorage.getItem('ai.compare-hint.v1'); } catch { return true; }
+  });
+  function dismissHint() {
+    setShowHint(false);
+    try { localStorage.setItem('ai.compare-hint.v1', 'seen'); } catch { /* Session only */ }
+  }
   const [hiddenPanes, setHiddenPanes] = useState<PaneId[]>([]);
   const [maximizedPane, setMaximizedPane] = useState<PaneId | null>(null);
   const [dialog, setDialog] = useState<ActiveDialog>(null);
@@ -290,6 +299,7 @@ export function App() {
     setScheme(view?.scheme ?? 'imgt');
     setInterfacePositions([]);
     setInspectedRefSnapshot(null);
+    setMobilePane("antibodies");
     setHiddenPanes([]);
     setMaximizedPane(null);
     setDialog(null);
@@ -374,6 +384,25 @@ export function App() {
       setStatusMessage(`${candidate.label} has no sequence. Selection unchanged.`);
     }
   };
+
+  function compareWith(reference: SequenceComponent) {
+    if (!areComponentsComparable(activeComponent, reference)) return;
+    setInspectedRefSnapshot(null);
+    setCompareComponentId(reference.id);
+    setAlignRequest(n => n + 1);
+    setStatusMessage('Ready');
+    dismissHint();
+    focusPane('sequences');
+  }
+
+  function requestComparison(candidateId: string) {
+    const candidate = project.candidates.find(c => c.id === candidateId);
+    if (!candidate || candidateId === activeComponent.candidateId) return;
+    const references = comparisonChoices(project.components, activeComponent, candidateId);
+    if (references.length === 1) compareWith(references[0]);
+    else if (references.length) setDialog({ type: 'chooseComponent', candidate, references });
+    else setStatusMessage(`No matching chain in ${candidate.label}. Comparison unchanged.`);
+  }
 
   const handleSwapCompare = (alignedPosition: number) => {
     if (!compareComponent || !areComponentsComparable(activeComponent, compareComponent)) return;
@@ -715,7 +744,10 @@ export function App() {
     return 'DNA nt ' + span + ' (' + match.codon + ')';
   }, [activeComponent, position, project.components]);
 
+  const currentPane = maximizedPane ?? (hiddenPanes.includes(mobilePane)
+    ? paneOrder.find(id => !hiddenPanes.includes(id)) : mobilePane);
   function focusPane(id: PaneId) {
+    setMobilePane(id);
     setTab('project');
     setHiddenPanes(previous => previous.filter(pane => pane !== id));
     if (maximizedPane !== id) setMaximizedPane(null);
@@ -796,7 +828,7 @@ export function App() {
 
   return (
     <div
-      className="wv-shell"
+      className={tab === 'project' ? 'wv-shell project-shell' : 'wv-shell'}
       onKeyDown={event => {
         if ((event.target as HTMLElement).ownerDocument === document) return;
         workspaceKeys(event.nativeEvent);
@@ -864,6 +896,8 @@ export function App() {
         </button>
 
         <nav className="wv-nav" aria-label="Workspace actions">
+          <button type="button" aria-label="Workspace help" title="Workspace help (?)"
+            onClick={() => shortcuts.current?.showModal()}><CircleHelp size={15} /></button>
           <button
             type="button"
             onClick={() => setDialog({ type: 'import' })}
@@ -1022,6 +1056,12 @@ export function App() {
         </nav>
       </header>
 
+      {tab === 'project' && showHint && project.candidates.length > 1 && (
+        <aside className="compare-hint">
+          <span>Choose a chain, then tap <b>vs</b> on another candidate to compare. <span className="wide-hint">Shift+click also works.</span></span>
+          <button type="button" aria-label="Dismiss comparison tip" onClick={dismissHint}><X size={14} /></button>
+        </aside>
+      )}
       {/* Main 4-Pane Project Workspace */}
       {tab === 'project' && (
         <main
@@ -1043,7 +1083,7 @@ export function App() {
         >
           {/* Top-Left: Antibodies */}
           {isVisible('antibodies') && (
-            <div style={{ gridColumn: maximizedPane ? '1' : '1', gridRow: maximizedPane ? '1' : '1', minWidth: 0, minHeight: 0, display: 'flex' }}>
+            <div className={currentPane === 'antibodies' ? "workspace-slot current" : "workspace-slot"} style={{ gridColumn: maximizedPane ? '1' : '1', gridRow: maximizedPane ? '1' : '1', minWidth: 0, minHeight: 0, display: 'flex' }}>
               <PaneFrame id="antibodies" theme={theme} onMessage={setStatusMessage} onCandidate={handleSelectCandidate}>
                 <AntibodiesPane
                   key={projectGeneration}
@@ -1058,6 +1098,7 @@ export function App() {
                   isMaximized={maximizedPane === 'antibodies'}
                   onSelectComponent={handleSelectComponent}
                   onSelectCandidate={handleSelectCandidate}
+                  onCompareCandidate={requestComparison}
                   onOpenColumns={() => setDialog({ type: 'columns' })}
                   onOpenRecords={() => setDialog({ type: 'records' })}
                   onOpenCandidateDetails={(cand) =>
@@ -1084,13 +1125,14 @@ export function App() {
 
           {/* Top-Right: Sequences */}
           {isVisible('sequences') && (
-            <div style={{ gridColumn: maximizedPane ? '1' : '3', gridRow: maximizedPane ? '1' : '1', minWidth: 0, minHeight: 0, display: 'flex' }}>
+            <div className={currentPane === 'sequences' ? "workspace-slot current" : "workspace-slot"} style={{ gridColumn: maximizedPane ? '1' : '3', gridRow: maximizedPane ? '1' : '1', minWidth: 0, minHeight: 0, display: 'flex' }}>
               <PaneFrame id="sequences" theme={theme} onMessage={setStatusMessage} onCandidate={handleSelectCandidate}>
                 <SequencesPane
                   key={projectGeneration}
                   project={project}
                   component={activeComponent}
                   compareComponent={compareComponent}
+                  alignRequest={alignRequest}
                   position={position}
                   scheme={scheme}
                   theme={theme}
@@ -1133,7 +1175,7 @@ export function App() {
 
           {/* Bottom-Left: Plots */}
           {isVisible('plots') && (
-            <div style={{ gridColumn: maximizedPane ? '1' : '1', gridRow: maximizedPane ? '1' : '3', minWidth: 0, minHeight: 0, display: 'flex' }}>
+            <div className={currentPane === 'plots' ? "workspace-slot current" : "workspace-slot"} style={{ gridColumn: maximizedPane ? '1' : '1', gridRow: maximizedPane ? '1' : '3', minWidth: 0, minHeight: 0, display: 'flex' }}>
               <PaneFrame id="plots" theme={theme} onMessage={setStatusMessage} onCandidate={handleSelectCandidate}>
                 <PlotsPane
                   key={projectGeneration}
@@ -1159,7 +1201,7 @@ export function App() {
 
           {/* Bottom-Right: Structures */}
           {isVisible('structures') && (
-            <div style={{ gridColumn: maximizedPane ? '1' : '3', gridRow: maximizedPane ? '1' : '3', minWidth: 0, minHeight: 0, display: 'flex' }}>
+            <div className={currentPane === 'structures' ? "workspace-slot current" : "workspace-slot"} style={{ gridColumn: maximizedPane ? '1' : '3', gridRow: maximizedPane ? '1' : '3', minWidth: 0, minHeight: 0, display: 'flex' }}>
               <PaneFrame id="structures" theme={theme} onMessage={setStatusMessage} onCandidate={handleSelectCandidate}>
                 <StructuresPane
                   key={projectGeneration}
@@ -1176,7 +1218,7 @@ export function App() {
                   onOpenStructureValues={(binding, sapTotal) =>
                     setDialog({ type: 'structureValues', binding, sapTotal })
                   }
-                  onOpenImport={() => setDialog({ type: 'import' })}
+                  onOpenImport={() => setDialog({ type: 'import', pdbComponentId: activeComponent.id })}
                   onToggleMaximize={() =>
                     setMaximizedPane((p) => (p === 'structures' ? null : 'structures'))
                   }
@@ -1407,8 +1449,20 @@ export function App() {
         <button type="button" title={t('shortcuts') + ' (?)'} aria-label={t('shortcuts')}
           onClick={() => shortcuts.current?.showModal()}><Keyboard size={15} /></button>
       </footer>
+      {tab === 'project' && <nav className="pane-nav" aria-label="Project panes">
+        {paneOrder.map((id, i) => {
+          const Icon = [ListTree, AlignLeft, ChartColumn, Box][i];
+          return <button key={id} type="button" aria-pressed={currentPane === id} onClick={() => focusPane(id)}>
+            <Icon size={17} />{t(id)}
+          </button>;
+        })}
+      </nav>}
       <dialog ref={shortcuts} className="shortcut-sheet" aria-label={t('shortcuts')}>
         <button type="button" aria-label="Close" onClick={() => shortcuts.current?.close()}><X size={15} /></button>
+        <h2>Compare candidates</h2>
+        <p>Select a chain, then press <b>vs</b> beside a second candidate or Shift+click its name.
+          Choose a marked difference in Sequences to inspect its position in Structures when coordinates are available.</p>
+        <p>The bottom bar follows your selection. A dot marks a sequence difference. A hatched bar slot means missing data.</p>
         <h2>{t('shortcuts')}</h2>
         <dl>
           <dt>Ctrl + Alt + 1–4</dt><dd>{paneOrder.map(id => t(id)).join(' · ')}</dd>
@@ -1431,7 +1485,7 @@ export function App() {
         tapReference={tapReference}
         bookmarks={bookmarks}
         onClose={() => setDialog(null)}
-        onChooseComponent={selectCandidateComponent}
+        onChooseComponent={dialog?.type === 'chooseComponent' && dialog.references ? compareWith : selectCandidateComponent}
         onSwitchProject={(id) => {
           loadProjectDataset(
             id === 'synthetic-example'

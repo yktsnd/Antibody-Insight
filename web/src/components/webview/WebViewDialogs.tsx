@@ -15,7 +15,7 @@ import type {
 
 export type ActiveDialog =
   | { type: 'example' }
-  | { type: 'import' }
+  | { type: 'import'; pdbComponentId?: string }
   | { type: 'columns' }
   | { type: 'view' }
   | { type: 'records' }
@@ -24,7 +24,7 @@ export type ActiveDialog =
   | { type: 'bookmarks' }
   | { type: 'note' }
   | { type: 'candidateDetails'; candidate: CandidateRecord }
-  | { type: 'chooseComponent'; candidate: CandidateRecord }
+  | { type: 'chooseComponent'; candidate: CandidateRecord; references?: SequenceComponent[] }
   | null;
 
 interface WebViewDialogsProps {
@@ -133,6 +133,12 @@ export const WebViewDialogs: React.FC<WebViewDialogsProps> = ({
           : (project.candidates[0]?.id ?? '__auto__')
       );
       const aaComps = project.components.filter((c) => c.kind === 'AA');
+      if (dialog.pdbComponentId && aaComps.some(c => c.id === dialog.pdbComponentId)) {
+        setImportKind('pdb');
+        setImportCompId(dialog.pdbComponentId);
+        setImportText('');
+        return;
+      }
       setImportCompId((prev) =>
         aaComps.some((c) => c.id === prev)
           ? prev
@@ -184,7 +190,7 @@ export const WebViewDialogs: React.FC<WebViewDialogsProps> = ({
             {dialog.type === 'bookmarks' && 'Bookmarks'}
             {dialog.type === 'note' && 'Note'}
             {dialog.type === 'candidateDetails' && dialog.candidate.label}
-            {dialog.type === 'chooseComponent' && `Choose a sequence · ${dialog.candidate.label}`}
+            {dialog.type === 'chooseComponent' && `${dialog.references ? "Compare with" : "Choose a sequence"} · ${dialog.candidate.label}`}
           </h2>
           <button type="button" onClick={onClose} aria-label="Close" autoFocus={dialog.type === 'chooseComponent'}>
             ×
@@ -193,7 +199,7 @@ export const WebViewDialogs: React.FC<WebViewDialogsProps> = ({
 
         {dialog.type === 'chooseComponent' && (
           <div className="grid gap-2">
-            {project.components.filter(c => c.candidateId === dialog.candidate.id).map(c => (
+            {(dialog.references ?? project.components.filter(c => c.candidateId === dialog.candidate.id)).map(c => (
               <button key={c.id} type="button" className="flex items-center gap-2 text-left"
                 onClick={() => { onChooseComponent(c); onClose(); }}>
                 <span className="kind-tag">{c.kind}</span>

@@ -251,6 +251,7 @@ updateActiveContext=function(){
   const context=by("activeContext"),item=selectedComponent();
   if(!detail||!item)return;
   const active=node("span");active.className="studio-context-name";
+  active.title="Active candidate and component";
   active.append(candidateSwatch(item.candidate),node("span",studioT("active")+" · "+owner(item.candidate)+" / "+item.label));
   let overlayComponent=null;
   if(studioStructureFocus&&movingModel){
@@ -262,6 +263,7 @@ updateActiveContext=function(){
   const compare=overlayComponent||(reference&&reference.dataset!=="Library"?reference:
     project?.components.find(c=>c.id===view.reference));
   const comparison=node("span");comparison.className="studio-context-name";
+  comparison.title="Comparison candidate and component";
   if(compare?.candidate)comparison.append(candidateSwatch(compare.candidate),node("span",studioT("compare")+" · "+owner(compare.candidate)+" / "+compare.label));
   const labels=[detail.seq[view.position-1]+" "+view.position+(detail.kind==="DNA"?" nt":" aa")];
   const codon=studioLinkedCodon();if(codon)labels.push(codon);
@@ -272,6 +274,7 @@ updateActiveContext=function(){
   const author=coordinates?.mapping?.[view.position-1];
   if(studioStructureFocus&&author)labels.push("Chain "+coordinates.chain+":"+author[0]+(author[1]||""));
   const location=node("span",labels.join(" · "));location.className="studio-context-position";
+  location.title="Selected sequence position, numbering and available source coordinates";
   const extra=[...context.querySelectorAll(".active-feature")];
   context.replaceChildren(active,...(compare?.candidate?[comparison]:[]),location,...extra);
   context.title=[active.textContent,comparison.textContent,location.textContent].filter(Boolean).join(" | ");
@@ -299,6 +302,7 @@ syncStructureColor=function(){
   return mode;
 };
 const privacy=node("span",studioT("local"));privacy.className="studio-privacy";
+privacy.title="Project data is stored locally on this device";
 const numberingLabel=node("span");numberingLabel.className="studio-numbering";
 by("status").after(numberingLabel,privacy);
 function updateStudioNumbering(){
@@ -465,3 +469,74 @@ bindCandidateMarkers=function(box,session,version,decode=data=>data){
     plotDrag.textContent="Drag · "+owner(target.candidate);plotDrag.classList.add("is-available");
   });
 };
+
+// Compact help keeps shortcuts and scientific context available on demand.
+const helpButton=node("button");helpButton.type="button";helpButton.className="studio-help";
+helpButton.textContent="?";helpButton.title="Workspace help and shortcuts";
+helpButton.setAttribute("aria-label",helpButton.title);
+by("themeToggle").before(helpButton);
+const helpDialog=node("dialog");helpDialog.className="compact-dialog studio-help-dialog";
+helpDialog.setAttribute("aria-labelledby","studioHelpTitle");
+const helpTitle=node("h2","Workspace help");helpTitle.id="studioHelpTitle";
+const helpClose=node("button","Close");helpClose.type="button";helpClose.onclick=()=>helpDialog.close();
+helpDialog.append(helpTitle,node("p","Select a candidate to synchronize the four panes. Shift-click another candidate to compare its matching component with the active sequence."));
+const helpList=node("dl");
+for(const [keys,description] of [
+  ["Ctrl+1–4","Focus Antibodies, Sequences, Plots or Structures"],
+  ["Shift+click","Compare a matching component; choose a component explicitly if ambiguous"],
+  ["← / →","Move one residue in Sequences or move between workspace tabs"],
+  ["Shift+← / →","Extend the selected sequence range"],
+  ["Ctrl+D","Toggle theme"],["Ctrl+I","Open import"],
+  ["Ctrl+E / Ctrl+Shift+E","Export selected FASTA / project results CSV"],
+  ["Escape","Close the dialog or menu, then restore a maximized pane"]
+]){
+  helpList.append(node("dt",keys),node("dd",description));
+}
+helpDialog.append(helpList,helpClose);document.body.append(helpDialog);
+helpButton.onclick=()=>helpDialog.showModal();
+document.addEventListener("keydown",event=>{
+  if(event.key==="?"&&!event.ctrlKey&&!event.altKey&&!event.metaKey&&
+    !(event.target instanceof Element&&event.target.closest("input,textarea,select,[contenteditable=true]"))&&
+    !document.querySelector("dialog[open]")){
+    event.preventDefault();helpDialog.showModal();
+  }
+});
+const emptyStructure=by("structureEmpty");
+emptyStructure.replaceChildren();
+const emptyIcon=studioIcon("structure");emptyIcon.setAttribute("width","32");emptyIcon.setAttribute("height","32");
+const emptyText=node("span","No structure selected");
+const importStructure=node("button","Import structure…");importStructure.type="button";
+importStructure.onclick=()=>{if(project&&selectedComponent()?.kind==="AA")openImport("Structure");};
+emptyStructure.append(emptyIcon,emptyText,importStructure);
+function updateStudioEmptyStructure(){
+  const enabled=Boolean(project&&selectedComponent()?.kind==="AA");
+  importStructure.disabled=!enabled;
+  emptyText.textContent=enabled?"Import PDB or mmCIF coordinates for this component":
+    project?"Select a protein component to import coordinates":"Open a project to import coordinates";
+}
+const originalStructureContext=updateStructureContext;
+updateStructureContext=function(data){originalStructureContext(data);updateStudioEmptyStructure();};
+by("sequenceModes").parentElement.querySelector(".pane-tools").append(by("sequenceModes"));
+updateStudioEmptyStructure();
+const logControl=node("div");logControl.className="studio-log-control";logControl.id="studioLogControl";logControl.hidden=true;
+const logButton=node("button","Log Y");logButton.type="button";logButton.setAttribute("aria-pressed","false");
+const logHint=node("span");logControl.append(logButton,logHint);by("plotStyles").after(logControl);
+logButton.onclick=()=>{
+  if(!view||logButton.disabled)return;
+  view.logYMetric=view.logYMetric===view.metric?"":view.metric;
+  drawPlot();save().catch(report);
+};
+function updateStudioLogY(metric,points,referenceMode,boxMode){
+  const eligible=Boolean(metric&&!referenceMode&&!boxMode&&!view.xMetric&&view.plotStyle==="bar"&&points.length);
+  logControl.hidden=!eligible;
+  if(!eligible)return false;
+  const values=points.map(point=>point.y);
+  const positive=points.every(p=>Number.isFinite(p.y)&&p.y>(p.error??0)&&p.y>0);
+  const enabled=positive&&view.logYMetric===view.metric;
+  logButton.disabled=!positive;
+  logButton.setAttribute("aria-pressed",String(enabled));
+  logButton.title=positive?"Use a logarithmic Y axis with point markers":"Log Y requires positive values and lower error bounds";
+  const wide=positive&&Math.max(...values)/Math.min(...values)>=20;
+  logHint.textContent=wide&&!enabled?"Wide range · Log Y available":!positive?"Positive values and bounds required":"";
+  return enabled;
+}

@@ -64,6 +64,7 @@ interface AntibodiesPaneProps {
   tapReference?: TapReferencePackage | null;
   isMaximized: boolean;
   onSelectComponent: (compId: string) => void;
+  onCompareCandidate: (candidateId: string) => void;
   onSelectCandidate: (candidateId: string) => void;
   onOpenColumns: () => void;
   onOpenRecords: () => void;
@@ -82,12 +83,15 @@ export const AntibodiesPane: React.FC<AntibodiesPaneProps> = ({
   tapReference,
   isMaximized,
   onSelectComponent,
-  onSelectCandidate,
+  onSelectCandidate, onCompareCandidate,
   onOpenColumns,
   onOpenRecords,
   onOpenCandidateDetails,
   onToggleMaximize,
 }) => {
+  const [compactMetric, setCompactMetric] = useState('');
+  const phoneMetric = visibleMetrics.includes(compactMetric) ? compactMetric : visibleMetrics[0];
+  const [expandedValue, setExpandedValue] = useState('');
   const [filterText, setFilterText] = useState('');
   const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>(() => {
     const init: Record<string, boolean> = {};
@@ -285,6 +289,12 @@ export const AntibodiesPane: React.FC<AntibodiesPaneProps> = ({
         )}
       </div>
 
+      {visibleMetrics.length > 1 && <label className="metric-picker">
+        Metric
+        <select value={phoneMetric} onChange={e => setCompactMetric(e.target.value)}>
+          {visibleMetrics.map(metric => <option key={metric} value={metric}>{metric}</option>)}
+        </select>
+      </label>}
       <div id="candidates">
         <table key={JSON.stringify(visibleMetrics)} className="candidate-table" aria-label="Antibody candidates">
           <thead>
@@ -302,7 +312,7 @@ export const AntibodiesPane: React.FC<AntibodiesPaneProps> = ({
                 const glossary = getMetricGlossaryEntry(metric);
                 const reason = sortBlocks.get(metric);
                 return (
-                  <th key={metric} title={reason ? `${metric}: ${reason}. Numeric sorting disabled.` : `${metric} — ${glossary.summary}`}>
+                  <th data-compact={metric === phoneMetric} key={metric} title={reason ? `${metric}: ${reason}. Numeric sorting disabled.` : `${metric} — ${glossary.summary}`}>
                     <button
                       type="button"
                       className="candidate-summary-btn"
@@ -351,28 +361,25 @@ export const AntibodiesPane: React.FC<AntibodiesPaneProps> = ({
                         <button
                           type="button"
                           className="candidate-summary-btn min-w-0"
-                          title={cand.label}
+                          title={isCandSelected ? cand.label : cand.label + " · Shift+click to compare"}
                           draggable
                           onDragStart={event => {
                             event.dataTransfer.effectAllowed = 'copy';
                             event.dataTransfer.setData(candidateType, cand.id);
                           }}
-                          onClick={() => {
+                          onClick={event => {
+                            if (event.shiftKey) return onCompareCandidate(cand.id);
                             setExpandedIds((prev) => ({ ...prev, [cand.id]: true }));
                             onSelectCandidate(cand.id);
                           }}
                         >
                           <span className="swatch" style={{ background: swatch }} />
                           <span className="truncate">{cand.label}</span>
-                          {compareCandidateId === cand.id && !isCandSelected && (
-                            <span
-                              className="text-[9.5px] font-semibold px-1 rounded border border-[var(--strong-line)] text-[var(--secondary)] flex-shrink-0"
-                              title="Aligned reference in Sequences"
-                            >
-                              vs
-                            </span>
-                          )}
                         </button>
+                        {!isCandSelected && <button type="button" className="compare-trigger"
+                          aria-label={`Compare with ${cand.label}`} aria-pressed={compareCandidateId === cand.id}
+                          title="Compare with active chain · Shift+click candidate"
+                          onClick={() => onCompareCandidate(cand.id)}>vs</button>}
                       </div>
                       <button
                         type="button"
@@ -417,7 +424,7 @@ export const AntibodiesPane: React.FC<AntibodiesPaneProps> = ({
                     const summary = summaryByCandidateMetric.get(key);
                     if (summary === undefined) {
                       return (
-                        <td key={metric} className="text-[var(--secondary)]">
+                        <td data-compact={metric === phoneMetric} key={metric} className="text-[var(--secondary)]">
                           —
                         </td>
                       );
@@ -426,7 +433,7 @@ export const AntibodiesPane: React.FC<AntibodiesPaneProps> = ({
                     if (summary === null) {
                       const details = rows.map((row) => `${row.value} ${row.unit}; ${row.conditions ?? 'conditions unknown'}; ${row.source ?? 'source unknown'}`).join('\n');
                       return (
-                        <td key={metric}>
+                        <td data-compact={metric === phoneMetric} key={metric}>
                           <button type="button" className="text-[11px] text-[var(--secondary)]" title={details} onClick={onOpenRecords}>
                             {rows.length} records
                           </button>
@@ -441,10 +448,17 @@ export const AntibodiesPane: React.FC<AntibodiesPaneProps> = ({
                       summary.sd !== null && `SD ${summary.sd}`, summary.sem !== null && `SEM ${summary.sem}`,
                       obs.conditions, obs.source].filter(Boolean).join(' · ');
                     return (
-                      <td key={metric} className="tabular-nums whitespace-nowrap" title={details}>
-                        <span className="font-semibold">
+                      <td data-compact={metric === phoneMetric} key={metric} className="tabular-nums whitespace-nowrap" title={details}>
+                        <span className="font-semibold metric-wide">
                           {summary.mean.toLocaleString(undefined, { maximumSignificantDigits: 5 })}
-                        </span>{' '}
+                        </span>
+                        {Number(summary.mean.toPrecision(3)) !== summary.mean && !Number.isInteger(summary.mean) ? (
+                          <button type="button" className="metric-compact" aria-label={details}
+                            aria-expanded={expandedValue === key}
+                            onClick={() => setExpandedValue(expandedValue === key ? '' : key)}>
+                            {expandedValue === key ? summary.mean : '≈' + summary.mean.toLocaleString(undefined, { maximumSignificantDigits: 3 })}
+                          </button>
+                        ) : <span className="metric-compact font-semibold">{summary.mean.toLocaleString(undefined, { maximumSignificantDigits: 15 })}</span>}{' '}
                         {obs.unit && (
                           <span className="text-[11px] text-[var(--secondary)]">{obs.unit}</span>
                         )}

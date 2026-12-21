@@ -880,6 +880,11 @@ export function mapPositionOnComponentSwitch(
   return 1;
 }
 
+export function comparisonChoices(components: SequenceComponent[], active: SequenceComponent, candidateId: string) {
+  if (candidateId === active.candidateId || !active.sequence.length) return [];
+  return components.filter(c => c.candidateId === candidateId && c.sequence.length > 0 && areComponentsComparable(active, c));
+}
+
 export function areComponentsComparable(
   a: SequenceComponent,
   b: SequenceComponent

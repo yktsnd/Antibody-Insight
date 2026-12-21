@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { issueDescription, valueIssue } from './plotValueState';
+import { canUseLogScale, issueDescription, shouldSuggestLogY, valueIssue } from './plotValueState';
 import { createSyntheticExampleProject, measurementSeries } from './webviewData';
 
 const project = createSyntheticExampleProject();
@@ -27,4 +27,21 @@ test('A supplied summary cannot be drawn as an individual reading', () => {
   const [candidate] = measurementSeries(project.candidates, [{ ...rows[0], statistic: 'Mean', n: 3 }]);
   assert.equal(valueIssue(candidate, 'individual'), 'no individual readings');
   assert.equal(valueIssue(candidate, 'summary'), null);
+});
+
+test('A small positive bar suggests a log scale without requiring it', () => {
+  assert.equal(shouldSuggestLogY([1551, 27]), true);
+  assert.equal(shouldSuggestLogY([100, 5]), true);
+  assert.equal(shouldSuggestLogY([100, 6]), false);
+  assert.equal(shouldSuggestLogY([12.5]), false);
+});
+
+test('Zero, negative, nonfinite values and invalid error bounds prevent logarithmic display', () => {
+  for (const values of [[1551, 0], [1551, -1], [1551, NaN], [Infinity, 1], []]) {
+    assert.equal(canUseLogScale(values), false);
+    assert.equal(shouldSuggestLogY(values), false);
+  }
+  assert.equal(canUseLogScale([1551, 27], [0]), false);
+  assert.equal(canUseLogScale([1551, 27], [-1]), false);
+  assert.equal(canUseLogScale([1551, 27], [1]), true);
 });

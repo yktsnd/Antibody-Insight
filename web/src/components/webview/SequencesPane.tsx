@@ -89,6 +89,7 @@ interface SequencesPaneProps {
   theme?: 'light' | 'dark';
   showDomains: boolean;
   inspectedReferenceActive: boolean;
+  alignRequest?: number;
   isMaximized: boolean;
   interfaceSeqPositions?: number[];
   onChangePosition: (pos: number) => void;
@@ -113,6 +114,7 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
   theme = 'light',
   showDomains,
   inspectedReferenceActive,
+  alignRequest,
   isMaximized,
   interfaceSeqPositions,
   onChangePosition,
@@ -146,6 +148,12 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
   const [aaColorMode, setAaColorMode] = useState<AaColorMode>('cdrs');
   const [residueRange, setResidueRange] = useState<{ anchor: number; end: number } | null>(null);
   const keyboardFocusPending = useRef(false);
+  useEffect(() => {
+    if (alignRequest && alignRequest > 0) {
+      setViewMode('align');
+      setStackMode(false);
+    }
+  }, [alignRequest]);
 
   useEffect(() => {
     if (typeof window === 'undefined' || userSetZoom) return;
@@ -219,6 +227,7 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
   const basePositions = alignment.tracks[0].positions;
   const effectiveDiffPositions = alignment.diffPositions;
   const [gapFocus, setGapFocus] = useState<number | null>(null);
+  useEffect(() => { if (alignRequest && alignRequest > 0) setGapFocus(null); }, [alignRequest]);
   useEffect(() => setGapFocus(null), [alignment, position]);
   const secondaryTracks = useMemo(() => alignment.tracks.slice(1).map((track, i) => {
     const comp = track.component;
@@ -586,8 +595,8 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
       </div>
 
       {/* Primary Sequence Mode & Controls Bar */}
-      <div className="strip">
-        <div className="seg-group" role="group" aria-label="Sequence view mode">
+      <div className="strip sequence-control-bar">
+        <div className="seg-group sequence-mode" role="group" aria-label="Sequence view mode">
           <button
             type="button"
             id="modeSingleBtn"
@@ -619,7 +628,7 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
             aria-label="Active sequence"
             value={component.id}
             onChange={(e) => onSelectComponent?.(e.target.value)}
-            className="max-w-[205px]"
+            className="sequence-target-select"
           >
             {project.components.map((c) => {
               const candLabel = trackNames.get(c.id);
@@ -637,7 +646,7 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
               aria-label="Compare sequence"
               value={activeCompare?.id ?? ''}
               onChange={(e) => onChangeCompare(e.target.value)}
-              className="max-w-[170px]"
+              className="sequence-target-select"
             >
               <option value="">Pick reference…</option>
               {compareChoices.map((c) => {
@@ -677,13 +686,18 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
             )}
 
             {alignment.error && <small role="status">{alignment.error}</small>}
+            {uncertain && <small className="sequence-uncertain" role="status">Ambiguous alignment</small>}
+            {gapFocus !== null && <small role="status">Base gap</small>}
             {alignment.method && (
-              <small title="Shared domains: same chain and scheme position. Unnumbered spans: independent global pairs to the first row (+2 match, −1 mismatch, −5 gap open, −1 extend); not a joint multiple alignment.">
-                {alignment.method}{uncertain ? ' · Multiple optimal paths' : ''}{gapFocus !== null ? ' · Base gap' : ''}
-              </small>
+              <details className="sequence-alignment-info">
+                <summary title="Alignment method and uncertainty" aria-label="Alignment method">ⓘ</summary>
+                <div>{alignment.method}{uncertain ? ' · Multiple optimal paths' : ''}{gapFocus !== null ? ' · Base gap' : ''}
+                  <p>Shared domains use chain and scheme positions. Unnumbered spans use independent global pairs to the first row (+2 match, −1 mismatch, −5 gap open, −1 extend).</p>
+                </div>
+              </details>
             )}
             {alignment.diffColumns.size > 0 && (
-              <div className="seg-group" title="Different columns, including insertions and deletions">
+              <div className="seg-group sequence-diff-step" title="Different columns, including insertions and deletions">
                 <button
                   type="button"
                   aria-label="Previous difference"
@@ -706,26 +720,12 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
           </>
         )}
 
-        {component.kind === 'AA' && (
-          <select
-            aria-label="Color scheme"
-            value={aaColorMode}
-            onChange={(e) => setAaColorMode(e.target.value as AaColorMode)}
-            title="Highlight CDR loops, side-chain chemistry, water-repelling (Kyte-Doolittle), or electrostatic charge"
-          >
-            <option value="cdrs">CDRs</option>
-            <option value="chemistry">Chemistry</option>
-            <option value="hydropathy">Water-repelling</option>
-            <option value="charge">Charge</option>
-          </select>
-        )}
-
         <input
           id="pos"
           type="search"
           placeholder="Find / #pos"
           aria-label="Find motif or position"
-          className="w-[100px]"
+          className="sequence-search"
           value={searchText}
           onChange={(e) => handleSearchChange(e.target.value)}
         />
@@ -754,7 +754,7 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
           </div>
         )}
 
-        <div className="seg-group ml-auto">
+        <div className="seg-group sequence-view-tools">
           {((component.kind === 'AA' && (component.sequence.length >= 70 || componentFeatures.length > 0)) ||
             (component.kind === 'DNA' && (componentFeatures.length > 0 || restrictionHits.length > 0))) && (
             <button
@@ -818,12 +818,24 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
 
       {/* Slim Region & Feature Strip for AA */}
       {component.kind === 'AA' &&
-        ((showDomains && (domainBands.length > 0 || componentFeatures.length > 0)) ||
+          (component.kind === 'AA' ||
+          (showDomains && (domainBands.length > 0 || componentFeatures.length > 0)) ||
           (codingComp && onJumpToLinkedDna) ||
           activeCompare ||
           activeAaCodon ||
           activeNumbered) && (
-          <div id="numberingPanel" className="domain-strip">
+          <div id="numberingPanel" className="domain-strip sequence-detail-bar">
+            <select
+              aria-label="Color scheme"
+              value={aaColorMode}
+              onChange={(e) => setAaColorMode(e.target.value as AaColorMode)}
+              title="Color residues by CDR, chemistry, Kyte–Doolittle hydropathy, or charge"
+            >
+              <option value="cdrs">CDRs</option>
+              <option value="chemistry">Chemistry</option>
+              <option value="hydropathy">Water-repelling</option>
+              <option value="charge">Charge</option>
+            </select>
             {showDomains && domainBands.length > 0 && (
               <>
                 <select
@@ -1279,7 +1291,7 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
                 <div className="aln-blocks">
                   <div className="sequence-aligned-row">
                     {showDomains && component.kind === 'AA' && (
-                      <div className="sequence-region-bands" style={{ gridTemplateColumns: `repeat(${row.chars.length}, 17px)` }}>
+                      <div className="sequence-region-bands" style={{ gridTemplateColumns: `repeat(${row.chars.length}, var(--sequence-cell-width))` }}>
                         {regionRuns.filter(span => span.start < row.column + row.chars.length && span.start + span.length > row.column).map(span => {
                           const start = Math.max(span.start, row.column);
                           const length = Math.min(span.start + span.length, row.column + row.chars.length) - start;

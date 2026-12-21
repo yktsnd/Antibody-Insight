@@ -69,6 +69,18 @@ def verify(output, executable=None):
             expect(c.locator("summary .candidate-value").first).to_have_text("—")
             expect(table.locator(".provenance")).to_have_text(["EXP", "REF"])
             assert_matrix_boundaries(page)
+            page.get_by_role("button", name="Workspace help and shortcuts").click()
+            expect(page.locator(".studio-help-dialog")).to_be_visible()
+            page.keyboard.press("Escape")
+            expect(page.locator(".studio-help-dialog")).to_be_hidden()
+            selected = page.evaluate("[view.component, view.position]")
+            page.get_by_role("button", name="Inspect candidate Example B", exact=True).click(modifiers=["Shift"])
+            page.wait_for_function("()=>alignment && reference && reference.id===view.reference")
+            assert page.evaluate("[view.component, view.position]") == selected
+            assert page.evaluate("owner(reference.candidate)") == "Example B"
+            observations["compare_without_moving"] = True
+            page.locator("#reference").select_option("")
+            page.wait_for_function("()=>!reference && !alignment")
             page.get_by_role("button", name="Sort by Example recovery", exact=False).click()
             expect(table.locator('.candidate-identity > button[aria-label^="Inspect candidate "]')).to_have_text(
                 ["Example B", "Example A", "Example C"])
@@ -82,13 +94,14 @@ def verify(output, executable=None):
             page.get_by_role("button", name="Plot Example recovery", exact=False).click()
             page.locator("#plotStyleBar").click()
             expect(page.locator("#plotStyleBar")).to_have_attribute("aria-pressed", "true")
+            expect(page.locator("#studioLogControl button")).to_be_disabled()
             expect(page.locator("#plot .barlayer .point")).to_have_count(1)
             expect(page.locator("#plot .scatterlayer .point")).to_have_count(1)
-            page.wait_for_function("()=>document.getElementById('plot').data?.flatMap(t=>t.y).join(',')==='0,12.5'")
+            page.wait_for_function("()=>document.getElementById('plot').data?.flatMap(t=>t.y).sort((a,b)=>a-b).join(',')==='0,12.5'")
             assert page.evaluate("""() => {
               const traces=document.getElementById('plot').data;
-              return traces[0].type==='scatter' && traces[0].y[0]===0 &&
-                     traces[1].type==='bar' && traces[1].y[0]===12.5 &&
+              return traces.find(t=>t.type==='scatter')?.y[0]===0 &&
+                     traces.find(t=>t.type==='bar')?.y[0]===12.5 &&
                      traces.every(point=>point.marker.color.every((color,i)=>{
                 const key=point.customdata[i][0];
                 const row=[...document.querySelectorAll('#tree .candidate')].find(item=>item.dataset.key===key);
@@ -223,8 +236,8 @@ def verify(output, executable=None):
             expect(table.locator('.candidate-value[aria-pressed="true"]')).to_have_count(3)
             page.locator("#plotMatrixSelection").click()
             expect(page.locator("#plotInfo")).to_have_text("2 observations · 1 candidate without a plotted value")
-            assert page.locator("#plot").evaluate("el=>el.data[0].y.includes(0)")
-            plotted = page.locator("#plot").evaluate("el=>el.data.flatMap(t=>t.customdata.map(row=>row[2]))")
+            assert page.locator("#plot").evaluate("el=>el.data.some(t=>t.y.includes(0))")
+            plotted = page.locator("#plot").evaluate("el=>el.data.flatMap(t=>t.customdata.map(row=>row[2])).sort()")
             assert plotted == ["Example A", "Example B"], plotted
             page.screenshot(path=str(output.with_name("single-metric-selection.png")))
             observations["single_metric_range"] = {"candidates": ["Example A", "Example B", "Example C"],

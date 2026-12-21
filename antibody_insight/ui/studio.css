@@ -60,6 +60,29 @@ footer{display:flex;align-items:center;gap:8px}
 .plot-missing button{font-size:10px;padding:2px 5px;color:var(--secondary);border-style:dashed}
 .studio-missing{fill:var(--secondary);font-size:10px}
 .base.diff::after{content:"";width:5px;height:5px;border:1px solid var(--text-main);background:var(--diff-mark)}
+.studio-help{width:25px;height:25px;padding:1px;border-radius:50%;font-weight:700}
+.studio-help-dialog{max-width:min(480px,92vw)}
+.studio-help-dialog dl{display:grid;grid-template-columns:max-content 1fr;gap:6px 12px}
+.studio-help-dialog dt{font-family:ui-monospace,monospace;font-weight:600}
+.studio-help-dialog dd{margin:0;color:var(--secondary)}
+#structureEmpty:not([hidden]){
+  position:absolute;inset:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:7px;border:1px dashed var(--line);border-radius:7px;text-align:center;
+  color:var(--secondary);pointer-events:none;padding:6px
+}
+#structureEmpty svg{color:var(--secondary);opacity:.7}
+#structureEmpty button{pointer-events:auto}
+#sequences .pane-tools{display:flex;align-items:center;flex-wrap:wrap;gap:4px;margin:0 0 3px}
+#sequences #sequenceModes{display:flex;align-items:center;flex-wrap:wrap;gap:3px;margin:0}
+#sequences #sequenceModes button,#sequences .pane-tools button{padding:3px 6px;font-size:11px}
+#sequences #sequenceModes .studio-text-icon{white-space:nowrap}
+.studio-log-control:not([hidden]){display:flex;align-items:center;gap:6px;font-size:11px;color:var(--secondary)}
+.studio-log-control button[aria-pressed=true]{background:var(--active);border-color:var(--accent)}
+.candidate-value,.component-value{container-type:inline-size}
+@container (max-width:120px){
+  .matrix-number{font-size:0}
+  .matrix-number::after{content:attr(data-compact);font-size:12px}
+}
 @media(prefers-reduced-motion:reduce){
   *,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
 }

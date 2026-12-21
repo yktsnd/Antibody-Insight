@@ -286,6 +286,7 @@ function drawTree() {
     selectCandidate.disabled=!parts.length;
     selectCandidate.onclick=event=>{
       event.preventDefault();
+      if(event.shiftKey)return compareCandidate(c.id).catch(report);
       const target=candidateTarget({candidate:c.id});
       if(!target)return requestComponent(c.id);
       if(target.id!==view.component)select(target.id).catch(report);
@@ -311,7 +312,7 @@ function drawTree() {
       btn.setAttribute("aria-current",String(part.id===view.component));
       const badge=node("small",part.kind);badge.className="alphabet-badge";btn.prepend(badge);
       const size=node("small",part.size+" "+(part.kind==="DNA"?"nt":"aa"));size.className="component-size";btn.append(size);
-      btn.onclick = () => select(part.id).catch(report);
+      btn.onclick = event => (event.shiftKey?compareCandidate(c.id,part.id):select(part.id)).catch(report);
       row.append(btn,...keys.map(key=>componentMatrixCell(componentValues.get(key).get(part.id),part,key)));
       group.append(row);
     }
@@ -321,6 +322,26 @@ function drawTree() {
   if(needle&&!visibleCandidates){const empty=node("p","No matching candidates.");empty.className="filter-empty";tree.append(empty);}
   tree.scrollLeft=scroll;
   paintMatrixSelection();
+}
+// Compare against the active sequence without changing its component,
+// position, structure or plot. Candidate-only requests require an exact
+// same-kind, same-label counterpart; explicit component clicks resolve ambiguity.
+async function compareCandidate(candidate,component=null){
+  const active=selectedComponent();
+  if(!active||detail?.id!==active.id||active.candidate===candidate)return;
+  const matches=project.components.filter(part=>part.candidate===candidate&&part.kind===active.kind);
+  const target=component?matches.find(part=>part.id===component):
+    matches.filter(part=>part.label===active.label).length===1
+      ?matches.find(part=>part.label===active.label):null;
+  if(!target){
+    requestComponent(candidate);
+    msg(matches.length?"Shift-click a "+active.kind+" component from "+owner(candidate)+" to compare.":"No matching component. Comparison unchanged.");
+    return;
+  }
+  view.reference=target.id;view.alignRecords=true;view.alignmentWindow=null;
+  view.stackSequences=false;stackAlignment=null;view.referenceSource=null;
+  by("reference").value=target.id;
+  await Promise.all([readReference(),save()]);
 }
 async function select(id, restore=false, position=1, feature=null, compareWith="", referenceSource=null) {
   const item = project.components.find(c=>c.id===id);
@@ -2698,6 +2719,7 @@ function clearReferenceVerdict(){
 function drawPlot(){
   const missingLane=by("plotMissing");
   if(missingLane){missingLane.replaceChildren();missingLane.hidden=true;}
+  if(by("studioLogControl"))by("studioLogControl").hidden=true;
   if(view?.featureSpace){drawFeatureSpacePlot().catch(report);return;}
   if(view?.plotStyle==="profile"){drawProfilePlot().catch(report);return;}
   const metric=metricGroups.find(([key])=>key===view?.metric);
@@ -2835,6 +2857,8 @@ function drawPlot(){
     const selectedCandidates=new Set(view.plotSelection.candidateIds);
     points=points.filter(point=>selectedCandidates.has(point.key));
   }
+  const logY=updateStudioLogY(metric,points,referenceMode,boxMode);
+  if(logY)layout.yaxis={...layout.yaxis,type:"log"};
   if(!referenceMode&&!boxMode){
     const plotted=new Set(points.map(p=>p.key));
     const labels=(project?.candidates||[]).filter(c=>plotted.has(c.id)).map(c=>c.id);
@@ -2846,28 +2870,30 @@ function drawPlot(){
       hovertemplate:"%{customdata[2]} · %{customdata[3]}<br>%{y}<extra></extra>"};
     by("plotBars").hidden=true;
     by("plotBars").setAttribute("aria-pressed","false");
-    let zeroTrace=null,hasBarTrace=true;
+    let smallTrace=null,hasBarTrace=true;
     // Overlapping bars on a repeated candidate obscure individual readings.
-    if(view.plotStyle==="bar"&&metric&&!view.xMetric&&points.length&&plotted.size===points.length){
-      const zeros=points.map((point,index)=>point.y===0?index:-1).filter(index=>index>=0);
-      if(zeros.length){
-        const nonzero=points.map((point,index)=>point.y!==0?index:-1).filter(index=>index>=0);
+    if(view.plotStyle==="bar"&&metric&&!view.xMetric&&!logY&&points.length&&plotted.size===points.length){
+      const max=points.reduce((n,p)=>Math.max(n,Math.abs(p.y)),0);
+      // A tiny bar can be shorter than one pixel. Give these values and
+      // measured zero a selectable marker at their exact numeric position.
+      const markers=[],bars=[];
+      points.forEach((point,i)=>(Math.abs(point.y)<=max*.05?markers:bars).push(i));
+      if(markers.length){
         const subset=(array,indices)=>indices.map(index=>array[index]);
-        // A zero-height bar has no clickable area. Show its actual value as a
-        // marker on the baseline so it remains selectable and distinct from missing.
-        zeroTrace={...trace,x:subset(trace.x,zeros),y:subset(trace.y,zeros),
-          customdata:subset(trace.customdata,zeros),marker:{
-            ...trace.marker,size:subset(trace.marker.size,zeros),color:subset(trace.marker.color,zeros),
-            line:{...trace.marker.line,width:subset(trace.marker.line.width,zeros)}},
-          text:zeros.map(()=>"0"),textposition:"top center"};
-        trace.x=subset(trace.x,nonzero);trace.y=subset(trace.y,nonzero);
-        trace.customdata=subset(trace.customdata,nonzero);
-        trace.marker.color=subset(trace.marker.color,nonzero);
-        trace.marker.line.width=subset(trace.marker.line.width,nonzero);
-        hasBarTrace=nonzero.length>0;
+        smallTrace={...trace,mode:"markers+text",x:subset(trace.x,markers),y:subset(trace.y,markers),
+          customdata:subset(trace.customdata,markers),marker:{
+            ...trace.marker,size:subset(trace.marker.size,markers),color:subset(trace.marker.color,markers),
+            line:{...trace.marker.line,width:subset(trace.marker.line.width,markers)}},
+          text:markers.map(i=>formatPlotValue(points[i].y)),textposition:"top center"};
+        trace.x=subset(trace.x,bars);trace.y=subset(trace.y,bars);
+        trace.customdata=subset(trace.customdata,bars);
+        trace.marker.color=subset(trace.marker.color,bars);
+        trace.marker.line.width=subset(trace.marker.line.width,bars);
+        hasBarTrace=bars.length>0;
       }
       trace.type="bar";delete trace.mode;delete trace.marker.size;
     }
+    if(logY){trace.mode="markers+text";trace.text=points.map(point=>formatPlotValue(point.y));trace.textposition="top center";}
     layout={...layout,xaxis:{...layout.xaxis,type:"category",categoryorder:"array",categoryarray:labels,
       tickmode:"array",tickvals:labels,ticktext:labels.map(k=>safeLabel(owner(k)))}};
     const valueLabel=metric?.[1][0].kind==="Structure computed"?" structure values":
@@ -2894,7 +2920,7 @@ function drawPlot(){
       const errorLabels=["x","y"].map(errorSummary).filter(Boolean);
       if(errorLabels.length)by("plotInfo").textContent+=" · error bars "+errorLabels.join(", ");
     }
-    traces=points.length?[...(zeroTrace?[zeroTrace]:[]),...(hasBarTrace?[trace]:[])]:[];
+    traces=points.length?[...(hasBarTrace?[trace]:[]),...(smallTrace?[smallTrace]:[])]:[];
     if(metric&&!view.xMetric&&display!=="individual"){
       const errorPoints=points.filter(point=>point.error!=null);
       if(errorPoints.length){
@@ -3172,7 +3198,8 @@ async function savePlot(){
     y:1+(top-(20+16*index))/plotHeight,
     yanchor:"top",showarrow:false,align:"left",text,
     font:{size:index===0?13:9,color:snapshot.layout.font?.color||themeColor("--ink")}}));
-  const layout={...snapshot.layout,margin:{...snapshot.layout.margin,t:top},annotations};
+  const layout={...snapshot.layout,margin:{...snapshot.layout.margin,t:top},
+    annotations:[...(snapshot.layout.annotations||[]),...annotations]};
   const traces=structuredClone(snapshot.traces);
   const candidateTrace=snapshot.scatter
     ?traces.find(trace=>trace.type==="scatter"&&trace.mode==="markers"&&trace.x?.length===snapshot.candidates?.length)

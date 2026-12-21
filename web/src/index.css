@@ -1873,3 +1873,79 @@ body.pane-window.wv-shell { margin: 0; height: 100dvh; padding: 6px; }
   .pane-host > .pane-section { min-height: 360px; }
   .pane-heading { flex-wrap: wrap; }
 }
+
+.compare-hint {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: color-mix(in srgb, var(--accent) 7%, var(--surface));
+  padding: 3px 10px;
+  color: var(--ink);
+  font-size: 12px;
+}
+.compare-hint b { color: var(--accent); }
+.compare-hint button { display: grid; place-items: center; }
+.shortcut-sheet { width: min(450px, 95vw); max-height: 90dvh; overflow: auto; }
+.shortcut-sheet p { margin: 8px 0 14px; line-height: 1.5; font-size: 13px; }
+.wv-shell .compare-trigger { padding: 1px 5px; font-weight: 600; font-size: 11px; }
+.pane-nav, .metric-picker, .wv-shell .metric-compact { display: none; }
+
+@media screen and (max-width: 767px) {
+  .wv-shell.project-shell { min-height: 0; height: 100dvh; overflow: hidden; }
+  .project-shell #workspace {
+    display: grid;
+    grid-template: minmax(0,1fr) / minmax(0,1fr) !important;
+    overflow: hidden;
+    padding: 4px;
+  }
+  /* Keep canvas and plot dimensions stable when switching between panes. */
+  .workspace-slot { grid-area: 1 / 1 !important; visibility: hidden; }
+  .workspace-slot.current { visibility: visible; }
+  .project-shell .pane-host > .pane-section { min-height: 0; padding-inline: 10px; overflow-y: auto; }
+  .project-shell .pane-actions .pane-focus, .wide-hint { display: none; }
+  .project-shell .wv-header { gap: 4px; }
+  .project-shell .wv-nav { gap: 4px; }
+  .project-shell .wv-footer { gap: 4px; padding: 5px 8px; }
+  .project-shell #activeContext { gap: 3px 6px; font-size: 11px; }
+  .project-shell #activeContext .context-tag { max-width: 44%; }
+  .project-shell .wv-footer #status { max-width: none; flex: 1; font-size: 11px; }
+  .pane-nav {
+    display: grid;
+    grid-template-columns: repeat(4,minmax(0,1fr));
+    padding: 3px 4px max(4px,env(safe-area-inset-bottom));
+    border-top: 1px solid var(--line);
+    background: var(--surface);
+    gap: 2px;
+  }
+  .pane-nav button {
+    display: grid;
+    justify-items: center;
+    align-content: center;
+    gap: 2px;
+    min-height: 46px;
+    font-size: 11px;
+    padding: 3px 1px;
+    border-color: transparent;
+    background: transparent;
+  }
+  .wv-shell .compare-trigger { min-height: 32px; min-width: 34px; }
+  .candidate-table th:first-child { min-width: min(52vw, 210px); }
+  .metric-wide { display: none; }
+  .candidate-table [data-compact=false] { display: none; }
+  .metric-picker { display: flex; align-items: center; gap: 8px; margin: 5px 0; color: var(--secondary); }
+  .metric-picker select { min-width: 0; flex: 1; }
+  .wv-shell .metric-compact { display: inline; }
+  .wv-shell button.metric-compact {
+    padding: 4px 0;
+    border: 0;
+    background: transparent;
+    font: inherit;
+    font-weight: 600;
+    max-width: 32vw; overflow-wrap: anywhere; white-space: normal;
+    text-decoration: underline dotted var(--secondary);
+    text-underline-offset: 3px;
+  }
+  .shortcut-sheet dl { grid-template-columns: 1fr; gap: 4px; }
+  .shortcut-sheet dd { margin-bottom: 6px; }
+}

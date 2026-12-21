@@ -22,7 +22,7 @@ import type {
 } from '../../domain/webviewTypes';
 
 import type { PlotView } from '../../domain/workspaceSelection';
-import { issueDescription, valueIssue, type PlotIssue } from '../../domain/plotValueState';
+import { canUseLogScale, issueDescription, shouldSuggestLogY, valueIssue, type PlotIssue } from '../../domain/plotValueState';
 
 interface PlotsPaneProps {
   project: ProjectDataset;
@@ -252,8 +252,15 @@ export const PlotsPane: React.FC<PlotsPaneProps> = ({
     if (showTapOverlay && matchingTapDistY) {
       vals.push(...matchingTapDistY.members.map((m) => m.value));
     }
-    return vals.length > 0 && vals.every((v) => v > 0);
-  }, [metricObs, showTapOverlay, matchingTapDistY]);
+    const lowerBounds = summaryMode ? candidates.flatMap(c => {
+      const error = measureMode === 'SEM' ? c.summary?.sem : c.summary?.sd;
+      return c.summary && error != null ? [c.summary.mean - error] : [];
+    }) : [];
+    return canUseLogScale(vals, lowerBounds);
+  }, [metricObs, showTapOverlay, matchingTapDistY, summaryMode, candidates, measureMode]);
+
+  const suggestLogY = !logY && canLogY && summaryMode &&
+    shouldSuggestLogY(candidates.flatMap(c => c.summary ? [c.summary.mean] : []));
 
   const canLogX = useMemo(() => {
     if (xAxisMode === 'candidate') return false;
@@ -956,24 +963,23 @@ export const PlotsPane: React.FC<PlotsPaneProps> = ({
             candSummaries.length <= 6 &&
             candSummaries.every((c) => c.mean >= yMaxEst * 0.25);
 
-          traces.push({
-            type: 'bar',
-            x: xVals,
-            y: yVals,
+          const common = {
+            x: xVals, y: yVals, customdata: candIds,
             text: candSummaries.length <= 6 ? labels : undefined,
-            textposition: candSummaries.length <= 6 ? (placeLabelsInside ? 'inside' : 'outside') : 'none',
-            insidetextanchor: placeLabelsInside ? 'end' : undefined,
-            textfont: placeLabelsInside
-              ? { size: 11, color: isDark ? '#0b1219' : '#ffffff' }
-              : undefined,
-            customdata: candIds,
             name: shortMetricLabel(selectedMetric),
-            marker: {
-              color: colors,
-              line: { color: textColor, width: lineWidths },
-            },
+            marker: { color: colors, line: { color: textColor, width: lineWidths } },
             hovertext: candSummaries.map(c => `${c.cand.label}<br>${c.basis} · ${measureMode} ${c.err ?? 'unknown'}`),
             hovertemplate: `%{hovertext}<br>%{y} ${unitLabel}<extra></extra>`,
+          };
+          // A bar on a log axis would suggest a baseline of zero.
+          traces.push(yaxisType === 'log' ? {
+            ...common, type: 'scatter', mode: common.text ? 'text+markers' : 'markers',
+            textposition: 'top center', marker: { ...common.marker, size: 11 }, cliponaxis: false,
+          } : {
+            ...common, type: 'bar',
+            textposition: common.text ? (placeLabelsInside ? 'inside' : 'outside') : 'none',
+            insidetextanchor: placeLabelsInside ? 'end' : undefined,
+            textfont: placeLabelsInside ? { size: 11, color: isDark ? '#0b1219' : '#ffffff' } : undefined,
           });
           const errors = candSummaries.flatMap((c, i) => c.err === null ? [] : [{ x: xVals[i], y: c.mean, error: c.err }]);
           if (errors.length) traces.push({
@@ -1220,6 +1226,7 @@ export const PlotsPane: React.FC<PlotsPaneProps> = ({
       customXAxis.type = 'category';
       customXAxis.categoryorder = 'array';
       customXAxis.categoryarray = groups.map(c => c.cand.id);
+      if (summaryMode && yaxisType === 'log' && groups.length) customXAxis.range = [-0.5, groups.length - 0.5];
       customXAxis.tickvals = groups.map(c => c.cand.id);
       customXAxis.ticktext = groups.map(c => groups.length > 8 ? c.cand.label.split(' · ')[0] : c.cand.label);
       if (groups.length > 7) customXAxis.tickangle = -35;
@@ -1257,6 +1264,7 @@ export const PlotsPane: React.FC<PlotsPaneProps> = ({
       zeroline: false,
       automargin: true,
       type: yaxisType,
+      ...(yaxisType === 'log' && summaryMode && shouldSuggestLogY(candSummaries.map(c => c.mean)) ? { dtick: 1 } : {}),
       range: yAxisRangeOverride,
     };
     if (xAxisMode === 'candidate' && plotStyle === 'profile' && profileLabels.length > 0) {
@@ -1618,9 +1626,10 @@ export const PlotsPane: React.FC<PlotsPaneProps> = ({
             type="button"
             aria-pressed={logY}
             onClick={() => setLogY((p) => !p)}
-            title="Log Y scale"
+            className={suggestLogY ? 'plot-log-suggest' : undefined}
+            title={suggestLogY ? 'A positive bar is at most 5% of the largest. Select to use a logarithmic Y axis.' : 'Log Y scale'}
           >
-            Log Y
+            Log Y{suggestLogY && <span className="plot-log-hint">Suggested</span>}
           </button>
         )}
 
@@ -1757,6 +1766,14 @@ export const PlotsPane: React.FC<PlotsPaneProps> = ({
           <span aria-hidden="true">⠿</span> {dragCandidate.label}
         </button>
       </div>}
+      <div className="plot-mobile-axis">
+        {xAxisMode === 'candidate' && plotStyle === 'profile'
+          ? `Profile · ${effectiveProfileAll ? (profileTapMetrics.length ? 'TAP-2 percentile / ' : '') + 'Project range (%)' : 'TAP-2 percentile'}` :
+          xAxisMode === 'candidate' && plotStyle === 'dist'
+            ? `${selectedMetric}${unitLabel ? ` (${unitLabel})` : ''} · Count`
+            : `Y · ${selectedMetric}${unitLabel ? ` (${unitLabel})` : ''}`}
+        {xAxisMode !== 'candidate' && `  /  X · ${xAxisMode}${xUnitLabel ? ` (${xUnitLabel})` : ''}`}
+      </div>
       <div id="plotContainer" ref={plotRef} role="img" aria-label="Measurement chart" />
       {plotIssues.length > 0 && <div className="plot-issues" aria-label="Values not plotted">
         {plotIssues.map(issue => <button type="button" key={`${issue.id}:${issue.detail}`}

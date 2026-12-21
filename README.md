@@ -74,9 +74,13 @@ Open [127.0.0.1:3000](http://127.0.0.1:3000/). **Menu → Export JSON** saves a 
 
 In the bundled C098 / C099 example, select **C099 → Heavy chain → I27**. The status bar brings together IMGT 28, the linked DNA triplet at 145–147 (ATC), and experimental structure 7N3H, chain H, residue 27. A dot marks each sequence difference. Select **Surface** and **Water-repelling (KD)** to see the numeric color scale.
 
-Press **?** for shortcuts. **Ctrl+Alt+1–4** focuses a pane even when the browser reserves Ctrl+1–4. Use **Shift+←/→** to extend a sequence selection. Drag a candidate name or the plot’s candidate handle to Sequences or Structures. The three icons in each pane open a separate window, toggle full size, and export the pane.
+To keep the current chain and position, **Shift+click** another candidate name or tap **vs**. If several chains match, choose one. The active candidate stays in place. On a phone, use the four buttons at the bottom to switch panes. Choose a metric in the table and tap a value marked **≈** to see its full stored precision.
+
+Press **?** for help and shortcuts. **Ctrl+Alt+1–4** focuses a pane even when the browser reserves Ctrl+1–4. Use **Shift+←/→** to extend a sequence selection. Drag a candidate name or the plot’s candidate handle to Sequences or Structures. The three icons in each pane open a separate window, toggle full size, and export the pane.
 
 Column presets use the metrics available in the current project. Hatched slots indicate missing bar values. In a scatter plot, check the labels outside the axes for missing measurements. A measured zero remains a value.
+
+When a positive bar is at most 5% of the largest, **Log Y** may be suggested. You choose whether to switch. The logarithmic summary view uses points to show values without implying a zero baseline. Nonpositive values or lower error bounds disable the switch.
 
 ## Verification
 

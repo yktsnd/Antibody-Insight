@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import * as $3Dmol from '3dmol';
+import { Network } from 'lucide-react';
 import { getCandidatePalette } from './AntibodiesPane';
 import { PaneActions } from './PaneActions';
 import './SequenceStructurePane.css';
@@ -926,17 +927,16 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
           )}
 
           {!primaryBinding ? (
-            <div
-              key="unbound-empty"
-              className="relative z-[2] flex flex-col items-center justify-center h-full gap-2 p-4 text-center text-[12px] text-[var(--secondary)]"
-            >
-              <span>
+            <div key="unbound-empty" className="structure-empty">
+              <Network size={32} strokeWidth={1.4} aria-hidden="true" />
+              <span className="structure-empty-title">
                 {component.kind === 'AA'
-                  ? `No PDB bound to ${component.label}. Drop a .pdb file or import one.`
-                  : 'Select an amino-acid chain to inspect or bind a 3D structure.'}
+                  ? 'No structure bound'
+                  : 'Select an amino-acid chain'}
               </span>
+              {component.kind === 'AA' && <span className="structure-empty-caption">{component.label}</span>}
               {component.kind === 'AA' && onOpenImport && (
-                <button type="button" onClick={onOpenImport}>
+                <button type="button" onClick={onOpenImport} className="structure-import-button">
                   Import PDB…
                 </button>
               )}
@@ -945,6 +945,10 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
             <div key="load-error" className="p-4 text-[12px] text-[var(--diff-mark)]">
               {loadError}
             </div>
+          ) : !primaryPdbText ? (
+            <div className="structure-empty" role="status">Loading structure…</div>
+          ) : parsedPrimary && !parsedPrimary.residuesByChain[primaryBinding.chain]?.length ? (
+            <div className="structure-empty" role="status">No coordinates for chain {primaryBinding.chain}</div>
           ) : (
             <div key="molecule-canvas" ref={primaryDivRef} id="molecule" className="mol-canvas" />
           )}

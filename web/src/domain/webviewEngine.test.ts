@@ -10,7 +10,7 @@ import {
   aaPosToDnaPos,
   mappedCodon,
   applyNamedVariants,
-  areComponentsComparable,
+  areComponentsComparable, comparisonChoices,
   buildDomainBands,
   calculateHumanCai,
   calculatePrimerTm,
@@ -533,6 +533,11 @@ test('Chain comparability prevents Heavy/Light/DNA cross-alignment and metric gl
   const c099Dna = pub.components.find((c) => c.id === 'c099-h-dna')!;
   const c098Dna = pub.components.find((c) => c.id === 'c098-h-dna')!;
 
+  const duplicate = { ...c098H, id: 'second-heavy' };
+  assert.deepEqual(comparisonChoices([c098H, c098L, c098Dna], c099H, c098H.candidateId), [c098H]);
+  assert.deepEqual(comparisonChoices([c098L, c098Dna], c099H, c098H.candidateId), []);
+  assert.deepEqual(comparisonChoices([c098H, duplicate], c099H, c098H.candidateId), [c098H, duplicate]);
+  assert.deepEqual(comparisonChoices([c099H], c099H, c099H.candidateId), []);
   assert.equal(areComponentsComparable(c099H, c099H), false);
   assert.equal(areComponentsComparable(c099H, c098H), true);
   assert.equal(areComponentsComparable(c099L, c098L), true);

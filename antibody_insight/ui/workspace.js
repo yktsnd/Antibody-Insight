@@ -434,6 +434,15 @@ function matrixValueLabel(value){
     maximumSignificantDigits:12,useGrouping:false,
   }).format(numeric):String(value);
 }
+function matrixValueView(value,unit){
+  const label=node("span",matrixValueLabel(value)+" "+unit);
+  label.className="matrix-number";
+  const rounded=Number(Number(value).toPrecision(3));
+  label.title=String(value)+" "+unit;
+  label.dataset.compact=Number.isInteger(Number(value))||rounded===Number(value)
+    ?label.textContent:"≈"+rounded+" "+unit;
+  return label;
+}
 function componentMatrixCell(rows,part,key){
   const cell=node("span");cell.className="component-value";
   cell.dataset.component=part.id;cell.dataset.metric=key;
@@ -447,7 +456,7 @@ function componentMatrixCell(rows,part,key){
       row.conditions||"Conditions unknown",row.source,row.sample].filter(Boolean).join(" · ")).join("\n");
   }else{
     const row=valid[0];
-    cell.textContent=matrixValueLabel(row.value)+" "+row.unit;
+    cell.replaceChildren(matrixValueView(row.value,row.unit));
     cell.title=[columnLabel(row),part.label,row.feature,row.region,row.conditions||"Conditions unknown",
       row.source,row.sample].filter(Boolean).join(" · ");
   }
@@ -467,7 +476,7 @@ function matrixCell(rows,candidate,key,label){
     }else{
       const row=valid[0], basis=row.statistic==="Reported"?"Reported value":row.origin?row.origin+" mean":row.sample;
       const exactValue=String(row.value),displayValue=matrixValueLabel(row.value);
-      cell.textContent=displayValue+" "+row.unit;
+      cell.replaceChildren(matrixValueView(row.value,row.unit));
       const error=row.sd??row.sem;
       if(error!=null)cell.append(node("small"," ±"+error+" "+(row.sd!=null?"SD":"SEM")));
       const exactDetail=displayValue===exactValue?"":"Stored value: "+exactValue+" "+row.unit;

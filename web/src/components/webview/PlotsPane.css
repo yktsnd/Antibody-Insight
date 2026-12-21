@@ -50,3 +50,80 @@
 .plot-issue[aria-pressed="true"] {
   outline: 1px solid currentColor;
 }
+
+.plot-log-suggest {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border-color: var(--accent) !important;
+}
+
+.plot-log-hint {
+  color: var(--secondary);
+  font-size: 10px;
+  font-weight: 500;
+}
+
+.plot-mobile-axis {
+  display: none;
+}
+
+@media (max-width: 767px) {
+  #plots {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  #plots .strip {
+    gap: 6px;
+    align-items: stretch;
+  }
+
+  #plots .strip select {
+    flex: 1 1 135px;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    min-height: 30px;
+    font-size: 12px;
+  }
+
+  #plots .strip button,
+  #plots .strip .seg-group button {
+    min-height: 28px;
+    font-size: 12px;
+  }
+
+  #plots .strip .seg-group {
+    align-self: center;
+    flex-wrap: wrap;
+  }
+
+  .plot-mobile-axis {
+    display: block;
+    padding: 4px 0;
+    color: var(--ink);
+    font-size: 12px;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+  }
+
+  #plotContainer {
+    flex: 1 0 280px;
+    min-height: 280px;
+  }
+
+  #plotContainer .ytitle,
+  #plotContainer .xtitle {
+    visibility: hidden;
+  }
+
+  .plot-issues {
+    max-height: none;
+  }
+
+  .plot-issue,
+  .plot-drag-row button {
+    min-height: 26px;
+    font-size: 12px;
+  }
+}
