@@ -354,6 +354,7 @@ function drawColumnOptions(){
     check.onchange=()=>{
       const selected=metricColumns();
       view.tableColumns=check.checked?[...selected,key]:selected.filter(k=>k!==key);
+      delete view.tablePreset;
       drawTree();drawColumnOptions();
       box.querySelectorAll("input")[metricGroups.findIndex(([k])=>key===k)].focus();
       save().catch(report);
@@ -363,7 +364,7 @@ function drawColumnOptions(){
   if(!metricGroups.length)box.append(node("p","No registered metrics"));
 }
 action("columnsMenu",()=>{drawColumnOptions();by("columnsDialog").showModal();});
-action("resetColumns",()=>{delete view.tableColumns;drawColumnOptions();drawTree();return save();});
+action("resetColumns",()=>{delete view.tableColumns;delete view.tablePreset;drawColumnOptions();drawTree();return save();});
 
 function matrixColumn(key){
   const row=metricGroups.find(([k])=>key===k)[1][0];

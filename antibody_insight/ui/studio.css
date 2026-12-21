@@ -1,0 +1,70 @@
+:root {
+  --ease-enter:cubic-bezier(.16,1,.3,1);
+  --ease-exit:cubic-bezier(.4,0,1,1);
+  --ease-standard:cubic-bezier(.4,0,.2,1);
+}
+.pane-heading .pane-window,.pane-heading .pane-focus,.pane-heading .pane-export{
+  display:inline-flex;align-items:center;justify-content:center;
+  width:22px;height:22px;min-width:22px;padding:2px;flex:none;
+}
+.pane-heading .pane-window svg,.pane-heading .pane-focus svg,.pane-heading .pane-export svg{width:16px;height:16px}
+#themeToggle{display:inline-flex;align-items:center;justify-content:center}
+#themeToggle svg{width:16px;height:16px}
+.studio-text-icon svg,#projectMenuToggle svg,#prev svg,#next svg{
+  width:14px;height:14px;vertical-align:-2px;flex:none;margin-right:3px
+}
+#prev svg,#next svg{margin:0}
+.pane-export-source{display:none!important}
+.pane-heading h1{margin-right:auto;min-width:0}
+.pane-heading .pane-export{order:20}
+.pane-heading .pane-focus{order:19}
+.pane-heading .pane-window{order:18}
+.studio-presets{display:flex;gap:2px;flex-wrap:wrap;margin:0 0 5px}
+.studio-presets[hidden]{display:none}
+.studio-presets button{font-size:11px;padding:3px 7px;transition:background-color 160ms var(--ease-standard),border-color 160ms var(--ease-standard)}
+.studio-presets button[aria-pressed=true]{background:var(--active);color:var(--ink);border-color:var(--accent)}
+.matrix-head,.component-row,.candidate>summary{animation:studio-enter 180ms var(--ease-enter)}
+@keyframes studio-enter{from{opacity:.5;transform:translateY(2px)}to{opacity:1;transform:translateY(0)}}
+.project-count{color:var(--secondary);white-space:nowrap;font-size:11px}
+#projectTitle.has-project{gap:6px}
+#projectTitle.has-project::before{content:"";width:7px;height:7px;background:var(--accent);border-radius:50%;flex:none}
+#activeContext .studio-context-name{display:flex;align-items:center;gap:4px;min-width:0;overflow:hidden}
+.studio-context-name>span:last-child,.studio-context-position{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#activeContext{max-width:75%;display:flex;align-items:center;gap:8px;white-space:nowrap;min-width:0}
+.studio-context-position{font-family:"JetBrains Mono",Consolas,ui-monospace,monospace}
+.studio-privacy,.studio-numbering{white-space:nowrap;flex:none;font-size:11px}
+.studio-privacy::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--accent);margin-right:4px}
+footer{display:flex;align-items:center;gap:8px}
+#status{flex:1;min-width:0}
+.studio-band-row{display:flex;margin:2px 0 0 32px;min-height:17px;gap:0;overflow:hidden}
+.studio-band{min-width:0;overflow:hidden;text-align:center;text-overflow:ellipsis;white-space:nowrap;background:var(--framework);color:var(--ink);font-size:10px;border-right:1px solid var(--surface);border-radius:2px}
+.studio-band.cdr{background:var(--cdr);color:var(--cdr-text)}
+#structureContext .candidate-swatch,#identity .candidate-swatch,#structureIdentity .candidate-swatch{display:inline-block;vertical-align:middle;margin-right:4px}
+#structurePalette[data-color-mode]:not([hidden]){
+  position:relative;background:var(--subtle);border:1px solid var(--line);border-radius:5px;
+  padding:4px 7px;min-height:24px;display:flex;align-items:center;gap:8px
+}
+#structurePalette[data-color-mode]:not([hidden])::before{
+  content:none;display:none
+}
+.studio-color-scale{display:flex;flex-direction:column;min-width:75px;flex:none}
+.studio-scale-gradient{height:8px;border-radius:2px;background:linear-gradient(to right,#76aec3,#d88f4e)}
+.studio-scale-ends{display:flex;justify-content:space-between;font:9px ui-monospace,monospace}
+#structurePalette[data-color-mode=hydropathy] .studio-scale-gradient{background:linear-gradient(to right,#5ca5d0,#e0e6e7,#dc9e62)}
+.studio-plot-drag{
+  font-size:11px;cursor:grab;display:block;width:100%;height:22px;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;visibility:hidden
+}
+.studio-plot-drag.is-available{visibility:visible}
+.plot-missing:not([hidden]){display:flex;flex-wrap:wrap;gap:3px;margin:3px 0}
+.plot-missing button{font-size:10px;padding:2px 5px;color:var(--secondary);border-style:dashed}
+.studio-missing{fill:var(--secondary);font-size:10px}
+.base.diff::after{content:"";width:5px;height:5px;border:1px solid var(--text-main);background:var(--diff-mark)}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
+}
+@media(max-width:850px){
+  .project-count{overflow:hidden;text-overflow:ellipsis}
+  #activeContext .active-feature{display:none}
+  .studio-context-name{max-width:22vw}
+}

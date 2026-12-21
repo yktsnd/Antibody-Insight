@@ -14,7 +14,7 @@ header{display:flex;align-items:center;gap:20px;padding:12px 18px;background:var
 nav{margin-left:auto;display:flex;gap:5px;flex-wrap:wrap}
 
 button,input,select,textarea{font:inherit;color:inherit}
-button,select,input,textarea{border:1px solid var(--line,#e1e8ef);border-radius:5px;background:var(--surface,#fff);padding:5px 8px;transition:border-color 120ms ease,background-color 120ms ease,box-shadow 120ms ease,opacity 150ms ease}
+button,select,input,textarea{border:1px solid var(--line,#e1e8ef);border-radius:5px;background:var(--surface,#fff);padding:5px 8px;transition:border-color 120ms var(--ease-standard),background-color 120ms var(--ease-standard),box-shadow 120ms var(--ease-standard),opacity 150ms var(--ease-standard)}
 button{cursor:pointer}
 button:disabled{opacity:.5;cursor:not-allowed}
 button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid var(--accent,#0f766e);outline-offset:2px}
@@ -42,7 +42,7 @@ select{max-width:100%}
 
 .sequence-line{display:flex;align-items:center;gap:1px;margin:2px 0;font:15px "JetBrains Mono",Consolas,ui-monospace,monospace}
 .sequence-line span{font-size:11px;width:4em;color:var(--secondary,#5a6e82);text-align:right;padding-right:7px}
-.base{font:inherit;font-weight:600;color:var(--ink);background:var(--framework,#eef3f7);border:0;border-radius:2px;padding:3px 0;width:1.35em;transition:background-color 80ms ease}
+.base{font:inherit;font-weight:600;color:var(--ink);background:var(--framework,#eef3f7);border:0;border-radius:2px;padding:3px 0;width:1.35em;transition:background-color 80ms var(--ease-standard)}
 .base.diff{background:var(--diff,#fef0c7)}
 .base[aria-pressed=true]{background:var(--pick,#0f766e);color:var(--pick-text,#fff)}
 .sequence-meta{margin:9px 0;overflow-wrap:anywhere}
@@ -69,7 +69,7 @@ th,td{padding:4px 7px;text-align:left;border-bottom:1px solid var(--line)}
 #preview input{width:100%;min-width:95px}
 #preview pre{white-space:pre-wrap;overflow-wrap:anywhere}
 #importError{color:var(--danger,#dc2626)}
-#confirm,#saveNote{background:var(--accent,#0f766e);color:var(--pick-text,#fff);border-color:var(--accent,#0f766e);font-weight:600;transition:background-color 120ms ease,opacity 150ms ease}
+#confirm,#saveNote{background:var(--accent,#0f766e);color:var(--pick-text,#fff);border-color:var(--accent,#0f766e);font-weight:600;transition:background-color 120ms var(--ease-standard),opacity 150ms var(--ease-standard)}
 #confirm:not(:disabled):hover,#saveNote:not(:disabled):hover{background:color-mix(in srgb,var(--accent) 85%,#000);border-color:color-mix(in srgb,var(--accent) 85%,#000)}
 #coordinate,#identity{overflow-wrap:anywhere}
 
@@ -131,7 +131,7 @@ th,td{padding:4px 7px;text-align:left;border-bottom:1px solid var(--line)}
 
 /* Numbering panel */
 #numberedPosition{margin-left:8px;color:var(--secondary,#5a6e82);font-size:12px}
-#numberingPanel{margin:6px 0 10px;padding:8px;background:var(--subtle,#f7f9fb);transition:background-color 150ms ease,border-color 150ms ease}
+#numberingPanel{margin:6px 0 10px;padding:8px;background:var(--subtle,#f7f9fb);transition:background-color 150ms var(--ease-standard),border-color 150ms var(--ease-standard)}
 #numberingPanel .strip{margin-bottom:4px}
 #numberingPanel select{max-width:180px}
 .numbered-cohort{display:flex;flex-wrap:wrap;gap:4px;margin:5px 0}
@@ -149,7 +149,7 @@ th,td{padding:4px 7px;text-align:left;border-bottom:1px solid var(--line)}
 
 /* Regions panel */
 #sequenceModes{display:flex;flex-wrap:wrap;align-items:center;gap:5px}
-#regionsPanel{margin:6px 0 10px;padding:8px;background:var(--subtle,#f7f9fb);transition:background-color 150ms ease,border-color 150ms ease}
+#regionsPanel{margin:6px 0 10px;padding:8px;background:var(--subtle,#f7f9fb);transition:background-color 150ms var(--ease-standard),border-color 150ms var(--ease-standard)}
 #regionsPanel .strip{margin-bottom:4px}
 #regionsPanel th>small{display:block;overflow:hidden;text-overflow:ellipsis}
 #regionsPanel input{width:65px}
@@ -160,10 +160,10 @@ th,td{padding:4px 7px;text-align:left;border-bottom:1px solid var(--line)}
 #regionComparison th{padding-block:3px}
 
 /* Properties panel */
-#propertiesPanel{margin:6px 0 10px;padding:8px;background:var(--subtle,#f7f9fb);transition:background-color 150ms ease,border-color 150ms ease}
+#propertiesPanel{margin:6px 0 10px;padding:8px;background:var(--subtle,#f7f9fb);transition:background-color 150ms var(--ease-standard),border-color 150ms var(--ease-standard)}
 #proteinChargeControls input{width:5rem}
 .property-values{display:grid;grid-template-columns:repeat(auto-fit,minmax(111px,1fr));gap:6px;margin:6px 0 10px}
-.property-values>div{border-left:2px solid var(--accent,#0f766e);padding:4px 7px;transition:border-color 120ms ease,box-shadow 120ms ease}
+.property-values>div{border-left:2px solid var(--accent,#0f766e);padding:4px 7px;transition:border-color 120ms var(--ease-standard),box-shadow 120ms var(--ease-standard)}
 .property-values>div:hover{border-color:var(--strong-line,#cbd6e2);box-shadow:0 1px 3px rgba(0,0,0,.06)}
 .property-values dt,.property-method{font-size:12px}
 .property-values dd{margin:2px 0 0;font-size:14px;font-weight:600;font-variant-numeric:tabular-nums}

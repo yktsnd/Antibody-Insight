@@ -13,7 +13,7 @@ from Bio.PDB.MMCIF2Dict import MMCIF2Dict
 from Bio.SeqUtils import seq1
 from playwright.sync_api import expect
 
-from desktop_replay import ROOT, check_replay_space, run
+from desktop_replay import ROOT, check_replay_space, open_project_menu, run
 from file_replay import choose_file
 from antibody_insight import alignment, imports, project, structures
 from antibody_insight.numbering import domains
@@ -280,7 +280,7 @@ def select_plot_candidate(page, candidate_id):
 def export_assay_csv(page, pid, destination, setup):
     destination = Path(destination)
     expect(page.locator("#exportDataCsv")).to_be_enabled()
-    page.locator("#exportDataCsv").click()
+    open_project_menu(page, "exportDataCsv")
     choose_file(pid, destination)
     expect(page.locator("#status")).to_contain_text("Project results saved as CSV", timeout=30000)
     raw = destination.read_bytes()
@@ -528,7 +528,7 @@ def run_workflow(path, output_dir, executable, setup, export_root, *, evidence=F
             "C098": returned_values[c098_id], "C099": returned_values[c099_id]}
         page.get_by_role("button", name="Inspect aligned reference", exact=True).click()
         expect(page.locator("#referenceScope")).to_contain_text("Reference coordinates for C099")
-        page.locator("#note").click()
+        open_project_menu(page, "note")
         page.locator("#noteText").fill(project_note)
         page.locator("#saveNote").click()
         expect(page.locator("#status")).to_contain_text("Project note saved.")
@@ -560,7 +560,7 @@ def run_workflow(path, output_dir, executable, setup, export_root, *, evidence=F
         resumed_state = page.evaluate("async()=>{const data=await window.pywebview.api.current();return data.state}")
         if resumed_state.get("presentation", {}).get("maximizedPane") != "structures":
             raise AssertionError("The Structures pane maximum state did not survive process restart.")
-        page.locator("#note").click()
+        open_project_menu(page, "note")
         expect(page.locator("#noteText")).to_have_value(project_note)
         page.locator("#noteDialog .close").click()
         reopened_plot["layout_and_note_after_process_restart"] = {

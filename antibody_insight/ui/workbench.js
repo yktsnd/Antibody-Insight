@@ -2696,6 +2696,8 @@ function clearReferenceVerdict(){
   verdict.textContent="";verdict.removeAttribute("data-zone");verdict.removeAttribute("title");verdict.hidden=true;
 }
 function drawPlot(){
+  const missingLane=by("plotMissing");
+  if(missingLane){missingLane.replaceChildren();missingLane.hidden=true;}
   if(view?.featureSpace){drawFeatureSpacePlot().catch(report);return;}
   if(view?.plotStyle==="profile"){drawProfilePlot().catch(report);return;}
   const metric=metricGroups.find(([key])=>key===view?.metric);
@@ -2844,13 +2846,27 @@ function drawPlot(){
       hovertemplate:"%{customdata[2]} · %{customdata[3]}<br>%{y}<extra></extra>"};
     by("plotBars").hidden=true;
     by("plotBars").setAttribute("aria-pressed","false");
+    let zeroTrace=null,hasBarTrace=true;
     // Overlapping bars on a repeated candidate obscure individual readings.
     if(view.plotStyle==="bar"&&metric&&!view.xMetric&&points.length&&plotted.size===points.length){
-      trace.type="bar";delete trace.mode;delete trace.marker.size;
-      if(points.some(point=>point.y===0)){
-        trace.text=points.map(point=>point.y===0?"0":"");
-        trace.textposition="outside";
+      const zeros=points.map((point,index)=>point.y===0?index:-1).filter(index=>index>=0);
+      if(zeros.length){
+        const nonzero=points.map((point,index)=>point.y!==0?index:-1).filter(index=>index>=0);
+        const subset=(array,indices)=>indices.map(index=>array[index]);
+        // A zero-height bar has no clickable area. Show its actual value as a
+        // marker on the baseline so it remains selectable and distinct from missing.
+        zeroTrace={...trace,x:subset(trace.x,zeros),y:subset(trace.y,zeros),
+          customdata:subset(trace.customdata,zeros),marker:{
+            ...trace.marker,size:subset(trace.marker.size,zeros),color:subset(trace.marker.color,zeros),
+            line:{...trace.marker.line,width:subset(trace.marker.line.width,zeros)}},
+          text:zeros.map(()=>"0"),textposition:"top center"};
+        trace.x=subset(trace.x,nonzero);trace.y=subset(trace.y,nonzero);
+        trace.customdata=subset(trace.customdata,nonzero);
+        trace.marker.color=subset(trace.marker.color,nonzero);
+        trace.marker.line.width=subset(trace.marker.line.width,nonzero);
+        hasBarTrace=nonzero.length>0;
       }
+      trace.type="bar";delete trace.mode;delete trace.marker.size;
     }
     layout={...layout,xaxis:{...layout.xaxis,type:"category",categoryorder:"array",categoryarray:labels,
       tickmode:"array",tickvals:labels,ticktext:labels.map(k=>safeLabel(owner(k)))}};
@@ -2878,7 +2894,7 @@ function drawPlot(){
       const errorLabels=["x","y"].map(errorSummary).filter(Boolean);
       if(errorLabels.length)by("plotInfo").textContent+=" · error bars "+errorLabels.join(", ");
     }
-    traces=points.length?[trace]:[];
+    traces=points.length?[...(zeroTrace?[zeroTrace]:[]),...(hasBarTrace?[trace]:[])]:[];
     if(metric&&!view.xMetric&&display!=="individual"){
       const errorPoints=points.filter(point=>point.error!=null);
       if(errorPoints.length){
@@ -2978,6 +2994,50 @@ function drawPlot(){
   chartHasData=chartHasData||(!referenceMode&&points.length>0);
   displayAxes(referenceMode?"Reference members per bin":axis,
     referenceMode?axis:xTitle,referenceMode?(selectedReference?.n||points.length):boxMode?(boxGroups||[]).length:points.length);
+  // Missing values occupy a labelled lane in paper coordinates. They never
+  // acquire a numeric value on either scientific axis.
+  if(metric&&!referenceMode&&!boxMode&&!view.xMetric&&view.plotStyle==="bar"){
+    const missing=groups.filter(group=>!group.individual.length&&!group.summaries.length);
+    if(missing.length){
+      const labels=plotCandidates().map(candidate=>candidate.id);
+      layout.xaxis={...layout.xaxis,type:"category",categoryorder:"array",categoryarray:labels,
+        tickmode:"array",tickvals:labels,ticktext:labels.map(id=>safeLabel(owner(id)))};
+      const shapes=layout.shapes??=[],annotations=layout.annotations??=[];
+      for(const group of missing){
+        const index=labels.indexOf(group.candidate.id);if(index<0)continue;
+        const color=themeColor("--secondary");
+        shapes.push({type:"rect",xref:"x",yref:"paper",x0:index-.22,x1:index+.22,y0:0,y1:.07,
+          fillcolor:"rgba(128,128,128,.08)",line:{color,width:.6,dash:"dot"},layer:"below"});
+        for(let j=0;j<4;j++){
+          const x0=index-.2+j*.1;
+          shapes.push({type:"line",xref:"x",yref:"paper",x0,y0:0,x1:x0+.07,y1:.07,
+            line:{color,width:.6},layer:"below",opacity:.55});
+        }
+        annotations.push({xref:"x",yref:"paper",x:group.candidate.id,y:.085,text:"Missing",
+          hovertext:"No data available for "+safeLabel(metric[1][0].metric),
+          showarrow:false,font:{size:9,color}});
+      }
+    }
+  }
+  if(metric&&view.xMetric&&comparison){
+    const absent=(comparison.pairs||[]).filter(pair=>!pair.included&&
+      (pair.x_basis==="Missing"||pair.y_basis==="Missing")&&
+      plotCandidates().some(candidate=>candidate.id===pair.candidate));
+    if(absent.length){
+      missingLane.hidden=false;
+      for(const pair of absent){
+        const axes=[pair.x_basis==="Missing"?"X":"",pair.y_basis==="Missing"?"Y":""].filter(Boolean).join(" / ");
+        const button=node("button","◇ "+pair.label+" · "+axes);
+        button.title="No data available for "+axes+" axis";
+        button.onclick=()=>{
+          const target=candidateTarget(pair);
+          if(!target)return requestComponent(pair.candidate);
+          if(target.id!==view.component)select(target.id).catch(report);
+        };
+        missingLane.append(button);
+      }
+    }
+  }
   const screenLayout={...layout,margin:{l:42,r:10,t:8,b:28},
     xaxis:{...layout.xaxis,title:undefined},yaxis:{...layout.yaxis,title:undefined}};
   plotDraw=plotDraw.catch(report).then(async()=>{
