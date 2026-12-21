@@ -709,6 +709,7 @@ body.detached-window .splitter{display:none!important}
 #aaindexIssues{max-height:100px;overflow:auto;font-size:10px}
 
 /* Match the Web UI's type, pane rhythm, and theme-aware data colors. */
+.brand img{vertical-align:middle;margin-right:6px}
 .brand{font-size:15px;font-weight:700;letter-spacing:-.3px;color:var(--ink)}
 .sequence-line{font-family:"JetBrains Mono",Consolas,ui-monospace,monospace}
 .sequence-line span,.regional-identity,#numberedPosition,.position-track-legend{color:var(--secondary)}

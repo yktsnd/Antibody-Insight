@@ -2558,6 +2558,7 @@ def launch(initial=None):
         storage_path = temporary_storage.name
     try:
         webview.start(gui="edgechromium" if os.name == "nt" else None, private_mode=True,
+                      icon=str(BASE/"ui/antibody-insight.ico") if os.name == "nt" else None,
                       storage_path=storage_path)
     finally:
         if temporary_storage is not None:

@@ -137,7 +137,7 @@ export function StructureAtlas({id}:{id:string}){
   useEffect(()=>{document.documentElement.dataset.theme=theme},[theme]);
   const entry=entries.find(e=>e.id===id.toUpperCase());
   return <div className="wv-shell atlas-shell">
-    <header className="wv-header"><a className="brand" href="?">Antibody Insight</a>
+    <header className="wv-header"><a className="brand" href="?"><img className="brand-mark" src={import.meta.env.BASE_URL+"antibody-insight.svg"} width="23" height="23" alt="" />Antibody Insight</a>
       <a href="?example=compare&plot=tap2" title="Compare C098 and C099 with 664 reference Fvs">TAP-2</a>
       <a href="?example=compare">Compare</a>
       {!PUBLIC_DEMO && <a href="?workspace=1">My workspace</a>}

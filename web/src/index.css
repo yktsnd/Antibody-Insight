@@ -1958,3 +1958,11 @@ body.pane-window.wv-shell { margin: 0; height: 100dvh; padding: 6px; }
   .shortcut-sheet dl { grid-template-columns: 1fr; gap: 4px; }
   .shortcut-sheet dd { margin-bottom: 6px; }
 }
+
+.wv-header a.brand { display:inline-flex; align-items:center; gap:6px; }
+.brand-mark { flex:none; }
+@media (max-width:480px) {
+  .wv-header .brand-mark { width:20px; height:20px; }
+  .wv-header a.brand { gap:4px; }
+  .sample-only .wv-header a.brand { display:none; }
+}

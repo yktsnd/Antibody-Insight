@@ -866,7 +866,7 @@ function Workbench() {
       {isDraggingFile && <div className="wv-drop-overlay">Drop FASTA / GB / PDB / CSV / JSON</div>}
       {/* Header Chrome Matching WebView */}
       <header className="wv-header">
-        <a href="?" className="brand" title="All structure examples">Antibody Insight</a>
+        <a href="?" className="brand" title="All structure examples"><img className="brand-mark" src={import.meta.env.BASE_URL+"antibody-insight.svg"} width="23" height="23" alt="" />Antibody Insight</a>
         <a href="?" className="examples-link">Structures</a>
         {exampleOnly && <button onClick={() => location.reload()}>Reset example</button>}
 

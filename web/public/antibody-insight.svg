@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <title>Antibody Insight</title>
+  <rect width="128" height="128" rx="30" fill="#10273B"/>
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path stroke="#4CE0C4" stroke-width="13" d="m33 27 18 23q5 6 5 18v35"/>
+    <path stroke="#F1FAFF" stroke-width="13" d="M84 41 77 50q-5 6-5 18v35"/>
+    <path stroke="#10273B" stroke-width="5" d="M64 57v54"/>
+    <path stroke="#4CE0C4" stroke-width="9" d="m20 42 17 21"/>
+    <path stroke="#F1FAFF" stroke-width="9" d="M108 42 91 63"/>
+  </g>
+  <circle cx="96" cy="25" r="9.5" fill="#FFB64A"/>
+</svg>
