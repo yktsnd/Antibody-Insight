@@ -1,5 +1,11 @@
 # 開発記録
 
+## 2026-12-21 Web UI ビルドと README
+
+公開要件の観察・比較を Web プレビューで試せるよう、Node 24 の型検査で再現した TS2769 を修正する。構造とグラフの分割を保ち、通常の起動と両ライブラリを含む本番ビルド、ドメイン試験を確認する。README は狭い画面でもデスクトップと Web の起動手順を選べる構成にし、過去の検証と現在の CI の範囲を明示する。
+
+Windows、Node 24.24.0、npm 11.21.3 で npm ci 後に型エラーを再現。Vite 設定の戻り値を UserConfig とし、Rolldown の codeSplitting.groups に移行した。npm run lint、npm run build、webviewEngine.test.ts の 33 件が成功。Plotly と 3Dmol の分割出力を確認し、Edge のヘッドレス実行で本番プレビューの C098/C099 比較、配列表示、canvas 生成を確認。大きなチャンクと 3Dmol 内の eval、将来の Vite 設定ローダーの警告が残る。Windows 配布版の検証は対象外。
+
 ## 2026-12-05 R-28 構造特徴量を含むPCA（変更前スコープ）
 
 聞き取りQ30、要求R-28、受入AC-14・AC-17、技術検証V-08・V-12・V-17を対象とする。前回までに配列由来CAI/tAIを軸にしたPCAは確認したが、構造由来の計算特徴量を軸に含む実データGUI証拠がないため、公開GDPa1の抗体配列と対応するRCSB座標を用いて静的SAPとヒトCAIを比較する。測定Titerは点の色/状態にだけ使い、PCA座標へ入れない。

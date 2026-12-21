@@ -2,9 +2,9 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import fs from 'fs';
 import path from 'path';
-import {defineConfig} from 'vite';
+import {defineConfig, type UserConfig} from 'vite';
 
-export default defineConfig(() => {
+export default defineConfig((): UserConfig => {
   return {
     plugins: [
       react(),
@@ -31,11 +31,13 @@ export default defineConfig(() => {
     build: {
       target: 'es2022',
       cssMinify: 'esbuild',
-      rollupOptions: {
+      rolldownOptions: {
         output: {
-          manualChunks: {
-            'plotly': ['plotly.js-basic-dist-min'],
-            '3dmol': ['3dmol'],
+          codeSplitting: {
+            groups: [
+              {name: 'plotly', test: /[\\/]node_modules[\\/]plotly\.js-basic-dist-min[\\/]/},
+              {name: '3dmol', test: /[\\/]node_modules[\\/]3dmol[\\/]/},
+            ],
           },
         },
       },

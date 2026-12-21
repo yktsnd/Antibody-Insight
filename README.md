@@ -4,17 +4,17 @@
     <img width="450" src="docs/assets/antibody-insight-lockup-light.png" alt="Antibody Insight">
   </picture>
 </h1>
-<p align="center"><strong>Compare against TAP-2. Find the CDR. Inspect the residue.</strong></p>
-<p align="center">See where an antibody sits in a reference cohort, then follow the same candidate and chain into sequence and structure.</p>
+<p align="center"><strong>Compare antibodies from plot to structure</strong></p>
+<p align="center">Select an antibody in a TAP-2 plot, find its CDR in the sequence, and inspect the corresponding residue in 3D.</p>
 
 <p align="center">
   <a href="#verification"><img src="docs/assets/source-preview.svg" alt="Status: source preview"></a>
   <a href="https://github.com/yktsnd/Antibody-Insight/actions/workflows/web.yml"><img src="https://github.com/yktsnd/Antibody-Insight/actions/workflows/web.yml/badge.svg?branch=main" alt="Web UI checks on main"></a>
 </p>
 <p align="center">
-  <a href="#real-example"><strong>See the CD20 comparison</strong></a>
-  · <a href="#windows-desktop">Run on Windows</a>
-  · <a href="#web-preview">Try the Web preview</a>
+  <a href="#real-example">CD20 example</a>
+  · <a href="#windows-desktop">Windows</a>
+  · <a href="#web-preview">Web preview</a>
 </p>
 
 <picture>
@@ -22,7 +22,7 @@
   <img width="1380" src="docs/assets/desktop-compare.png" alt="Real Antibody Insight source UI: the TAP-2 reference distribution, Rituximab at P44, the sequence CDR3 band, and the selected residue H103 in X-ray Fab 2OSL">
 </picture>
 
-*Rituximab at P44 for total CDR length. Its selected CDR-H3 spans sequence positions 97–110 (teal). The orange residue is IMGT 111, author chain H residue 103, in PDB 2OSL.* [View full size](docs/assets/desktop-compare.png).
+**Rituximab** sits at the 44th percentile for total CDR length. The teal band marks CDR-H3 (positions 97–110). The orange residue is IMGT 111, chain H residue 103 in PDB 2OSL. [View full size](docs/assets/desktop-compare.png).
 
 ## Real example
 
@@ -72,6 +72,8 @@ Open [127.0.0.1:3000](http://127.0.0.1:3000/). **Menu → Export JSON** saves a 
 
 ## Verification
 
-This is a source preview. [Local checks](docs/evidence/linux/selection-and-reference-source-20261215.json) passed 384 Python tests and 33 Web tests. The CD20 figures were captured with the desktop source on Linux, using public records. The current Windows package and native dialogs were not verified.
+The [Web UI workflow](https://github.com/yktsnd/Antibody-Insight/actions/workflows/web.yml?query=branch%3Amain) checks TypeScript, builds the Web preview, and runs the Web domain tests on Ubuntu with Node.js 24.
+
+The [December 15, 2026 Linux run](docs/evidence/linux/selection-and-reference-source-20261215.json) passed 384 Python tests and 33 Web tests. The CD20 images show the desktop source running on Linux with public records. This source preview still needs verification of the Windows package and native dialogs.
 
 [Reference data and licenses](examples/references/README.md) · [Development record](DEVELOPMENT.md) · [Design rules](docs/design/DESIGN_SPEC.ja.md) · [Apache 2.0](LICENSE)
