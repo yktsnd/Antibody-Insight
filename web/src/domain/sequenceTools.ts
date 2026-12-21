@@ -827,6 +827,19 @@ export function dnaPosToAaPos(
   return { aaPos, codon, aa };
 }
 
+export function mappedCodon(dna: SequenceComponent, protein: SequenceComponent, position: number) {
+  if (dna.candidateId !== protein.candidateId || protein.kind !== 'AA' || !protein.sequence ||
+      protein.linkedCodingComponentId !== dna.id || (dna.linkedProteinComponentId && dna.linkedProteinComponentId !== protein.id)) return null;
+  const translation = dna.features?.find(feature => feature.type === 'CDS')?.verifiedTranslation;
+  if (!translation || translation.indexOf(protein.sequence) !== translation.lastIndexOf(protein.sequence)) return null;
+  const first = aaPosToDnaPos(dna, position, protein.sequence);
+  if (first === null) return null;
+  const bases = extractCdsMappingBases(dna);
+  const start = bases.findIndex(base => base.dnaPos === first);
+  const triplet = bases.slice(start, start + 3);
+  return { positions: triplet.map(base => base.dnaPos), codon: triplet.map(base => base.base).join('') };
+}
+
 export function aaPosToDnaPos(
   dnaComp: SequenceComponent,
   aaPos: number,

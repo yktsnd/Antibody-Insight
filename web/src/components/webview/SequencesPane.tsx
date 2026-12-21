@@ -1,5 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { getCandidatePalette } from './AntibodiesPane';
+import { PaneActions } from './PaneActions';
+import './SequenceStructurePane.css';
 import { alignSequences, mappedPosition } from '../../domain/alignment';
 import {
   aaPosToDnaPos,
@@ -142,6 +144,8 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
   );
   const [userSetZoom, setUserSetZoom] = useState(false);
   const [aaColorMode, setAaColorMode] = useState<AaColorMode>('cdrs');
+  const [residueRange, setResidueRange] = useState<{ anchor: number; end: number } | null>(null);
+  const keyboardFocusPending = useRef(false);
 
   useEffect(() => {
     if (typeof window === 'undefined' || userSetZoom) return;
@@ -159,7 +163,7 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
   );
   const candidate = candidateIndex >= 0 ? project.candidates[candidateIndex] : undefined;
   const candidateColor =
-    palette[(candidateIndex >= 0 ? candidateIndex : 0) % palette.length];
+    candidateIndex >= 0 ? palette[candidateIndex % palette.length] : '#87939e';
 
   // The same candidate can have several comparable records. Keep their
   // short labels distinct and stable across swaps and changes in row order.
@@ -224,7 +228,7 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
       comp,
       candLabel: trackNames.get(comp.id) ?? fullLabel,
       fullLabel,
-      color: palette[Math.max(0, candIdx) % palette.length],
+      color: candIdx >= 0 ? palette[candIdx % palette.length] : '#87939e',
       positions: track.positions,
       unique: track.unique,
       target: gapFocus === null ? mappedPosition(alignment, i + 1, position) : null,
@@ -396,6 +400,18 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
   const activeNumbered = numbered.find((r) => r.seqPos === position);
   const activeResidue = component.sequence[position - 1] ?? '';
 
+  useEffect(() => {
+    setResidueRange(null);
+    keyboardFocusPending.current = false;
+  }, [component.id]);
+
+  useEffect(() => {
+    setResidueRange(range => range && range.end !== position ? null : range);
+    if (!keyboardFocusPending.current) return;
+    keyboardFocusPending.current = false;
+    seqBodyRef.current?.querySelector<HTMLButtonElement>(`[data-sequence-cell="${position}"]`)?.focus({ preventScroll: true });
+  }, [position]);
+
   // Keep selected position visible inside sequenceBody (both axes) without scrolling outer page
   useEffect(() => {
     const container = seqBodyRef.current;
@@ -468,6 +484,17 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
+  const handleSaveFasta = () => {
+    const header = `${candidate?.label ?? component.candidateId} · ${component.label}`.replace(/[\r\n]/g, ' ');
+    const lines = component.sequence.match(/.{1,60}/g) ?? [];
+    const url = URL.createObjectURL(new Blob([`>${header}\n${lines.join('\n')}\n`], { type: 'text/plain' }));
+    const a = (seqBodyRef.current?.ownerDocument ?? document).createElement('a');
+    a.href = url;
+    a.download = `${component.id}.fasta`;
+    a.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+
   const sequenceRows = useMemo(() => {
     const seq = component.sequence.toUpperCase();
     const rows: Array<{ column: number; startPos: number | string; chars: string[] }> = [];
@@ -485,15 +512,41 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
   const queryTrackName = trackNames.get(component.id) ?? 'Query';
   const compareTrackName = trackNames.get(activeCompare?.id ?? '') ?? 'Ref';
 
+  // Split bands at alignment gaps. Row fragments retain the full run length.
+  const regionRuns = useMemo(() => {
+    const spans: Array<{ start: number; length: number; label: string; cdr: boolean; domainIndex?: number }> = [];
+    if (!showDomains || component.kind !== 'AA') return spans;
+    for (let offset = 0; offset < basePositions.length; offset++) {
+      const pos = basePositions[offset];
+      const info = pos ? numbered[pos - 1] : undefined;
+      if (!info || info.region === 'Unassigned') continue;
+      const chain = info.chain ?? component.chainRole;
+      const label = info.isCdr && (chain === 'H' || chain === 'L' || chain === 'K')
+        ? info.region.replace('CDR', `CDR-${chain === 'H' ? 'H' : 'L'}`)
+        : info.region;
+      const previous = spans[spans.length - 1];
+      if (previous && previous.start + previous.length === offset && previous.label === label &&
+          previous.domainIndex === info.domainIndex) {
+        previous.length++;
+      } else spans.push({ start: offset, length: 1, label, cdr: info.isCdr, domainIndex: info.domainIndex });
+    }
+    return spans;
+  }, [showDomains, component.kind, component.chainRole, basePositions, numbered]);
+
   const handleSectionKeyDown = (e: React.KeyboardEvent<HTMLElement>) => {
-    const tag = (e.target as HTMLElement | null)?.tagName;
-    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
-    if (e.key === 'ArrowLeft') {
+    const target = e.target as HTMLElement;
+    if (target !== e.currentTarget && !target.dataset.sequenceCell) return;
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
       e.preventDefault();
-      onChangePosition(Math.max(1, position - 1));
-    } else if (e.key === 'ArrowRight') {
-      e.preventDefault();
-      onChangePosition(Math.min(component.sequence.length, position + 1));
+      const next = Math.max(1, Math.min(component.sequence.length, position + (e.key === 'ArrowLeft' ? -1 : 1)));
+      if (e.shiftKey) setResidueRange(range => ({ anchor: range?.anchor ?? position, end: next }));
+      else setResidueRange(null);
+      setGapFocus(null);
+      if (next !== position) {
+        keyboardFocusPending.current = true;
+        onChangePosition(next);
+      }
     } else if (e.key === '[') {
       e.preventDefault();
       stepDiff(-1);
@@ -528,15 +581,8 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
         <button type="button" className="btn-ghost" title="Export the active sequence only" onClick={handleSaveSvg}>
           SVG
         </button>
-        <button
-          type="button"
-          className="btn-ghost pane-focus"
-          aria-pressed={isMaximized}
-          title={isMaximized ? 'Restore layout' : 'Maximize Sequences pane'}
-          onClick={onToggleMaximize}
-        >
-          {isMaximized ? '↙' : '⛶'}
-        </button>
+        <PaneActions id="sequences" isMaximized={isMaximized} onToggleMaximize={onToggleMaximize}
+          onExport={handleSaveFasta} exportLabel="Save active sequence FASTA" disabled={!component.sequence} />
       </div>
 
       {/* Primary Sequence Mode & Controls Bar */}
@@ -1192,17 +1238,21 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
           </div>
         )}
 
-        {/* Standard Bioinformatics Stacked Alignment Tracks (10-residue blocks + Ruler + Track Gutter) */}
+        {residueRange && (
+          <div className="sequence-range-readout" role="status">
+            Selected {component.kind === 'AA' ? 'residues' : 'bases'} {Math.min(residueRange.anchor, residueRange.end)}–{Math.max(residueRange.anchor, residueRange.end)}
+            {' '}· {Math.abs(residueRange.end - residueRange.anchor) + 1} {component.kind === 'AA' ? 'aa' : 'nt'}
+          </div>
+        )}
+        {/* Alignment tracks */}
         <div className="aln-grid">
           {sequenceRows.map((row) => {
-            const blocks: Array<{ offset: number; chars: string[] }> = [];
-            for (let b = 0; b < row.chars.length; b += 10) {
-              blocks.push({ offset: b, chars: row.chars.slice(b, b + 10) });
-            }
+            const blocks = [{ offset: 0, chars: row.chars }];
             return (
               <div key={row.column} className="aln-row">
                 {/* Left Track Label Gutter */}
                 <div className="aln-gutter">
+                  {showDomains && component.kind === 'AA' && <div className="sequence-band-gutter" aria-hidden="true" />}
                   <div className="aln-gutter-ruler">{row.startPos}</div>
                   <div className="aln-track-label" title={`${candidate?.label ?? queryTrackName} · ${component.label}`}>
                     <span className="swatch" style={{ background: candidateColor }} />
@@ -1227,18 +1277,30 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
 
                 {/* Aligned 10-residue blocks */}
                 <div className="aln-blocks">
+                  <div className="sequence-aligned-row">
+                    {showDomains && component.kind === 'AA' && (
+                      <div className="sequence-region-bands" style={{ gridTemplateColumns: `repeat(${row.chars.length}, 17px)` }}>
+                        {regionRuns.filter(span => span.start < row.column + row.chars.length && span.start + span.length > row.column).map(span => {
+                          const start = Math.max(span.start, row.column);
+                          const length = Math.min(span.start + span.length, row.column + row.chars.length) - start;
+                          return <span key={span.start} className={`sequence-region-band ${span.cdr ? 'is-cdr-band' : 'is-fr-band'}`}
+                            style={{ gridColumn: `${start - row.column + 1} / span ${length}` }}
+                            title={`${span.label} · ${span.length} aa`}
+                            aria-label={`${span.label}, ${span.length} amino acids`}>
+                            {length >= 6 ? `${span.label} (${span.length} aa)`
+                              : length >= (span.cdr ? 5 : 4) ? `${span.label} (${span.length})`
+                                : length >= 3 ? span.label : ''}
+                          </span>;
+                        })}
+                      </div>
+                    )}
                   {blocks.map((block) => (
                     <div key={block.offset} className="aln-block">
                       {block.chars.map((ch, bIdx) => {
                         const column = row.column + block.offset + bIdx;
                         const pos = basePositions[column] ?? 0; // 0 is never a selectable record position
                         const numInfo = numbered[pos - 1];
-                        const prevNumInfo = pos > 1 ? numbered[pos - 2] : undefined;
                         const isRowStart = block.offset === 0 && bIdx === 0;
-                        const isRegionStart =
-                          showDomains &&
-                          Boolean(numInfo?.isCdr) &&
-                          (isRowStart || !prevNumInfo || prevNumInfo.region !== numInfo.region);
                         const isSelected = pos > 0 && pos === position;
                         const isDiff = alignment.diffColumns.has(column);
                         const isMotif = motifHitPositions.has(pos);
@@ -1272,7 +1334,9 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
                           resiteList && resiteList.length > 0 ? ` · Cut: ${resiteList.join(', ')}` : '';
                         const ifaceTag = isIface ? ' · H↔L contact' : '';
                         const showTick = pos > 0 && pos % 10 === 0;
-                        const showCdrBar = showDomains && Boolean(numInfo?.isCdr);
+                        const inRange = Boolean(pos && residueRange &&
+                          pos >= Math.min(residueRange.anchor, residueRange.end) &&
+                          pos <= Math.max(residueRange.anchor, residueRange.end));
 
                         return (
                           <div
@@ -1286,14 +1350,7 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
                           >
                             {/* Clean 10-residue Ruler + continuous CDR or DNA Feature bar */}
                             <div className="aln-ruler-cell">
-                              {showCdrBar && (
-                                <span className="aln-cdr-bar">
-                                  {isRegionStart && (
-                                    <span className="aln-cdr-tag">{numInfo.region}</span>
-                                  )}
-                                </span>
-                              )}
-                              {!showCdrBar && dnaFeat && (
+                              {dnaFeat && (
                                 <span className={`aln-feat-bar ${dnaTone}`}>
                                   {isDnaFeatStart && (
                                     <span className={`aln-feat-tag ${dnaTone}`}>
@@ -1308,21 +1365,28 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
                             {/* Primary Sequence Cell */}
                             <button
                               type="button"
-                              className={`aln-res ${aaCls} ${isDiff ? 'is-diff' : ''} ${
+                              data-sequence-cell={pos || undefined}
+                              className={`aln-res ${aaCls} ${isDiff ? 'is-diff' : ''} ${inRange ? 'is-range-selected' : ''} ${
                                 isMotif ? 'is-motif' : ''
                               } ${isRisk ? 'is-risk' : ''} ${
                                 resiteList && resiteList.length > 0 ? 'is-resite' : ''
                               } ${isIface ? 'is-iface' : ''}`}
                               aria-pressed={isSelected ? 'true' : undefined}
+                              aria-label={pos ? `${queryTrackName} ${ch}${pos}${isDiff ? ', aligned difference' : ''}${inRange ? ', in selected range' : ''}` : 'Alignment gap'}
                               title={
                                 !pos ? `${queryTrackName} · gap` : numInfo?.schemePos
                                   ? `${queryTrackName} ${ch}${pos} · ${scheme.toUpperCase()} ${numInfo.schemePos} (${numInfo.region})${ifaceTag}${deltaTag}${riskTag}`
                                   : `${queryTrackName} ${ch}${pos}${featTag}${resiteTag}${ifaceTag}${deltaTag}${riskTag}`
                               }
                               disabled={!pos}
-                              onClick={() => { setGapFocus(null); onChangePosition(pos); }}
+                              onClick={(e) => {
+                                setGapFocus(null);
+                                setResidueRange(e.shiftKey ? { anchor: residueRange?.anchor ?? position, end: pos } : null);
+                                onChangePosition(pos);
+                              }}
                             >
                               {ch}
+                              {isDiff && <span className="sequence-diff-dot" aria-hidden="true" />}
                             </button>
 
                             {/* Compared / Stacked Reference Tracks */}
@@ -1339,11 +1403,13 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
                                   key={track.comp.id}
                                   type="button"
                                   className={`aln-ref ${isTrackDiff ? 'is-diff' : ''}`}
+                                  aria-label={`${track.fullLabel} · ${trackPos === null ? 'alignment gap' : mappedCh + trackPos}${isTrackDiff ? ', aligned difference' : ''}`}
                                   title={`${track.fullLabel} · ${track.comp.label} · ${trackPos === null ? 'gap' : mappedCh + trackPos}${detail}`}
                                   disabled={trackPos === null || !onSelectComponent}
                                   onClick={() => trackPos !== null && onSelectComponent?.(track.comp.id, trackPos)}
                                 >
                                   {isTrackDiff || trackPos === null ? mappedCh : '·'}
+                                  {isTrackDiff && <span className="sequence-diff-dot" aria-hidden="true" />}
                                 </button>
                               );
                             })}
@@ -1352,6 +1418,7 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
                       })}
                     </div>
                   ))}
+                  </div>
                 </div>
               </div>
             );

@@ -1,0 +1,52 @@
+.plot-drag-row {
+  display: flex;
+  align-items: center;
+  flex: 0 0 auto;
+  padding: 2px 0;
+}
+
+.plot-drag-row button,
+.plot-issue {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  color: var(--ink);
+  background: transparent;
+  font-size: 11px;
+  cursor: grab;
+}
+
+.plot-drag-row button {
+  padding: 2px 6px;
+}
+
+.plot-drag-row button:active,
+.plot-issue:active {
+  cursor: grabbing;
+}
+
+.plot-issues {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  gap: 4px;
+  max-height: 76px;
+  overflow: auto;
+  padding: 4px 0;
+}
+
+.plot-issue {
+  padding: 2px 5px;
+  border-style: dashed;
+}
+
+.plot-issue small,
+.plot-export-error {
+  color: var(--secondary);
+}
+
+.plot-issue[aria-pressed="true"] {
+  outline: 1px solid currentColor;
+}

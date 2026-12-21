@@ -1,3 +1,6 @@
+import { ChevronDown, ChevronRight, ArrowUp, ArrowDown, Ellipsis } from 'lucide-react';
+import { PaneActions, candidateType } from './PaneActions';
+import { t } from '../../workspaceText';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   classifyTapValue,
@@ -56,6 +59,7 @@ interface AntibodiesPaneProps {
   selectedCandidateId: string;
   compareCandidateId?: string;
   visibleMetrics: string[];
+  onPreset: (metrics: string[]) => void;
   theme?: 'light' | 'dark';
   tapReference?: TapReferencePackage | null;
   isMaximized: boolean;
@@ -73,6 +77,7 @@ export const AntibodiesPane: React.FC<AntibodiesPaneProps> = ({
   selectedCandidateId,
   compareCandidateId,
   visibleMetrics,
+  onPreset,
   theme = 'light',
   tapReference,
   isMaximized,
@@ -176,6 +181,38 @@ export const AntibodiesPane: React.FC<AntibodiesPaneProps> = ({
     }
   };
 
+  const metrics = useMemo(() => [...new Set(project.measurements.map(row => row.metric))], [project.measurements]);
+  const presets = {
+    developability: metrics.filter(name => /aggrega|\bagg\b|\bKD\b|affinity|IC50|EC50|SAP\b|TAP\b|hydropathy|charge|solubility|\bpI\b/i.test(name)),
+    expression: metrics.filter(name => /yield|titer|titre|purity|monomer|endotoxin|expression|recovery/i.test(name)),
+    quality: metrics.filter(name => /\bCAI\b|\bGC\b|restriction|identity|length|codon|sequence|mismatch/i.test(name)),
+    all: metrics,
+  };
+  type Preset = keyof typeof presets;
+  const options = Object.keys(presets) as Preset[];
+  const current = options.find(key => presets[key].length && presets[key].length === visibleMetrics.length &&
+    presets[key].every((metric, index) => visibleMetrics[index] === metric));
+
+  function exportTable() {
+    const lines = [['Candidate', ...visibleMetrics]];
+    for (const candidate of filteredCandidates) {
+      lines.push([candidate.label, ...visibleMetrics.map(metric => {
+        const key = JSON.stringify([candidate.id, metric]);
+        const summary = summaryByCandidateMetric.get(key);
+        const rows = measurementGroups.get(key) ?? [];
+        if (!summary) return rows.length ? rows.length + ' records' : '—';
+        return [summary.mean, rows[0]?.unit, summary.basis, rows[0]?.conditions].filter(v => v || v === 0).join(' ');
+      })]);
+    }
+    const safeCell = (cell: string) => cell.replace(/[\t\r\n]+/g, ' ').replace(/^(\s*[=+@-])/, "'$1");
+    const content = lines.map(row => row.map(safeCell).join('\t')).join('\r\n');
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(new Blob([content], { type: 'text/tab-separated-values;charset=utf-8' }));
+    link.download = project.id + '-candidates.tsv';
+    link.click();
+    window.setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  }
+
   return (
     <section id="antibodies" className="pane-section" aria-labelledby="antibodiesTitle">
       <div className="pane-heading">
@@ -188,20 +225,27 @@ export const AntibodiesPane: React.FC<AntibodiesPaneProps> = ({
           onClick={onOpenColumns}
           title="Choose visible table columns"
         >
-          Columns
+          {t('columns')}
         </button>
-        <button
-          type="button"
-          className="btn-ghost pane-focus"
-          aria-pressed={isMaximized}
-          title={isMaximized ? 'Restore layout' : 'Maximize Antibodies pane'}
-          onClick={onToggleMaximize}
-        >
-          {isMaximized ? '↙' : '⛶'}
-        </button>
+        <PaneActions id="antibodies" isMaximized={isMaximized} onToggleMaximize={onToggleMaximize}
+          onExport={exportTable} exportLabel={t('exportTable')} />
       </div>
 
       <div className="candidate-filter-row">
+        <select aria-label={t('preset')} title={t('preset')} value={current ?? ''}
+          onChange={event => {
+            const columns = presets[event.target.value as Preset];
+            if (!columns?.length) return;
+            if (!columns.includes(sortCol)) {
+              setSortCol('candidate');
+              setSortAsc(true);
+            }
+            onPreset(columns);
+          }}>
+          <option value="" disabled>{t('custom')}</option>
+          {options.map(key => <option key={key} value={key} disabled={!presets[key].length}
+            title={presets[key].join(', ') || t('noMetrics')}>{t(key)}</option>)}
+        </select>
         <input
           id="candidateFilter"
           type="search"
@@ -242,7 +286,7 @@ export const AntibodiesPane: React.FC<AntibodiesPaneProps> = ({
       </div>
 
       <div id="candidates">
-        <table className="candidate-table" aria-label="Antibody candidates">
+        <table key={JSON.stringify(visibleMetrics)} className="candidate-table" aria-label="Antibody candidates">
           <thead>
             <tr>
               <th>
@@ -251,7 +295,7 @@ export const AntibodiesPane: React.FC<AntibodiesPaneProps> = ({
                   className="candidate-summary-btn"
                   onClick={() => handleSort('candidate')}
                 >
-                  Candidate {sortCol === 'candidate' ? (sortAsc ? '↑' : '↓') : ''}
+                  Candidate {sortCol === 'candidate' ? (sortAsc ? <ArrowUp size={12} /> : <ArrowDown size={12} />) : ''}
                 </button>
               </th>
               {visibleMetrics.map((metric) => {
@@ -265,7 +309,7 @@ export const AntibodiesPane: React.FC<AntibodiesPaneProps> = ({
                       disabled={Boolean(reason)}
                       onClick={() => handleSort(metric)}
                     >
-                      {shortMetricHeader(metric)} {sortCol === metric ? (sortAsc ? '↑' : '↓') : ''}
+                      {shortMetricHeader(metric)} {sortCol === metric ? (sortAsc ? <ArrowUp size={12} /> : <ArrowDown size={12} />) : ''}
                     </button>
                     {reason && <div className="text-[10px] font-normal">{reason}</div>}
                   </th>
@@ -302,12 +346,17 @@ export const AntibodiesPane: React.FC<AntibodiesPaneProps> = ({
                             }))
                           }
                         >
-                          {expanded ? '▾' : '▸'}
+                          {expanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
                         </button>
                         <button
                           type="button"
                           className="candidate-summary-btn min-w-0"
                           title={cand.label}
+                          draggable
+                          onDragStart={event => {
+                            event.dataTransfer.effectAllowed = 'copy';
+                            event.dataTransfer.setData(candidateType, cand.id);
+                          }}
                           onClick={() => {
                             setExpandedIds((prev) => ({ ...prev, [cand.id]: true }));
                             onSelectCandidate(cand.id);
@@ -332,7 +381,7 @@ export const AntibodiesPane: React.FC<AntibodiesPaneProps> = ({
                         title="Candidate molecular details"
                         onClick={() => onOpenCandidateDetails(cand)}
                       >
-                        ···
+                        <Ellipsis size={14} />
                       </button>
                     </div>
 

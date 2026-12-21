@@ -1,3 +1,8 @@
+import { ChevronDown, Moon, Sun, Upload, Menu, FilePlus2, FolderOpen, PanelsTopLeft, FileJson, FileText, FileSpreadsheet, Keyboard, X, BookMarked, NotebookPen, PanelsLeftBottom } from 'lucide-react';
+import { PaneFrame } from './components/webview/PaneActions';
+import { t, paneOrder } from './workspaceText';
+import { getCandidatePalette } from './components/webview/AntibodiesPane';
+import { mappedCodon } from './domain/sequenceTools';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AntibodiesPane } from './components/webview/AntibodiesPane';
 import { DesignWorkspace } from './components/webview/DesignWorkspace';
@@ -104,6 +109,9 @@ export function App() {
   const [tab, setTab] = useState<WorkspaceTab>('project');
 
   const [project, setProject] = useState<ProjectDataset>(() => loadSavedProject());
+  const [structureContext, setStructureContext] = useState('');
+  const [storage, setStorage] = useState<'saving' | 'saved' | 'failed'>('saving');
+  const shortcuts = useRef<HTMLDialogElement>(null);
   const [projectHydrated, setProjectHydrated] = useState(false);
   const datasetOpened = useRef(false);
   const [plotView, setPlotView] = useState<PlotView>();
@@ -253,11 +261,6 @@ export function App() {
     [project.components, compareComponentId]
   );
 
-  const activeCandidate = useMemo(
-    () => project.candidates.find((c) => c.id === activeComponent.candidateId),
-    [project.candidates, activeComponent.candidateId]
-  );
-
   const activeNumbered = useMemo(() => {
     if (activeComponent.kind !== 'AA') return undefined;
     const nums = numberAntibodySequence(
@@ -314,10 +317,17 @@ export function App() {
 
   useEffect(() => {
     if (!projectHydrated) return;
-    void saveLocalProject(project).catch((error: unknown) => {
+    let current = true;
+    setStorage('saving');
+    void saveLocalProject(project).then(() => {
+      if (current) setStorage('saved');
+    }).catch((error: unknown) => {
+      if (!current) return;
+      setStorage('failed');
       const detail = error instanceof Error ? error.message : String(error);
       setStatusMessage(`Local save failed; export the project JSON. ${detail}`);
     });
+    return () => { current = false; };
   }, [project, projectHydrated]);
 
   useEffect(() => {
@@ -695,6 +705,82 @@ export function App() {
     }
   };
 
+  const coding = useMemo(() => {
+    const dna = project.components.find(c => c.id === activeComponent.linkedCodingComponentId);
+    if (!dna) return '';
+    const match = mappedCodon(dna, activeComponent, position);
+    if (!match) return '';
+    const [a, b, c] = match.positions;
+    const span = b === a + 1 && c === b + 1 ? a + '–' + c : match.positions.join(',');
+    return 'DNA nt ' + span + ' (' + match.codon + ')';
+  }, [activeComponent, position, project.components]);
+
+  function focusPane(id: PaneId) {
+    setTab('project');
+    setHiddenPanes(previous => previous.filter(pane => pane !== id));
+    if (maximizedPane !== id) setMaximizedPane(null);
+    requestAnimationFrame(() => {
+      const dock = document.querySelector<HTMLElement>('[data-dock="' + id + '"]');
+      const vacancy = dock?.querySelector<HTMLButtonElement>('.pane-vacancy button');
+      if (vacancy) return vacancy.click();
+      const selected = id === 'antibodies' ? '.candidate-row.is-active button[draggable]' :
+        id === 'sequences' ? '.is-selected .aln-res' : '.pane-host';
+      (dock?.querySelector<HTMLElement>(selected) ?? dock?.querySelector<HTMLElement>('.pane-host'))?.focus();
+    });
+  }
+
+  function workspaceKeys(event: KeyboardEvent) {
+    if (!projectHydrated || event.defaultPrevented || event.isComposing || dialog || shortcuts.current?.open) return;
+    const target = event.target as HTMLElement;
+    if (!target.closest) return;
+    if (event.key === 'Escape') {
+      if (menuOpen) setMenuOpen(false);
+      else if (maximizedPane) setMaximizedPane(null);
+      return;
+    }
+    if (target.closest('input,textarea,select,[contenteditable=true]')) return;
+    if (target.matches('[role=tab]') && ['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) {
+      const tabs = Array.from(target.parentElement!.querySelectorAll<HTMLButtonElement>('[role=tab]'));
+      const index = tabs.indexOf(target as HTMLButtonElement);
+      const next = event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1 :
+        (index + (event.key === 'ArrowLeft' ? -1 : 1) + tabs.length) % tabs.length;
+      event.preventDefault();
+      tabs[next].click();
+      tabs[next].focus();
+      return;
+    }
+    if (event.key === '?') {
+      shortcuts.current?.showModal();
+      return;
+    }
+    if (!event.ctrlKey || event.metaKey || event.repeat) return;
+    const pane = paneOrder[Number(event.key) - 1];
+    const key = event.key.toLowerCase();
+    if (pane) focusPane(pane);
+    else if (key === 'd') setTheme(theme === 'dark' ? 'light' : 'dark');
+    else if (key === 'i') setDialog({ type: 'import' });
+    else if (key === 'e') event.shiftKey ? handleExportCsv() : handleExportFasta();
+    else return;
+    event.preventDefault();
+    setMenuOpen(false);
+  }
+
+  useEffect(() => {
+    window.addEventListener('keydown', workspaceKeys);
+    return () => window.removeEventListener('keydown', workspaceKeys);
+  });
+
+  const palette = getCandidatePalette(theme);
+  function candidateTag(component: SequenceComponent, label: string) {
+    const index = project.candidates.findIndex(candidate => candidate.id === component.candidateId);
+    const name = project.candidates[index]?.label;
+    if (!name) return null;
+    return <span className="context-tag" title={label + ' · ' + name + ' · ' + component.label}>
+      <i className="swatch" style={{ background: palette[index % palette.length] }} />
+      <span>{name} · {component.label}</span>
+    </span>;
+  }
+
   if (!projectHydrated) {
     return (
       <main className="flex min-h-screen flex-col items-center justify-center gap-3" style={{ background: 'var(--chrome)' }}>
@@ -711,6 +797,10 @@ export function App() {
   return (
     <div
       className="wv-shell"
+      onKeyDown={event => {
+        if ((event.target as HTMLElement).ownerDocument === document) return;
+        workspaceKeys(event.nativeEvent);
+      }}
       onDragOver={(e) => {
         if (e.dataTransfer.types.includes('Files')) {
           e.preventDefault();
@@ -732,28 +822,31 @@ export function App() {
             type="button"
             role="tab"
             aria-selected={tab === 'project'}
+            tabIndex={tab === 'project' ? 0 : -1}
             onClick={() => setTab('project')}
           >
-            Project
+            {t('project')}
           </button>
           <button
             type="button"
             role="tab"
             aria-selected={tab === 'library'}
+            tabIndex={tab === 'library' ? 0 : -1}
             onClick={() => setTab('library')}
           >
-            Library
+            {t('library')}
           </button>
           <button
             type="button"
             role="tab"
             aria-selected={tab === 'design'}
+            tabIndex={tab === 'design' ? 0 : -1}
             onClick={() => {
               setDesignInitialPos(position);
               setTab('design');
             }}
           >
-            Design
+            {t('design')}
           </button>
         </div>
 
@@ -764,8 +857,10 @@ export function App() {
           title={`${project.subtitle} (click to switch)`}
           onClick={() => setDialog({ type: 'example' })}
         >
+          <i className={'storage-dot ' + storage} title={t(storage)} aria-label={t(storage)} />
           <span>{project.title}</span>
-          <span className="text-[10px] text-[var(--secondary)]">▾</span>
+          <small>{project.candidates.length} {t(project.candidates.length === 1 ? 'candidate' : 'candidates')}</small>
+          <ChevronDown size={13} />
         </button>
 
         <nav className="wv-nav" aria-label="Workspace actions">
@@ -774,7 +869,7 @@ export function App() {
             onClick={() => setDialog({ type: 'import' })}
             title="Import FASTA or PDB"
           >
-            Import
+            <Upload size={14} /> Import
           </button>
 
           <input
@@ -808,7 +903,7 @@ export function App() {
               aria-expanded={menuOpen}
               onClick={() => setMenuOpen((o) => !o)}
             >
-              Menu ▾
+              <Menu size={14} /> Menu
             </button>
             {menuOpen && (
               <div className="wv-menu" role="menu">
@@ -820,7 +915,7 @@ export function App() {
                     handleNewBlankProject();
                   }}
                 >
-                  <span>New project</span>
+                  <FilePlus2 size={14} /><span>New project</span>
                 </button>
                 <button
                   type="button"
@@ -830,7 +925,7 @@ export function App() {
                     openJsonInputRef.current?.click();
                   }}
                 >
-                  <span>Open JSON…</span>
+                  <FolderOpen size={14} /><span>Open JSON…</span>
                 </button>
                 <button
                   type="button"
@@ -840,7 +935,7 @@ export function App() {
                     setDialog({ type: 'example' });
                   }}
                 >
-                  <span>Switch example…</span>
+                  <PanelsTopLeft size={14} /><span>Switch example…</span>
                 </button>
                 <div className="wv-menu-divider" />
                 <button
@@ -851,7 +946,7 @@ export function App() {
                     handleExportProjectJson();
                   }}
                 >
-                  <span>Export JSON</span>
+                  <FileJson size={14} /><span>Export JSON</span>
                 </button>
                 <button
                   type="button"
@@ -861,7 +956,7 @@ export function App() {
                     handleExportFasta();
                   }}
                 >
-                  <span>Export FASTA</span>
+                  <FileText size={14} /><span>Export FASTA</span>
                 </button>
                 <button
                   type="button"
@@ -871,7 +966,7 @@ export function App() {
                     handleExportCsv();
                   }}
                 >
-                  <span>Results CSV</span>
+                  <FileSpreadsheet size={14} /><span>Results CSV</span>
                 </button>
                 <div className="wv-menu-divider" />
                 <button
@@ -882,7 +977,7 @@ export function App() {
                     setDialog({ type: 'bookmarks' });
                   }}
                 >
-                  <span>Bookmarks…</span>
+                  <BookMarked size={14} /><span>Bookmarks…</span>
                   {bookmarks.length > 0 && (
                     <span className="text-[10.5px] text-[var(--secondary)] tabular-nums">
                       {bookmarks.length}
@@ -897,7 +992,7 @@ export function App() {
                     setDialog({ type: 'note' });
                   }}
                 >
-                  <span>Project note</span>
+                  <NotebookPen size={14} /><span>Project note</span>
                 </button>
                 <button
                   type="button"
@@ -907,7 +1002,7 @@ export function App() {
                     setDialog({ type: 'view' });
                   }}
                 >
-                  <span>Layout & panes</span>
+                  <PanelsLeftBottom size={14} /><span>Layout & panes</span>
                 </button>
               </div>
             )}
@@ -922,7 +1017,7 @@ export function App() {
             title={theme === 'dark' ? 'Light theme' : 'Dark theme'}
             onClick={() => setTheme((t) => (t === 'light' ? 'dark' : 'light'))}
           >
-            {theme === 'dark' ? '☀' : '☾'}
+            {theme === 'dark' ? <Sun size={15} /> : <Moon size={15} />}
           </button>
         </nav>
       </header>
@@ -949,27 +1044,30 @@ export function App() {
           {/* Top-Left: Antibodies */}
           {isVisible('antibodies') && (
             <div style={{ gridColumn: maximizedPane ? '1' : '1', gridRow: maximizedPane ? '1' : '1', minWidth: 0, minHeight: 0, display: 'flex' }}>
-              <AntibodiesPane
-                key={projectGeneration}
-                project={project}
-                selectedComponentId={activeComponent.id}
-                selectedCandidateId={activeComponent.candidateId}
-                compareCandidateId={compareComponent?.candidateId}
-                visibleMetrics={visibleMetrics}
-                theme={theme}
-                tapReference={tapReference}
-                isMaximized={maximizedPane === 'antibodies'}
-                onSelectComponent={handleSelectComponent}
-                onSelectCandidate={handleSelectCandidate}
-                onOpenColumns={() => setDialog({ type: 'columns' })}
-                onOpenRecords={() => setDialog({ type: 'records' })}
-                onOpenCandidateDetails={(cand) =>
-                  setDialog({ type: 'candidateDetails', candidate: cand })
-                }
-                onToggleMaximize={() =>
-                  setMaximizedPane((p) => (p === 'antibodies' ? null : 'antibodies'))
-                }
-              />
+              <PaneFrame id="antibodies" theme={theme} onMessage={setStatusMessage} onCandidate={handleSelectCandidate}>
+                <AntibodiesPane
+                  key={projectGeneration}
+                  project={project}
+                  selectedComponentId={activeComponent.id}
+                  selectedCandidateId={activeComponent.candidateId}
+                  compareCandidateId={compareComponent?.candidateId}
+                  visibleMetrics={visibleMetrics}
+                  onPreset={setVisibleMetrics}
+                  theme={theme}
+                  tapReference={tapReference}
+                  isMaximized={maximizedPane === 'antibodies'}
+                  onSelectComponent={handleSelectComponent}
+                  onSelectCandidate={handleSelectCandidate}
+                  onOpenColumns={() => setDialog({ type: 'columns' })}
+                  onOpenRecords={() => setDialog({ type: 'records' })}
+                  onOpenCandidateDetails={(cand) =>
+                    setDialog({ type: 'candidateDetails', candidate: cand })
+                  }
+                  onToggleMaximize={() =>
+                    setMaximizedPane((p) => (p === 'antibodies' ? null : 'antibodies'))
+                  }
+                />
+              </PaneFrame>
             </div>
           )}
 
@@ -987,36 +1085,38 @@ export function App() {
           {/* Top-Right: Sequences */}
           {isVisible('sequences') && (
             <div style={{ gridColumn: maximizedPane ? '1' : '3', gridRow: maximizedPane ? '1' : '1', minWidth: 0, minHeight: 0, display: 'flex' }}>
-              <SequencesPane
-                key={projectGeneration}
-                project={project}
-                component={activeComponent}
-                compareComponent={compareComponent}
-                position={position}
-                scheme={scheme}
-                theme={theme}
-                showDomains={showDomains}
-                inspectedReferenceActive={Boolean(inspectedRefSnapshot)}
-                isMaximized={maximizedPane === 'sequences'}
-                interfaceSeqPositions={interfacePositions}
-                onChangePosition={setPosition}
-                onSelectComponent={handleSelectComponent}
-                onChangeCompare={setCompareComponentId}
-                onSwapCompare={handleSwapCompare}
-                onChangeScheme={setScheme}
-                onToggleDomains={() => setShowDomains((p) => !p)}
-                onInspectAlignedReference={handleInspectAlignedReference}
-                onOpenInDesign={(compId) => {
-                  setSelectedComponentId(compId);
-                  setDesignInitialPos(position);
-                  setTab('design');
-                }}
-                onJumpToLinkedDna={handleJumpToLinkedDna}
-                onJumpToLinkedProtein={handleJumpToLinkedProtein}
-                onToggleMaximize={() =>
-                  setMaximizedPane((p) => (p === 'sequences' ? null : 'sequences'))
-                }
-              />
+              <PaneFrame id="sequences" theme={theme} onMessage={setStatusMessage} onCandidate={handleSelectCandidate}>
+                <SequencesPane
+                  key={projectGeneration}
+                  project={project}
+                  component={activeComponent}
+                  compareComponent={compareComponent}
+                  position={position}
+                  scheme={scheme}
+                  theme={theme}
+                  showDomains={showDomains}
+                  inspectedReferenceActive={Boolean(inspectedRefSnapshot)}
+                  isMaximized={maximizedPane === 'sequences'}
+                  interfaceSeqPositions={interfacePositions}
+                  onChangePosition={setPosition}
+                  onSelectComponent={handleSelectComponent}
+                  onChangeCompare={setCompareComponentId}
+                  onSwapCompare={handleSwapCompare}
+                  onChangeScheme={setScheme}
+                  onToggleDomains={() => setShowDomains((p) => !p)}
+                  onInspectAlignedReference={handleInspectAlignedReference}
+                  onOpenInDesign={(compId) => {
+                    setSelectedComponentId(compId);
+                    setDesignInitialPos(position);
+                    setTab('design');
+                  }}
+                  onJumpToLinkedDna={handleJumpToLinkedDna}
+                  onJumpToLinkedProtein={handleJumpToLinkedProtein}
+                  onToggleMaximize={() =>
+                    setMaximizedPane((p) => (p === 'sequences' ? null : 'sequences'))
+                  }
+                />
+              </PaneFrame>
             </div>
           )}
 
@@ -1034,52 +1134,57 @@ export function App() {
           {/* Bottom-Left: Plots */}
           {isVisible('plots') && (
             <div style={{ gridColumn: maximizedPane ? '1' : '1', gridRow: maximizedPane ? '1' : '3', minWidth: 0, minHeight: 0, display: 'flex' }}>
-              <PlotsPane
-                key={projectGeneration}
-                project={project}
-                selectedCandidateId={activeComponent.candidateId}
-                selectedMetric={selectedMetric}
-                initialView={plotView}
-                onViewChange={setPlotView}
-                theme={theme}
-                tapReference={tapReference}
-                isMaximized={maximizedPane === 'plots'}
-                onChangeMetric={setSelectedMetric}
-                onSelectCandidate={handleSelectCandidate}
-                onOpenRecords={() => setDialog({ type: 'records' })}
-                onOpenReference={() => setDialog({ type: 'reference' })}
-                onToggleMaximize={() =>
-                  setMaximizedPane((p) => (p === 'plots' ? null : 'plots'))
-                }
-              />
+              <PaneFrame id="plots" theme={theme} onMessage={setStatusMessage} onCandidate={handleSelectCandidate}>
+                <PlotsPane
+                  key={projectGeneration}
+                  project={project}
+                  selectedCandidateId={activeComponent.candidateId}
+                  selectedMetric={selectedMetric}
+                  initialView={plotView}
+                  onViewChange={setPlotView}
+                  theme={theme}
+                  tapReference={tapReference}
+                  isMaximized={maximizedPane === 'plots'}
+                  onChangeMetric={setSelectedMetric}
+                  onSelectCandidate={handleSelectCandidate}
+                  onOpenRecords={() => setDialog({ type: 'records' })}
+                  onOpenReference={() => setDialog({ type: 'reference' })}
+                  onToggleMaximize={() =>
+                    setMaximizedPane((p) => (p === 'plots' ? null : 'plots'))
+                  }
+                />
+              </PaneFrame>
             </div>
           )}
 
           {/* Bottom-Right: Structures */}
           {isVisible('structures') && (
             <div style={{ gridColumn: maximizedPane ? '1' : '3', gridRow: maximizedPane ? '1' : '3', minWidth: 0, minHeight: 0, display: 'flex' }}>
-              <StructuresPane
-                key={projectGeneration}
-                project={project}
-                component={activeComponent}
-                compareComponent={compareComponent}
-                position={position}
-                scheme={scheme}
-                theme={theme}
-                showOverlay={showOverlay}
-                isMaximized={maximizedPane === 'structures'}
-                onChangePosition={setPosition}
-                onToggleOverlay={() => setShowOverlay((p) => !p)}
-                onOpenStructureValues={(binding, sapTotal) =>
-                  setDialog({ type: 'structureValues', binding, sapTotal })
-                }
-                onOpenImport={() => setDialog({ type: 'import' })}
-                onToggleMaximize={() =>
-                  setMaximizedPane((p) => (p === 'structures' ? null : 'structures'))
-                }
-                onInterfaceSeqPositionsChange={setInterfacePositions}
-                customPdbCache={customPdbCache}
-              />
+              <PaneFrame id="structures" theme={theme} onMessage={setStatusMessage} onCandidate={handleSelectCandidate}>
+                <StructuresPane
+                  key={projectGeneration}
+                  project={project}
+                  component={activeComponent}
+                  compareComponent={compareComponent}
+                  position={position}
+                  scheme={scheme}
+                  theme={theme}
+                  showOverlay={showOverlay}
+                  isMaximized={maximizedPane === 'structures'}
+                  onChangePosition={setPosition}
+                  onToggleOverlay={() => setShowOverlay((p) => !p)}
+                  onOpenStructureValues={(binding, sapTotal) =>
+                    setDialog({ type: 'structureValues', binding, sapTotal })
+                  }
+                  onOpenImport={() => setDialog({ type: 'import' })}
+                  onToggleMaximize={() =>
+                    setMaximizedPane((p) => (p === 'structures' ? null : 'structures'))
+                  }
+                  onInterfaceSeqPositionsChange={setInterfacePositions}
+                  onStructureContext={setStructureContext}
+                  customPdbCache={customPdbCache}
+                />
+              </PaneFrame>
             </div>
           )}
         </main>
@@ -1288,23 +1393,32 @@ export function App() {
 
       {/* Footer */}
       <footer className="wv-footer">
-        <span id="activeContext">
-          {activeCandidate?.label} · {activeComponent.label} ·{' '}
-          {activeComponent.sequence.length > 0 ? (
-            <>
-              pos {position} ({activeComponent.sequence[position - 1] ?? '—'})
-            </>
-          ) : (
-            'empty'
-          )}
-          {activeNumbered
-            ? ` · ${scheme.toUpperCase()} ${activeNumbered.schemePos} (${activeNumbered.region})`
-            : ''}
-        </span>
-        <span id="status" role="status">
-          {statusMessage}
-        </span>
+        <div id="activeContext">
+          {candidateTag(activeComponent, t('active'))}
+          {compareComponent && <><small>vs</small>{candidateTag(compareComponent, t('compare'))}</>}
+          <code>{activeComponent.sequence.length ? (activeComponent.sequence[position - 1] ?? '—') + position : '—'}
+            {activeNumbered && ' · ' + scheme.toUpperCase() + ' ' + activeNumbered.schemePos + ' · ' + activeNumbered.region}
+          </code>
+          {coding && <code title={coding}>{coding}</code>}
+          {structureContext && <span title={structureContext}>{structureContext}</span>}
+        </div>
+        <span id="status" role="status" title={statusMessage}>{statusMessage === 'Ready' ? '' : statusMessage}</span>
+        <small title={t(storage)}>{storage === 'saved' ? t('local') : t(storage)}</small>
+        <button type="button" title={t('shortcuts') + ' (?)'} aria-label={t('shortcuts')}
+          onClick={() => shortcuts.current?.showModal()}><Keyboard size={15} /></button>
       </footer>
+      <dialog ref={shortcuts} className="shortcut-sheet" aria-label={t('shortcuts')}>
+        <button type="button" aria-label="Close" onClick={() => shortcuts.current?.close()}><X size={15} /></button>
+        <h2>{t('shortcuts')}</h2>
+        <dl>
+          <dt>Ctrl + Alt + 1–4</dt><dd>{paneOrder.map(id => t(id)).join(' · ')}</dd>
+          <dt>← / →</dt><dd>Move along a sequence or switch tabs</dd>
+          <dt>Shift + ← / →</dt><dd>Select a sequence range</dd>
+          <dt>Ctrl + D / I</dt><dd>Toggle theme / Import</dd>
+          <dt>Ctrl + Alt + E / + Shift</dt><dd>Project FASTA / Results CSV</dd>
+          <dt>Esc</dt><dd>Close dialog, menu or enlarged pane</dd>
+        </dl>
+      </dialog>
 
       {/* Modal Dialogs */}
       <WebViewDialogs

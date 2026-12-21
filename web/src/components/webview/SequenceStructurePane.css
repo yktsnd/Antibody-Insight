@@ -1,0 +1,119 @@
+.sequence-aligned-row {
+  flex: 0 0 auto;
+  width: max-content;
+}
+
+.sequence-region-bands {
+  display: grid;
+  height: 19px;
+  align-items: stretch;
+}
+
+.sequence-band-gutter {
+  height: 19px;
+  flex: 0 0 19px;
+}
+
+.sequence-region-band {
+  min-width: 0;
+  overflow: hidden;
+  text-align: center;
+  white-space: nowrap;
+  font-size: 10px;
+  font-weight: 650;
+  line-height: 17px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+}
+
+.sequence-region-band.is-fr-band {
+  background: color-mix(in srgb, var(--strong-line) 17%, var(--surface));
+  color: var(--secondary);
+}
+
+.sequence-region-band.is-cdr-band {
+  background: var(--cdr);
+  color: var(--cdr-text);
+}
+
+.aln-res .sequence-diff-dot,
+.aln-ref .sequence-diff-dot {
+  position: absolute;
+  top: 1px;
+  right: 1px;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: currentColor;
+  pointer-events: none;
+}
+
+.aln-ref {
+  position: relative;
+}
+
+.aln-res.is-range-selected {
+  box-shadow: inset 0 -3px 0 var(--accent);
+  background: color-mix(in srgb, var(--accent) 22%, var(--surface)) !important;
+  color: var(--ink) !important;
+}
+
+.aln-res.is-range-selected[aria-pressed="true"] {
+  background: var(--pick) !important;
+  color: var(--pick-text) !important;
+}
+
+.sequence-range-readout {
+  font-size: 11px;
+  color: var(--secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.mol-label-overlay .swatch {
+  display: inline-block;
+  vertical-align: middle;
+}
+
+.structure-color-scale {
+  position: absolute;
+  bottom: 8px;
+  left: 8px;
+  z-index: 4;
+  width: 122px;
+  padding: 4px 7px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  color: var(--ink);
+  font-size: 10px;
+  pointer-events: none;
+}
+
+.structure-color-gradient {
+  height: 6px;
+  margin: 3px 0 1px;
+  border-radius: 2px;
+  background: linear-gradient(to right, #5ca5d0, #e0e6e7 50%, #dc9e62);
+}
+
+.structure-color-limits {
+  display: flex;
+  justify-content: space-between;
+  font-variant-numeric: tabular-nums;
+}
+
+.mol-coord-pill.with-color-scale {
+  left: 140px;
+  max-width: calc(100% - 148px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 640px) {
+  .mol-coord-pill.with-color-scale {
+    bottom: 64px;
+    left: 8px;
+    max-width: calc(100% - 16px);
+  }
+}

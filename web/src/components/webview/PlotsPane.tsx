@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Plotly from 'plotly.js-basic-dist-min';
 import { getCandidatePalette } from './AntibodiesPane';
+import { candidateType, PaneActions } from './PaneActions';
+import './PlotsPane.css';
 import {
   classifyTapValue,
   findComparableTapDistribution,
@@ -20,6 +22,7 @@ import type {
 } from '../../domain/webviewTypes';
 
 import type { PlotView } from '../../domain/workspaceSelection';
+import { issueDescription, valueIssue, type PlotIssue } from '../../domain/plotValueState';
 
 interface PlotsPaneProps {
   project: ProjectDataset;
@@ -135,6 +138,8 @@ export const PlotsPane: React.FC<PlotsPaneProps> = ({
   onToggleMaximize,
 }) => {
   const plotRef = useRef<HTMLDivElement | null>(null);
+  const [hoverCandidateId, setHoverCandidateId] = useState<string | null>(null);
+  const [exportError, setExportError] = useState('');
   const initialX = project.measurements[initialView?.xRow ?? -1];
   const initialY = project.measurements[initialView?.yRow ?? -1];
   const [xAxisMode, setXAxisMode] = useState(initialX?.metric ?? 'candidate');
@@ -146,6 +151,10 @@ export const PlotsPane: React.FC<PlotsPaneProps> = ({
   const [showTapOverlay, setShowTapOverlay] = useState(initialView?.showTapOverlay ?? true);
   const [yContextKey, setYContextKey] = useState(() => initialY ? measurementContextKey(initialY) : '');
   const [xContextKey, setXContextKey] = useState(() => initialX ? measurementContextKey(initialX) : '');
+
+  useEffect(() => {
+    setHoverCandidateId(null);
+  }, [selectedCandidateId, selectedMetric, xAxisMode, plotStyle]);
 
   const availableMetrics = useMemo(() => {
     const seen = new Set<string>();
@@ -188,6 +197,53 @@ export const PlotsPane: React.FC<PlotsPaneProps> = ({
   const counts = xAxisMode !== 'candidate' ? measurementCounts(candidates, 'paired', activeXContext?.candidates ?? [])
     : plotStyle === 'profile' ? measurementCounts(profileSeries.flatMap(group => group.candidates), 'profile')
     : measurementCounts(candidates, rawMode ? 'individual' : summaryMode ? 'summary' : 'candidate');
+
+  // These entries occupy a separate, non-quantitative area of the view.
+  // A missing axis is never replaced with a numeric value.
+  const plotIssues = useMemo(() => {
+    const entries: Array<{ id: string; label: string; detail: string; description: string }> = [];
+    const add = (candidate: CandidateValues[number], issue: PlotIssue, metric: string, axis = '', context = '') => {
+      entries.push({
+        id: candidate.cand.id, label: candidate.cand.label,
+        detail: `${axis ? axis + ' · ' : ''}${issue}`,
+        description: [issueDescription(issue, metric), context].filter(Boolean).join(' · '),
+      });
+    };
+    if (xAxisMode !== 'candidate') {
+      candidates.forEach((candidate, idx) => {
+        const xIssue = valueIssue(activeXContext?.candidates[idx], 'candidate');
+        const yIssue = valueIssue(candidate, 'candidate');
+        if (xIssue) add(candidate, xIssue, xAxisMode, 'X');
+        if (yIssue) add(candidate, yIssue, selectedMetric, 'Y');
+      });
+    } else if (plotStyle === 'profile') {
+      profileSeries.forEach(group => group.candidates.forEach(candidate => {
+        const issue = valueIssue(candidate, 'candidate');
+        const contexts = profileSeries.filter(other => other.metric === group.metric);
+        const label = shortMetricLabel(group.metric) + (contexts.length > 1 ? ` · ${contexts.indexOf(group) + 1}` : '');
+        if (issue) add(candidate, issue, group.metric, label, group.label);
+      }));
+    } else {
+      const mode = rawMode ? 'individual' : summaryMode ? 'summary' : 'candidate';
+      candidates.forEach(candidate => {
+        const issue = valueIssue(candidate, mode);
+        if (issue) add(candidate, issue, selectedMetric);
+      });
+    }
+    return entries;
+  }, [xAxisMode, candidates, activeXContext, selectedMetric, plotStyle, profileSeries, rawMode, summaryMode]);
+
+  const plottedCandidateIds = useMemo(() => {
+    if (xAxisMode !== 'candidate') return candidates.filter((c, i) =>
+      !valueIssue(c, 'candidate') && !valueIssue(activeXContext?.candidates[i], 'candidate')).map(c => c.cand.id);
+    if (plotStyle === 'profile') return project.candidates.filter((_, i) =>
+      profileSeries.some(group => !valueIssue(group.candidates[i], 'candidate'))).map(c => c.id);
+    const mode = rawMode ? 'individual' : summaryMode ? 'summary' : 'candidate';
+    return candidates.filter(c => !valueIssue(c, mode)).map(c => c.cand.id);
+  }, [xAxisMode, candidates, activeXContext, plotStyle, project.candidates, profileSeries, rawMode, summaryMode]);
+  const dragId = hoverCandidateId && plottedCandidateIds.includes(hoverCandidateId) ? hoverCandidateId
+    : plottedCandidateIds.includes(selectedCandidateId) ? selectedCandidateId : plottedCandidateIds[0];
+  const dragCandidate = project.candidates.find(c => c.id === dragId);
 
   const hasAnyTapMatch = Boolean(matchingTapDistY || matchingTapDistX);
 
@@ -283,6 +339,7 @@ export const PlotsPane: React.FC<PlotsPaneProps> = ({
     const traces: Plotly.Data[] = [];
     const shapes: Array<Partial<Plotly.Shape>> = [];
     const annotations: Array<Partial<Plotly.Annotations>> = [];
+    const annotationCandidates = new Map<number, string>();
 
     const ySortedTap = activeYContext?.sorted ?? [];
     const xSortedTap = activeXContext?.sorted ?? [];
@@ -924,6 +981,14 @@ export const PlotsPane: React.FC<PlotsPaneProps> = ({
             x: errors.map(e => e.x), y: errors.map(e => e.y),
             error_y: { type: 'data', array: errors.map(e => e.error), visible: true, color: textColor },
           });
+          const zeros = candSummaries.filter(c => c.mean === 0);
+          if (zeros.length) traces.push({
+            type: 'scatter', mode: 'markers', showlegend: false,
+            x: zeros.map(c => c.cand.id), y: zeros.map(() => 0),
+            customdata: zeros.map(c => c.cand.id),
+            marker: { symbol: 'line-ew', size: 14, color: textColor, line: { width: 2 } },
+            hovertemplate: `%{x}<br>0 ${unitLabel}<extra></extra>`,
+          });
         }
       }
     } else {
@@ -1151,11 +1216,37 @@ export const PlotsPane: React.FC<PlotsPaneProps> = ({
       }
       if (categoryGroups.length > 7) customXAxis.tickangle = -35;
     } else if (xAxisMode === 'candidate' && plotStyle === 'bar') {
-      const groups = rawMode ? rawCandidateGroups : candSummaries;
+      const groups = candidates;
       customXAxis.type = 'category';
+      customXAxis.categoryorder = 'array';
+      customXAxis.categoryarray = groups.map(c => c.cand.id);
       customXAxis.tickvals = groups.map(c => c.cand.id);
-      customXAxis.ticktext = groups.map(c => groups.length > 8 ? c.shortName : c.cand.label);
+      customXAxis.ticktext = groups.map(c => groups.length > 8 ? c.cand.label.split(' · ')[0] : c.cand.label);
       if (groups.length > 7) customXAxis.tickangle = -35;
+      // Hatched slots have paper-relative height. They carry no measurement.
+      groups.forEach((candidate, i) => {
+        const issue = valueIssue(candidate, rawMode ? 'individual' : summaryMode ? 'summary' : 'candidate');
+        if (!issue) return;
+        const left = i - 0.27, right = i + 0.27;
+        shapes.push({
+          type: 'rect', xref: 'x', yref: 'paper', x0: left, x1: right, y0: 0.01, y1: 0.12,
+          fillcolor: 'rgba(128,128,128,0.08)', line: { color: mutedColor, width: 1, dash: 'dot' },
+        });
+        for (let k = 0; k < 4; k++) {
+          const start = left + k * 0.11;
+          shapes.push({
+            type: 'line', xref: 'x', yref: 'paper',
+            x0: start, x1: Math.min(right, start + 0.17), y0: 0.01, y1: 0.12,
+            line: { color: mutedColor, width: 0.7 },
+          });
+        }
+        annotationCandidates.set(annotations.length, candidate.cand.id);
+        annotations.push({
+          x: i, y: 0.14, xref: 'x', yref: 'paper', showarrow: false,
+          text: issue === 'missing' ? '—' : issue === 'ambiguous' ? '?' : '—',
+          hovertext: issueDescription(issue, selectedMetric), captureevents: true, font: { color: mutedColor, size: 12 },
+        });
+      });
     }
 
     const customYAxis: Partial<Plotly.LayoutAxis> = {
@@ -1244,18 +1335,38 @@ export const PlotsPane: React.FC<PlotsPaneProps> = ({
 
     const handleClick = (data: { points?: Array<{ customdata?: unknown }> }) => {
       const cid = data?.points?.[0]?.customdata;
-      if (typeof cid === 'string') onSelectCandidate(cid);
+      if (typeof cid === 'string' && project.candidates.some(c => c.id === cid)) {
+        setHoverCandidateId(cid);
+        onSelectCandidate(cid);
+      }
+    };
+    const handleHover = (data: { points?: Array<{ customdata?: unknown }> }) => {
+      const cid = data?.points?.[0]?.customdata;
+      if (typeof cid === 'string' && project.candidates.some(c => c.id === cid)) setHoverCandidateId(cid);
+    };
+    const handleAnnotation = (data: { index?: number }) => {
+      const cid = data.index === undefined ? undefined : annotationCandidates.get(data.index);
+      if (cid) {
+        setHoverCandidateId(cid);
+        onSelectCandidate(cid);
+      }
     };
 
     const plotlyEl = el as unknown as {
-      on?: (ev: string, cb: (d: { points?: Array<{ customdata?: unknown }> }) => void) => void;
+      on?: (ev: string, cb: (d: { points?: Array<{ customdata?: unknown }>; index?: number }) => void) => void;
       removeAllListeners?: (ev: string) => void;
     };
     plotlyEl.removeAllListeners?.('plotly_click');
+    plotlyEl.removeAllListeners?.('plotly_hover');
+    plotlyEl.removeAllListeners?.('plotly_clickannotation');
     plotlyEl.on?.('plotly_click', handleClick);
+    plotlyEl.on?.('plotly_hover', handleHover);
+    plotlyEl.on?.('plotly_clickannotation', handleAnnotation);
 
     return () => {
       plotlyEl.removeAllListeners?.('plotly_click');
+      plotlyEl.removeAllListeners?.('plotly_hover');
+      plotlyEl.removeAllListeners?.('plotly_clickannotation');
     };
   }, [
     project,
@@ -1290,21 +1401,27 @@ export const PlotsPane: React.FC<PlotsPaneProps> = ({
     onSelectCandidate,
   ]);
 
-  const handleSavePng = async () => {
+  const handleExport = async (format: 'svg' | 'png') => {
     if (!plotRef.current) return;
+    setExportError('');
     try {
       const uri = await Plotly.toImage(plotRef.current, {
-        format: 'png',
+        format,
         width: 960,
         height: 540,
       });
       const a = document.createElement('a');
       a.href = uri;
-      a.download = `${selectedMetric.replace(/\W+/g, '-').toLowerCase()}.png`;
+      a.download = `${selectedMetric.replace(/\W+/g, '-').toLowerCase()}.${format}`;
       a.click();
     } catch {
-      // Ignore export error
+      setExportError(`Could not save the plot as ${format.toUpperCase()}.`);
     }
+  };
+
+  const startCandidateDrag = (event: React.DragEvent, id: string) => {
+    event.dataTransfer.setData(candidateType, id);
+    event.dataTransfer.effectAllowed = 'copy';
   };
 
   const handleSwapAxes = () => {
@@ -1341,20 +1458,13 @@ export const PlotsPane: React.FC<PlotsPaneProps> = ({
         <button
           type="button"
           className="btn-ghost"
-          onClick={handleSavePng}
+          onClick={() => void handleExport('png')}
           title="Save PNG"
         >
           PNG
         </button>
-        <button
-          type="button"
-          className="pane-focus btn-ghost"
-          aria-pressed={isMaximized}
-          title={isMaximized ? 'Restore' : 'Maximize'}
-          onClick={onToggleMaximize}
-        >
-          {isMaximized ? '↙' : '⛶'}
-        </button>
+        <PaneActions id="plots" isMaximized={isMaximized} onToggleMaximize={onToggleMaximize}
+          onExport={() => void handleExport('svg')} exportLabel="Save plot SVG" />
       </div>
 
       <div className="strip !mb-1">
@@ -1637,7 +1747,28 @@ export const PlotsPane: React.FC<PlotsPaneProps> = ({
         </div>
       ) : null}
 
+      {exportError && <div role="alert" className="plot-export-error">{exportError}</div>}
+      {dragCandidate && <div className="plot-drag-row">
+        <button type="button" draggable
+          onDragStart={event => startCandidateDrag(event, dragCandidate.id)}
+          onClick={() => onSelectCandidate(dragCandidate.id)}
+          title="Drag to Sequences or Structures, or click to select"
+          aria-label={`Select or drag ${dragCandidate.label} to Sequences or Structures`}>
+          <span aria-hidden="true">⠿</span> {dragCandidate.label}
+        </button>
+      </div>}
       <div id="plotContainer" ref={plotRef} role="img" aria-label="Measurement chart" />
+      {plotIssues.length > 0 && <div className="plot-issues" aria-label="Values not plotted">
+        {plotIssues.map(issue => <button type="button" key={`${issue.id}:${issue.detail}`}
+          className="plot-issue" draggable
+          onDragStart={event => startCandidateDrag(event, issue.id)}
+          onClick={() => onSelectCandidate(issue.id)}
+          aria-pressed={issue.id === selectedCandidateId}
+          title={issue.description}>
+          <span aria-hidden="true">{issue.detail.endsWith('ambiguous') ? '?' : '—'}</span>
+          <span>{issue.label}</span><small>{issue.detail}</small>
+        </button>)}
+      </div>}
     </section>
   );
 };

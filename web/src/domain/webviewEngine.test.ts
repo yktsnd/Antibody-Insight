@@ -3,10 +3,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import './measurementDisplay.checks';
+import './plotValueState.checks';
 import './alignment.checks';
 import './candidateSelection.checks';
 import {
   aaPosToDnaPos,
+  mappedCodon,
   applyNamedVariants,
   areComponentsComparable,
   buildDomainBands,
@@ -394,6 +396,14 @@ test('FASTA, GenBank, DNA frame and circular restriction boundaries reject unsup
     features: [{ ...reverseCds.features[0], translationVerified: false }],
   }), '');
   assert.equal(aaPosToDnaPos(reverseCds, 1, 'M'), 12);
+  const protein = { id: 'translated', candidateId: 'candidate', label: 'Translated', kind: 'AA' as const,
+    sequence: 'MA', linkedCodingComponentId: reverseCds.id };
+  assert.deepEqual(mappedCodon(reverseCds, protein, 1), { positions: [12, 11, 10], codon: 'ATG' });
+  assert.equal(mappedCodon(reverseCds, { ...protein, candidateId: 'other' }, 1), null);
+  assert.equal(mappedCodon(reverseCds, { ...protein, sequence: 'VA' }, 1), null);
+  assert.equal(mappedCodon(reverseCds, protein, 3), null);
+  const repeated = { ...reverseCds, features: [{ ...reverseCds.features[0], verifiedTranslation: 'MAMA' }] };
+  assert.equal(mappedCodon(repeated, protein, 1), null);
   assert.equal(aaPosToDnaPos(reverseCds, 1, 'V'), null,
     'A selected protein must be an exact region of its verified CDS translation.');
   assert.equal(aaPosToDnaPos(reverseCds, 1.5, 'MA'), null);

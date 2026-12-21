@@ -1,5 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import * as $3Dmol from '3dmol';
+import { getCandidatePalette } from './AntibodiesPane';
+import { PaneActions } from './PaneActions';
+import './SequenceStructurePane.css';
 import {
   computeStaticSap,
   findInterfaceContacts,
@@ -42,6 +45,7 @@ interface StructuresPaneProps {
   onToggleMaximize: () => void;
   onInterfaceSeqPositionsChange?: (positions: number[]) => void;
   customPdbCache?: Record<string, string>;
+  onStructureContext?: (text: string) => void;
 }
 
 const pdbTextCache = new Map<string, string>();
@@ -70,14 +74,26 @@ function colorForValue(t: number): string {
     const r = Math.round(92 + (224 - 92) * f);
     const g = Math.round(165 + (230 - 165) * f);
     const b = Math.round(208 + (231 - 208) * f);
-    return `rgb(${r},${g},${b})`;
+    return `#${[r, g, b].map(v => v.toString(16).padStart(2, '0')).join('')}`;
   }
   const f = (clamped - 0.5) * 2;
   const r = Math.round(224 + (220 - 224) * f);
   const g = Math.round(230 + (158 - 230) * f);
   const b = Math.round(231 + (98 - 231) * f);
-  return `rgb(${r},${g},${b})`;
+  return `#${[r, g, b].map(v => v.toString(16).padStart(2, '0')).join('')}`;
 }
+
+const missingColor = '#87939e';
+const atomResidueKey = (atom: $3Dmol.AtomSpec) => `${atom.resi}${(atom.icode ?? '').trim()}`;
+const residueSelection = (chain: string, key: string, model = 0) => ({
+  model, chain, predicate: (atom: $3Dmol.AtomSpec) => atomResidueKey(atom) === key,
+});
+
+const aa3To1: Record<string, string> = {
+  ALA: 'A', ARG: 'R', ASN: 'N', ASP: 'D', CYS: 'C', GLN: 'Q', GLU: 'E',
+  GLY: 'G', HIS: 'H', ILE: 'I', LEU: 'L', LYS: 'K', MET: 'M', PHE: 'F',
+  PRO: 'P', SER: 'S', THR: 'T', TRP: 'W', TYR: 'Y', VAL: 'V', MSE: 'M',
+};
 
 export const StructuresPane: React.FC<StructuresPaneProps> = ({
   project,
@@ -95,6 +111,7 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
   onToggleMaximize,
   onInterfaceSeqPositionsChange,
   customPdbCache,
+  onStructureContext,
 }) => {
   const [representation, setRepresentation] = useState<StructureRepresentation>('Cartoon');
   const [colorMode, setColorMode] = useState<StructureColorMode>('default');
@@ -265,14 +282,46 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
   }, [alignment]);
 
   const activeResiKey = primaryMapping?.seqPosToResiKey.get(position);
+  const activeStructureResidue = activeResiKey && primaryBinding
+    ? parsedPrimary?.residuesByChain[primaryBinding.chain]?.find(r => r.resiKey === activeResiKey)
+    : undefined;
+  const palette = getCandidatePalette(theme);
+  const candidateColor = (id: string) => {
+    const index = project.candidates.findIndex(c => c.id === id);
+    return index < 0 ? missingColor : palette[index % palette.length];
+  };
+  const contextCallback = useRef(onStructureContext);
+  contextCallback.current = onStructureContext;
+  const structureContext = primaryBinding && primaryPdbText && activeStructureResidue
+    ? `${primaryBinding.label} · ${primaryBinding.origin} · ${primaryBinding.chain}:${activeStructureResidue.resiKey} (${activeStructureResidue.aa1})`
+    : '';
+  useEffect(() => { contextCallback.current?.(structureContext); }, [structureContext]);
+  useEffect(() => () => { contextCallback.current?.(''); }, []);
+
+  const compareMapping = useMemo(() => {
+    if (!comparePdbText || !compareBinding || !compareComponent) return null;
+    const parsed = parsePdbText(comparePdbText);
+    return mapSequenceToPdb(compareComponent.sequence, parsed.residuesByChain[compareBinding.chain] ?? []);
+  }, [comparePdbText, compareBinding, compareComponent]);
+  const atomBFactors = useMemo(() => {
+    const values = new Map<string, number>();
+    for (const line of (primaryPdbText ?? '').split(/\r?\n/)) {
+      if (line.startsWith('ENDMDL')) break;
+      if (!line.startsWith('ATOM  ') && !line.startsWith('HETATM')) continue;
+      const raw = line.slice(60, 66).trim();
+      const value = Number(raw);
+      if (!raw || !Number.isFinite(value)) continue;
+      const key = `${line[21] ?? ' '}|${Number(line.slice(22, 26).trim())}${(line[26] ?? '').trim()}|${line.slice(12, 16).trim()}`;
+      values.set(key, value);
+    }
+    return values;
+  }, [primaryPdbText]);
   const activeNumbered = numbered.find((r) => r.seqPos === position && r.region !== 'Unassigned');
   const activeSap = activeResiKey ? sapResult?.scoresByResiKey[activeResiKey] : undefined;
   const activeBfactor = useMemo(() => {
-    if (!parsedPrimary || !primaryBinding || !activeResiKey) return undefined;
-    return parsedPrimary.residuesByChain[primaryBinding.chain]?.find(
-      (r) => r.resiKey === activeResiKey
-    )?.bfactor;
-  }, [parsedPrimary, primaryBinding, activeResiKey]);
+    if (!primaryBinding || !activeResiKey) return undefined;
+    return atomBFactors.get(`${primaryBinding.chain}|${activeResiKey}|CA`);
+  }, [atomBFactors, primaryBinding, activeResiKey]);
 
   const activeContact = useMemo(
     () => contacts?.find((c) => c.seqPos === position),
@@ -329,6 +378,7 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
     const buildRepStyle = (
       baseColor: string | ((atom: $3Dmol.AtomSpec) => string)
     ): $3Dmol.AtomStyleSpec => {
+      if (representation === 'Surface') return {};
       if (representation === 'Stick') return { stick: { radius: 0.16, color: typeof baseColor === 'string' ? baseColor : undefined, colorfunc: typeof baseColor === 'function' ? baseColor : undefined } };
       if (representation === 'Sphere') return { sphere: { scale: 0.35, color: typeof baseColor === 'string' ? baseColor : undefined, colorfunc: typeof baseColor === 'function' ? baseColor : undefined } };
       return {
@@ -341,29 +391,27 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
 
     const primaryColorFn = (atom: $3Dmol.AtomSpec): string => {
       if (colorMode === 'hydropathy') {
-        const aaMap: Record<string, string> = {
-          ALA: 'A', ARG: 'R', ASN: 'N', ASP: 'D', CYS: 'C', GLN: 'Q', GLU: 'E',
-          GLY: 'G', HIS: 'H', ILE: 'I', LEU: 'L', LYS: 'K', MET: 'M', PHE: 'F',
-          PRO: 'P', SER: 'S', THR: 'T', TRP: 'W', TYR: 'Y', VAL: 'V',
-        };
-        const kd = KD_HYDROPATHY[aaMap[atom.resn ?? ''] ?? ''] ?? 0;
+        const kd = KD_HYDROPATHY[aa3To1[atom.resn ?? ''] ?? ''];
+        if (kd === undefined) return missingColor;
         return colorForValue((kd + 4.5) / 9);
       }
       if (colorMode === 'bfactor') {
-        return colorForValue(((atom.b ?? 20) - 10) / 50);
+        const value = atomBFactors.get(`${atom.chain ?? ' '}|${atomResidueKey(atom)}|${atom.atom ?? ''}`);
+        return value === undefined ? missingColor : colorForValue((value - 10) / 50);
       }
       if (colorMode === 'sap' && sapResult) {
-        const s = sapResult.scoresByResiKey[String(atom.resi)] ?? 0;
+        const s = sapResult.scoresByResiKey[atomResidueKey(atom)];
+        if (s === undefined) return missingColor;
         return colorForValue((s + 1.5) / 3.0);
       }
-      return theme === 'dark' ? '#63c2b5' : '#127369';
+      return colorMode === 'default' ? candidateColor(component.candidateId) : missingColor;
     };
 
     // Primary chain vs partner chain vs other
     viewer.setStyle({}, { cartoon: { color: theme === 'dark' ? '#36495a' : '#cfdbe4', opacity: 0.55 } });
     viewer.setStyle(
       { chain: primaryBinding.chain },
-      buildRepStyle(colorMode === 'default' ? (theme === 'dark' ? '#63c2b5' : '#127369') : primaryColorFn)
+      buildRepStyle(colorMode === 'default' ? candidateColor(component.candidateId) : primaryColorFn)
     );
     if (primaryBinding.partnerChain) {
       viewer.setStyle(
@@ -378,10 +426,8 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
     }
 
     if (representation === 'Surface') {
-      viewer.addSurface($3Dmol.SurfaceType.SES, {
-        opacity: 0.78,
-        color: theme === 'dark' ? '#497e86' : '#85bcb7',
-      }, { chain: primaryBinding.chain });
+      const surfaceStyle = { opacity: 0.85, colorfunc: primaryColorFn };
+      viewer.addSurface($3Dmol.SurfaceType.SES, surfaceStyle, { chain: primaryBinding.chain });
     }
 
     // Highlight overlay model inside same viewer when compLayout === 'overlay'
@@ -391,7 +437,7 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
         { model: 1, chain: compareBinding?.chain },
         {
           cartoon: {
-            color: theme === 'dark' ? '#f2a75c' : '#c96f18',
+            color: candidateColor(compareBinding?.candidateId ?? ''),
             opacity: 0.78,
           },
         }
@@ -415,16 +461,12 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
 
     // Highlight all sequence differences across the 3D fold when Mut toggle is on
     if (showMutations && diffPositions.size > 0 && primaryMapping) {
-      const mutResi: number[] = [];
       for (const pos of diffPositions) {
         if (pos === position) continue;
         const rk = primaryMapping.seqPosToResiKey.get(pos);
-        const rn = rk ? parseInt(rk, 10) : NaN;
-        if (Number.isFinite(rn)) mutResi.push(rn);
-      }
-      if (mutResi.length > 0) {
+        if (!rk) continue;
         viewer.addStyle(
-          { model: 0, chain: primaryBinding.chain, resi: mutResi },
+          residueSelection(primaryBinding.chain, rk),
           {
             stick: { radius: 0.17, color: '#eab308' },
             sphere: { radius: 0.28, color: '#eab308' },
@@ -435,33 +477,31 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
 
     // Highlight active residue with crisp sticks + sphere
     if (activeResiKey) {
-      const resiNum = parseInt(activeResiKey, 10);
-      if (Number.isFinite(resiNum)) {
         viewer.addStyle(
-          { model: 0, chain: primaryBinding.chain, resi: resiNum },
+          residueSelection(primaryBinding.chain, activeResiKey),
           {
             stick: { radius: 0.25, color: '#d77217' },
             sphere: { radius: 0.46, color: '#d77217' },
           }
         );
-        if (showOverlay && compLayout === 'overlay' && compareBinding) {
-          const cmpColor = theme === 'dark' ? '#60a5fa' : '#235ac5';
+        const compareKey = comparePos ? compareMapping?.seqPosToResiKey.get(comparePos) : undefined;
+        if (showOverlay && compLayout === 'overlay' && compareBinding && compareKey) {
+          const cmpColor = candidateColor(compareBinding.candidateId);
           viewer.addStyle(
-            { model: 1, chain: compareBinding.chain, resi: resiNum },
+            residueSelection(compareBinding.chain, compareKey, 1),
             {
               stick: { radius: 0.22, color: cmpColor },
               sphere: { radius: 0.38, color: cmpColor },
             }
           );
         }
-      }
     }
 
     // Click handler maps clicked PDB residue back to sequence position
     if (primaryMapping) {
       viewer.setClickable({ model: 0, chain: primaryBinding.chain }, true, (atom: $3Dmol.AtomSpec) => {
         if (!atom) return;
-        const seqPos = primaryMapping.resiKeyToSeqPos.get(String(atom.resi));
+        const seqPos = primaryMapping.resiKeyToSeqPos.get(atomResidueKey(atom));
         if (seqPos) onChangePositionRef.current(seqPos);
       });
     }
@@ -486,6 +526,12 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
     diffPositions,
     position,
     contacts,
+    atomBFactors,
+    component.candidateId,
+    project.candidates,
+    palette,
+    comparePos,
+    compareMapping,
   ]);
 
   // Parallel side-by-side 2nd 3Dmol viewer
@@ -518,22 +564,20 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
     viewer.setStyle({}, { cartoon: { color: theme === 'dark' ? '#36495a' : '#cfdbe4', opacity: 0.5 } });
     viewer.setStyle(
       { chain: compareBinding.chain },
-      { cartoon: { color: theme === 'dark' ? '#f2a75c' : '#c96f18' } }
+      { cartoon: { color: candidateColor(compareBinding.candidateId) } }
     );
-    if (activeResiKey) {
-      const resiNum = parseInt(activeResiKey, 10);
-      if (Number.isFinite(resiNum)) {
-        const cmpColor = theme === 'dark' ? '#60a5fa' : '#235ac5';
+    const compareKey = comparePos ? compareMapping?.seqPosToResiKey.get(comparePos) : undefined;
+    if (compareKey) {
+        const cmpColor = candidateColor(compareBinding.candidateId);
         viewer.addStyle(
-          { chain: compareBinding.chain, resi: resiNum },
+          residueSelection(compareBinding.chain, compareKey),
           { stick: { radius: 0.24, color: cmpColor }, sphere: { radius: 0.42, color: cmpColor } }
         );
-      }
     }
     viewer.resize();
     viewer.zoomTo({ chain: compareBinding.chain });
     viewer.render();
-  }, [showOverlay, compLayout, superposition, compareBinding, theme, activeResiKey]);
+  }, [showOverlay, compLayout, superposition, compareBinding, theme, comparePos, compareMapping, project.candidates, palette]);
 
   // Handle ResizeObserver so splitters re-fit canvas cleanly
   useEffect(() => {
@@ -559,9 +603,7 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
   const handleFocusResidue = () => {
     const v = primaryViewerRef.current;
     if (!v || !primaryBinding || !activeResiKey) return;
-    const resiNum = parseInt(activeResiKey, 10);
-    if (!Number.isFinite(resiNum)) return;
-    v.zoomTo({ model: 0, chain: primaryBinding.chain, resi: resiNum });
+    v.zoomTo(residueSelection(primaryBinding.chain, activeResiKey));
     v.render();
   };
 
@@ -599,7 +641,7 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
     if (!v) return;
     try {
       const uri = v.pngURI();
-      const a = document.createElement('a');
+      const a = (primaryDivRef.current?.ownerDocument ?? document).createElement('a');
       a.href = uri;
       a.download = `${primaryBinding?.label ?? 'structure'}.png`;
       a.click();
@@ -607,6 +649,14 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
       // Ignore export error
     }
   };
+
+  const colorScale = colorMode === 'hydropathy'
+    ? { label: 'Kyte–Doolittle', min: '−4.5', max: '+4.5' }
+    : colorMode === 'bfactor'
+      ? { label: 'B-factor (Å²)', min: '≤10', max: '≥60' }
+      : colorMode === 'sap' && sapResult
+        ? { label: 'SAP score', min: '≤−1.5', max: '≥1.5' }
+        : null;
 
   return (
     <section id="structures" className="pane-section" aria-labelledby="structuresTitle">
@@ -631,24 +681,8 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
             Values
           </button>
         )}
-        <button
-          type="button"
-          className="btn-ghost"
-          onClick={handleSavePng}
-          disabled={!primaryPdbText}
-          title="Save structure PNG"
-        >
-          PNG
-        </button>
-        <button
-          type="button"
-          className="pane-focus btn-ghost"
-          aria-pressed={isMaximized}
-          title={isMaximized ? 'Restore layout' : 'Maximize Structures pane'}
-          onClick={onToggleMaximize}
-        >
-          {isMaximized ? '↙' : '⛶'}
-        </button>
+        <PaneActions id="structures" isMaximized={isMaximized} onToggleMaximize={onToggleMaximize}
+          onExport={handleSavePng} exportLabel="Save structure PNG" disabled={!primaryPdbText} />
       </div>
 
       {/* Single Compact Structure Controls Strip */}
@@ -674,7 +708,7 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
             setSapVisible(next === 'sap');
           }}
         >
-          <option value="default">Chain</option>
+          <option value="default">Candidate</option>
           <option value="hydropathy">Water-repelling (KD)</option>
           <option value="bfactor">Flexibility (B-factor)</option>
           <option value="sap">Aggreg. risk (SAP)</option>
@@ -829,6 +863,7 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
         <div className="mol-box">
           {primaryBinding && primaryPdbText && (
             <div className="mol-label-overlay">
+              <span className="swatch" style={{ background: candidateColor(primaryBinding.candidateId) }} />{' '}
               {primaryBinding.label} · {primaryBinding.chain}
               {primaryBinding.resolution ? ` · ${primaryBinding.resolution}` : ''}
               <span
@@ -838,7 +873,7 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
                   color: primaryBinding.origin === 'Experimental' ? 'var(--exp-fg)' : primaryBinding.origin === 'Predicted' ? 'var(--ext-fg)' : 'var(--ref-fg)',
                 }}
               >
-                {primaryBinding.origin === 'Experimental' ? 'EXP' : primaryBinding.origin === 'Predicted' ? 'PRED' : 'REF'}
+                {primaryBinding.origin === 'Experimental' ? 'EXP' : primaryBinding.origin === 'Predicted' ? 'PRED' : 'EXAMPLE'}
               </span>
             </div>
           )}
@@ -855,7 +890,7 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
 
           {/* Floating Active Coordinate Readout */}
           {primaryBinding && primaryPdbText && (
-            <div id="structureContext" className="mol-coord-pill">
+            <div id="structureContext" className={`mol-coord-pill ${colorScale ? 'with-color-scale' : ''}`}>
               {activeResiKey ? (
                 <>
                   <strong>
@@ -863,20 +898,30 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
                   </strong>{' '}
                   {activeAa}
                   {position}
+                  {activeStructureResidue && activeStructureResidue.aa1 !== activeAa
+                    ? ` · PDB ${activeStructureResidue.aa1}` : ''}
                   {isMutatedPos ? ` · Δ${compareAa}→${activeAa}` : ''}
                   {activeNumbered ? ` · ${scheme.toUpperCase()} ${activeNumbered.schemePos} (${activeNumbered.region})` : ''}
                   {activeBfactor !== undefined ? ` · B ${activeBfactor.toFixed(1)}` : ''}
-                  {activeSap !== undefined ? ` · SAP ${activeSap}` : ''}
+                  {activeSap !== undefined ? ` · SAP ${activeSap.toFixed(2)}` : ''}
                   {activeContact
                     ? ` · ↔${activeContact.partnerChain}:${activeContact.partnerResiKey} (${activeContact.minDistanceA}Å)`
                     : ''}
-                  {sapVisible && sapResult ? ` · ΣSAP+ ${sapResult.totalPositiveSap}` : ''}
+                  {sapVisible && sapResult ? ` · ΣSAP+ ${sapResult.totalPositiveSap.toFixed(2)}` : ''}
                 </>
               ) : (
                 <span>
                   pos {position} ({component.sequence[position - 1] ?? '—'}) unobserved
                 </span>
               )}
+            </div>
+          )}
+
+          {primaryPdbText && colorScale && (
+            <div className="structure-color-scale" aria-label={`${colorScale.label}, ${colorScale.min} to ${colorScale.max}. Gray indicates unavailable values.`}>
+              <div>{colorScale.label}</div>
+              <div className="structure-color-gradient" />
+              <div className="structure-color-limits"><span>{colorScale.min}</span><span>{colorScale.max}</span></div>
             </div>
           )}
 
@@ -908,6 +953,7 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
         {showOverlay && compLayout === 'parallel' && compareBinding && (
           <div className="mol-box">
             <div className="mol-label-overlay">
+              <span className="swatch" style={{ background: candidateColor(compareBinding.candidateId) }} />{' '}
               {compareBinding.label} · {compareBinding.chain}
               {compareBinding.resolution ? ` · ${compareBinding.resolution}` : ''}
               <span
@@ -917,7 +963,7 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
                   color: compareBinding.origin === 'Experimental' ? 'var(--exp-fg)' : compareBinding.origin === 'Predicted' ? 'var(--ext-fg)' : 'var(--ref-fg)',
                 }}
               >
-                {compareBinding.origin === 'Experimental' ? 'EXP' : compareBinding.origin === 'Predicted' ? 'PRED' : 'REF'}
+                {compareBinding.origin === 'Experimental' ? 'EXP' : compareBinding.origin === 'Predicted' ? 'PRED' : 'EXAMPLE'}
               </span>
             </div>
             <div ref={overlayDivRef} id="overlayMolecule" className="mol-canvas" />

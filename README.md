@@ -70,6 +70,14 @@ npm run dev -- --host 127.0.0.1 --strictPort
 
 Open [127.0.0.1:3000](http://127.0.0.1:3000/). **Menu → Export JSON** saves a Web data copy. Opening JSON uses the dataset’s defaults. Reloading the same dataset can restore the last selection and plots in the same browser when storage and Web Crypto are available. The Web app does not open desktop `.ais` files.
 
+#### Follow a selection across panes
+
+In the bundled C098 / C099 example, select **C099 → Heavy chain → I27**. The status bar brings together IMGT 28, the linked DNA triplet at 145–147 (ATC), and experimental structure 7N3H, chain H, residue 27. A dot marks each sequence difference. Select **Surface** and **Water-repelling (KD)** to see the numeric color scale.
+
+Press **?** for shortcuts. **Ctrl+Alt+1–4** focuses a pane even when the browser reserves Ctrl+1–4. Use **Shift+←/→** to extend a sequence selection. Drag a candidate name or the plot’s candidate handle to Sequences or Structures. The three icons in each pane open a separate window, toggle full size, and export the pane.
+
+Column presets use the metrics available in the current project. Hatched slots indicate missing bar values. In a scatter plot, check the labels outside the axes for missing measurements. A measured zero remains a value.
+
 ## Verification
 
 The [Web UI workflow](https://github.com/yktsnd/Antibody-Insight/actions/workflows/web.yml?query=branch%3Amain) checks TypeScript, builds the Web preview, and runs the Web domain tests on Ubuntu with Node.js 24.
