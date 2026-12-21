@@ -36,7 +36,7 @@ function Directory() {
     {!filtered.length && <p role="status">No bundled entry matches. Try 1IGT or HER2. <button onClick={()=>setQuery('')}>Clear search</button></p>}
     <div className="atlas-bottom"><span>Experimental structures · Protein coordinates only · No upload required</span>
       <a download href={import.meta.env.BASE_URL+"atlas/therapeutic-examples.csv"}>Therapeutic examples ↓ CSV</a>
-      <a href="?example=compare">Compare measurements and sequences · C098 / C099 →</a>
+      <a href="?example=compare&plot=tap2">C098 / C099 vs 664 Fvs · TAP-2 →</a>
     </div>
   </main>;
 }
@@ -138,6 +138,7 @@ export function StructureAtlas({id}:{id:string}){
   const entry=entries.find(e=>e.id===id.toUpperCase());
   return <div className="wv-shell atlas-shell">
     <header className="wv-header"><a className="brand" href="?">Antibody Insight</a>
+      <a href="?example=compare&plot=tap2" title="Compare C098 and C099 with 664 reference Fvs">TAP-2</a>
       <a href="?example=compare">Compare</a>
       {!PUBLIC_DEMO && <a href="?workspace=1">My workspace</a>}
       <button aria-label="Toggle theme" onClick={()=>setTheme(theme==='light'?'dark':'light')}>{theme==='light'?<Moon size={15}/>:<Sun size={15}/>}</button>

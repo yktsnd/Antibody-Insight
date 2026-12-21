@@ -104,6 +104,7 @@ function loadPrefs(): SavedPrefs {
 }
 
 const route = new URLSearchParams(location.search);
+const tapExample = route.get('example') === 'compare' && route.get('plot') === 'tap2';
 const synthetic = route.get('example') === 'synthetic';
 const exampleOnly = PUBLIC_DEMO || synthetic || route.get('example') === 'compare';
 
@@ -125,7 +126,12 @@ function Workbench() {
   const shortcuts = useRef<HTMLDialogElement>(null);
   const [projectHydrated, setProjectHydrated] = useState(false);
   const datasetOpened = useRef(false);
-  const [plotView, setPlotView] = useState<PlotView>();
+  const [plotView, setPlotView] = useState<PlotView | undefined>(() => {
+    if (!tapExample) return undefined;
+    const yRow = project.measurements.findIndex(row => row.metric === 'Total CDR Length');
+    return yRow < 0 ? undefined : { xRow: -1, yRow, plotStyle: 'dist', measureMode: 'SD',
+      profileScope: 'tap', logX: false, logY: false, showTapOverlay: true };
+  });
   const [projectGeneration, setProjectGeneration] = useState(0);
   const [selectedComponentId, setSelectedComponentId] = useState(
     project.defaultComponentId
@@ -144,11 +150,11 @@ function Workbench() {
     pos: number;
   } | null>(null);
 
-  const [selectedMetric, setSelectedMetric] = useState(project.defaultMetric);
+  const [selectedMetric, setSelectedMetric] = useState(project.measurements[plotView?.yRow ?? -1]?.metric ?? project.defaultMetric);
   const [visibleMetrics, setVisibleMetrics] = useState<string[]>(() => {
     return project.defaultMetric ? [project.defaultMetric] : [];
   });
-  const [mobilePane, setMobilePane] = useState<PaneId>(exampleOnly && !synthetic ? 'sequences' : 'antibodies');
+  const [mobilePane, setMobilePane] = useState<PaneId>(tapExample ? 'plots' : exampleOnly && !synthetic ? 'sequences' : 'antibodies');
   const [alignRequest, setAlignRequest] = useState(0);
   const [showHint, setShowHint] = useState(() => {
     try { return exampleOnly || !localStorage.getItem(demoStorageKey('ai.compare-hint.v1')); } catch { return true; }
@@ -1073,7 +1079,7 @@ function Workbench() {
 
       {tab === 'project' && showHint && project.candidates.length > 1 && (
         <aside className="compare-hint">
-          {compareComponent ? <span>Select a highlighted difference to find it in 3D.</span> : <span>Choose a chain, then tap <b>vs</b> on another candidate to compare. <span className="wide-hint">Shift+click also works.</span></span>}
+          {tapExample && tapReference && selectedMetric === "Total CDR Length" && plotView?.plotStyle === "dist" && plotView.showTapOverlay ? <span>Same CDR length? Check the differences in Sequences.</span> : compareComponent ? <span>Select a highlighted difference to find it in 3D.</span> : <span>Choose a chain, then tap <b>vs</b> on another candidate to compare. <span className="wide-hint">Shift+click also works.</span></span>}
           <button type="button" aria-label="Dismiss comparison tip" onClick={dismissHint}><X size={14} /></button>
         </aside>
       )}

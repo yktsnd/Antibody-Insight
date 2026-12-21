@@ -19,6 +19,8 @@
   <img width="1280" src="docs/assets/structures.png" alt="Choose whole antibody, Fab fragment or antibody and target. Each preview opens the labeled PDB entry.">
 </picture>
 
+**Where do two candidates sit among 664 clinical-stage Fvs?** Choose **TAP-2** on the Web home screen. C098 and C099 both have a total CDR length of 46 aa. The markers share one x-coordinate. Select **Sequences** to see where the chains differ. This example has one comparable TAP-2 metric. The ten structure examples open independently.
+
 **Try it with a colleague.** Open **Antibody & target → 1N8Z**. Select **C** for HER2 or **B** for the heavy chain, move the slider and choose **Copy ID**. The copied text identifies the PDB entry, author chain and residue, including insertion codes. **Local link** reopens the selection on the same running server. On another computer, start the same preview and append the query beginning with `?` to its address.
 
 [View the residue screen](docs/assets/structure-view.png) · [Therapeutic examples (CSV)](web/public/atlas/therapeutic-examples.csv) · [Coordinate sources](web/public/structures/atlas/SOURCES.md)
