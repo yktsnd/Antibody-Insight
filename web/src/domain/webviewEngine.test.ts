@@ -1,3 +1,4 @@
+import './structureOrigin.checks';
 import './atlas.checks';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -59,6 +60,9 @@ const ROOT = process.cwd();
 await initializeNumberingEngine(
   fs.readFileSync(path.join(ROOT, 'src/vendor/immunum/immunum_bg.wasm'))
 );
+
+// The real comparison fixture requires the WASM numbering engine above.
+await import('./comparisonRows.checks');
 
 function pdbAtomLine(
   serial: number, name: string, altLoc: string, resn: string, chain: string,

@@ -12,9 +12,30 @@ import type {
   ProjectDataset,
   SequenceComponent,
   SequenceKind,
+  StructureBinding,
   TapDistributionItem,
   TapReferencePackage,
 } from './webviewTypes';
+
+/** Older local imports were automatically marked experimental without a declaration. */
+export function normalizeStructureOrigins(project: ProjectDataset): ProjectDataset {
+  let changed = false;
+  const structures = project.structures.map((binding) => {
+    const legacyImport = /^str-(?:imp|drop)-/.test(binding.id) ||
+      /^mem:\/\/(?:imported|drop)-/.test(binding.pdbUrl);
+    if (legacyImport && binding.origin === 'Experimental' && !binding.originDeclared) {
+      changed = true;
+      return { ...binding, origin: 'Unknown' as const };
+    }
+    return binding;
+  });
+  return changed ? { ...project, structures } : project;
+}
+
+export function structureOriginLabel(binding: Pick<StructureBinding, 'origin' | 'originDeclared'>): string {
+  return binding.originDeclared && binding.origin !== 'Unknown'
+    ? `${binding.origin} (user reported)` : binding.origin;
+}
 
 export function measurementContextKey(observation: MeasurementObservation): string {
   return JSON.stringify([
@@ -395,7 +416,8 @@ export function isProjectDataset(value: unknown): value is ProjectDataset {
       !componentIds.has(structure.componentId) || typeof structure.id !== 'string' || !structure.id ||
       structureIds.has(structure.id) || typeof structure.label !== 'string' ||
       typeof structure.pdbUrl !== 'string' || typeof structure.chain !== 'string' || !structure.chain ||
-      !['Experimental', 'Predicted', 'Example'].includes(structure.origin) ||
+      !['Experimental', 'Predicted', 'Example', 'Unknown'].includes(structure.origin) ||
+      (structure.originDeclared !== undefined && typeof structure.originDeclared !== 'boolean') ||
       !['Cartoon', 'Stick', 'Sphere', 'Surface'].includes(structure.defaultStyle) ||
       componentsById.get(structure.componentId)?.candidateId !== structure.candidateId ||
       (structure.embeddedPdb !== undefined && typeof structure.embeddedPdb !== 'string')) return false;

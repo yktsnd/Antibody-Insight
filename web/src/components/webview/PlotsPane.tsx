@@ -481,7 +481,7 @@ export const PlotsPane: React.FC<PlotsPaneProps> = ({
             const tc = classifyTapValue(group.sorted, mean);
             const spread = group.max > group.min;
             const score = tc ? tc.percentile : spread ? (mean - group.min) / (group.max - group.min) * 100 : 50;
-            const scoreTag = tc ? `P${score} · ${tc.zoneLabel}`
+            const scoreTag = tc ? `P${score}`
               : spread ? `Project range · ${formatPlotValue(score)}%` : 'Project range · no spread';
             const laneOffset = nC > 1 ? ((cIdx / (nC - 1)) - 0.5) * laneSpan : 0;
             const yPos = mIdx + laneOffset;
@@ -734,7 +734,7 @@ export const PlotsPane: React.FC<PlotsPaneProps> = ({
             const isSel = cs.cand.id === selectedCandidateId;
             const markerFracY = Math.max(0.14, basePinY - memberRank * 0.14);
             const formattedVal = formatPlotValue(cs.mean);
-            const zoneSuffix = cs.tapClass ? ` · ${cs.tapClass.zoneLabel}` : '';
+            const zoneSuffix = cs.tapClass ? ` · P${cs.tapClass.percentile}` : '';
             const pctSuffix = cs.pct ? ` · P${cs.pct}` : '';
             traces.push({
               type: 'scatter',
@@ -953,9 +953,7 @@ export const PlotsPane: React.FC<PlotsPaneProps> = ({
           const labels = candSummaries.map((c) => {
             const valStr = formatPlotValue(c.mean);
             if (!c.tapClass || !showTapOverlay) return valStr;
-            const glyph =
-              c.tapClass.zone === 'normal' ? '✓' : c.tapClass.zone === 'borderline' ? '⚠' : '!';
-            return `${valStr} ${glyph}`;
+            return `${valStr} · P${c.tapClass.percentile}`;
           });
           const placeLabelsInside =
             showTapOverlay &&
@@ -1696,13 +1694,13 @@ export const PlotsPane: React.FC<PlotsPaneProps> = ({
                 ? 'bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-500/40'
                 : 'bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/40'
             }`}
-            title={selectedTapVerdict.tapClass.detailLabel}
+            title="Position in the TAP-2 reference cohort for this metric only"
           >
             {selectedTapVerdict.tapClass.zone === 'normal'
-              ? '✓ Normal'
+              ? 'Within P5–P95'
               : selectedTapVerdict.tapClass.zone === 'borderline'
-              ? '⚠ 5% Tail'
-              : '! Outside'}
+              ? 'Outer 5%'
+              : 'Outside cohort range'}
           </span>
           <span className="text-[var(--ink)] font-medium">
             {selectedTapVerdict.candidateName} {formatPlotValue(selectedTapVerdict.tapClass.value)}{' '}

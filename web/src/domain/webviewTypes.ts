@@ -56,13 +56,18 @@ export interface MeasurementObservation {
   sem?: number;
 }
 
+export type StructureOrigin = 'Experimental' | 'Predicted' | 'Example' | 'Unknown';
+export type PdbImportOrigin = Exclude<StructureOrigin, 'Example'>;
+
 export interface StructureBinding {
   id: string;
   candidateId: string;
   componentId: string;
   label: string;
   pdbUrl: string;
-  origin: 'Experimental' | 'Predicted' | 'Example';
+  origin: StructureOrigin;
+  /** Origin reported by the person importing the coordinates. */
+  originDeclared?: boolean;
   chain: string;
   partnerChain?: string;
   defaultStyle: StructureRepresentation;

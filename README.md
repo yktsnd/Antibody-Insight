@@ -21,6 +21,8 @@
 
 **Where do two candidates sit among 664 clinical-stage Fvs?** Choose **TAP-2** on the Web home screen. C098 and C099 both have a total CDR length of 46 aa. The markers share one x-coordinate. Select **Sequences** to see where the chains differ. This example has one comparable TAP-2 metric. The ten structure examples open independently.
 
+**Check the evidence.** In the TAP-2 example, open **Antibodies** on a phone or look at the upper-left pane on desktop. Select a metric name for conditions and sources. Its chart button opens that exact measurement context in Plots. **Candidates** returns to the list, and **Values** returns to the comparison. The pane download saves the displayed pair as a TSV with units, sample labels, sources and missing values. Percentiles apply only to compatible metrics. They describe position within the cohort.
+
 **Try it with a colleague.** Open **Antibody & target → 1N8Z**. Select **C** for HER2 or **B** for the heavy chain, move the slider and choose **Copy ID**. The copied text identifies the PDB entry, author chain and residue, including insertion codes. **Local link** reopens the selection on the same running server. On another computer, start the same preview and append the query beginning with `?` to its address.
 
 [View the residue screen](docs/assets/structure-view.png) · [Therapeutic examples (CSV)](web/public/atlas/therapeutic-examples.csv) · [Coordinate sources](web/public/structures/atlas/SOURCES.md)
@@ -88,6 +90,8 @@ npm run dev -- --host 127.0.0.1 --strictPort
 ```
 
 Open [127.0.0.1:3000](http://127.0.0.1:3000/). Open a structure or choose **Compare** for C098 / C099. Both paths use bundled data and leave the saved project alone. **Reset example** discards temporary changes. In the local build, choose [My workspace](http://127.0.0.1:3000/?workspace=1) to open your own data. **Menu → Export JSON** saves a Web data copy. Opening JSON uses the dataset’s defaults. Reloading the same dataset can restore the last selection and plots in the same browser when storage and Web Crypto are available. The Web app does not open desktop `.ais` files.
+
+In **My workspace**, dropping a PDB file opens the same review as the import dialog. Check the chain and choose **Experimental** or **Predicted** only when the source is known. Both are user declarations. Older local PDB imports that were automatically tagged Experimental open as **Unknown** until their source is verified. Keep the original project when moving between app versions.
 
 #### Follow a selection across panes
 

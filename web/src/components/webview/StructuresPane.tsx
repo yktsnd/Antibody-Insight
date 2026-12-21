@@ -16,6 +16,7 @@ import {
   type SequenceToPdbMapping,
 } from '../../domain/structuralAlignment';
 import { boundStructure } from '../../domain/candidateSelection';
+import { structureOriginLabel } from '../../domain/webviewData';
 import { alignSequences, mappedPosition } from '../../domain/alignment';
 import {
   KD_HYDROPATHY,
@@ -100,6 +101,11 @@ const aa3To1: Record<string, string> = {
   PRO: 'P', SER: 'S', THR: 'T', TRP: 'W', TYR: 'Y', VAL: 'V', MSE: 'M',
 };
 const proteinAtoms = { model: 0, predicate: (atom: $3Dmol.AtomSpec) => Boolean(aa3To1[atom.resn ?? '']) };
+const originBadge = (binding: StructureBinding) => {
+  const short = binding.origin === 'Experimental' ? 'EXP' : binding.origin === 'Predicted' ? 'PRED'
+    : binding.origin === 'Example' ? 'EXAMPLE' : 'Unknown';
+  return binding.originDeclared && binding.origin !== 'Unknown' ? `${short} · user` : short;
+};
 export const StructuresPane: React.FC<StructuresPaneProps> = ({
   project,
   component,
@@ -320,7 +326,7 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
   const contextCallback = useRef(onStructureContext);
   contextCallback.current = onStructureContext;
   const structureContext = primaryBinding && primaryPdbText && activeStructureResidue
-    ? `${primaryBinding.label} · ${primaryBinding.origin} · ${primaryBinding.chain}:${activeStructureResidue.resiKey} (${activeStructureResidue.aa1})`
+    ? `${primaryBinding.label} · ${structureOriginLabel(primaryBinding)} · ${primaryBinding.chain}:${activeStructureResidue.resiKey} (${activeStructureResidue.aa1})`
     : '';
   useEffect(() => { contextCallback.current?.(structureContext); }, [structureContext]);
   useEffect(() => () => { contextCallback.current?.(''); }, []);
@@ -958,12 +964,14 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
               {isAtlas && showAssembly ? ` · ${parsedPrimary?.chains.length ?? 0} protein chains` : ''}
               <span
                 className="inline-block ml-1 px-1 rounded text-[9px] font-bold tracking-wide"
+                title={structureOriginLabel(primaryBinding)}
+                aria-label={structureOriginLabel(primaryBinding)}
                 style={{
                   background: primaryBinding.origin === 'Experimental' ? 'var(--exp)' : primaryBinding.origin === 'Predicted' ? 'var(--ext)' : 'var(--ref)',
                   color: primaryBinding.origin === 'Experimental' ? 'var(--exp-fg)' : primaryBinding.origin === 'Predicted' ? 'var(--ext-fg)' : 'var(--ref-fg)',
                 }}
               >
-                {primaryBinding.origin === 'Experimental' ? 'EXP' : primaryBinding.origin === 'Predicted' ? 'PRED' : 'EXAMPLE'}
+                {originBadge(primaryBinding)}
               </span>
             </div>
           )}
@@ -1053,12 +1061,14 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
               {compareBinding.resolution ? ` · ${compareBinding.resolution}` : ''}
               <span
                 className="inline-block ml-1 px-1 rounded text-[9px] font-bold tracking-wide"
+                title={structureOriginLabel(compareBinding)}
+                aria-label={structureOriginLabel(compareBinding)}
                 style={{
                   background: compareBinding.origin === 'Experimental' ? 'var(--exp)' : compareBinding.origin === 'Predicted' ? 'var(--ext)' : 'var(--ref)',
                   color: compareBinding.origin === 'Experimental' ? 'var(--exp-fg)' : compareBinding.origin === 'Predicted' ? 'var(--ext-fg)' : 'var(--ref-fg)',
                 }}
               >
-                {compareBinding.origin === 'Experimental' ? 'EXP' : compareBinding.origin === 'Predicted' ? 'PRED' : 'EXAMPLE'}
+                {originBadge(compareBinding)}
               </span>
             </div>
             <div ref={overlayDivRef} id="overlayMolecule" className="mol-canvas" />

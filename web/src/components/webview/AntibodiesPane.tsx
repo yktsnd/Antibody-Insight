@@ -1,3 +1,5 @@
+import { ComparisonTable } from './ComparisonTable';
+import { comparisonRows, comparisonTsv } from '../../domain/comparisonRows';
 import { ChevronDown, ChevronRight, ArrowUp, ArrowDown, Ellipsis } from 'lucide-react';
 import { PaneActions, candidateType } from './PaneActions';
 import { t } from '../../workspaceText';
@@ -54,6 +56,9 @@ function shortComponentLabel(label: string): string {
 }
 
 interface AntibodiesPaneProps {
+  startWithValues?: boolean;
+  plotIndex?: number;
+  onPlotRow: (index:number, reference:boolean) => void;
   project: ProjectDataset;
   selectedComponentId: string;
   selectedCandidateId: string;
@@ -76,7 +81,7 @@ export const AntibodiesPane: React.FC<AntibodiesPaneProps> = ({
   project,
   selectedComponentId,
   selectedCandidateId,
-  compareCandidateId,
+  compareCandidateId, startWithValues, plotIndex, onPlotRow,
   visibleMetrics,
   onPreset,
   theme = 'light',
@@ -186,8 +191,11 @@ export const AntibodiesPane: React.FC<AntibodiesPaneProps> = ({
   };
 
   const metrics = useMemo(() => [...new Set(project.measurements.map(row => row.metric))], [project.measurements]);
+  const [showValues, setShowValues] = useState(!!startWithValues);
+  const comparison = useMemo(() => showValues ? comparisonRows(project, selectedCandidateId, compareCandidateId, tapReference) : null,
+    [showValues, project, selectedCandidateId, compareCandidateId, tapReference]);
   const presets = {
-    developability: metrics.filter(name => /aggrega|\bagg\b|\bKD\b|affinity|IC50|EC50|SAP\b|TAP\b|hydropathy|charge|solubility|\bpI\b/i.test(name)),
+    developability: metrics.filter(name => /total cdr length|viscosity|thermal stability|sasa|aggrega|\bagg\b|\bKD\b|affinity|IC50|EC50|SAP\b|TAP\b|hydropathy|charge|solubility|\bpI\b/i.test(name)),
     expression: metrics.filter(name => /yield|titer|titre|purity|monomer|endotoxin|expression|recovery/i.test(name)),
     quality: metrics.filter(name => /\bCAI\b|\bGC\b|restriction|identity|length|codon|sequence|mismatch/i.test(name)),
     all: metrics,
@@ -209,10 +217,10 @@ export const AntibodiesPane: React.FC<AntibodiesPaneProps> = ({
       })]);
     }
     const safeCell = (cell: string) => cell.replace(/[\t\r\n]+/g, ' ').replace(/^(\s*[=+@-])/, "'$1");
-    const content = lines.map(row => row.map(safeCell).join('\t')).join('\r\n');
+    const content = comparison ? comparisonTsv(comparison) : lines.map(row => row.map(safeCell).join('\t')).join('\r\n');
     const link = document.createElement('a');
     link.href = URL.createObjectURL(new Blob([content], { type: 'text/tab-separated-values;charset=utf-8' }));
-    link.download = project.id + '-candidates.tsv';
+    link.download = project.id + (comparison ? '-comparison.tsv' : '-candidates.tsv');
     link.click();
     window.setTimeout(() => URL.revokeObjectURL(link.href), 1000);
   }
@@ -223,18 +231,24 @@ export const AntibodiesPane: React.FC<AntibodiesPaneProps> = ({
         <h1 id="antibodiesTitle">
           Antibodies <small>{project.candidates.length}</small>
         </h1>
-        <button
+        <button type="button" className="btn-ghost" aria-pressed={showValues}
+          title="Compare candidate values and sources" onClick={()=>setShowValues(!showValues)}>
+          {showValues ? 'Candidates' : 'Values'}
+        </button>
+        {!showValues && <button
           type="button"
           className="btn-ghost"
           onClick={onOpenColumns}
           title="Choose visible table columns"
         >
           {t('columns')}
-        </button>
+        </button>}
         <PaneActions id="antibodies" isMaximized={isMaximized} onToggleMaximize={onToggleMaximize}
           onExport={exportTable} exportLabel={t('exportTable')} />
       </div>
 
+      {comparison ? <ComparisonTable data={comparison} color={id=>colorIndexById.get(id) ?? palette[0]}
+        plotIndex={plotIndex} onPlot={onPlotRow} onRecords={onOpenRecords} /> : <>
       <div className="candidate-filter-row">
         <select aria-label={t('preset')} title={t('preset')} value={current ?? ''}
           onChange={event => {
@@ -464,7 +478,7 @@ export const AntibodiesPane: React.FC<AntibodiesPaneProps> = ({
                         {obs.unit && (
                           <span className="text-[11px] text-[var(--secondary)]">{obs.unit}</span>
                         )}
-                        {verdict ? (
+                        {verdict && (
                           <span
                             className={`ml-1 text-[10.5px] font-semibold ${
                               isOutlier ? 'text-[var(--diff-mark)]' : 'text-[var(--accent)]'
@@ -473,9 +487,8 @@ export const AntibodiesPane: React.FC<AntibodiesPaneProps> = ({
                           >
                             {isOutlier ? '!' : ''}P{verdict.percentile}
                           </span>
-                        ) : (
-                          <span className={`provenance ${obs.kind}`}>{obs.kind}</span>
                         )}
+                        <span className={`provenance ${obs.kind}`}>{obs.kind}</span>
                       </td>
                     );
                   })}
@@ -485,6 +498,7 @@ export const AntibodiesPane: React.FC<AntibodiesPaneProps> = ({
           </tbody>
         </table>
       </div>
+    </>}
     </section>
   );
 };

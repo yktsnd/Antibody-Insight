@@ -1,0 +1,20 @@
+.comparison-scroll{overflow:auto;min-height:0;flex:1;padding-bottom:6px}
+.comparison-values{width:100%;table-layout:fixed;border-collapse:separate;border-spacing:0;font-size:12px;font-variant-numeric:tabular-nums}
+.comparison-values th,.comparison-values td{overflow-wrap:anywhere;padding:6px 4px;text-align:left;vertical-align:middle}
+.comparison-values thead th{position:sticky;top:0;z-index:1;background:var(--subtle);font-size:12px}
+.comparison-values thead th:first-child{width:37%}
+.comparison-values thead th:last-child{width:34px}
+.comparison-values i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:4px}
+.comparison-values tbody>tr:first-child>*{border-top:1px solid var(--line)}
+.comparison-values small,.comparison-scroll>small,.comparison-values td>span{font-size:11px;color:var(--secondary);font-weight:400}
+.comparison-values small{display:block;line-height:1.4}
+.comparison-values td>small{font-weight:600;color:var(--accent)}
+.comparison-values .current-metric{background:var(--chrome)}
+.comparison-values .comparison-ref{font-size:11px;color:var(--accent);padding:0 5px 6px}
+.comparison-values .comparison-detail{font-size:12px;line-height:1.6;background:var(--subtle);padding:8px}
+.comparison-values button.btn-ghost.metric-source{display:flex;white-space:normal;text-align:left;font:inherit;max-width:100%;padding:0;gap:2px;height:auto}
+.metric-source svg{flex:none}
+.comparison-values button.btn-ghost.metric-source span{min-width:0;overflow-wrap:anywhere}
+.comparison-values td:last-child button.btn-ghost{padding:4px}
+.comparison-scroll>small{display:block;padding:7px 4px;border-top:1px solid var(--line)}
+@container (max-width:400px){.comparison-values thead th{font-size:11px}}

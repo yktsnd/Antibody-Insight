@@ -44,6 +44,7 @@ import {
   isProjectDataset,
   makeAntibodyDerivedMetrics,
   measurementCsv,
+  normalizeStructureOrigins,
 } from './domain/webviewData';
 import type {
   BookmarkItem,
@@ -52,6 +53,7 @@ import type {
   MeasurementObservation,
   NumberingScheme,
   PaneId,
+  PdbImportOrigin,
   ProjectDataset,
   SequenceComponent,
   SequenceKind,
@@ -69,7 +71,7 @@ function loadSavedProject(): ProjectDataset {
     const raw = exampleOnly ? null : localStorage.getItem(PROJECT_STORAGE_KEY);
     if (raw) {
       const parsed: unknown = JSON.parse(raw);
-      if (isProjectDataset(parsed)) return parsed;
+      if (isProjectDataset(parsed)) return normalizeStructureOrigins(parsed);
     }
   } catch {
     // ignore storage errors
@@ -132,6 +134,7 @@ function Workbench() {
     return yRow < 0 ? undefined : { xRow: -1, yRow, plotStyle: 'dist', measureMode: 'SD',
       profileScope: 'tap', logX: false, logY: false, showTapOverlay: true };
   });
+  const [plotGeneration, setPlotGeneration] = useState(0);
   const [projectGeneration, setProjectGeneration] = useState(0);
   const [selectedComponentId, setSelectedComponentId] = useState(
     project.defaultComponentId
@@ -249,7 +252,7 @@ function Workbench() {
       const serializable: ProjectDataset = {
         ...project,
         structures: project.structures
-          .filter((s) => !s.pdbUrl.startsWith('mem://'))
+          .filter((s) => !s.pdbUrl.startsWith('mem://') || Boolean(s.embeddedPdb))
       };
       if (!exampleOnly) localStorage.setItem(PROJECT_STORAGE_KEY, JSON.stringify(serializable));
     } catch {
@@ -298,6 +301,7 @@ function Workbench() {
   }, [activeComponent, position, scheme]);
 
   const loadProjectDataset = (next: ProjectDataset, view?: WorkspaceSelection) => {
+    next = normalizeStructureOrigins(next);
     datasetOpened.current = true;
     setProject(next);
     setProjectGeneration((generation) => generation + 1);
@@ -672,6 +676,7 @@ function Workbench() {
     const files = Array.from(e.dataTransfer.files);
     if (files.length === 0) return;
 
+    let pendingPdb = false;
     for (const file of files) {
       const lower = file.name.toLowerCase();
       const text = await file.text();
@@ -688,36 +693,25 @@ function Workbench() {
       } else if (lower.endsWith('.csv') || lower.endsWith('.tsv')) {
         importMeasurementsPayload(text);
       } else if (lower.endsWith('.pdb') || lower.endsWith('.ent')) {
+        if (pendingPdb) {
+          setStatusMessage('Review one PDB at a time in Import.');
+          continue;
+        }
         const parsed = parsePdbText(text);
         if (parsed.chains.length === 0) {
           setStatusMessage(`No polymer chains found in ${file.name}`);
           continue;
         }
-        const chain =
-          parsed.chains.includes(activeComponent.chainRole ?? 'H')
-            ? (activeComponent.chainRole ?? 'H')
-            : parsed.chains[0] ?? 'A';
-        const memUrl = `mem://drop-${Date.now()}-${file.name}`;
         const label = file.name.replace(/\.(pdb|ent)$/i, '');
-        setCustomPdbCache((prev) => ({ ...prev, [memUrl]: text }));
-        setProject((prev) => ({
-          ...prev,
-          structures: [
-            ...prev.structures.filter((s) => s.componentId !== activeComponent.id),
-            {
-              id: `str-drop-${Date.now()}`,
-              candidateId: activeComponent.candidateId,
-              componentId: activeComponent.id,
-              label,
-              pdbUrl: memUrl,
-              origin: 'Experimental',
-              chain,
-              defaultStyle: 'Cartoon',
-              embeddedPdb: text,
-            },
-          ],
-        }));
-        setStatusMessage(`Loaded ${file.name} (${chain})`);
+        pendingPdb = true;
+        setDialog({
+          type: 'import',
+          pdbComponentId: activeComponent.kind === 'AA' ? activeComponent.id : undefined,
+          pdbText: text,
+          pdbLabel: label,
+          pdbChain: parsed.chains.length === 1 ? parsed.chains[0] : '',
+        });
+        setStatusMessage(`Review PDB origin and chain for ${file.name}`);
       } else if (lower.endsWith('.fasta') || lower.endsWith('.fa') || lower.endsWith('.txt')) {
         const entries = parseFastaText(text);
         if (entries.length === 0) continue;
@@ -1108,6 +1102,15 @@ function Workbench() {
               <PaneFrame id="antibodies" theme={theme} onMessage={setStatusMessage} onCandidate={handleSelectCandidate}>
                 <AntibodiesPane
                   key={projectGeneration}
+                  startWithValues={tapExample}
+                  plotIndex={plotView?.yRow}
+                  onPlotRow={(index,reference) => {
+                    setSelectedMetric(project.measurements[index].metric);
+                    setPlotView({xRow:-1, yRow:index, plotStyle:reference?'dist':'bar',
+                      measureMode:'SD', profileScope:'tap', logX:false, logY:false, showTapOverlay:reference});
+                    setPlotGeneration(n=>n+1);
+                    focusPane('plots');
+                  }}
                   project={project}
                   selectedComponentId={activeComponent.id}
                   selectedCandidateId={activeComponent.candidateId}
@@ -1199,7 +1202,7 @@ function Workbench() {
             <div className={currentPane === 'plots' ? "workspace-slot current" : "workspace-slot"} style={{ gridColumn: maximizedPane ? '1' : '1', gridRow: maximizedPane ? '1' : '3', minWidth: 0, minHeight: 0, display: 'flex' }}>
               <PaneFrame id="plots" theme={theme} onMessage={setStatusMessage} onCandidate={handleSelectCandidate}>
                 <PlotsPane
-                  key={projectGeneration}
+                  key={projectGeneration+'-'+plotGeneration}
                   project={project}
                   selectedCandidateId={activeComponent.candidateId}
                   selectedMetric={selectedMetric}
@@ -1654,7 +1657,7 @@ function Workbench() {
         onImportMeasurements={(text) => {
           importMeasurementsPayload(text);
         }}
-        onImportPdb={(componentId, label, chain, pdbText) => {
+        onImportPdb={(componentId, label, chain, pdbText, origin: PdbImportOrigin) => {
           const comp = project.components.find((c) => c.id === componentId);
           if (!comp) return;
           const parsedPdb = parsePdbText(pdbText);
@@ -1674,7 +1677,8 @@ function Workbench() {
                 componentId,
                 label,
                 pdbUrl: memUrl,
-                origin: 'Experimental',
+                origin,
+                originDeclared: origin !== 'Unknown',
                 chain,
                 defaultStyle: 'Cartoon',
                 embeddedPdb: pdbText,

@@ -1,11 +1,13 @@
 import React, { useMemo, useState } from 'react';
 import { parseFastaText } from '../../domain/sequenceTools';
+import { parsePdbText } from '../../domain/structuralAlignment';
 import { getMetricGlossaryEntry, isIndividualMeasurement } from '../../domain/webviewData';
 import type {
   BookmarkItem,
   CandidateRecord,
   MeasurementObservation,
   PaneId,
+  PdbImportOrigin,
   ProjectDataset,
   SequenceComponent,
   SequenceKind,
@@ -15,7 +17,7 @@ import type {
 
 export type ActiveDialog =
   | { type: 'example' }
-  | { type: 'import'; pdbComponentId?: string }
+  | { type: 'import'; pdbComponentId?: string; pdbText?: string; pdbLabel?: string; pdbChain?: string }
   | { type: 'columns' }
   | { type: 'view' }
   | { type: 'records' }
@@ -55,7 +57,7 @@ interface WebViewDialogsProps {
     rawText: string
   ) => void;
   onImportGenBank: (candidateId: string, text: string) => void;
-  onImportPdb: (componentId: string, label: string, chain: string, pdbText: string) => void;
+  onImportPdb: (componentId: string, label: string, chain: string, pdbText: string, origin: PdbImportOrigin) => void;
   onImportMeasurements: (text: string) => void;
 }
 
@@ -107,6 +109,7 @@ export const WebViewDialogs: React.FC<WebViewDialogsProps> = ({
   const [importLabel, setImportLabel] = useState('Imported chain');
   const [importMolKind, setImportMolKind] = useState<'auto' | SequenceKind>('auto');
   const [importChain, setImportChain] = useState('H');
+  const [importOrigin, setImportOrigin] = useState<PdbImportOrigin>('Unknown');
   const [importText, setImportText] = useState('');
 
   // Candidate details state
@@ -126,6 +129,7 @@ export const WebViewDialogs: React.FC<WebViewDialogsProps> = ({
       );
     }
     if (dialog?.type === 'import') {
+      setImportOrigin('Unknown');
       setCandManuallyPicked(false);
       setImportCandId((prev) =>
         prev === '__auto__' || project.candidates.some((c) => c.id === prev)
@@ -133,10 +137,12 @@ export const WebViewDialogs: React.FC<WebViewDialogsProps> = ({
           : (project.candidates[0]?.id ?? '__auto__')
       );
       const aaComps = project.components.filter((c) => c.kind === 'AA');
-      if (dialog.pdbComponentId && aaComps.some(c => c.id === dialog.pdbComponentId)) {
+      if (dialog.pdbText !== undefined || (dialog.pdbComponentId && aaComps.some(c => c.id === dialog.pdbComponentId))) {
         setImportKind('pdb');
-        setImportCompId(dialog.pdbComponentId);
-        setImportText('');
+        setImportCompId(aaComps.some(c => c.id === dialog.pdbComponentId) ? dialog.pdbComponentId! : '');
+        setImportText(dialog.pdbText ?? '');
+        if (dialog.pdbLabel !== undefined) setImportLabel(dialog.pdbLabel);
+        if (dialog.pdbChain !== undefined) setImportChain(dialog.pdbChain);
         return;
       }
       setImportCompId((prev) =>
@@ -146,6 +152,16 @@ export const WebViewDialogs: React.FC<WebViewDialogsProps> = ({
       );
     }
   }, [dialog, project.note, project.candidates, project.components, project.defaultMetric, project.defaultComponentId, allMetrics]);
+
+  const pdbChains = useMemo(() =>
+    dialog?.type === 'import' && importKind === 'pdb' && importText.trim()
+      ? parsePdbText(importText).chains : [],
+  [dialog, importKind, importText]);
+
+  React.useEffect(() => {
+    if (importKind !== 'pdb') return;
+    setImportChain(current => pdbChains.includes(current) ? current : pdbChains.length === 1 ? pdbChains[0] : '');
+  }, [importKind, pdbChains]);
 
   const parsedFastaPreview = useMemo(() => {
     if (dialog?.type !== 'import' || importKind !== 'fasta') return [];
@@ -264,7 +280,7 @@ export const WebViewDialogs: React.FC<WebViewDialogsProps> = ({
                 <button
                   type="button"
                   aria-pressed={importKind === 'pdb'}
-                  onClick={() => setImportKind('pdb')}
+                  onClick={() => { setImportKind('pdb'); setImportOrigin('Unknown'); }}
                 >
                   PDB
                 </button>
@@ -284,6 +300,7 @@ export const WebViewDialogs: React.FC<WebViewDialogsProps> = ({
                       const f = e.target.files?.[0];
                       if (!f) return;
                       const lower = f.name.toLowerCase();
+                      setImportOrigin('Unknown');
                       setImportLabel(f.name.replace(/\.[^.]+$/, ''));
                       if (lower.endsWith('.pdb') || lower.endsWith('.ent')) setImportKind('pdb');
                       else if (lower.endsWith('.gb') || lower.endsWith('.gbk') || lower.endsWith('.genbank')) setImportKind('gb');
@@ -376,6 +393,7 @@ export const WebViewDialogs: React.FC<WebViewDialogsProps> = ({
                       value={importCompId}
                       onChange={(e) => setImportCompId(e.target.value)}
                     >
+                      <option value="">Choose component…</option>
                       {project.components
                         .filter((c) => c.kind === 'AA')
                         .map((c) => {
@@ -398,12 +416,23 @@ export const WebViewDialogs: React.FC<WebViewDialogsProps> = ({
                   </label>
                   <label className="grid gap-1 min-w-0">
                     <span>Chain</span>
-                    <input
+                    <select
                       className="w-full min-w-0"
                       value={importChain}
-                      maxLength={2}
-                      onChange={(e) => setImportChain(e.target.value.toUpperCase() || 'A')}
-                    />
+                      onChange={(e) => setImportChain(e.target.value)}
+                    >
+                      <option value="">Choose chain…</option>
+                      {pdbChains.map(chain => <option key={chain} value={chain}>{chain}</option>)}
+                    </select>
+                  </label>
+                  <label className="grid gap-1 min-w-0">
+                    <span>Structure origin</span>
+                    <select value={importOrigin} onChange={e => setImportOrigin(e.target.value as PdbImportOrigin)}>
+                      <option value="Unknown">Unknown</option>
+                      <option value="Experimental">Experimental</option>
+                      <option value="Predicted">Predicted</option>
+                    </select>
+                    <small>Choose only if you know the origin.</small>
                   </label>
                 </div>
               )}
@@ -450,6 +479,7 @@ export const WebViewDialogs: React.FC<WebViewDialogsProps> = ({
                   className="btn-primary"
                   disabled={
                     !importText.trim() ||
+                    (importKind === 'pdb' && (!importCompId || !pdbChains.includes(importChain))) ||
                     (importKind === 'fasta' && (parsedFastaPreview.length === 0 || needsFastaType))
                   }
                   onClick={() => {
@@ -473,7 +503,7 @@ export const WebViewDialogs: React.FC<WebViewDialogsProps> = ({
                       setImportText('');
                       onClose();
                     } else {
-                      onImportPdb(importCompId, importLabel, importChain, importText);
+                      onImportPdb(importCompId, importLabel, importChain, importText, importOrigin);
                       setImportText('');
                       onClose();
                     }
