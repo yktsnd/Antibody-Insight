@@ -172,6 +172,14 @@ try {
     assert.match(await page.locator('#projectTitle').innerText(),/Trastuzumab/);
   };
   await withBrowser(async (page,menu,saved) => {
+    await page.goto(origin+'/?pdb=1IGT&chain=B&residue=100H');
+    const readout = page.locator('#structureContext');
+    await readout.filter({hasText:'PDB B:100H Y · PDB numbering 97→100H'}).waitFor();
+    assert.equal(await page.getByLabel('Observed residue',{exact:true}).inputValue(),'102');
+    if (process.env.JUMP_EVIDENCE) await page.screenshot({path:process.env.JUMP_EVIDENCE});
+    await page.locator('.atlas-residues button').filter({hasText:'G97'}).click();
+    await readout.filter({hasText:'PDB B:97 G · PDB numbering 97→100H'}).waitFor();
+    checks.push('author numbering jump across adjacent observed residues');
     await page.goto(origin+'/?pdb=1N8Z&chain=A&residue=12');
     await openCopy(page);
     copyUrl = page.url();

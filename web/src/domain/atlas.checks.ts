@@ -6,7 +6,7 @@ import { workspaceIdentity, restoreWorkspaceSelection } from './workspaceSelecti
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import test from 'node:test';
-import { atlasProject, entries } from './atlas';
+import { atlasProject, authorNumberJump, entries } from './atlas';
 
 const counts: Record<string, Record<string, number>> = {
   '1IGT':{A:214,B:444,C:214,D:444},'1IGY':{A:213,B:430,C:213,D:434},
@@ -25,6 +25,14 @@ test('atlas preserves observed author keys and excludes absent chains',()=>{
       const keys=new Set(pdb.split('\n').filter(l=>l.startsWith('ATOM') && l.slice(12,16).trim()==='CA' && l[21]===chain).map(l=>l.slice(22,27).trim()));
       assert.equal(observed.length,count,entry.id+chain);
       assert.deepEqual(observed,[...keys]);
+      const residues = parsed.residuesByChain[chain];
+      if (entry.id === '1IGT' && chain === 'B') {
+        assert.deepEqual(observed.slice(100,102),['97','100H']);
+        for (const pos of [101,102]) assert.equal(authorNumberJump(residues,pos),' · PDB numbering 97→100H');
+        for (const pos of [1, observed.indexOf('82C')+1, residues.length]) assert.equal(authorNumberJump(residues,pos),'');
+      }
+      if (entry.id === '1N8Z' && chain === 'C')
+        assert.equal(authorNumberJump(residues,102),' · PDB numbering 101→111');
     }
     assert.throws(()=>atlasProject(entry,'END'));
   }

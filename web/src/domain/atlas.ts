@@ -32,6 +32,17 @@ export function atlasProject(entry: AtlasEntry, pdb: string) {
 }
 
 
+// Adjacent observed residues may have nonconsecutive author numbers.
+// This describes labels only. It cannot establish how many residues are missing.
+export function authorNumberJump(residues: { resi:number; resiKey:string }[], position:number) {
+  const pairs = [];
+  for (const i of [position - 2, position - 1]) {
+    const a = residues[i], b = residues[i+1];
+    if (a && b && b.resi - a.resi > 1) pairs.push(a.resiKey + '→' + b.resiKey);
+  }
+  return pairs.length ? ' · PDB numbering ' + pairs.join(', ') : '';
+}
+
 export function atlasColor(project:ProjectDataset, chain:string) {
   const index=project.structures.findIndex(binding=>binding.chain===chain);
   return ['#14847e','#69bfaf',project.structures.length===4?'#38789e':'#e29a42','#76b7db'][index] ?? '#8995a1';

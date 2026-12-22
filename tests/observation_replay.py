@@ -87,6 +87,7 @@ def verify_handoff(out, evidence=False):
             expect(page.locator("#pos")).to_have_value(str(position))
             expect(page.locator("#identity")).to_contain_text("Light · A")
             expect(page.locator(".sequence-meta")).to_contain_text("Observed Cα only")
+            expect(page.locator(".studio-context-position")).to_contain_text(f"Computed IMGT {position} · FR1")
             expect(page.locator("#coordinate")).to_contain_text(
                 f"Chain A · {position} · sequence {position}", timeout=20000)
             expect(page.locator(f'[title="Active position {position}"][aria-pressed=true]')).to_have_text(residue)
@@ -159,6 +160,30 @@ def verify_handoff(out, evidence=False):
             result[name] = run(path, out, False, exercise=exercise, observation_exports=True)
         (out / "handoff.json").write_text(json.dumps(result), encoding="utf8")
         return result
+
+
+def verify_number_jump(out, evidence=False):
+    """Two adjacent observed positions can have nonconsecutive author labels."""
+    with tempfile.TemporaryDirectory() as tmp:
+        path = Path(tmp) / "Numbering.ais"
+        atlas.create(path, "1IGT")
+
+        def exercise(page, pid):
+            expect(page.locator("#coordinate")).to_contain_text("Chain B", timeout=20000)
+            for position, key, aa in [(101, "97", "G"), (102, "100H", "Y"), (1, "1", "E")]:
+                page.locator("#pos").fill(str(position))
+                page.locator("#pos").press("Tab")
+                coord = page.locator("#coordinate")
+                expect(coord).to_contain_text(f"Chain B · {key} · sequence {position}")
+                expect(page.locator(f'[title="Active position {position}"][aria-pressed=true]')).to_have_text(aa)
+                if position == 1:
+                    expect(coord).not_to_contain_text("PDB numbering")
+                    continue
+                expect(coord).to_contain_text("PDB numbering 97→100H")
+                if position == 102 and evidence:
+                    page.screenshot(path=out / "numbering.png")
+
+        return run(path, out, False, exercise=exercise)
 
 
 def verify_reference(out, evidence=False):
@@ -302,6 +327,7 @@ if __name__ == "__main__":
     args = parser.parse_args()
     result = {"selection": verify(args.output, args.evidence),
               "handoff": verify_handoff(args.output, args.evidence),
+              "numbering": verify_number_jump(args.output, args.evidence),
               "reference": verify_reference(args.output, args.evidence),
               "axes": verify_axes(args.output, args.evidence)}
     (args.output / "observation.json").write_text(json.dumps(result), encoding="utf8")

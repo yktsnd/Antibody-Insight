@@ -1812,6 +1812,16 @@ function structureSAPColor(data,track){
     return positionMetricColor(byPosition.get(position),minimum,maximum);
   };
 }
+// Author labels need not be consecutive. A jump does not establish missing residues.
+function authorNumberJump(mapping,index){
+  const pairs=[];
+  for(const i of [index-1,index]){
+    const a=mapping[i],b=mapping[i+1];
+    if(a&&b&&b[0]-a[0]>1)pairs.push(String(a[0])+(a[1]||"")+"→"+b[0]+(b[1]||""));
+  }
+  return pairs.length?" · PDB numbering "+pairs.join(", "):"";
+}
+
 function highlight(){
   if(!viewer || !fixedModel || !coordinates)return;
   const data=coordinates, mode=by("style").value.toLowerCase();
@@ -1853,6 +1863,7 @@ function highlight(){
   by("coordinate").textContent=(r ? "Chain "+data.chain+" · "+r[0]+r[1]+" · sequence "+view.position :
     data.mapping.length ? "Chain "+data.chain+" · sequence "+view.position+" · "+
       (outsideDeposited?"not in deposited construct":"no observed coordinates") : "Sequence correspondence unavailable");
+  if(detail.observed_ca_only && r)by("coordinate").textContent+=authorNumberJump(data.mapping,view.position-1);
   by("coordinate").textContent+=rangeLabel;
   if(movingModel){
     const moving=overlayFit.moving, shown=view.overlays?.[view.model]?.shown!==false;

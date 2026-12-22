@@ -269,12 +269,13 @@ updateActiveContext=function(){
   const codon=studioLinkedCodon();if(codon)labels.push(codon);
   const scheme=view.numberingScheme||"imgt",numbered=numberedCache.get(scheme+"|"+detail.id);
   const residue=numbered?.domains?.flatMap(d=>d.residues).find(r=>r.position===view.position);
-  if(residue)labels.push(scheme.toUpperCase()+" "+residue.label+" · "+residue.region);
+  if(residue)labels.push((detail.observed_ca_only?"Computed ":"")+scheme.toUpperCase()+" "+residue.label+" · "+residue.region);
   if(studioStructureFocus&&coordinates)labels.push(coordinates.filename+" · "+coordinates.origin);
   const author=coordinates?.mapping?.[view.position-1];
   if(studioStructureFocus&&author)labels.push("Chain "+coordinates.chain+":"+author[0]+(author[1]||""));
   const location=node("span",labels.join(" · "));location.className="studio-context-position";
-  location.title="Selected sequence position, numbering and available source coordinates";
+  location.title=["Selected sequence position, numbering and available source coordinates",
+    residue && numbered.method].filter(Boolean).join(" · ");
   const extra=[...context.querySelectorAll(".active-feature")];
   context.replaceChildren(active,...(compare?.candidate?[comparison]:[]),location,...extra);
   context.title=[active.textContent,comparison.textContent,location.textContent].filter(Boolean).join(" | ");

@@ -1,5 +1,5 @@
 import type { PanelCapture } from '../../domain/observationCard';
-import { atlasColor } from '../../domain/atlas';
+import { atlasColor, authorNumberJump } from '../../domain/atlas';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import * as $3Dmol from '3dmol';
 import { Network } from 'lucide-react';
@@ -328,8 +328,10 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
   };
   const contextCallback = useRef(onStructureContext);
   contextCallback.current = onStructureContext;
+  const numberJump = isAtlas && primaryBinding && activeStructureResidue && parsedPrimary
+    ? authorNumberJump(parsedPrimary.residuesByChain[primaryBinding.chain], position) : '';
   const structureContext = primaryBinding && primaryPdbText && activeStructureResidue
-    ? `${primaryBinding.label} · ${structureOriginLabel(primaryBinding)} · ${primaryBinding.chain}:${activeStructureResidue.resiKey} (${activeStructureResidue.aa1})`
+    ? `${primaryBinding.label} · ${structureOriginLabel(primaryBinding)} · ${primaryBinding.chain}:${activeStructureResidue.resiKey} (${activeStructureResidue.aa1})` + numberJump
     : '';
   useEffect(() => { contextCallback.current?.(structureContext); }, [structureContext]);
   useEffect(() => () => { contextCallback.current?.(''); }, []);
@@ -1013,6 +1015,7 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
                     {isAtlas ? 'PDB ' : ''}{primaryBinding.chain}:{activeResiKey}
                   </strong>{' '}
                   {isAtlas ? activeStructureResidue?.aa1 : `${activeAa}${position}`}
+                  {numberJump}
                   {activeStructureResidue && activeStructureResidue.aa1 !== activeAa
                     ? ` · PDB ${activeStructureResidue.aa1}` : ''}
                   {isMutatedPos ? ` · Δ${compareAa}→${activeAa}` : ''}
