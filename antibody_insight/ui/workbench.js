@@ -107,7 +107,7 @@ async function initializeSmartState() {
     }
     view.metric = bestKey;
     by("metric").value = bestKey;
-    drawPlot();
+    // drawPlot will be called by select() below
   }
 
   // 3. Select first candidate's first protein sequence; prefer AA over DNA
@@ -204,6 +204,8 @@ async function setProject(data) {
   window.designUI?.setProject(data);
   window.libraryUI?.setHeaderTitle();
   by("import").disabled = by("note").disabled = by("bookmarks").disabled = by("addReference").disabled = !data;
+  if(by("exportSnapshot"))by("exportSnapshot").disabled=!data;
+  if(by("openExampleAsProject"))by("openExampleAsProject").disabled=Boolean(data);
   by("export").disabled = true; by("exportDataCsv").disabled = !data;
   by("featureSpaceToggle").disabled=by("calculateCdrFeature").disabled=!data;
   if(by("aaindexSourceFile"))by("aaindexSourceFile").disabled=!data;
@@ -231,7 +233,8 @@ window.projectUI = {
     await pendingSave;
     await save();
     await pendingSave;
-  }
+  },
+  getSearchIndex: () => ({project, metricGroups, select}),
 };
 async function openProject(mode) {
   await pendingSave;

@@ -704,15 +704,73 @@ action("previousMatch",()=>moveMotif(-1));
     if(event.target===dialog)closeCommandPalette();
   });
 
-  // TODO: Populate results on input
-  // input.addEventListener("input", () => { populateResults(input.value); });
-  // function populateResults(query) {
-  //   results.replaceChildren();
-  //   // Search candidates, metrics, components, commands
-  //   // For each match, create a .command-item button with label and .command-hint
-  // }
+  // Keyboard navigation in results
+  dialog.addEventListener("keydown",event=>{
+    const items=[...results.querySelectorAll(".command-item")];
+    if(!items.length)return;
+    const focused=results.querySelector(".command-item:focus");
+    const idx=items.indexOf(focused);
+    if(event.key==="ArrowDown"){event.preventDefault();(items[idx+1]||items[0]).focus();}
+    else if(event.key==="ArrowUp"){event.preventDefault();(items[idx-1]||items[items.length-1]).focus();}
+  });
 
-  console.log("Command palette registered (Ctrl+K / Cmd+K). Search not yet implemented.");
+  function buildSearchIndex(){
+    const entries=[];
+    const ctx=window.projectUI?.getSearchIndex?.();
+    const proj=ctx?.project;
+    const groups=ctx?.metricGroups||[];
+    const selectFn=ctx?.select;
+    if(!proj)return entries;
+    // Candidates
+    for(const c of proj.candidates||[]){
+      entries.push({label:c.label,hint:"Candidate",action:()=>{
+        const comp=proj.components?.find(co=>co.candidate===c.id&&co.kind==="AA")||
+                    proj.components?.find(co=>co.candidate===c.id);
+        if(comp&&selectFn)selectFn(comp.id).catch(()=>{});
+      }});
+    }
+    // Components (sequences/structures)
+    for(const co of proj.components||[]){
+      const cand=proj.candidates?.find(c=>c.id===co.candidate);
+      entries.push({label:co.label+(cand?" · "+cand.label:""),hint:co.kind==="AA"?"Protein":co.kind==="DNA"?"DNA":"Sequence",action:()=>{
+        if(selectFn)selectFn(co.id).catch(()=>{});
+      }});
+    }
+    // Metrics
+    for(const [key,rows] of groups){
+      const row=rows[0];
+      if(!row)continue;
+      entries.push({label:row.metric+(row.unit?" ("+row.unit+")"):"",hint:row.kind||"Metric",action:()=>{
+        const sel=document.getElementById("metric");
+        if(sel){sel.value=key;sel.dispatchEvent(new Event("change"));}
+      }});
+    }
+    return entries;
+  }
+
+  function populateResults(query){
+    results.replaceChildren();
+    const q=query.trim().toLowerCase();
+    if(!q)return;
+    const entries=buildSearchIndex();
+    const matches=entries.filter(e=>e.label.toLowerCase().includes(q)).slice(0,12);
+    for(const entry of matches){
+      const btn=document.createElement("button");
+      btn.className="command-item";
+      btn.type="button";
+      const main=document.createElement("span");
+      main.textContent=entry.label;
+      const hint=document.createElement("span");
+      hint.className="command-hint";
+      hint.textContent=entry.hint;
+      btn.append(main,hint);
+      btn.addEventListener("click",()=>{entry.action();closeCommandPalette();});
+      results.appendChild(btn);
+    }
+  }
+
+  input.addEventListener("input",()=>populateResults(input.value));
+  console.log("Command palette registered (Ctrl+K / Cmd+K).");
 })();
 
 // ── Drop zones ──────────────────────────────────────────────────────────────
