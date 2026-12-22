@@ -201,16 +201,20 @@ class Desktop:
         self._ai_workbook_pending = None
         return result
 
+    def structure_examples(self):
+        from .atlas import EXAMPLES
+        return [dict(id=code, group=group, title=title)
+                for code, (group, title, _) in EXAMPLES.items()]
+
     def open_example_as_project(self, example_id):
-        """Create a new project from a structure example. Placeholder for future implementation."""
-        # TODO: Copy example data into a new project, open it
-        # Steps:
-        #   1. Validate example_id against available gallery entries in EXAMPLES
-        #   2. Prompt user for a save location via self._choose()
-        #   3. Create a new .ais project at that location
-        #   4. Copy example structures, sequences, and measurements into the new project
-        #   5. Open the newly created project
-        raise NotImplementedError("Feature planned: open structure example as a new project starting point.")
+        from . import atlas
+        if not isinstance(example_id, str) or example_id not in atlas.EXAMPLES:
+            raise ValueError("Unknown structure example.")
+        file = self._choose(True, ("Antibody Insight project (*.ais)",), example_id + ".ais")
+        if file is None:
+            return None
+        atlas.create(file, example_id)
+        return self._activate_project(file)
 
     def export_observation_card(self):
         """Export 4-pane workspace as a single PNG with provenance footer. Placeholder."""
@@ -286,6 +290,9 @@ class Desktop:
             if mode == "example":
                 from .example import populate
                 populate(file)
+        return self._activate_project(file)
+
+    def _activate_project(self, file):
         project.summary(file)
         self._close_pane_windows()
         with self._lock:

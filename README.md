@@ -69,6 +69,8 @@ Clone the repository or choose **Code → Download ZIP** on GitHub. Extract the 
 
 ### Windows desktop
 
+**Menu → New from structure…** starts a separate `.ais` from one of the ten [structure examples](docs/structure-examples.md). Choose a new filename, then use **Import** to add your own records. Sequence positions count residues with observed Cα coordinates. Check the author chain and residue number in Structures.
+
 Use the desktop for local `.ais` projects, recorded sources, notes and bookmarks. The CD20 walkthrough above was captured in the desktop source UI. With Python 3.12 and Microsoft Edge WebView2 installed, run these from the repository root in PowerShell:
 
 ```powershell

@@ -3654,6 +3654,35 @@ function renderPreview(result){
   }
   by("confirm").hidden=false;
 }
+action("openExampleAsProject", async () => {
+  const select = by("atlasEntry");
+  select.replaceChildren();
+  const groups = new Map();
+  for (const entry of await api().structure_examples()) {
+    if (!groups.has(entry.group)) {
+      const group = document.createElement("optgroup");
+      group.label = entry.group;
+      groups.set(entry.group, group);
+      select.append(group);
+    }
+    groups.get(entry.group).append(new Option(entry.id + " · " + entry.title, entry.id));
+  }
+  by("atlasDialog").showModal();
+});
+action("atlasCreate", async () => {
+  const button = by("atlasCreate");
+  button.disabled = true;
+  try {
+    await pendingSave;
+    const data = await api().open_example_as_project(by("atlasEntry").value);
+    if (data) {
+      by("atlasDialog").close();
+      await setProject(data);
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
 action("projectTitle",()=>openProject("example"));action("newProject",()=>openProject("new"));action("openProject",()=>openProject("open"));action("example",()=>openProject("example"));
 action("filter",drawTree,"input");action("metric",()=>{view.metric=by("metric").value;view.includeConditionMismatch=false;const axes=prepareAxes();drawTree();drawPlot();return Promise.all([axes,save()]);},"change");
 action("xMetric",()=>{view.xMetric=by("xMetric").value;if(view.xMetric)view.plotStyle="bar";const result=refreshComparison();drawTree();drawPlot();return Promise.all([result,save()]);},"change");
