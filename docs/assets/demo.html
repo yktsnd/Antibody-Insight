@@ -1,0 +1,937 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Antibody Insight — Demo</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0f172a;
+    --surface: #1e293b;
+    --surface2: #263348;
+    --border: #334155;
+    --ink: #e2e8f0;
+    --secondary: #94a3b8;
+    --accent: #4f46e5;
+    --teal: #0d9488;
+    --amber: #d97706;
+    --rose: #e11d48;
+    --selected-bg: #312e81;
+    --selected-border: #6366f1;
+    --tap-normal: rgba(13,148,136,0.09);
+    --tap-tail: rgba(217,119,6,0.09);
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  /* ── Header ── */
+  header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 0 16px;
+    height: 42px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+
+  .logo {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 700;
+    font-size: 15px;
+    letter-spacing: -0.3px;
+  }
+
+  .logo-mark {
+    width: 26px;
+    height: 26px;
+    background: linear-gradient(135deg, var(--accent), var(--teal));
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 13px;
+    font-weight: 900;
+    color: #fff;
+  }
+
+  .menu-items {
+    display: flex;
+    gap: 2px;
+    margin-left: 8px;
+  }
+
+  .menu-item {
+    padding: 4px 10px;
+    font-size: 12px;
+    color: var(--secondary);
+    border-radius: 4px;
+    cursor: pointer;
+  }
+
+  .menu-item:hover { background: var(--surface2); color: var(--ink); }
+
+  .header-spacer { flex: 1; }
+
+  .header-btn {
+    padding: 4px 10px;
+    font-size: 11px;
+    border-radius: 5px;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--secondary);
+    cursor: pointer;
+  }
+
+  /* ── Summary bar ── */
+  .summary-bar {
+    padding: 4px 16px;
+    font-size: 11px;
+    color: var(--secondary);
+    background: #131e35;
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .summary-dot {
+    width: 5px; height: 5px;
+    border-radius: 50%;
+    background: var(--teal);
+    display: inline-block;
+  }
+
+  /* ── 4-pane grid ── */
+  .workspace {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: 1fr 1fr;
+    gap: 1px;
+    flex: 1;
+    background: var(--border);
+    min-height: 0;
+  }
+
+  .pane {
+    background: var(--bg);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    min-height: 0;
+  }
+
+  .pane-header {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 12px 6px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--secondary);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    flex-shrink: 0;
+  }
+
+  .pane-icon { font-size: 12px; }
+
+  .pane-controls {
+    margin-left: auto;
+    display: flex;
+    gap: 4px;
+  }
+
+  .pane-btn {
+    padding: 2px 7px;
+    font-size: 10px;
+    border-radius: 3px;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--secondary);
+    cursor: pointer;
+    text-transform: none;
+    font-weight: 400;
+    letter-spacing: 0;
+  }
+
+  .pane-btn.active {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+  }
+
+  /* ── Antibodies pane ── */
+  .cand-table {
+    flex: 1;
+    overflow-y: auto;
+    padding: 6px 0;
+  }
+
+  .cand-row {
+    display: grid;
+    grid-template-columns: 20px 1fr 52px 52px 52px;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 12px;
+    cursor: pointer;
+    border-left: 3px solid transparent;
+    transition: background 0.15s, border-color 0.15s;
+    font-size: 12px;
+  }
+
+  .cand-row:hover { background: var(--surface2); }
+
+  .cand-row.selected {
+    background: var(--selected-bg);
+    border-left-color: var(--selected-border);
+  }
+
+  .cand-dot {
+    width: 10px; height: 10px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  .cand-name { font-weight: 500; }
+
+  .cand-val {
+    text-align: right;
+    color: var(--secondary);
+    font-variant-numeric: tabular-nums;
+    font-size: 11px;
+  }
+
+  .cand-val.selected { color: var(--ink); }
+
+  .col-header {
+    display: grid;
+    grid-template-columns: 20px 1fr 52px 52px 52px;
+    gap: 6px;
+    padding: 4px 12px;
+    font-size: 10px;
+    color: var(--secondary);
+    border-bottom: 1px solid var(--border);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+
+  .col-header span:not(:first-child) { text-align: right; }
+
+  /* ── Plots pane ── */
+  .plot-area {
+    flex: 1;
+    padding: 12px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-height: 0;
+  }
+
+  .chart-wrap {
+    flex: 1;
+    position: relative;
+    min-height: 0;
+  }
+
+  .tap-bg {
+    position: absolute;
+    top: 0; bottom: 0;
+    background: var(--tap-normal);
+    border-left: 1px dashed rgba(13,148,136,0.3);
+    border-right: 1px dashed rgba(13,148,136,0.3);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .tap-tail-left {
+    position: absolute;
+    top: 0; bottom: 0;
+    background: var(--tap-tail);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .tap-tail-right {
+    position: absolute;
+    top: 0; bottom: 0;
+    background: var(--tap-tail);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .chart-bars {
+    position: absolute;
+    bottom: 24px;
+    left: 0; right: 0;
+    top: 0;
+    display: flex;
+    align-items: flex-end;
+    gap: 10px;
+    padding: 0 20px;
+    z-index: 1;
+  }
+
+  .bar-group {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .bar {
+    width: 100%;
+    border-radius: 3px 3px 0 0;
+    transition: opacity 0.4s, filter 0.4s, height 0.6s;
+    position: relative;
+  }
+
+  .bar-label {
+    font-size: 10px;
+    color: var(--secondary);
+    text-align: center;
+    white-space: nowrap;
+  }
+
+  .bar-val {
+    position: absolute;
+    top: -16px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 10px;
+    color: var(--secondary);
+    white-space: nowrap;
+    transition: color 0.4s, font-weight 0.4s;
+  }
+
+  .bar.dimmed { opacity: 0.3; }
+  .bar.highlighted { filter: brightness(1.3); }
+  .bar-val.highlighted { color: var(--ink); font-weight: 600; }
+
+  .chart-y-axis {
+    position: absolute;
+    left: 0; top: 0; bottom: 24px;
+    width: 20px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    font-size: 9px;
+    color: var(--secondary);
+    padding: 2px 0;
+    z-index: 1;
+  }
+
+  .chart-x-axis {
+    position: absolute;
+    bottom: 0;
+    left: 20px; right: 0;
+    height: 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-around;
+    font-size: 10px;
+    color: var(--secondary);
+    z-index: 1;
+  }
+
+  .tap-label {
+    position: absolute;
+    top: 4px;
+    font-size: 9px;
+    color: rgba(13,148,136,0.7);
+    z-index: 2;
+    pointer-events: none;
+  }
+
+  .tap-verdict {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 8px;
+    background: var(--surface);
+    border-radius: 5px;
+    font-size: 11px;
+    border: 1px solid var(--border);
+    transition: opacity 0.4s;
+  }
+
+  .verdict-badge {
+    padding: 1px 6px;
+    border-radius: 3px;
+    font-weight: 600;
+    font-size: 10px;
+  }
+
+  .verdict-normal { background: rgba(13,148,136,0.15); color: #2dd4bf; border: 1px solid rgba(13,148,136,0.3); }
+  .verdict-border { background: rgba(217,119,6,0.15); color: #fbbf24; border: 1px solid rgba(217,119,6,0.35); }
+
+  /* ── Sequence pane ── */
+  .seq-area {
+    flex: 1;
+    padding: 12px;
+    overflow-y: auto;
+    font-family: 'Cascadia Code', 'Fira Mono', 'Courier New', monospace;
+    font-size: 12px;
+    line-height: 1.8;
+  }
+
+  .seq-label {
+    font-size: 10px;
+    color: var(--secondary);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    margin-bottom: 6px;
+    font-family: system-ui, sans-serif;
+  }
+
+  .seq-line {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1px;
+    margin-bottom: 10px;
+  }
+
+  .res {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 16px;
+    height: 20px;
+    border-radius: 2px;
+    font-size: 11px;
+    color: var(--secondary);
+    transition: background 0.4s, color 0.4s, transform 0.4s;
+  }
+
+  .res.cdr { color: var(--teal); }
+  .res.cdr3 { color: #22d3ee; font-weight: 600; }
+  .res.selected-res {
+    background: var(--accent);
+    color: #fff;
+    transform: scale(1.2);
+    font-weight: 700;
+  }
+
+  .seq-info {
+    font-family: system-ui, sans-serif;
+    font-size: 11px;
+    color: var(--secondary);
+    padding: 6px 10px;
+    background: var(--surface);
+    border-radius: 4px;
+    border: 1px solid var(--border);
+    transition: opacity 0.4s;
+    opacity: 0;
+  }
+
+  .seq-info.visible { opacity: 1; }
+
+  /* ── Structure pane ── */
+  .struct-area {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    padding: 16px;
+    position: relative;
+  }
+
+  .struct-placeholder {
+    width: 100%;
+    flex: 1;
+    max-height: 160px;
+    background: radial-gradient(ellipse at 40% 40%, #1a2a4a, #0f172a);
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .struct-molecule {
+    position: relative;
+    width: 120px;
+    height: 100px;
+  }
+
+  .ribbon {
+    position: absolute;
+    border-radius: 20px;
+    opacity: 0.6;
+    transition: opacity 0.4s;
+  }
+
+  .ribbon-1 { width: 70px; height: 14px; background: var(--accent); top: 20px; left: 10px; transform: rotate(-15deg); }
+  .ribbon-2 { width: 55px; height: 14px; background: var(--accent); top: 50px; left: 30px; transform: rotate(10deg); opacity: 0.45; }
+  .ribbon-3 { width: 40px; height: 14px; background: var(--teal); top: 10px; left: 55px; transform: rotate(30deg); opacity: 0.5; }
+
+  .cdr3-loop {
+    position: absolute;
+    width: 32px; height: 20px;
+    border: 2.5px solid var(--teal);
+    border-radius: 50%;
+    top: 35px; left: 55px;
+    opacity: 0;
+    transition: opacity 0.4s, border-color 0.4s;
+  }
+
+  .cdr3-loop.visible { opacity: 1; }
+  .cdr3-loop.selected { border-color: var(--accent); box-shadow: 0 0 8px rgba(79,70,229,0.5); }
+
+  .res-dot {
+    position: absolute;
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: var(--accent);
+    top: 40px; left: 70px;
+    opacity: 0;
+    transition: opacity 0.4s;
+    box-shadow: 0 0 6px var(--accent);
+  }
+
+  .res-dot.visible { opacity: 1; }
+
+  .struct-label {
+    font-size: 11px;
+    color: var(--secondary);
+    text-align: center;
+    transition: color 0.4s;
+  }
+
+  .struct-label span {
+    display: block;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--ink);
+    margin-top: 2px;
+    min-height: 16px;
+    transition: color 0.4s;
+  }
+
+  .struct-label span.highlight { color: #818cf8; }
+
+  .struct-badge {
+    padding: 3px 10px;
+    background: rgba(79,70,229,0.15);
+    border: 1px solid rgba(99,102,241,0.3);
+    border-radius: 4px;
+    font-size: 11px;
+    color: #a5b4fc;
+    opacity: 0;
+    transition: opacity 0.5s;
+  }
+
+  .struct-badge.visible { opacity: 1; }
+
+  /* ── Status bar ── */
+  .status-bar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 4px 16px;
+    background: var(--surface);
+    border-top: 1px solid var(--border);
+    font-size: 10px;
+    color: var(--secondary);
+    flex-shrink: 0;
+  }
+
+  .status-dot { width: 5px; height: 5px; border-radius: 50%; background: var(--teal); }
+
+  /* ── Tooltip ── */
+  .tooltip {
+    position: fixed;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    padding: 5px 9px;
+    font-size: 11px;
+    pointer-events: none;
+    z-index: 100;
+    opacity: 0;
+    transition: opacity 0.2s;
+    white-space: nowrap;
+  }
+
+  /* scrollbar */
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+</style>
+</head>
+<body>
+
+<!-- Header -->
+<header>
+  <div class="logo">
+    <div class="logo-mark">Ab</div>
+    Antibody Insight
+  </div>
+  <div class="menu-items">
+    <div class="menu-item">File</div>
+    <div class="menu-item">View</div>
+    <div class="menu-item">Snapshots</div>
+  </div>
+  <div class="header-spacer"></div>
+  <button class="header-btn">TAP-2 (664)</button>
+  <button class="header-btn" style="border-color: var(--accent); color: #a5b4fc;">Export</button>
+</header>
+
+<!-- Summary bar -->
+<div class="summary-bar">
+  <span class="summary-dot"></span>
+  5 candidates &nbsp;·&nbsp; 3 have Tm values &nbsp;·&nbsp; 2 structures &nbsp;·&nbsp; TAP-2 overlay active
+</div>
+
+<!-- 4-pane workspace -->
+<div class="workspace">
+
+  <!-- Pane 1: Antibodies -->
+  <div class="pane">
+    <div class="pane-header">
+      <span class="pane-icon">🧫</span> Antibodies
+      <div class="pane-controls">
+        <button class="pane-btn active">All</button>
+        <button class="pane-btn">Bookmarks</button>
+      </div>
+    </div>
+    <div class="col-header">
+      <span></span><span>Name</span><span>Tm (°C)</span><span>Agg %</span><span>PSR</span>
+    </div>
+    <div class="cand-table" id="candTable">
+      <div class="cand-row" data-id="A" onclick="selectCandidate('A')">
+        <div class="cand-dot" style="background:#6366f1"></div>
+        <div class="cand-name">mAb-A</div>
+        <div class="cand-val">71.2</div>
+        <div class="cand-val">1.8</div>
+        <div class="cand-val">0.31</div>
+      </div>
+      <div class="cand-row" data-id="B" onclick="selectCandidate('B')">
+        <div class="cand-dot" style="background:#0d9488"></div>
+        <div class="cand-name">mAb-B</div>
+        <div class="cand-val">68.5</div>
+        <div class="cand-val">3.2</div>
+        <div class="cand-val">0.44</div>
+      </div>
+      <div class="cand-row" data-id="C" onclick="selectCandidate('C')">
+        <div class="cand-dot" style="background:#f59e0b"></div>
+        <div class="cand-name">mAb-C</div>
+        <div class="cand-val">—</div>
+        <div class="cand-val">2.1</div>
+        <div class="cand-val">0.27</div>
+      </div>
+      <div class="cand-row" data-id="D" onclick="selectCandidate('D')">
+        <div class="cand-dot" style="background:#ec4899"></div>
+        <div class="cand-name">mAb-D</div>
+        <div class="cand-val">73.8</div>
+        <div class="cand-val">0.9</div>
+        <div class="cand-val">0.19</div>
+      </div>
+      <div class="cand-row" data-id="E" onclick="selectCandidate('E')">
+        <div class="cand-dot" style="background:#8b5cf6"></div>
+        <div class="cand-name">mAb-E</div>
+        <div class="cand-val">69.1</div>
+        <div class="cand-val">4.6</div>
+        <div class="cand-val">0.58</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Pane 2: Plots -->
+  <div class="pane">
+    <div class="pane-header">
+      <span class="pane-icon">📊</span> Plots
+      <div class="pane-controls">
+        <button class="pane-btn active">Bar</button>
+        <button class="pane-btn">Box</button>
+        <button class="pane-btn">Dist</button>
+      </div>
+    </div>
+    <div class="plot-area">
+      <!-- Metric selector row -->
+      <div style="display:flex;gap:6px;align-items:center;flex-shrink:0">
+        <span style="font-size:11px;color:var(--secondary)">Metric:</span>
+        <button class="pane-btn active" style="font-size:11px">Agg 40°C (%)</button>
+        <button class="pane-btn" style="font-size:11px">Tm (°C)</button>
+        <button class="pane-btn" style="font-size:11px">PSR score</button>
+        <div style="flex:1"></div>
+        <span style="font-size:10px;color:rgba(13,148,136,0.7)">▌ TAP-2</span>
+      </div>
+
+      <div class="chart-wrap" id="chartWrap">
+        <!-- TAP zones (positioned via JS after render) -->
+        <div class="tap-tail-left" id="tapTailL" style="left:0%;width:10%"></div>
+        <div class="tap-bg" id="tapNorm" style="left:10%;width:72%"></div>
+        <div class="tap-tail-right" id="tapTailR" style="left:82%;right:0%"></div>
+        <div class="tap-label" id="tapLabelL" style="left:1%">P5</div>
+        <div class="tap-label" id="tapLabelR" style="left:84%">P95</div>
+
+        <div class="chart-y-axis">
+          <span>5</span><span>4</span><span>3</span><span>2</span><span>1</span><span>0</span>
+        </div>
+        <div class="chart-bars" id="chartBars">
+          <!-- bars injected by JS -->
+        </div>
+        <div class="chart-x-axis" id="chartXAxis">
+          <!-- labels injected by JS -->
+        </div>
+      </div>
+
+      <div class="tap-verdict" id="tapVerdict" style="opacity:0.4">
+        <span class="verdict-badge verdict-normal">✓ Normal</span>
+        <span style="font-size:11px;color:var(--ink)" id="verdictText">Select a candidate</span>
+        <span style="font-size:10px;color:var(--secondary)">5–95%: 0.8–4.1 %</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Pane 3: Sequences -->
+  <div class="pane">
+    <div class="pane-header">
+      <span class="pane-icon">🔬</span> Sequences
+      <div class="pane-controls">
+        <button class="pane-btn active">IMGT</button>
+        <button class="pane-btn">Kabat</button>
+      </div>
+    </div>
+    <div class="seq-area" id="seqArea">
+      <div class="seq-label">Heavy chain — VH</div>
+      <div class="seq-line" id="seqVH"></div>
+      <div class="seq-label" style="margin-top:4px">CDR3 region</div>
+      <div class="seq-line" id="seqCDR3"></div>
+      <div class="seq-info" id="seqInfo">
+        H52 · Ala → at CDR3 position 8 of 11 · mAb-C heavy chain
+      </div>
+    </div>
+  </div>
+
+  <!-- Pane 4: Structures -->
+  <div class="pane">
+    <div class="pane-header">
+      <span class="pane-icon">🧬</span> Structures
+      <div class="pane-controls">
+        <button class="pane-btn active">Cartoon</button>
+        <button class="pane-btn">Surface</button>
+        <button class="pane-btn">Stick</button>
+      </div>
+    </div>
+    <div class="struct-area">
+      <div class="struct-placeholder">
+        <div class="struct-molecule">
+          <div class="ribbon ribbon-1"></div>
+          <div class="ribbon ribbon-2"></div>
+          <div class="ribbon ribbon-3"></div>
+          <div class="cdr3-loop" id="cdr3Loop"></div>
+          <div class="res-dot" id="resDot"></div>
+        </div>
+        <span style="position:absolute;bottom:8px;right:10px;font-size:9px;color:var(--secondary)">3Dmol.js viewer</span>
+      </div>
+      <div class="struct-label">
+        Selected structure
+        <span id="structLabel">—</span>
+      </div>
+      <div class="struct-badge" id="structBadge">CDR3 residue H52 selected</div>
+    </div>
+  </div>
+
+</div>
+
+<!-- Status bar -->
+<div class="status-bar">
+  <div class="status-dot"></div>
+  <span id="statusText">mAb-C.pdb loaded · 214 residues · VH/VL complex</span>
+  <span style="margin-left:auto">worktree-antibody-insight-future · 2026-12-22</span>
+</div>
+
+<script>
+  // ── Data ──────────────────────────────────────────────
+  const candidates = [
+    { id:'A', name:'mAb-A', color:'#6366f1', agg:1.8, tm:71.2, psr:0.31 },
+    { id:'B', name:'mAb-B', color:'#0d9488', agg:3.2, tm:68.5, psr:0.44 },
+    { id:'C', name:'mAb-C', color:'#f59e0b', agg:2.1, tm:null, psr:0.27 },
+    { id:'D', name:'mAb-D', color:'#ec4899', agg:0.9, tm:73.8, psr:0.19 },
+    { id:'E', name:'mAb-E', color:'#8b5cf6', agg:4.6, tm:69.1, psr:0.58 },
+  ];
+
+  const vhSeq = 'EVQLVESGGGLVQPGGSLRLSCAAS';
+  const cdr1   = 'GFTFS';
+  const fw2    = 'WYQQKPGKAPKLLIY';
+  const cdr2   = 'SASYR';
+  const fw3    = 'YSGSGSGTDFTLTISSLQPEDFATYYC';
+  const cdr3   = 'ARHYDYGSSDY';
+  const fw4    = 'WGQGTLVTVSS';
+
+  // ── Render sequence ───────────────────────────────────
+  function renderSeq(lineId, seq, seqClass, selectedIdx) {
+    const el = document.getElementById(lineId);
+    el.innerHTML = '';
+    for (let i = 0; i < seq.length; i++) {
+      const span = document.createElement('span');
+      span.className = 'res ' + (seqClass || '');
+      if (i === selectedIdx) span.classList.add('selected-res');
+      span.textContent = seq[i];
+      el.appendChild(span);
+    }
+  }
+
+  renderSeq('seqVH', vhSeq + cdr1 + fw2.slice(0,8), '', -1);
+  renderSeq('seqCDR3', cdr3, 'cdr3', -1);
+
+  // ── Render chart bars ─────────────────────────────────
+  const maxAgg = Math.max(...candidates.map(c => c.agg));
+  const chartBars = document.getElementById('chartBars');
+  const chartXAxis = document.getElementById('chartXAxis');
+
+  candidates.forEach(c => {
+    const pct = (c.agg / (maxAgg * 1.2)) * 100;
+    const group = document.createElement('div');
+    group.className = 'bar-group';
+
+    const bar = document.createElement('div');
+    bar.className = 'bar';
+    bar.id = 'bar-' + c.id;
+    bar.style.height = pct + '%';
+    bar.style.background = c.color;
+
+    const val = document.createElement('div');
+    val.className = 'bar-val';
+    val.id = 'barval-' + c.id;
+    val.textContent = c.agg.toFixed(1);
+
+    bar.appendChild(val);
+    group.appendChild(bar);
+    chartBars.appendChild(group);
+
+    const xl = document.createElement('span');
+    xl.textContent = c.name;
+    xl.style.fontSize = '10px';
+    xl.style.color = c.color;
+    chartXAxis.appendChild(xl);
+  });
+
+  // ── Selection ─────────────────────────────────────────
+  let currentId = null;
+
+  function selectCandidate(id) {
+    currentId = id;
+    const c = candidates.find(x => x.id === id);
+
+    // Antibodies pane
+    document.querySelectorAll('.cand-row').forEach(row => {
+      row.classList.toggle('selected', row.dataset.id === id);
+    });
+
+    // Plot bars
+    candidates.forEach(x => {
+      const bar = document.getElementById('bar-' + x.id);
+      const val = document.getElementById('barval-' + x.id);
+      if (x.id === id) {
+        bar.classList.remove('dimmed');
+        bar.classList.add('highlighted');
+        val.classList.add('highlighted');
+      } else {
+        bar.classList.add('dimmed');
+        bar.classList.remove('highlighted');
+        val.classList.remove('highlighted');
+      }
+    });
+
+    // Verdict strip
+    const v = document.getElementById('tapVerdict');
+    v.style.opacity = '1';
+    const badge = v.querySelector('.verdict-badge');
+    const txt = document.getElementById('verdictText');
+    if (c.agg < 0.8 || c.agg > 4.1) {
+      badge.className = 'verdict-badge verdict-border';
+      badge.textContent = '⚠ 5% Tail';
+    } else {
+      badge.className = 'verdict-badge verdict-normal';
+      badge.textContent = '✓ Normal';
+    }
+    txt.textContent = `${c.name} ${c.agg.toFixed(1)} %`;
+
+    // Sequence pane
+    if (id === 'C') {
+      renderSeq('seqVH', vhSeq + cdr1 + fw2.slice(0,8), '', -1);
+      renderSeq('seqCDR3', cdr3, 'cdr3', 7); // H52 ~ index 7
+      document.getElementById('seqInfo').classList.add('visible');
+    } else {
+      renderSeq('seqVH', vhSeq + cdr1 + fw2.slice(0,8), '', -1);
+      renderSeq('seqCDR3', cdr3, 'cdr3', -1);
+      document.getElementById('seqInfo').classList.remove('visible');
+    }
+
+    // Structure pane
+    const loop = document.getElementById('cdr3Loop');
+    const dot  = document.getElementById('resDot');
+    const lbl  = document.getElementById('structLabel');
+    const badge2 = document.getElementById('structBadge');
+
+    if (id === 'C') {
+      loop.classList.add('visible');
+      loop.classList.add('selected');
+      dot.classList.add('visible');
+      lbl.textContent = 'mAb-C.pdb · H-chain';
+      lbl.classList.add('highlight');
+      badge2.classList.add('visible');
+    } else {
+      loop.classList.add('visible');
+      loop.classList.remove('selected');
+      dot.classList.remove('visible');
+      lbl.textContent = `${c.name} · H-chain`;
+      lbl.classList.remove('highlight');
+      badge2.classList.remove('visible');
+    }
+
+    document.getElementById('statusText').textContent =
+      `${c.name} selected · Agg ${c.agg}% · ${c.tm ? 'Tm ' + c.tm + '°C' : 'Tm not measured'} · PSR ${c.psr}`;
+  }
+
+  // ── Auto-animate ──────────────────────────────────────
+  // After 1.5s: select mAb-A
+  // After 3s:   select mAb-C (the star)
+  // After 6s:   cycle through others
+  // After 10s:  back to C
+
+  const sequence = [
+    { delay: 1500, id: 'A' },
+    { delay: 3000, id: 'C' },
+    { delay: 7000, id: 'B' },
+    { delay: 9000, id: 'D' },
+    { delay: 11000, id: 'C' },
+    { delay: 15000, id: 'E' },
+    { delay: 17000, id: 'C' },
+  ];
+
+  sequence.forEach(({ delay, id }) => setTimeout(() => selectCandidate(id), delay));
+
+  // Loop after 21s
+  setTimeout(() => {
+    // restart loop
+    sequence.forEach(({ delay, id }) => setTimeout(() => selectCandidate(id), delay + 21000));
+  }, 500);
+
+</script>
+</body>
+</html>
