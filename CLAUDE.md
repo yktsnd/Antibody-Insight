@@ -1,0 +1,152 @@
+# Antibody Insight — Development Guide for AI Agents
+
+## What this product is
+
+A desktop+web scientific workbench for antibody research. Researchers open local `.ais` files (SQLite) and navigate 4 linked panes — Antibodies, Plots, Sequences, Structures — to compare candidates by their own judgment. No cloud, no accounts, no auto-ranking.
+
+**Core value:** Plot point → candidate → CDR3 on sequence → that residue on 3D structure — all linked, all honest about missing data and provenance.
+
+## Architecture at a glance
+
+```
+Desktop (Python 3.12 + pywebview/WebView2)
+├── antibody_insight/
+│   ├── desktop.py        — pywebview bridge, all api() calls from JS land here
+│   ├── project.py         — SQLite schema, candidates, measurements, bookmarks
+│   ├── imports.py         — file parsers (FASTA, CSV, PDB, GenBank, Excel)
+│   ├── alignment.py       — pairwise sequence alignment, IMGT/Kabat numbering
+│   ├── structures.py      — PDB/mmCIF coordinate processing
+│   ├── references.py      — reference distribution management (TAP-2 etc.)
+│   ├── comparison.py      — candidate-vs-candidate value comparison
+│   ├── feature_space.py   — PCA feature space
+│   ├── sap.py             — static SAP calculation
+│   └── ui/
+│       ├── index.html     — single-page layout: 4 panes + Design + Library + Assistant
+│       ├── workbench.js   — central state: view object, setProject(), select(), save()
+│       ├── workspace.js   — pane layout, theme, candidate colors, matrix selection
+│       ├── studio.js      — metric presets, column icons
+│       ├── assistant.js   — Ollama MCP chat bridge
+│       ├── workspace.css  — light/dark tokens, 4-layer color system
+│       └── vendor/        — Plotly, 3Dmol
+│
+Web (TypeScript + Vite)
+├── web/src/
+│   ├── domain/
+│   │   ├── webviewData.ts      — quantile, percentileRank, classifyTapValue
+│   │   ├── comparisonRows.ts   — comparison row generation, TSV export
+│   │   ├── localProjectStore.ts — IndexedDB persistence
+│   │   └── workspaceSelection.ts — browser selection state
+│   └── components/             — React UI components
+```
+
+## Key patterns
+
+### View state pipeline
+Any UI change → update `view` object → `save()` → queues `api().save_view(session, snapshot)` → SQLite.
+Bookmarks are JSON snapshots of `view`. Snapshots (.aisnap) extend this same mechanism.
+
+### Selection flow
+`select(id, restore, position, feature, compareWith, referenceSource)` drives all 4 panes:
+drawTree() → drawSequence() → clearModel()/drawModel() → drawPlot() → api().inspect()
+
+### Reference comparison flow
+UI selects reference key → `api().compare_reference()` → `references.compare()` → histogram bins + candidate pairs + quantiles.
+`classify_reference_value(sorted_values, value)` returns `{percentile, zone}`.
+
+### Desktop bridge
+`desktop.py` class `Desktop` is the pywebview bridge. All `api().*` calls from JavaScript execute methods here. File dialogs via `_choose(save, types, name)`. Exports via `_write_export()`.
+
+## Running and testing
+
+```powershell
+# Setup
+python -m venv .venv
+.venv\Scripts\pip install -r requirements-dev.txt
+
+# Run from source
+.\start.ps1
+
+# Tests (384 Python regression tests)
+.venv\Scripts\python.exe -B .\tests\run_suite.py
+
+# Web dev
+cd web && npm install && npm run dev
+
+# Build exe
+.\build.ps1
+```
+
+## Invariant rules — NEVER break these
+
+1. **Never fill missing data.** If a value is absent, show it as absent. Never invent values.
+2. **Never mix provenance.** Experimental, computed, and reference values stay visually distinct. Temporary comparison points get no candidate color.
+3. **Preserve units and conditions.** An import that drops units is rejected.
+4. **Never auto-rank.** The product shows differences; the researcher judges.
+5. **Keep data local.** No cloud sync, no external sends. Snapshots share view state, not data.
+6. **Don't modify confirmed requirements** without owner approval. Propose changes only.
+
+## Future roadmap (2026-12-22 design consensus)
+
+Eight features, ordered by priority. Features 1-5 are implementations; 6-8 have placeholders.
+
+### ① Temporary Comparison Point (Priority 1 — IMPLEMENTED)
+Input field on reference distribution view. Type a number → see percentile on distribution.
+No save, no backend change. Gray dashed marker, not candidate color.
+- Files: `workbench.js` (Plotly overlay), `index.html` (input field), `workspace.css`
+- Verify: `classifyTapValue` in `webviewData.ts`, `classify_reference_value` in `references.py`
+
+### ② Smart Initial State (Priority 2 — IMPLEMENTED)
+Non-empty 4 panes on project open. Summary bar: "5 candidates · 3 have Agg 40°C · 2 structures"
+- Files: `workbench.js` (`setProject` extension), `index.html` (summary bar), `workspace.css`
+- Rule: factual counts only, no interpretation. Any user action overrides.
+
+### ③ Structure Example → Project Starter (Priority 3 — STUB)
+"Open as project" button on structure gallery. Creates new project from example data.
+- Files: `desktop.py` (`open_example_as_project` stub), `index.html`
+
+### ④ Snapshot Sharing (Priority 4 — IMPLEMENTED)
+Export/import `.aisnap` JSON files (view state only, no data).
+- Files: `desktop.py` (`export_snapshot`, `import_snapshot`), `workbench.js`, `index.html`
+- Schema: `antibody-insight-snapshot/1` with projectId, state fields, summary string
+- Import verifies project identity. Mismatch = visible warning.
+
+### ⑤ Drop Zones (Priority 5 — IMPLEMENTED)
+Drag-and-drop files onto panes → triggers existing import flow.
+- Files: `workspace.js` (event handlers), `workspace.css` (visual feedback)
+- CSV → Antibodies/Plots, FASTA → Sequences, PDB/mmCIF → Structures
+- Drop replaces file chooser only — preview/confirm step is NOT skipped.
+
+### ⑥ Observation Card (Priority 6 — STUB)
+Export 4 panes as one PNG with provenance footer line.
+- Files: `desktop.py` (`export_observation_card` stub), `index.html` (menu item)
+
+### ⑦ Command Palette (Priority 7 — STUB)
+Ctrl+K opens search dialog for candidates, metrics, components, commands.
+- Files: `workspace.js` (keyboard listener), `index.html` (dialog), `workspace.css`
+
+### ⑧ LLM Navigation (Priority 8 — STUB)
+Natural language → workspace operations via MCP/Ollama.
+- Files: `assistant.js` (documented integration plan, `mapLlmResponseToOperations` stub)
+- Fallback: command palette (#7) when LLM is slow/unavailable.
+
+## Stop conditions (when to reconsider a feature)
+
+| Feature | Stop if... |
+|---------|-----------|
+| Temp comparison | Input field ignored after two UI placement attempts |
+| Smart initial | 4-pane simultaneous display is cognitive overload for newcomers |
+| Snapshots | Nobody shares them, or version mismatches break restoration |
+| Drop zones | File type ambiguity causes more confusion than file chooser |
+| LLM nav | Response > 5s, accuracy < 70%, or "buttons are faster" |
+
+## For Codex / next developer
+
+This branch (`worktree-antibody-insight-future`) contains the initial implementations and stubs described above. The design consensus document from the 4-Opus session is archived in `docs/future/`. All design decisions, including dissenting opinions and alternatives considered, are preserved there.
+
+**Start here:**
+1. Read this file and `GOAL.md`
+2. Run the test suite to verify nothing is broken
+3. Pick the next feature by priority
+4. Each feature has a "stop condition" — check it before investing deeply
+
+**The single most important fact:** This product has zero real users yet. Every feature above is a hypothesis. Build small, show early, reconsider if unused. The 384 regression tests and scientific honesty guarantees are the real assets — protect them above all.

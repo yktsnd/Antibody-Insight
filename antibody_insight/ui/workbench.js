@@ -93,6 +93,79 @@ function candidateTextSearchCorpus(candidate, parts) {
     ...Object.values(candidate.molecular_details||{}),...designText]
     .filter(value=>typeof value==="string").join("\n").toLowerCase();
 }
+// Smart initial state: auto-select a meaningful view when opening a fresh project.
+async function initializeSmartState() {
+  // 1. Expand all candidates in the tree
+  for (const el of by("tree").querySelectorAll("details.candidate")) el.open = true;
+
+  // 2. Auto-select the metric with data for the most candidates
+  if (metricGroups.length) {
+    let bestKey = metricGroups[0][0], bestCount = 0;
+    for (const [key, rows] of metricGroups) {
+      const count = new Set(rows.map(r => r.candidate)).size;
+      if (count > bestCount) { bestCount = count; bestKey = key; }
+    }
+    view.metric = bestKey;
+    by("metric").value = bestKey;
+    drawPlot();
+  }
+
+  // 3. Select first candidate's first protein sequence; prefer AA over DNA
+  const firstAA = project.components.find(c => c.kind === "AA");
+  const target = firstAA || project.components[0];
+  if (target) {
+    // Find a matching component from a different candidate for comparison
+    let compareWith = "";
+    if (project.candidates.length >= 2) {
+      const match = project.components.find(
+        c => c.kind === target.kind && c.candidate !== target.candidate && c.label === target.label
+      );
+      if (match) compareWith = match.id;
+    }
+    // 4. Use Cartoon style for structures (harmless if none exist)
+    view.style = "Cartoon";
+    await select(target.id, false, 1, null, compareWith);
+  } else {
+    msg("Select a component or import data.");
+  }
+}
+function updateSummaryBar() {
+  const bar = by("summaryBar");
+  if (!bar || !project) { if (bar) bar.hidden = true; return; }
+  const parts = [];
+
+  // Candidate count
+  const n = project.candidates.length;
+  parts.push(n + " candidate" + (n !== 1 ? "s" : ""));
+
+  // Most populated metric with candidate count
+  if (metricGroups.length) {
+    let bestLabel = "", bestCount = 0;
+    for (const [, rows] of metricGroups) {
+      const count = new Set(rows.map(r => r.candidate)).size;
+      if (count > bestCount) { bestCount = count; bestLabel = metricLabel(rows[0]); }
+    }
+    if (bestLabel && bestCount > 0) {
+      parts.push(bestCount + " have " + bestLabel + " values");
+    }
+  }
+
+  // Structure count from representatives (candidates with structures set)
+  const reps = project.representatives || {};
+  const structureCount = Object.keys(reps).length;
+  if (structureCount) parts.push(structureCount + " have structures");
+
+  // Sequence type summary
+  const aaComponents = project.components.filter(c => c.kind === "AA");
+  const dnaComponents = project.components.filter(c => c.kind === "DNA");
+  const typeParts = [];
+  if (aaComponents.length) typeParts.push(aaComponents.length + " protein sequence" + (aaComponents.length !== 1 ? "s" : ""));
+  if (dnaComponents.length) typeParts.push(dnaComponents.length + " DNA sequence" + (dnaComponents.length !== 1 ? "s" : ""));
+  if (typeParts.length) parts.push(typeParts.join(", "));
+
+  bar.textContent = parts.join(" \u00b7 ");
+  bar.hidden = !parts.length;
+}
 async function setProject(data) {
   const keepAaindexPanelOpen=by("aaindexCdrPanel")?.open===true;
   ticket++; refTicket++; modelTicket++; referenceTicket++;
@@ -140,7 +213,10 @@ async function setProject(data) {
   if (data && (nativeWindowId === "main" || detachedPaneId === "sequences")) await window.libraryUI?.refreshForProject();
   prepareMetric(); drawTree(); drawSequence(); clearModel(); drawPlot();
   if (data && selectedComponent()) await select(view.component, true);
+  else if (data && project.candidates.length) await initializeSmartState();
   else msg(data ? "Select a component or import data." : "Open a project or try the example.");
+  if (data) updateSummaryBar();
+  else { const bar = by("summaryBar"); if (bar) bar.hidden = true; }
   if (data && nativeWindowId === "main") {
     await api().sync_pane_windows(project.session, view.presentation?.poppedPanes || []);
   }
@@ -2517,6 +2593,23 @@ function profileClassify(sorted,value){
   const q05=plotQuantile(sorted,.05),q95=plotQuantile(sorted,.95);
   return {percentile,zone:value<sorted[0]||value>sorted[sorted.length-1]?"Flag":value<q05||value>q95?"Borderline":"Normal"};
 }
+/** Estimate a percentile from histogram bins and the reference summary. */
+function tempComparePercentile(bins,value,summary){
+  if(!bins.length||!Number.isFinite(value)||!summary?.n)return null;
+  if(value<summary.minimum)return {label:"< P1",zone:"flag"};
+  if(value>summary.maximum)return {label:"> P99",zone:"flag"};
+  const total=bins.reduce((s,b)=>s+b.count,0);
+  if(!total)return null;
+  let below=0;
+  for(const bin of bins){
+    if(value>=bin.right){below+=bin.count;}
+    else if(value>bin.left){below+=bin.count*(value-bin.left)/(bin.right-bin.left);break;}
+    else break;
+  }
+  const p=Math.max(1,Math.min(99,Math.round(100*below/total)));
+  const zone=value<summary.q05||value>summary.q95?"borderline":"normal";
+  return {label:"P"+p,zone};
+}
 async function drawProfilePlot(){
   const version=++plotTicket,session=project?.session,box=by("plot");
   renderedPlot=null;by("exportPlot").disabled=true;by("exportComparison").disabled=true;
@@ -2720,6 +2813,7 @@ function drawPlot(){
   const missingLane=by("plotMissing");
   if(missingLane){missingLane.replaceChildren();missingLane.hidden=true;}
   if(by("studioLogControl"))by("studioLogControl").hidden=true;
+  by("tempCompareValue").hidden=true;by("tempCompareLabel").hidden=true;by("tempCompareLabel").textContent="";
   if(view?.featureSpace){drawFeatureSpacePlot().catch(report);return;}
   if(view?.plotStyle==="profile"){drawProfilePlot().catch(report);return;}
   const metric=metricGroups.find(([key])=>key===view?.metric);
@@ -2805,6 +2899,24 @@ function drawPlot(){
         "Candidate values shown "+included+" · excluded "+excluded];
       renderedPlot={traces,layout,session,version,description,reference:true,
         candidates:points.map(point=>({name:point.name,value:point.x}))};
+    }
+    // Temporary comparison point — dashed gray vertical line and percentile label
+    const tempInput=by("tempCompareValue"),tempLabel=by("tempCompareLabel");
+    if(tempInput){
+      tempInput.hidden=false;
+      const tempVal=parseFloat(tempInput.value);
+      if(Number.isFinite(tempVal)&&bins.length&&result?.reference_summary){
+        const info=tempComparePercentile(bins,tempVal,result.reference_summary);
+        if(info){
+          const shapes=layout.shapes??=[];
+          shapes.push({type:"line",xref:"x",yref:"paper",x0:tempVal,x1:tempVal,y0:0,y1:1,
+            line:{color:themeColor("--secondary"),width:1.5,dash:"dash"},layer:"above"});
+          const annotations=layout.annotations??=[];
+          annotations.push({xref:"x",yref:"paper",x:tempVal,y:1.02,text:info.label,
+            showarrow:false,font:{size:11,color:themeColor("--secondary")},yanchor:"bottom"});
+          if(tempLabel){tempLabel.textContent=info.label;tempLabel.hidden=false;}
+        }else if(tempLabel){tempLabel.textContent="";tempLabel.hidden=true;}
+      }else if(tempLabel){tempLabel.textContent="";tempLabel.hidden=true;}
     }
   }else if(metric && view.xMetric){
     points=(comparison?.pairs||[]).filter(p=>p.included).map(p=>{
@@ -3743,6 +3855,7 @@ action("includeConditionMismatch",async()=>{
   view.includeConditionMismatch=by("includeConditionMismatch").checked;
   const result=refreshReference();await Promise.all([result,save()]);
 },"change");
+action("tempCompareValue",()=>drawPlot(),"input");
 action("referenceDetails",showReferenceDetails);
 action("saveReferencePackage",async()=>{
   const status=by("referenceSaveStatus");
@@ -3770,6 +3883,38 @@ action("confirm",async()=>{
   by("importDialog").close();packet=null;await setProject(data);
   msg(importedMode==="reference"?"Reference distributions registered on this device.":"Reviewed records saved.");
 });
+action("exportSnapshot",async()=>{
+  if(!project)return;
+  const state={...view,_summary:snapshotSummary()};
+  const dest=await api().export_snapshot(project.session,JSON.stringify(state));
+  if(dest)msg("View snapshot saved.");
+});
+action("importSnapshot",async()=>{
+  if(!project)return;
+  const result=await api().import_snapshot(project.session);
+  if(!result)return;
+  if(result.warnings?.length)msg(result.warnings.join(" "));
+  const state=result.state||{};
+  for(const [key,value] of Object.entries(state)){
+    if(key!=="_summary"&&Object.hasOwn(view,key))view[key]=value;
+  }
+  prepareMetric();drawTree();drawSequence();clearModel();drawPlot();
+  if(state.component)await select(state.component,true,state.position);
+  msg(result.summary?"Restored: "+result.summary:"View restored from snapshot.");
+});
+function snapshotSummary(){
+  const parts=[];
+  const item=selectedComponent();
+  if(item?.candidate)parts.push(owner(item.candidate));
+  if(item)parts.push(item.label||"");
+  if(view.metric){
+    const m=metricGroups.find(([k])=>k===view.metric);
+    if(m)parts.push(metricLabel(m[1][0]));
+  }
+  if(view.model)parts.push(view.model);
+  if(view.structureColor&&view.structureColor!=="default")parts.push(view.structureColor);
+  return parts.filter(Boolean).join(" → ");
+}
 action("export",async()=>{if(detail && await api().export_fasta(project.session,[detail.id]))msg("Selected component exported as FASTA.");});
 action("exportDataCsv",async()=>{if(await api().export_data_csv(project.session))msg("Project results saved as CSV.");});
 new ResizeObserver(()=>{if(viewer)viewer.resize();}).observe(by("molecule"));

@@ -201,6 +201,111 @@ class Desktop:
         self._ai_workbook_pending = None
         return result
 
+    def open_example_as_project(self, example_id):
+        """Create a new project from a structure example. Placeholder for future implementation."""
+        # TODO: Copy example data into a new project, open it
+        # Steps:
+        #   1. Validate example_id against available gallery entries in EXAMPLES
+        #   2. Prompt user for a save location via self._choose()
+        #   3. Create a new .ais project at that location
+        #   4. Copy example structures, sequences, and measurements into the new project
+        #   5. Open the newly created project
+        raise NotImplementedError("Feature planned: open structure example as a new project starting point.")
+
+    def export_observation_card(self):
+        """Export 4-pane workspace as a single PNG with provenance footer. Placeholder."""
+        # TODO: Capture each pane's canvas, combine into one image, add provenance line
+        # Steps:
+        #   1. Capture the current rendering of each visible pane (antibodies, sequences, plots, structures)
+        #   2. Arrange captures into a 2x2 grid matching the workspace layout
+        #   3. Add a provenance footer with project metadata:
+        #      Provenance format: "Project: {name} · Active: {candidate} · Sel: {position} · {date}"
+        #   4. Prompt user for save location via self._choose()
+        #   5. Write the combined PNG to disk
+        raise NotImplementedError("Feature planned: 4-pane observation card with provenance.")
+
+    def export_snapshot(self, session, state_json):
+        """Export current workspace view state as a .aisnap JSON file.
+
+        The snapshot contains ONLY view state (selections, positions, camera,
+        metric axes) — no scientific data. It includes a project identifier
+        and data hash so the recipient can verify they have the same .ais file.
+
+        Schema: antibody-insight-snapshot/1
+        """
+        import json as _json
+        with self._lock:
+            self._check(session)
+            path = self._path
+        if not path:
+            raise ValueError("Open a project before sharing a view.")
+        dest = self._choose(save=True, types=("Antibody Insight Snapshot (*.aisnap)",),
+                            name=Path(path).stem + ".aisnap")
+        if not dest:
+            return None
+        try:
+            state = _json.loads(state_json) if isinstance(state_json, str) else state_json
+        except (TypeError, _json.JSONDecodeError) as exc:
+            raise ValueError("Invalid view state.") from exc
+        # Build the snapshot document
+        import hashlib as _hashlib
+        data_hash = _hashlib.sha256(Path(path).read_bytes()).hexdigest()[:16]
+        snapshot = {
+            "schema": "antibody-insight-snapshot/1",
+            "created": __import__("datetime").datetime.now(
+                __import__("datetime").timezone.utc).isoformat(),
+            "projectFile": Path(path).name,
+            "dataHash": data_hash,
+            "state": state,
+            "summary": state.get("_summary", ""),
+        }
+        raw = _json.dumps(snapshot, ensure_ascii=False, indent=2).encode("utf-8")
+        dest = Path(dest)
+        if dest.suffix.lower() != ".aisnap":
+            dest = dest.with_suffix(".aisnap")
+        dest.write_bytes(raw)
+        return str(dest)
+
+    def import_snapshot(self, session):
+        """Import a .aisnap file and return its view state for restoration.
+
+        Verifies the projectFile name matches the current project. If the
+        data hash does not match, includes a warning but still returns state.
+        """
+        import json as _json
+        with self._lock:
+            self._check(session)
+            path = self._path
+        if not path:
+            raise ValueError("Open a project before importing a snapshot.")
+        source = self._choose(save=False, types=("Antibody Insight Snapshot (*.aisnap)",))
+        if not source:
+            return None
+        raw = Path(source).read_bytes()
+        if len(raw) > 1_000_000:
+            raise ValueError("Snapshot file is too large.")
+        try:
+            snapshot = _json.loads(raw.decode("utf-8-sig"))
+        except (UnicodeDecodeError, _json.JSONDecodeError) as exc:
+            raise ValueError("Invalid snapshot file.") from exc
+        if not isinstance(snapshot, dict) or snapshot.get("schema") != "antibody-insight-snapshot/1":
+            raise ValueError("This file is not an Antibody Insight snapshot.")
+        # Verify project identity
+        import hashlib as _hashlib
+        current_hash = _hashlib.sha256(Path(path).read_bytes()).hexdigest()[:16]
+        warnings = []
+        snap_file = snapshot.get("projectFile", "")
+        if snap_file and snap_file != Path(path).name:
+            warnings.append(f"Snapshot was created for '{snap_file}', current project is '{Path(path).name}'.")
+        if snapshot.get("dataHash") and snapshot["dataHash"] != current_hash:
+            warnings.append("Project data has changed since this snapshot was created.")
+        return {
+            "state": snapshot.get("state", {}),
+            "summary": snapshot.get("summary", ""),
+            "created": snapshot.get("created", ""),
+            "warnings": warnings,
+        }
+
     def open_project(self, mode):
         if mode not in {"open","new","example"}:
             raise ValueError("Unknown project action.")
@@ -2116,6 +2221,70 @@ class Desktop:
             "origin":target["origin"],"coordinate_hash":target["hash"]},"tracks":list(groups.values()),
             "records":packet["records"][:40],"record_count":len(packet["records"])}
         return packet,output
+
+    def preview_drop(self, session, filename, encoded_data, component=None, structure=None):
+        """Preview a file dropped onto a workspace pane, bypassing the file chooser."""
+        with self._lock:
+            self._check(session)
+            self._pending = None
+        if not isinstance(filename, str) or not filename.strip():
+            raise ValueError("The dropped file has no name.")
+        if not isinstance(encoded_data, str) or not encoded_data:
+            raise ValueError("The dropped file could not be read.")
+        try:
+            data = base64.b64decode(encoded_data, validate=True)
+        except (binascii.Error, ValueError) as exc:
+            raise ValueError("The dropped file could not be decoded.") from exc
+        if len(data) > imports.LIMIT:
+            raise ValueError("The dropped file exceeds the 24 MiB import limit.")
+        ext = Path(filename).suffix.lower()
+        if ext in {".pdb", ".ent", ".cif", ".mmcif"}:
+            if not component:
+                raise ValueError("Select a sequence before dropping a structure file.")
+            detail = self.inspect(session, component)
+            packet = structures.parse_coordinates(data, filename, detail)
+            packet.update(mode="structure", filename=filename,
+                          sha=hashlib.sha256(data).hexdigest(),
+                          raw=data, component=component)
+            output = dict(chains=list(packet["mappings"]),
+                          source_chains=packet["chains"])
+        elif ext in {".fa", ".faa", ".fna", ".fasta",
+                     ".gb", ".gbk", ".genbank", ".dna",
+                     ".csv", ".tsv", ".xlsx"}:
+            temp_dir = tempfile.mkdtemp()
+            temp_path = Path(temp_dir) / filename
+            try:
+                temp_path.write_bytes(data)
+                packet = imports.parse_file(temp_path)
+            finally:
+                temp_path.unlink(missing_ok=True)
+                try:
+                    Path(temp_dir).rmdir()
+                except OSError:
+                    pass
+            if packet["mode"] == "sequence":
+                output = dict(records=[dict(
+                    candidate=r["candidate"], component=r["component"],
+                    kind=r["kind"], size=len(r["sequence"]),
+                    features=len(r["features"]), sequence=r["sequence"],
+                    annotations=[{
+                        "label": f["label"], "type": f["type"],
+                        "parts": f["parts"],
+                        "notes": f.get("qualifiers", {}).get("note", []),
+                        "translation": f.get("translation"),
+                        "issue": f.get("translation_issue"),
+                        "coding": f.get("coding"),
+                        "snapgene_direction": f.get("snapgene_direction"),
+                    } for f in r["features"]])
+                    for r in packet["records"]])
+            else:
+                output = dict(records=packet["records"])
+        elif ext in {".json", ".aipref.json"} or filename.endswith(".aipref.json"):
+            packet = references.parse_bytes(data, filename)
+            output = references.preview(packet)
+        else:
+            raise ValueError(f"Unsupported file type: {ext}")
+        return self._preview_result(session, packet, output)
 
     def _preview_result(self,session,packet,output):
         with self._lock:

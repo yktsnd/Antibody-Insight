@@ -661,3 +661,203 @@ by("motifScope").onchange=()=>{
   by("sequenceBody").querySelectorAll(".motif-hit").forEach(cell=>cell.classList.remove("motif-hit"));
 };
 action("previousMatch",()=>moveMotif(-1));
+
+// === Command Palette (Feature #7 placeholder) ===
+// Planned search targets:
+//   - Candidate names from project.candidates
+//   - Metric names from metricGroups
+//   - Component names (sequences, structures)
+//   - Commands ("show surface", "compare with…", "export FASTA")
+(function initCommandPalette(){
+  const dialog=document.getElementById("commandPalette");
+  const input=document.getElementById("commandInput");
+  const results=document.getElementById("commandResults");
+  if(!dialog||!input)return;
+
+  function openCommandPalette(){
+    dialog.showModal();
+    input.value="";
+    results.replaceChildren();
+    input.focus();
+  }
+  function closeCommandPalette(){
+    if(dialog.open)dialog.close();
+  }
+
+  // Ctrl+K / Cmd+K opens the palette
+  document.addEventListener("keydown",event=>{
+    if((event.ctrlKey||event.metaKey)&&event.key==="k"){
+      event.preventDefault();
+      if(dialog.open)closeCommandPalette();
+      else openCommandPalette();
+    }
+  });
+
+  // Escape closes; handled automatically by <dialog>, but also clear state
+  dialog.addEventListener("close",()=>{
+    input.value="";
+    results.replaceChildren();
+  });
+
+  // Clicking backdrop closes
+  dialog.addEventListener("click",event=>{
+    if(event.target===dialog)closeCommandPalette();
+  });
+
+  // TODO: Populate results on input
+  // input.addEventListener("input", () => { populateResults(input.value); });
+  // function populateResults(query) {
+  //   results.replaceChildren();
+  //   // Search candidates, metrics, components, commands
+  //   // For each match, create a .command-item button with label and .command-hint
+  // }
+
+  console.log("Command palette registered (Ctrl+K / Cmd+K). Search not yet implemented.");
+})();
+
+// ── Drop zones ──────────────────────────────────────────────────────────────
+// Each pane accepts drag-and-drop of data files, triggering the import flow.
+(function initDropZones(){
+  const SEQUENCE_EXTS=new Set([".fa",".faa",".fna",".fasta",".gb",".gbk",".genbank",".dna"]);
+  const TABLE_EXTS=new Set([".csv",".tsv",".xlsx"]);
+  const STRUCTURE_EXTS=new Set([".pdb",".ent",".cif",".mmcif"]);
+  const ALL_IMPORT_EXTS=new Set([...SEQUENCE_EXTS,...TABLE_EXTS,...STRUCTURE_EXTS]);
+
+  const paneConfig={
+    antibodies:{accept:TABLE_EXTS,hint:"Drop CSV to add values"},
+    sequences:{accept:new Set([...SEQUENCE_EXTS,...TABLE_EXTS]),hint:"Drop FASTA to add sequences"},
+    plots:{accept:TABLE_EXTS,hint:"Drop CSV to add measurements"},
+    structures:{accept:STRUCTURE_EXTS,hint:"Drop PDB/mmCIF to add structure"},
+  };
+
+  function fileExtension(name){
+    const dot=name.lastIndexOf(".");
+    return dot>=0?name.slice(dot).toLowerCase():"";
+  }
+
+  function hasImportableFile(dataTransfer){
+    if(!dataTransfer?.types?.includes("Files"))return false;
+    const items=dataTransfer.items;
+    if(!items||!items.length)return true; // Can't inspect types during dragover in some browsers
+    for(let i=0;i<items.length;i++){
+      if(items[i].kind==="file")return true;
+    }
+    return false;
+  }
+
+  function showOverlay(pane,text){
+    let overlay=pane.querySelector(".drop-overlay");
+    if(!overlay){
+      overlay=document.createElement("div");
+      overlay.className="drop-overlay";
+      pane.appendChild(overlay);
+    }
+    overlay.textContent=text;
+    overlay.hidden=false;
+    pane.classList.add("drop-active");
+  }
+
+  function hideOverlay(pane){
+    pane.classList.remove("drop-active");
+    const overlay=pane.querySelector(".drop-overlay");
+    if(overlay)overlay.hidden=true;
+  }
+
+  // Track nested drag enter/leave per pane.
+  const enterCounts=new Map();
+
+  for(const [id,config] of Object.entries(paneConfig)){
+    const pane=by(id);
+    if(!pane)continue;
+    enterCounts.set(id,0);
+
+    pane.addEventListener("dragenter",event=>{
+      if(!hasImportableFile(event.dataTransfer))return;
+      event.preventDefault();
+      enterCounts.set(id,(enterCounts.get(id)||0)+1);
+      showOverlay(pane,config.hint);
+    });
+
+    pane.addEventListener("dragover",event=>{
+      if(!hasImportableFile(event.dataTransfer))return;
+      event.preventDefault();
+      event.dataTransfer.dropEffect="copy";
+    });
+
+    pane.addEventListener("dragleave",event=>{
+      const count=(enterCounts.get(id)||1)-1;
+      enterCounts.set(id,count);
+      if(count<=0){
+        enterCounts.set(id,0);
+        hideOverlay(pane);
+      }
+    });
+
+    pane.addEventListener("drop",event=>{
+      enterCounts.set(id,0);
+      hideOverlay(pane);
+
+      const files=event.dataTransfer?.files;
+      if(!files||!files.length)return;
+      // Don't prevent default if no importable file — let other handlers run.
+      const file=files[0];
+      const ext=fileExtension(file.name);
+      if(!ALL_IMPORT_EXTS.has(ext))return;
+      event.preventDefault();
+      event.stopPropagation();
+
+      if(!project){msg("Open a project before importing files.");return;}
+      if(!config.accept.has(ext)){
+        // The file type does not match this specific pane — open the generic import dialog.
+        msg("Use the Import dialog for this file type, or drop onto the matching pane.");
+        return;
+      }
+
+      handleDrop(file,ext,id).catch(report);
+    });
+  }
+
+  async function handleDrop(file,ext,paneId){
+    msg("Reading dropped file…");
+    const data=await readFileAsBase64(file);
+    msg("Previewing "+file.name+"…");
+
+    const result=await api().preview_drop(
+      project.session,
+      file.name,
+      data,
+      view.component||null,
+      view.model||null
+    );
+
+    if(!result)return;
+
+    // Map the detected mode to the import dialog's kind selector value.
+    const kindMap={structure:"Structure",sequence:"AA",observation:"auto",reference:"Reference"};
+    const kind=kindMap[result.mode]||"auto";
+
+    // Initialize the import dialog with the correct type, then show the preview.
+    resetPreview();
+    if(typeof clearAiWorkbook==="function")clearAiWorkbook();
+    by("inputKind").value=kind;
+    if(typeof entryFields==="function")entryFields();
+    by("manualEntry").open=false;
+    if(typeof syncImportEntry==="function")syncImportEntry(kind);
+    renderPreview(result);
+    by("importDialog").showModal();
+    msg("Review the dropped file before confirming.");
+  }
+
+  function readFileAsBase64(file){
+    return new Promise((resolve,reject)=>{
+      const reader=new FileReader();
+      reader.onload=()=>{
+        // result is a data URL like "data:...;base64,XXXX"
+        const base64=reader.result.split(",")[1]||"";
+        resolve(base64);
+      };
+      reader.onerror=()=>reject(new Error("Could not read the dropped file."));
+      reader.readAsDataURL(file);
+    });
+  }
+})();
