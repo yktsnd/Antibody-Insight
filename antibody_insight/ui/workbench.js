@@ -205,6 +205,7 @@ async function setProject(data) {
   window.libraryUI?.setHeaderTitle();
   by("import").disabled = by("note").disabled = by("bookmarks").disabled = by("addReference").disabled = !data;
   if(by("exportSnapshot"))by("exportSnapshot").disabled=!data;
+  if(by("importSnapshot"))by("importSnapshot").disabled=!data;
   if(by("openExampleAsProject"))by("openExampleAsProject").disabled=Boolean(data);
   by("export").disabled = true; by("exportDataCsv").disabled = !data;
   by("featureSpaceToggle").disabled=by("calculateCdrFeature").disabled=!data;

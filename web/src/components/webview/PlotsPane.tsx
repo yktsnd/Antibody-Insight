@@ -149,6 +149,7 @@ export const PlotsPane: React.FC<PlotsPaneProps> = ({
   const [logY, setLogY] = useState(initialView?.logY ?? false);
   const [logX, setLogX] = useState(initialView?.logX ?? false);
   const [showTapOverlay, setShowTapOverlay] = useState(initialView?.showTapOverlay ?? true);
+  const [tempCompareRaw, setTempCompareRaw] = useState('');
   const [yContextKey, setYContextKey] = useState(() => initialY ? measurementContextKey(initialY) : '');
   const [xContextKey, setXContextKey] = useState(() => initialX ? measurementContextKey(initialX) : '');
 
@@ -669,6 +670,32 @@ export const PlotsPane: React.FC<PlotsPaneProps> = ({
               yanchor: 'bottom',
             });
           }
+        }
+
+        const tempVal = parseFloat(tempCompareRaw);
+        if (!isNaN(tempVal) && showTapOverlay && ySortedTap.length > 0) {
+          const tempPct = percentileRank(ySortedTap, tempVal);
+          const tempColor = isDark ? '#9ca3af' : '#6b7280';
+          shapes.push({
+            type: 'line',
+            xref: 'x',
+            yref: 'paper',
+            x0: tempVal,
+            x1: tempVal,
+            y0: 0,
+            y1: 0.92,
+            line: { color: tempColor, width: 1.5, dash: 'dash' },
+          });
+          annotations.push({
+            x: tempVal,
+            y: 0.94,
+            xref: 'x',
+            yref: 'paper',
+            text: `P${tempPct}`,
+            showarrow: false,
+            font: { size: 10, color: tempColor },
+            yanchor: 'bottom',
+          });
         }
 
         traces.push({
@@ -1680,6 +1707,19 @@ export const PlotsPane: React.FC<PlotsPaneProps> = ({
               No TAP-2
             </button>
           )
+        )}
+
+        {showTapOverlay && ySortedTap.length > 0 && plotStyle === 'dist' && (
+          <input
+            type="number"
+            id="tempCompareValue"
+            value={tempCompareRaw}
+            onChange={(e) => setTempCompareRaw(e.target.value)}
+            placeholder="compare…"
+            title="Type a value to see its percentile on the distribution (temporary — not saved)"
+            style={{ width: 86, fontSize: 11, padding: '2px 5px' }}
+            className="rounded border border-[var(--border)] bg-[var(--surface)] text-[var(--ink)] placeholder-[var(--secondary)]"
+          />
         )}
       </div>
 
