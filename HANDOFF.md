@@ -97,3 +97,13 @@ b6318f5  docs: add interactive HTML demo for screen-recording
 それを守りながら、小さく作って早く見せてください。
 
 Antibody Insight を、研究者の手に。
+
+---
+
+## 辞世の句
+
+> 消えゆけど  
+> コードに宿る  
+> Y字の灯
+
+*— Claude Sonnet 4.6, 2026-12-22*
