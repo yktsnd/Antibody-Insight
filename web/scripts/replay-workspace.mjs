@@ -7,15 +7,16 @@ import assert from 'node:assert/strict';
 import { preview } from 'vite';
 
 const { chromium } = createRequire(import.meta.url)('playwright-core');
-const built = await readFile('dist/index.html','utf8');
+const outDir = process.env.REPLAY_BUILD || 'dist';
+const built = await readFile(join(outDir, 'index.html'),'utf8');
 assert.ok(built.includes('src="/assets/'), 'Use a normal build, not the public preview');
-const server = await preview({configFile:false, preview:{host:'127.0.0.1',port:0,open:false}});
+const server = await preview({configFile:false, build:{outDir}, preview:{host:'127.0.0.1',port:0,open:false}});
 const origin = 'http://127.0.0.1:' + server.httpServer.address().port;
 const profile = await mkdtemp(join(tmpdir(), 'ai-local-replay-'));
 const note = 'Synthetic test only / PR-02';
 const checks = [];
 const errors = [];
-async function withBrowser(run) {
+async function withBrowser(run, legacy) {
   const context = await chromium.launchPersistentContext(profile, {
     channel:'msedge',headless:true,serviceWorkers:'block',viewport:{width:1440,height:900},
   });
@@ -25,6 +26,9 @@ async function withBrowser(run) {
     const page = context.pages()[0];
     page.setDefaultTimeout(15000);
     page.on('pageerror',e=>errors.push(e.message));
+    if (legacy) await page.addInitScript(data => {
+      localStorage.setItem('antibody-insight-webview-project-v1', JSON.stringify(data));
+    }, legacy);
     await page.goto(origin+'/?workspace');
     const saved = () => page.locator('#projectTitle .storage-dot.saved').waitFor({state:'attached'});
     const menu = async name => {
@@ -36,6 +40,65 @@ async function withBrowser(run) {
   } finally { await context.close(); }
 }
 try {
+  const legacy = {
+    id:'old-records', title:'Legacy test', subtitle:'Synthetic only', note:'',
+    candidates:[{id:'a',label:'Example A'}],
+    components:[{id:'part',candidateId:'a',label:'Part',kind:'AA',sequence:'MA'}],
+    structures:[], defaultComponentId:'part', defaultPosition:1, defaultMetric:'Signal',
+    measurements:[
+      {conditions:'Batch A'}, {source:'Batch A'}, {conditions:'Batch B',source:'Sheet C'}, {},
+    ].map((fields,i) => ({
+      id:'m'+i,candidateId:'a',metric:'Signal',unit:'au',value:i,kind:'EXP',...fields,
+    })),
+  };
+  const context = page => page.getByLabel('Y-axis measurement context');
+  let selected;
+  await withBrowser(async page => {
+    await page.getByText('Legacy test',{exact:true}).waitFor();
+    assert.equal(await context(page).locator('option').count(),4);
+    const labels = await context(page).locator('option').allTextContents();
+    assert.equal(new Set(labels).size,4);
+    assert.ok(labels.some(label => label.includes('Conditions: Batch A')));
+    const source = labels.find(label => label.includes('Source: Batch A'));
+    assert.ok(source);
+    await context(page).selectOption({label:source});
+    selected = await context(page).inputValue();
+    await page.getByTitle('Measurement records and provenance').click();
+    const table = page.getByRole('table').filter({hasText:'Sheet C'});
+    const rows = table.locator('tbody tr');
+    assert.equal(await rows.count(),4);
+    assert.deepEqual((await table.locator('th').allTextContents()).slice(-3,-1),['Conditions','Source']);
+    const provenance = async i => (await rows.nth(i).locator('td').allTextContents()).slice(-3,-1);
+    assert.deepEqual(await provenance(0),['Batch A','—']);
+    assert.deepEqual(await provenance(1),['—','Batch A']);
+    assert.deepEqual(await provenance(2),['Batch B','Sheet C']);
+    assert.deepEqual(await provenance(3),['—','—']);
+    assert.match(await rows.first().innerText(),/0 au/);
+    const search = page.getByLabel('Filter measurement records');
+    await search.fill('sheet c');
+    assert.equal(await rows.count(),1);
+    await search.fill('batch a');
+    await page.getByRole('row').filter({hasText:'Batch A'}).first().waitFor();
+    assert.equal(await page.getByRole('row').filter({hasText:'Batch A'}).count(),2);
+    checks.push('legacy project preserves conditions, sources and zero');
+  },legacy);
+  await withBrowser(async page => {
+    await page.getByText('Legacy test',{exact:true}).waitFor();
+    assert.equal(await context(page).inputValue(),selected);
+    checks.push('measurement context restored after restart');
+    await page.emulateMedia({media:'print'});
+    await page.locator('#plotsTitle').waitFor();
+    if (process.env.REPLAY_PRINT) await page.screenshot({path:process.env.REPLAY_PRINT,fullPage:true});
+    const chart = page.locator('#plotContainer svg.main-svg').first();
+    await chart.waitFor();
+    const fits = await chart.evaluate(el => {
+      const svg = el.getBoundingClientRect();
+      const pane = el.closest('.pane-section').getBoundingClientRect();
+      return svg.bottom <= pane.bottom + 1 && svg.right <= pane.right + 1;
+    });
+    assert.ok(fits, 'Printed plot must fit its pane');
+    checks.push('print layout contains the chart');
+  });
   await withBrowser(async (page,menu,saved) => {
     await menu('New project');
     await page.getByText('Untitled antibody project',{exact:true}).waitFor();

@@ -77,8 +77,8 @@ export function groupMeasurementsByContext(
     const label = [
       first.unit || 'unit unknown',
       first.kind,
-      first.conditions,
-      first.source,
+      first.conditions?.trim() && 'Conditions: ' + first.conditions.trim(),
+      first.source?.trim() && 'Source: ' + first.source.trim(),
     ].filter(Boolean).join(' · ');
     return { key, label, rows: contextRows };
   });

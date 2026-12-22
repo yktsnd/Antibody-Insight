@@ -562,13 +562,13 @@ export const WebViewDialogs: React.FC<WebViewDialogsProps> = ({
         {/* RECORDS */}
         {dialog.type === 'records' && (
           <div className="space-y-3 text-[12px]">
-            {project.measurements.length > 6 && (
+            {project.measurements.length > 1 && (
               <div className="strip !mb-1">
                 <input
                   type="search"
                   value={recordsSearch}
                   onChange={(e) => setRecordsSearch(e.target.value)}
-                  placeholder="Filter candidate or metric…"
+                  placeholder="Filter by candidate, metric, sample, conditions or source…"
                   aria-label="Filter measurement records"
                   className="w-full"
                 />
@@ -583,6 +583,7 @@ export const WebViewDialogs: React.FC<WebViewDialogsProps> = ({
                     <th className="p-1.5 text-right">Value</th>
                     <th className="p-1.5 text-left">Record</th>
                     <th className="p-1.5 text-left">Kind</th>
+                    <th className="p-1.5 text-left">Conditions</th>
                     <th className="p-1.5 text-left">Source</th>
                     <th className="p-1.5 text-right" aria-label="Delete" />
                   </tr>
@@ -623,7 +624,10 @@ export const WebViewDialogs: React.FC<WebViewDialogsProps> = ({
                             <span className={`provenance ${m.kind}`}>{m.kind}</span>
                           </td>
                           <td className="p-1.5 text-[var(--secondary)]">
-                            {[m.conditions, m.source].filter(Boolean).join(' · ') || '—'}
+                            {m.conditions?.trim() || '—'}
+                          </td>
+                          <td className="p-1.5 text-[var(--secondary)]">
+                            {m.source?.trim() || '—'}
                           </td>
                           <td className="p-1 text-right">
                             <button

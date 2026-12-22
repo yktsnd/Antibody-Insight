@@ -1748,6 +1748,19 @@ button.aln-track-label.is-clickable:hover {
     overflow: visible;
   }
 
+  /* Let the rendered Plotly SVG set the printed pane height. */
+  #plotContainer,
+  #plotContainer .plot-container {
+    height: auto !important;
+    flex: none;
+  }
+  #plotContainer .svg-container {
+    height: auto !important;
+  }
+  #plotContainer .svg-container > svg.main-svg:first-of-type {
+    position: relative !important;
+    display: block;
+  }
   .pane-section {
     break-inside: avoid;
     box-shadow: none;
