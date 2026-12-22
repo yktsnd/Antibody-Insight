@@ -1935,7 +1935,7 @@ function prepareMetric(){
   select.append(opt("Component length · amino acids","AA"),opt("Component length · nucleotides","DNA"));
   if(![...select.options].some(o=>o.value===view.metric))view.metric=select.options[0].value;
   select.value=view.metric;
-  prepareAxes().catch(report);
+  return prepareAxes().catch(report);
 }
 function prepareAxes(){
   const x=by("xMetric"), y=by("metric");
@@ -3955,9 +3955,12 @@ function cardContent() {
     detail && owner(detail.candidate)+" / "+detail.label,
     detail && (by("activeContext").querySelector(".studio-context-position")?.textContent || "Position "+view.position),
     coordinates && coordinates.filename+" · "+coordinates.origin,
-    by("coordinate").textContent, by("metric").selectedOptions[0]?.textContent,
+    by("coordinate").textContent,
+    view.featureSpace ? "PCA" : view.plotStyle==="profile" ? "Profile" :
+      [by("metric").selectedOptions[0],view.xMetric && by("xMetric").selectedOptions[0]]
+        .filter(Boolean).map(option=>option.title||option.textContent).join(" / "),
     by("referenceScope").textContent,
-    view.referenceDistribution && by("referenceDistribution").selectedOptions[0]?.textContent,
+    !view.featureSpace && by("referenceDistribution").value && by("referenceDistribution").selectedOptions[0]?.textContent,
   ].filter(Boolean).join("   |   ");
   return {session:project.session, ticket, modelTicket, plotTicket, panes, caption,
     width:innerWidth, height:innerHeight};
@@ -3984,9 +3987,15 @@ action("observationCard", async()=>{
     ctx.font=font;
     const lines=[""];
     if (state.caption.length > 4096) throw new Error("Observation labels are too long to fit the card.");
-    for(const char of state.caption){
-      if(ctx.measureText(lines.at(-1)+char).width>width-32)lines.push("");
-      lines[lines.length-1]+=char;
+    for(const word of state.caption.split(/(\s+)/)){
+      if(ctx.measureText(lines.at(-1)+word).width>width-32){
+        if(lines.at(-1))lines.push("");
+        if(!word.trim())continue;
+      }
+      for(const char of word){
+        if(ctx.measureText(lines.at(-1)+char).width>width-32)lines.push("");
+        lines[lines.length-1]+=char;
+      }
     }
     canvas.width=Math.ceil(width*sx);
     canvas.height=Math.ceil((height+44+lines.length*19)*sy);
@@ -4018,9 +4027,11 @@ action("saveCard",async()=>{
   }finally{by("saveCard").disabled=false;}
 });
 const snapshotViewFields=["component","reference","model","position","style","structureColor",
-  "plotStyle","measureView","metric","xMetric"];
+  "plotStyle","measureView","metric","xMetric","referenceDistribution","profileReferenceKey",
+  "profileScope","plotBars","plotSelection","includeConditionMismatch"];
 action("exportSnapshot",async()=>{
   if(!project)return;
+  if(view.featureSpace && !confirm("PCA settings are not shared. Save the selection and underlying metric view?"))return;
   const state=Object.fromEntries(snapshotViewFields.filter(key=>Object.hasOwn(view,key)).map(key=>[key,view[key]]));
   const dest=await api().export_snapshot(project.session,JSON.stringify(state));
   if(dest)msg("View snapshot saved.");
@@ -4033,10 +4044,23 @@ action("importSnapshot",async()=>{
   await pendingSave;
   if(project?.session!==session)return;
   const state=result.state||{};
+  for(const key of [state.referenceDistribution,state.profileReferenceKey]){
+    if(key&&!project.reference_distributions.some(item=>item.key===key))
+      throw new Error("Refresh the local reference catalogue before restoring this view.");
+  }
+  // A legacy snapshot has no reference selection. Never inherit a recipient's cohort.
+  Object.assign(view,{referenceDistribution:"",profileReferenceKey:"",profileScope:"tap",
+    includeConditionMismatch:false,plotSelection:null,matrixSelection:null,featureSpace:false,
+    plotBars:true,measureView:"SD",xMetric:""});
   for(const key of snapshotViewFields)if(Object.hasOwn(state,key))view[key]=state[key];
-  prepareMetric();drawTree();drawSequence();clearModel();
+  by("tempCompareValue").value="";
+  temporaryMarker=null;
+  const axes=prepareMetric();
+  drawTree();drawSequence();clearModel();
+  await axes;
+  if(project?.session!==session)return;
   if(state.component)await select(state.component,true,state.position);
-  else {await prepareAxes();await drawPlot();}
+  else await drawPlot();
   await save();
   msg("View restored from snapshot.");
 });

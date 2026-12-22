@@ -94,3 +94,29 @@ def test_card_rejects_detached_panes_and_stale_sessions(tmp_path):
         app.export_observation_card("stale", "data:image/png;base64,")
     with pytest.raises(ValueError, match="Invalid"):
         app.export_observation_card(session, "data:image/png;base64,AAAA")
+
+def test_snapshot_restores_only_exact_local_reference_and_selection(tmp_path):
+    path = tmp_path / "case.ais"
+    make_project(path)
+    metric = json.dumps(["Private metric", "nM", "Experimental", "private conditions", "private source"],
+                        separators=(",", ":"))
+    ref = "a" * 64 + ":private-label"
+    other = "b" * 64 + ":private-label"
+    selection = {"candidateIds": ["1" * 32], "metricKeys": [metric]}
+    state = {"referenceDistribution": ref, "profileReferenceKey": other, "profileScope": "all",
+             "includeConditionMismatch": True, "plotBars": False, "plotSelection": selection,
+             "metric": metric, "xMetric": ""}
+    encoded = snapshot.allowed_state(state, path, reference_keys=[other, ref])
+    assert "private" not in json.dumps(encoded).lower()
+    assert snapshot.allowed_state(encoded, path, True, reference_keys=[ref, other]) == state
+    with pytest.raises(ValueError, match="exact reference"):
+        snapshot.allowed_state(encoded, path, True, reference_keys=[other])
+    with pytest.raises(ValueError, match="exact reference"):
+        snapshot.allowed_state(state, path, reference_keys=[ref])
+    with pytest.raises(ValueError, match="candidate selection"):
+        snapshot.allowed_state({"plotSelection": dict(selection, candidateIds=["f"*32])}, path)
+    with pytest.raises(ValueError, match="metric selection"):
+        snapshot.allowed_state({"plotSelection": dict(selection, metricKeys=["private text"])}, path)
+    assert snapshot.allowed_state({"includeConditionMismatch": "yes", "referenceDistribution": "",
+                                   "profileReferenceKey": ""}, path) == {
+        "referenceDistribution": "", "profileReferenceKey": ""}

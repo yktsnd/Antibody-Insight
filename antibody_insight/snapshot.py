@@ -11,6 +11,7 @@ ENUMS = {
     "style": {"Stick", "Cartoon", "Sphere", "Surface"},
     "structureColor": {"default", "sap", "hydropathy", "positionMetric"},
     "plotStyle": {"bar", "dist", "box", "profile"},
+    "profileScope": {"tap", "all"},
     "measureView": {"SD", "SEM", "individual"},
 }
 ID = re.compile(r"[0-9a-f]{32}\Z")
@@ -43,7 +44,7 @@ def metric_keys(path):
     return {hashlib.sha256(key.encode("utf-8")).hexdigest(): key for key in keys}
 
 
-def allowed_state(state, path, importing=False):
+def allowed_state(state, path, importing=False, *, reference_keys=()):
     """Validate both directions. Unknown keys and nested values are never copied."""
     if not isinstance(state, dict):
         raise ValueError("Invalid snapshot view.")
@@ -79,4 +80,38 @@ def allowed_state(state, path, importing=False):
                 result[key] = keys[value]
             elif not importing and value in reverse:
                 result[key] = reverse[value]
+    # A locally assigned distribution name may contain private text. Only an
+    # exact match against this machine's catalogue can recover the selector.
+    catalogue = {hashlib.sha256(k.encode()).hexdigest(): k for k in reference_keys}
+    for key in ("referenceDistribution", "profileReferenceKey"):
+        if key not in state:
+            continue
+        value = state[key]
+        if value == "":
+            result[key] = ""
+        elif isinstance(value, str) and importing and value in catalogue:
+            result[key] = catalogue[value]
+        elif isinstance(value, str) and not importing and value in catalogue.values():
+            result[key] = hashlib.sha256(value.encode()).hexdigest()
+        else:
+            raise ValueError("The exact reference version is unavailable. Install it before sharing or restoring this view.")
+    for key in ("includeConditionMismatch", "plotBars"):
+        if type(state.get(key)) is bool:
+            result[key] = state[key]
+    selection = state.get("plotSelection")
+    if selection is not None:
+        if not isinstance(selection, dict):
+            raise ValueError("Invalid snapshot plot selection.")
+        ids = selection.get("candidateIds")
+        metrics = selection.get("metricKeys")
+        with project.connection(path) as db:
+            known = {row[0] for row in db.execute("SELECT id FROM candidate")}
+        if not (isinstance(ids, list) and ids and all(isinstance(i, str) and ID.fullmatch(i)
+                and i in known for i in ids) and len(set(ids)) == len(ids)):
+            raise ValueError("Invalid snapshot candidate selection.")
+        mapping = keys if importing else reverse
+        if not (isinstance(metrics, list) and 1 <= len(metrics) <= 2 and
+                all(isinstance(m, str) and m in mapping for m in metrics)):
+            raise ValueError("Invalid snapshot metric selection.")
+        result["plotSelection"] = {"candidateIds": ids, "metricKeys": [mapping[m] for m in metrics]}
     return result

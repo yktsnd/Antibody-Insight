@@ -250,6 +250,14 @@ class Desktop:
     def export_observation_card(self, session, image):
         return self._write_image(session, image, "Observation.png")
 
+    def _snapshot_state(self, state, path, *, importing=False):
+        from . import snapshot
+        keys = []
+        if isinstance(state, dict) and (state.get("referenceDistribution") or state.get("profileReferenceKey")):
+            catalogue = references.catalogue_status(EXAMPLES / "references", self._reference_dir)
+            keys = [item["key"] for item in catalogue["items"]]
+        return snapshot.allowed_state(state, path, importing, reference_keys=keys)
+
     def export_snapshot(self, session, state_json):
         """Export a validated, limited view without project text or notes."""
         from . import snapshot
@@ -261,7 +269,7 @@ class Desktop:
             except (TypeError, json.JSONDecodeError) as exc:
                 raise ValueError("Invalid view state.") from exc
             document = {"schema": snapshot.SCHEMA, "projectFingerprint": snapshot.project_fingerprint(path),
-                        "state": snapshot.allowed_state(state, path)}
+                        "state": self._snapshot_state(state, path)}
         dest = self._choose(save=True, types=("Antibody Insight Snapshot (*.aisnap)",),
                             name="Workspace view.aisnap")
         if not dest:
@@ -298,7 +306,7 @@ class Desktop:
             self._check(session)
             if document.get("projectFingerprint") != snapshot.project_fingerprint(path):
                 raise ValueError("This snapshot belongs to a different or modified project.")
-            return {"state": snapshot.allowed_state(document.get("state"), path, importing=True)}
+            return {"state": self._snapshot_state(document.get("state"), path, importing=True)}
 
     def open_project(self, mode):
         if mode not in {"open","new","example"}:
