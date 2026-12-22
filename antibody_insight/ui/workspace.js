@@ -670,3 +670,298 @@ by("motifScope").onchange=()=>{
   by("sequenceBody").querySelectorAll(".motif-hit").forEach(cell=>cell.classList.remove("motif-hit"));
 };
 action("previousMatch",()=>moveMotif(-1));
+
+// Search the current project and available workspace actions.
+(function initCommandPalette(){
+  const dialog=document.getElementById("commandPalette");
+  const input=document.getElementById("commandInput");
+  const results=document.getElementById("commandResults");
+  if(!dialog||!input||!results)return;
+
+  function openCommandPalette(){
+    if(dialog.open)return;
+    dialog.showModal();
+    input.value="";
+    populateResults("");
+    input.focus();
+  }
+  function closeCommandPalette(){
+    if(dialog.open)dialog.close();
+  }
+
+  // Ctrl+K / Cmd+K opens the palette
+  document.addEventListener("keydown",event=>{
+    if((event.ctrlKey||event.metaKey)&&!event.altKey&&event.key.toLowerCase()==="k"&&!event.repeat){
+      if(!dialog.open&&document.querySelector("dialog[open]"))return;
+      event.preventDefault();
+      if(dialog.open)closeCommandPalette();
+      else openCommandPalette();
+    }
+  });
+
+  // Escape closes; handled automatically by <dialog>, but also clear state
+  dialog.addEventListener("close",()=>{
+    input.value="";
+    results.replaceChildren();
+  });
+
+  // Clicking backdrop closes
+  dialog.addEventListener("click",event=>{
+    if(event.target===dialog)closeCommandPalette();
+  });
+
+  // Keyboard navigation in results
+  dialog.addEventListener("keydown",event=>{
+    if(event.key==="Escape"){
+      event.preventDefault();
+      event.stopPropagation();
+      closeCommandPalette();
+      return;
+    }
+    const items=[...results.querySelectorAll(".command-item:not(:disabled)")];
+    if(!items.length)return;
+    const focused=results.querySelector(".command-item:focus");
+    const idx=items.indexOf(focused);
+    if(event.key==="ArrowDown"){event.preventDefault();(items[idx+1]||items[0]).focus();}
+    else if(event.key==="ArrowUp"){event.preventDefault();(items[idx-1]||items[items.length-1]).focus();}
+  });
+
+  function buildSearchIndex(){
+    const entries=[];
+    const ctx=window.projectUI?.getSearchIndex?.();
+    const proj=ctx?.project;
+    const groups=ctx?.metricGroups||[];
+    const selectFn=ctx?.select;
+    for(const [id,label] of [["import","Import data"],["projectTab","Project view"],["libraryTab","Library view"],["designTab","Design view"]]){
+      const button=by(id);
+      if(button)entries.push({label,hint:"Command",disabled:button.disabled||button.hidden,action:()=>button.click()});
+    }
+    if(!proj)return entries;
+    // Candidates
+    for(const c of proj.candidates||[]){
+      const comp=proj.components?.find(co=>co.candidate===c.id&&co.kind==="AA")||
+                 proj.components?.find(co=>co.candidate===c.id);
+      entries.push({label:c.label,hint:comp?"Candidate":"No component",disabled:!comp||!selectFn,
+        action:()=>selectFn(comp.id)});
+    }
+    // Components (sequences/structures)
+    for(const co of proj.components||[]){
+      const cand=proj.candidates?.find(c=>c.id===co.candidate);
+      entries.push({label:co.label+(cand?" · "+cand.label:""),hint:co.kind==="AA"?"Protein":co.kind==="DNA"?"DNA":"Sequence",
+        disabled:!selectFn,action:()=>selectFn(co.id)});
+    }
+    // Metrics
+    for(const [key,rows] of groups){
+      const row=rows[0];
+      if(!row)continue;
+      entries.push({label:row.metric+(row.unit?" ("+row.unit+")":""),hint:row.kind||"Metric",disabled:!by("metric"),action:()=>{
+        const sel=document.getElementById("metric");
+        if(sel){sel.value=key;sel.dispatchEvent(new Event("change"));}
+      }});
+    }
+    return entries;
+  }
+
+  function populateResults(query){
+    results.replaceChildren();
+    const q=query.trim().toLowerCase();
+    const entries=buildSearchIndex();
+    const matches=entries.filter(e=>q?(e.label+" "+e.hint).toLowerCase().includes(q):e.hint==="Command").slice(0,12);
+    for(const entry of matches){
+      const btn=document.createElement("button");
+      btn.className="command-item";
+      btn.type="button";
+      btn.disabled=Boolean(entry.disabled);
+      const main=document.createElement("span");
+      main.textContent=entry.label;
+      const hint=document.createElement("span");
+      hint.className="command-hint";
+      hint.textContent=entry.hint;
+      btn.append(main,hint);
+      btn.addEventListener("click",()=>{
+        closeCommandPalette();
+        Promise.resolve().then(entry.action).catch(report);
+      });
+      results.appendChild(btn);
+    }
+  }
+
+  input.addEventListener("input",()=>populateResults(input.value));
+  console.log("Command palette registered (Ctrl+K / Cmd+K).");
+})();
+
+// ── Drop zones ──────────────────────────────────────────────────────────────
+// Each pane accepts drag-and-drop of data files, triggering the import flow.
+(function initDropZones(){
+  const SEQUENCE_EXTS=new Set([".fa",".faa",".fna",".fasta",".gb",".gbk",".genbank",".dna"]);
+  const TABLE_EXTS=new Set([".csv",".tsv",".xlsx"]);
+  const REFERENCE_EXTS=new Set([".json"]);
+  const STRUCTURE_EXTS=new Set([".pdb",".ent",".cif",".mmcif"]);
+  const ALL_IMPORT_EXTS=new Set([...SEQUENCE_EXTS,...TABLE_EXTS,...STRUCTURE_EXTS,...REFERENCE_EXTS]);
+
+  const paneConfig={
+    antibodies:{accept:TABLE_EXTS,hint:"Drop CSV to add values"},
+    sequences:{accept:new Set([...SEQUENCE_EXTS,...TABLE_EXTS]),hint:"Drop FASTA to add sequences"},
+    plots:{accept:new Set([...TABLE_EXTS,...REFERENCE_EXTS]),hint:"Drop a table or reference JSON"},
+    structures:{accept:STRUCTURE_EXTS,hint:"Drop PDB/mmCIF to add structure"},
+  };
+
+  function fileExtension(name){
+    const dot=name.lastIndexOf(".");
+    return dot>=0?name.slice(dot).toLowerCase():"";
+  }
+
+  function hasImportableFile(dataTransfer){
+    if(!dataTransfer?.types?.includes("Files"))return false;
+    const items=dataTransfer.items;
+    if(!items||!items.length)return true; // Can't inspect types during dragover in some browsers
+    for(let i=0;i<items.length;i++){
+      if(items[i].kind==="file")return true;
+    }
+    return false;
+  }
+
+  function showOverlay(pane,text){
+    let overlay=pane.querySelector(".drop-overlay");
+    if(!overlay){
+      overlay=document.createElement("div");
+      overlay.className="drop-overlay";
+      pane.appendChild(overlay);
+    }
+    overlay.textContent=text;
+    overlay.hidden=false;
+    pane.classList.add("drop-active");
+  }
+
+  function hideOverlay(pane){
+    pane.classList.remove("drop-active");
+    pane.querySelector(".drop-overlay")?.remove();
+  }
+
+  // Track nested drag enter/leave per pane.
+  const enterCounts=new Map();
+  let dropping=false;
+
+  // Prevent a file dropped outside a pane from navigating the application away.
+  // Non-file drags retain their normal behavior.
+  document.addEventListener("dragover",event=>{
+    if(hasImportableFile(event.dataTransfer)){
+      event.preventDefault();
+      if(!event.target.closest?.("section#antibodies,section#sequences,section#plots,section#structures"))
+        event.dataTransfer.dropEffect="none";
+    }
+  });
+  function clearDropOverlays(){
+    for(const id of enterCounts.keys()){
+      enterCounts.set(id,0);
+      hideOverlay(by(id));
+    }
+  }
+  document.addEventListener("drop",event=>{
+    if(hasImportableFile(event.dataTransfer))event.preventDefault();
+    clearDropOverlays();
+  });
+  document.addEventListener("dragend",clearDropOverlays);
+
+  for(const [id,config] of Object.entries(paneConfig)){
+    const pane=by(id);
+    if(!pane)continue;
+    enterCounts.set(id,0);
+
+    pane.addEventListener("dragenter",event=>{
+      if(!hasImportableFile(event.dataTransfer))return;
+      event.preventDefault();
+      enterCounts.set(id,(enterCounts.get(id)||0)+1);
+      showOverlay(pane,config.hint);
+    });
+
+    pane.addEventListener("dragover",event=>{
+      if(!hasImportableFile(event.dataTransfer))return;
+      event.preventDefault();
+      event.dataTransfer.dropEffect="copy";
+    });
+
+    pane.addEventListener("dragleave",event=>{
+      const count=(enterCounts.get(id)||1)-1;
+      enterCounts.set(id,count);
+      if(count<=0){
+        enterCounts.set(id,0);
+        hideOverlay(pane);
+      }
+    });
+
+    pane.addEventListener("drop",event=>{
+      clearDropOverlays();
+
+      const files=event.dataTransfer?.files;
+      if(!files||!files.length)return;
+      if(!hasImportableFile(event.dataTransfer))return;
+      event.preventDefault();
+      event.stopPropagation();
+      if(files.length!==1){msg("Drop one file at a time.");return;}
+      const file=files[0];
+      const ext=fileExtension(file.name);
+      if(!ALL_IMPORT_EXTS.has(ext)){msg("Unsupported file type.");return;}
+
+      if(!project){msg("Open a project before importing files.");return;}
+      if(dropping||document.querySelector("dialog[open]")){msg("Finish the current import first.");return;}
+      if(file.size>24*1024*1024){msg("The dropped file exceeds the 24 MiB import limit.");return;}
+      if(!config.accept.has(ext)){
+        msg("Use the Import dialog for this file type, or drop onto the matching pane.");
+        return;
+      }
+
+      dropping=true;
+      handleDrop(file).catch(report).finally(()=>{dropping=false;});
+    });
+  }
+
+  async function handleDrop(file){
+    const session=project.session, component=view.component||null, structure=view.model||null;
+    msg("Reading dropped file…");
+    const data=await readFileAsBase64(file);
+    if(project?.session!==session)throw new Error("The project changed. Drop the file again.");
+    msg("Previewing "+file.name+"…");
+
+    const result=await api().preview_drop(
+      session,
+      file.name,
+      data,
+      component,
+      structure
+    );
+
+    if(!result)return;
+    if(project?.session!==session||document.querySelector("dialog[open]"))
+      throw new Error("The workspace changed. Drop the file again.");
+
+    // Map the detected mode to the import dialog's kind selector value.
+    const kindMap={structure:"Structure",sequence:"auto",observation:"auto",reference:"Reference",
+      position_metrics:"Position metrics",structure_position_metrics:"Structure position metrics"};
+    const kind=kindMap[result.mode]||"auto";
+
+    // Initialize the import dialog with the correct type, then show the preview.
+    resetPreview();
+    if(typeof clearAiWorkbook==="function")clearAiWorkbook();
+    by("inputKind").value=kind;
+    if(typeof entryFields==="function")entryFields();
+    by("manualEntry").open=false;
+    if(typeof syncImportEntry==="function")syncImportEntry(kind);
+    renderPreview(result);
+    by("importDialog").showModal();
+    msg("Review the dropped file before confirming.");
+  }
+
+  function readFileAsBase64(file){
+    return new Promise((resolve,reject)=>{
+      const reader=new FileReader();
+      reader.onload=()=>{
+        // result is a data URL like "data:...;base64,XXXX"
+        const base64=reader.result.split(",")[1]||"";
+        resolve(base64);
+      };
+      reader.onerror=()=>reject(new Error("Could not read the dropped file."));
+      reader.readAsDataURL(file);
+    });
+  }
+})();

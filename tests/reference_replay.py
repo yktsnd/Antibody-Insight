@@ -203,10 +203,45 @@ def verify(output, executable=None, *, evidence=False):
             expect(page.locator("#tapVerdict")).to_contain_text(packet["dataset"]["title"])
             expect(page.locator("#tapVerdict")).to_contain_text("conditions match")
 
+            # Temporary values use the same empirical ranks as the TAP example.
+            marker = page.locator("#tempCompareValue")
+            for value, rank in [("46", "P35"), ("47", "P44")]:
+                marker.fill(value)
+                expect(page.locator("#tempCompareLabel")).to_have_text(rank)
+                page.wait_for_function("v => document.getElementById('plot').layout.shapes?.some(s => s.x0 === v && s.x1 === v && s.line?.dash === 'dash')", arg=int(value))
+            marker.fill("")
+            expect(page.locator("#tempCompareLabel")).to_be_hidden()
+            marker.fill("46")
+            expect(page.locator("#tempCompareLabel")).to_have_text("P35")
+            receipts["temporary_rank"] = {"46": "P35", "47": "P44"}
+            page.keyboard.press("Control+k")
+            expect(page.locator("#commandPalette")).to_be_visible()
+            page.locator("#commandInput").fill("library")
+            expect(page.locator("#commandResults")).to_contain_text("Library view")
+            page.keyboard.press("Escape")
+            expect(page.locator("#commandPalette")).to_be_hidden()
+            receipts["command_palette_search"] = True
+
+            # A synthetic file must open a review, never commit on drop.
+            transfer = page.evaluate_handle("""() => {
+                const transfer = new DataTransfer();
+                transfer.items.add(new File([">Drop preview only\\nTEST\\n"], "preview.faa"));
+                return transfer;
+            }""")
+            page.locator("#sequences").dispatch_event("drop", {"dataTransfer": transfer})
+            expect(page.locator("#importDialog")).to_be_visible()
+            expect(page.locator("#preview")).to_contain_text("preview.faa")
+            page.keyboard.press("Escape")
+            expect(page.locator("#importDialog")).to_be_hidden()
+            expect(page.locator("#tree")).not_to_contain_text("Drop preview only")
+            receipts["drop_preview_cancel"] = True
+
             # The saved TAP package is not a reference for measured recovery (%).
             # Keep it available on return without attempting an incompatible calculation.
             recovery = page.locator("#metric option").filter(has_text="Example recovery")
             page.locator("#metric").select_option(recovery.get_attribute("value"))
+            expect(marker).to_be_hidden()
+            expect(marker).to_have_value("")
             expect(page.locator("#referenceDistribution option:checked")).to_contain_text("Paused")
             expect(page.locator("#referenceDetails")).to_be_disabled()
             expect(page.locator("#exportReference")).to_be_disabled()

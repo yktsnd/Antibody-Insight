@@ -105,6 +105,14 @@ Column presets use the metrics available in the current project. Hatched slots i
 
 When a positive bar is at most 5% of the largest, **Log Y** may be suggested. You choose whether to switch. The logarithmic summary view uses points to show values without implying a zero baseline. Nonpositive values or lower error bounds disable the switch.
 
+## Exploring the new controls
+
+In **Plots**, choose a compatible reference distribution and enter a temporary value in the same units to see where it falls. Clear the field to remove the marker. This input does not add a measurement to your project.
+
+On Windows, press **Ctrl+K** to find a command. **Share view** saves a local `.aisnap` file. Open the matching project before using **Restore view**. Keep the project separately. The snapshot carries selected view fields, not notes or project records. Changed datasets and legacy v1 snapshots are rejected.
+
+[Design proposals](docs/future/README.md) · [Illustrated concept demo](docs/assets/demo.html) · [Desktop guide](docs/desktop-guide.md)
+
 ## Verification
 
 The [Web UI workflow](https://github.com/yktsnd/Antibody-Insight/actions/workflows/web.yml?query=branch%3Amain) checks TypeScript, builds the Web preview, and runs the Web domain tests on Ubuntu with Node.js 24.

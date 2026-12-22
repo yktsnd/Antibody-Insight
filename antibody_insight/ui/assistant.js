@@ -171,4 +171,41 @@
     updateControls();
   });
   window.addEventListener("pywebviewready", () => loadSettings());
+
+  // === LLM Workspace Navigation (Planned) ===
+  // When connected to a local LLM via MCP/Ollama:
+  // 1. User types natural language query in assistant panel
+  // 2. LLM receives: project structure (candidates, metrics, components)
+  // 3. LLM returns: workspace operation sequence
+  // 4. Operations map to existing workbench functions:
+  //    - selectCandidate(id) → candidate selection
+  //    - setMetric(metric) → plot axis change
+  //    - setStructureStyle(style) → structure display
+  //    - focusResidue(position) → residue highlight
+  // 5. Fallback: command palette (Feature #7) for non-LLM navigation
+  //
+  // MCP tool definitions needed:
+  //   - get_project_summary → {candidates, metrics, structures}
+  //   - set_workspace_view → {candidate, metric, style, position}
+  //   - get_current_view → current state for context
+
+  /**
+   * Parse an LLM response into workspace operations.
+   * @param {object} response - Expected format: { operations: [{type: "selectCandidate", args: {id: "..."}}] }
+   * @returns {Array} Parsed operations (empty until implemented)
+   */
+  function mapLlmResponseToOperations(response) {
+    // TODO: Parse LLM response into workspace operations
+    // Expected response format: { operations: [{type: "selectCandidate", args: {id: "..."}}] }
+    // Supported operation types (planned):
+    //   "selectCandidate" → navigate to a candidate row
+    //   "setMetric"       → change the Y-axis metric
+    //   "setXMetric"      → change the X-axis metric
+    //   "setStructureStyle" → change structure rendering (Stick, Cartoon, Sphere, Surface)
+    //   "focusResidue"    → highlight a specific residue position
+    //   "setPlotStyle"    → switch between Bar, Box, Dist, Profile views
+    //   "openPane"        → show/maximize a specific workspace pane
+    console.log('LLM navigation placeholder:', response);
+    return [];
+  }
 })();

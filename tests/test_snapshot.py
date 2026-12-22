@@ -1,0 +1,82 @@
+import json
+import threading
+
+import pytest
+
+from antibody_insight import project, snapshot
+from antibody_insight.desktop import Desktop
+
+
+def make_project(path):
+    project.create_project(path)
+    with project.connection(path) as db:
+        db.execute("INSERT INTO source VALUES (?,?)", ("a" * 64, b"synthetic"))
+        db.execute("INSERT INTO candidate VALUES (?,?)", ("1" * 32, "Private candidate"))
+        db.execute("INSERT INTO component VALUES (?,?,?,?,?,?,?,?,?,?)", (
+            "2" * 32, "1" * 32, "Private chain", "AA", "ACDE", "[]", None,
+            "a" * 64, r"C:\private\input.fasta", "today"))
+        db.execute("INSERT INTO observation VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)", (
+            "3" * 32, "1" * 32, "Private metric", 1, "nM", "Experimental", "sample",
+            "private conditions", "private source", "", "a" * 64, "private.csv", "today", 1))
+        db.execute("INSERT INTO meta VALUES ('view',?)", (json.dumps({"note": "original note"}),))
+
+
+def desktop_for(path, selected):
+    desktop = Desktop.__new__(Desktop)
+    desktop._path, desktop._session, desktop._lock = path, "session", threading.RLock()
+    desktop._choose = lambda **kwargs: selected
+    return desktop
+
+
+def test_snapshot_limits_fields_and_preserves_notes(tmp_path):
+    path, share = tmp_path / "private project.ais", tmp_path / "share.aisnap"
+    make_project(path)
+    desktop = desktop_for(path, share)
+    metric = json.dumps(["Private metric", "nM", "Experimental", "private conditions", "private source"],
+                        separators=(",", ":"))
+    state = {"component": "2" * 32, "position": 3, "metric": metric, "style": "Cartoon",
+             "note": "secret note", "_summary": "secret summary", "path": r"C:\private\x",
+             "cameras": {"secret": "private"}, "reference": "private label"}
+    desktop.export_snapshot("session", json.dumps(state))
+    raw = share.read_text(encoding="utf-8")
+    for secret in ("Private", "private", "secret", "note", "summary", "path", "cameras"):
+        assert secret not in raw
+    doc = json.loads(raw)
+    assert doc["schema"] == snapshot.SCHEMA
+    assert doc["state"]["metric"] != metric
+    doc["state"].update(note="injected", _summary="injected", unknown="injected", style={"x": 1})
+    share.write_text(json.dumps(doc), encoding="utf-8")
+    with project.connection(path) as db:
+        db.execute("UPDATE meta SET value=? WHERE key='view'", (json.dumps({"note": "newer note"}),))
+    restored = desktop.import_snapshot("session")["state"]
+    assert restored["metric"] == metric
+    assert restored["component"] == "2" * 32 and restored["position"] == 3
+    assert not {"note", "_summary", "unknown", "style"} & restored.keys()
+    with project.connection(path) as db:
+        assert project.saved_view(db)["note"] == "newer note"
+
+
+def test_snapshot_rejects_different_or_modified_project(tmp_path):
+    path, other, share = (tmp_path / name for name in ("one.ais", "two.ais", "share.aisnap"))
+    make_project(path)
+    make_project(other)
+    desktop_for(path, share).export_snapshot("session", {"component": "2" * 32})
+    with project.connection(other) as db:
+        db.execute("UPDATE observation SET id=?", ("4" * 32,))
+    with pytest.raises(ValueError, match="different or modified"):
+        desktop_for(other, share).import_snapshot("session")
+    with project.connection(path) as db:
+        db.execute("UPDATE observation SET id=?", ("5" * 32,))
+    with pytest.raises(ValueError, match="different or modified"):
+        desktop_for(path, share).import_snapshot("session")
+
+
+def test_snapshot_rejects_untrusted_ids_and_old_schema(tmp_path):
+    path, share = tmp_path / "one.ais", tmp_path / "share.aisnap"
+    make_project(path)
+    state = snapshot.allowed_state({"component": "f" * 32, "model": "e" * 32,
+                                   "position": True, "style": "C:/secret"}, path)
+    assert state == {}
+    share.write_text(json.dumps({"schema": "antibody-insight-snapshot/1", "state": {"note": "bad"}}))
+    with pytest.raises(ValueError, match="not an Antibody Insight snapshot"):
+        desktop_for(path, share).import_snapshot("session")

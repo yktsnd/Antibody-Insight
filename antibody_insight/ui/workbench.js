@@ -93,6 +93,79 @@ function candidateTextSearchCorpus(candidate, parts) {
     ...Object.values(candidate.molecular_details||{}),...designText]
     .filter(value=>typeof value==="string").join("\n").toLowerCase();
 }
+// Smart initial state: auto-select a meaningful view when opening a fresh project.
+async function initializeSmartState() {
+  // 1. Expand all candidates in the tree
+  for (const el of by("tree").querySelectorAll("details.candidate")) el.open = true;
+
+  // 2. Auto-select the metric with data for the most candidates
+  if (metricGroups.length) {
+    let bestKey = metricGroups[0][0], bestCount = 0;
+    for (const [key, rows] of metricGroups) {
+      const count = new Set(rows.map(r => r.candidate)).size;
+      if (count > bestCount) { bestCount = count; bestKey = key; }
+    }
+    view.metric = bestKey;
+    by("metric").value = bestKey;
+    // drawPlot will be called by select() below
+  }
+
+  // 3. Select first candidate's first protein sequence; prefer AA over DNA
+  const firstAA = project.components.find(c => c.kind === "AA");
+  const target = firstAA || project.components[0];
+  if (target) {
+    // Find a matching component from a different candidate for comparison
+    let compareWith = "";
+    if (project.candidates.length >= 2) {
+      const match = project.components.find(
+        c => c.kind === target.kind && c.candidate !== target.candidate && c.label === target.label
+      );
+      if (match) compareWith = match.id;
+    }
+    // 4. Use Cartoon style for structures (harmless if none exist)
+    view.style = "Cartoon";
+    await select(target.id, false, 1, null, compareWith);
+  } else {
+    msg("Select a component or import data.");
+  }
+}
+function updateSummaryBar() {
+  const bar = by("summaryBar");
+  if (!bar || !project) { if (bar) bar.hidden = true; return; }
+  const parts = [];
+
+  // Candidate count
+  const n = project.candidates.length;
+  parts.push(n + " candidate" + (n !== 1 ? "s" : ""));
+
+  // Most populated metric with candidate count
+  if (metricGroups.length) {
+    let bestLabel = "", bestCount = 0;
+    for (const [, rows] of metricGroups) {
+      const count = new Set(rows.map(r => r.candidate)).size;
+      if (count > bestCount) { bestCount = count; bestLabel = metricLabel(rows[0]); }
+    }
+    if (bestLabel && bestCount > 0) {
+      parts.push(bestCount + " have " + bestLabel + " values");
+    }
+  }
+
+  // Structure count from representatives (candidates with structures set)
+  const reps = project.representatives || {};
+  const structureCount = Object.keys(reps).length;
+  if (structureCount) parts.push(structureCount + " with representative structures");
+
+  // Sequence type summary
+  const aaComponents = project.components.filter(c => c.kind === "AA");
+  const dnaComponents = project.components.filter(c => c.kind === "DNA");
+  const typeParts = [];
+  if (aaComponents.length) typeParts.push(aaComponents.length + " protein sequence" + (aaComponents.length !== 1 ? "s" : ""));
+  if (dnaComponents.length) typeParts.push(dnaComponents.length + " DNA sequence" + (dnaComponents.length !== 1 ? "s" : ""));
+  if (typeParts.length) parts.push(typeParts.join(", "));
+
+  bar.textContent = parts.join(" \u00b7 ");
+  bar.hidden = !parts.length;
+}
 async function setProject(data) {
   const keepAaindexPanelOpen=by("aaindexCdrPanel")?.open===true;
   ticket++; refTicket++; modelTicket++; referenceTicket++;
@@ -131,6 +204,8 @@ async function setProject(data) {
   window.designUI?.setProject(data);
   window.libraryUI?.setHeaderTitle();
   by("import").disabled = by("note").disabled = by("bookmarks").disabled = by("addReference").disabled = !data;
+  if(by("exportSnapshot"))by("exportSnapshot").disabled=!data;
+  if(by("importSnapshot"))by("importSnapshot").disabled=!data;
   by("export").disabled = true; by("exportDataCsv").disabled = !data;
   by("featureSpaceToggle").disabled=by("calculateCdrFeature").disabled=!data;
   if(by("aaindexSourceFile"))by("aaindexSourceFile").disabled=!data;
@@ -140,7 +215,9 @@ async function setProject(data) {
   if (data && (nativeWindowId === "main" || detachedPaneId === "sequences")) await window.libraryUI?.refreshForProject();
   prepareMetric(); drawTree(); drawSequence(); clearModel(); drawPlot();
   if (data && selectedComponent()) await select(view.component, true);
+  else if (data && project.candidates.length) await initializeSmartState();
   else msg(data ? "Select a component or import data." : "Open a project or try the example.");
+  updateSummaryBar();
   if (data && nativeWindowId === "main") {
     await api().sync_pane_windows(project.session, view.presentation?.poppedPanes || []);
   }
@@ -155,7 +232,8 @@ window.projectUI = {
     await pendingSave;
     await save();
     await pendingSave;
-  }
+  },
+  getSearchIndex: () => ({project, metricGroups, select}),
 };
 async function openProject(mode) {
   await pendingSave;
@@ -2546,6 +2624,18 @@ function profileClassify(sorted,value){
   const q05=plotQuantile(sorted,.05),q95=plotQuantile(sorted,.95);
   return {percentile,zone:value<sorted[0]||value>sorted[sorted.length-1]?"Flag":value<q05||value>q95?"Borderline":"Normal"};
 }
+let temporaryMarker = null;
+async function updateTemporaryMarker() {
+  const result = referenceComparison, value = by("tempCompareValue").valueAsNumber;
+  temporaryMarker = null;
+  drawPlot();
+  if (!Number.isFinite(value) || !result?.conditions_match) return;
+  const rank = await api().temporary_percentile(project.session, result.token, value);
+  if (result !== referenceComparison || value !== by("tempCompareValue").valueAsNumber || rank == null) return;
+  temporaryMarker = {result, value, rank};
+  drawPlot();
+}
+let temporaryAxis = null;
 async function drawProfilePlot(){
   const version=++plotTicket,session=project?.session,box=by("plot");
   renderedPlot=null;by("exportPlot").disabled=true;by("exportComparison").disabled=true;
@@ -2749,6 +2839,15 @@ function drawPlot(){
   const missingLane=by("plotMissing");
   if(missingLane){missingLane.replaceChildren();missingLane.hidden=true;}
   if(by("studioLogControl"))by("studioLogControl").hidden=true;
+  const tempInput = by("tempCompareValue"), tempLabel = by("tempCompareLabel");
+  const axisKey = view?.plotStyle === "dist" && !view.featureSpace && view.referenceDistribution
+    ? JSON.stringify([project?.session, view.metric, view.referenceDistribution]) : null;
+  if (temporaryAxis !== axisKey) { tempInput.value = ""; temporaryMarker = null; }
+  temporaryAxis = axisKey;
+  tempInput.hidden = !axisKey || !referenceComparison?.conditions_match ||
+    referenceComparison.reference?.key !== view.referenceDistribution;
+  tempLabel.hidden = true;
+  tempLabel.textContent = "";
   if(view?.featureSpace){drawFeatureSpacePlot().catch(report);return;}
   if(view?.plotStyle==="profile"){drawProfilePlot().catch(report);return;}
   const metric=metricGroups.find(([key])=>key===view?.metric);
@@ -2834,6 +2933,18 @@ function drawPlot(){
         "Candidate values shown "+included+" · excluded "+excluded];
       renderedPlot={traces,layout,session,version,description,reference:true,
         candidates:points.map(point=>({name:point.name,value:point.x}))};
+    }
+    // Temporary comparison point — dashed gray vertical line and percentile label
+    tempInput.hidden = !result?.conditions_match || !bins.length;
+    if (!tempInput.hidden) {
+      const value = tempInput.valueAsNumber;
+      const rank = temporaryMarker?.result === result && temporaryMarker.value === value ? temporaryMarker.rank : null;
+      if (rank !== null) {
+        (layout.shapes ??= []).push({type:"line",xref:"x",yref:"paper",x0:value,x1:value,y0:0,y1:1,
+          line:{color:themeColor("--secondary"),width:1.5,dash:"dash"},layer:"above"});
+        tempLabel.textContent = "P" + rank;
+        tempLabel.hidden = false;
+      }
     }
   }else if(metric && view.xMetric){
     points=(comparison?.pairs||[]).filter(p=>p.included).map(p=>{
@@ -3773,6 +3884,7 @@ action("includeConditionMismatch",async()=>{
   view.includeConditionMismatch=by("includeConditionMismatch").checked;
   const result=refreshReference();await Promise.all([result,save()]);
 },"change");
+action("tempCompareValue",updateTemporaryMarker,"input");
 action("referenceDetails",showReferenceDetails);
 action("saveReferencePackage",async()=>{
   const status=by("referenceSaveStatus");
@@ -3799,6 +3911,29 @@ action("confirm",async()=>{
   const data=await api().accept(project.session,packet.token,options);
   by("importDialog").close();packet=null;await setProject(data);
   msg(importedMode==="reference"?"Reference distributions registered on this device.":"Reviewed records saved.");
+});
+const snapshotViewFields=["component","reference","model","position","style","structureColor",
+  "plotStyle","measureView","metric","xMetric"];
+action("exportSnapshot",async()=>{
+  if(!project)return;
+  const state=Object.fromEntries(snapshotViewFields.filter(key=>Object.hasOwn(view,key)).map(key=>[key,view[key]]));
+  const dest=await api().export_snapshot(project.session,JSON.stringify(state));
+  if(dest)msg("View snapshot saved.");
+});
+action("importSnapshot",async()=>{
+  if(!project)return;
+  const session=project.session;
+  const result=await api().import_snapshot(session);
+  if(!result||project?.session!==session)return;
+  await pendingSave;
+  if(project?.session!==session)return;
+  const state=result.state||{};
+  for(const key of snapshotViewFields)if(Object.hasOwn(state,key))view[key]=state[key];
+  prepareMetric();drawTree();drawSequence();clearModel();
+  if(state.component)await select(state.component,true,state.position);
+  else {await prepareAxes();await drawPlot();}
+  await save();
+  msg("View restored from snapshot.");
 });
 action("export",async()=>{if(detail && await api().export_fasta(project.session,[detail.id]))msg("Selected component exported as FASTA.");});
 action("exportDataCsv",async()=>{if(await api().export_data_csv(project.session))msg("Project results saved as CSV.");});

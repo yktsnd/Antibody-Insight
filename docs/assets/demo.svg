@@ -1,0 +1,117 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 400" width="800" height="400">
+  <defs>
+    <style>
+      text { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif; }
+    </style>
+  </defs>
+
+  <!-- Background -->
+  <rect width="800" height="400" fill="#0f172a"/>
+
+  <!-- ===================== PANEL 1: Scatter Plot (left) ===================== -->
+  <g opacity="0">
+    <animate attributeName="opacity" values="0;1;1;1;1;1;0" keyTimes="0;0.05;0.35;0.5;0.85;0.98;1" dur="6s" repeatCount="indefinite"/>
+
+    <!-- Card background -->
+    <rect x="20" y="20" width="360" height="360" rx="10" fill="#1e293b"/>
+    <text x="36" y="46" font-size="12" fill="#94a3b8">Plots</text>
+
+    <!-- Axes -->
+    <line x1="60" y1="340" x2="360" y2="340" stroke="#334155" stroke-width="1.5"/>
+    <line x1="60" y1="340" x2="60"  y2="60"  stroke="#334155" stroke-width="1.5"/>
+
+    <!-- Axis labels -->
+    <text x="195" y="370" text-anchor="middle" font-size="11" fill="#64748b">HIC Retention (min)</text>
+    <text x="20" y="210" text-anchor="middle" font-size="11" fill="#64748b" transform="rotate(-90,20,210)">PSR Score</text>
+
+    <!-- Tick marks -->
+    <text x="90"  y="354" text-anchor="middle" font-size="9" fill="#475569">2</text>
+    <text x="150" y="354" text-anchor="middle" font-size="9" fill="#475569">4</text>
+    <text x="210" y="354" text-anchor="middle" font-size="9" fill="#475569">6</text>
+    <text x="270" y="354" text-anchor="middle" font-size="9" fill="#475569">8</text>
+    <text x="330" y="354" text-anchor="middle" font-size="9" fill="#475569">10</text>
+
+    <!-- Data points (5 candidates) -->
+    <circle cx="110" cy="180" r="8" fill="#4f46e5" stroke="#818cf8" stroke-width="1.5"/>
+    <circle cx="175" cy="240" r="8" fill="#0d9488" stroke="#2dd4bf" stroke-width="1.5"/>
+    <circle cx="230" cy="150" r="8" fill="#f59e0b" stroke="#fcd34d" stroke-width="1.5"/>
+    <circle cx="285" cy="200" r="8" fill="#e11d48" stroke="#fb7185" stroke-width="1.5"/>
+    <circle cx="320" cy="110" r="8" fill="#7c3aed" stroke="#a78bfa" stroke-width="1.5"/>
+
+    <!-- Legend -->
+    <circle cx="78" cy="78" r="4" fill="#4f46e5"/>
+    <text x="88" y="82" font-size="10" fill="#94a3b8">Ab-001</text>
+    <circle cx="140" cy="78" r="4" fill="#0d9488"/>
+    <text x="150" y="82" font-size="10" fill="#94a3b8">Ab-002</text>
+    <circle cx="202" cy="78" r="4" fill="#f59e0b"/>
+    <text x="212" y="82" font-size="10" fill="#94a3b8">Ab-003</text>
+  </g>
+
+  <!-- ===================== ANNOTATION: Reference overlay + temp compare ===================== -->
+  <g opacity="0">
+    <animate attributeName="opacity" values="0;0;1;1;1;1;0" keyTimes="0;0.3;0.38;0.55;0.85;0.98;1" dur="6s" repeatCount="indefinite"/>
+
+    <!-- Distribution reference zone shading (on scatter, low opacity) -->
+    <rect x="90" y="60" width="160" height="280" rx="2" fill="#4f46e5" opacity="0.07"/>
+
+    <!-- Vertical line for selected candidate (Ab-003) -->
+    <line x1="230" y1="60" x2="230" y2="340" stroke="#f59e0b" stroke-width="1.5" stroke-dasharray="4 3"/>
+    <!-- Annotation bubble -->
+    <rect x="238" y="90" width="72" height="22" rx="5" fill="#1e293b" stroke="#f59e0b" stroke-width="1"/>
+    <text x="244" y="105" font-size="11" fill="#fcd34d">Ab-003 · P72</text>
+
+    <!-- Temp compare input hint -->
+    <rect x="238" y="120" width="72" height="22" rx="5" fill="#0f172a" stroke="#334155" stroke-width="1"/>
+    <text x="244" y="135" font-size="10" fill="#475569">compare… 5.2</text>
+    <line x1="265" y1="62" x2="265" y2="340" stroke="#6b7280" stroke-width="1.2" stroke-dasharray="3 3" opacity="0.7"/>
+    <text x="268" y="78" font-size="9" fill="#6b7280">P44</text>
+  </g>
+
+  <!-- ===================== PANEL 2: Sequence (top-right) ===================== -->
+  <g opacity="0">
+    <animate attributeName="opacity" values="0;0;0;1;1;1;0" keyTimes="0;0;0.5;0.58;0.85;0.98;1" dur="6s" repeatCount="indefinite"/>
+
+    <rect x="400" y="20" width="380" height="175" rx="10" fill="#1e293b"/>
+    <text x="416" y="46" font-size="12" fill="#94a3b8">Sequences</text>
+
+    <!-- Sequence display -->
+    <text x="420" y="78" font-size="10" fill="#475569">Ab-003  VH CDR3</text>
+
+    <!-- AA sequence with highlight -->
+    <text x="420" y="105" font-size="13" fill="#94a3b8" letter-spacing="3" font-family="'Courier New', Courier, monospace">EVQLVES</text>
+    <rect x="508" y="90" width="16" height="18" rx="3" fill="#f59e0b" opacity="0.3"/>
+    <text x="509" y="105" font-size="13" fill="#fcd34d" letter-spacing="3" font-family="'Courier New', Courier, monospace">G</text>
+    <text x="527" y="105" font-size="13" fill="#94a3b8" letter-spacing="3" font-family="'Courier New', Courier, monospace">GSLRL</text>
+
+    <!-- IMGT position label -->
+    <text x="508" y="122" font-size="9" fill="#f59e0b" text-anchor="middle">H95</text>
+
+    <text x="420" y="150" font-size="10" fill="#334155">─── CDR1 ──  ── CDR2 ──  ─── CDR3 ───</text>
+    <text x="420" y="168" font-size="9" fill="#475569">IMGT numbered · aligned to germline</text>
+  </g>
+
+  <!-- ===================== PANEL 3: Structure (bottom-right) ===================== -->
+  <g opacity="0">
+    <animate attributeName="opacity" values="0;0;0;0;1;1;0" keyTimes="0;0;0;0.73;0.82;0.98;1" dur="6s" repeatCount="indefinite"/>
+
+    <rect x="400" y="210" width="380" height="170" rx="10" fill="#1e293b"/>
+    <text x="416" y="236" font-size="12" fill="#94a3b8">Structures</text>
+
+    <!-- Simple backbone ribbon sketch (SVG path approximation) -->
+    <path d="M 430 350 C 440 330 450 310 460 295 C 470 280 480 275 495 270 C 510 265 520 260 530 250 C 545 235 555 225 565 215 C 575 220 585 230 595 240 C 605 250 615 260 625 268 C 640 278 655 282 665 290 C 675 298 680 310 685 325 C 688 335 690 345 692 355"
+          stroke="#4f46e5" stroke-width="3" fill="none" stroke-linecap="round" opacity="0.7"/>
+
+    <!-- Highlighted residue on structure -->
+    <circle cx="530" cy="250" r="7" fill="#f59e0b" opacity="0.9"/>
+    <circle cx="530" cy="250" r="12" fill="none" stroke="#fcd34d" stroke-width="1.5" opacity="0.5"/>
+    <text x="545" y="248" font-size="9" fill="#fcd34d">H95-Gly</text>
+
+    <!-- Axis indicator -->
+    <text x="416" y="372" font-size="9" fill="#334155">Cartoon · Ab-003 · 2.1 Å · PDB: —</text>
+  </g>
+
+  <!-- ===================== Title overlay (always visible) ===================== -->
+  <text x="400" y="395" text-anchor="middle" font-size="10" fill="#334155">
+    Antibody Insight · plot → sequence → structure, all linked
+  </text>
+</svg>

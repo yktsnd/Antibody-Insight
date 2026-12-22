@@ -1,0 +1,82 @@
+"""Portable, deliberately limited workspace snapshots. No free-text fields are exported."""
+import hashlib
+import json
+import re
+
+from . import project
+
+
+SCHEMA = "antibody-insight-snapshot/2"
+ENUMS = {
+    "style": {"Stick", "Cartoon", "Sphere", "Surface"},
+    "structureColor": {"default", "sap", "hydropathy", "positionMetric"},
+    "plotStyle": {"bar", "dist", "box", "profile"},
+    "measureView": {"SD", "SEM", "individual"},
+}
+ID = re.compile(r"[0-9a-f]{32}\Z")
+DIGEST = re.compile(r"[0-9a-f]{64}\Z")
+
+
+def project_fingerprint(path):
+    """Identify the registered data independently of filenames and workspace notes."""
+    with project.connection(path) as db:
+        rows = []
+        for table, columns in (("candidate", "id,label"),
+                               ("component", "id,candidate,label,kind,seq,features,topology,hash"),
+                               ("observation", "id,candidate,metric,value,unit,kind,sample,conditions,source,event_time,hash,row_no"),
+                               ("structure", "id,component,hash,chain,origin,mapping")):
+            rows.append([table, [list(row) for row in db.execute(
+                f"SELECT {columns} FROM {table} ORDER BY id")]])
+    if not any(items for _, items in rows):
+        raise ValueError("A snapshot requires a project with registered data.")
+    return hashlib.sha256(json.dumps(rows, separators=(",", ":")).encode()).hexdigest()
+
+
+def metric_keys(path):
+    """Map opaque snapshot keys to the corresponding local series selectors."""
+    keys = {"AA", "DNA"}
+    for row in project.summary(path)["observations"]:
+        parts = [row.get(key) for key in ("metric", "unit", "kind", "conditions", "source")]
+        if row.get("region"):
+            parts.append(row["region"])
+        keys.add(json.dumps(parts, ensure_ascii=False, separators=(",", ":")))
+    return {hashlib.sha256(key.encode("utf-8")).hexdigest(): key for key in keys}
+
+
+def allowed_state(state, path, importing=False):
+    """Validate both directions. Unknown keys and nested values are never copied."""
+    if not isinstance(state, dict):
+        raise ValueError("Invalid snapshot view.")
+    with project.connection(path) as db:
+        components = {row[0] for row in db.execute("SELECT id FROM component")}
+        structures = {row[0]: row[1] for row in db.execute("SELECT id,component FROM structure")}
+    result = {}
+    for key in ("component", "reference", "model"):
+        if key not in state:
+            continue
+        value = state.get(key)
+        if isinstance(value, str) and ID.fullmatch(value):
+            if (key == "model" and value in structures and structures[value] == result.get("component")) or (
+                    key != "model" and value in components):
+                result[key] = value
+        elif value in (None, ""):
+            result[key] = "" if key != "component" else None
+    position = state.get("position")
+    if type(position) is int and 1 <= position <= 10_000_000:
+        result["position"] = position
+    for key, choices in ENUMS.items():
+        value = state.get(key)
+        if isinstance(value, str) and value in choices:
+            result[key] = value
+    keys = metric_keys(path)
+    reverse = {value: digest for digest, value in keys.items()}
+    for key in ("metric", "xMetric"):
+        value = state.get(key)
+        if isinstance(value, str):
+            if value == "":
+                result[key] = ""
+            elif importing and DIGEST.fullmatch(value) and value in keys:
+                result[key] = keys[value]
+            elif not importing and value in reverse:
+                result[key] = reverse[value]
+    return result
