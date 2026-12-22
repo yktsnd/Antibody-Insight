@@ -131,12 +131,79 @@ def verify_reference(out, evidence=False):
         return run(path, out, False, exercise=exercise, observation_exports=True)
 
 
+def verify_axes(out, evidence=False):
+    """Compare the same two-candidate slice after leaving the shared view."""
+    out.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        path = root / "Synthetic axes.ais"
+        project.create_project(path)
+        seq = root / "sequences.csv"
+        seq.write_text("candidate,component,kind,sequence\n" +
+                       "".join(f"{c},Reporter,AA,MA\n" for c in "ABC"), encoding="utf8")
+        project.commit(path, imports.parse_file(seq))
+        table = root / "synthetic.csv"
+        with table.open("w", encoding="utf8", newline="") as stream:
+            writer = csv.writer(stream)
+            writer.writerow(imports.OBS_COLUMNS)
+            for c, x, y in [("A", 0, 7), ("B", 2, 4), ("C", 5, 9)]:
+                writer.writerow([c, "Input", x, "AU", "Computed", "", "Test X", "Synthetic X", ""])
+                writer.writerow([c, "Output", y, "mg", "Measured", "Fixture "+c, "Test Y", "Synthetic Y", ""])
+        project.commit(path, imports.parse_file(table))
+
+        def exercise(page, pid):
+            cells = page.locator("#tree .candidate-value")
+            expect(cells).to_have_count(6)
+            cells.first.click()
+            cells.nth(3).click(modifiers=["Shift"])
+            page.locator("#plotMatrixSelection").click()
+            expect(page.locator("#plotInfo")).to_contain_text("2 paired candidates")
+            axes = [page.locator(key).input_value() for key in ("#xMetric", "#metric")]
+            points = page.locator("#plot .scatterlayer .point")
+            expect(points).to_have_count(2)
+            values = page.locator("#plot").evaluate("el=>[el.data[0].x,el.data[0].y]")
+            expected = {"Input": [0, 2], "Output": [7, 4]}
+            assert values == [expected[json.loads(axis)[0]] for axis in axes]
+            open_project_menu(page, "exportSnapshot")
+            expect(page.locator("#status")).to_contain_text("snapshot saved")
+            share = path.with_suffix(".aisnap")
+            raw = share.read_text(encoding="utf8")
+            assert "Synthetic X" not in raw and "Test Y" not in raw
+            page.locator("#clearPlotMatrixSelection").click()
+            expect(points).to_have_count(3)
+            page.locator("#metric").select_option("AA")
+            open_project_menu(page, "importSnapshot")
+            expect(page.locator("#status")).to_contain_text("View restored")
+            expect(points).to_have_count(2)
+            assert [page.locator(key).input_value() for key in ("#xMetric", "#metric")] == axes
+            assert page.locator("#plot").evaluate("el=>[el.data[0].x,el.data[0].y]") == values
+            expect(page.locator("#clearPlotMatrixSelection")).to_be_visible()
+            if evidence:
+                open_project_menu(page, "observationCard")
+                expect(page.locator("#cardDialog")).to_be_visible(timeout=18000)
+                page.locator("#saveCard").click()
+                expect(page.locator("#status")).to_contain_text("card saved")
+                (out / "axes.png").write_bytes(path.with_suffix(".png").read_bytes())
+            invalid = json.loads(raw)
+            invalid["state"]["xMetric"] = "0" * 64
+            share.write_text(json.dumps(invalid), encoding="utf8")
+            open_project_menu(page, "importSnapshot")
+            expect(page.locator("#status")).to_contain_text("snapshot axis")
+            assert [page.locator(key).input_value() for key in ("#xMetric", "#metric")] == axes
+            expect(points).to_have_count(2)
+            page.locator("#clearPlotMatrixSelection").click()
+            expect(points).to_have_count(3)
+
+        return run(path, out, False, exercise=exercise, observation_exports=True)
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("output", type=Path)
     parser.add_argument("--evidence", action="store_true")
     args = parser.parse_args()
     result = {"selection": verify(args.output, args.evidence),
-              "reference": verify_reference(args.output, args.evidence)}
+              "reference": verify_reference(args.output, args.evidence),
+              "axes": verify_axes(args.output, args.evidence)}
     (args.output / "observation.json").write_text(json.dumps(result), encoding="utf8")
     print(result)

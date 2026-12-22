@@ -3958,7 +3958,10 @@ function cardContent() {
     by("coordinate").textContent,
     view.featureSpace ? "PCA" : view.plotStyle==="profile" ? "Profile" :
       [by("metric").selectedOptions[0],view.xMetric && by("xMetric").selectedOptions[0]]
-        .filter(Boolean).map(option=>option.title||option.textContent).join(" / "),
+        .filter(Boolean).map((option,i)=>(view.xMetric ? (i ? "X · " : "Y · ") : "")+
+          (option.title||option.textContent)).join(" / "),
+    !view.featureSpace && view.plotSelection?.candidateIds?.length &&
+      ("Plot selection · "+view.plotSelection.candidateIds.length+" of "+project.candidates.length),
     by("referenceScope").textContent,
     !view.featureSpace && by("referenceDistribution").value && by("referenceDistribution").selectedOptions[0]?.textContent,
   ].filter(Boolean).join("   |   ");

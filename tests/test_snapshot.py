@@ -120,3 +120,20 @@ def test_snapshot_restores_only_exact_local_reference_and_selection(tmp_path):
     assert snapshot.allowed_state({"includeConditionMismatch": "yes", "referenceDistribution": "",
                                    "profileReferenceKey": ""}, path) == {
         "referenceDistribution": "", "profileReferenceKey": ""}
+
+
+def test_unresolvable_axes_never_fall_back_to_recipient_settings(tmp_path):
+    path = tmp_path / "axes.ais"
+    make_project(path)
+    keys = snapshot.metric_keys(path)
+    measurement = next(k for k, v in keys.items() if v.startswith("["))
+    length = next(k for k, v in keys.items() if v == "AA")
+    for state in ({"metric": "0" * 64}, {"metric": ""}, {"metric": []},
+                  {"metric": measurement, "xMetric": "0" * 64},
+                  {"metric": measurement, "xMetric": measurement},
+                  {"metric": measurement, "xMetric": length},
+                  {"metric": length, "xMetric": measurement}, {"xMetric": measurement}):
+        with pytest.raises(ValueError, match="snapshot axis"):
+            snapshot.allowed_state(state, path, importing=True)
+    assert snapshot.allowed_state({"metric": length, "xMetric": ""}, path, importing=True) == {
+        "metric": "AA", "xMetric": ""}

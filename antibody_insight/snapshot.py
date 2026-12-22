@@ -15,7 +15,6 @@ ENUMS = {
     "measureView": {"SD", "SEM", "individual"},
 }
 ID = re.compile(r"[0-9a-f]{32}\Z")
-DIGEST = re.compile(r"[0-9a-f]{64}\Z")
 
 
 def project_fingerprint(path):
@@ -71,15 +70,22 @@ def allowed_state(state, path, importing=False, *, reference_keys=()):
             result[key] = value
     keys = metric_keys(path)
     reverse = {value: digest for digest, value in keys.items()}
+    mapping = keys if importing else reverse
     for key in ("metric", "xMetric"):
-        value = state.get(key)
-        if isinstance(value, str):
-            if value == "":
-                result[key] = ""
-            elif importing and DIGEST.fullmatch(value) and value in keys:
-                result[key] = keys[value]
-            elif not importing and value in reverse:
-                result[key] = reverse[value]
+        if key not in state:
+            continue
+        value = state[key]
+        if value == "" and key == "xMetric":
+            result[key] = ""
+        elif isinstance(value, str) and value in mapping:
+            result[key] = mapping[value]
+        else:
+            raise ValueError("Unknown snapshot axis. Check the project and share the view again.")
+    if result.get("xMetric"):
+        x = result["xMetric"] if importing else state["xMetric"]
+        y = result.get("metric") if importing else state.get("metric")
+        if not y or x == y or x in ("AA", "DNA") or y in ("AA", "DNA"):
+            raise ValueError("Invalid snapshot axis pair. Choose two distinct measurement series.")
     # A locally assigned distribution name may contain private text. Only an
     # exact match against this machine's catalogue can recover the selector.
     catalogue = {hashlib.sha256(k.encode()).hexdigest(): k for k in reference_keys}
@@ -109,7 +115,6 @@ def allowed_state(state, path, importing=False, *, reference_keys=()):
         if not (isinstance(ids, list) and ids and all(isinstance(i, str) and ID.fullmatch(i)
                 and i in known for i in ids) and len(set(ids)) == len(ids)):
             raise ValueError("Invalid snapshot candidate selection.")
-        mapping = keys if importing else reverse
         if not (isinstance(metrics, list) and 1 <= len(metrics) <= 2 and
                 all(isinstance(m, str) and m in mapping for m in metrics)):
             raise ValueError("Invalid snapshot metric selection.")
