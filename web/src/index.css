@@ -1979,3 +1979,8 @@ body.pane-window.wv-shell { margin: 0; height: 100dvh; padding: 6px; }
   .wv-header a.brand { gap:4px; }
   .sample-only .wv-header a.brand { display:none; }
 }
+
+.wv-menu{max-height:calc(100dvh - 72px);overflow-y:auto}
+.shortcut-sheet.observation-preview{width:min(94vw,1100px);max-width:94vw}
+.observation-preview img{display:block;width:100%;max-height:65vh;object-fit:contain;margin-block:12px}
+.observation-preview a{display:inline-block;padding:7px 14px;margin-top:10px;border-radius:5px;background:var(--accent);color:var(--surface);font-weight:600}

@@ -1,3 +1,4 @@
+import type { PanelCapture } from '../../domain/observationCard';
 import { atlasColor } from '../../domain/atlas';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import * as $3Dmol from '3dmol';
@@ -33,6 +34,7 @@ import type {
 } from '../../domain/webviewTypes';
 
 interface StructuresPaneProps {
+  captureRef?: React.Ref<PanelCapture>;
   project: ProjectDataset;
   component: SequenceComponent;
   compareComponent?: SequenceComponent;
@@ -107,6 +109,7 @@ const originBadge = (binding: StructureBinding) => {
   return binding.originDeclared && binding.origin !== 'Unknown' ? `${short} · user` : short;
 };
 export const StructuresPane: React.FC<StructuresPaneProps> = ({
+  captureRef,
   project,
   component,
   compareComponent,
@@ -718,6 +721,21 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
     );
     setContacts(found);
   };
+
+  React.useImperativeHandle(captureRef, () => async () => {
+    if (!primaryBinding) return {caption:'No structure bound to this component'};
+    const viewer = primaryViewerRef.current;
+    if (!primaryPdbText || !viewer || sceneRef.current?.id !== primaryBinding.id ||
+        sceneRef.current.text !== primaryPdbText) throw Error('Structure is not ready');
+    viewer.render();
+    const origin = structureContext || primaryBinding.label + ' · ' +
+      structureOriginLabel(primaryBinding) + ' · No mapped residue';
+    const overlay = showOverlay && compLayout === 'overlay' && superposition && compareBinding;
+    const caption = [origin, primaryBinding.sourceNote,
+      overlay && 'Overlay · ' + overlay.label + ' · ' + structureOriginLabel(overlay),
+      showOverlay && compLayout !== 'overlay' && 'Primary view only'].filter(Boolean).join(' / ');
+    return {png:viewer.pngURI(), caption};
+  });
 
   const handleSavePng = () => {
     const v = primaryViewerRef.current;

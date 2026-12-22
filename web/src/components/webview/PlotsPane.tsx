@@ -1,3 +1,4 @@
+import type { PanelCapture } from '../../domain/observationCard';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Plotly from 'plotly.js-basic-dist-min';
 import { getCandidatePalette } from './AntibodiesPane';
@@ -8,6 +9,7 @@ import {
   findComparableTapDistribution,
   getMetricGlossaryEntry,
   groupMeasurementsByContext,
+  isIndividualMeasurement,
   measurementContextKey,
   percentileRank,
   quantile,
@@ -25,6 +27,7 @@ import type { PlotView } from '../../domain/workspaceSelection';
 import { canUseLogScale, issueDescription, shouldSuggestLogY, valueIssue, type PlotIssue } from '../../domain/plotValueState';
 
 interface PlotsPaneProps {
+  captureRef?: React.Ref<PanelCapture>;
   project: ProjectDataset;
   selectedCandidateId: string;
   selectedMetric: string;
@@ -124,6 +127,7 @@ function computeHistogramBins(values: number[], numBins = 22) {
 }
 
 export const PlotsPane: React.FC<PlotsPaneProps> = ({
+  captureRef,
   project,
   selectedCandidateId,
   selectedMetric,
@@ -1455,6 +1459,30 @@ export const PlotsPane: React.FC<PlotsPaneProps> = ({
     tempCompareRaw,
     onSelectCandidate,
   ]);
+
+  React.useImperativeHandle(captureRef, () => async () => {
+    if (!project.measurements.length) return {caption:'No measurement records'};
+    const el = plotRef.current;
+    if (!el) throw Error('Plot is not ready');
+    const profile = plotStyle === 'profile' && xAxisMode === 'candidate';
+    const groups = profile ? profileSeries : [activeYContext, activeXContext].filter(Boolean);
+    const sources = groups.map((g,i) => {
+      const axis = !profile && groups.length === 2 ? (i ? 'X · ' : 'Y · ') : '';
+      const selected = g.rows.filter(row=>row.candidateId===selectedCandidateId);
+      const row = selected.length === 1 ? selected[0] : null;
+      const summary = row && !isIndividualMeasurement(row)
+        ? ' · ' + (row.statistic || 'Summary') + (row.n == null ? '' : ' n=' + row.n) : '';
+      const value = row ? ' · ' + row.value + ' ' + row.unit + summary :
+        selected.length ? ' · '+selected.length+' records' : ' · No record';
+      return axis + g.metric + ' · ' + g.label + ' · Active' + value;
+    });
+    if (tapReference && (showTapOverlay || profile) && groups.some(g=>g.tap))
+      sources.push(tapReference.dataset.title + ' · ' + tapReference.dataset.version);
+    if (tempCompareRaw.trim() && Number.isFinite(Number(tempCompareRaw)) && showTapOverlay &&
+        ySortedTap.length && plotStyle === 'dist' && xAxisMode === 'candidate') sources.push('Temporary comparison · ' + tempCompareRaw);
+    const png = await Plotly.toImage(el, {format:'png', width:660, height:375});
+    return {png, caption:[counts.caption,...sources].join('  /  ')};
+  });
 
   const handleExport = async (format: 'svg' | 'png') => {
     if (!plotRef.current) return;

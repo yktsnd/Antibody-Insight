@@ -16,6 +16,46 @@ const profile = await mkdtemp(join(tmpdir(), 'ai-local-replay-'));
 const note = 'Synthetic test only / PR-02';
 const checks = [];
 const errors = [];
+async function checkCard(page,menu,label) {
+  const dialog = page.getByRole('dialog',{name:'Observation card'});
+  await page.evaluate(() => {
+    const original = CanvasRenderingContext2D.prototype.fillText;
+    const labels = [];
+    CanvasRenderingContext2D.prototype.fillText = function(value,...args) {
+      if (this.canvas.width === 1440) labels.push(String(value));
+      return original.call(this,value,...args);
+    };
+    window.readCardLabels = () => {
+      CanvasRenderingContext2D.prototype.fillText = original;
+      return labels.join(' ');
+    };
+  });
+  await menu('Observation card…');
+  await dialog.getByAltText('Observation card preview').waitFor();
+  const labels = await page.evaluate(() => window.readCardLabels());
+  assert.doesNotMatch(labels,/Private project note test/);
+  const expected = {
+    records:['Source: Batch A','1 au'],
+    structure:['1N8Z','A:12','No measurement records'],
+    combined:['1N8Z','Synthetic check','0 au','1 missing'],
+  };
+  for (const text of expected[label]) assert.ok(labels.includes(text),text);
+  await page.keyboard.press('Escape');
+  await dialog.waitFor({state:'hidden'});
+  await menu('Observation card…');
+  const preview = dialog.getByAltText('Observation card preview');
+  await preview.waitFor();
+  assert.equal(await preview.evaluate(el=>el.naturalWidth),1440);
+  const [download] = await Promise.all([page.waitForEvent('download'),dialog.getByText('Save PNG').click()]);
+  assert.equal(download.suggestedFilename(),'Observation.png');
+  const bytes = await readFile(await download.path());
+  assert.equal(bytes.toString('hex',0,8),'89504e470d0a1a0a');
+  assert.equal(await preview.getAttribute('src'),'data:image/png;base64,'+bytes.toString('base64'));
+  if (process.env.CARD_EVIDENCE) await download.saveAs(process.env.CARD_EVIDENCE+'-'+label+'.png');
+  await dialog.getByRole('button',{name:'Close'}).click();
+  checks.push(label+' card preview, cancellation and local PNG');
+}
+
 async function withBrowser(run, legacy) {
   const context = await chromium.launchPersistentContext(profile, {
     channel:'msedge',headless:true,serviceWorkers:'block',viewport:{width:1440,height:900},
@@ -41,7 +81,7 @@ async function withBrowser(run, legacy) {
 }
 try {
   const legacy = {
-    id:'old-records', title:'Legacy test', subtitle:'Synthetic only', note:'',
+    id:'old-records', title:'Legacy test', subtitle:'Synthetic only', note:'Private project note test',
     candidates:[{id:'a',label:'Example A'}],
     components:[{id:'part',candidateId:'a',label:'Part',kind:'AA',sequence:'MA'}],
     structures:[], defaultComponentId:'part', defaultPosition:1, defaultMetric:'Signal',
@@ -82,9 +122,10 @@ try {
     assert.equal(await page.getByRole('row').filter({hasText:'Batch A'}).count(),2);
     checks.push('legacy project preserves conditions, sources and zero');
   },legacy);
-  await withBrowser(async page => {
+  await withBrowser(async (page,menu) => {
     await page.getByText('Legacy test',{exact:true}).waitFor();
     assert.equal(await context(page).inputValue(),selected);
+    await checkCard(page,menu,'records');
     checks.push('measurement context restored after restart');
     await page.emulateMedia({media:'print'});
     await page.locator('#plotsTitle').waitFor();
@@ -135,6 +176,7 @@ try {
     copyUrl = page.url();
     assert.equal(await page.getByLabel('Active sequence',{exact:true}).inputValue(),'atlas-1N8Z-A');
     await page.locator('.wv-footer').filter({hasText:'A:12'}).waitFor();
+    await checkCard(page,menu,'structure');
     if(process.env.STARTER_EVIDENCE) await page.screenshot({path:process.env.STARTER_EVIDENCE});
     await page.getByRole('button',{name:'Import data',exact:true}).click();
     await page.getByLabel('Paste data to import').fill('>TrialSample\nMPEPTIDE');
@@ -152,6 +194,9 @@ try {
     await saved();
     await page.locator('#plotsTitle').filter({hasText:'1 reading · 1 missing'}).waitFor();
     await page.locator('#plotContainer svg.main-svg').first().waitFor();
+    await page.getByLabel('Active sequence',{exact:true}).selectOption('atlas-1N8Z-A');
+    await page.locator('.wv-footer').filter({hasText:'1N8Z'}).waitFor();
+    await checkCard(page,menu,'combined');
     checks.push('created editable structure copy and imported synthetic FASTA');
   });
   await withBrowser(async (page,menu,saved) => {

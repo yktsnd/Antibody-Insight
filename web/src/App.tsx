@@ -1,3 +1,4 @@
+import { observationPng, type PanelCapture } from './domain/observationCard';
 import { StructureAtlas } from './StructureAtlas';
 import { demoStorageKey, PUBLIC_DEMO } from './domain/demoMode';
 import { CircleHelp, ListTree, AlignLeft, ChartColumn, Box, ChevronDown, Moon, Sun, Upload, Menu, FilePlus2, FolderOpen, PanelsTopLeft, FileJson, FileText, FileSpreadsheet, Keyboard, X, BookMarked, NotebookPen, PanelsLeftBottom } from 'lucide-react';
@@ -174,6 +175,12 @@ function Workbench() {
   const [maximizedPane, setMaximizedPane] = useState<PaneId | null>(null);
   const [dialog, setDialog] = useState<ActiveDialog>(null);
   const [designInitialPos, setDesignInitialPos] = useState<number>(project.defaultPosition);
+  const capturePlot = useRef<PanelCapture>(null);
+  const captureStructure = useRef<PanelCapture>(null);
+  const cardDialog = useRef<HTMLDialogElement>(null);
+  const [card, setCard] = useState('');
+  const [cardError, setCardError] = useState('');
+  const cardRequest = useRef(0);
   const [menuOpen, setMenuOpen] = useState(false);
   const [isDraggingFile, setIsDraggingFile] = useState(false);
   const [statusMessage, setStatusMessage] = useState('Ready');
@@ -783,8 +790,32 @@ function Workbench() {
     });
   }
 
+  async function openCard() {
+    setMenuOpen(false);
+    const request = ++cardRequest.current;
+    setCard('');
+    setCardError('');
+    cardDialog.current?.showModal();
+    try {
+      if (!capturePlot.current || !captureStructure.current) throw Error('Missing panes');
+      const [plot, structure] = await Promise.all([capturePlot.current(),captureStructure.current()]);
+      const image = await observationPng({
+        title:project.title,
+        candidate:project.candidates.find(c=>c.id===activeComponent.candidateId)?.label ?? 'Unknown candidate',
+        component:activeComponent.label, sequence:activeComponent.sequence, position,
+        numbering:activeNumbered ? scheme.toUpperCase()+' '+activeNumbered.schemePos+' · '+activeNumbered.region : '',
+        compare:compareComponent && [project.candidates.find(c=>c.id===compareComponent.candidateId)?.label,
+          compareComponent.label].filter(Boolean).join(' / '),
+        plot, structure,
+      });
+      if (request === cardRequest.current) setCard(image);
+    } catch {
+      if (request === cardRequest.current) setCardError('Could not prepare the card. Show all four panes and wait for them to load, then retry.');
+    }
+  }
+
   function workspaceKeys(event: KeyboardEvent) {
-    if (!projectHydrated || event.defaultPrevented || event.isComposing || dialog || shortcuts.current?.open) return;
+    if (!projectHydrated || event.defaultPrevented || event.isComposing || dialog || cardDialog.current?.open || shortcuts.current?.open) return;
     const target = event.target as HTMLElement;
     if (!target.closest) return;
     if (event.key === 'Escape') {
@@ -967,6 +998,9 @@ function Workbench() {
             </button>
             {menuOpen && (
               <div className="wv-menu" role="menu">
+                {tab === 'project' && <button type="button" role="menuitem" onClick={openCard}>
+                  <PanelsTopLeft size={14}/><span>Observation card…</span>
+                </button>}
                 <button
                   type="button"
                   role="menuitem"
@@ -1219,6 +1253,7 @@ function Workbench() {
                   selectedCandidateId={activeComponent.candidateId}
                   selectedMetric={selectedMetric}
                   initialView={plotView}
+                  captureRef={capturePlot}
                   onViewChange={setPlotView}
                   theme={theme}
                   tapReference={tapReference}
@@ -1259,6 +1294,7 @@ function Workbench() {
                     setMaximizedPane((p) => (p === 'structures' ? null : 'structures'))
                   }
                   onInterfaceSeqPositionsChange={setInterfacePositions}
+                  captureRef={captureStructure}
                   onStructureContext={setStructureContext}
                   customPdbCache={customPdbCache}
                 />
@@ -1493,6 +1529,16 @@ function Workbench() {
           </button>;
         })}
       </nav>}
+      <dialog ref={cardDialog} className="shortcut-sheet observation-preview" aria-label="Observation card"
+        onClose={()=>{cardRequest.current++;setCard('');setCardError('');}}>
+        <button type="button" aria-label="Close" onClick={()=>cardDialog.current?.close()}><X size={15}/></button>
+        <h2>Observation card</h2>
+        {card ? <>
+          <img src={card} alt="Observation card preview"/>
+          <p>Check names, sequences and values before sharing.</p>
+          <a download="Observation.png" href={card}>Save PNG</a>
+        </> : <p role="status">{cardError || 'Preparing preview…'}</p>}
+      </dialog>
       <dialog ref={shortcuts} className="shortcut-sheet" aria-label={t('shortcuts')}>
         <button type="button" aria-label="Close" onClick={() => shortcuts.current?.close()}><X size={15} /></button>
         <h2>Compare candidates</h2>
