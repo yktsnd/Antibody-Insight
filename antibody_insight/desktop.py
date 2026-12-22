@@ -216,17 +216,39 @@ class Desktop:
         atlas.create(file, example_id)
         return self._activate_project(file)
 
-    def export_observation_card(self):
-        """Export 4-pane workspace as a single PNG with provenance footer. Placeholder."""
-        # TODO: Capture each pane's canvas, combine into one image, add provenance line
-        # Steps:
-        #   1. Capture the current rendering of each visible pane (antibodies, sequences, plots, structures)
-        #   2. Arrange captures into a 2x2 grid matching the workspace layout
-        #   3. Add a provenance footer with project metadata:
-        #      Provenance format: "Project: {name} · Active: {candidate} · Sel: {position} · {date}"
-        #   4. Prompt user for save location via self._choose()
-        #   5. Write the combined PNG to disk
-        raise NotImplementedError("Feature planned: 4-pane observation card with provenance.")
+    def capture_workspace(self, session):
+        """Capture the main WebView only. No desktop or other windows."""
+        with self._lock:
+            self._check(session)
+            if getattr(self._window_context, "window_id", "main") != "main" or self._pane_windows:
+                raise ValueError("Dock the four panes in the main window first.")
+            window = self._windows.get("main")
+        if os.name != "nt" or window is None or not getattr(window, "native", None):
+            raise ValueError("Observation cards require Windows WebView2.")
+        from System import Action, Convert
+        from System.IO import MemoryStream
+        from Microsoft.Web.WebView2.Core import CoreWebView2CapturePreviewImageFormat
+        form = window.native
+        stream = MemoryStream()
+        tasks = []
+
+        def start():
+            tasks.append(form.webview.CoreWebView2.CapturePreviewAsync(
+                CoreWebView2CapturePreviewImageFormat.Png, stream))
+
+        try:
+            form.Invoke(Action(start))
+            # The message loop must be free while Chromium completes the capture.
+            if not tasks[0].Wait(15000):
+                raise ValueError("Preview timed out. Try again when the workspace is ready.")
+            with self._lock:
+                self._check(session)
+            return "data:image/png;base64," + Convert.ToBase64String(stream.ToArray())
+        finally:
+            stream.Dispose()
+
+    def export_observation_card(self, session, image):
+        return self._write_image(session, image, "Observation.png")
 
     def export_snapshot(self, session, state_json):
         """Export a validated, limited view without project text or notes."""

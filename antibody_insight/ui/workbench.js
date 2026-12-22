@@ -204,6 +204,7 @@ async function setProject(data) {
   window.designUI?.setProject(data);
   window.libraryUI?.setHeaderTitle();
   by("import").disabled = by("note").disabled = by("bookmarks").disabled = by("addReference").disabled = !data;
+  by("observationCard").disabled=!data;
   if(by("exportSnapshot"))by("exportSnapshot").disabled=!data;
   if(by("importSnapshot"))by("importSnapshot").disabled=!data;
   by("export").disabled = true; by("exportDataCsv").disabled = !data;
@@ -3940,6 +3941,81 @@ action("confirm",async()=>{
   const data=await api().accept(project.session,packet.token,options);
   by("importDialog").close();packet=null;await setProject(data);
   msg(importedMode==="reference"?"Reference distributions registered on this device.":"Reviewed records saved.");
+});
+let cardSession = null;
+function cardContent() {
+  const panes = ["antibodies","sequences","plots","structures"].map(id=>by(id).getBoundingClientRect());
+  if (panes.some(r=>!r.width || !r.height || r.left<0 || r.top<0 ||
+      r.right>innerWidth+1 || r.bottom>innerHeight+1) || document.querySelector("dialog[open]"))
+    throw new Error("Show all four project panes in the main window first.");
+  if (/Loading/.test(by("coordinate").textContent) || [...surfaceJobs.values()].some(job=>!job.ready))
+    throw new Error("Wait for the structure to finish loading.");
+  const caption = [
+    project.title,
+    detail && owner(detail.candidate)+" / "+detail.label,
+    detail && (by("activeContext").querySelector(".studio-context-position")?.textContent || "Position "+view.position),
+    coordinates && coordinates.filename+" · "+coordinates.origin,
+    by("coordinate").textContent, by("metric").selectedOptions[0]?.textContent,
+    by("referenceScope").textContent,
+    view.referenceDistribution && by("referenceDistribution").selectedOptions[0]?.textContent,
+  ].filter(Boolean).join("   |   ");
+  return {session:project.session, ticket, modelTicket, plotTicket, panes, caption,
+    width:innerWidth, height:innerHeight};
+}
+action("observationCard", async()=>{
+  if (!project || cardSession) return;
+  const button = by("observationCard");
+  button.disabled = true;
+  try {
+    await pendingSave;
+    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+    const state=cardContent();
+    const image = new Image();
+    image.src = await api().capture_workspace(state.session);
+    await image.decode();
+    if(JSON.stringify(state)!==JSON.stringify(cardContent()))
+      throw new Error("The view changed. Open the card again.");
+    const sx=image.naturalWidth/state.width, sy=image.naturalHeight/state.height;
+    const left=Math.min(...state.panes.map(r=>r.left)), top=Math.min(...state.panes.map(r=>r.top));
+    const width=Math.max(...state.panes.map(r=>r.right))-left;
+    const height=Math.max(...state.panes.map(r=>r.bottom))-top;
+    const canvas=document.createElement("canvas"), ctx=canvas.getContext("2d");
+    const font='13px "Segoe UI", sans-serif';
+    ctx.font=font;
+    const lines=[""];
+    if (state.caption.length > 4096) throw new Error("Observation labels are too long to fit the card.");
+    for(const char of state.caption){
+      if(ctx.measureText(lines.at(-1)+char).width>width-32)lines.push("");
+      lines[lines.length-1]+=char;
+    }
+    canvas.width=Math.ceil(width*sx);
+    canvas.height=Math.ceil((height+44+lines.length*19)*sy);
+    ctx.scale(sx,sy);
+    ctx.fillStyle="#102635";ctx.fillRect(0,0,width,canvas.height/sy);
+    for(const r of state.panes)
+      ctx.drawImage(image,r.left*sx,r.top*sy,r.width*sx,r.height*sy,r.left-left,r.top-top,r.width,r.height);
+    ctx.fillStyle="#7be4d3";ctx.font='bold '+font;
+    ctx.fillText("Antibody Insight    /    "+new Date().toISOString().slice(0,16).replace("T"," ")+" UTC",16,height+23);
+    ctx.fillStyle="#ffffff";ctx.font=font;
+    lines.forEach((line,i)=>ctx.fillText(line,16,height+44+19*i));
+    by("cardPreview").src=canvas.toDataURL("image/png");
+    by("cardDialog").showModal();
+    cardSession=state.session;
+  } finally {button.disabled=!project;}
+});
+by("cardDialog").addEventListener("close",()=>{
+  cardSession=null;
+  by("cardPreview").removeAttribute("src");
+});
+action("saveCard",async()=>{
+  if(!cardSession || project?.session!==cardSession)return;
+  by("saveCard").disabled=true;
+  try{
+    if(await api().export_observation_card(cardSession,by("cardPreview").src)){
+      by("cardDialog").close();
+      msg("Observation card saved.");
+    }
+  }finally{by("saveCard").disabled=false;}
 });
 const snapshotViewFields=["component","reference","model","position","style","structureColor",
   "plotStyle","measureView","metric","xMetric"];

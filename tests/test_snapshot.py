@@ -80,3 +80,17 @@ def test_snapshot_rejects_untrusted_ids_and_old_schema(tmp_path):
     share.write_text(json.dumps({"schema": "antibody-insight-snapshot/1", "state": {"note": "bad"}}))
     with pytest.raises(ValueError, match="not an Antibody Insight snapshot"):
         desktop_for(path, share).import_snapshot("session")
+
+
+def test_card_rejects_detached_panes_and_stale_sessions(tmp_path):
+    path = tmp_path / "local.ais"
+    make_project(path)
+    app = Desktop(path)
+    session = app.current()["session"]
+    app._pane_windows["structures"] = "other"
+    with pytest.raises(ValueError, match="Dock"):
+        app.capture_workspace(session)
+    with pytest.raises(ValueError, match="Open the project"):
+        app.export_observation_card("stale", "data:image/png;base64,")
+    with pytest.raises(ValueError, match="Invalid"):
+        app.export_observation_card(session, "data:image/png;base64,AAAA")

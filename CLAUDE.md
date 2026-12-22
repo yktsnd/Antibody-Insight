@@ -87,7 +87,7 @@ cd web && npm install && npm run dev
 
 ## Future roadmap (2026-12-22 design consensus)
 
-Eight features, ordered by priority. Features 1, 2, 4, 5 and 7 have implementations. Feature 3 works in the local Web build and desktop source. Features 6 and 8 are placeholders.
+Eight features, ordered by priority. Features 1, 2, 4, 5 and 7 have implementations. Feature 3 works in the local Web build and desktop source. Feature 6 is available on Windows WebView2. Feature 8 remains a placeholder.
 
 ### ① Temporary Comparison Point (Priority 1 — IMPLEMENTED)
 Input field on reference distribution view. Type a number → see percentile on distribution.
@@ -117,9 +117,9 @@ Drag-and-drop files onto panes → triggers existing import flow.
 - CSV → Antibodies/Plots, FASTA → Sequences, PDB/mmCIF → Structures
 - Drop replaces file chooser only — preview/confirm step is NOT skipped.
 
-### ⑥ Observation Card (Priority 6 — STUB)
-Export 4 panes as one PNG with provenance footer line.
-- Files: `desktop.py` (`export_observation_card` stub), `index.html` (menu item)
+### ⑥ Observation Card (Priority 6 — DESKTOP IMPLEMENTED)
+Preview four docked panes with provenance before saving a local PNG. Visible names, sequences and values are included. Use Share view for a data-free snapshot.
+- Files: `desktop.py` (`capture_workspace`, `export_observation_card`), `workbench.js`, `tests/observation_replay.py`
 
 ### ⑦ Command Palette (Priority 7 — IMPLEMENTED)
 Ctrl+K opens search dialog for candidates, metrics, components, commands.

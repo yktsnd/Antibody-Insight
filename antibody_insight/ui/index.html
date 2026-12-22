@@ -17,7 +17,7 @@
 <div class="wv-menu-wrap"><button id="projectMenuToggle" type="button" aria-haspopup="menu" aria-expanded="false">Menu ▾</button><div id="projectMenu" class="wv-menu" role="menu" hidden>
 <button id="newProject" type="button" role="menuitem">New project</button><button id="openProject" type="button" role="menuitem">Open project…</button><button id="example" type="button" role="menuitem">Switch example…</button><button id="openExampleAsProject" type="button" role="menuitem">New from structure…</button><div class="wv-menu-divider"></div>
 <button id="export" type="button" role="menuitem" disabled>Export FASTA</button><button id="exportDataCsv" type="button" role="menuitem" disabled>Results CSV</button><button id="exportObservationCard" type="button" role="menuitem" disabled>Observation card…</button><div class="wv-menu-divider"></div>
-<button id="bookmarks" type="button" role="menuitem" disabled>Bookmarks…</button><button id="exportSnapshot" type="button" role="menuitem" disabled>Share view…</button><button id="importSnapshot" type="button" role="menuitem" disabled>Restore view…</button><button id="note" type="button" role="menuitem" disabled>Project note</button><button id="layoutMenu" type="button" role="menuitem" aria-haspopup="dialog">Layout &amp; panes</button><div class="wv-menu-divider"></div>
+<button id="bookmarks" type="button" role="menuitem" disabled>Bookmarks…</button><button id="observationCard" type="button" role="menuitem" disabled>Observation card…</button><button id="exportSnapshot" type="button" role="menuitem" disabled>Share view…</button><button id="importSnapshot" type="button" role="menuitem" disabled>Restore view…</button><button id="note" type="button" role="menuitem" disabled>Project note</button><button id="layoutMenu" type="button" role="menuitem" aria-haspopup="dialog">Layout &amp; panes</button><div class="wv-menu-divider"></div>
 <button id="assistantToggle" type="button" role="menuitem" aria-controls="assistantPanel" aria-expanded="false" disabled>Assistant <small>EXT</small></button></div></div>
 <button id="themeToggle" class="btn-ghost" aria-label="Toggle dark theme" aria-pressed="false" title="Dark theme">☾</button></nav>
 </header>
@@ -159,6 +159,13 @@
 <label id="measurementPasteLabel" for="measurementText">Paste a tab-separated table with column headings</label>
 <textarea id="measurementText" rows="3"></textarea><button id="reviewPaste">Review table</button></details>
 <div id="preview"></div><div id="importError" role="alert"></div><button id="confirm" hidden>Save reviewed records</button></dialog>
+<dialog id="cardDialog" aria-labelledby="cardTitle">
+<form method="dialog"><button class="close" aria-label="Close">×</button></form>
+<h2 id="cardTitle">Observation card</h2>
+<img id="cardPreview" alt="Preview of all four panes with observation details">
+<p>Check visible sequences, names and values before sharing. This PNG stays local.</p>
+<button id="saveCard" type="button">Save PNG…</button>
+</dialog>
 <dialog id="atlasDialog" aria-labelledby="atlasTitle">
 <form method="dialog"><button class="close" aria-label="Close">×</button></form>
 <h2 id="atlasTitle">New from structure</h2>

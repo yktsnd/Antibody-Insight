@@ -77,7 +77,7 @@ def assert_visible_sequence_range(page,positions):
 
 
 def run(path, out, restart, executable=None, exercise=None, window_size=None, *,
-        evidence=False, close_window=None):
+        evidence=False, close_window=None, observation_exports=False):
     check_replay_space(out)
     replay_details={}
     temp_root=Path(tempfile.gettempdir()).resolve()
@@ -96,6 +96,14 @@ def run(path, out, restart, executable=None, exercise=None, window_size=None, *,
           "Path(sys.argv[3]).write_text(str(os.getpid()), encoding='ascii'); import webview; "
           "from antibody_insight.desktop import launch; "
           "webview.settings['REMOTE_DEBUGGING_PORT']=int(sys.argv[1]); launch(sys.argv[2])")
+    if observation_exports:
+        if executable:
+            raise ValueError("The test file picker requires source mode.")
+        code = code.replace("launch(sys.argv[2])", (
+            "from antibody_insight.desktop import Desktop; "
+            "Desktop._choose=lambda self,save,types,name='': "
+            "Path(sys.argv[2]).with_suffix('.png' if 'png' in types[0] else '.aisnap'); "
+            "launch(sys.argv[2])"))
     env=os.environ.copy()
     env["PYTHONDONTWRITEBYTECODE"]="1"
     webview_storage=tempfile.TemporaryDirectory(prefix="antibody-insight-webview-replay-")
