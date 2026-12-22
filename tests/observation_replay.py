@@ -2,6 +2,7 @@
 import argparse
 import csv
 import json
+import shutil
 from pathlib import Path
 import tempfile
 
@@ -61,6 +62,103 @@ def verify(out, evidence=False):
                 (out / "observation.png").write_bytes(data)
 
         return run(path, out, False, exercise=exercise, observation_exports=True)
+
+
+def verify_handoff(out, evidence=False):
+    """Pass a view both ways between separate files and three fresh WebView2 sessions."""
+    out.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory() as tmp:
+        sender = Path(tmp) / "Sender.ais"
+        recipient = Path(tmp) / "Recipient.ais"
+        atlas.create(sender, "1N8Z")
+        table = sender.with_suffix(".csv")
+        metric = "Synthetic check"
+        with table.open("w", encoding="utf8", newline="") as stream:
+            writer = csv.writer(stream)
+            writer.writerow(imports.OBS_COLUMNS)
+            writer.writerow(["1N8Z · Trastuzumab · HER2", metric, "0", "au", "Computed",
+                             "Fixture", "Synthetic only", "Replay CSV", ""])
+        project.commit(sender, imports.parse_file(table))
+        shutil.copyfile(sender, recipient)
+        result = {}
+
+        def check(page, position):
+            residue = {12: "S", 13: "A"}[position]
+            expect(page.locator("#pos")).to_have_value(str(position))
+            expect(page.locator("#identity")).to_contain_text("Light · A")
+            expect(page.locator(".sequence-meta")).to_contain_text("Observed Cα only")
+            expect(page.locator("#coordinate")).to_contain_text(
+                f"Chain A · {position} · sequence {position}", timeout=20000)
+            expect(page.locator(f'[title="Active position {position}"][aria-pressed=true]')).to_have_text(residue)
+            expect(page.locator("#metric option:checked")).to_contain_text(metric)
+            result.setdefault("positions", []).append({
+                "chain": page.locator("#coordinate").inner_text(), "residue": residue,
+                "sequence": page.locator(".sequence-meta").inner_text(),
+                "metric": page.locator("#metric option:checked").inner_text()})
+
+        def move(page, position):
+            page.locator("#pos").fill(str(position))
+            page.locator("#pos").press("Tab")
+            check(page, position)
+
+        def send(page, path, position):
+            open_project_menu(page, "exportSnapshot")
+            expect(page.locator("#status")).to_contain_text("snapshot saved")
+            raw = path.with_suffix(".aisnap").read_text(encoding="utf8")
+            assert json.loads(raw)["state"]["position"] == position
+            for private in ("Recipient draft", "Trastuzumab", "1N8Z", "Replay CSV", metric, path.name):
+                assert private not in raw
+
+        def receive(page, position):
+            open_project_menu(page, "importSnapshot")
+            expect(page.locator("#status")).to_contain_text("View restored", timeout=15000)
+            check(page, position)
+
+        def start(page, pid):
+            expect(page.locator("#coordinate")).to_contain_text("Chain B", timeout=20000)
+            page.locator("#metric").select_option(label=page.locator("#metric option").filter(
+                has_text=metric).first.inner_text())
+            page.locator("#tree .part").filter(has_text="Light · A").click()
+            expect(page.locator("#coordinate")).to_contain_text("Chain A", timeout=20000)
+            move(page, 12)
+            send(page, sender, 12)
+
+        def reply(page, pid):
+            expect(page.locator("#coordinate")).to_contain_text("Chain B", timeout=20000)
+            open_project_menu(page, "note")
+            page.locator("#noteText").fill("Recipient draft")
+            page.locator("#saveNote").click()
+            expect(page.locator("#noteDialog")).to_be_hidden()
+            receive(page, 12)
+            open_project_menu(page, "note")
+            expect(page.locator("#noteText")).to_have_value("Recipient draft")
+            page.keyboard.press("Escape")
+            open_project_menu(page, "observationCard")
+            expect(page.locator("#cardDialog")).to_be_visible(timeout=18000)
+            page.locator("#saveCard").click()
+            expect(page.locator("#status")).to_contain_text("card saved")
+            if evidence:
+                shutil.copyfile(recipient.with_suffix(".png"), out / "handoff.png")
+            move(page, 13)
+            send(page, recipient, 13)
+
+        def finish(page, pid):
+            expect(page.locator("#coordinate")).to_contain_text("Chain A", timeout=20000)
+            check(page, 12)
+            receive(page, 13)
+            open_project_menu(page, "note")
+            expect(page.locator("#noteText")).to_have_value(
+                "PDB 1N8Z · Residues with observed Cα only. Gaps are not filled.\nhttps://www.rcsb.org/structure/1N8Z")
+            page.keyboard.press("Escape")
+
+        for name, path, exercise in (("sender", sender, start), ("recipient", recipient, reply),
+                                     ("return", sender, finish)):
+            if name != "sender":
+                source = sender if name == "recipient" else recipient
+                shutil.copyfile(source.with_suffix(".aisnap"), path.with_suffix(".aisnap"))
+            result[name] = run(path, out, False, exercise=exercise, observation_exports=True)
+        (out / "handoff.json").write_text(json.dumps(result), encoding="utf8")
+        return result
 
 
 def verify_reference(out, evidence=False):
@@ -203,6 +301,7 @@ if __name__ == "__main__":
     parser.add_argument("--evidence", action="store_true")
     args = parser.parse_args()
     result = {"selection": verify(args.output, args.evidence),
+              "handoff": verify_handoff(args.output, args.evidence),
               "reference": verify_reference(args.output, args.evidence),
               "axes": verify_axes(args.output, args.evidence)}
     (args.output / "observation.json").write_text(json.dumps(result), encoding="utf8")

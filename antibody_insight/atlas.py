@@ -64,6 +64,9 @@ def create(path, code):
                     note=f"PDB {code} · Residues with observed Cα only. Gaps are not filled.\nhttps://www.rcsb.org/structure/{code}")
         with project.connection(staged) as db:
             db.execute("INSERT INTO meta VALUES('view',?)", (json.dumps(view),))
+            # Keep the coordinate-only origin independent of the editable project note.
+            db.execute("INSERT INTO meta VALUES('atlas_observed_sha256',?)",
+                       (hashlib.sha256(table.read_bytes()).hexdigest(),))
         project.summary(staged)
         if os.name == "nt":
             os.rename(staged, path)  # Windows refuses to overwrite an existing destination.

@@ -952,6 +952,9 @@ def component_detail(path, key):
             raise ValueError("Component is unavailable.")
         detail = dict(row)
         detail["features"] = json.loads(detail["features"])
+        if db.execute("SELECT 1 FROM meta WHERE key='atlas_observed_sha256' AND value=?",
+                      (detail["hash"],)).fetchone():
+            detail["observed_ca_only"] = True
         derivations = db.execute("SELECT value FROM meta WHERE key='sequence_derivations'").fetchone()
         detail["derivation"] = next((record for record in json.loads(derivations[0])
                                      if record.get("component") == key), None) if derivations else None

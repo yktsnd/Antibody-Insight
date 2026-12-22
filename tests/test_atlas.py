@@ -11,6 +11,8 @@ def test_atlas_observed_only(tmp_path, code):
     path = tmp_path / (code + ".ais")
     atlas.create(path, code)
     raw = (atlas.ROOT / (code + ".pdb")).read_bytes()
+    for item in project.summary(path)["components"]:
+        assert project.component_detail(path, item["id"])["observed_ca_only"] is True
     expected = {}
     for line in raw.decode().splitlines():
         if line.startswith("ATOM") and line[12:16].strip() == "CA":
@@ -53,3 +55,10 @@ def test_atlas_open_cancel_add_reopen(tmp_path, monkeypatch):
     assert len(reopened["components"]) == 4
     assert len(reopened["candidates"]) == 2
     assert not project.summary(original)["components"]
+    initial_ids = {item["id"] for item in opened["components"]}
+    for item in reopened["components"]:
+        detail = project.component_detail(path, item["id"])
+        assert bool(detail.get("observed_ca_only")) == (item["id"] in initial_ids)
+    with project.connection(path) as db:
+        db.execute("DELETE FROM meta WHERE key='atlas_observed_sha256'")
+    assert not project.component_detail(path, opened["components"][0]["id"]).get("observed_ca_only")

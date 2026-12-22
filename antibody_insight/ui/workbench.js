@@ -944,6 +944,7 @@ function drawSequence() {
   by("prev").disabled=start===0;by("next").disabled=end>=seq.length;
   const meta=node("div",detail.kind+" · "+seq.length+(detail.kind==="DNA"?" nt":" aa")+
     (detail.topology?" · "+detail.topology:"")+(reference && !alignment&&!stackAlignment?" · differences at unaligned record positions":""));
+  if(detail.observed_ca_only)meta.append(" · Observed Cα only");
   meta.className="sequence-meta";body.append(meta);
   const codingFeatures=detail.features.map((f,index)=>({f,index})).filter(({f})=>f.type==="CDS");
   if(!alignment&&!stackAlignment&&(detail.features.length||(coordinates?.component===detail.id&&
@@ -1548,9 +1549,9 @@ function coordinateProteinChains(pdbText){
 }
 function installSAPContextOptions(data){
   const select=by("sapContext"),key=view?.model;
-  select.replaceChildren(new Option("Isolated chain",""));
+  select.replaceChildren(new Option("Analysis · isolated chain",""));
   const available=coordinateProteinChains(data.display_pdb).filter(chain=>chain!==data.chain);
-  for(const chain of available)select.add(new Option("With chain "+chain,chain));
+  for(const chain of available)select.add(new Option("Analysis · with chain "+chain,chain));
   if(!view.sapContexts||typeof view.sapContexts!=="object")view.sapContexts={};
   if(!view.interfaceContexts||typeof view.interfaceContexts!=="object")view.interfaceContexts={};
   let selected=view.sapContexts[key]||view.interfaceContexts[key]||"";
@@ -3954,6 +3955,7 @@ function cardContent() {
     project.title,
     detail && owner(detail.candidate)+" / "+detail.label,
     detail && (by("activeContext").querySelector(".studio-context-position")?.textContent || "Position "+view.position),
+    detail?.observed_ca_only && "Sequence · observed Cα only",
     coordinates && coordinates.filename+" · "+coordinates.origin,
     by("coordinate").textContent,
     view.featureSpace ? "PCA" : view.plotStyle==="profile" ? "Profile" :
