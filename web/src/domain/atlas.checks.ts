@@ -1,3 +1,8 @@
+import { alignSequences } from './alignment';
+import { comparisonRole } from './atlasCatalog';
+import { importReference, referenceForComponent } from './candidateSelection';
+import { areComponentsComparable } from './sequenceTools';
+import { workspaceIdentity, restoreWorkspaceSelection } from './workspaceSelection';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import test from 'node:test';
@@ -23,4 +28,44 @@ test('atlas preserves observed author keys and excludes absent chains',()=>{
     }
     assert.throws(()=>atlasProject(entry,'END'));
   }
+});
+
+function example(id: string) {
+  const entry = entries.find(e=>e.id===id)!;
+  return atlasProject(entry, fs.readFileSync('public/structures/atlas/'+id+'.pdb','utf8')).project;
+}
+
+test('atlas roles follow the catalogue, including variable fragments and targets', () => {
+  const roles: Record<string,string[]> = {
+    '1IGT':['H','L','H','L'], '1IGY':['H','L','H','L'], '1HZH':['H','L','H','L'],
+    '1HIL':['H','L'], '1DBJ':['H','L'], '1N8Z':['H','L','target:HER2'],
+    '6BGT':['H','L','target:HER2'], '5JXE':['H','L','target:PD-1'],
+    '5B8C':['H','L','target:PD-1'], '3WD5':['H','L','target:TNF-α'],
+  };
+  for (const entry of entries) assert.deepEqual(example(entry.id).components.map(comparisonRole),roles[entry.id]);
+  const { components } = example('1N8Z');
+  const [heavy,light,target] = components;
+  const unknown = { ...heavy, candidateId:'trial', id:'trial-A' };
+  const known = { ...unknown, chainRole:'L' as const };
+  for (const c of [heavy,light,target]) assert.equal(areComponentsComparable(c,unknown),false);
+  assert.equal(areComponentsComparable(heavy,light),false);
+  assert.equal(importReference(unknown,components),undefined);
+  assert.equal(importReference(known,components),light);
+  const pair = alignSequences(light,[{ ...known, sequence:light.sequence }],'imgt');
+  assert.equal(pair.method,'Pairwise');
+  assert.equal(pair.tracks.length,2);
+  assert.equal(pair.tracks[1].positions[11],12);
+  assert.equal(importReference(known,example('1IGT').components),undefined);
+  assert.equal(referenceForComponent([...components,known],known,heavy,light),undefined);
+  assert.equal(referenceForComponent([...components,known],known,light),known);
+});
+
+test('legacy atlas comparison is cleared without losing the active residue', async () => {
+  const project = example('1N8Z');
+  const view = { digest:await workspaceIdentity(project), componentId:'atlas-1N8Z-A',
+    compareId:'atlas-1N8Z-B', position:12, scheme:'imgt' };
+  const restored = await restoreWorkspaceSelection(project,{getItem:()=>JSON.stringify(view)});
+  assert.equal(restored?.position,12);
+  assert.equal(restored?.componentId,view.componentId);
+  assert.equal(restored?.compareId,'');
 });

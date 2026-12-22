@@ -34,6 +34,7 @@ async function checkCard(page,menu,label) {
   await dialog.getByAltText('Observation card preview').waitFor();
   const labels = await page.evaluate(() => window.readCardLabels());
   assert.doesNotMatch(labels,/Private project note test/);
+  if (label !== 'records') assert.doesNotMatch(labels,/Compare ·|IMGT|KABAT/);
   const expected = {
     records:['Source: Batch A','1 au'],
     structure:['1N8Z','A:12','No measurement records'],
@@ -196,6 +197,9 @@ try {
     await page.locator('#plotContainer svg.main-svg').first().waitFor();
     await page.getByLabel('Active sequence',{exact:true}).selectOption('atlas-1N8Z-A');
     await page.locator('.wv-footer').filter({hasText:'1N8Z'}).waitFor();
+    assert.doesNotMatch(await page.locator('.wv-footer').innerText(),/vs|IMGT|KABAT/);
+    assert.ok(await page.locator('#modeAlignBtn').isDisabled());
+    checks.push('no heavy, target or untyped reference for light A');
     await checkCard(page,menu,'combined');
     checks.push('created editable structure copy and imported synthetic FASTA');
   });

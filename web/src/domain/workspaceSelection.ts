@@ -1,3 +1,4 @@
+import { atlasRole } from './atlasCatalog';
 import { areComponentsComparable } from './sequenceTools';
 import { workspaceKey } from './demoMode';
 import type { MeasureViewMode, NumberingScheme, ProjectDataset } from './webviewTypes';
@@ -49,7 +50,7 @@ export async function restoreWorkspaceSelection(
     const active = project.components.find(c => c.id === componentId);
     const compare = project.components.find(c => c.id === compareId);
     if (!active || !Number.isInteger(position) || position < 1 || position > Math.max(1, active.sequence.length) ||
-        (compareId !== '' && (!compare || !areComponentsComparable(active, compare))) ||
+        (compareId !== '' && !compare) ||
         (scheme !== 'imgt' && scheme !== 'kabat')) return;
     const validRow = (i: number) => Number.isInteger(i) && i >= 0 && i < project.measurements.length;
     if (plot && ((!validRow(plot.yRow) && !(plot.yRow === -1 && !project.measurements.length)) ||
@@ -58,6 +59,13 @@ export async function restoreWorkspaceSelection(
         !['bar', 'box', 'dist', 'profile'].includes(plot.plotStyle) ||
         !['tap', 'all'].includes(plot.profileScope) || !['SD', 'SEM', 'individual'].includes(plot.measureMode) ||
         ![plot.logX, plot.logY, plot.showTapOverlay].every(flag => typeof flag === 'boolean'))) return;
+    if (compare && !areComponentsComparable(active, compare)) {
+      // Older gallery copies could select the first unrelated chain on import.
+      // Keep the verified active residue and plot while dropping that reference.
+      if (active.id === compare.id || active.kind !== compare.kind ||
+          !(atlasRole(active) || atlasRole(compare))) return;
+      return { componentId, compareId: '', position, scheme, plot };
+    }
     return { componentId, compareId, position, scheme, plot };
   } catch {
     // Storage unavailable, corrupt snapshot, or no secure digest: use project defaults.

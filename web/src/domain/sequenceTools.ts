@@ -1,3 +1,4 @@
+import { comparisonRole } from './atlasCatalog';
 import initImmunum, { Annotator, regionsFor } from '../vendor/immunum/immunum.js';
 import type { NumberingScheme, SequenceComponent, SequenceKind } from './webviewTypes';
 
@@ -890,10 +891,7 @@ export function areComponentsComparable(
   b: SequenceComponent
 ): boolean {
   if (a.id === b.id || a.kind !== b.kind) return false;
-  if (a.chainRole || b.chainRole) {
-    return a.chainRole === b.chainRole;
-  }
-  return true;
+  return comparisonRole(a) === comparisonRole(b);
 }
 
 export function parseGenBankText(text: string): {

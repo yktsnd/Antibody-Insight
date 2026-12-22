@@ -28,7 +28,7 @@ import {
   parseGenBankText,
   parseMeasurementDelimitedTextDetailed,
 } from './domain/sequenceTools';
-import { candidatePosition, referenceForComponent, resolveCandidateComponent } from './domain/candidateSelection';
+import { candidatePosition, importReference, referenceForComponent, resolveCandidateComponent } from './domain/candidateSelection';
 import { parsePdbText } from './domain/structuralAlignment';
 import { projectSlot, isProjectSlot, workspaceKey } from './domain/demoMode';
 import { loadLocalProject, saveLocalProject } from './domain/localProjectStore';
@@ -297,19 +297,21 @@ function Workbench() {
   );
 
   const compareComponent = useMemo(
-    () => project.components.find((c) => c.id === compareComponentId),
-    [project.components, compareComponentId]
+    () => project.components.find((c) => c.id === compareComponentId && areComponentsComparable(activeComponent, c)),
+    [project.components, compareComponentId, activeComponent]
   );
 
   const activeNumbered = useMemo(() => {
-    if (activeComponent.kind !== 'AA') return undefined;
+    if (activeComponent.kind !== 'AA' || project.structures.some(binding =>
+      binding.id.startsWith('atlas-') && binding.componentId === activeComponent.id &&
+      binding.candidateId === activeComponent.candidateId)) return undefined;
     const nums = numberAntibodySequence(
       activeComponent.sequence,
       activeComponent.chainRole,
       scheme
     );
     return nums.find((r) => r.seqPos === position && r.region !== 'Unassigned');
-  }, [activeComponent, position, scheme]);
+  }, [activeComponent, position, scheme, project.structures]);
 
   const loadProjectDataset = (next: ProjectDataset, view?: WorkspaceSelection) => {
     next = normalizeStructureOrigins(next);
@@ -382,9 +384,9 @@ function Workbench() {
   useEffect(() => {
     if (exampleOnly || !projectHydrated) return;
     return rememberWorkspaceSelection(project, {
-      componentId: selectedComponentId, compareId: compareComponentId, position, scheme, plot: plotView,
+      componentId: selectedComponentId, compareId: compareComponent?.id ?? '', position, scheme, plot: plotView,
     });
-  }, [projectHydrated, project, selectedComponentId, compareComponentId, position, scheme, plotView]);
+  }, [projectHydrated, project, selectedComponentId, compareComponent, position, scheme, plotView]);
 
   const referenceIdFor = (next: SequenceComponent) =>
     referenceForComponent(project.components, activeComponent, next, compareComponent)?.id ?? '';
@@ -1626,7 +1628,7 @@ function Workbench() {
               name,
               projectId: project.id,
               componentId: activeComponent.id,
-              compareComponentId: compareComponentId || undefined,
+              compareComponentId: compareComponent?.id,
               position,
               metric: selectedMetric,
               showDomains,
@@ -1683,12 +1685,7 @@ function Workbench() {
           if (batch.components.length === 0) return;
           const newMetrics = Array.from(new Set(batch.measurements.map((m) => m.metric)));
           const firstNewComp = batch.components[0];
-          const sameRoleExisting = project.components.find((c) =>
-            areComponentsComparable(firstNewComp, c)
-          );
-          const sameRoleInBatch = batch.components.find((c) =>
-            areComponentsComparable(firstNewComp, c)
-          );
+          const reference = importReference(firstNewComp, [...project.components, ...batch.components]);
           setProject((prev) => ({
             ...prev,
             candidates: [...prev.candidates, ...batch.candidates],
@@ -1700,7 +1697,7 @@ function Workbench() {
             setSelectedMetric((cur) => cur || newMetrics[0]);
           }
           setSelectedComponentId(firstNewComp.id);
-          setCompareComponentId(sameRoleExisting?.id ?? sameRoleInBatch?.id ?? '');
+          setCompareComponentId(reference?.id ?? '');
           setPosition(1);
           setTab('project');
           setStatusMessage(

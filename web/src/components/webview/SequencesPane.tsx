@@ -236,17 +236,8 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
   const alignment = useMemo(() => {
     const references = activeCompare ? [activeCompare] : [];
     if (effectiveStackMode) references.push(...compareChoices.filter(c => c.id !== activeCompare?.id).slice(0, 23 - references.length));
-    if (isAtlas || references.some(c => atlasComponentIds.has(c.id))) {
-      // Coordinate-only records use an explicit pairwise alignment without
-      // antibody numbering. Preserve the original record identities in tracks.
-      const records = [component, ...references];
-      const unnumbered = records.map(c => ({ ...c, chainRole: 'Peptide' as const }));
-      const result = alignSequences(unnumbered[0], unnumbered.slice(1), scheme);
-      return { ...result, tracks: result.tracks.map(track => ({
-        ...track, component: records.find(c => c.id === track.component.id) ?? track.component,
-      })) };
-    }
-    return alignSequences(component, references, scheme);
+    const coordinateOnly = isAtlas || references.some(c => atlasComponentIds.has(c.id));
+    return alignSequences(component, references, scheme, coordinateOnly);
   }, [component, activeCompare, effectiveStackMode, compareChoices, scheme, isAtlas, atlasComponentIds]);
 
   const basePositions = alignment.tracks[0].positions;

@@ -1,3 +1,4 @@
+import { comparisonRole } from './atlasCatalog';
 import { alignSequences, mappedPosition } from './alignment';
 import { areComponentsComparable } from './sequenceTools';
 import type { NumberingScheme, SequenceComponent, StructureBinding } from './webviewTypes';
@@ -14,7 +15,7 @@ export function resolveCandidateComponent(
   if (labels.length) {
     if (labels.length !== 1) return;
     const next = labels[0];
-    if (current.chainRole && next.chainRole && current.chainRole !== next.chainRole) return;
+    if (comparisonRole(current) && comparisonRole(next) && !areComponentsComparable(current, next)) return;
     if (current.kind === 'DNA') {
       const source = components.find(c => c.id === current.linkedProteinComponentId)?.chainRole;
       const target = components.find(c => c.id === next.linkedProteinComponentId)?.chainRole;
@@ -24,8 +25,9 @@ export function resolveCandidateComponent(
   }
 
   // A role alone cannot disambiguate multiple arms or unrelated plasmids.
-  if (current.kind !== 'AA' || (current.chainRole !== 'H' && current.chainRole !== 'L')) return;
-  const role = sameKind.filter(c => c.chainRole === current.chainRole);
+  const key = comparisonRole(current);
+  if (current.kind !== 'AA' || (key !== 'H' && key !== 'L')) return;
+  const role = sameKind.filter(c => comparisonRole(c) === key);
   const matches = role.filter(c => c.candidateId === candidateId);
   if (matches.length === 1 && role.filter(c => c.candidateId === current.candidateId).length === 1) {
     return matches[0];
@@ -59,4 +61,12 @@ export function candidatePosition(
 ): number | null {
   if (!areComponentsComparable(current, next)) return null;
   return mappedPosition(alignSequences(current, [next], scheme), 1, position);
+}
+
+// Never let FASTA order choose between arms, candidates or untyped records.
+export function importReference(active: SequenceComponent, components: SequenceComponent[]) {
+  const key = comparisonRole(active);
+  if (key !== 'H' && key !== 'L') return;
+  const matches = components.filter(c => areComponentsComparable(active, c));
+  if (matches.length === 1 && matches[0].candidateId !== active.candidateId) return matches[0];
 }

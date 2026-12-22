@@ -1,3 +1,4 @@
+import { atlasRole } from './atlasCatalog';
 import { areComponentsComparable, numberAntibodySequence, type NumberedResidue } from './sequenceTools';
 import type { NumberingScheme, SequenceComponent } from './webviewTypes';
 
@@ -204,7 +205,7 @@ function mergeGroups(records: SequenceComponent[], numbered: Track[], plain: Tra
 
 /** Independent comparisons to one base, not an optimized multiple alignment.
  * Shared numbered domains align by scheme key; unnumbered spans align by letter. */
-export function alignSequences(base: SequenceComponent, others: SequenceComponent[], scheme: NumberingScheme): SequenceAlignment {
+export function alignSequences(base: SequenceComponent, others: SequenceComponent[], scheme: NumberingScheme, coordinateOnly = false): SequenceAlignment {
   const records = [base, ...others];
   const empty = (error?: string): SequenceAlignment => ({
     tracks: [{ component: base, unique: true, positions: Array.from({ length: base.sequence.length }, (_, i) => i + 1) }],
@@ -220,10 +221,11 @@ export function alignSequences(base: SequenceComponent, others: SequenceComponen
   if (new Set(records.map(r => r.id)).size !== records.length) return empty('Choose distinct records.');
   const tooLarge = 'Alignment too large. Compare fewer or shorter records.';
   if (records.length * Math.max(...records.map(r => r.sequence.length)) > MAX_DISPLAY_CELLS) return empty(tooLarge);
+  const pairwiseOnly = coordinateOnly || records.some(atlasRole);
   const rows = records.map(component => {
     const sequence = component.sequence.toUpperCase();
     const domains = numberedDomains(
-      component.kind === 'AA' ? numberAntibodySequence(sequence, component.chainRole, scheme) : []
+      !pairwiseOnly && component.kind === 'AA' ? numberAntibodySequence(sequence, component.chainRole, scheme) : []
     );
     return { component, sequence, domains };
   });
