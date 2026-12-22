@@ -35,6 +35,7 @@ interface PlotsPaneProps {
   isMaximized: boolean;
   onChangeMetric: (metric: string) => void;
   onSelectCandidate: (candidateId: string) => void;
+  onOpenImport?: () => void;
   onOpenRecords: () => void;
   onOpenReference: () => void;
   onToggleMaximize: () => void;
@@ -133,6 +134,7 @@ export const PlotsPane: React.FC<PlotsPaneProps> = ({
   isMaximized,
   onChangeMetric,
   onSelectCandidate,
+  onOpenImport,
   onOpenRecords,
   onOpenReference,
   onToggleMaximize,
@@ -1485,6 +1487,24 @@ export const PlotsPane: React.FC<PlotsPaneProps> = ({
     setYContextKey(xContextKey);
     setXContextKey(yContextKey);
   };
+
+  if (!project.measurements.length && onOpenImport) {
+    return <section id="plots" className="pane-section" aria-labelledby="plotsTitle">
+      <div className="pane-heading">
+        <h1 id="plotsTitle">Plots</h1>
+        <button type="button" className="btn-ghost" onClick={onOpenReference}>Ref (664)</button>
+        <PaneActions id="plots" isMaximized={isMaximized} onToggleMaximize={onToggleMaximize}
+          disabled onExport={() => {}} exportLabel="Save plot SVG" />
+      </div>
+      <div className="flex flex-1 flex-col items-center justify-center gap-2">
+        <span>No measurement records</span>
+        <div className="flex gap-2">
+          <button type="button" onClick={onOpenImport}>Import data</button>
+          <button type="button" onClick={onOpenRecords} title="Measurement records and provenance">Add record</button>
+        </div>
+      </div>
+    </section>;
+  }
 
   return (
     <section id="plots" className="pane-section" aria-labelledby="plotsTitle">

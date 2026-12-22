@@ -103,3 +103,7 @@
 }
 
 @media(max-width:480px){.atlas-shell .wv-header{flex-wrap:wrap;height:auto;min-height:48px;padding:6px 10px;gap:8px}.atlas-shell .brand{font-size:13px}}
+.atlas-shell .atlas-start{background:var(--accent);color:var(--surface);font-weight:600;padding:8px 12px;margin:12px 0;min-height:36px}
+.atlas-copies{margin-bottom:16px}
+.atlas-copies summary{cursor:pointer}
+.atlas-copies a{padding:5px 0}

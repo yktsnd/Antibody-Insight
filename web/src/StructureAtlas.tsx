@@ -4,9 +4,15 @@ import { type AtlasEntry, atlasColor, atlasProject, entries, topics } from './do
 import { PaneFrame } from './components/webview/PaneActions';
 import { StructuresPane } from './components/webview/StructuresPane';
 import { PUBLIC_DEMO } from './domain/demoMode';
+import { createCopy, listCopies } from './domain/localProjectStore';
+import { isProjectDataset } from './domain/webviewData';
 import './atlas.css';
 
 function Directory() {
+  const [copies,setCopies] = useState<string[]>([]);
+  useEffect(()=>{
+    if (!PUBLIC_DEMO) void listCopies().then(setCopies).catch(()=>setCopies([]));
+  },[]);
   const [query, setQuery] = useState('');
   const [expanded,setExpanded]=useState<number[]>([]);
   const filtered = entries.filter(e => [e.id, e.title, e.note, ({Trastuzumab:"Herceptin",Pembrolizumab:"Keytruda",Adalimumab:"Humira"} as Record<string,string>)[e.title.split(" ")[0]], ...topics[e.topic]].join(' ').toLowerCase().includes(query.trim().toLowerCase()));
@@ -15,6 +21,12 @@ function Directory() {
       <div><small>STRUCTURE EXAMPLES</small><h1>What would you like to see?</h1></div>
       <input type="search" aria-label="Search structures" placeholder="PDB ID, antibody or target" value={query} onChange={e=>setQuery(e.target.value)} />
     </div>
+    {copies.length > 0 && <details className="atlas-copies">
+      <summary>Local projects ({copies.length})</summary>
+      {copies.map(key => <div key={key}><a href={'?workspace=1&copy='+key}>
+        {key.split('-')[1]} · {new Date(Number(key.split('-')[2])).toLocaleString()}
+      </a></div>)}
+    </details>}
     <div className="atlas-topics">
       {topics.map(([label,question],i)=>{
         const items = filtered.filter(e=>e.topic===i);
@@ -43,6 +55,7 @@ function Directory() {
 
 function Explorer({entry, theme}:{entry:AtlasEntry; theme:'light'|'dark'}) {
   const [data,setData]=useState<ReturnType<typeof atlasProject>>();
+  const [creating,setCreating]=useState(false);
   const [failed,setFailed]=useState(false);
   const [chain,setChain]=useState(Object.keys(entry.chains)[0]);
   const [position,setPosition]=useState(1);
@@ -78,6 +91,23 @@ function Explorer({entry, theme}:{entry:AtlasEntry; theme:'light'|'dark'}) {
   const source='https://www.rcsb.org/structure/'+entry.id;
   const change=(next:number)=>{setPosition(next);setFeedback('')};
   const local=['127.0.0.1','localhost','[::1]'].includes(location.hostname);
+  const startProject = async () => {
+    if (creating || PUBLIC_DEMO) return;
+    setCreating(true);
+    try {
+      const starter = {
+        ...project, defaultComponentId:component.id, defaultPosition:position,
+        candidates:project.candidates.map(c=>({...c,source:'PDB '+entry.id})),
+        structures:project.structures.map(s=>({...s,sourceNote:'PDB '+entry.id+' · Observed coordinates only'})),
+      };
+      if (!isProjectDataset(starter)) throw Error('Invalid example');
+      const key = await createCopy(entry.id,starter);
+      location.assign('?workspace=1&copy='+key);
+    } catch {
+      setFeedback('Could not create a project. Check local browser storage and retry.');
+      setCreating(false);
+    }
+  };
   const copy=async(reference=false)=>{
     if(reference){
       const label='PDB '+entry.id+' · '+chain+':'+selected.resiKey+' · '+selected.resn;
@@ -102,6 +132,9 @@ function Explorer({entry, theme}:{entry:AtlasEntry; theme:'light'|'dark'}) {
           <i style={{background:atlasColor(project,c)}}/><strong>{c}</strong> {label} <small>{parsed.residuesByChain[c].length} observed</small>
         </button>)}
       </div>
+      {!PUBLIC_DEMO && <button className="atlas-start" disabled={creating} onClick={startProject}>
+        {creating?'Creating…':'Open as new project'}
+      </button>}
       <div className="atlas-siblings"><small>{topics[entry.topic][0]}</small><div>
         {entries.filter(e=>e.topic===entry.topic).map(e=><a href={'?pdb='+e.id} title={e.title} key={e.id} aria-current={entry===e?'page':undefined}>{e.id}</a>)}
       </div></div>

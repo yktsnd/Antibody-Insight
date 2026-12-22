@@ -87,7 +87,7 @@ cd web && npm install && npm run dev
 
 ## Future roadmap (2026-12-22 design consensus)
 
-Eight features, ordered by priority. Features 1, 2, 4, 5 and 7 have implementations. Features 3, 6 and 8 are placeholders.
+Eight features, ordered by priority. Features 1, 2, 4, 5 and 7 have implementations. Feature 3 works in the local Web build. Its desktop bridge and features 6 and 8 are placeholders.
 
 ### ① Temporary Comparison Point (Priority 1 — IMPLEMENTED)
 Input field on reference distribution view. Type a number → see percentile on distribution.
@@ -100,8 +100,9 @@ Non-empty 4 panes on project open. Summary bar: "5 candidates · 3 have Agg 40°
 - Files: `workbench.js` (`setProject` extension), `index.html` (summary bar), `workspace.css`
 - Rule: factual counts only, no interpretation. Any user action overrides.
 
-### ③ Structure Example → Project Starter (Priority 3 — STUB)
-"Open as project" button on structure gallery. Creates new project from example data.
+### ③ Structure Example → Project Starter (Priority 3 — LOCAL WEB IMPLEMENTED)
+The local Web gallery's "Open as new project" preserves the observed chain and position. Each copy has an independent IndexedDB key, selection and bookmarks. Reopen via Local projects. Keep public demos read-only.
+- Web: `StructureAtlas.tsx`, `domain/localProjectStore.ts`, `App.tsx`, `scripts/replay-workspace.mjs`
 - Files: `desktop.py` (`open_example_as_project` stub), `index.html`
 
 ### ④ Snapshot Sharing (Priority 4 — IMPLEMENTED)

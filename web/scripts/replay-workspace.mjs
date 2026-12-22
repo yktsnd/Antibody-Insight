@@ -122,6 +122,61 @@ try {
     assert.equal(await page.getByLabel('Project note',{exact:true}).inputValue(),note);
     checks.push('local note restored after browser restart');
   });
+  let copyUrl;
+  const openCopy = async page => {
+    await page.getByRole('button',{name:'Open as new project'}).click();
+    await page.waitForURL(/workspace=1&copy=atlas-1N8Z-/);
+    await page.locator('#projectTitle .storage-dot.saved').waitFor({state:'attached'});
+    assert.match(await page.locator('#projectTitle').innerText(),/Trastuzumab/);
+  };
+  await withBrowser(async (page,menu,saved) => {
+    await page.goto(origin+'/?pdb=1N8Z&chain=A&residue=12');
+    await openCopy(page);
+    copyUrl = page.url();
+    assert.equal(await page.getByLabel('Active sequence',{exact:true}).inputValue(),'atlas-1N8Z-A');
+    await page.locator('.wv-footer').filter({hasText:'A:12'}).waitFor();
+    if(process.env.STARTER_EVIDENCE) await page.screenshot({path:process.env.STARTER_EVIDENCE});
+    await page.getByRole('button',{name:'Import data',exact:true}).click();
+    await page.getByLabel('Paste data to import').fill('>TrialSample\nMPEPTIDE');
+    await page.locator('select').filter({has:page.locator('option[value="__auto__"]')}).selectOption('__auto__');
+    await page.getByRole('button',{name:'Import',exact:true}).last().click();
+    await page.locator('#projectTitle').filter({hasText:'2 candidates'}).waitFor();
+    await saved();
+    // A short synthetic FASTA alone supplies no measured value.
+    await page.getByRole('button',{name:'Add record',exact:true}).click();
+    await page.getByLabel('Metric name',{exact:true}).fill('Synthetic check');
+    await page.getByLabel('Value',{exact:true}).fill('0');
+    await page.getByLabel('Unit',{exact:true}).fill('au');
+    await page.getByRole('button',{name:'Add',exact:true}).click();
+    await page.keyboard.press('Escape');
+    await saved();
+    await page.locator('#plotsTitle').filter({hasText:'1 reading · 1 missing'}).waitFor();
+    await page.locator('#plotContainer svg.main-svg').first().waitFor();
+    checks.push('created editable structure copy and imported synthetic FASTA');
+  });
+  await withBrowser(async (page,menu,saved) => {
+    await menu('Project note');
+    assert.equal(await page.getByLabel('Project note',{exact:true}).inputValue(),note);
+    await page.goto(origin+'/');
+    await page.getByText('Local projects (1)').click();
+    await page.locator('.atlas-copies a').click();
+    await saved();
+    assert.equal(page.url(),copyUrl);
+    await page.locator('#plotsTitle').filter({hasText:'1 reading · 1 missing'}).waitFor();
+    await page.getByTitle('Measurement records and provenance').click();
+    await page.getByRole('row').filter({hasText:'Synthetic check'}).filter({hasText:'0 au'}).waitFor();
+    assert.match(await page.locator('#projectTitle').innerText(),/2 candidates/);
+    await page.goto(origin+'/?pdb=1N8Z');
+    await openCopy(page);
+    assert.notEqual(page.url(),copyUrl);
+    assert.match(await page.locator('#projectTitle').innerText(),/1 candidate/);
+    await page.goto(origin+'/?workspace=1&copy=atlas-1N8Z-1000000000000-aaaaaaaaaaaaaaaa');
+    await page.getByText(/This local project is unavailable/).waitFor();
+    await page.goto(copyUrl);
+    await saved();
+    assert.match(await page.locator('#projectTitle').innerText(),/2 candidates/);
+    checks.push('restart, original project, second copy and missing copy isolated');
+  });
   assert.deepEqual(errors,[]);
   console.log(JSON.stringify({checks,errors}));
 } finally {

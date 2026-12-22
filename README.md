@@ -91,6 +91,8 @@ npm run dev -- --host 127.0.0.1 --strictPort
 
 Open [127.0.0.1:3000](http://127.0.0.1:3000/). Open a structure or choose **Compare** for C098 / C099. Both paths use bundled data and leave the saved project alone. **Reset example** discards temporary changes. In the local build, choose [My workspace](http://127.0.0.1:3000/?workspace=1) to open your own data. **Menu → Export JSON** saves a Web data copy. Opening JSON uses the dataset’s defaults. Reloading the same dataset can restore the last selection and plots in the same browser when storage and Web Crypto are available. The Web app does not open desktop `.ais` files.
 
+**Start with a structure in the local Web build.** Choose a chain and residue, then **Open as new project**. Each click creates a separate browser copy with the observed coordinates. Add your files with **Import**. Reopen the copy under **Local projects** on the examples page in the same browser and site. Export JSON before clearing browser storage. The public demo stays read-only.
+
 In **My workspace**, dropping a PDB file opens the same review as the import dialog. Check the chain and choose **Experimental** or **Predicted** only when the source is known. Both are user declarations. Older local PDB imports that were automatically tagged Experimental open as **Unknown** until their source is verified. Keep the original project when moving between app versions.
 
 #### Follow a selection across panes

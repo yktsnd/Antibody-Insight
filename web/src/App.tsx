@@ -29,6 +29,7 @@ import {
 } from './domain/sequenceTools';
 import { candidatePosition, referenceForComponent, resolveCandidateComponent } from './domain/candidateSelection';
 import { parsePdbText } from './domain/structuralAlignment';
+import { projectSlot, isProjectSlot, workspaceKey } from './domain/demoMode';
 import { loadLocalProject, saveLocalProject } from './domain/localProjectStore';
 import {
   rememberWorkspaceSelection,
@@ -62,9 +63,9 @@ import type {
 } from './domain/webviewTypes';
 
 const PREFS_KEY = demoStorageKey('antibody-insight-webview-prefs-v1');
-const BOOKMARKS_KEY = demoStorageKey('antibody-insight-webview-bookmarks-v1');
+const BOOKMARKS_KEY = workspaceKey('antibody-insight-webview-bookmarks-v1');
 const LIBRARY_KEY = demoStorageKey('antibody-insight-webview-library-v1');
-const PROJECT_STORAGE_KEY = demoStorageKey('antibody-insight-webview-project-v1');
+const PROJECT_STORAGE_KEY = workspaceKey('antibody-insight-webview-project-v1');
 
 function loadSavedProject(): ProjectDataset {
   try {
@@ -111,6 +112,8 @@ const synthetic = route.get('example') === 'synthetic';
 const exampleOnly = PUBLIC_DEMO || synthetic || route.get('example') === 'compare';
 
 export function App() {
+  if (!PUBLIC_DEMO && route.has('copy') && !isProjectSlot(projectSlot))
+    return <main role="alert">Invalid project link. <a href="?">All examples</a></main>;
   if (synthetic || route.get('example') === 'compare' || (!PUBLIC_DEMO && route.has('workspace'))) return <Workbench />;
   return <StructureAtlas id={route.get('pdb') ?? ''} />;
 }
@@ -126,6 +129,7 @@ function Workbench() {
   const [structureContext, setStructureContext] = useState('');
   const [storage, setStorage] = useState<'saving' | 'saved' | 'failed'>('saving');
   const shortcuts = useRef<HTMLDialogElement>(null);
+  const [missingCopy, setMissingCopy] = useState(false);
   const [projectHydrated, setProjectHydrated] = useState(false);
   const datasetOpened = useRef(false);
   const [plotView, setPlotView] = useState<PlotView | undefined>(() => {
@@ -247,7 +251,7 @@ function Workbench() {
   }, [libraryParts]);
 
   useEffect(() => {
-    if (exampleOnly || !projectHydrated) return;
+    if (exampleOnly || projectSlot || !projectHydrated) return;
     try {
       const serializable: ProjectDataset = {
         ...project,
@@ -332,15 +336,21 @@ function Workbench() {
   useEffect(() => {
     let cancelled = false;
     if (exampleOnly) { setProjectHydrated(true); return; }
+    let canSave = !projectSlot;
     void loadLocalProject()
       .catch(() => null) // Fall back to the synchronous localStorage snapshot.
       .then(async (stored) => {
+        if (projectSlot && !isProjectDataset(stored)) {
+          if (!cancelled) setMissingCopy(true);
+          return;
+        }
+        canSave = true;
         const next = isProjectDataset(stored) ? stored : project;
         const view = await restoreWorkspaceSelection(next);
         if (!cancelled && !datasetOpened.current && (next !== project || view)) loadProjectDataset(next, view);
       })
       .finally(() => {
-        if (!cancelled) setProjectHydrated(true);
+        if (!cancelled && canSave) setProjectHydrated(true);
       });
     return () => {
       cancelled = true;
@@ -825,6 +835,7 @@ function Workbench() {
     </span>;
   }
 
+  if (missingCopy) return <main role="alert">This local project is unavailable in this browser. <a href="?">All examples</a></main>;
   if (!projectHydrated) {
     return (
       <main className="flex min-h-screen flex-col items-center justify-center gap-3" style={{ background: 'var(--chrome)' }}>
@@ -1202,6 +1213,7 @@ function Workbench() {
             <div className={currentPane === 'plots' ? "workspace-slot current" : "workspace-slot"} style={{ gridColumn: maximizedPane ? '1' : '1', gridRow: maximizedPane ? '1' : '3', minWidth: 0, minHeight: 0, display: 'flex' }}>
               <PaneFrame id="plots" theme={theme} onMessage={setStatusMessage} onCandidate={handleSelectCandidate}>
                 <PlotsPane
+                  onOpenImport={exampleOnly ? undefined : () => setDialog({ type:'import' })}
                   key={projectGeneration+'-'+plotGeneration}
                   project={project}
                   selectedCandidateId={activeComponent.candidateId}
