@@ -600,6 +600,7 @@ test('Chain comparability prevents Heavy/Light/DNA cross-alignment and metric gl
 test('Web handoff keeps private identifiers out and requires exact local data and reference bytes',async () => {
   const project = createPublicMaturationProject();
   project.note = 'Private notes';
+  for (const binding of project.structures) binding.embeddedPdb = fs.readFileSync('public'+binding.pdbUrl,'utf8');
   const reference = {version:'Internal cohort',digest:'a'.repeat(64)};
   const view = {
     componentId:project.defaultComponentId, compareId:'', position:12, rangeAnchor:8,

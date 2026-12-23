@@ -139,6 +139,9 @@ function Workbench() {
   const currentProject = useRef(project);
   currentProject.current = project;
   const bookmarkRequest = useRef(0);
+  // Do not replace a recoverable selection with startup defaults during a temporary outage.
+  const preserveSavedView = useRef(false);
+  const allowViewChanges = () => { preserveSavedView.current = false; };
   const [plotView, setPlotView] = useState<PlotView | undefined>(() => {
     if (!tapExample) return undefined;
     const yRow = project.measurements.findIndex(row => row.metric === 'Total CDR Length');
@@ -210,7 +213,6 @@ function Workbench() {
   const referenceWarning = installed === undefined ? '' : paused
     ? 'TAP-2 paused · Saved reference unavailable · '+(pin && validPin(pin) ? pin.version+' ('+pin.digest.slice(0,12)+')' : 'invalid selection')
     : !installed ? 'TAP-2 unavailable' : '';
-  const [customPdbCache, setCustomPdbCache] = useState<Record<string, string>>({});
 
   const [bookmarks, setBookmarks] = useState<BookmarkItem[]>(() => {
     try {
@@ -352,7 +354,6 @@ function Workbench() {
     next = normalizeStructureOrigins(next);
     datasetOpened.current = true;
     setProject(next);
-    setCustomPdbCache({});
     applyProjectView(next,view);
     setStatusMessage(`Loaded ${next.title}`);
   };
@@ -396,8 +397,13 @@ function Workbench() {
         }
         canSave = true;
         const next = isProjectDataset(stored) ? stored : project;
-        const view = await restoreWorkspaceSelection(next);
-        if (!cancelled && !datasetOpened.current && (next !== project || view)) loadProjectDataset(next, view);
+        let mismatch = false;
+        const view = await restoreWorkspaceSelection(next,undefined,() => { mismatch = true; });
+        if (!cancelled && !datasetOpened.current) {
+          if (next !== project || view) loadProjectDataset(next, view);
+          preserveSavedView.current = mismatch;
+          if (mismatch) setStatusMessage('Saved view skipped. Structure files could not be verified.');
+        }
       })
       .finally(() => {
         if (!cancelled && canSave) setProjectHydrated(true);
@@ -424,7 +430,7 @@ function Workbench() {
 
   useEffect(() => {
     if (exampleOnly || !projectHydrated) return;
-    if (installed === undefined) return;
+    if (installed === undefined || preserveSavedView.current) return;
     return rememberWorkspaceSelection(project, {
       reference: pin, showValues, showDomains, overlay,
       componentId: selectedComponentId, compareId: compareComponent?.id ?? '', position, rangeAnchor, scheme, plot: plotView,
@@ -638,9 +644,10 @@ function Workbench() {
       setStatusMessage('Web view restored from the matching project.');
     } catch (error) {
       if (!current()) return;
-      const reason = error instanceof Error && ['Open the identical Web project first.','TAP-2 reference differs.'].includes(error.message)
+      const reason = error instanceof Error && ['Open the identical Web project first.','TAP-2 reference differs.',
+        'Structure files differ or are unavailable.','This older view has no structure fingerprint.'].includes(error.message)
         ? error.message : 'Check the file and selection.';
-      setStatusMessage(file ? 'View unchanged. '+reason : 'Could not save this view. Check the selection.');
+      setStatusMessage((file ? 'View unchanged. ' : 'View not saved. ')+reason);
     }
   };
 
@@ -966,6 +973,9 @@ function Workbench() {
   return (
     <div
       className={'wv-shell' + (tab === 'project' ? ' project-shell' : '') + (exampleOnly ? ' sample-only' : '')}
+      onPointerDownCapture={allowViewChanges}
+      onKeyDownCapture={allowViewChanges}
+      onDropCapture={allowViewChanges}
       onKeyDown={event => {
         if ((event.target as HTMLElement).ownerDocument === document) return;
         workspaceKeys(event.nativeEvent);
@@ -1395,7 +1405,6 @@ function Workbench() {
                   onInterfaceSeqPositionsChange={setInterfacePositions}
                   captureRef={captureStructure}
                   onStructureContext={setStructureContext}
-                  customPdbCache={customPdbCache}
                 />
               </PaneFrame>
             </div>
@@ -1852,7 +1861,6 @@ function Workbench() {
             return;
           }
           const memUrl = `mem://imported-${Date.now()}.pdb`;
-          setCustomPdbCache((prev) => ({ ...prev, [memUrl]: pdbText }));
           setProject((prev) => ({
             ...prev,
             structures: [

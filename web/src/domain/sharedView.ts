@@ -1,3 +1,4 @@
+import { coordinateKey } from './coordinateSource';
 import { boundStructure } from './candidateSelection';
 import { areComponentsComparable } from './sequenceTools';
 import { overlayForPair, validPin, validPlot, workspaceIdentity } from './workspaceSelection';
@@ -5,6 +6,7 @@ import type { ReferencePin, WorkspaceSelection } from './workspaceSelection';
 import type { ProjectDataset } from './webviewTypes';
 
 const format = 'antibody-insight-web-view/1';
+const pinnedFormat = 'antibody-insight-web-view/2';
 export const viewLimit = 4096;
 type View = WorkspaceSelection & {showDomains: boolean};
 
@@ -28,8 +30,10 @@ export async function encodeView(project: ProjectDataset, view: View) {
       throw new Error('Invalid structure pair');
   }
   const {xRow,yRow,plotStyle,measureMode,profileScope,logX,logY,showTapOverlay} = plot;
+  const coordinates = await coordinateKey(project,view.componentId,overlay ? view.compareId : undefined)
+    .catch(() => { throw Error('Structure files differ or are unavailable.'); });
   return JSON.stringify({
-    format, dataset:await workspaceIdentity(project), reference:reference?.digest ?? null,
+    format:coordinates ? pinnedFormat : format, coordinates, dataset:await workspaceIdentity(project), reference:reference?.digest ?? null,
     active, other, position, rangeAnchor, scheme, showValues, showDomains,
     plot:{xRow,yRow,plotStyle,measureMode,profileScope,logX,logY,showTapOverlay},
     fit:overlay && {layout:overlay.layout,first:overlay.first,last:overlay.last},
@@ -39,7 +43,7 @@ export async function encodeView(project: ProjectDataset, view: View) {
 export async function decodeView(project: ProjectDataset, text: string, reference?: ReferencePin): Promise<View> {
   if (text.length > viewLimit) throw new Error('Invalid file');
   const item = JSON.parse(text);
-  if (item?.format !== format || item.dataset !== await workspaceIdentity(project))
+  if (![format,pinnedFormat].includes(item?.format) || item.dataset !== await workspaceIdentity(project))
     throw new Error('Open the identical Web project first.');
   if (item.reference !== (reference?.digest ?? null)) throw new Error('TAP-2 reference differs.');
   const {active,other,position,rangeAnchor,scheme,plot,showDomains,showValues,fit} = item;
@@ -55,6 +59,12 @@ export async function decodeView(project: ProjectDataset, text: string, referenc
     },
   };
   // The writer defines the canonical field order. Reject extra fields and coercions.
-  if (await encodeView(project,view) !== JSON.stringify(item)) throw new Error('Invalid view');
+  const expected = await encodeView(project,view);
+  if (expected !== JSON.stringify(item)) {
+    const actual = JSON.parse(expected).coordinates;
+    if (actual && item.format === format) throw Error('This older view has no structure fingerprint.');
+    if (actual !== item.coordinates) throw Error('Structure files differ or are unavailable.');
+    throw Error('Invalid view');
+  }
   return view;
 }

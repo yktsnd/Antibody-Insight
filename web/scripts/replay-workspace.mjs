@@ -17,6 +17,9 @@ const profile = await mkdtemp(join(tmpdir(), 'ai-local-replay-'));
 const note = 'Synthetic test only / PR-02';
 const referenceBytes = await readFile(join(outDir,'references/tap2-clinical-stage.aipref.json'));
 const referenceId = createHash('sha256').update(referenceBytes).digest('hex').slice(0,12);
+const pdbHash = async id => createHash('sha256').update(await readFile(join(outDir,'structures',id+'.pdb'))).digest('hex');
+const fixedHash = await pdbHash('7N3H');
+const movingHash = await pdbHash('7N3G');
 const checks = [];
 const errors = [];
 async function checkCard(page,menu,label) {
@@ -41,7 +44,7 @@ async function checkCard(page,menu,label) {
   if (!['records','pair','noFit','insert','missing','split'].includes(label)) assert.doesNotMatch(labels.split('PLOTS')[0],/Compare ·|IMGT|KABAT/);
   const expected = {
     records:['Source: Batch A','1 au'],
-    pair:['C098','C099','7N3G','7N3H','H:27 (F)','H:27 (I)','Overlay ·','RMSD 0.761 Å','10 pairs use alternate Cα positions','Author range · 10–60','Active · P35'],
+    pair:['PDB SHA-256 · '+fixedHash.slice(0,12)+' · compared '+movingHash.slice(0,12),'C098','C099','7N3G','7N3H','H:27 (F)','H:27 (I)','Overlay ·','RMSD 0.761 Å','10 pairs use alternate Cα positions','Author range · 10–60','Active · P35'],
     insert:['Seq N83','H:82A (N)','Seq N83 · PDB H:82A (N)','7N3H','7N3G'],
     split:['Primary view only','Compared with 7N3G','Seq N83 · PDB H:82A (N)'],
     missing:['Chain H · No mapped residue','Seq E1 · PDB H:1 (E)','7N3H','7N3G'],
@@ -157,6 +160,51 @@ try {
     await checkCard(page,menu,'pair');
     checks.push('equal points swap C098/C099, fit follows restart and bookmark, insufficient pairs withheld');
   },undefined,join(profile,'pair-test'));
+  await withBrowser(async (page,menu,saved) => {
+    assert.equal(JSON.parse(shared).coordinates,fixedHash+'.'+movingHash);
+    const footer = page.locator('.wv-footer');
+    const fit = page.locator('#fitSummary');
+    await openView(page,menu,shared);
+    await fit.filter({hasText:'51 pairs'}).waitFor();
+    await menu(/^Bookmarks/);
+    await page.getByLabel('Bookmark name').fill('Exact pair');
+    await page.getByRole('button',{name:'Save',exact:true}).click();
+    await page.getByText('Exact pair',{exact:true}).waitFor();
+    await page.keyboard.press('Escape');
+    const changed = await readFile(join(outDir,'structures/7N3H.pdb'));
+    await page.route('**/structures/7N3G.pdb',route=>route.fulfill({body:changed}));
+    await page.reload();
+    await saved();
+    await footer.filter({hasText:'Saved view skipped'}).waitFor();
+    assert.equal(await fit.count(),0);
+    await openView(page,menu,shared);
+    await footer.filter({hasText:'Structure files differ'}).waitFor();
+    if (process.env.VIEW_EVIDENCE) await page.screenshot({path:process.env.VIEW_EVIDENCE+'-changed.png'});
+    assert.equal(await fit.count(),0);
+    await menu(/^Bookmarks/);
+    await page.getByRole('button',{name:'Open',exact:true}).click();
+    await footer.filter({hasText:'Bookmark unavailable'}).waitFor();
+    assert.equal(await fit.count(),0);
+    const older = JSON.parse(shared);
+    delete older.coordinates;
+    older.format = 'antibody-insight-web-view/1';
+    await openView(page,menu,Buffer.from(JSON.stringify(older)));
+    await footer.filter({hasText:'older view'}).waitFor();
+    if (process.env.VIEW_EVIDENCE) await page.screenshot({path:process.env.VIEW_EVIDENCE+'-rejected.png'});
+    await page.unroute('**/structures/7N3G.pdb');
+    await page.route('**/structures/7N3H.pdb',route=>route.fulfill({status:404}));
+    await page.reload();
+    await saved();
+    await openView(page,menu,shared);
+    await footer.filter({hasText:'Structure files differ'}).waitFor();
+    assert.equal(await fit.count(),0);
+    await page.unroute('**/structures/7N3H.pdb');
+    await page.reload();
+    await saved();
+    await fit.filter({hasText:'51 pairs'}).waitFor();
+    checks.push('Temporary coordinate outage preserves previous view until the files return');
+    checks.push('Changed overlay file at same path blocks reload, bookmark and shared view. Missing primary and unverified legacy views rejected');
+  },undefined,join(profile,'different-coordinates'));
   await withBrowser(async (page,menu,saved) => {
     const fit = page.locator('#fitSummary').filter({hasText:'51 pairs'});
     await openView(page,menu,shared);

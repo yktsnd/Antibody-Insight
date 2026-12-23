@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import fs from 'node:fs';
+import {coordinateKey,coordinateSource} from './coordinateSource';
 import { boundStructure, candidatePosition, referenceForComponent, resolveCandidateComponent } from './candidateSelection';
 import { createPublicMaturationProject, createSyntheticExampleProject } from './webviewData';
 import { bookmarkPlot, overlayForPair, resolveBookmarkPlot, restoreWorkspaceSelection, workspaceIdentity } from './workspaceSelection';
@@ -81,6 +83,7 @@ test('Candidate navigation transfers a uniquely aligned position, never a gap, t
 });
 
 const sample = createSyntheticExampleProject();
+for (const binding of sample.structures) binding.embeddedPdb = fs.readFileSync('public'+binding.pdbUrl,'utf8');
 
 test('Reload requires the exact dataset, not just a reusable project or component ID', async () => {
   const plot = { plotStyle: 'dist', measureMode: 'SD', profileScope: 'all', logX: false, logY: false,
@@ -139,6 +142,7 @@ test('Bookmarks follow both series across row changes and reject a missing sourc
 
 test('Overlay restoration checks both models and never transfers author bounds to a different chain', async () => {
   const project = createPublicMaturationProject();
+  for (const binding of project.structures) binding.embeddedPdb = fs.readFileSync('public'+binding.pdbUrl,'utf8');
   const fixed = project.structures.find(s => s.componentId === 'c099-h')!.id;
   const moving = project.structures.find(s => s.componentId === 'c098-h')!.id;
   const overlay = {fixed,moving,first:'10',last:'60',layout:'parallel'} as const;
@@ -154,4 +158,25 @@ test('Overlay restoration checks both models and never transfers author bounds t
   assert.deepEqual(await resolveBookmarkPlot(project,'c099-h','c098-h',saved),view);
   project.structures.find(s=>s.id===moving)!.chain = 'L';
   assert.equal(await resolveBookmarkPlot(project,'c099-h','c098-h',saved),undefined);
+});
+
+test('Viewer and verifier share one local response, retry failures and never fetch an imported URL',async t => {
+  const project = createSyntheticExampleProject();
+  const binding = project.structures[0];
+  const raw = fs.readFileSync('public'+binding.pdbUrl);
+  let requests = 0;
+  t.mock.method(globalThis,'fetch',async () => ++requests === 1
+    ? new Response('missing',{status:404}) : new Response(raw));
+  for (const pdbUrl of ['https://example.invalid/a.pdb','/structures/../other.pdb','/structures/x.pdb?secret']) {
+    await assert.rejects(coordinateSource({...binding,pdbUrl}));
+  }
+  assert.equal(requests,0);
+  await assert.rejects(coordinateSource(binding));
+  const [loaded,key] = await Promise.all([coordinateSource(binding),coordinateKey(project,binding.componentId)]);
+  assert.equal(requests,2);
+  assert.equal(loaded.text,raw.toString());
+  assert.equal(key,(await loaded.digest)+'.');
+  const changed = {...binding,embeddedPdb:loaded.text+'REMARK different'};
+  assert.notEqual(await (await coordinateSource(changed)).digest,await loaded.digest);
+  assert.equal(requests,2);
 });

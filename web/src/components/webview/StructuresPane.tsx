@@ -1,3 +1,4 @@
+import { coordinateSource } from '../../domain/coordinateSource';
 import type { PanelCapture } from '../../domain/observationCard';
 import { atlasColor, authorNumberJump } from '../../domain/atlas';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
@@ -52,29 +53,7 @@ interface StructuresPaneProps {
   onOpenImport?: () => void;
   onToggleMaximize: () => void;
   onInterfaceSeqPositionsChange?: (positions: number[]) => void;
-  customPdbCache?: Record<string, string>;
   onStructureContext?: (text: string) => void;
-}
-
-const pdbTextCache = new Map<string, string>();
-
-async function loadPdbText(
-  url: string,
-  customCache?: Record<string, string>,
-  embeddedPdb?: string
-): Promise<string> {
-  if (embeddedPdb) return embeddedPdb;
-  if (customCache?.[url]) return customCache[url];
-  const resolvedUrl = url.startsWith('/structures/')
-    ? `${import.meta.env.BASE_URL.replace(/\/$/, '')}${url}`
-    : url;
-  const cached = pdbTextCache.get(resolvedUrl);
-  if (cached) return cached;
-  const res = await fetch(resolvedUrl);
-  if (!res.ok) throw new Error(`Failed to fetch ${url} (${res.status})`);
-  const txt = await res.text();
-  pdbTextCache.set(resolvedUrl, txt);
-  return txt;
 }
 
 function colorForValue(t: number): string {
@@ -127,7 +106,6 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
   onOpenImport,
   onToggleMaximize,
   onInterfaceSeqPositionsChange,
-  customPdbCache,
   onStructureContext,
 }) => {
   const [representation, setRepresentation] = useState<StructureRepresentation>('Cartoon');
@@ -199,8 +177,8 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
       setPrimaryPdb(null);
       return;
     }
-    loadPdbText(primaryBinding.pdbUrl, customPdbCache, primaryBinding.embeddedPdb)
-      .then((txt) => {
+    coordinateSource(primaryBinding)
+      .then(({text:txt}) => {
         if (!cancelled) setPrimaryPdb({ binding: primaryBinding, text: txt });
       })
       .catch((err) => {
@@ -209,7 +187,7 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [primaryBinding, customPdbCache]);
+  }, [primaryBinding]);
 
   useEffect(() => {
     let cancelled = false;
@@ -218,8 +196,8 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
       setComparePdb(null);
       return;
     }
-    loadPdbText(compareBinding.pdbUrl, customPdbCache, compareBinding.embeddedPdb)
-      .then((txt) => {
+    coordinateSource(compareBinding)
+      .then(({text:txt}) => {
         if (!cancelled) setComparePdb({ binding: compareBinding, text: txt });
       })
       .catch(() => {
@@ -228,7 +206,7 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [showOverlay, compareBinding, customPdbCache]);
+  }, [showOverlay, compareBinding]);
 
   const parsedPrimary: ParsedPdbStructure | null = useMemo(
     () => (primaryPdbText ? parsePdbText(primaryPdbText) : null),
@@ -757,6 +735,11 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
     const origin = structureContext || primaryBinding.label + ' · ' +
       structureOriginLabel(primaryBinding) + ' · Chain ' + primaryBinding.chain + ' · No mapped residue';
     const overlay = showOverlay && compLayout === 'overlay' && superposition && compareBinding;
+    const png = viewer.pngURI();
+    const hashes = await Promise.all([primaryBinding,showOverlay && superposition && compareBinding]
+      .map(async binding => binding && (await coordinateSource(binding)).digest));
+    const fingerprints = hashes[0] && 'PDB SHA-256 · '+hashes[0].slice(0,12)+
+      (hashes[1] ? ' · compared '+hashes[1].slice(0,12) : '');
     const caption = ['Seq '+activeAa+position+' · '+origin, mappedRange?.label, primaryBinding.sourceNote,
       showOverlay && !superposition && 'Overlay unavailable · primary only',
       overlay && 'Overlay · ' + overlay.label + ' · ' + structureOriginLabel(overlay) + ' · ' + otherPosition,
@@ -765,8 +748,9 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
         superposition.alternatePairCount+' pairs use alternate Cα positions (occupancy selection)',
       overlay && (fitFirst || fitLast) && 'Author range · '+(fitFirst || 'start')+'–'+(fitLast || 'end'),
       showOverlay && superposition && compLayout !== 'overlay' && compareBinding &&
-        'Primary view only · Compared with '+compareBinding.label+' · '+structureOriginLabel(compareBinding)+' · '+otherPosition].filter(Boolean).join(' / ');
-    return {png:viewer.pngURI(), caption};
+        'Primary view only · Compared with '+compareBinding.label+' · '+structureOriginLabel(compareBinding)+' · '+otherPosition,
+      fingerprints].filter(Boolean).join(' / ');
+    return {png, caption};
   });
 
   const handleSavePng = () => {

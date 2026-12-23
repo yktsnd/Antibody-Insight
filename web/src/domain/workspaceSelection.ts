@@ -1,3 +1,4 @@
+import { coordinateKey } from './coordinateSource';
 import { measurementContextKey, findComparableTapDistribution, groupMeasurementsByContext } from './webviewData';
 import { atlasRole } from './atlasCatalog';
 import { areComponentsComparable } from './sequenceTools';
@@ -91,7 +92,7 @@ export function workspaceIdentity(project: ProjectDataset): Promise<string> {
 }
 
 export async function restoreWorkspaceSelection(
-  project: ProjectDataset, storage?: Pick<Storage, 'getItem'>
+  project: ProjectDataset, storage?: Pick<Storage, 'getItem'>, onCoordinateMismatch?: () => void
 ): Promise<WorkspaceSelection | undefined> {
   try {
     const raw = (storage ?? localStorage).getItem(KEY);
@@ -104,6 +105,10 @@ export async function restoreWorkspaceSelection(
     if (!active || !Number.isInteger(position) || position < 1 || position > Math.max(1, active.sequence.length) ||
         (compareId !== '' && !compare) ||
         (scheme !== 'imgt' && scheme !== 'kabat')) return;
+    try {
+      const coordinates = await coordinateKey(project,componentId,saved.overlay ? compareId : undefined);
+      if (saved.coordinates !== coordinates) { onCoordinateMismatch?.(); return; }
+    } catch { onCoordinateMismatch?.(); return; }
     const { rangeAnchor } = saved;
     if (rangeAnchor !== undefined && (!Number.isInteger(rangeAnchor) || rangeAnchor < 1 ||
         rangeAnchor > active.sequence.length || rangeAnchor === position)) return;
@@ -131,8 +136,9 @@ export async function restoreWorkspaceSelection(
 export function rememberWorkspaceSelection(project: ProjectDataset, selection: WorkspaceSelection) {
   let cancelled = false;
   if (globalThis.crypto?.subtle) {
-    void workspaceIdentity(project).then(digest => {
-      if (!cancelled) localStorage.setItem(KEY, JSON.stringify({ digest, ...selection }));
+    void Promise.all([workspaceIdentity(project),coordinateKey(project,selection.componentId,
+      selection.overlay ? selection.compareId : undefined)]).then(([digest,coordinates]) => {
+      if (!cancelled) localStorage.setItem(KEY, JSON.stringify({ digest, coordinates, ...selection }));
     }).catch(() => { /* Optional view only. Project storage has independent error handling. */ });
   }
   return () => { cancelled = true; };
@@ -152,6 +158,7 @@ export function validPlot(project: ProjectDataset, plot: PlotView) {
 // Bookmarks follow a series through new readings and reordered imports.
 // Keep raw provenance and sequence strings out of bookmark storage.
 export interface BookmarkPlot {
+  coordinates?: string;
   overlay?: OverlayView;
   reference?: ReferencePin;
   showValues?: boolean;
@@ -176,11 +183,11 @@ function chainKey(project: ProjectDataset, id: string, compareId?: string, overl
     const c = project.components.find(item => item.id === key);
     if (!c) throw new Error('Missing component');
     const identity = [c.id,c.candidateId,c.kind,c.sequence];
-    if (overlay) {
-      const binding = project.structures.find(s => s.componentId === key && s.candidateId === c.candidateId);
-      if (!binding || binding.id !== (index ? overlay.moving : overlay.fixed)) throw new Error('Different structure');
+    const binding = project.structures.find(s => s.componentId === key && s.candidateId === c.candidateId);
+    if (overlay && (!binding || binding.id !== (index ? overlay.moving : overlay.fixed)))
+      throw new Error('Different structure');
+    if (binding && (overlay || !index))
       identity.push(binding.id,binding.chain,binding.pdbUrl,binding.embeddedPdb ?? '',binding.origin);
-    }
     return identity;
   })));
 }
@@ -191,12 +198,13 @@ export async function bookmarkPlot(project: ProjectDataset, id: string, compareI
   const axis = (index: number) => index === -1 ? null :
     digestKey(measurementContextKey(project.measurements[index]));
   const [chain,x,y] = await Promise.all([chainKey(project,id,compareId,overlay),axis(view.xRow),axis(view.yRow)]);
-  return {view,chain,x,y,overlay};
+  return {view,chain,x,y,overlay,coordinates:await coordinateKey(project,id,overlay ? compareId : undefined)};
 }
 
 export async function resolveBookmarkPlot(project: ProjectDataset, id: string, compareId: string | undefined,
     saved: BookmarkPlot): Promise<PlotView | null | undefined> {
   if (saved.chain !== await chainKey(project,id,compareId,saved.overlay)) return;
+  if (saved.coordinates !== await coordinateKey(project,id,saved.overlay ? compareId : undefined)) return;
   // null = valid sequence bookmark made before the first reading.
   // undefined = a missing or unverified context. Do not change the live view.
   if (saved.y === null && project.measurements.length) {
