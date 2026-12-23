@@ -952,6 +952,7 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
           </div>
 
           <span id="overlayRange" className="flex items-center gap-1 text-[11px] text-[var(--secondary)]">
+            Author
             <input
               type="number"
               title="First author residue number on the active structure"

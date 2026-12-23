@@ -69,6 +69,7 @@ export interface WorkspaceSelection {
   overlay?: OverlayView;
   reference?: ReferencePin;
   showValues?: boolean;
+  showDomains?: boolean;
   componentId: string;
   compareId: string;
   position: number;
@@ -107,7 +108,8 @@ export async function restoreWorkspaceSelection(
     if (rangeAnchor !== undefined && (!Number.isInteger(rangeAnchor) || rangeAnchor < 1 ||
         rangeAnchor > active.sequence.length || rangeAnchor === position)) return;
     const range = rangeAnchor === undefined ? {} : {rangeAnchor};
-    const table = { ...(saved.showValues === true ? {showValues:true} : {}),
+    const table = { ...(saved.showDomains === false ? {showDomains:false} : {}),
+      ...(saved.showValues === true ? {showValues:true} : {}),
       ...(saved.overlay && compare ? {overlay:saved.overlay} : {}) };
     const reference = saved.reference === undefined ? {} :
       {reference:validPin(saved.reference) ? saved.reference : {version:'',digest:''}};
@@ -136,7 +138,7 @@ export function rememberWorkspaceSelection(project: ProjectDataset, selection: W
   return () => { cancelled = true; };
 }
 
-function validPlot(project: ProjectDataset, plot: PlotView) {
+export function validPlot(project: ProjectDataset, plot: PlotView) {
   if (!plot || typeof plot !== 'object') return false;
   const validRow = (i: number) => Number.isInteger(i) && i >= 0 && i < project.measurements.length;
   if (project.measurements.length ? !validRow(plot.yRow) : plot.yRow !== -1) return false;

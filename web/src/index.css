@@ -1329,6 +1329,10 @@ button.aln-track-label.is-clickable:hover {
   background: rgba(0, 0, 0, 0.55);
 }
 
+/* Leave both ends of a restored author-number range readable at narrow widths. */
+#overlayRange input[type=number] { appearance: textfield; min-width: 6ch; padding-inline: 2px; }
+#overlayRange input::-webkit-inner-spin-button { appearance: none; }
+
 .wv-modal {
   width: min(740px, 94vw);
   max-height: 86vh;

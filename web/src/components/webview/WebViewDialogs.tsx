@@ -48,6 +48,7 @@ interface WebViewDialogsProps {
   onSaveCandidateDetails: (id: string, patch: Partial<CandidateRecord>) => void;
   onAddMeasurement: (obs: Omit<MeasurementObservation, 'id'>) => void;
   onDeleteMeasurement: (id: string) => void;
+  onTransferView?: (file?: File) => void;
   onAddBookmark: (name: string) => void;
   onRestoreBookmark: (bm: BookmarkItem) => void;
   onDeleteBookmark: (id: string) => void;
@@ -81,6 +82,7 @@ export const WebViewDialogs: React.FC<WebViewDialogsProps> = ({
   onSaveCandidateDetails,
   onAddMeasurement,
   onDeleteMeasurement,
+  onTransferView,
   onAddBookmark,
   onRestoreBookmark,
   onDeleteBookmark,
@@ -90,6 +92,7 @@ export const WebViewDialogs: React.FC<WebViewDialogsProps> = ({
   onImportMeasurements,
 }) => {
   const [noteDraft, setNoteDraft] = useState(project.note);
+  const viewInput = React.useRef<HTMLInputElement>(null);
   const [bmName, setBmName] = useState('');
   const [refSearch, setRefSearch] = useState('');
   const [recordsSearch, setRecordsSearch] = useState('');
@@ -218,7 +221,7 @@ export const WebViewDialogs: React.FC<WebViewDialogsProps> = ({
             {dialog.type === 'records' && 'Records'}
             {dialog.type === 'reference' && 'Clinical Benchmark · TAP-2 (n=664)'}
             {dialog.type === 'structureValues' && 'Structure Info'}
-            {dialog.type === 'bookmarks' && 'Bookmarks'}
+            {dialog.type === 'bookmarks' && (onTransferView ? 'Bookmarks & sharing' : 'Bookmarks')}
             {dialog.type === 'note' && 'Note'}
             {dialog.type === 'candidateDetails' && dialog.candidate.label}
             {dialog.type === 'chooseComponent' && `${dialog.references ? "Compare with" : "Choose a sequence"} · ${dialog.candidate.label}`}
@@ -898,6 +901,21 @@ export const WebViewDialogs: React.FC<WebViewDialogsProps> = ({
                 Save
               </button>
             </div>
+            {onTransferView && (
+              <section className="border-y border-[var(--line)] py-2 space-y-1.5">
+                <div className="flex flex-wrap gap-2">
+                  <button type="button" className="btn" onClick={() => onTransferView()}>Save Web view</button>
+                  <button type="button" className="btn" onClick={() => viewInput.current?.click()}>Open Web view…</button>
+                  <input ref={viewInput} hidden type="file" accept=".aiview" aria-label="Web view file"
+                    onChange={e => {
+                      const file = e.target.files?.[0];
+                      e.target.value = '';
+                      if (file) onTransferView(file);
+                    }}/>
+                </div>
+                <p className="text-[var(--secondary)]">.aiview · Selection only. Both people need the same Web project and reference.</p>
+              </section>
+            )}
             {bookmarks.length > 0 && (
               <div className="space-y-1">
                 {bookmarks.map((b) => (

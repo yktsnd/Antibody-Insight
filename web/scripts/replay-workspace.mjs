@@ -88,6 +88,11 @@ async function withBrowser(run, legacy, profilePath = profile) {
     await run(page,menu,saved);
   } finally { await context.close(); }
 }
+let shared, reply;
+const openView = async (page,menu,buffer) => {
+  await menu(/^Bookmarks/);
+  await page.getByLabel('Web view file').setInputFiles({name:'test.aiview',mimeType:'application/octet-stream',buffer});
+};
 try {
   await withBrowser(async (page,menu,saved) => {
     const fit = page.locator('#fitSummary');
@@ -119,7 +124,16 @@ try {
     await first.fill('10');
     await last.fill('60');
     await fit.filter({hasText:'51 pairs'}).waitFor();
-    await menu(/^Bookmarks…/);
+    await page.locator('#toggleDomainsBtn').click();
+    await menu(/^Bookmarks/);
+    if (process.env.VIEW_EVIDENCE) await page.screenshot({animations:'disabled',path:process.env.VIEW_EVIDENCE+'-menu.png'});
+    const downloading = page.waitForEvent('download');
+    await page.getByRole('button',{name:'Save Web view'}).click();
+    const download = await downloading;
+    assert.equal(download.suggestedFilename(),'Observation.aiview');
+    shared = await readFile(await download.path());
+    assert.doesNotMatch(shared.toString(),/c098|c099|7n3g|7n3h|Total CDR|Revisit fit|sequence|pdbUrl/i);
+    await menu(/^Bookmarks/);
     await page.getByLabel('Bookmark name').fill('Revisit fit');
     await page.getByRole('button',{name:'Save',exact:true}).click();
     await page.getByText('Revisit fit',{exact:true}).waitFor();
@@ -132,13 +146,62 @@ try {
     await fit.filter({hasText:'need at least 3'}).waitFor();
     await checkCard(page,menu,'noFit');
     await page.locator('button[title^="Superpose "]').click();
-    await menu(/^Bookmarks…/);
+    await menu(/^Bookmarks/);
     await page.getByRole('button',{name:'Open',exact:true}).click();
     await ready('I');
     assert.equal(await first.inputValue(),'10');
     assert.equal(await last.inputValue(),'60');
     await checkCard(page,menu,'pair');
     checks.push('equal points swap C098/C099, fit follows restart and bookmark, insufficient pairs withheld');
+  },undefined,join(profile,'pair-test'));
+  await withBrowser(async (page,menu,saved) => {
+    const fit = page.locator('#fitSummary').filter({hasText:'51 pairs'});
+    await openView(page,menu,shared);
+    await fit.waitFor();
+    await page.locator('.wv-footer').filter({hasText:'H:27 (I)'}).waitFor();
+    await page.locator('#tempCompareValue').waitFor();
+    await checkCard(page,menu,'pair');
+    await page.reload();
+    await saved();
+    await fit.waitFor();
+    assert.equal(await page.locator('#toggleDomainsBtn').getAttribute('aria-pressed'),'false');
+    if (process.env.VIEW_EVIDENCE) await page.screenshot({path:process.env.VIEW_EVIDENCE+'-restored.png'});
+    for (const change of [{position:99999},{reference:'0'.repeat(64)},{extra:'unexpected'}]) {
+      await openView(page,menu,Buffer.from(JSON.stringify({...JSON.parse(shared),...change})));
+      await page.locator('.wv-footer').filter({hasText:'View unchanged'}).waitFor();
+      await fit.waitFor();
+    }
+    await page.setViewportSize({width:390,height:844});
+    await menu(/^Bookmarks/);
+    const dialog = page.getByRole('dialog');
+    assert.ok(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth));
+    if (process.env.VIEW_EVIDENCE) await page.screenshot({animations:'disabled',path:process.env.VIEW_EVIDENCE+'-mobile.png'});
+    await page.keyboard.press('Escape');
+    await openView(page,menu,shared);
+    await page.locator('.wv-footer').filter({hasText:'Web view restored'}).waitFor();
+    await page.locator('#toggleDomainsBtn').waitFor();
+    await page.setViewportSize({width:1440,height:900});
+    await page.getByLabel('Fit last residue').fill('59');
+    await page.locator('#fitSummary').filter({hasText:'50 pairs'}).waitFor();
+    await menu(/^Bookmarks/);
+    const returning = page.waitForEvent('download');
+    await page.getByRole('button',{name:'Save Web view'}).click();
+    reply = await readFile(await (await returning).path());
+    checks.push('Web view in a fresh profile, restored fit, plot, card and reload, invalid views rejected');
+  },undefined,join(profile,'recipient'));
+  await withBrowser(async (page,menu,saved) => {
+    const fit = page.locator('#fitSummary');
+    await fit.filter({hasText:'51 pairs'}).waitFor();
+    await openView(page,menu,reply);
+    await fit.filter({hasText:'50 pairs'}).waitFor();
+    await page.reload();
+    await saved();
+    await fit.filter({hasText:'50 pairs'}).waitFor();
+    assert.equal(await page.getByLabel('Fit last residue').inputValue(),'59');
+    await menu(/^Bookmarks/);
+    await page.getByRole('button',{name:'Open',exact:true}).click();
+    await fit.filter({hasText:'51 pairs'}).waitFor();
+    checks.push('reply changes sender fit after reload without replacing original bookmark');
   },undefined,join(profile,'pair-test'));
   const legacy = {
     id:'old-records', title:'Legacy test', subtitle:'Synthetic only', note:'Private project note test',
@@ -153,7 +216,7 @@ try {
   };
   const context = page => page.getByLabel('Y-axis measurement context');
   let selected;
-  await withBrowser(async page => {
+  await withBrowser(async (page,menu) => {
     await page.getByText('Legacy test',{exact:true}).waitFor();
     assert.equal(await context(page).locator('option').count(),4);
     const labels = await context(page).locator('option').allTextContents();
@@ -163,6 +226,9 @@ try {
     assert.ok(source);
     await context(page).selectOption({label:source});
     selected = await context(page).inputValue();
+    await openView(page,menu,shared);
+    await page.locator('.wv-footer').filter({hasText:'identical Web project'}).waitFor();
+    assert.equal(await context(page).inputValue(),selected);
     await page.getByTitle('Measurement records and provenance').click();
     const table = page.getByRole('table').filter({hasText:'Sheet C'});
     const rows = table.locator('tbody tr');
@@ -255,7 +321,14 @@ try {
     await cell(10).click();
     await cell(12).click({modifiers:['Shift']});
     await checkRange();
-    await menu(/^Bookmarks…/);
+    await menu(/^Bookmarks/);
+    const spanDownload = page.waitForEvent('download');
+    await page.getByRole('button',{name:'Save Web view'}).click();
+    const span = await readFile(await (await spanDownload).path());
+    await cell(13).click();
+    await openView(page,menu,span);
+    await checkRange();
+    await menu(/^Bookmarks/);
     await page.getByLabel('Bookmark name').fill('Check local span');
     await page.getByRole('button',{name:'Save',exact:true}).click();
     await page.getByText('Check local span',{exact:true}).waitFor();
@@ -268,7 +341,7 @@ try {
     await cell(13).press('Shift+ArrowLeft');
     await range.filter({hasText:'12–13'}).waitFor();
     await page.locator('#structureContext').filter({hasText:'2/2 mapped'}).waitFor();
-    await menu(/^Bookmarks…/);
+    await menu(/^Bookmarks/);
     await page.getByRole('button',{name:'Open',exact:true}).click();
     await checkRange();
     checks.push('range follows 1N8Z after reload, single selection and bookmark restore');
@@ -279,6 +352,9 @@ try {
     await page.locator('select').filter({has:page.locator('option[value="__auto__"]')}).selectOption('__auto__');
     await page.getByRole('button',{name:'Import',exact:true}).last().click();
     await page.locator('#projectTitle').filter({hasText:'2 candidates'}).waitFor();
+    await openView(page,menu,span);
+    await page.locator('.wv-footer').filter({hasText:'identical Web project'}).waitFor();
+    checks.push('structure-only range view restores before import and rejects changed copy');
     await saved();
     // A short synthetic FASTA alone supplies no measured value.
     await page.getByRole('button',{name:'Add record',exact:true}).click();
@@ -321,7 +397,7 @@ try {
     await cell(10).click();
     await cell(12).click({modifiers:['Shift']});
     await checkRange();
-    await menu(/^Bookmarks…/);
+    await menu(/^Bookmarks/);
     await page.getByLabel('Bookmark name').fill('Zero reading');
     await page.getByRole('button',{name:'Save',exact:true}).click();
     await page.getByText('Zero reading',{exact:true}).waitFor();
@@ -333,7 +409,7 @@ try {
     await saved();
     await context(page).waitFor();
     assert.equal(await context(page).locator('option:checked').innerText(),control);
-    await menu(/^Bookmarks…/);
+    await menu(/^Bookmarks/);
     await page.getByRole('button',{name:'Open',exact:true}).first().click();
     await checkRange();
     assert.equal(await context(page).locator('option:checked').innerText(),replay);
@@ -357,11 +433,11 @@ try {
     await page.keyboard.press('Escape');
     await saved();
     await page.locator('[data-sequence-cell="13"]').first().click();
-    await menu(/^Bookmarks…/);
+    await menu(/^Bookmarks/);
     await page.getByRole('button',{name:'Open',exact:true}).first().click();
     await page.locator('.wv-footer').filter({hasText:'Bookmark unavailable'}).waitFor();
     assert.match(await page.locator('.wv-footer').innerText(),/A:13/);
-    await menu(/^Bookmarks…/);
+    await menu(/^Bookmarks/);
     await page.getByRole('button',{name:'Open',exact:true}).last().click();
     await page.locator('.sequence-range-readout').filter({hasText:'10–12'}).waitFor();
     checks.push('deleted source leaves selection unchanged, pre-import sequence bookmark still opens');
@@ -405,7 +481,7 @@ try {
     await table.locator('.comparison-detail').filter({hasText:referenceId}).waitFor();
     await table.getByRole('button',{name:'Plot Total CDR Length'}).click();
     await temp.fill('51');
-    await menu(/^Bookmarks…/);
+    await menu(/^Bookmarks/);
     await page.getByLabel('Bookmark name').fill('Original cohort');
     await page.getByRole('button',{name:'Save',exact:true}).click();
     await page.getByText('Original cohort',{exact:true}).waitFor();
@@ -451,7 +527,7 @@ try {
     await page.reload();
     await saved();
     await temp.waitFor();
-    await menu(/^Bookmarks…/);
+    await menu(/^Bookmarks/);
     await page.getByRole('button',{name:'Open',exact:true}).click();
     await replace.waitFor();
     assert.equal(await temp.count(),0);

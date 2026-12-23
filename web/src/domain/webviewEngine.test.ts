@@ -1,3 +1,4 @@
+import { encodeView, decodeView, viewLimit } from './sharedView';
 import './structureOrigin.checks';
 import './atlas.checks';
 import assert from 'node:assert/strict';
@@ -595,3 +596,36 @@ test('Chain comparability prevents Heavy/Light/DNA cross-alignment and metric gl
   assert.equal(classifyTapValue([], 46), null);
 });
 
+
+test('Web handoff keeps private identifiers out and requires exact local data and reference bytes',async () => {
+  const project = createPublicMaturationProject();
+  project.note = 'Private notes';
+  const reference = {version:'Internal cohort',digest:'a'.repeat(64)};
+  const view = {
+    componentId:project.defaultComponentId, compareId:'', position:12, rangeAnchor:8,
+    scheme:'kabat' as const, showValues:true, showDomains:false, reference,
+    plot:{xRow:-1,yRow:0,plotStyle:'bar' as const,measureMode:'SEM' as const,profileScope:'tap' as const,
+      logX:false,logY:true,showTapOverlay:true,privateField:'Private data'},
+  };
+  const text = await encodeView(project,view);
+  for (const secret of [project.title,project.note,view.componentId,reference.version,'Private data',
+    project.components[0].sequence]) assert.equal(text.includes(secret),false);
+  const decoded = await decodeView(structuredClone(project),text,reference);
+  assert.equal(decoded.rangeAnchor,8);
+  assert.equal(decoded.position,12);
+  assert.equal(decoded.scheme,'kabat');
+  assert.equal(decoded.showDomains,false);
+  assert.equal(decoded.plot?.measureMode,'SEM');
+  assert.equal(decoded.plot?.logY,true);
+  await assert.rejects(decodeView(project,text));
+  await assert.rejects(decodeView(project,text,{...reference,digest:'b'.repeat(64)}));
+  const changed = structuredClone(project);
+  changed.measurements[0].value += 1;
+  await assert.rejects(decodeView(changed,text,reference));
+  await assert.rejects(decodeView(project,' '.repeat(viewLimit)+text,reference));
+  const valid = JSON.parse(text);
+  for (const bad of [{active:-1},{other:valid.active},{other:9999},{rangeAnchor:12},{position:0},
+    {position:1.5},{fit:null},{fit:{layout:'overlay',first:'',last:''}},{scheme:'other'},
+    {plot:{...valid.plot,yRow:9999}},{plot:{...valid.plot,extra:1}},{format:'future'}])
+    await assert.rejects(decodeView(project,JSON.stringify({...valid,...bad}),reference));
+});

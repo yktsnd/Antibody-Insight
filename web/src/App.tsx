@@ -1,3 +1,4 @@
+import { encodeView, decodeView, viewLimit } from './domain/sharedView';
 import { observationPng, type PanelCapture } from './domain/observationCard';
 import { StructureAtlas } from './StructureAtlas';
 import { demoStorageKey, PUBLIC_DEMO } from './domain/demoMode';
@@ -351,6 +352,12 @@ function Workbench() {
     next = normalizeStructureOrigins(next);
     datasetOpened.current = true;
     setProject(next);
+    setCustomPdbCache({});
+    applyProjectView(next,view);
+    setStatusMessage(`Loaded ${next.title}`);
+  };
+
+  const applyProjectView = (next: ProjectDataset, view?: WorkspaceSelection) => {
     setProjectGeneration((generation) => generation + 1);
     setSelectedComponentId(view?.componentId ?? next.defaultComponentId);
     setCompareComponentId(view?.compareId ?? next.defaultCompareComponentId ?? '');
@@ -365,7 +372,7 @@ function Workbench() {
     const vis = metric ? [metric] : metrics.slice(0, 1);
     setVisibleMetrics(vis);
     setOverlay(view?.overlay);
-    setShowDomains(true);
+    setShowDomains(view?.showDomains ?? true);
     setScheme(view?.scheme ?? 'imgt');
     setInterfacePositions([]);
     setInspectedRefSnapshot(null);
@@ -373,9 +380,7 @@ function Workbench() {
     setHiddenPanes([]);
     setMaximizedPane(null);
     setDialog(null);
-    setCustomPdbCache({});
     setTab('project');
-    setStatusMessage(`Loaded ${next.title}`);
   };
 
   useEffect(() => {
@@ -421,10 +426,10 @@ function Workbench() {
     if (exampleOnly || !projectHydrated) return;
     if (installed === undefined) return;
     return rememberWorkspaceSelection(project, {
-      reference: pin, showValues, overlay,
+      reference: pin, showValues, showDomains, overlay,
       componentId: selectedComponentId, compareId: compareComponent?.id ?? '', position, rangeAnchor, scheme, plot: plotView,
     });
-  }, [projectHydrated, project, selectedComponentId, compareComponent, position, rangeAnchor, scheme, plotView, installed, pin, showValues, overlay]);
+  }, [projectHydrated, project, selectedComponentId, compareComponent, position, rangeAnchor, scheme, plotView, installed, pin, showValues, showDomains, overlay]);
 
   const referenceIdFor = (next: SequenceComponent) =>
     referenceForComponent(project.components, activeComponent, next, compareComponent)?.id ?? '';
@@ -599,6 +604,44 @@ function Workbench() {
     a.click();
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
     setStatusMessage(`Exported ${project.measurements.length} measurements to CSV`);
+  };
+
+  const transferView = async (file?: File) => {
+    const request = ++bookmarkRequest.current;
+    const current = () => project === currentProject.current && request === bookmarkRequest.current;
+    setDialog(null);
+    if (installed === undefined || paused || (file && file.size > viewLimit)) {
+      setStatusMessage(file && file.size > viewLimit ? 'Invalid Web view file.' : 'Check the TAP-2 reference first.');
+      return;
+    }
+    try {
+      if (!file) {
+        const text = await encodeView(project,{
+          componentId:activeComponent.id, compareId:compareComponent?.id ?? '', position, rangeAnchor,
+          scheme, plot:plotView, showDomains, showValues, overlay, reference:pin,
+        });
+        if (!current()) return;
+        const url = URL.createObjectURL(new Blob([text],{type:'application/octet-stream'}));
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = 'Observation.aiview';
+        link.click();
+        window.setTimeout(() => URL.revokeObjectURL(url),1000);
+        setStatusMessage('Web view saved. Open it with the same project.');
+        return;
+      }
+      const view = await decodeView(project,await file.text(),applicable ? installed?.pin : undefined);
+      if (!current()) return;
+      applyProjectView(project,view);
+      setPlotGeneration(n => n+1);
+      setMobilePane('sequences');
+      setStatusMessage('Web view restored from the matching project.');
+    } catch (error) {
+      if (!current()) return;
+      const reason = error instanceof Error && ['Open the identical Web project first.','TAP-2 reference differs.'].includes(error.message)
+        ? error.message : 'Check the file and selection.';
+      setStatusMessage(file ? 'View unchanged. '+reason : 'Could not save this view. Check the selection.');
+    }
   };
 
   const handleExportProjectJson = () => {
@@ -1111,7 +1154,7 @@ function Workbench() {
                     setDialog({ type: 'bookmarks' });
                   }}
                 >
-                  <BookMarked size={14} /><span>Bookmarks…</span>
+                  <BookMarked size={14} /><span>{exampleOnly ? 'Bookmarks…' : 'Bookmarks & sharing…'}</span>
                   {bookmarks.length > 0 && (
                     <span className="text-[10.5px] text-[var(--secondary)] tabular-nums">
                       {bookmarks.length}
@@ -1680,6 +1723,7 @@ function Workbench() {
           }));
           setStatusMessage('Removed measurement record');
         }}
+        onTransferView={exampleOnly ? undefined : transferView}
         onAddBookmark={async (name) => {
           const plot = plotView && await bookmarkPlot(project,activeComponent.id,compareComponent?.id,plotView,overlay)
             .catch(() => undefined);
