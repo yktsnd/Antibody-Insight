@@ -720,6 +720,12 @@ action("previousMatch",()=>moveMotif(-1));
     }
     const items=[...results.querySelectorAll(".command-item:not(:disabled)")];
     if(!items.length)return;
+    if(event.key==="Enter"&&event.target===input&&!event.isComposing){
+      event.preventDefault();
+      if(items.length===1)items[0].click();
+      else items[0].focus();
+      return;
+    }
     const focused=results.querySelector(".command-item:focus");
     const idx=items.indexOf(focused);
     if(event.key==="ArrowDown"){event.preventDefault();(items[idx+1]||items[0]).focus();}
@@ -737,37 +743,60 @@ action("previousMatch",()=>moveMotif(-1));
       if(button)entries.push({label,hint:"Command",disabled:button.disabled||button.hidden,action:()=>button.click()});
     }
     if(!proj)return entries;
-    // Candidates
-    for(const c of proj.candidates||[]){
-      const comp=proj.components?.find(co=>co.candidate===c.id&&co.kind==="AA")||
-                 proj.components?.find(co=>co.candidate===c.id);
-      entries.push({label:c.label,hint:comp?"Candidate":"No component",disabled:!comp||!selectFn,
-        action:()=>selectFn(comp.id)});
+    const names=new Map(proj.candidates.map(c=>[c.id,c.label]));
+    const parts=new Map();
+    const projectAction=action=>()=>{
+      if(window.projectUI.getSearchIndex().project!==proj)throw new Error("Project changed. Search again.");
+      if(by("workspace").hidden)by("projectTab").click();
+      return action();
+    };
+    const componentEntry=co=>({
+      label:co.label+" · "+names.get(co.candidate),
+      hint:co.kind==="AA"?"Protein":co.kind,
+      action:projectAction(()=>selectFn(co.id))
+    });
+    for(const co of proj.components){
+      if(!parts.has(co.candidate))parts.set(co.candidate,[]);
+      parts.get(co.candidate).push(co);
     }
-    // Components (sequences/structures)
-    for(const co of proj.components||[]){
-      const cand=proj.candidates?.find(c=>c.id===co.candidate);
-      entries.push({label:co.label+(cand?" · "+cand.label:""),hint:co.kind==="AA"?"Protein":co.kind==="DNA"?"DNA":"Sequence",
-        disabled:!selectFn,action:()=>selectFn(co.id)});
+    for(const c of proj.candidates){
+      const list=parts.get(c.id)||[];
+      const target=ctx.candidateTarget({candidate:c.id},list);
+      if(!list.length)entries.push({label:c.label,hint:"No component",disabled:true});
+      else if(!target)entries.push({label:c.label,hint:"Choose component",choices:list.map(componentEntry)});
+      else entries.push({label:c.label,hint:"Candidate · "+target.label,
+        action:projectAction(()=>selectFn(target.id))});
     }
-    // Metrics
+    for(const co of proj.components)entries.push(componentEntry(co));
     for(const [key,rows] of groups){
       const row=rows[0];
       if(!row)continue;
-      entries.push({label:row.metric+(row.unit?" ("+row.unit+")":""),hint:row.kind||"Metric",disabled:!by("metric"),action:()=>{
-        const sel=document.getElementById("metric");
-        if(sel){sel.value=key;sel.dispatchEvent(new Event("change"));}
-      }});
+      const hint=[row.kind,"Conditions: "+(row.conditions||"unknown"),"Source: "+(row.source||"unknown"),
+        row.region].filter(Boolean).join(" · ");
+      entries.push({label:row.metric+(row.unit?" ("+row.unit+")":""),hint,metric:true,action:projectAction(()=>{
+        const sel=by("metric");
+        if(![...sel.options].some(option=>option.value===key))throw new Error("Metric unavailable. Search again.");
+        sel.value=key;
+        sel.dispatchEvent(new Event("change"));
+      })});
     }
     return entries;
   }
 
   function populateResults(query){
+    const terms=query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    const matches=buildSearchIndex().filter(entry=>{
+      if(!terms.length)return entry.hint==="Command";
+      const text=(entry.label+" "+entry.hint).toLowerCase();
+      return terms.every(term=>text.includes(term));
+    });
+    renderResults(matches);
+  }
+
+  function renderResults(matches){
     results.replaceChildren();
-    const q=query.trim().toLowerCase();
-    const entries=buildSearchIndex();
-    const matches=entries.filter(e=>q?(e.label+" "+e.hint).toLowerCase().includes(q):e.hint==="Command").slice(0,12);
-    for(const entry of matches){
+    results.scrollTop=0;
+    for(const entry of matches.slice(0,50)){
       const btn=document.createElement("button");
       btn.className="command-item";
       btn.type="button";
@@ -775,14 +804,28 @@ action("previousMatch",()=>moveMotif(-1));
       const main=document.createElement("span");
       main.textContent=entry.label;
       const hint=document.createElement("span");
-      hint.className="command-hint";
+      hint.className="command-hint"+(entry.metric?" command-context":"");
       hint.textContent=entry.hint;
       btn.append(main,hint);
       btn.addEventListener("click",()=>{
+        if(entry.choices){
+          renderResults(entry.choices);
+          input.focus();
+          input.select();
+          return;
+        }
         closeCommandPalette();
         Promise.resolve().then(entry.action).catch(report);
       });
       results.appendChild(btn);
+    }
+    if(matches.length>50){
+      const more=document.createElement("button");
+      more.type="button";
+      more.className="command-item";
+      more.textContent="More results ("+(matches.length-50)+")";
+      more.onclick=()=>{renderResults(matches.slice(50));results.querySelector("button:enabled")?.focus();};
+      results.append(more);
     }
   }
 

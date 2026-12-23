@@ -234,7 +234,8 @@ window.projectUI = {
     await save();
     await pendingSave;
   },
-  getSearchIndex: () => ({project, metricGroups, select}),
+  getSearchIndex: () => ({project, metricGroups, candidateTarget,
+    select: id => id===view.component ? undefined : select(id)}),
 };
 async function openProject(mode) {
   await pendingSave;
@@ -2568,8 +2569,8 @@ function boxReadings(groups){
 }
 // Candidate-level values do not identify a chain. Resolve all entry points the
 // same way, independently of row order, and never substitute for an explicit ID.
-function candidateTarget({candidate,component,coordinateComponent}){
-  const parts=project.components.filter(part=>part.candidate===candidate);
+function candidateTarget({candidate,component,coordinateComponent},
+                         parts=project.components.filter(part=>part.candidate===candidate)){
   if(component)return parts.find(part=>part.id===component);
   if(coordinateComponent){
     const matches=parts.filter(part=>part.label===coordinateComponent);

@@ -117,7 +117,9 @@ When a positive bar is at most 5% of the largest, **Log Y** may be suggested. Yo
 
 In **Plots**, choose a compatible reference distribution and enter a temporary value in the same units to see where it falls. Clear the field to remove the marker. This input does not add a measurement to your project.
 
-On Windows, press **Ctrl+K** to find a command. **Share view** saves a local `.aisnap` file. Open the matching project before using **Restore view**. Keep the project separately. The snapshot carries selected view fields, not notes or project records. Changed datasets and legacy v1 snapshots are rejected.
+On Windows, press **Ctrl+K** to find a candidate, component, metric or command. Combine a metric name with conditions or a source to narrow the results. If several components could match, choose one to continue.
+
+**Share view** saves a local `.aisnap` file. Open the matching project before using **Restore view**. Keep the project separately. The snapshot carries selected view fields, not notes or project records. Changed datasets and legacy v1 snapshots are rejected.
 
 [Design proposals](docs/future/README.md) · [Illustrated concept demo](docs/assets/demo.html) · [Desktop guide](docs/desktop-guide.md)
 
