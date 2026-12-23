@@ -1,0 +1,63 @@
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="../../docs/assets/antibody-insight-lockup-dark.png">
+    <img width="390" src="../../docs/assets/antibody-insight-lockup-light.png" alt="Antibody Insight">
+  </picture>
+</h1>
+<p align="center"><a href="../../README.md">English</a>　·　<a href="../../docs/ja/README.md">日本語</a>　·　<a href="../../docs/es/README.md">Español</a></p>
+
+<p align="center"><strong>グラフから、立体構造の一残基へ。</strong></p>
+<p align="center">
+  <a href="https://github.com/yktsnd/Antibody-Insight/actions/workflows/web.yml"><img alt="Web UI CI" src="https://github.com/yktsnd/Antibody-Insight/actions/workflows/web.yml/badge.svg?branch=main"></a>
+  <a href="#web"><img alt="Web • Node 24" src="https://img.shields.io/badge/Web-Node_24-007968"></a>
+  <a href="#windows"><img alt="Windows • Python 3.12" src="https://img.shields.io/badge/Windows-Python_3.12-3261A8"></a>
+  <a href="../../web/public/structures/atlas/SOURCES.md"><img alt="10 PDB examples" src="https://img.shields.io/badge/PDB-10_examples-7552AE"></a>
+  <a href="../../examples/references/README.md"><img alt="TAP-2 • 664 Fvs" src="https://img.shields.io/badge/TAP--2-664_Fvs-AB492F"></a>
+  <a href="../../LICENSE"><img alt="Apache 2.0" src="https://img.shields.io/badge/Code-Apache_2.0-253550"></a>
+</p>
+
+[![全長抗体1IGTの回転表示と、別の例であるC098とC099の比較](../../docs/assets/tour.gif)](https://raw.githubusercontent.com/yktsnd/Antibody-Insight/main/docs/assets/antibody-insight.mp4)
+
+<p align="center"><a href="https://raw.githubusercontent.com/yktsnd/Antibody-Insight/main/docs/assets/antibody-insight.mp4"><strong>▶ 動画 · 20秒</strong></a>　·　<a href="../../docs/assets/cover.png">静止画</a>　·　<a href="#web">Web</a>　·　<a href="#windows">Windows</a></p>
+
+## CDRの合計は同じ。配列はどこが違う？
+
+TAP-2の分布で、C098とC099はどちらも**総CDR長46残基**に重なります。ひし形の点を選び、重鎖の配列を**27番**までたどると、C098は**F**、C099は**I**です。**Overlay** で2つの構造を重ねて、同じ位置を見比べてください。
+
+![同じ画面でTAP-2の分布、重鎖27番のFとI、構造の重ね合わせを確認](../../docs/assets/comparison.png)
+
+**同僚に続きを見てもらう。** 編集画面で **Menu → Export JSON** を選び、**Bookmarks & sharing… → Save Web view** で表示を保存します。受け取った人は **Open project…** で2ファイルを一緒に開けます。別案件として保存するため、元の作業に戻れます。JSONにはデータやメモも含まれます。共有範囲を確認してください。
+
+**別の問いから始める。** [全長抗体・Fab・抗原との複合体の10例](../../docs/structure-examples.md)から選べます。1N8ZではトラスツズマブとHER2の位置関係を観察できます。Windows版には[抗CD20抗体の比較例](../../docs/cd20-tap2-walkthrough.md)もあります。
+
+両方とも無料で手元のPCで動き、アカウントは不要です。画面は英語です。欠測とゼロを区別し、候補の選択は研究者に委ねます。
+
+## Web
+
+Node.js 24を用意し、リポジトリのルートで実行します。
+
+```sh
+cd web
+npm ci
+npm run dev -- --host 127.0.0.1 --strictPort
+```
+
+起動後に[TAP-2の比較例](http://127.0.0.1:3000/?example=compare&plot=tap2)または編集用の[My workspace](http://127.0.0.1:3000/?workspace=1)を開きます。ブラウザーの保存領域を消去する前にJSONを書き出してください。
+
+## Windows
+
+Python 3.12とMicrosoft Edge WebView2を用意し、リポジトリのルートからPowerShellで実行します。
+
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\start.ps1
+```
+
+Windows版の案件は `.ais`、表示は `.aisnap` です。Web版はJSONと `.aiview` を使います。復元には同じ版の一致する案件が必要です。
+
+## 出典とガイド
+
+動画の冒頭は[1IGTの主鎖](../../web/public/structures/atlas/SOURCES.md)、比較例は[7N3G](https://www.rcsb.org/structure/7N3G)と[7N3H](https://www.rcsb.org/structure/7N3H)です。TAP-2のパーセンタイルは臨床開発段階の664件のFvの中での位置を表します。薬効や置換の影響は判断できません。
+
+[操作ガイド（英語）](../../docs/workbench.md) · [Windows版（英語）](../../docs/desktop-guide.md) · [参照データ](../../examples/references/README.md) · [開発記録](../../docs/ja/DEVELOPMENT.md) · [第三者の権利表記](../../THIRD_PARTY.md) · [ライセンス](../../LICENSE)

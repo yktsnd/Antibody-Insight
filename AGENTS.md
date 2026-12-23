@@ -1,15 +1,17 @@
-# Antibody Insight 開発規則
+# Antibody Insight development rules
 
-起動時に [公開製品要件](docs/requirements/Product_Requirements_Public.md)、[ゴール](GOAL.md)、[設計仕様](docs/design/DESIGN_SPEC.ja.md)、[開発記録](DEVELOPMENT.md) を読む。実装を変える前に、該当する要件と受入条件、既存の実測を対応づける。
+Read the [public requirements](docs/requirements/Product_Requirements_Public.md), [goal](GOAL.md), [design specification](docs/design/DESIGN_SPEC.ja.md) and [development record](DEVELOPMENT.md), including the [Japanese log](docs/ja/DEVELOPMENT.md), at startup. Before changing implementation, map relevant requirements and acceptance criteria to existing measurements.
 
-Antibodies、Sequences、Structures、Plots を中心に、同じ対象を往復して研究者が判断できることを優先する。基本版の受領・観察・検証・出力を維持する。Design、Advanced Analytics、AI Integration は同じ製品の拡張。フェーズによる要求削減をしない。英語で製品を提供し、日本語で管理・報告する。
+Prioritize researchers' ability to follow the same target across Antibodies, Sequences, Structures and Plots and make their own judgments. Preserve intake, observation, verification and export in the base product. Design, Advanced Analytics and AI Integration extend the same product. Do not use phases to reduce requirements. Deliver the product in English. Manage and report development in Japanese.
 
-変更前に、公開要件・受入条件との対応、操作、入出力、対象、正常例と境界例を記す。科学計算・描画は既存ライブラリを優先し、対象・座標・単位・欠測・出典を独立の値と照合する。研究資料は端末内に保つ。確定要求、科学的意味、ライセンス区分の変更、外部共有、破壊的操作は依頼者に確認する。各変更で実行・GUI確認・修正を繰り返し、証拠と残課題を開発記録に残す。再開時は最新の実測から再走し、完了判定は実際に確認した受入条件と実行環境に限る。
+Before changes, document requirement and acceptance mappings, operations, inputs, outputs, targets, normal cases and boundary cases. Prefer existing libraries for scientific calculations and rendering. Check targets, coordinates, units, missing data and sources against independent values. Keep research material on the device. Confirm changes to agreed requirements, scientific meaning or license categories, external sharing and destructive operations with the requester. Run the software, inspect the GUI and iterate on each change. Record evidence and remaining issues. Resume from the latest measurements and limit completion claims to verified acceptance criteria and environments.
 
-Windows の Python 3.12 用仮想環境に `requirements-dev.txt` を入れる。日常のUI確認は `.\start.ps1` でソースを起動する。GUI再走も通常はソースで実行する。配布確認時だけ `.\build.ps1` でexeとZIPを作り、再走スクリプトに `--executable dist/AntibodyInsight/AntibodyInsight.exe` を渡す。回帰試験は `.\.venv\Scripts\python.exe -B .\tests\run_suite.py`（一時basetempを使用し、bytecodeとpytest cacheを残さない）。
+Install `requirements-dev.txt` in a Windows Python 3.12 virtual environment. For routine UI checks run `.\start.ps1` from source. Use source for routine GUI replays too. Only for distribution checks, build the executable and ZIP with `.\build.ps1` and pass `--executable dist/AntibodyInsight/AntibodyInsight.exe` to the replay script. Run regressions with `.\.venv\Scripts\python.exe -B .\tests\run_suite.py`, which uses a temporary basetemp and leaves no bytecode or pytest cache.
 
-`antibody_insight/desktop.py` がローカルファイル操作、`project.py` がSQLite保存と集計、`imports.py`・`alignment.py`・`structures.py` が科学データの処理、`ui/` が4ペインの表示を担当する。`examples/` に英語の入力例、`tests/` に照合手順、`docs/evidence/` に実測を置く。
+Within `antibody_insight/`, desktop.py handles local files, project.py handles SQLite storage and aggregation, imports.py, alignment.py and structures.py process scientific data, and ui/ renders the four panes. Put English input examples in examples/, verification procedures in tests/ and measurements in docs/evidence/.
 
-定例のGUI再走は結果JSONを残す。`desktop_replay.py` と `public_maturation_reference_replay.py` は受入証拠を採取するときだけ `--evidence` を渡す。他の再走で画像が既定の場合は一時出力先で実行し、失敗の診断画像と受入に必要な画像だけを保存する。再走は一時領域と出力先に各256 MiB、ビルドは一時領域と作業先に各1 GiBの空きを確保してから始める。配布物は `dist/` に最新版の展開済みアプリとZIPを各1つ保持する。既存の受入証拠と研究資料は保持する。
+Keep JSON results for regular GUI replays. Pass `--evidence` to desktop_replay.py and public_maturation_reference_replay.py only when collecting acceptance evidence. If other replays save images by default, use temporary output and retain only failure diagnostics and required acceptance images. Ensure 256 MiB free for replays and 1 GiB for builds in both temporary and working locations. Keep one current extracted app and ZIP in dist/. Preserve existing acceptance evidence and research material.
 
-GUI試験では起動側が試験専用の一時フォルダーを確保し、終了処理で子プロセスを閉じてから片付ける。残留したときは今回のパス・容量を記録し、原因を直してから反復する。容量を調べるときはドライブ全体の空きと、試験が作ったファイルの増減を個別に測る。
+Create a dedicated temporary folder for each GUI test, close child processes and clean up afterward. If files remain, record their paths and sizes, fix the cause and rerun. Measure drive free space separately from the footprint of test files.
+
+[Japanese rules](docs/ja/agent-guide.md)

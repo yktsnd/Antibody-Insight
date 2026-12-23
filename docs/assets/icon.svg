@@ -1,36 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120">
-  <defs>
-    <linearGradient id="bgGrad" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#eef2ff"/>
-      <stop offset="100%" stop-color="#f0fdfa"/>
-    </linearGradient>
-  </defs>
-
-  <!-- Background -->
-  <rect width="120" height="120" rx="22" fill="url(#bgGrad)"/>
-
-  <!-- Antibody Y-shape — indigo -->
-  <!-- Stem (Fc region) -->
-  <line x1="60" y1="96" x2="60" y2="54" stroke="#4f46e5" stroke-width="6.5" stroke-linecap="round"/>
-  <!-- Left Fab arm -->
-  <line x1="60" y1="54" x2="23" y2="20" stroke="#4f46e5" stroke-width="6.5" stroke-linecap="round"/>
-  <!-- Right Fab arm -->
-  <line x1="60" y1="54" x2="97" y2="20" stroke="#4f46e5" stroke-width="6.5" stroke-linecap="round"/>
-
-  <!-- Binding site termini -->
-  <circle cx="23" cy="20" r="7" fill="#4f46e5"/>
-  <circle cx="97" cy="20" r="7" fill="#4f46e5"/>
-  <!-- Hinge junction dot -->
-  <circle cx="60" cy="54" r="5" fill="#4f46e5"/>
-
-  <!-- Scatter data dots — teal, suggesting plot/insight -->
-  <circle cx="30" cy="78" r="3.5" fill="#0d9488"/>
-  <circle cx="46" cy="88" r="3"   fill="#0d9488"/>
-  <circle cx="64" cy="82" r="4"   fill="#0d9488"/>
-  <circle cx="80" cy="72" r="3"   fill="#0d9488"/>
-  <circle cx="93" cy="80" r="3"   fill="#0d9488"/>
-
-  <!-- Subtle trend line through data dots -->
-  <path d="M 28 80 C 50 92 70 72 96 80"
-        stroke="#0d9488" stroke-width="1.5" fill="none" opacity="0.45" stroke-dasharray="3 3"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128"><rect width="128" height="128" rx="31" fill="#081531"/>
+<path d="M25 32L57 68V101M57 68L84 38" stroke="#54EFD4" stroke-width="14" stroke-linejoin="round" stroke-linecap="round" fill="none"/>
+<path d="M17 52L33 70" stroke="#83B6FF" stroke-width="9" stroke-linecap="round"/>
+<path d="M99 53L112 67" stroke="#F5FFFF" stroke-width="10" stroke-linecap="round"/>
+<circle cx="85" cy="37" r="21" stroke="#F5FFFF" stroke-width="8" fill="#081531"/>
+<circle cx="85" cy="37" r="9" fill="#FF9979"/></svg>

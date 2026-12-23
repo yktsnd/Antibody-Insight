@@ -1,7 +1,9 @@
-# Antibody Insight の製品目標
+# Product goal
 
-研究者が受領した抗体案件をローカルで開き、抗体、構成配列、構造、定量値を同じ対象のまま自由に往復し、観察した差と納品配列を自分で確かめられることを目標とする。
+A researcher can open a local antibody project, move between candidates, component sequences, structures and measurements, and verify an observed difference against the delivered sequence without losing the selected target.
 
-公開範囲での要件と受入条件は [公開製品要件](docs/requirements/Product_Requirements_Public.md) を参照する。実データ、科学的照合、実GUI、性能、機密性、保存と復元、配布の証拠は別々に記録する。ソース起動の結果で配布EXEや研究者による受入を合格としない。既存の検証結果は [開発記録](DEVELOPMENT.md) で確認できる。
+Use the [public requirements](docs/requirements/Product_Requirements_Public.md) for acceptance criteria. Keep separate evidence for real data, scientific checks, GUI behavior, performance, privacy, persistence and distribution. A source run cannot establish acceptance of a packaged executable or acceptance by researchers.
 
-実験台帳、研究課題別の専用画面、架空の利用者、自動ランキングは対象外。科学的な帰属、条件、確信度を推測で補わない。価格・認証や未確認の再配布権を確定しない。納品物は英語、開発記録は日本語。
+Lab notebooks, study-specific screens, invented users and automatic ranking are out of scope. Never infer missing attribution, conditions or confidence. Do not assert pricing, certification or unverified redistribution rights. Deliver the product in English and record development in Japanese.
+
+[Japanese original](docs/ja/GOAL.md) · [Development record](DEVELOPMENT.md)
