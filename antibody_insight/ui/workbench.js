@@ -440,7 +440,7 @@ async function compareCandidate(candidate,component=null){
   by("reference").value=target.id;
   await Promise.all([readReference(),save()]);
 }
-async function select(id, restore=false, position=1, feature=null, compareWith="", referenceSource=null) {
+async function select(id, restore=false, position=1, feature=null, compareWith="", referenceSource=null, model="") {
   const item = project.components.find(c=>c.id===id);
   if (!item) return;
   const messageAtStart=statusRevision;
@@ -458,7 +458,7 @@ async function select(id, restore=false, position=1, feature=null, compareWith="
   if (!restore && previous !== id) {
     view.sequenceRange = null;
     view.featureSelection = null;
-    view.position=position;view.model="";view.reference=compareWith;view.cdsFeature=feature;
+    view.position=position;view.model=model;view.reference=compareWith;view.cdsFeature=feature;
     view.alignRecords=Boolean(compareWith);view.alignmentWindow=null;view.referenceSource=referenceSource;
     view.stackSequences=false;
   }
@@ -1887,6 +1887,8 @@ function highlight(){
     if(match)movingModel.setStyle(atomSelection(moving,position),{stick:{color:"#235ac5"},sphere:{scale:.33,color:"#235ac5"}});
     if(shown)movingModel.show();else movingModel.hide();
     by("toggleOverlay").setAttribute("aria-pressed",String(shown));
+    by("toggleOverlay").textContent=shown?"Hide overlay":"Show overlay";
+    by("fitSummary").title="Sequence positions on the active chain. Disordered Cα atoms are excluded.";
     by("fitSummary").textContent=overlayFit.pairs.length+"/"+overlayFit.fit_positions+" paired positions with Cα · RMSD "+overlayFit.rmsd.toFixed(3)+" Å · "+
       (match?"Overlay "+moving.chain+" "+match[0]+match[1]:"No overlay coordinates at this position");
   }
@@ -2628,6 +2630,25 @@ function bindCandidateMarkers(box,session,version,decode=data=>data){
     const feature=target.kind==="DNA"&&Number.isInteger(data.feature)?data.feature:null;
     if(target.id===view.component&&feature===null)return;
     if(feature!==null)view.codonFeature=feature;
+    if(feature===null && target.id===view.reference && reference?.id===target.id && alignment){
+      const pair=alignment.unique && alignment.columns.find(([q])=>q===view.position);
+      if(!pair?.[1]){
+        msg("No unique aligned residue. Select a position on the other chain.");
+        return;
+      }
+      const previous=view.component, saved=view.overlays?.[view.model];
+      const reverse=movingModel && saved?.shown!==false && saved?.target && JSON.parse(saved.target);
+      if(reverse && reverse[0]===target.id && saved.bounds){
+        msg("The fit range belongs to this chain. Clear it before reversing the overlay.");
+        return;
+      }
+      if(reverse && reverse[0]===target.id){
+        view.overlays[reverse[1]]={target:JSON.stringify([previous,view.model]),shown:true,layout:saved.layout};
+      }
+      select(target.id,false,pair[1],null,previous,null,
+        reverse && reverse[0]===target.id ? reverse[1] : "").catch(report);
+      return;
+    }
     select(target.id,false,1,feature).catch(report);
   });
 }
@@ -4038,6 +4059,12 @@ function cardContent() {
       ("Sequence range "+view.sequenceRange.start+"–"+view.sequenceRange.end),
     detail?.observed_ca_only && "Sequence · observed Cα only",
     coordinates && coordinates.filename+" · "+coordinates.origin,
+    reference && view.reference && project.components.some(c=>c.id===view.reference) &&
+      ("Compare · "+owner(reference.candidate)+" / "+reference.label),
+    movingModel && view.overlays?.[view.model]?.shown!==false &&
+      ((view.overlays[view.model].layout==="parallel"?"Side by side":"Overlay")+" · "+
+        by("movingModel").selectedOptions[0]?.textContent+" · "+by("fitSummary").textContent+" · Disordered Cα excluded"+
+        (view.overlays[view.model].bounds?" · Sequence fit "+view.overlays[view.model].bounds.join("–"):"")),
     by("coordinate").textContent,
     view.featureSpace ? pcaCardCaption() : view.plotStyle==="profile" ? "Profile" :
       [by("metric").selectedOptions[0],view.xMetric && by("xMetric").selectedOptions[0]]
@@ -4115,7 +4142,7 @@ action("saveCard",async()=>{
   }finally{by("saveCard").disabled=false;}
 });
 const pcaSnapshotFields=["featureSpace","featureSpaceAxes","featureSpaceStatus","featureSpaceClusterCount"];
-const snapshotViewFields=["component","reference","model","position","sequenceRange","numberingScheme","style","structureColor",
+const snapshotViewFields=["component","reference","alignRecords","model","position","sequenceRange","numberingScheme","style","structureColor",
   "plotStyle","measureView","metric","xMetric","referenceDistribution","profileReferenceKey",
   "profileScope","plotBars","plotSelection","includeConditionMismatch"];
 action("exportSnapshot",async()=>{
@@ -4124,6 +4151,13 @@ action("exportSnapshot",async()=>{
     throw new Error("Wait for a valid PCA plot before sharing.");
   const state=Object.fromEntries(snapshotViewFields.filter(key=>Object.hasOwn(view,key)).map(key=>[key,view[key]]));
   state.numberingScheme=view.numberingScheme||"imgt";
+  const overlay=view.overlays?.[view.model];
+  if(overlay?.target && overlay.shown!==false){
+    if(!movingModel||!overlayFit||by("movingModel").value!==overlay.target)
+      throw new Error("Wait for the structure fit or clear the overlay before sharing.");
+    const [component,model]=JSON.parse(overlay.target);
+    state.overlay={component,model,layout:overlay.layout||"overlay",bounds:overlay.bounds??null};
+  }
   if(view.featureSpace){
     for(const key of pcaSnapshotFields)state[key]=view[key];
     // Hidden reference overlays and matrix filters are not part of a PCA plot.
@@ -4151,7 +4185,14 @@ action("importSnapshot",async()=>{
   Object.assign(view,{referenceDistribution:"",profileReferenceKey:"",profileScope:"tap",
     includeConditionMismatch:false,plotSelection:null,matrixSelection:null,featureSpace:false,
     plotBars:true,measureView:"SD",xMetric:""});
+  Object.assign(view,{alignRecords:false,reference:"",referenceSource:null,stackSequences:false});
   for(const key of snapshotViewFields)if(Object.hasOwn(state,key))view[key]=state[key];
+  if(state.model){
+    view.overlays??={};
+    const o=state.overlay;
+    if(o)view.overlays[state.model]={target:JSON.stringify([o.component,o.model]),layout:o.layout,bounds:o.bounds,shown:true};
+    else delete view.overlays[state.model];
+  }
   if(state.featureSpace)for(const key of pcaSnapshotFields)view[key]=state[key];
   by("tempCompareValue").value="";
   temporaryMarker=null;
@@ -4168,7 +4209,8 @@ action("importSnapshot",async()=>{
   await save();
   const active=by("tree").querySelector('.component-row[data-selected="true"]');
   if(active)active.scrollIntoView({block:"nearest",inline:"nearest"});
-  msg("View restored from snapshot.");
+  msg(state.overlay&&!movingModel?"View restored without overlay. Check the fit and structure files.":
+    "View restored from snapshot.");
 });
 action("export",async()=>{if(detail && await api().export_fasta(project.session,[detail.id]))msg("Selected component exported as FASTA.");});
 action("exportDataCsv",async()=>{if(await api().export_data_csv(project.session))msg("Project results saved as CSV.");});

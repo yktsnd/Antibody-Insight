@@ -24,7 +24,6 @@ import {
   numberAntibodySequence,
 } from '../../domain/sequenceTools';
 import type {
-  ComparisonLayout,
   NumberingScheme,
   ProjectDataset,
   SequenceComponent,
@@ -32,6 +31,8 @@ import type {
   StructureColorMode,
   StructureRepresentation,
 } from '../../domain/webviewTypes';
+
+import type { OverlayView } from '../../domain/workspaceSelection';
 
 interface StructuresPaneProps {
   captureRef?: React.Ref<PanelCapture>;
@@ -42,7 +43,8 @@ interface StructuresPaneProps {
   rangeAnchor?: number;
   scheme: NumberingScheme;
   theme: 'light' | 'dark';
-  showOverlay: boolean;
+  overlayView?: OverlayView;
+  onOverlayChange: (view: OverlayView) => void;
   isMaximized: boolean;
   onChangePosition: (pos: number) => void;
   onToggleOverlay: () => void;
@@ -117,7 +119,7 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
   position, rangeAnchor,
   scheme,
   theme,
-  showOverlay,
+  overlayView, onOverlayChange,
   isMaximized,
   onChangePosition,
   onToggleOverlay,
@@ -130,9 +132,11 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
 }) => {
   const [representation, setRepresentation] = useState<StructureRepresentation>('Cartoon');
   const [colorMode, setColorMode] = useState<StructureColorMode>('default');
-  const [compLayout, setCompLayout] = useState<ComparisonLayout>('overlay');
-  const [fitFirst, setFitFirst] = useState<string>('');
-  const [fitLast, setFitLast] = useState<string>('');
+  const showOverlay = Boolean(overlayView);
+  const {layout:compLayout='overlay',first:fitFirst='',last:fitLast=''} = overlayView ?? {};
+  const updateOverlay = (patch: Partial<OverlayView>) => {
+    if (overlayView) onOverlayChange({...overlayView,...patch});
+  };
   const [sapVisible, setSapVisible] = useState(false);
   const [showMutations, setShowMutations] = useState(true);
   const [assemblyVisible, setAssemblyVisible] = useState(true);
@@ -143,6 +147,7 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
   // different chain must never leave its coordinates under the new label.
   type LoadedPdb = { binding: StructureBinding; text: string };
   const [primaryPdb, setPrimaryPdb] = useState<LoadedPdb | null>(null);
+  const [comparisonFailed, setComparisonFailed] = useState(false);
   const [comparePdb, setComparePdb] = useState<LoadedPdb | null>(null);
 
   const primaryDivRef = useRef<HTMLDivElement | null>(null);
@@ -183,8 +188,6 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
     setContacts(null);
     setSapVisible(false);
     setColorMode('default');
-    setFitFirst('');
-    setFitLast('');
     setAssemblyVisible(true);
   }, [primaryBinding?.id]);
 
@@ -210,6 +213,7 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
 
   useEffect(() => {
     let cancelled = false;
+    setComparisonFailed(false);
     if (!showOverlay || !compareBinding) {
       setComparePdb(null);
       return;
@@ -219,7 +223,7 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
         if (!cancelled) setComparePdb({ binding: compareBinding, text: txt });
       })
       .catch(() => {
-        if (!cancelled) setComparePdb(null);
+        if (!cancelled) { setComparePdb(null); setComparisonFailed(true); }
       });
     return () => {
       cancelled = true;
@@ -266,7 +270,7 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
   }, [isAtlas, sapVisible, colorMode, parsedPrimary, primaryBinding, primaryMapping, component.sequence]);
   const sapResult = sapCalculation.value;
 
-  const superposition = useMemo(() => {
+  const fit = useMemo(() => {
     if (!showOverlay || !primaryPdbText || !comparePdbText || !primaryBinding || !compareBinding) {
       return null;
     }
@@ -278,8 +282,8 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
       comparePdbText,
       compareBinding.chain,
       {
-        first: Number.isFinite(f) && f > 0 ? f : undefined,
-        last: Number.isFinite(l) && l > 0 ? l : undefined,
+        first: fitFirst ? f : undefined,
+        last: fitLast ? l : undefined,
       }
     );
   }, [
@@ -291,6 +295,8 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
     fitFirst,
     fitLast,
   ]);
+  // Fewer than three pairs returns unchanged coordinates, never an overlay.
+  const superposition = fit && fit.rmsd !== null && Number.isFinite(fit.rmsd) ? fit : null;
 
   const numbered = useMemo(
     () =>
@@ -557,7 +563,7 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
           }
         );
         const compareKey = comparePos ? compareMapping?.seqPosToResiKey.get(comparePos) : undefined;
-        if (showOverlay && compLayout === 'overlay' && compareBinding && compareKey) {
+        if (showOverlay && superposition && compLayout === 'overlay' && compareBinding && compareKey) {
           const cmpColor = candidateColor(compareBinding.candidateId);
           viewer.addStyle(
             residueSelection(compareBinding.chain, compareKey, 1),
@@ -751,9 +757,16 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
     const origin = structureContext || primaryBinding.label + ' · ' +
       structureOriginLabel(primaryBinding) + ' · No mapped residue';
     const overlay = showOverlay && compLayout === 'overlay' && superposition && compareBinding;
+    const otherKey = comparePos ? compareMapping?.seqPosToResiKey.get(comparePos) : undefined;
+    const otherPosition = otherKey && compareBinding ? compareBinding.chain+':'+otherKey+' ('+compareAa+')' : 'No mapped residue';
     const caption = [origin, mappedRange?.label, primaryBinding.sourceNote,
-      overlay && 'Overlay · ' + overlay.label + ' · ' + structureOriginLabel(overlay),
-      showOverlay && compLayout !== 'overlay' && 'Primary view only'].filter(Boolean).join(' / ');
+      showOverlay && !superposition && 'Overlay unavailable · primary only',
+      overlay && 'Overlay · ' + overlay.label + ' · ' + structureOriginLabel(overlay) + ' · ' + otherPosition,
+      overlay && superposition && 'Fit · '+superposition.pairedCount+' pairs · RMSD '+superposition.rmsd?.toFixed(3)+' Å',
+      overlay && superposition && superposition.alternatePairCount > 0 &&
+        superposition.alternatePairCount+' pairs use alternate Cα positions (occupancy selection)',
+      overlay && (fitFirst || fitLast) && 'Author range · '+(fitFirst || 'start')+'–'+(fitLast || 'end'),
+      showOverlay && superposition && compLayout !== 'overlay' && 'Primary view only'].filter(Boolean).join(' / ');
     return {png:viewer.pngURI(), caption};
   });
 
@@ -925,14 +938,14 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
             <button
               type="button"
               aria-pressed={compLayout === 'overlay'}
-              onClick={() => setCompLayout('overlay')}
+              onClick={() => updateOverlay({layout:'overlay'})}
             >
               Overlay
             </button>
             <button
               type="button"
               aria-pressed={compLayout === 'parallel'}
-              onClick={() => setCompLayout('parallel')}
+              onClick={() => updateOverlay({layout:'parallel'})}
             >
               Split
             </button>
@@ -941,29 +954,32 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
           <span id="overlayRange" className="flex items-center gap-1 text-[11px] text-[var(--secondary)]">
             <input
               type="number"
+              title="First author residue number on the active structure"
               aria-label="Fit first residue"
               placeholder="1st"
               className="!w-12 !py-0.5 text-center tabular-nums"
               value={fitFirst}
-              onChange={(e) => setFitFirst(e.target.value)}
+              onChange={(e) => updateOverlay({first:e.target.value})}
             />
             –
             <input
               type="number"
+              title="Last author residue number on the active structure"
               aria-label="Fit last residue"
               placeholder="Last"
               className="!w-12 !py-0.5 text-center tabular-nums"
               value={fitLast}
-              onChange={(e) => setFitLast(e.target.value)}
+              onChange={(e) => updateOverlay({last:e.target.value})}
             />
           </span>
 
-          <span id="fitSummary" className="text-[11.5px] font-semibold text-[var(--accent)] tabular-nums">
-            {superposition
-              ? superposition.rmsd === null
-                ? `${superposition.pairedCount} matched Cα · need at least 3`
-                : `RMSD ${superposition.rmsd.toFixed(3)} Å · ${superposition.pairedCount} pairs`
-              : 'Aligning…'}
+          <span id="fitSummary" title="Fit range uses active structure author numbers. Alternate Cα positions use occupancy selection." className="text-[11.5px] font-semibold text-[var(--accent)] tabular-nums">
+            {fit
+              ? fit.rmsd === null
+                ? `${fit.pairedCount} matched Cα · need at least 3`
+                : `RMSD ${fit.rmsd.toFixed(3)} Å · ${fit.pairedCount} pairs` +
+                  (fit.alternatePairCount ? ` · ${fit.alternatePairCount} alt` : '')
+              : comparisonFailed ? 'Comparison structure unavailable' : 'Aligning…'}
           </span>
         </div>
       )}
@@ -1093,7 +1109,7 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
           )}
         </div>
 
-        {showOverlay && compLayout === 'parallel' && compareBinding && (
+        {showOverlay && compLayout === 'parallel' && superposition && compareBinding && (
           <div className="mol-box">
             <div className="mol-label-overlay">
               <span className="swatch" style={{ background: candidateColor(compareBinding.candidateId) }} />{' '}

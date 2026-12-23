@@ -47,6 +47,7 @@ export interface SuperpositionResult {
   transformedPdb: string;
   rmsd: number | null;
   pairedCount: number;
+  alternatePairCount: number;
   rotation: number[][];
   translation: [number, number, number];
 }
@@ -301,6 +302,7 @@ export function superposePdbStructures(
     fixedRes.map((residue) => residue.aa1).join(''),
     movingRes
   );
+  let alternatePairCount = 0;
   for (let index = 0; index < fixedRes.length; index++) {
     const fr = fixedRes[index];
     if (fitRange?.first !== undefined && fr.resi < fitRange.first) continue;
@@ -308,6 +310,7 @@ export function superposePdbStructures(
     const movingKey = aligned.seqPosToResiKey.get(index + 1);
     const mr = movingKey ? movingByKey.get(movingKey) : undefined;
     if (!mr) continue;
+    if (fr.ca.altLoc || mr.ca.altLoc) alternatePairCount++;
     pairs.push({
       f: [fr.ca.x, fr.ca.y, fr.ca.z],
       m: [mr.ca.x, mr.ca.y, mr.ca.z],
@@ -318,7 +321,7 @@ export function superposePdbStructures(
     return {
       transformedPdb: movingPdbText,
       rmsd: null,
-      pairedCount: pairs.length,
+      pairedCount: pairs.length, alternatePairCount,
       rotation: [
         [1, 0, 0],
         [0, 1, 0],
@@ -440,7 +443,7 @@ export function superposePdbStructures(
   return {
     transformedPdb: transformedLines.join('\n'),
     rmsd,
-    pairedCount: n,
+    pairedCount: n, alternatePairCount,
     rotation: R,
     translation: [cf[0] - cm[0], cf[1] - cm[1], cf[2] - cm[2]],
   };

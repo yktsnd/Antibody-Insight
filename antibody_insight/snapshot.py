@@ -9,9 +9,12 @@ from . import project
 SCHEMA = "antibody-insight-snapshot/2"
 PCA_SCHEMA = "antibody-insight-snapshot/3"
 RANGE_SCHEMA = "antibody-insight-snapshot/4"
+OVERLAY_SCHEMA = "antibody-insight-snapshot/5"
 
 
 def schema_for(state):
+    if state.get("overlay") is not None:
+        return OVERLAY_SCHEMA
     if state.get("sequenceRange") is not None:
         return RANGE_SCHEMA
     return PCA_SCHEMA if state.get("featureSpace") is True else SCHEMA
@@ -104,6 +107,25 @@ def allowed_state(state, path, importing=False, *, reference_keys=()):
                 result[key] = value
         elif value in (None, ""):
             result[key] = "" if key != "component" else None
+    if type(state.get("alignRecords")) is bool and result.get("reference"):
+        result["alignRecords"] = state["alignRecords"]
+    overlay = state.get("overlay")
+    if overlay is not None:
+        if not isinstance(overlay, dict) or not result.get("model"):
+            raise ValueError("Missing fixed model for this overlay.")
+        other, model = overlay.get("component"), overlay.get("model")
+        layout, bounds = overlay.get("layout"), overlay.get("bounds")
+        if not (isinstance(other, str) and ID.fullmatch(other) and other in components
+                and isinstance(model, str) and ID.fullmatch(model) and model != result["model"]
+                and structures.get(model) == other and layout in ("overlay", "parallel")):
+            raise ValueError("Overlay does not match these structures.")
+        if bounds is not None:
+            with project.connection(path) as db:
+                length = db.execute("SELECT length(seq) FROM component WHERE id=?", (result["component"],)).fetchone()[0]
+            if not (isinstance(bounds, list) and len(bounds) == 2 and all(type(n) is int for n in bounds)
+                    and 1 <= bounds[0] <= bounds[1] <= length):
+                raise ValueError("Invalid overlay fit range.")
+        result["overlay"] = dict(component=other, model=model, layout=layout, bounds=bounds)
     position = state.get("position")
     if type(position) is int and 1 <= position <= 10_000_000:
         result["position"] = position

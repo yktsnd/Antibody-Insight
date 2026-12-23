@@ -47,7 +47,26 @@ export function usesReference(project: ProjectDataset, pkg: TapReferencePackage)
     findComparableTapDistribution(pkg,rows[0].metric,rows));
 }
 
+export interface OverlayView {
+  fixed: string;
+  moving: string;
+  layout: 'overlay' | 'parallel';
+  first: string;
+  last: string;
+}
+
+// Author numbers belong to the fixed structure. Never reuse bounds after a reversal.
+export function overlayForPair(saved: OverlayView | undefined, fixed?: string, moving?: string): OverlayView | undefined {
+  if (!saved || !fixed || !moving || fixed === moving ||
+      !['overlay','parallel'].includes(saved.layout) ||
+      ![saved.first,saved.last].every(v => typeof v === 'string' && /^-?\d{0,8}$/.test(v) && v !== '-')) return;
+  if (saved.fixed === fixed && saved.moving === moving) return saved;
+  if (saved.fixed === moving && saved.moving === fixed && !saved.first && !saved.last)
+    return {...saved,fixed,moving};
+}
+
 export interface WorkspaceSelection {
+  overlay?: OverlayView;
   reference?: ReferencePin;
   showValues?: boolean;
   componentId: string;
@@ -88,7 +107,8 @@ export async function restoreWorkspaceSelection(
     if (rangeAnchor !== undefined && (!Number.isInteger(rangeAnchor) || rangeAnchor < 1 ||
         rangeAnchor > active.sequence.length || rangeAnchor === position)) return;
     const range = rangeAnchor === undefined ? {} : {rangeAnchor};
-    const table = saved.showValues === true ? {showValues:true} : {};
+    const table = { ...(saved.showValues === true ? {showValues:true} : {}),
+      ...(saved.overlay && compare ? {overlay:saved.overlay} : {}) };
     const reference = saved.reference === undefined ? {} :
       {reference:validPin(saved.reference) ? saved.reference : {version:'',digest:''}};
     if (plot !== undefined && !validPlot(project, plot)) return;
@@ -130,6 +150,7 @@ function validPlot(project: ProjectDataset, plot: PlotView) {
 // Bookmarks follow a series through new readings and reordered imports.
 // Keep raw provenance and sequence strings out of bookmark storage.
 export interface BookmarkPlot {
+  overlay?: OverlayView;
   reference?: ReferencePin;
   showValues?: boolean;
   view: PlotView;
@@ -147,27 +168,33 @@ async function digestBytes(bytes: ArrayBuffer) {
   return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2,'0')).join('');
 }
 
-function chainKey(project: ProjectDataset, id: string, compareId?: string) {
-  return digestKey(JSON.stringify([id, compareId].map(key => {
+function chainKey(project: ProjectDataset, id: string, compareId?: string, overlay?: OverlayView) {
+  return digestKey(JSON.stringify([id, compareId].map((key,index) => {
     if (!key) return null;
     const c = project.components.find(item => item.id === key);
     if (!c) throw new Error('Missing component');
-    return [c.id,c.candidateId,c.kind,c.sequence];
+    const identity = [c.id,c.candidateId,c.kind,c.sequence];
+    if (overlay) {
+      const binding = project.structures.find(s => s.componentId === key && s.candidateId === c.candidateId);
+      if (!binding || binding.id !== (index ? overlay.moving : overlay.fixed)) throw new Error('Different structure');
+      identity.push(binding.id,binding.chain,binding.pdbUrl,binding.embeddedPdb ?? '',binding.origin);
+    }
+    return identity;
   })));
 }
 
 export async function bookmarkPlot(project: ProjectDataset, id: string, compareId: string | undefined,
-    view: PlotView): Promise<BookmarkPlot> {
+    view: PlotView, overlay?: OverlayView): Promise<BookmarkPlot> {
   if (!validPlot(project,view)) throw new Error('Invalid plot');
   const axis = (index: number) => index === -1 ? null :
     digestKey(measurementContextKey(project.measurements[index]));
-  const [chain,x,y] = await Promise.all([chainKey(project,id,compareId),axis(view.xRow),axis(view.yRow)]);
-  return {view,chain,x,y};
+  const [chain,x,y] = await Promise.all([chainKey(project,id,compareId,overlay),axis(view.xRow),axis(view.yRow)]);
+  return {view,chain,x,y,overlay};
 }
 
 export async function resolveBookmarkPlot(project: ProjectDataset, id: string, compareId: string | undefined,
     saved: BookmarkPlot): Promise<PlotView | null | undefined> {
-  if (saved.chain !== await chainKey(project,id,compareId)) return;
+  if (saved.chain !== await chainKey(project,id,compareId,saved.overlay)) return;
   // null = valid sequence bookmark made before the first reading.
   // undefined = a missing or unverified context. Do not change the live view.
   if (saved.y === null && project.measurements.length) {

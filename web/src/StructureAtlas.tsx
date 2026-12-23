@@ -142,7 +142,7 @@ function Explorer({entry, theme}:{entry:AtlasEntry; theme:'light'|'dark'}) {
     <div className="atlas-viewer">
       <PaneFrame id="structures" theme={theme} onCandidate={()=>{}} onMessage={setFeedback}>
         <StructuresPane key={chain} project={project} component={component} position={position}
-          scheme="imgt" theme={theme} isMaximized={full} showOverlay={false}
+          scheme="imgt" theme={theme} isMaximized={full} onOverlayChange={()=>{}}
           onToggleMaximize={()=>setFull(v=>!v)} onChangePosition={change} onToggleOverlay={()=>{}}
           onOpenStructureValues={()=>details.current?.showModal()} />
       </PaneFrame>

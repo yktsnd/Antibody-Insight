@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { boundStructure, candidatePosition, referenceForComponent, resolveCandidateComponent } from './candidateSelection';
 import { createPublicMaturationProject, createSyntheticExampleProject } from './webviewData';
-import { bookmarkPlot, resolveBookmarkPlot, restoreWorkspaceSelection, workspaceIdentity } from './workspaceSelection';
+import { bookmarkPlot, overlayForPair, resolveBookmarkPlot, restoreWorkspaceSelection, workspaceIdentity } from './workspaceSelection';
 import type { SequenceComponent } from './webviewTypes';
 
 const records = createPublicMaturationProject().components;
@@ -135,4 +135,23 @@ test('Bookmarks follow both series across row changes and reject a missing sourc
   const prior = await bookmarkPlot(empty,id,undefined,{...view,xRow:-1,yRow:-1});
   assert.equal(await resolveBookmarkPlot(project,id,undefined,prior),null);
   assert.equal(await resolveBookmarkPlot(project,id,undefined,{...saved,y:null}),undefined);
+});
+
+test('Overlay restoration checks both models and never transfers author bounds to a different chain', async () => {
+  const project = createPublicMaturationProject();
+  const fixed = project.structures.find(s => s.componentId === 'c099-h')!.id;
+  const moving = project.structures.find(s => s.componentId === 'c098-h')!.id;
+  const overlay = {fixed,moving,first:'10',last:'60',layout:'parallel'} as const;
+  assert.equal(overlayForPair(overlay,fixed,moving),overlay);
+  assert.equal(overlayForPair(overlay,moving,fixed),undefined);
+  assert.equal(overlayForPair(overlay,fixed,'other'),undefined);
+  assert.equal(overlayForPair({...overlay,first:'bad'},fixed,moving),undefined);
+  const unbounded = {...overlay,first:'',last:''};
+  assert.deepEqual(overlayForPair(unbounded,moving,fixed),{...unbounded,fixed:moving,moving:fixed});
+  const view = {plotStyle:'dist',measureMode:'SD',profileScope:'all',logX:false,logY:false,
+    showTapOverlay:true,xRow:-1,yRow:0} as const;
+  const saved = await bookmarkPlot(project,'c099-h','c098-h',view,overlay);
+  assert.deepEqual(await resolveBookmarkPlot(project,'c099-h','c098-h',saved),view);
+  project.structures.find(s=>s.id===moving)!.chain = 'L';
+  assert.equal(await resolveBookmarkPlot(project,'c099-h','c098-h',saved),undefined);
 });

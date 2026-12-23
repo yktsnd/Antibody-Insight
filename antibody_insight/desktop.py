@@ -301,7 +301,7 @@ class Desktop:
             document = json.loads(raw.decode("utf-8-sig"))
         except (UnicodeDecodeError, json.JSONDecodeError) as exc:
             raise ValueError("Invalid snapshot file.") from exc
-        if not isinstance(document, dict) or document.get("schema") not in (snapshot.SCHEMA, snapshot.PCA_SCHEMA, snapshot.RANGE_SCHEMA):
+        if not isinstance(document, dict) or document.get("schema") not in (snapshot.SCHEMA, snapshot.PCA_SCHEMA, snapshot.RANGE_SCHEMA, snapshot.OVERLAY_SCHEMA):
             raise ValueError("This file is not an Antibody Insight snapshot.")
         with self._lock:
             self._check(session)

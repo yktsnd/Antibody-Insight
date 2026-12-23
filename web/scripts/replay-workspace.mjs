@@ -35,12 +35,14 @@ async function checkCard(page,menu,label) {
   });
   await menu('Observation card…');
   await dialog.getByAltText('Observation card preview').waitFor();
-  const labels = await page.evaluate(() => window.readCardLabels());
+  const labels = (await page.evaluate(() => window.readCardLabels())).replace(/\s+/g,' ');
   assert.doesNotMatch(labels,/Private project note test/);
   if (label === 'unavailable') assert.doesNotMatch(labels,/Active · P|n=664/);
-  if (label !== 'records') assert.doesNotMatch(labels.split('PLOTS')[0],/Compare ·|IMGT|KABAT/);
+  if (!['records','pair','noFit'].includes(label)) assert.doesNotMatch(labels.split('PLOTS')[0],/Compare ·|IMGT|KABAT/);
   const expected = {
     records:['Source: Batch A','1 au'],
+    pair:['C098','C099','7N3G','7N3H','H:27 (F)','H:27 (I)','Overlay ·','RMSD 0.761 Å','10 pairs use alternate Cα positions','Author range · 10–60','Active · P35'],
+    noFit:['Overlay unavailable · primary only','H:27 (I)'],
     reference:['Synthetic replay','47 aa','TAP 2 updated protocol','1 missing',referenceId,'Active · P44','n=664'],
     unavailable:['Synthetic replay','47 aa','Saved reference unavailable','1 missing',referenceId],
     structure:['1N8Z','A:12','No measurement records','Range 10–12','3/3 mapped'],
@@ -87,6 +89,57 @@ async function withBrowser(run, legacy, profilePath = profile) {
   } finally { await context.close(); }
 }
 try {
+  await withBrowser(async (page,menu,saved) => {
+    const fit = page.locator('#fitSummary');
+    const pos = page.locator('.wv-footer');
+    const ready = async aa => {
+      await pos.filter({hasText:'H:27 ('+aa+')'}).waitFor();
+      await fit.filter({hasText:'RMSD'}).waitFor();
+    };
+    await page.getByTitle('Compare candidate values and sources').click();
+    await page.getByRole('button',{name:'Plot Total CDR Length',exact:true}).click();
+    await page.locator('#tempCompareValue').waitFor();
+    await page.locator('button[title^="Superpose "]').click();
+    await ready('I');
+    const markers = page.locator('#plotContainer .scatterlayer .point');
+    const pick = async id => {
+      const idx = await page.locator('#plotContainer .js-plotly-plot, #plotContainer.js-plotly-plot').first()
+        .evaluate((el,id)=>el.data.filter(t=>t.mode==='markers').findIndex(t=>t.customdata?.[0]===id),id);
+      assert.ok(idx>=0);
+      await markers.nth(idx).hover({force:true});
+      await page.locator('#plotContainer .hovertext').filter({hasText:id.toUpperCase()}).first().waitFor();
+      await markers.nth(idx).click({force:true});
+    };
+    await pick('c098');
+    await ready('F');
+    await pick('c099');
+    await ready('I');
+    const first = page.getByLabel('Fit first residue');
+    const last = page.getByLabel('Fit last residue');
+    await first.fill('10');
+    await last.fill('60');
+    await fit.filter({hasText:'51 pairs'}).waitFor();
+    await menu(/^Bookmarks…/);
+    await page.getByLabel('Bookmark name').fill('Revisit fit');
+    await page.getByRole('button',{name:'Save',exact:true}).click();
+    await page.getByText('Revisit fit',{exact:true}).waitFor();
+    await page.keyboard.press('Escape');
+    await page.reload();
+    await saved();
+    await ready('I');
+    assert.equal(await last.inputValue(),'60');
+    await last.fill('11');
+    await fit.filter({hasText:'need at least 3'}).waitFor();
+    await checkCard(page,menu,'noFit');
+    await page.locator('button[title^="Superpose "]').click();
+    await menu(/^Bookmarks…/);
+    await page.getByRole('button',{name:'Open',exact:true}).click();
+    await ready('I');
+    assert.equal(await first.inputValue(),'10');
+    assert.equal(await last.inputValue(),'60');
+    await checkCard(page,menu,'pair');
+    checks.push('equal points swap C098/C099, fit follows restart and bookmark, insufficient pairs withheld');
+  },undefined,join(profile,'pair-test'));
   const legacy = {
     id:'old-records', title:'Legacy test', subtitle:'Synthetic only', note:'Private project note test',
     candidates:[{id:'a',label:'Example A'}],

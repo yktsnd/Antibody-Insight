@@ -209,3 +209,28 @@ def test_snapshot_range_tracks_component_and_preserves_active_position(tmp_path)
     share.write_text(json.dumps(dict(doc, schema=snapshot.SCHEMA)), encoding="utf8")
     with pytest.raises(ValueError, match="view type"):
         app.import_snapshot("session")
+
+
+def test_overlay_snapshot_validates_models_layout_and_bounds(tmp_path):
+    path, share = tmp_path / "pair.ais", tmp_path / "view.aisnap"
+    make_project(path)
+    app = desktop_for(path, share)
+    with project.connection(path) as db:
+        for model in ("5"*32, "6"*32):
+            db.execute("INSERT INTO structure VALUES (?,?,?,?,?,?,?,?,?)",
+                       (model, "2"*32, "private.pdb", "a"*64, "today", "H", "Unknown", "", "[]"))
+    overlay = dict(component="2"*32, model="6"*32, layout="parallel", bounds=[1, 4])
+    state = dict(component="2"*32, model="5"*32, overlay=overlay)
+    app.export_snapshot("session", dict(state, overlay=overlay | {"caption": "private"}))
+    document = json.loads(share.read_text(encoding="utf8"))
+    assert document["schema"] == snapshot.OVERLAY_SCHEMA
+    assert app.import_snapshot("session")["state"] == state
+    assert "private" not in share.read_text(encoding="utf8")
+    for invalid in [dict(model="5"*32), dict(component="3"*32), dict(layout="unknown"),
+                    dict(bounds=[0, 3]), dict(bounds=[True, 4]), dict(bounds=[1, 5])]:
+        bad = dict(state, overlay=overlay | invalid)
+        with pytest.raises(ValueError):
+            app.export_snapshot("session", bad)
+        share.write_text(json.dumps(dict(document, state=bad)), encoding="utf8")
+        with pytest.raises(ValueError):
+            app.import_snapshot("session")

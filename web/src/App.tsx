@@ -28,7 +28,7 @@ import {
   parseGenBankText,
   parseMeasurementDelimitedTextDetailed,
 } from './domain/sequenceTools';
-import { candidatePosition, importReference, referenceForComponent, resolveCandidateComponent } from './domain/candidateSelection';
+import { boundStructure, candidatePosition, importReference, referenceForComponent, resolveCandidateComponent } from './domain/candidateSelection';
 import { parsePdbText } from './domain/structuralAlignment';
 import { projectSlot, isProjectSlot, workspaceKey } from './domain/demoMode';
 import { loadLocalProject, saveLocalProject } from './domain/localProjectStore';
@@ -38,7 +38,7 @@ import {
   rememberWorkspaceSelection,
   restoreWorkspaceSelection,
   type PlotView,
-  type WorkspaceSelection,
+  type WorkspaceSelection, overlayForPair, type OverlayView,
 } from './domain/workspaceSelection';
 import {
   buildFastaImportBatch,
@@ -164,7 +164,7 @@ function Workbench() {
   }
   const [scheme, setScheme] = useState<NumberingScheme>('imgt');
   const [showDomains, setShowDomains] = useState(true);
-  const [showOverlay, setShowOverlay] = useState(false);
+  const [requestedOverlay, setOverlay] = useState<OverlayView>();
   const [interfacePositions, setInterfacePositions] = useState<number[]>([]);
   const [inspectedRefSnapshot, setInspectedRefSnapshot] = useState<{
     compId: string;
@@ -325,6 +325,15 @@ function Workbench() {
     () => project.components.find((c) => c.id === compareComponentId && areComponentsComparable(activeComponent, c)),
     [project.components, compareComponentId, activeComponent]
   );
+  const fixed = boundStructure(project.structures,activeComponent)?.id;
+  const moving = compareComponent && boundStructure(project.structures,compareComponent)?.id;
+  const overlay = useMemo(() => overlayForPair(requestedOverlay,fixed,moving),[requestedOverlay,fixed,moving]);
+  useEffect(() => {
+    if (requestedOverlay && !overlay) {
+      setOverlay(undefined);
+      setStatusMessage('Overlay cleared. Check the structure pair and fit range.');
+    }
+  },[requestedOverlay,overlay]);
 
   const activeNumbered = useMemo(() => {
     if (activeComponent.kind !== 'AA' || project.structures.some(binding =>
@@ -355,7 +364,7 @@ function Workbench() {
     const metrics = Array.from(new Set(next.measurements.map((m) => m.metric)));
     const vis = metric ? [metric] : metrics.slice(0, 1);
     setVisibleMetrics(vis);
-    setShowOverlay(false);
+    setOverlay(view?.overlay);
     setShowDomains(true);
     setScheme(view?.scheme ?? 'imgt');
     setInterfacePositions([]);
@@ -412,10 +421,10 @@ function Workbench() {
     if (exampleOnly || !projectHydrated) return;
     if (installed === undefined) return;
     return rememberWorkspaceSelection(project, {
-      reference: pin, showValues,
+      reference: pin, showValues, overlay,
       componentId: selectedComponentId, compareId: compareComponent?.id ?? '', position, rangeAnchor, scheme, plot: plotView,
     });
-  }, [projectHydrated, project, selectedComponentId, compareComponent, position, rangeAnchor, scheme, plotView, installed, pin, showValues]);
+  }, [projectHydrated, project, selectedComponentId, compareComponent, position, rangeAnchor, scheme, plotView, installed, pin, showValues, overlay]);
 
   const referenceIdFor = (next: SequenceComponent) =>
     referenceForComponent(project.components, activeComponent, next, compareComponent)?.id ?? '';
@@ -1327,10 +1336,12 @@ function Workbench() {
                   rangeAnchor={rangeAnchor}
                   scheme={scheme}
                   theme={theme}
-                  showOverlay={showOverlay}
+                  overlayView={overlay}
+                  onOverlayChange={setOverlay}
                   isMaximized={maximizedPane === 'structures'}
                   onChangePosition={setPosition}
-                  onToggleOverlay={() => setShowOverlay((p) => !p)}
+                  onToggleOverlay={() => setOverlay(overlay || !fixed || !moving ? undefined :
+                    {fixed,moving,first:'',last:'',layout:'overlay'})}
                   onOpenStructureValues={(binding, sapTotal) =>
                     setDialog({ type: 'structureValues', binding, sapTotal })
                   }
@@ -1670,7 +1681,7 @@ function Workbench() {
           setStatusMessage('Removed measurement record');
         }}
         onAddBookmark={async (name) => {
-          const plot = plotView && await bookmarkPlot(project,activeComponent.id,compareComponent?.id,plotView)
+          const plot = plotView && await bookmarkPlot(project,activeComponent.id,compareComponent?.id,plotView,overlay)
             .catch(() => undefined);
           if (installed === undefined || !plot || project !== currentProject.current) {
             setStatusMessage('Could not verify this view. Bookmark not saved.');
@@ -1686,7 +1697,7 @@ function Workbench() {
               position, rangeAnchor, scheme,
               metric: selectedMetric, plot: {...plot,reference:pin,showValues},
               showDomains,
-              showOverlay,
+              showOverlay: Boolean(overlay),
               createdAt: new Date().toLocaleDateString(),
             },
             ...prev,
@@ -1716,7 +1727,7 @@ function Workbench() {
             .catch(() => undefined);
           if (request !== bookmarkRequest.current || project !== currentProject.current) return;
           if (bm.plot && restored === undefined) {
-            setStatusMessage('Bookmark unavailable. Check the original sequence and measurement sources.');
+            setStatusMessage('Bookmark unavailable. Check the original sequence, structures and measurement sources.');
             return;
           }
           if (targetProject.id !== project.id) loadProjectDataset(targetProject);
@@ -1737,7 +1748,10 @@ function Workbench() {
             setSelectedMetric(targetProject.measurements[restored.yRow]?.metric ?? targetProject.defaultMetric);
           }
           setShowDomains(bm.showDomains);
-          setShowOverlay(Boolean(compare) && bm.showOverlay);
+          const fixedId = boundStructure(targetProject.structures,component)?.id;
+          const movingId = compare && boundStructure(targetProject.structures,compare)?.id;
+          setOverlay(bm.plot?.overlay ?? (bm.showOverlay && fixedId && movingId
+            ? {fixed:fixedId,moving:movingId,first:'',last:'',layout:'overlay'} : undefined));
           setStatusMessage(restored ? `Restored bookmark "${bm.name}"`
             : `Restored sequence only. No saved plot for "${bm.name}".`);
         }}

@@ -803,7 +803,6 @@ export const PlotsPane: React.FC<PlotsPaneProps> = ({
             const markerFracY = Math.max(0.14, basePinY - memberRank * 0.14);
             const formattedVal = formatPlotValue(cs.mean);
             const zoneSuffix = cs.tapClass ? ` · P${cs.tapClass.percentile}` : '';
-            const pctSuffix = cs.pct ? ` · P${cs.pct}` : '';
             traces.push({
               type: 'scatter',
               mode: 'markers',
@@ -818,7 +817,7 @@ export const PlotsPane: React.FC<PlotsPaneProps> = ({
                 symbol: 'diamond',
                 line: { color: textColor, width: isSel ? 2 : 1 },
               },
-              hovertemplate: `${cs.cand.label}<br>${formattedVal} ${unitLabel}${zoneSuffix}${pctSuffix}<br>${cs.basis}<extra></extra>`,
+              hovertemplate: `${cs.cand.label}<br>${formattedVal} ${unitLabel}${zoneSuffix}<br>${cs.basis}<extra></extra>`,
             });
           });
 
