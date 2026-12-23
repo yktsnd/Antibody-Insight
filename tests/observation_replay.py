@@ -76,6 +76,8 @@ def verify_handoff(out, evidence=False):
         with table.open("w", encoding="utf8", newline="") as stream:
             writer = csv.writer(stream)
             writer.writerow(imports.OBS_COLUMNS)
+            writer.writerow(["1N8Z · Trastuzumab · HER2", metric, "8", "au", "Computed",
+                             "Fixture", "Synthetic only", "Control CSV", ""])
             writer.writerow(["1N8Z · Trastuzumab · HER2", metric, "0", "au", "Computed",
                              "Fixture", "Synthetic only", "Replay CSV", ""])
         project.commit(sender, imports.parse_file(table))
@@ -91,7 +93,13 @@ def verify_handoff(out, evidence=False):
             expect(page.locator("#coordinate")).to_contain_text(
                 f"Chain A · {position} · sequence {position}", timeout=20000)
             expect(page.locator(f'[data-base="{position}"][aria-pressed=true]')).to_have_text(residue)
-            expect(page.locator("#metric option:checked")).to_contain_text(metric)
+            selected = page.locator("#metric option:checked")
+            expect(selected).to_contain_text(metric)
+            expect(selected).to_contain_text("Conditions: Synthetic only")
+            expect(selected).to_contain_text("Source: Replay CSV" if position == 12 else "Source: Control CSV")
+            source = "Replay CSV" if position == 12 else "Control CSV"
+            expect(page.locator("#axisContext")).to_contain_text("Source: "+source)
+            expect(page.locator(".metric-column .metric-context").filter(has_text=source)).to_have_count(1)
             result.setdefault("positions", []).append({
                 "chain": page.locator("#coordinate").inner_text(), "residue": residue,
                 "sequence": page.locator(".sequence-meta").inner_text(),
@@ -116,7 +124,7 @@ def verify_handoff(out, evidence=False):
             else:
                 assert shared["schema"].endswith("/2")
                 assert "sequenceRange" not in shared["state"]
-            for private in ("Recipient draft", "Trastuzumab", "1N8Z", "Replay CSV", metric, path.name):
+            for private in ("Recipient draft", "Trastuzumab", "1N8Z", "Replay CSV", "Control CSV", "Synthetic only", metric, path.name):
                 assert private not in raw
 
         def receive(page, position):
@@ -127,7 +135,7 @@ def verify_handoff(out, evidence=False):
         def start(page, pid):
             expect(page.locator("#coordinate")).to_contain_text("Chain B", timeout=20000)
             page.locator("#metric").select_option(label=page.locator("#metric option").filter(
-                has_text=metric).first.inner_text())
+                has_text="Source: Replay CSV").inner_text())
             page.locator("#tree .part").filter(has_text="Light · A").click()
             expect(page.locator("#coordinate")).to_contain_text("Chain A", timeout=20000)
             cells = page.locator("#sequenceBody .base")
@@ -162,6 +170,8 @@ def verify_handoff(out, evidence=False):
             expect(page.locator("#status")).to_contain_text("card saved")
             if evidence:
                 shutil.copyfile(recipient.with_suffix(".png"), out / "handoff.png")
+            page.locator("#metric").select_option(label=page.locator("#metric option").filter(
+                has_text="Source: Control CSV").inner_text())
             move(page, 13)
             send(page, recipient, 13)
 

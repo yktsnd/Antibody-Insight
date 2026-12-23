@@ -187,6 +187,18 @@ export const PlotsPane: React.FC<PlotsPaneProps> = ({
   const profileTapMetrics = Array.from(new Set(profileTapSeries.map(group => group.metric)));
   const effectiveProfileAll = profileTapSeries.length === 0 || profileScope === 'all';
   const profileSeries = effectiveProfileAll ? series : profileTapSeries;
+  // In narrow selectors show differing fields before shared fields.
+  function contextOption(group: typeof series[number], peers: typeof series) {
+    const row = group.rows[0];
+    const fields = [
+      ['source','Source'], ['conditions','Conditions'], ['unit','Unit'], ['kind','Type']
+    ] as const;
+    const options = fields.map(([key,label]) => ({
+      differs: peers.some(p => (p.rows[0][key]?.trim() || '') !== (row[key]?.trim() || '')),
+      text: label+': '+(row[key]?.trim() || 'unknown'),
+    }));
+    return options.sort((a,b) => Number(b.differs)-Number(a.differs)).map(item => item.text).join(' · ');
+  }
   const yContextGroups = series.filter(group => group.metric === selectedMetric);
   const activeYContext = yContextGroups.find(group => group.key === yContextKey) ?? yContextGroups[0];
   const metricObs = activeYContext?.rows ?? [];
@@ -1598,7 +1610,7 @@ export const PlotsPane: React.FC<PlotsPaneProps> = ({
             title={activeYContext?.label}
           >
             {yContextGroups.map((group) => (
-              <option key={group.key} value={group.key}>{group.label}</option>
+              <option key={group.key} value={group.key} title={group.label}>{contextOption(group,yContextGroups)}</option>
             ))}
           </select>
         )}
@@ -1641,7 +1653,7 @@ export const PlotsPane: React.FC<PlotsPaneProps> = ({
             title={activeXContext?.label}
           >
             {xContextGroups.map((group) => (
-              <option key={group.key} value={group.key}>{group.label}</option>
+              <option key={group.key} value={group.key} title={group.label}>{contextOption(group,xContextGroups)}</option>
             ))}
           </select>
         )}

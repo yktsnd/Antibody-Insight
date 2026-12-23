@@ -38,7 +38,7 @@ async function checkCard(page,menu,label) {
   const expected = {
     records:['Source: Batch A','1 au'],
     structure:['1N8Z','A:12','No measurement records','Range 10–12','3/3 mapped'],
-    combined:['1N8Z','Synthetic check','0 au','1 missing'],
+    combined:['1N8Z','Synthetic check','0 au','1 missing','Replay CSV','Synthetic only','Range 10–12','CALC'],
   };
   for (const text of expected[label]) assert.ok(labels.includes(text),text);
   await page.keyboard.press('Escape');
@@ -224,7 +224,23 @@ try {
     // A short synthetic FASTA alone supplies no measured value.
     await page.getByRole('button',{name:'Add record',exact:true}).click();
     await page.getByLabel('Metric name',{exact:true}).fill('Synthetic check');
-    await page.getByLabel('Value',{exact:true}).fill('0');
+    const candidate = page.getByLabel('Measurement candidate');
+    await candidate.selectOption({index:0});
+    assert.match(await candidate.locator('option:checked').innerText(),/Trastuzumab/);
+    const value = page.getByLabel('Value',{exact:true});
+    assert.equal(await value.inputValue(),'');
+    assert.equal(await page.getByLabel('Unit',{exact:true}).inputValue(),'');
+    await value.fill('8');
+    assert.ok(await page.getByRole('button',{name:'Add',exact:true}).isDisabled());
+    await page.getByLabel('Measurement type',{exact:true}).selectOption('CALC');
+    await page.getByLabel('Unit',{exact:true}).fill('au');
+    await page.getByLabel('Conditions',{exact:true}).fill('Synthetic only');
+    await page.getByLabel('Measurement source').fill('Control CSV');
+    await page.getByRole('button',{name:'Add',exact:true}).click();
+    assert.equal(await page.getByLabel('Measurement source').inputValue(),'');
+    await page.getByLabel('Conditions',{exact:true}).fill('Synthetic only');
+    await page.getByLabel('Measurement source').fill('Replay CSV');
+    await value.fill('0');
     await page.getByLabel('Unit',{exact:true}).fill('au');
     await page.getByRole('button',{name:'Add',exact:true}).click();
     await page.keyboard.press('Escape');
@@ -237,7 +253,33 @@ try {
     assert.ok(await page.locator('#modeAlignBtn').isDisabled());
     checks.push('no heavy, target or untyped reference for light A');
     await range.waitFor({state:'hidden'});
+    const labels = await context(page).locator('option').allTextContents();
+    const control = labels.find(label => label.includes('Control CSV'));
+    const replay = labels.find(label => label.includes('Replay CSV'));
+    assert.ok(control && replay);
+    assert.equal(await context(page).locator('option:checked').innerText(),replay);
+    assert.match(replay,/^Source: Replay CSV/);
+    await cell(10).click();
+    await cell(12).click({modifiers:['Shift']});
+    await checkRange();
+    await menu(/^Bookmarks…/);
+    await page.getByLabel('Bookmark name').fill('Zero reading');
+    await page.getByRole('button',{name:'Save',exact:true}).click();
+    await page.getByText('Zero reading',{exact:true}).waitFor();
+    await page.keyboard.press('Escape');
+    await context(page).selectOption({label:control});
+    await cell(13).click();
+    await page.locator('.wv-footer').filter({hasText:'A:13'}).waitFor();
+    await page.reload();
+    await saved();
+    await context(page).waitFor();
+    assert.equal(await context(page).locator('option:checked').innerText(),control);
+    await menu(/^Bookmarks…/);
+    await page.getByRole('button',{name:'Open',exact:true}).first().click();
+    await checkRange();
+    assert.equal(await context(page).locator('option:checked').innerText(),replay);
     await checkCard(page,menu,'combined');
+    checks.push('same metric and conditions, distinct sources after add, reload, bookmark and card');
     checks.push('created editable structure copy and imported synthetic FASTA');
   });
   await withBrowser(async (page,menu,saved) => {
@@ -252,6 +294,18 @@ try {
     await page.getByTitle('Measurement records and provenance').click();
     await page.getByRole('row').filter({hasText:'Synthetic check'}).filter({hasText:'0 au'}).waitFor();
     assert.match(await page.locator('#projectTitle').innerText(),/2 candidates/);
+    await page.getByRole('row').filter({hasText:'Replay CSV'}).getByTitle('Remove record').click();
+    await page.keyboard.press('Escape');
+    await saved();
+    await page.locator('[data-sequence-cell="13"]').first().click();
+    await menu(/^Bookmarks…/);
+    await page.getByRole('button',{name:'Open',exact:true}).first().click();
+    await page.locator('.wv-footer').filter({hasText:'Bookmark unavailable'}).waitFor();
+    assert.match(await page.locator('.wv-footer').innerText(),/A:13/);
+    await menu(/^Bookmarks…/);
+    await page.getByRole('button',{name:'Open',exact:true}).last().click();
+    await page.locator('.sequence-range-readout').filter({hasText:'10–12'}).waitFor();
+    checks.push('deleted source leaves selection unchanged, pre-import sequence bookmark still opens');
     await page.goto(origin+'/?pdb=1N8Z');
     await openCopy(page);
     assert.notEqual(page.url(),copyUrl);

@@ -366,13 +366,21 @@ function drawColumnOptions(){
 action("columnsMenu",()=>{drawColumnOptions();by("columnsDialog").showModal();});
 action("resetColumns",()=>{delete view.tableColumns;delete view.tablePreset;drawColumnOptions();drawTree();return save();});
 
+// Put the distinguishing field first when a compact label hides the difference.
+function seriesDetails(row){
+  if(!row)return "";
+  const same=metricGroups.map(([,rows])=>rows[0]).filter(r=>r.metric===row.metric&&r.unit===row.unit);
+  const fields=[["source","Source"],["conditions","Conditions"],["region","Region"],["kind","Kind"]];
+  return fields.filter(([key])=>same.some(r=>(r[key]||"")!==(row[key]||"")))
+    .map(([key,label])=>label+": "+(row[key]||"unknown")).join(" · ");
+}
 function matrixColumn(key){
   const row=metricGroups.find(([k])=>key===k)[1][0];
   const [name,...contextParts]=String(row.metric).split(" · ");
   const host=String(row.conditions||"").match(/(?:^|[;·]\s*)Host:\s*([^;·]+)/i)?.[1].trim()
     ||contextParts.find(part=>/^Host:/i.test(part))?.replace(/^Host:\s*/i,"");
   const details=contextParts.filter(part=>!/^Host:/i.test(part)&&!/^Sequence computed$/i.test(part));
-  const context=[...details,host,row.unit].filter(Boolean).join(" · ");
+  const context=[seriesDetails(row),...details,host,row.unit].filter(Boolean).join(" · ");
   const header=node("div"), plot=node("button");
   header.className="metric-column";
   header.dataset.metric=key;

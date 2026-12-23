@@ -36,7 +36,8 @@ const metricHost=row=>String(row.conditions||"").match(/(?:^|[;·]\s*)Host:\s*([
   ||String(row.metric||"").split(" · ").find(part=>/^Host:/i.test(part))?.replace(/^Host:\s*/i,"");
 const metricLabel=row=>[String(row.metric||"Metric").split(" · ")[0],metricHost(row),row.unit]
   .filter(Boolean).join(" · ");
-const fullMetricLabel=row=>[row.metric,row.unit,row.kind,row.conditions||"conditions unknown",row.source,row.region]
+const fullMetricLabel=row=>[row.metric,row.unit,row.kind,
+  row.conditions?"Conditions: "+row.conditions:"conditions unknown",row.source&&"Source: "+row.source,row.region]
   .filter(Boolean).join(" · ");
 const msg = text => { statusRevision++; by("status").textContent = text; };
 const report = error => {
@@ -2859,7 +2860,7 @@ async function drawLocalDistributionPlot(){
     const coverage=[points.length+(points.length===1?" candidate value":" candidate values"),
       missing&&missing+" missing",ambiguous&&ambiguous+" ambiguous"].filter(Boolean).join(" · ");
     by("plotInfo").textContent=[coverage,context.conditions||"conditions unknown",context.source||"source unknown"].join(" · ");
-    displayAxes("Candidates per bin",label,points.length);
+    displayAxes("Candidates per bin",[label,seriesDetails(rows[0])].filter(Boolean).join(" · "),points.length);
     by("exportPlot").disabled=!traces.length;
     renderedPlot=traces.length?{traces,layout,session,version,
       description:[label,context.kind,context.conditions||"Conditions unknown",context.source||"Source unknown",
@@ -3196,8 +3197,11 @@ function drawPlot(){
   if(!referenceMode)layout.yaxis={...layout.yaxis,title:{text:safeLabel(axis)}};
   if(logY)by("plotInfo").textContent+=" · Log Y · points";
   chartHasData=chartHasData||(!referenceMode&&points.length>0);
-  displayAxes(referenceMode?"Reference members per bin":axis,
-    referenceMode?axis:xTitle,referenceMode?(selectedReference?.n||points.length):boxMode?(boxGroups||[]).length:points.length);
+  const describeAxis=(text,key)=>[text,seriesDetails(metricGroups.find(([k])=>k===key)?.[1][0])]
+    .filter(Boolean).join(" · ");
+  const yLabel=describeAxis(axis,view.metric);
+  displayAxes(referenceMode?"Reference members per bin":yLabel,
+    referenceMode?yLabel:describeAxis(xTitle,view.xMetric),referenceMode?(selectedReference?.n||points.length):boxMode?(boxGroups||[]).length:points.length);
   // Missing values occupy a labelled lane in paper coordinates. They never
   // acquire a numeric value on either scientific axis.
   if(metric&&!referenceMode&&!boxMode&&!view.xMetric&&view.plotStyle==="bar"){

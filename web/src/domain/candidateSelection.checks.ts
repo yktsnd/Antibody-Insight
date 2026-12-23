@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { boundStructure, candidatePosition, referenceForComponent, resolveCandidateComponent } from './candidateSelection';
 import { createPublicMaturationProject, createSyntheticExampleProject } from './webviewData';
-import { restoreWorkspaceSelection, workspaceIdentity } from './workspaceSelection';
+import { bookmarkPlot, resolveBookmarkPlot, restoreWorkspaceSelection, workspaceIdentity } from './workspaceSelection';
 import type { SequenceComponent } from './webviewTypes';
 
 const records = createPublicMaturationProject().components;
@@ -109,4 +109,30 @@ test('Missing or corrupt selection, invalid position, mismatched reference or in
   }
   assert.equal(await restoreWorkspaceSelection(sample, { getItem: () => '{' }), undefined);
   assert.equal(await restoreWorkspaceSelection(sample, { getItem: () => null }), undefined);
+});
+
+test('Bookmarks follow both series across row changes and reject a missing source or changed chain', async () => {
+  const base = sample.measurements[0];
+  const project = {...sample, measurements:['Input','Input','Output','Output'].map((metric,i) => ({
+    ...base, metric, id:String(i), source:i%2 ? 'Source B' : 'Source A', conditions:'Lab test', value:i,
+  }))};
+  const view = { plotStyle:'dist', measureMode:'SEM', profileScope:'all', logX:true, logY:false,
+    showTapOverlay:false, xRow:1, yRow:2 } as const;
+  const id = project.components[0].id;
+  const saved = await bookmarkPlot(project,id,undefined,view);
+  assert.doesNotMatch(JSON.stringify(saved),/Source B|Lab test/);
+  const shuffled = structuredClone(project);
+  shuffled.measurements.reverse();
+  assert.deepEqual(await resolveBookmarkPlot(shuffled,id,undefined,saved),{...view,xRow:2,yRow:1});
+  for (const key of ['source','unit','conditions','metric','kind'] as const) {
+    const changed = structuredClone(project);
+    Object.assign(changed.measurements[1],{[key]:'other'});
+    assert.equal(await resolveBookmarkPlot(changed,id,undefined,saved),undefined);
+  }
+  shuffled.components[0].sequence += 'A';
+  assert.equal(await resolveBookmarkPlot(shuffled,id,undefined,saved),undefined);
+  const empty = {...project,measurements:[]};
+  const prior = await bookmarkPlot(empty,id,undefined,{...view,xRow:-1,yRow:-1});
+  assert.equal(await resolveBookmarkPlot(project,id,undefined,prior),null);
+  assert.equal(await resolveBookmarkPlot(project,id,undefined,{...saved,y:null}),undefined);
 });

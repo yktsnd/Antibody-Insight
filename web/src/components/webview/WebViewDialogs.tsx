@@ -31,6 +31,7 @@ export type ActiveDialog =
 
 interface WebViewDialogsProps {
   dialog: ActiveDialog;
+  activeCandidateId: string;
   project: ProjectDataset;
   allMetrics: string[];
   visibleMetrics: string[];
@@ -63,6 +64,7 @@ interface WebViewDialogsProps {
 
 export const WebViewDialogs: React.FC<WebViewDialogsProps> = ({
   dialog,
+  activeCandidateId,
   project,
   allMetrics,
   visibleMetrics,
@@ -93,12 +95,25 @@ export const WebViewDialogs: React.FC<WebViewDialogsProps> = ({
   const [recordsSearch, setRecordsSearch] = useState('');
   const [selectedDistIdx, setSelectedDistIdx] = useState(0);
 
+  // Start each entry session on the candidate currently under inspection.
+  React.useEffect(() => {
+    if (dialog?.type === 'records') {
+      setObsCandId(activeCandidateId);
+      setObsKind('');
+      setObsUnit('');
+      setObsVal('');
+      setObsSource('');
+      setObsCond('');
+    }
+  }, [dialog,activeCandidateId]);
+
   // Manual observation entry state
   const [obsCandId, setObsCandId] = useState(project.candidates[0]?.id ?? '');
   const [obsMetric, setObsMetric] = useState(project.defaultMetric);
-  const [obsVal, setObsVal] = useState('10');
-  const [obsUnit, setObsUnit] = useState('ng/mL');
-  const [obsKind, setObsKind] = useState<'EXP' | 'REF' | 'CALC' | 'EXT'>('EXP');
+  const [obsVal, setObsVal] = useState('');
+  const [obsUnit, setObsUnit] = useState('');
+  const [obsKind, setObsKind] = useState<'' | 'EXP' | 'REF' | 'CALC' | 'EXT'>('');
+  const [obsSource, setObsSource] = useState('');
   const [obsCond, setObsCond] = useState('');
 
   // Import state
@@ -651,6 +666,7 @@ export const WebViewDialogs: React.FC<WebViewDialogsProps> = ({
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                 <select
                   className="w-full min-w-0"
+                  aria-label="Measurement candidate"
                   value={obsCandId}
                   onChange={(e) => setObsCandId(e.target.value)}
                 >
@@ -686,11 +702,13 @@ export const WebViewDialogs: React.FC<WebViewDialogsProps> = ({
                 </div>
                 <select
                   className="w-full min-w-0"
+                  aria-label="Measurement type"
                   value={obsKind}
                   onChange={(e) =>
                     setObsKind(e.target.value as 'EXP' | 'REF' | 'CALC' | 'EXT')
                   }
                 >
+                  <option value="" disabled>Choose type…</option>
                   <option value="EXP">EXP (Experimental)</option>
                   <option value="REF">REF (Published)</option>
                   <option value="CALC">CALC (Calculated)</option>
@@ -702,14 +720,21 @@ export const WebViewDialogs: React.FC<WebViewDialogsProps> = ({
                   aria-label="Conditions"
                   className="w-full min-w-0 sm:col-span-2"
                 />
+                <input
+                  value={obsSource}
+                  onChange={e => setObsSource(e.target.value)}
+                  placeholder="Source (optional)"
+                  aria-label="Measurement source"
+                  className="w-full min-w-0 sm:col-span-2"
+                />
               </div>
               <button
                 type="button"
                 className="btn-primary mt-2"
-                disabled={!obsMetric.trim() || !obsVal.trim() || !Number.isFinite(Number(obsVal))}
+                disabled={!obsKind || !obsCandId || !obsMetric.trim() || !obsVal.trim() || !Number.isFinite(Number(obsVal))}
                 onClick={() => {
                   const val = Number(obsVal);
-                  if (!obsMetric.trim() || !obsVal.trim() || !Number.isFinite(val)) return;
+                  if (!obsKind || !obsCandId || !obsMetric.trim() || !obsVal.trim() || !Number.isFinite(val)) return;
                   onAddMeasurement({
                     candidateId: obsCandId,
                     metric: obsMetric.trim(),
@@ -717,7 +742,11 @@ export const WebViewDialogs: React.FC<WebViewDialogsProps> = ({
                     unit: obsUnit.trim(),
                     kind: obsKind,
                     conditions: obsCond.trim() || undefined,
+                    source: obsSource.trim() || undefined,
                   });
+                  setObsSource('');
+                  setObsCond('');
+                  setObsVal('');
                 }}
               >
                 Add

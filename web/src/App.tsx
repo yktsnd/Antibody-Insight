@@ -33,6 +33,7 @@ import { parsePdbText } from './domain/structuralAlignment';
 import { projectSlot, isProjectSlot, workspaceKey } from './domain/demoMode';
 import { loadLocalProject, saveLocalProject } from './domain/localProjectStore';
 import {
+  bookmarkPlot, resolveBookmarkPlot,
   rememberWorkspaceSelection,
   restoreWorkspaceSelection,
   type PlotView,
@@ -133,6 +134,9 @@ function Workbench() {
   const [missingCopy, setMissingCopy] = useState(false);
   const [projectHydrated, setProjectHydrated] = useState(false);
   const datasetOpened = useRef(false);
+  const currentProject = useRef(project);
+  currentProject.current = project;
+  const bookmarkRequest = useRef(0);
   const [plotView, setPlotView] = useState<PlotView | undefined>(() => {
     if (!tapExample) return undefined;
     const yRow = project.measurements.findIndex(row => row.metric === 'Total CDR Length');
@@ -250,11 +254,14 @@ function Workbench() {
     }
   }, [theme, splitWidthPct, splitHeightPct]);
 
+  const persistedBookmarks = useRef(bookmarks);
   useEffect(() => {
+    if (exampleOnly || persistedBookmarks.current === bookmarks) return;
     try {
-      if (!exampleOnly) localStorage.setItem(BOOKMARKS_KEY, JSON.stringify(bookmarks));
+      localStorage.setItem(BOOKMARKS_KEY, JSON.stringify(bookmarks));
+      persistedBookmarks.current = bookmarks;
     } catch {
-      // ignore
+      setStatusMessage('Bookmark changes are temporary. Browser storage is unavailable.');
     }
   }, [bookmarks]);
 
@@ -1573,6 +1580,7 @@ function Workbench() {
       <WebViewDialogs
         key={projectGeneration}
         dialog={dialog}
+        activeCandidateId={activeComponent.candidateId}
         project={project}
         allMetrics={allMetrics}
         visibleMetrics={visibleMetrics}
@@ -1623,6 +1631,10 @@ function Workbench() {
             prev.includes(obs.metric) ? prev : [...prev, obs.metric]
           );
           setSelectedMetric(obs.metric);
+          // The newly added reading may share its name with another source.
+          setPlotView({ xRow:-1, yRow:project.measurements.length, plotStyle:'bar',
+            measureMode:'SD', profileScope:'tap', logX:false, logY:false, showTapOverlay:false });
+          setPlotGeneration(n => n+1);
           setStatusMessage(`Added ${obs.metric} = ${obs.value} ${obs.unit}`);
         }}
         onDeleteMeasurement={(id) => {
@@ -1632,7 +1644,13 @@ function Workbench() {
           }));
           setStatusMessage('Removed measurement record');
         }}
-        onAddBookmark={(name) => {
+        onAddBookmark={async (name) => {
+          const plot = plotView && await bookmarkPlot(project,activeComponent.id,compareComponent?.id,plotView)
+            .catch(() => undefined);
+          if (!plot || project !== currentProject.current) {
+            setStatusMessage('Could not verify this view. Bookmark not saved.');
+            return;
+          }
           setBookmarks((prev) => [
             {
               id: `bm-${Date.now()}`,
@@ -1641,7 +1659,7 @@ function Workbench() {
               componentId: activeComponent.id,
               compareComponentId: compareComponent?.id,
               position, rangeAnchor, scheme,
-              metric: selectedMetric,
+              metric: selectedMetric, plot,
               showDomains,
               showOverlay,
               createdAt: new Date().toLocaleDateString(),
@@ -1650,7 +1668,8 @@ function Workbench() {
           ]);
           setStatusMessage(`Saved bookmark "${name}"`);
         }}
-        onRestoreBookmark={(bm) => {
+        onRestoreBookmark={async (bm) => {
+          const request = ++bookmarkRequest.current;
           const targetProject = bm.projectId === project.id
             ? project
             : bm.projectId === 'synthetic-example'
@@ -1668,6 +1687,13 @@ function Workbench() {
             return;
           }
           const compare = targetProject.components.find((item) => item.id === bm.compareComponentId);
+          const restored = bm.plot && await resolveBookmarkPlot(targetProject,bm.componentId,bm.compareComponentId,bm.plot)
+            .catch(() => undefined);
+          if (request !== bookmarkRequest.current || project !== currentProject.current) return;
+          if (bm.plot && restored === undefined) {
+            setStatusMessage('Bookmark unavailable. Check the original sequence and measurement sources.');
+            return;
+          }
           if (targetProject.id !== project.id) loadProjectDataset(targetProject);
           setSelectedComponentId(bm.componentId);
           setCompareComponentId(compare && areComponentsComparable(component, compare) ? compare.id : '');
@@ -1676,12 +1702,15 @@ function Workbench() {
           setPosition(Math.max(1, Math.min(component.sequence.length || 1, bm.position || 1)),
             validAnchor ? bm.rangeAnchor : undefined);
           if (bm.scheme === 'imgt' || bm.scheme === 'kabat') setScheme(bm.scheme);
-          setSelectedMetric(targetProject.measurements.some((row) => row.metric === bm.metric)
-            ? bm.metric
-            : targetProject.defaultMetric);
+          if (restored) {
+            setPlotView(restored);
+            setPlotGeneration(n => n+1);
+            setSelectedMetric(targetProject.measurements[restored.yRow]?.metric ?? targetProject.defaultMetric);
+          }
           setShowDomains(bm.showDomains);
           setShowOverlay(Boolean(compare) && bm.showOverlay);
-          setStatusMessage(`Restored bookmark "${bm.name}"`);
+          setStatusMessage(restored ? `Restored bookmark "${bm.name}"`
+            : `Restored sequence only. No saved plot for "${bm.name}".`);
         }}
         onDeleteBookmark={(id) =>
           setBookmarks((prev) => prev.filter((b) => b.id !== id))

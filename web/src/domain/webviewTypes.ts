@@ -155,6 +155,7 @@ export interface DesignLedgerEntry {
 }
 
 export interface BookmarkItem {
+  plot?: import('./workspaceSelection').BookmarkPlot;
   id: string;
   name: string;
   projectId: string;

@@ -73,6 +73,8 @@ Clone the repository or choose **Code → Download ZIP** on GitHub. Extract the 
 
 **Share a PCA view.** Hover over a point to see which component it opens. Choose **Share view…** after the plot appears. A colleague with a matching project and a desktop build that supports v3 snapshots can restore the selected features, measurement indicator and Ward group count. The app recomputes the plot locally. The snapshot omits feature values and scores. Single-position views without PCA still use v2.
 
+**Return to the same measurements.** In the editable Web workspace, choose the measurement type when adding a reading. Enter the source and conditions when known. If two series have the same name, check the differing fields in the axis menu. **Bookmarks…** saves both axes and restores the series using the current readings. If a series disappears, the bookmark leaves your view unchanged. Older bookmarks without axis details restore only the sequence selection.
+
 **Follow a range.** On desktop, drag across the sequence and choose **Share view…**. Both computers need a matching project and v4 support for ranges, including ranges on PCA views. The last residue you touched stays in focus. Click one residue to clear the range before sharing a reply.
 
 In the editable Web workspace, click the first residue and Shift-click the last, or extend the selection with Shift and the arrow keys. Check the mapped count in Structures. Save a bookmark to revisit the range in this browser or export an observation card for a colleague. Desktop view files and Web bookmarks are separate.

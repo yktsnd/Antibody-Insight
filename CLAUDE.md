@@ -111,6 +111,7 @@ Export/import `.aisnap` JSON files (view state only, no data).
 - Ordinary views use `antibody-insight-snapshot/2`. Single-position PCA views require `antibody-insight-snapshot/3`. Any sequence range requires `antibody-insight-snapshot/4` (including PCA). Validate both endpoints on the active component and keep the focused position inside the range. All versions verify the project fingerprint and allowlist view fields. Exclude notes, camera data, file names and summaries.
 - Keep PCA feature and measurement selectors opaque. Resolve them locally and validate the calculation and optional Ward group count before restoring the view. See `tests/pca_selection_replay.py`.
 - Share exact distribution and profile selectors as opaque digests. Resolve them against the recipient's installed catalogue before changing state. Never substitute another version. Legacy /2 files without reference selectors clear the local comparison.
+- Web bookmarks use local digests of the active and comparison chains and of each axis context (metric, unit, kind, conditions, source). Row indexes are hints. Resolve both axes before changing the view. Missing contexts leave the workspace unchanged. Keep sequence-only bookmarks usable after the first import. See `web/src/domain/workspaceSelection.ts`.
 - Import verifies project identity. Reject mismatches and legacy /1 snapshots before applying state.
 
 ### ⑤ Drop Zones (Priority 5 — IMPLEMENTED)
