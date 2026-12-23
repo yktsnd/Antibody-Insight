@@ -2355,6 +2355,11 @@ async function drawFeatureSpacePlot(){
     const result=await api().calculate_feature_space(session,axes,statusAxis,clusterCount);
     if(project?.session!==session||version!==plotTicket)return;
     const scores=result.scores;
+    const partsByCandidate=new Map();
+    for(const part of project.components){
+      if(!partsByCandidate.has(part.candidate))partsByCandidate.set(part.candidate,[]);
+      partsByCandidate.get(part.candidate).push(part);
+    }
     showFeatureSpaceLegend(result.clustering?.group_count);
     const colors={measured:themeColor("--accent"),unmeasured:themeColor("--text-muted"),
       value_missing:themeColor("--strong-line")};
@@ -2370,17 +2375,22 @@ async function drawFeatureSpacePlot(){
           safeLabel(feature.unit),safeLabel(feature.region),
         ].filter(Boolean).join(" · ")).join("<br>");
         const target=row.feature_targets?.find(item=>item?.component);
+        const parts=partsByCandidate.get(row.candidate)||[];
+        const destination=candidateTarget({candidate:row.candidate,component:target?.component},parts);
+        const next=destination ? "Open · "+safeLabel(destination.label)+
+          (Number.isInteger(target?.position)?" · position "+target.position:"")
+          : parts.length?"Choose a component":"No component registered";
         return [row.candidate,safeLabel(row.label),row.measurement,safeLabel(outcome),featureValues,
           target?.component||"",Number.isInteger(target?.feature_index)?target.feature_index:null,
           Number.isInteger(target?.start)?target.start:null,Number.isInteger(target?.end)?target.end:null,
           Number.isInteger(target?.position)?target.position:null,
-          Number.isInteger(row.cluster)?"Exploratory Ward group "+row.cluster:"No cluster selected"];
+          Number.isInteger(row.cluster)?"Exploratory Ward group "+row.cluster:"No cluster selected",next];
       }),
       marker:{size:scores.map(row=>row.candidate===selectedComponent()?.candidate?12:9),
         symbol:scores.map(row=>symbols[row.measurement]||symbols.unmeasured),
         color:scores.map(row=>result.clustering?clusterColor(row.cluster):colors[row.measurement]||colors.unmeasured),
         line:{width:scores.map(row=>row.candidate===selectedComponent()?.candidate?2:1),color:themeColor("--text-main")}},
-      hovertemplate:"%{customdata[1]}<br>PC1 %{x:.3f} · PC2 %{y:.3f}<br>%{customdata[3]}<br>%{customdata[10]}<br>%{customdata[4]}<extra></extra>"};
+      hovertemplate:"%{customdata[1]} · %{customdata[11]}<br>PC1 %{x:.3f} · PC2 %{y:.3f}<br>%{customdata[3]}<br>%{customdata[10]}<br>%{customdata[4]}<extra></extra>"};
     const grid=themeColor("--line"),pc1=100*result.explained_variance[0],pc2=100*result.explained_variance[1];
     const layout={autosize:true,margin:{l:58,r:12,t:8,b:44},hovermode:'closest',
       xaxis:{title:{text:"PC1 · "+pc1.toFixed(1)+"% variance"},automargin:true,gridcolor:grid,gridwidth:.5,zerolinecolor:grid,zerolinewidth:.5},
@@ -2422,6 +2432,7 @@ async function drawFeatureSpacePlot(){
         (result.clustering?" · Ward k="+result.clustering.group_count+" (exploratory; color=group, shape=measurement)":" · status does not affect PCA");
       displayAxes("PC2 · "+pc2.toFixed(1)+"%","PC1 · "+pc1.toFixed(1)+"%",scores.length);
       renderedPlot={traces:[trace],layout,session,version,description,clustering:result.clustering,
+        pcaFeatures:result.features,excludedFeatures:result.excluded_features,
         reference:false,scatter:true,featureSpace:true,
         candidates:scores.map(row=>({name:row.label,x:row.pc1,y:row.pc2,group:row.cluster}))};
       by("exportPlot").disabled=false;
@@ -3968,6 +3979,16 @@ action("confirm",async()=>{
   msg(importedMode==="reference"?"Reference distributions registered on this device.":"Reviewed records saved.");
 });
 let cardSession = null;
+function pcaCardCaption(){
+  if(!renderedPlot?.featureSpace)throw new Error("Wait for a valid PCA plot before saving a card.");
+  const series=new Map(metricGroups.map(([key,rows])=>[key,fullMetricLabel(rows[0])]));
+  const labels=renderedPlot.pcaFeatures.map(fullMetricLabel);
+  const excluded=renderedPlot.excludedFeatures.map(row=>"Constant · excluded · "+fullMetricLabel(row));
+  const status=view.featureSpaceStatus==="__any_measured__"?"Any measured value":series.get(view.featureSpaceStatus);
+  const groups=renderedPlot.clustering?.group_count;
+  return ["PCA",...labels,...excluded,"Point status · "+status,groups && "Ward k="+groups].filter(Boolean).join(" / ");
+}
+
 function cardContent() {
   const panes = ["antibodies","sequences","plots","structures"].map(id=>by(id).getBoundingClientRect());
   if (panes.some(r=>!r.width || !r.height || r.left<0 || r.top<0 ||
@@ -3982,13 +4003,13 @@ function cardContent() {
     detail?.observed_ca_only && "Sequence · observed Cα only",
     coordinates && coordinates.filename+" · "+coordinates.origin,
     by("coordinate").textContent,
-    view.featureSpace ? "PCA" : view.plotStyle==="profile" ? "Profile" :
+    view.featureSpace ? pcaCardCaption() : view.plotStyle==="profile" ? "Profile" :
       [by("metric").selectedOptions[0],view.xMetric && by("xMetric").selectedOptions[0]]
         .filter(Boolean).map((option,i)=>(view.xMetric ? (i ? "X · " : "Y · ") : "")+
           (option.title||option.textContent)).join(" / "),
     !view.featureSpace && view.plotSelection?.candidateIds?.length &&
       ("Plot selection · "+view.plotSelection.candidateIds.length+" of "+project.candidates.length),
-    by("referenceScope").textContent,
+    !view.featureSpace && by("referenceScope").textContent,
     !view.featureSpace && by("referenceDistribution").value && by("referenceDistribution").selectedOptions[0]?.textContent,
   ].filter(Boolean).join("   |   ");
   return {session:project.session, ticket, modelTicket, plotTicket, panes, caption,
@@ -4055,13 +4076,21 @@ action("saveCard",async()=>{
     }
   }finally{by("saveCard").disabled=false;}
 });
+const pcaSnapshotFields=["featureSpace","featureSpaceAxes","featureSpaceStatus","featureSpaceClusterCount"];
 const snapshotViewFields=["component","reference","model","position","style","structureColor",
   "plotStyle","measureView","metric","xMetric","referenceDistribution","profileReferenceKey",
   "profileScope","plotBars","plotSelection","includeConditionMismatch"];
 action("exportSnapshot",async()=>{
   if(!project)return;
-  if(view.featureSpace && !confirm("PCA settings are not shared. Save the selection and underlying metric view?"))return;
+  if(view.featureSpace && !renderedPlot?.featureSpace)
+    throw new Error("Wait for a valid PCA plot before sharing.");
   const state=Object.fromEntries(snapshotViewFields.filter(key=>Object.hasOwn(view,key)).map(key=>[key,view[key]]));
+  if(view.featureSpace){
+    for(const key of pcaSnapshotFields)state[key]=view[key];
+    // Hidden reference overlays and matrix filters are not part of a PCA plot.
+    for(const key of ["referenceDistribution","profileReferenceKey","includeConditionMismatch","plotSelection"])
+      delete state[key];
+  }
   const dest=await api().export_snapshot(project.session,JSON.stringify(state));
   if(dest)msg("View snapshot saved.");
 });
@@ -4082,6 +4111,7 @@ action("importSnapshot",async()=>{
     includeConditionMismatch:false,plotSelection:null,matrixSelection:null,featureSpace:false,
     plotBars:true,measureView:"SD",xMetric:""});
   for(const key of snapshotViewFields)if(Object.hasOwn(state,key))view[key]=state[key];
+  if(state.featureSpace)for(const key of pcaSnapshotFields)view[key]=state[key];
   by("tempCompareValue").value="";
   temporaryMarker=null;
   const axes=prepareMetric();
@@ -4091,6 +4121,8 @@ action("importSnapshot",async()=>{
   if(state.component)await select(state.component,true,state.position);
   else await drawPlot();
   await save();
+  const active=by("tree").querySelector('.component-row[data-selected="true"]');
+  if(active)active.scrollIntoView({block:"nearest",inline:"nearest"});
   msg("View restored from snapshot.");
 });
 action("export",async()=>{if(detail && await api().export_fasta(project.session,[detail.id]))msg("Selected component exported as FASTA.");});

@@ -270,6 +270,8 @@ class Desktop:
                 raise ValueError("Invalid view state.") from exc
             document = {"schema": snapshot.SCHEMA, "projectFingerprint": snapshot.project_fingerprint(path),
                         "state": self._snapshot_state(state, path)}
+        if document["state"].get("featureSpace"):
+            document["schema"] = snapshot.PCA_SCHEMA
         dest = self._choose(save=True, types=("Antibody Insight Snapshot (*.aisnap)",),
                             name="Workspace view.aisnap")
         if not dest:
@@ -300,10 +302,13 @@ class Desktop:
             document = json.loads(raw.decode("utf-8-sig"))
         except (UnicodeDecodeError, json.JSONDecodeError) as exc:
             raise ValueError("Invalid snapshot file.") from exc
-        if not isinstance(document, dict) or document.get("schema") != snapshot.SCHEMA:
+        if not isinstance(document, dict) or document.get("schema") not in (snapshot.SCHEMA, snapshot.PCA_SCHEMA):
             raise ValueError("This file is not an Antibody Insight snapshot.")
         with self._lock:
             self._check(session)
+            state = document.get("state")
+            if not isinstance(state, dict) or (state.get("featureSpace") is True) != (document["schema"] == snapshot.PCA_SCHEMA):
+                raise ValueError("Invalid snapshot view type.")
             if document.get("projectFingerprint") != snapshot.project_fingerprint(path):
                 raise ValueError("This snapshot belongs to a different or modified project.")
             return {"state": self._snapshot_state(document.get("state"), path, importing=True)}

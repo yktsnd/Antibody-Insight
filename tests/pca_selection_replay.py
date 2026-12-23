@@ -2,12 +2,13 @@
 import argparse
 import csv
 import json
+import shutil
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from playwright.sync_api import expect
 
-from desktop_replay import run
+from desktop_replay import open_project_menu, run
 from antibody_insight import imports, project
 
 
@@ -34,8 +35,22 @@ def verify(out, evidence=False):
                 for index, value in enumerate(values):
                     writer.writerow([name, f"Axis {index}", value, "au", "Computed", "Fixture",
                                      "Synthetic", "Test only", ""])
+            writer.writerow(["Delta", "Marker", 0, "au", "Measured", "Fixture", "Cold", "Lab run", ""])
         project.commit(path, imports.parse_file(records))
+        copy = path.with_name("Recipient.ais")
+        shutil.copyfile(path, copy)
         observed = {}
+
+        def plotted(page):
+            page.wait_for_function("""() => {
+                const trace = document.querySelector('#plot').data?.[0];
+                return trace?.customdata?.length===4 && trace.customdata.every(r=>r[10].includes('Ward'))
+                    && trace.customdata.some(r=>r[1]==='Delta' && r[2]==='measured');
+            }""", timeout=15000)
+            return page.locator("#plot").evaluate("""el=>{
+                const t=el.data[0];
+                return t.customdata.map((row,i)=>[row[1],row[2],row[10],t.x[i],t.y[i]]);
+            }""")
 
         def exercise(page, pid):
             identity = page.locator("#identity")
@@ -60,6 +75,9 @@ def verify(out, evidence=False):
                 x, y = rect["x"] + rect["width"]/2, rect["y"] + rect["height"]/2
                 page.mouse.move(x, y)
                 expect(page.locator("#plot .hoverlayer .hovertext")).to_contain_text(name)
+                expected = {"Alpha":"Open · Second", "Beta":"Open · Second",
+                            "Gamma":"Choose a component", "Delta":"Open · Only"}
+                expect(page.locator("#plot .hoverlayer .hovertext")).to_contain_text(expected[name])
                 page.mouse.click(x, y)
                 page.mouse.move(5, 5)
 
@@ -87,7 +105,40 @@ def verify(out, evidence=False):
             expect(identity).to_contain_text("Delta / Only")
             observed["single"] = identity.inner_text()
 
-        result = run(path, out, False, exercise=exercise)
+            page.locator("#pos").fill("3")
+            page.locator("#pos").press("Tab")
+            page.locator("#featureSpaceMeasurement").select_option(index=1)
+            page.locator("#featureSpaceClusterCount").fill("2")
+            page.locator("#featureSpaceClusterCount").press("Tab")
+            observed["points"] = plotted(page)
+            open_project_menu(page, "exportSnapshot")
+            expect(page.locator("#status")).to_contain_text("snapshot saved")
+            raw = path.with_suffix(".aisnap").read_text(encoding="utf8")
+            for text in ("Axis 0", "Alpha", "Delta", "Cold", "Marker", "MPEPTIDE", "Lab run", "Test only"):
+                assert text not in raw
+            assert json.loads(raw)["schema"] == "antibody-insight-snapshot/3"
+            copy.with_suffix(".aisnap").write_text(raw, encoding="utf8")
+
+        def restore(page, pid):
+            expect(page.locator("#featureSpaceToggle")).to_have_attribute("aria-pressed", "false")
+            open_project_menu(page, "importSnapshot")
+            expect(page.locator("#status")).to_contain_text("View restored", timeout=15000)
+            expect(page.locator("#identity")).to_contain_text("Delta / Only")
+            expect(page.locator("#pos")).to_have_value("3")
+            assert plotted(page) == observed["points"]
+            expect(page.locator('#tree .component-row[data-selected="true"]')).to_be_in_viewport()
+            expect(page.locator("#featureSpaceFeatures input:checked")).to_have_count(2)
+            expect(page.locator("#featureSpaceClusterCount")).to_have_value("2")
+            assert json.loads(page.locator("#featureSpaceMeasurement").input_value())[0] == "Marker"
+            open_project_menu(page, "observationCard")
+            expect(page.locator("#cardDialog")).to_be_visible(timeout=15000)
+            page.locator("#saveCard").click()
+            expect(page.locator("#status")).to_contain_text("card saved")
+            if evidence:
+                shutil.copyfile(copy.with_suffix(".png"), out / "pca-card.png")
+
+        result = run(path, out, False, exercise=exercise, observation_exports=True)
+        result["recipient"] = run(copy, out, False, exercise=restore, observation_exports=True)
         result["observations"].update(observed)
         (out / "selection.json").write_text(json.dumps(result), encoding="utf8")
         return result

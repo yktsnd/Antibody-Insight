@@ -137,3 +137,51 @@ def test_unresolvable_axes_never_fall_back_to_recipient_settings(tmp_path):
             snapshot.allowed_state(state, path, importing=True)
     assert snapshot.allowed_state({"metric": length, "xMetric": ""}, path, importing=True) == {
         "metric": "AA", "xMetric": ""}
+
+
+def test_pca_snapshot_is_opaque_and_rejects_incompatible_settings(tmp_path):
+    import csv
+    from antibody_insight import imports
+
+    path = tmp_path / "pca.ais"
+    project.create_project(path)
+    sequences = tmp_path / "components.csv"
+    sequences.write_text("candidate,component,kind,sequence\n" + "".join(
+        f"{label},Only,AA,MPEPTIDE\n" for label in ("Alpha", "Beta", "Gamma")), encoding="utf8")
+    project.commit(path, imports.parse_file(sequences))
+    source = tmp_path / "private.csv"
+    with source.open("w", encoding="utf8", newline="") as stream:
+        writer = csv.writer(stream)
+        writer.writerow(imports.OBS_COLUMNS)
+        for candidate, values in zip(("Alpha", "Beta", "Gamma"), ((1, 0), (0, 2), (5, 1)), strict=True):
+            for metric, value in zip(("Private A", "Private B"), values, strict=True):
+                writer.writerow([candidate, metric, value, "au", "Computed", "Fixture", "Cold", "Lab", ""])
+            writer.writerow([candidate, "Marker", 0, "au", "Measured", "Fixture", "Cold", "Lab", ""])
+    project.commit(path, imports.parse_file(source))
+    keys = {json.loads(k)[0]: k for k in snapshot.metric_keys(path).values() if k.startswith("[")}
+    state = dict(featureSpace=True, featureSpaceAxes=[keys["Private B"], keys["Private A"]],
+                 featureSpaceStatus=keys["Marker"], featureSpaceClusterCount=2)
+    share = tmp_path / "view.aisnap"
+    app = desktop_for(path, share)
+    app.export_snapshot("session", state)
+    raw = share.read_text(encoding="utf8")
+    assert all(text not in raw for text in ("Cold", "Lab", "Private", "Marker", "Alpha", "Fixture"))
+    doc = json.loads(raw)
+    assert doc["schema"] == snapshot.PCA_SCHEMA
+    assert app.import_snapshot("session")["state"] == state
+    encoded = doc["state"]
+    a, b = encoded["featureSpaceAxes"]
+    for bad in ({"featureSpaceAxes": [a, a]}, {"featureSpaceAxes": [a, "unknown"]},
+                {"featureSpaceAxes": [a, encoded["featureSpaceStatus"]]},
+                {"featureSpaceStatus": b}, {"featureSpaceStatus": None},
+                {"featureSpaceClusterCount": True}, {"featureSpaceClusterCount": 3},
+                {"featureSpace": False}):
+        share.write_text(json.dumps(dict(doc, state=encoded | bad)), encoding="utf8")
+        with pytest.raises(ValueError):
+            app.import_snapshot("session")
+    share.write_text(json.dumps(dict(doc, schema=snapshot.SCHEMA)), encoding="utf8")
+    with pytest.raises(ValueError):
+        app.import_snapshot("session")
+    default = dict(state, featureSpaceStatus="__any_measured__", featureSpaceClusterCount=None)
+    app.export_snapshot("session", default)
+    assert app.import_snapshot("session")["state"] == default

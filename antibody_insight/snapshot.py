@@ -7,6 +7,7 @@ from . import project
 
 
 SCHEMA = "antibody-insight-snapshot/2"
+PCA_SCHEMA = "antibody-insight-snapshot/3"
 ENUMS = {
     "style": {"Stick", "Cartoon", "Sphere", "Surface"},
     "structureColor": {"default", "sap", "hydropathy", "positionMetric"},
@@ -43,6 +44,39 @@ def metric_keys(path):
     return {hashlib.sha256(key.encode("utf-8")).hexdigest(): key for key in keys}
 
 
+def _pca_state(state, path, mapping, importing):
+    """Resolve all PCA inputs locally before changing the receiving workspace."""
+    from . import feature_space
+
+    axes = state.get("featureSpaceAxes")
+    status = state.get("featureSpaceStatus")
+    count = state.get("featureSpaceClusterCount")
+    if not (isinstance(axes, list) and 2 <= len(axes) <= len(mapping)
+            and all(isinstance(key, str) and key in mapping for key in axes)
+            and len(set(axes)) == len(axes)):
+        raise ValueError("Choose distinct, available PCA features.")
+    if not isinstance(status, str) or (status != "__any_measured__" and status not in mapping):
+        raise ValueError("Unknown PCA measurement series.")
+    if count is not None and (type(count) is not int or count < 2):
+        raise ValueError("Invalid PCA group count.")
+
+    def resolve(key, kinds):
+        local = mapping[key] if importing else key
+        parts = None if local in ("AA", "DNA") else json.loads(local)
+        if not parts or parts[2] not in kinds:
+            raise ValueError("Incorrect series type for PCA.")
+        return parts
+
+    features = [resolve(key, feature_space.COMPUTED_KINDS) for key in axes]
+    measured = None if status == "__any_measured__" else resolve(status, feature_space.MEASURED_KINDS)
+    result = feature_space.calculate(path, features, measured, count)
+    if count is not None and not result["clustering"]:
+        raise ValueError("The requested PCA groups are unavailable.")
+    return {"featureSpace": True, "featureSpaceAxes": [mapping[key] for key in axes],
+            "featureSpaceStatus": mapping[status] if measured else "__any_measured__",
+            "featureSpaceClusterCount": count}
+
+
 def allowed_state(state, path, importing=False, *, reference_keys=()):
     """Validate both directions. Unknown keys and nested values are never copied."""
     if not isinstance(state, dict):
@@ -71,6 +105,8 @@ def allowed_state(state, path, importing=False, *, reference_keys=()):
     keys = metric_keys(path)
     reverse = {value: digest for digest, value in keys.items()}
     mapping = keys if importing else reverse
+    if state.get("featureSpace") is True:
+        result.update(_pca_state(state, path, mapping, importing))
     for key in ("metric", "xMetric"):
         if key not in state:
             continue

@@ -108,7 +108,8 @@ The local Web gallery's "Open as new project" preserves the observed chain and p
 ### ④ Snapshot Sharing (Priority 4 — IMPLEMENTED)
 Export/import `.aisnap` JSON files (view state only, no data).
 - Files: `desktop.py` (`export_snapshot`, `import_snapshot`), `workbench.js`, `index.html`
-- Schema: `antibody-insight-snapshot/2` with a project fingerprint and an allowlist of view fields. Exclude notes, camera data, file names and summaries.
+- Ordinary views use `antibody-insight-snapshot/2`. PCA views require `antibody-insight-snapshot/3` so older readers reject them. Both verify the project fingerprint and allowlist view fields. Exclude notes, camera data, file names and summaries.
+- Keep PCA feature and measurement selectors opaque. Resolve them locally and validate the calculation and optional Ward group count before restoring the view. See `tests/pca_selection_replay.py`.
 - Share exact distribution and profile selectors as opaque digests. Resolve them against the recipient's installed catalogue before changing state. Never substitute another version. Legacy /2 files without reference selectors clear the local comparison.
 - Import verifies project identity. Reject mismatches and legacy /1 snapshots before applying state.
 
