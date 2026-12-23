@@ -2429,11 +2429,19 @@ async function drawFeatureSpacePlot(){
       box.on("plotly_click",event=>{
         if(project?.session!==session||version!==plotTicket)return;
         const data=event.points?.[0]?.customdata,candidate=data?.[0];
-        const target=project?.components.find(component=>component.id===data?.[5]&&component.candidate===candidate);
-        const id=target?.id||project?.components.find(component=>component.candidate===candidate)?.id;
-        const feature=data?.[6];
-        const position=Number.isInteger(data?.[9])?data[9]:1;
-        if(id)select(id,false,position,Number.isInteger(feature)&&feature>=0?feature:null).then(()=>{
+        if(!candidate)return;
+        // A candidate-level score does not identify a chain or a residue.
+        const component=data[5];
+        const target=candidateTarget({candidate,component});
+        if(!target)return requestComponent(candidate);
+        const id=target.id;
+        if(!component){
+          if(id!==view.component)select(id).catch(report);
+          return;
+        }
+        const feature=data[6];
+        const position=Number.isInteger(data[9])?data[9]:1;
+        select(id,false,position,Number.isInteger(feature)&&feature>=0?feature:null).then(()=>{
           if(project?.session===session&&view.component===id&&detail?.id===id){
             if(Number.isInteger(data?.[7])&&Number.isInteger(data?.[8])&&data[8]>=data[7])
               setSequenceRange(data[7],data[8],position);
@@ -2584,7 +2592,11 @@ function candidateTarget({candidate,component,coordinateComponent},
   return matches.length===1?matches[0]:null;
 }
 function requestComponent(candidate){
+  if(!project.components.some(c=>c.candidate===candidate))
+    return msg("No component registered for "+owner(candidate)+".");
   const group=[...by("tree").querySelectorAll(".candidate")].find(row=>row.dataset.key===candidate);
+  if(!group && by("filter").value.trim())
+    return msg("Clear the table filter to choose a component for "+owner(candidate)+".");
   if(group){group.open=true;group.scrollIntoView({block:"nearest"});}
   msg("Choose a component for "+owner(candidate)+".");
 }
