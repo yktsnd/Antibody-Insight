@@ -102,6 +102,7 @@ Non-empty 4 panes on project open. Summary bar: "5 candidates · 3 have Agg 40°
 
 ### ③ Structure Example → Project Starter (Priority 3 — IMPLEMENTED)
 The local Web gallery's "Open as new project" preserves the observed chain and position. Each copy has an independent IndexedDB key, selection and bookmarks. Reopen via Local projects. Keep public demos read-only.
+- Local Web JSON opens and new projects receive independent storage slots. Preserve the imported dataset ID for shared views. Resolve optional .aiview files before saving a copy, then prefer the recipient's newer selection. Never import a mismatched pair as plain JSON. See `domain/openProject.ts`.
 - Web: `StructureAtlas.tsx`, `domain/localProjectStore.ts`, `App.tsx`, `scripts/replay-workspace.mjs`
 - Desktop: Menu → New from structure… creates a separate .ais. See `atlas.py`, `desktop.py`, `workbench.js` and `tests/test_atlas.py`. The visible sequence uses residues with observed Cα coordinates. Preserve the original bundled extract.
 

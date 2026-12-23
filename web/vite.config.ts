@@ -13,16 +13,6 @@ export default defineConfig(({mode}): UserConfig => {
     plugins: [
       react(),
       tailwindcss(),
-      {
-        name: 'public-demo-local-assets',
-        transformIndexHtml: publicDemo ? {
-          order: 'pre',
-          handler(html) {
-            // The public preview uses system fallbacks and makes no font requests.
-            return html.replace(/<link\b[^>]*https:\/\/fonts\.(?:googleapis|gstatic)\.com[^>]*>\s*/g, '');
-          },
-        } : undefined,
-      },
       // Copies src/assets into dist/ so root-relative URLs like
       // "/src/assets/images/..." (e.g. generate_image output) still resolve
       // in production builds. Do not remove.

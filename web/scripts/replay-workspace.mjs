@@ -76,8 +76,12 @@ async function withBrowser(run, legacy, profilePath = profile) {
     channel:'msedge',headless:true,serviceWorkers:'block',viewport:{width:1440,height:900},
   });
   try {
-    await context.route('**/*', route => new URL(route.request().url()).origin === origin
-      ? route.continue() : route.abort());
+    await context.route('**/*', route => {
+      const url = new URL(route.request().url());
+      if (url.origin === origin) return route.continue();
+      if (/^https?:$/.test(url.protocol)) errors.push('Unexpected external request: '+url.origin);
+      return route.abort();
+    });
     const page = context.pages()[0];
     page.setDefaultTimeout(15000);
     page.on('pageerror',e=>errors.push(e.message));
@@ -94,7 +98,7 @@ async function withBrowser(run, legacy, profilePath = profile) {
     await run(page,menu,saved);
   } finally { await context.close(); }
 }
-let shared, reply;
+let shared, reply, projectJson, blankUrl;
 const openView = async (page,menu,buffer) => {
   await menu(/^Bookmarks/);
   await page.getByLabel('Web view file').setInputFiles({name:'test.aiview',mimeType:'application/octet-stream',buffer});
@@ -138,6 +142,9 @@ try {
     const download = await downloading;
     assert.equal(download.suggestedFilename(),'Observation.aiview');
     shared = await readFile(await download.path());
+    const exporting = page.waitForEvent('download');
+    await menu('Export JSON');
+    projectJson = await readFile(await (await exporting).path());
     assert.doesNotMatch(shared.toString(),/c098|c099|7n3g|7n3h|Total CDR|Revisit fit|sequence|pdbUrl/i);
     await menu(/^Bookmarks/);
     await page.getByLabel('Bookmark name').fill('Revisit fit');
@@ -335,6 +342,8 @@ try {
   });
   await withBrowser(async (page,menu,saved) => {
     await menu('New project');
+    await page.waitForURL(/copy=local-new-/);
+    blankUrl = page.url();
     await page.getByText('Untitled antibody project',{exact:true}).waitFor();
     await menu('Project note');
     await page.getByLabel('Project note',{exact:true}).fill(note);
@@ -350,7 +359,11 @@ try {
     assert.ok(!(await page.locator('body').innerText()).includes(note));
     checks.push('read-only example reset');
   });
-  await withBrowser(async (page,menu) => {
+  await withBrowser(async (page,menu,saved) => {
+    await page.getByText('Legacy test',{exact:true}).waitFor();
+    assert.equal(await context(page).inputValue(),selected);
+    await page.goto(blankUrl);
+    await saved();
     await page.getByText('Untitled antibody project',{exact:true}).waitFor();
     await menu('Project note');
     assert.equal(await page.getByLabel('Project note',{exact:true}).inputValue(),note);
@@ -485,11 +498,13 @@ try {
     checks.push('created editable structure copy and imported synthetic FASTA');
   });
   await withBrowser(async (page,menu,saved) => {
+    await page.goto(blankUrl);
+    await saved();
     await menu('Project note');
     assert.equal(await page.getByLabel('Project note',{exact:true}).inputValue(),note);
     await page.goto(origin+'/');
-    await page.getByText('Local projects (1)').click();
-    await page.locator('.atlas-copies a').click();
+    await page.getByText('Local projects (2)').click();
+    await page.locator('.atlas-copies a').filter({hasText:'1N8Z'}).click();
     await saved();
     assert.equal(page.url(),copyUrl);
     await page.locator('#plotsTitle').filter({hasText:'1 reading · 1 missing'}).waitFor();
@@ -519,6 +534,55 @@ try {
     assert.match(await page.locator('#projectTitle').innerText(),/2 candidates/);
     checks.push('restart, original project, second copy and missing copy isolated');
   });
+  await withBrowser(async (page,menu,saved) => {
+    await page.goto(origin+'/');
+    const input = page.getByLabel('Web project and optional view');
+    const data = {name:'project.json',mimeType:'application/json',buffer:projectJson};
+    const view = {name:'observation.aiview',mimeType:'application/octet-stream',buffer:shared};
+    const wrong = {...data,buffer:Buffer.from(JSON.stringify(legacy))};
+    await input.setInputFiles(view);
+    await page.getByRole('alert').filter({hasText:'no project data'}).waitFor();
+    await input.setInputFiles([wrong,view]);
+    await page.getByRole('alert').filter({hasText:'identical Web project'}).waitFor();
+    await input.setInputFiles([data,wrong]);
+    await page.getByRole('alert').filter({hasText:'one Web project'}).waitFor();
+    await page.reload();
+    assert.equal(await page.locator('.atlas-copies').count(),0);
+    if (process.env.VIEW_EVIDENCE) await page.screenshot({path:process.env.VIEW_EVIDENCE+'-home.png'});
+    await page.setViewportSize({width:390,height:844});
+    await page.getByRole('button',{name:'Open project…'}).waitFor();
+    if (process.env.VIEW_EVIDENCE) await page.screenshot({path:process.env.VIEW_EVIDENCE+'-home-mobile.png'});
+    await input.setInputFiles([view,data]);
+    await page.waitForURL(/copy=local-file-/);
+    const received = page.url();
+    await saved();
+    await page.locator('.wv-footer').filter({hasText:'Shared view opened'}).waitFor();
+    await page.locator('[data-sequence-cell="27"]').first().waitFor();
+    if (process.env.VIEW_EVIDENCE) await page.screenshot({path:process.env.VIEW_EVIDENCE+'-received.png'});
+    await page.setViewportSize({width:1440,height:900});
+    await page.locator('#fitSummary').filter({hasText:'51 pairs'}).waitFor();
+    await page.locator('.wv-footer').filter({hasText:'H:27 (I)'}).waitFor();
+    await checkCard(page,menu,'pair');
+    await page.getByLabel('Fit last residue').fill('59');
+    await page.locator('#fitSummary').filter({hasText:'50 pairs'}).waitFor();
+    await menu('Open JSON…');
+    await input.setInputFiles(data);
+    await page.waitForURL(url=>url.href!==received && url.search.includes('copy=local-file-'));
+    await saved();
+    assert.equal(await page.locator('#fitSummary').count(),0);
+    await page.goto(origin+'/');
+    await page.getByText('Local projects (2)').click();
+    await page.locator('.atlas-copies a').last().click();
+    await saved();
+    assert.equal(page.url(),received);
+    await page.locator('#fitSummary').filter({hasText:'50 pairs'}).waitFor();
+    await page.goto(origin+'/?workspace');
+    await saved();
+    await page.getByText('Legacy test',{exact:true}).waitFor();
+    await menu('Project note');
+    assert.equal(await page.getByLabel('Project note',{exact:true}).inputValue(),legacy.note);
+    checks.push('Joint JSON and Web view open from home, invalid pairs rejected, separate copies retain edits and original note');
+  },legacy,join(profile,'received-project'));
   const reference = JSON.parse(referenceBytes);
   const dist = reference.distributions.find(d => d.id === 'total-cdr-length');
   const refProject = {id:'reference-check', title:'Synthetic reference check',subtitle:'Synthetic only',note:'',

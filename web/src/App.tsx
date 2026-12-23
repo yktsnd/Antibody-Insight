@@ -32,10 +32,11 @@ import {
 import { boundStructure, candidatePosition, importReference, referenceForComponent, resolveCandidateComponent } from './domain/candidateSelection';
 import { parsePdbText } from './domain/structuralAlignment';
 import { projectSlot, isProjectSlot, workspaceKey } from './domain/demoMode';
-import { loadLocalProject, saveLocalProject } from './domain/localProjectStore';
+import { loadReference, openProjectFiles, projectFiles, projectOpenError } from './domain/openProject';
+import { addProject, entrySelection, loadLocalProject, saveLocalProject } from './domain/localProjectStore';
 import {
   bookmarkPlot, resolveBookmarkPlot,
-  readReference, sameReference, usesReference, validPin, type ReferencePin,
+  sameReference, usesReference, validPin, type ReferencePin,
   rememberWorkspaceSelection,
   restoreWorkspaceSelection,
   type PlotView,
@@ -304,8 +305,7 @@ function Workbench() {
   // Load TAP-2 664 clinical-stage Fv reference package once
   useEffect(() => {
     const controller = new AbortController();
-    fetch(import.meta.env.BASE_URL + 'references/tap2-clinical-stage.aipref.json',{signal:controller.signal})
-      .then(r => r.ok ? r.arrayBuffer().then(readReference) : null)
+    loadReference(controller.signal)
       .then(result => { if (!controller.signal.aborted) setInstalled(result); })
       .catch(() => { if (!controller.signal.aborted) setInstalled(null); });
     return () => controller.abort();
@@ -398,9 +398,23 @@ function Workbench() {
         canSave = true;
         const next = isProjectDataset(stored) ? stored : project;
         let mismatch = false;
-        const view = await restoreWorkspaceSelection(next,undefined,() => { mismatch = true; });
+        let received = false;
+        const entry = await entrySelection().catch(()=>undefined);
+        const storage = entry ? { getItem:(key:string) => {
+          try {
+            const saved = localStorage.getItem(key);
+            if (saved !== null) return saved;
+          } catch { /* IndexedDB still has the initial selection. */ }
+          received = true;
+          return entry;
+        }} : undefined;
+        const view = await restoreWorkspaceSelection(next,storage,() => { mismatch = true; });
         if (!cancelled && !datasetOpened.current) {
           if (next !== project || view) loadProjectDataset(next, view);
+          if (received && view) {
+            setMobilePane('sequences');
+            setStatusMessage('Shared view opened in a separate local copy.');
+          }
           preserveSavedView.current = mismatch;
           if (mismatch) setStatusMessage('Saved view skipped. Structure files could not be verified.');
         }
@@ -663,8 +677,25 @@ function Workbench() {
     setStatusMessage(`Exported ${project.id}.json`);
   };
 
+  const opening = useRef(false);
+  const openSeparate = async (create:()=>Promise<string>) => {
+    if (opening.current || exampleOnly) return;
+    if (storage !== 'saved') {
+      setStatusMessage(storage === 'saving' ? 'Still saving. Try again shortly.' : 'Local save failed. Export JSON before leaving this page.');
+      return;
+    }
+    opening.current = true;
+    try {
+      const key = await create();
+      location.assign('?workspace=1&copy='+key);
+    } catch (error) {
+      setStatusMessage(projectOpenError(error));
+      opening.current = false;
+    }
+  };
+
   const handleNewBlankProject = () => {
-    loadProjectDataset({
+    void openSeparate(() => addProject('local-new',{
       id: `project-${Date.now()}`,
       title: 'Untitled antibody project',
       subtitle: 'Local blank workspace — import FASTA or PDB to start',
@@ -689,7 +720,7 @@ function Workbench() {
       defaultComponentId: 'cand-1-sequence',
       defaultPosition: 1,
       defaultMetric: '',
-    });
+    }));
   };
 
   const isVisible = (pane: PaneId) => {
@@ -783,19 +814,15 @@ function Workbench() {
     const files = Array.from(e.dataTransfer.files);
     if (files.length === 0) return;
 
+    if (files.length === 1 && /\.aiview$/i.test(files[0].name)) return transferView(files[0]);
+    if (files.some(file => /\.(json|aip|aiview)$/i.test(file.name))) {
+      return openSeparate(() => openProjectFiles(files));
+    }
     let pendingPdb = false;
     for (const file of files) {
       const lower = file.name.toLowerCase();
       const text = await file.text();
-      if (lower.endsWith('.json') || lower.endsWith('.aip')) {
-        try {
-          const parsed: unknown = JSON.parse(text);
-          if (isProjectDataset(parsed)) loadProjectDataset(parsed);
-          else setStatusMessage('Invalid project JSON structure');
-        } catch {
-          setStatusMessage('Invalid JSON');
-        }
-      } else if (lower.endsWith('.gb') || lower.endsWith('.gbk') || lower.endsWith('.genbank')) {
+      if (lower.endsWith('.gb') || lower.endsWith('.gbk') || lower.endsWith('.genbank')) {
         importGenBankPayload(activeComponent.candidateId, text);
       } else if (lower.endsWith('.csv') || lower.endsWith('.tsv')) {
         importMeasurementsPayload(text);
@@ -1059,24 +1086,12 @@ function Workbench() {
           <input
             ref={openJsonInputRef}
             type="file"
-            accept=".json,.aip"
+            accept={projectFiles} multiple aria-label="Web project and optional view"
             className="hidden"
-            onChange={(e) => {
-              const f = e.target.files?.[0];
+            onChange={e => {
+              const files = Array.from(e.target.files ?? []);
               e.target.value = '';
-              if (!f) return;
-              void f.text().then((txt) => {
-                try {
-                  const parsed: unknown = JSON.parse(txt);
-                  if (isProjectDataset(parsed)) {
-                    loadProjectDataset(parsed);
-                  } else {
-                    setStatusMessage('Invalid project JSON structure');
-                  }
-                } catch {
-                  setStatusMessage('Invalid project JSON file');
-                }
-              });
+              if (files.length) void openSeparate(() => openProjectFiles(files));
             }}
           />
 

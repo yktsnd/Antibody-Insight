@@ -107,3 +107,12 @@
 .atlas-copies{margin-bottom:16px}
 .atlas-copies summary{cursor:pointer}
 .atlas-copies a{padding:5px 0}
+
+.atlas-projects{display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;margin:-8px 0 16px}
+.atlas-projects button{padding:6px 12px;min-height:34px;font-weight:600;color:var(--accent)}
+.atlas-projects [role=alert]{flex-basis:100%;font-size:13px}
+.atlas-copies a{overflow-wrap:anywhere;max-width:100%}
+@media(max-width:620px){
+  .atlas-projects{margin:0 0 12px}
+  .atlas-projects small{flex:1;min-width:150px}
+}

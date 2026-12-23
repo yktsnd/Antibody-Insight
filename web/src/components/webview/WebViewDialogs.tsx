@@ -913,7 +913,7 @@ export const WebViewDialogs: React.FC<WebViewDialogsProps> = ({
                       if (file) onTransferView(file);
                     }}/>
                 </div>
-                <p className="text-[var(--secondary)]">.aiview · Selection only. Both people need the same Web project and reference.</p>
+                <p className="text-[var(--secondary)]">.aiview saves the selection only. With the same reference, open it alongside the project JSON on the home screen.</p>
               </section>
             )}
             {bookmarks.length > 0 && (

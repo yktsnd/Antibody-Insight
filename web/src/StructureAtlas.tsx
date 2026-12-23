@@ -4,27 +4,61 @@ import { type AtlasEntry, atlasColor, atlasProject, entries, topics } from './do
 import { PaneFrame } from './components/webview/PaneActions';
 import { StructuresPane } from './components/webview/StructuresPane';
 import { PUBLIC_DEMO } from './domain/demoMode';
-import { createCopy, listCopies } from './domain/localProjectStore';
+import { openProjectFiles, projectFiles, projectOpenError } from './domain/openProject';
+import { createCopy, listCopies, type ProjectCopy } from './domain/localProjectStore';
 import { isProjectDataset } from './domain/webviewData';
 import './atlas.css';
 
 function Directory() {
-  const [copies,setCopies] = useState<string[]>([]);
+  const [copies,setCopies] = useState<ProjectCopy[]>([]);
+  const projectInput = useRef<HTMLInputElement>(null);
+  const [opening,setOpening] = useState(false);
+  const [error,setError] = useState('');
+  const open = async (files:File[]) => {
+    if (!files.length || opening || PUBLIC_DEMO) return;
+    setOpening(true);
+    setError('');
+    try {
+      const key = await openProjectFiles(files);
+      location.assign('?workspace=1&copy='+key);
+    } catch (err) {
+      setError(projectOpenError(err));
+      setOpening(false);
+    }
+  };
   useEffect(()=>{
     if (!PUBLIC_DEMO) void listCopies().then(setCopies).catch(()=>setCopies([]));
   },[]);
   const [query, setQuery] = useState('');
   const [expanded,setExpanded]=useState<number[]>([]);
   const filtered = entries.filter(e => [e.id, e.title, e.note, ({Trastuzumab:"Herceptin",Pembrolizumab:"Keytruda",Adalimumab:"Humira"} as Record<string,string>)[e.title.split(" ")[0]], ...topics[e.topic]].join(' ').toLowerCase().includes(query.trim().toLowerCase()));
-  return <main id="workspace" className="atlas-directory">
+  return <main id="workspace" className="atlas-directory"
+    onDragOver={event => { if (event.dataTransfer.types.includes('Files')) event.preventDefault(); }}
+    onDrop={event => {
+      event.preventDefault();
+      if (!PUBLIC_DEMO) void open(Array.from(event.dataTransfer.files));
+    }}>
     <div className="atlas-intro">
       <div><small>STRUCTURE EXAMPLES</small><h1>What would you like to see?</h1></div>
       <input type="search" aria-label="Search structures" placeholder="PDB ID, antibody or target" value={query} onChange={e=>setQuery(e.target.value)} />
     </div>
+    {!PUBLIC_DEMO && <div className="atlas-projects">
+      <input type="file" accept={projectFiles} multiple hidden ref={projectInput}
+        aria-label="Web project and optional view" onChange={event=>{
+          const files = Array.from(event.target.files ?? []);
+          event.target.value = '';
+          void open(files);
+        }}/>
+      <button type="button" disabled={opening} onClick={()=>projectInput.current?.click()}>
+        {opening ? 'Opening…' : 'Open project…'}
+      </button>
+      <small>Select JSON with or without .aiview · Opens a local copy</small>
+      {error && <div role="alert">{error}</div>}
+    </div>}
     {copies.length > 0 && <details className="atlas-copies">
       <summary>Local projects ({copies.length})</summary>
-      {copies.map(key => <div key={key}><a href={'?workspace=1&copy='+key}>
-        {key.split('-')[1]} · {new Date(Number(key.split('-')[2])).toLocaleString()}
+      {copies.map(({key,title}) => <div key={key}><a href={'?workspace=1&copy='+key}>
+        {key.startsWith('atlas-') && title !== key.split('-')[1] ? key.split('-')[1]+' · ' : ''}{title} · {new Date(Number(key.split('-')[2])).toLocaleString()}
       </a></div>)}
     </details>}
     <div className="atlas-topics">

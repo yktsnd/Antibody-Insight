@@ -6,28 +6,49 @@ const DATABASE_VERSION = 1;
 const STORE_NAME = 'workspace';
 const PROJECT_KEY = projectSlot ?? 'current-project';
 
-export async function listCopies(): Promise<string[]> {
+export interface ProjectCopy {key:string; title:string}
+
+export async function listCopies(): Promise<ProjectCopy[]> {
   if (PUBLIC_DEMO) return [];
   const db = await openDatabase();
   return new Promise((resolve,reject) => {
-    const request = db.transaction(STORE_NAME).objectStore(STORE_NAME).getAllKeys();
-    request.onsuccess = () => resolve(request.result.filter(isProjectSlot).sort((a,b) =>
-      Number(b.split('-')[2]) - Number(a.split('-')[2])));
+    const tx = db.transaction(STORE_NAME);
+    const store = tx.objectStore(STORE_NAME);
+    const request = store.getAllKeys();
+    let rows:ProjectCopy[] = [];
+    request.onsuccess = () => {
+      rows = request.result.filter(isProjectSlot).sort((a,b) =>
+        Number(b.split('-')[2]) - Number(a.split('-')[2])).map(key => ({key,title:key.split('-')[1]}));
+      for (const row of rows) {
+        const title = store.get('title:'+row.key);
+        title.onsuccess = () => { if (typeof title.result === 'string' && title.result) row.title = title.result; };
+      }
+    };
+    tx.oncomplete = () => resolve(rows);
+    tx.onabort = () => reject(tx.error);
     request.onerror = () => reject(request.error);
   });
 }
 
-export async function createCopy(pdbId: string, project: ProjectDataset): Promise<string> {
+export function createCopy(pdbId: string, project: ProjectDataset) {
+  return addProject('atlas-'+pdbId,project);
+}
+
+// Storage slots identify local copies. Imported dataset IDs must survive a round trip.
+export async function addProject(prefix:string, project:ProjectDataset, selection?:string): Promise<string> {
   if (PUBLIC_DEMO) throw Error('Read-only demo');
   const nonce = Array.from(crypto.getRandomValues(new Uint8Array(8)), n => n.toString(16).padStart(2,'0')).join('');
-  const key = 'atlas-' + pdbId + '-' + Date.now() + '-' + nonce;
+  const key = prefix + '-' + Date.now() + '-' + nonce;
   if (!isProjectSlot(key)) throw Error('Invalid copy identifier');
   const db = await openDatabase();
   return new Promise((resolve,reject) => {
     const tx = db.transaction(STORE_NAME, 'readwrite');
     tx.oncomplete = () => resolve(key);
     tx.onabort = () => reject(tx.error);
-    tx.objectStore(STORE_NAME).add({...project, id:key}, key);
+    const store = tx.objectStore(STORE_NAME);
+    store.add(prefix.startsWith('atlas-') ? {...project,id:key} : project,key);
+    store.add(project.title,'title:'+key);
+    if (selection) store.add(selection,'entry:'+key);
   });
 }
 
@@ -57,6 +78,17 @@ function openDatabase(): Promise<IDBDatabase> {
   return opening;
 }
 
+// A received selection is a fallback only on first open. Subsequent saved views take precedence.
+export async function entrySelection() {
+  if (!projectSlot || !isProjectSlot(projectSlot)) return;
+  const db = await openDatabase();
+  return new Promise<string | undefined>((resolve,reject) => {
+    const request = db.transaction(STORE_NAME).objectStore(STORE_NAME).get('entry:'+projectSlot);
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+}
+
 export async function loadLocalProject(): Promise<unknown | null> {
   const database = await openDatabase();
   return new Promise((resolve, reject) => {
@@ -72,7 +104,9 @@ export async function saveLocalProject(project: ProjectDataset): Promise<void> {
   const database = await openDatabase();
   return new Promise((resolve, reject) => {
     const transaction = database.transaction(STORE_NAME, 'readwrite');
-    transaction.objectStore(STORE_NAME).put(project, PROJECT_KEY);
+    const store = transaction.objectStore(STORE_NAME);
+    store.put(project,PROJECT_KEY);
+    if (isProjectSlot(PROJECT_KEY)) store.put(project.title,'title:'+PROJECT_KEY);
     transaction.oncomplete = () => resolve();
     transaction.onerror = () => reject(transaction.error ?? new Error('Could not save the local project.'));
     transaction.onabort = () => reject(transaction.error ?? new Error('Local project save was aborted.'));

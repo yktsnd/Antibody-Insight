@@ -133,12 +133,17 @@ export async function restoreWorkspaceSelection(
   }
 }
 
+export async function serializeSelection(project: ProjectDataset, selection: WorkspaceSelection) {
+  const [digest,coordinates] = await Promise.all([workspaceIdentity(project),coordinateKey(project,selection.componentId,
+    selection.overlay ? selection.compareId : undefined)]);
+  return JSON.stringify({digest,coordinates,...selection});
+}
+
 export function rememberWorkspaceSelection(project: ProjectDataset, selection: WorkspaceSelection) {
   let cancelled = false;
   if (globalThis.crypto?.subtle) {
-    void Promise.all([workspaceIdentity(project),coordinateKey(project,selection.componentId,
-      selection.overlay ? selection.compareId : undefined)]).then(([digest,coordinates]) => {
-      if (!cancelled) localStorage.setItem(KEY, JSON.stringify({ digest, coordinates, ...selection }));
+    void serializeSelection(project,selection).then(raw => {
+      if (!cancelled) localStorage.setItem(KEY,raw);
     }).catch(() => { /* Optional view only. Project storage has independent error handling. */ });
   }
   return () => { cancelled = true; };
