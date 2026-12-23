@@ -25,6 +25,21 @@ export function mappedPosition(alignment: SequenceAlignment, track: number, base
   return target.positions[column] ?? null;
 }
 
+// A gap, a non-unique alignment and a mapped sequence with no coordinates
+// are three distinct observations, both on screen and in a saved card.
+export function comparisonReadout(alignment: SequenceAlignment | null, position: number,
+    coordinates?: {chain:string, resiKey:string, aa1:string}) {
+  const track = alignment?.tracks[1];
+  if (!alignment || alignment.error || !track?.unique ||
+      !alignment.tracks[0].positions.includes(position)) return 'Correspondence unavailable';
+  const target = mappedPosition(alignment,1,position);
+  if (target === null) return 'Alignment gap';
+  const seq = track.component.sequence[target-1].toUpperCase();
+  const author = coordinates
+    ? `PDB ${coordinates.chain}:${coordinates.resiKey} (${coordinates.aa1})` : 'No mapped coordinates';
+  return `Seq ${seq}${target} · ${author}`;
+}
+
 // Same global scoring as antibody_insight/alignment.py. Only two score rows
 // and a byte of traceback per pair; no data is sent outside the browser.
 function pair(base: string, other: string) {

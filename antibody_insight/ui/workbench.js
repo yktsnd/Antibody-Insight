@@ -1890,7 +1890,8 @@ function highlight(){
     by("toggleOverlay").textContent=shown?"Hide overlay":"Show overlay";
     by("fitSummary").title="Sequence positions on the active chain. Disordered Cα atoms are excluded.";
     by("fitSummary").textContent=overlayFit.pairs.length+"/"+overlayFit.fit_positions+" paired positions with Cα · RMSD "+overlayFit.rmsd.toFixed(3)+" Å · "+
-      (match?"Overlay "+moving.chain+" "+match[0]+match[1]:"No overlay coordinates at this position");
+      (match?"Overlay "+moving.chain+" "+match[0]+match[1]+" · sequence "+position:
+        position?"Overlay sequence "+position+" · no mapped coordinates":"No aligned overlay position");
   }
   updateStructureSurfaces(surface,surfaceSpecs,colorMode);
   viewer.render();

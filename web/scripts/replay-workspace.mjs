@@ -38,10 +38,13 @@ async function checkCard(page,menu,label) {
   const labels = (await page.evaluate(() => window.readCardLabels())).replace(/\s+/g,' ');
   assert.doesNotMatch(labels,/Private project note test/);
   if (label === 'unavailable') assert.doesNotMatch(labels,/Active · P|n=664/);
-  if (!['records','pair','noFit'].includes(label)) assert.doesNotMatch(labels.split('PLOTS')[0],/Compare ·|IMGT|KABAT/);
+  if (!['records','pair','noFit','insert','missing','split'].includes(label)) assert.doesNotMatch(labels.split('PLOTS')[0],/Compare ·|IMGT|KABAT/);
   const expected = {
     records:['Source: Batch A','1 au'],
     pair:['C098','C099','7N3G','7N3H','H:27 (F)','H:27 (I)','Overlay ·','RMSD 0.761 Å','10 pairs use alternate Cα positions','Author range · 10–60','Active · P35'],
+    insert:['Seq N83','H:82A (N)','Seq N83 · PDB H:82A (N)','7N3H','7N3G'],
+    split:['Primary view only','Compared with 7N3G','Seq N83 · PDB H:82A (N)'],
+    missing:['Chain H · No mapped residue','Seq E1 · PDB H:1 (E)','7N3H','7N3G'],
     noFit:['Overlay unavailable · primary only','H:27 (I)'],
     reference:['Synthetic replay','47 aa','TAP 2 updated protocol','1 missing',referenceId,'Active · P44','n=664'],
     unavailable:['Synthetic replay','47 aa','Saved reference unavailable','1 missing',referenceId],
@@ -181,6 +184,16 @@ try {
     await page.locator('.wv-footer').filter({hasText:'Web view restored'}).waitFor();
     await page.locator('#toggleDomainsBtn').waitFor();
     await page.setViewportSize({width:1440,height:900});
+    const readout = page.locator('#structureContext');
+    const select = async i => page.locator('[data-sequence-cell="'+i+'"]').first().click();
+    await select(1);
+    await readout.filter({hasText:'No mapped coordinates'}).filter({hasText:'Compared · Seq E1 · PDB H:1 (E)'}).waitFor();
+    assert.equal(await page.getByTitle('Zoom to active residue').isDisabled(),true);
+    await checkCard(page,menu,'missing');
+    for (const [i,key] of [[82,'82'],[84,'82B'],[83,'82A']]) {
+      await select(i);
+      await readout.filter({hasText:'PDB H:'+key+' · Seq'}).waitFor();
+    }
     await page.getByLabel('Fit last residue').fill('59');
     await page.locator('#fitSummary').filter({hasText:'50 pairs'}).waitFor();
     await menu(/^Bookmarks/);
@@ -198,6 +211,12 @@ try {
     await saved();
     await fit.filter({hasText:'50 pairs'}).waitFor();
     assert.equal(await page.getByLabel('Fit last residue').inputValue(),'59');
+    await page.locator('#structureContext').filter({hasText:'PDB H:82A · Seq N83'})
+      .filter({hasText:'Compared · Seq N83 · PDB H:82A (N)'}).waitFor();
+    assert.equal(await page.getByTitle('Zoom to active residue').isEnabled(),true);
+    await checkCard(page,menu,'insert');
+    await page.getByRole('button',{name:'Split',exact:true}).click();
+    await checkCard(page,menu,'split');
     await menu(/^Bookmarks/);
     await page.getByRole('button',{name:'Open',exact:true}).click();
     await fit.filter({hasText:'51 pairs'}).waitFor();

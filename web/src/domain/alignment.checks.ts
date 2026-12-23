@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import test from 'node:test';
-import { alignSequences, mappedPosition } from './alignment';
+import { alignSequences, mappedPosition, comparisonReadout } from './alignment';
 import { initializeNumberingEngine, numberAntibodySequence } from './sequenceTools';
 import { createPublicMaturationProject } from './webviewData';
 import type { SequenceComponent } from './webviewTypes';
@@ -121,4 +121,16 @@ test('Track, computation and display limits also cover cheap identical and cumul
   const allowed = alignSequences(dna('base', 20000), others(1, 20000), 'imgt');
   assert.equal(allowed.error, undefined);
   assert.equal(mappedPosition(allowed, 1, 20000), 20000);
+});
+
+test('Comparison readout distinguishes gaps, ambiguity, missing coordinates and author insertions', () => {
+  const base = record('base','ACDEFG');
+  const gap = alignSequences(base,[record('del','ACDFG')],'imgt');
+  const coordinate = {chain:'L',resiKey:'10A',aa1:'Y'};
+  assert.equal(comparisonReadout(gap,4,coordinate),'Alignment gap');
+  assert.equal(comparisonReadout(gap,5),'Seq F4 · No mapped coordinates');
+  assert.equal(comparisonReadout(gap,5,coordinate),'Seq F4 · PDB L:10A (Y)');
+  assert.equal(comparisonReadout(gap,7,coordinate),'Correspondence unavailable');
+  const tie = alignSequences(record('a','AAAA'),[record('b','AAA')],'imgt');
+  assert.equal(comparisonReadout(tie,2,coordinate),'Correspondence unavailable');
 });

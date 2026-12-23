@@ -1,4 +1,5 @@
 """Local C098/C099 plot, alignment and overlay handoff. No downloads."""
+import base64
 import csv
 import json
 import shutil
@@ -31,11 +32,22 @@ def verify(out):
                 component = project.component_detail(path, ids[key])
                 pdb = {"C098": "7N3G", "C099": "7N3H"}[key]
                 source = ROOT / "web/public/structures" / (pdb + ".pdb")
-                chain = path.with_name(pdb + "-H-2-80.pdb")
+                start = 1 if key == "C098" else 2
+                chain = path.with_name(f"Test-fragment-{pdb}-H-{start}-90.pdb")
                 chain.write_text("".join(line for line in source.read_text().splitlines(True)
-                                         if line.startswith("ATOM  ") and line[21] == "H" and 2 <= int(line[22:26]) <= 80))
+                                         if line.startswith("ATOM  ") and line[21] == "H" and start <= int(line[22:26]) <= 90))
+                # Test-only declaration of the extracted fragment, not the deposited polymer.
+                # An undeclared fragment with insertion codes must not be matched by offset.
+                atoms = chain.read_text()
+                names = list(dict.fromkeys((s[22:27], s[17:20]) for s in atoms.splitlines() if s[12:16].strip() == "CA"))
+                declaration = "".join(
+                    f"SEQRES {i//13+1:3d} H {len(names):4d}  " + " ".join(name for _, name in names[i:i+13]) + "\n"
+                    for i in range(0, len(names), 13))
+                chain.write_text(declaration + atoms)
                 packet = structures.preview(chain, component)
                 assert packet["mappings"]["H"][26] == [27, ""]
+                assert packet["mappings"]["H"][81:84] == [[82, ""], [82, "A"], [82, "B"]]
+                assert packet["mappings"]["H"][0] == ([1, ""] if key == "C098" else None)
                 structures.save(path, packet, "H", "Experimental")
                 models[key] = project.component_detail(path, ids[key])["structures"][-1]["id"]
                 # Fixed engineering input for two equal-valued points.
@@ -79,25 +91,48 @@ def verify(out):
             page.locator("#fitLast").fill("60")
             page.locator("#overlayRange button").click()
             expect(page.locator("#fitSummary")).to_contain_text("41/51 paired positions with Cα · RMSD 0.816 Å")
+            for index, author in [(82,"82"), (84,"82B"), (83,"82A")]:
+                page.locator("#pos").fill(str(index))
+                page.locator("#pos").press("Enter")
+                expect(page.locator("#coordinate")).to_contain_text(f"Chain H · {author} · sequence {index}")
+                expect(page.locator("#fitSummary")).to_contain_text(f"Overlay H {author} · sequence {index}")
             open_project_menu(page, "exportSnapshot")
             expect(page.locator("#status")).to_contain_text("snapshot saved")
             raw = path.with_suffix(".aisnap").read_text(encoding="utf8")
             assert json.loads(raw)["schema"].endswith("/5")
             assert "7N3G" not in raw and "C098" not in raw and "Replay CSV" not in raw
 
+        def save_preview(page, filename):
+            preview = page.locator("#cardPreview").get_attribute("src")
+            page.locator("#saveCard").click()
+            # The status line can still contain the previous save notification.
+            expect(page.locator("#cardDialog")).to_be_hidden(timeout=18000)
+            expect(page.locator("#status")).to_contain_text("card saved")
+            data = other.with_suffix(".png").read_bytes()
+            assert data == base64.b64decode(preview.split(",", 1)[1])
+            (out / filename).write_bytes(data)
+
         def recipient(page, pid):
             open_project_menu(page, "importSnapshot")
             expect(page.locator("#status")).to_contain_text("View restored", timeout=20000)
-            check(page, "C099")
+            expect(page.locator("#coordinate")).to_contain_text("Chain H · 82A · sequence 83")
+            expect(page.locator("#fitSummary")).to_contain_text("Overlay H 82A · sequence 83")
             expect(page.locator("#fitFirst")).to_have_value("10")
             expect(page.locator("#fitLast")).to_have_value("60")
             open_project_menu(page, "observationCard")
             expect(page.locator("#cardDialog")).to_be_visible(timeout=18000)
             caption = page.locator("#cardPreview").get_attribute("alt")
-            assert all(s in caption for s in ["C098", "C099", "7N3G", "7N3H", "Overlay H 27", "Sequence fit 10–60", "Disordered Cα excluded"])
-            page.locator("#saveCard").click()
-            expect(page.locator("#status")).to_contain_text("card saved")
-            shutil.copyfile(other.with_suffix(".png"), out / "pair.png")
+            assert all(s in caption for s in ["C098", "C099", "7N3G", "7N3H", "Overlay H 82A · sequence 83", "Sequence fit 10–60", "Disordered Cα excluded"])
+            save_preview(page, "pair.png")
+            page.locator("#pos").fill("1")
+            page.locator("#pos").press("Enter")
+            expect(page.locator("#coordinate")).to_contain_text("sequence 1 · not in deposited construct")
+            expect(page.locator("#fitSummary")).to_contain_text("Overlay H 1 · sequence 1")
+            open_project_menu(page, "observationCard")
+            expect(page.locator("#cardDialog")).to_be_visible(timeout=18000)
+            caption = page.locator("#cardPreview").get_attribute("alt")
+            assert "not in deposited construct" in caption and "Overlay H 1 · sequence 1" in caption
+            save_preview(page, "missing.png")
 
         result = {"sender":run(path, out, False, exercise=sender, observation_exports=True)}
         shutil.copyfile(path.with_suffix(".aisnap"), other.with_suffix(".aisnap"))

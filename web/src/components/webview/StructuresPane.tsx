@@ -18,7 +18,7 @@ import {
 } from '../../domain/structuralAlignment';
 import { boundStructure } from '../../domain/candidateSelection';
 import { structureOriginLabel } from '../../domain/webviewData';
-import { alignSequences, mappedPosition } from '../../domain/alignment';
+import { alignSequences, mappedPosition, comparisonReadout } from '../../domain/alignment';
 import {
   KD_HYDROPATHY,
   numberAntibodySequence,
@@ -355,7 +355,8 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
   const compareMapping = useMemo(() => {
     if (!comparePdbText || !compareBinding || !compareComponent) return null;
     const parsed = parsePdbText(comparePdbText);
-    return mapSequenceToPdb(compareComponent.sequence, parsed.residuesByChain[compareBinding.chain] ?? []);
+    const residues = parsed.residuesByChain[compareBinding.chain] ?? [];
+    return { ...mapSequenceToPdb(compareComponent.sequence,residues), residues };
   }, [comparePdbText, compareBinding, compareComponent]);
   const atomBFactors = useMemo(() => {
     const values = new Map<string, number>();
@@ -383,6 +384,9 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
   );
   const comparePos = alignment && mappedPosition(alignment, 1, position);
   const compareAa = comparePos ? compareComponent?.sequence[comparePos - 1]?.toUpperCase() : undefined;
+  const otherKey = comparePos ? compareMapping?.seqPosToResiKey.get(comparePos) : undefined;
+  const otherResidue = compareMapping?.residues.find(r => r.resiKey === otherKey);
+  const otherPosition = comparisonReadout(alignment,position,otherResidue);
   const activeAa = component.sequence[position - 1]?.toUpperCase();
   const isMutatedPos = Boolean(compareAa && activeAa && compareAa !== activeAa);
 
@@ -517,12 +521,10 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
 
     // Highlight interface contact residues in sky cyan when Interface toggle is on
     if (!isAtlas && contacts && contacts.length > 0) {
-      const ifaceResi = contacts
-        .map((c) => parseInt(c.resiKey, 10))
-        .filter((n) => Number.isFinite(n));
-      if (ifaceResi.length > 0) {
+      const contactKeys = new Set(contacts.map(c => c.resiKey));
+      if (contactKeys.size) {
         viewer.addStyle(
-          { model: 0, chain: primaryBinding.chain, resi: ifaceResi },
+          { model: 0, chain: primaryBinding.chain, predicate: (atom: $3Dmol.AtomSpec) => contactKeys.has(atomResidueKey(atom)) },
           {
             stick: { radius: 0.14, color: '#0ea5e9' },
           }
@@ -553,6 +555,17 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
       }}, {stick:{radius:0.17,color:'#14978d'}});
     }
 
+    // The other chain can have coordinates even when the active one has none.
+    if (showOverlay && superposition && compLayout === 'overlay' && compareBinding && otherKey) {
+      const cmpColor = candidateColor(compareBinding.candidateId);
+      viewer.addStyle(
+        residueSelection(compareBinding.chain, otherKey, 1),
+        {
+          stick: { radius: 0.22, color: cmpColor },
+          sphere: { radius: 0.38, color: cmpColor },
+        }
+      );
+    }
     // Highlight active residue with crisp sticks + sphere
     if (activeResiKey) {
         viewer.addStyle(
@@ -562,17 +575,6 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
             sphere: { radius: 0.46, color: isAtlas ? '#8b5cf6' : '#d77217' },
           }
         );
-        const compareKey = comparePos ? compareMapping?.seqPosToResiKey.get(comparePos) : undefined;
-        if (showOverlay && superposition && compLayout === 'overlay' && compareBinding && compareKey) {
-          const cmpColor = candidateColor(compareBinding.candidateId);
-          viewer.addStyle(
-            residueSelection(compareBinding.chain, compareKey, 1),
-            {
-              stick: { radius: 0.22, color: cmpColor },
-              sphere: { radius: 0.38, color: cmpColor },
-            }
-          );
-        }
         if (isAtlas && activeStructureResidue) {
           const { x, y, z } = activeStructureResidue.ca;
           viewer.addLabel(`${primaryBinding.chain}:${activeResiKey}`, {
@@ -623,8 +625,7 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
     component.candidateId,
     project.candidates,
     palette,
-    comparePos,
-    compareMapping,
+    otherKey,
     isAtlas,
     showAssembly,
     parsedPrimary,
@@ -664,18 +665,17 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
       { chain: compareBinding.chain },
       { cartoon: { color: candidateColor(compareBinding.candidateId) } }
     );
-    const compareKey = comparePos ? compareMapping?.seqPosToResiKey.get(comparePos) : undefined;
-    if (compareKey) {
+    if (otherKey) {
         const cmpColor = candidateColor(compareBinding.candidateId);
         viewer.addStyle(
-          residueSelection(compareBinding.chain, compareKey),
+          residueSelection(compareBinding.chain, otherKey),
           { stick: { radius: 0.24, color: cmpColor }, sphere: { radius: 0.42, color: cmpColor } }
         );
     }
     viewer.resize();
     viewer.zoomTo({ chain: compareBinding.chain });
     viewer.render();
-  }, [showOverlay, compLayout, superposition, compareBinding, theme, comparePos, compareMapping, project.candidates, palette]);
+  }, [showOverlay, compLayout, superposition, compareBinding, theme, otherKey, project.candidates, palette]);
 
   // Handle ResizeObserver so splitters re-fit canvas cleanly
   useEffect(() => {
@@ -755,18 +755,17 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
         sceneRef.current.text !== primaryPdbText) throw Error('Structure is not ready');
     viewer.render();
     const origin = structureContext || primaryBinding.label + ' · ' +
-      structureOriginLabel(primaryBinding) + ' · No mapped residue';
+      structureOriginLabel(primaryBinding) + ' · Chain ' + primaryBinding.chain + ' · No mapped residue';
     const overlay = showOverlay && compLayout === 'overlay' && superposition && compareBinding;
-    const otherKey = comparePos ? compareMapping?.seqPosToResiKey.get(comparePos) : undefined;
-    const otherPosition = otherKey && compareBinding ? compareBinding.chain+':'+otherKey+' ('+compareAa+')' : 'No mapped residue';
-    const caption = [origin, mappedRange?.label, primaryBinding.sourceNote,
+    const caption = ['Seq '+activeAa+position+' · '+origin, mappedRange?.label, primaryBinding.sourceNote,
       showOverlay && !superposition && 'Overlay unavailable · primary only',
       overlay && 'Overlay · ' + overlay.label + ' · ' + structureOriginLabel(overlay) + ' · ' + otherPosition,
       overlay && superposition && 'Fit · '+superposition.pairedCount+' pairs · RMSD '+superposition.rmsd?.toFixed(3)+' Å',
       overlay && superposition && superposition.alternatePairCount > 0 &&
         superposition.alternatePairCount+' pairs use alternate Cα positions (occupancy selection)',
       overlay && (fitFirst || fitLast) && 'Author range · '+(fitFirst || 'start')+'–'+(fitLast || 'end'),
-      showOverlay && superposition && compLayout !== 'overlay' && 'Primary view only'].filter(Boolean).join(' / ');
+      showOverlay && superposition && compLayout !== 'overlay' && compareBinding &&
+        'Primary view only · Compared with '+compareBinding.label+' · '+structureOriginLabel(compareBinding)+' · '+otherPosition].filter(Boolean).join(' / ');
     return {png:viewer.pngURI(), caption};
   });
 
@@ -1048,9 +1047,9 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
               {activeResiKey ? (
                 <>
                   <strong>
-                    {isAtlas ? 'PDB ' : ''}{primaryBinding.chain}:{activeResiKey}
+                    PDB {primaryBinding.chain}:{activeResiKey}
                   </strong>{' '}
-                  {isAtlas ? activeStructureResidue?.aa1 : `${activeAa}${position}`}
+                  {isAtlas ? activeStructureResidue?.aa1 : `· Seq ${activeAa}${position}`}
                   {numberJump}
                   {activeStructureResidue && activeStructureResidue.aa1 !== activeAa
                     ? ` · PDB ${activeStructureResidue.aa1}` : ''}
@@ -1065,9 +1064,11 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
                 </>
               ) : (
                 <span>
-                  {isAtlas ? 'Coordinate mapping unavailable' : `pos ${position} (${component.sequence[position - 1] ?? '—'}) unobserved`}
+                  {isAtlas ? 'Coordinate mapping unavailable' : `Seq ${activeAa}${position} · No mapped coordinates`}
                 </span>
               )}
+              {showOverlay && superposition && compareBinding &&
+                <div>Compared · {otherPosition}</div>}
             </div>
           )}
 
