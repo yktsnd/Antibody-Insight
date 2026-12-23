@@ -34,6 +34,7 @@ import { projectSlot, isProjectSlot, workspaceKey } from './domain/demoMode';
 import { loadLocalProject, saveLocalProject } from './domain/localProjectStore';
 import {
   bookmarkPlot, resolveBookmarkPlot,
+  readReference, sameReference, usesReference, validPin, type ReferencePin,
   rememberWorkspaceSelection,
   restoreWorkspaceSelection,
   type PlotView,
@@ -197,7 +198,17 @@ function Workbench() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [isDraggingFile, setIsDraggingFile] = useState(false);
   const [statusMessage, setStatusMessage] = useState('Ready');
-  const [tapReference, setTapReference] = useState<TapReferencePackage | null>(null);
+  const [installed, setInstalled] = useState<{pkg: TapReferencePackage; pin: ReferencePin} | null>();
+  const [showValues, setShowValues] = useState(tapExample);
+  const [savedPin, setSavedPin] = useState<ReferencePin>();
+  const applicable = useMemo(() => installed && usesReference(project,installed.pkg),[installed,project.measurements]);
+  const pin = savedPin ?? (applicable ? installed?.pin : undefined);
+  const paused = pin !== undefined && !sameReference(pin,installed?.pin);
+  // Withhold a mismatched package from all four panes, including the table and card.
+  const tapReference = paused ? null : installed?.pkg ?? null;
+  const referenceWarning = installed === undefined ? '' : paused
+    ? 'TAP-2 paused · Saved reference unavailable · '+(pin && validPin(pin) ? pin.version+' ('+pin.digest.slice(0,12)+')' : 'invalid selection')
+    : !installed ? 'TAP-2 unavailable' : '';
   const [customPdbCache, setCustomPdbCache] = useState<Record<string, string>>({});
 
   const [bookmarks, setBookmarks] = useState<BookmarkItem[]>(() => {
@@ -289,14 +300,12 @@ function Workbench() {
 
   // Load TAP-2 664 clinical-stage Fv reference package once
   useEffect(() => {
-    fetch(import.meta.env.BASE_URL + 'references/tap2-clinical-stage.aipref.json')
-      .then((r) => (r.ok ? r.json() : null))
-      .then((json) => {
-        if (json) setTapReference(json);
-      })
-      .catch(() => {
-        // optional
-      });
+    const controller = new AbortController();
+    fetch(import.meta.env.BASE_URL + 'references/tap2-clinical-stage.aipref.json',{signal:controller.signal})
+      .then(r => r.ok ? r.arrayBuffer().then(readReference) : null)
+      .then(result => { if (!controller.signal.aborted) setInstalled(result); })
+      .catch(() => { if (!controller.signal.aborted) setInstalled(null); });
+    return () => controller.abort();
   }, []);
 
   const allMetrics = useMemo(() => {
@@ -338,6 +347,8 @@ function Workbench() {
     setCompareComponentId(view?.compareId ?? next.defaultCompareComponentId ?? '');
     const defaultComponent = next.components.find(c => c.id === next.defaultComponentId);
     setPosition(view?.position ?? Math.max(1, Math.min(defaultComponent?.sequence.length ?? 1, next.defaultPosition || 1)), view?.rangeAnchor);
+    setShowValues(view?.showValues === true);
+    setSavedPin(view?.reference);
     setPlotView(view?.plot);
     const metric = next.measurements[view?.plot?.yRow ?? -1]?.metric ?? next.defaultMetric;
     setSelectedMetric(metric);
@@ -399,10 +410,12 @@ function Workbench() {
 
   useEffect(() => {
     if (exampleOnly || !projectHydrated) return;
+    if (installed === undefined) return;
     return rememberWorkspaceSelection(project, {
+      reference: pin, showValues,
       componentId: selectedComponentId, compareId: compareComponent?.id ?? '', position, rangeAnchor, scheme, plot: plotView,
     });
-  }, [projectHydrated, project, selectedComponentId, compareComponent, position, rangeAnchor, scheme, plotView]);
+  }, [projectHydrated, project, selectedComponentId, compareComponent, position, rangeAnchor, scheme, plotView, installed, pin, showValues]);
 
   const referenceIdFor = (next: SequenceComponent) =>
     referenceForComponent(project.components, activeComponent, next, compareComponent)?.id ?? '';
@@ -1165,7 +1178,10 @@ function Workbench() {
               <PaneFrame id="antibodies" theme={theme} onMessage={setStatusMessage} onCandidate={handleSelectCandidate}>
                 <AntibodiesPane
                   key={projectGeneration}
-                  startWithValues={tapExample}
+                  showValues={showValues}
+                  setShowValues={setShowValues}
+                  referenceDigest={tapReference ? installed?.pin.digest : undefined}
+                  referenceWarning={referenceWarning}
                   plotIndex={plotView?.yRow}
                   onPlotRow={(index,reference) => {
                     setSelectedMetric(project.measurements[index].metric);
@@ -1272,6 +1288,15 @@ function Workbench() {
                   selectedCandidateId={activeComponent.candidateId}
                   selectedMetric={selectedMetric}
                   initialView={plotView}
+                  referenceWarning={referenceWarning}
+                  referenceDigest={installed?.pin.digest.slice(0,12)}
+                  replacement={paused && installed ? installed.pin.version+' ('+installed.pin.digest.slice(0,12)+')' : undefined}
+                  onReplaceReference={() => {
+                    if (installed) {
+                      setSavedPin(installed.pin);
+                      setStatusMessage('Using the installed TAP-2 reference. Existing bookmarks retain their versions.');
+                    }
+                  }}
                   captureRef={capturePlot}
                   onViewChange={setPlotView}
                   theme={theme}
@@ -1647,7 +1672,7 @@ function Workbench() {
         onAddBookmark={async (name) => {
           const plot = plotView && await bookmarkPlot(project,activeComponent.id,compareComponent?.id,plotView)
             .catch(() => undefined);
-          if (!plot || project !== currentProject.current) {
+          if (installed === undefined || !plot || project !== currentProject.current) {
             setStatusMessage('Could not verify this view. Bookmark not saved.');
             return;
           }
@@ -1659,7 +1684,7 @@ function Workbench() {
               componentId: activeComponent.id,
               compareComponentId: compareComponent?.id,
               position, rangeAnchor, scheme,
-              metric: selectedMetric, plot,
+              metric: selectedMetric, plot: {...plot,reference:pin,showValues},
               showDomains,
               showOverlay,
               createdAt: new Date().toLocaleDateString(),
@@ -1695,6 +1720,10 @@ function Workbench() {
             return;
           }
           if (targetProject.id !== project.id) loadProjectDataset(targetProject);
+          if (bm.plot) {
+            setSavedPin(bm.plot.reference);
+            setShowValues(bm.plot.showValues === true);
+          }
           setSelectedComponentId(bm.componentId);
           setCompareComponentId(compare && areComponentsComparable(component, compare) ? compare.id : '');
           const validAnchor = bm.rangeAnchor && Number.isInteger(bm.rangeAnchor) && bm.rangeAnchor > 0 &&

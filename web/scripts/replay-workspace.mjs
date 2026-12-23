@@ -1,4 +1,5 @@
 /** PR-02. Run from web/ after a normal npm run build. Requires Node 22+, playwright-core and Edge. */
+import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { mkdtemp, rm, readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -14,6 +15,8 @@ const server = await preview({configFile:false, build:{outDir}, preview:{host:'1
 const origin = 'http://127.0.0.1:' + server.httpServer.address().port;
 const profile = await mkdtemp(join(tmpdir(), 'ai-local-replay-'));
 const note = 'Synthetic test only / PR-02';
+const referenceBytes = await readFile(join(outDir,'references/tap2-clinical-stage.aipref.json'));
+const referenceId = createHash('sha256').update(referenceBytes).digest('hex').slice(0,12);
 const checks = [];
 const errors = [];
 async function checkCard(page,menu,label) {
@@ -34,9 +37,12 @@ async function checkCard(page,menu,label) {
   await dialog.getByAltText('Observation card preview').waitFor();
   const labels = await page.evaluate(() => window.readCardLabels());
   assert.doesNotMatch(labels,/Private project note test/);
-  if (label !== 'records') assert.doesNotMatch(labels,/Compare ·|IMGT|KABAT/);
+  if (label === 'unavailable') assert.doesNotMatch(labels,/Active · P|n=664/);
+  if (label !== 'records') assert.doesNotMatch(labels.split('PLOTS')[0],/Compare ·|IMGT|KABAT/);
   const expected = {
     records:['Source: Batch A','1 au'],
+    reference:['Synthetic replay','47 aa','TAP 2 updated protocol','1 missing',referenceId,'Active · P44','n=664'],
+    unavailable:['Synthetic replay','47 aa','Saved reference unavailable','1 missing',referenceId],
     structure:['1N8Z','A:12','No measurement records','Range 10–12','3/3 mapped'],
     combined:['1N8Z','Synthetic check','0 au','1 missing','Replay CSV','Synthetic only','Range 10–12','CALC'],
   };
@@ -57,8 +63,8 @@ async function checkCard(page,menu,label) {
   checks.push(label+' card preview, cancellation and local PNG');
 }
 
-async function withBrowser(run, legacy) {
-  const context = await chromium.launchPersistentContext(profile, {
+async function withBrowser(run, legacy, profilePath = profile) {
+  const context = await chromium.launchPersistentContext(profilePath, {
     channel:'msedge',headless:true,serviceWorkers:'block',viewport:{width:1440,height:900},
   });
   try {
@@ -317,6 +323,93 @@ try {
     assert.match(await page.locator('#projectTitle').innerText(),/2 candidates/);
     checks.push('restart, original project, second copy and missing copy isolated');
   });
+  const reference = JSON.parse(referenceBytes);
+  const dist = reference.distributions.find(d => d.id === 'total-cdr-length');
+  const refProject = {id:'reference-check', title:'Synthetic reference check',subtitle:'Synthetic only',note:'',
+    structures:[],defaultComponentId:'part',defaultPosition:1,
+    candidates:[{id:'a',label:'Example A'},{id:'b',label:'Example B'}],
+    components:['a','b'].map(candidateId => ({id:candidateId === 'a'?'part':'missing',candidateId,
+      label:'Part',kind:'AA',sequence:'MA'})),
+    defaultMetric:dist.metric,
+    measurements:[{id:'r',candidateId:'a',metric:dist.metric,kind:'CALC',unit:dist.unit,
+      conditions:dist.conditions,source:'Synthetic replay',value:47}]};
+  await withBrowser(async (page,menu,saved) => {
+    const temp = page.locator('#tempCompareValue');
+    const warning = page.locator('#referenceWarning');
+    const refPath = '**/references/tap2-clinical-stage.aipref.json';
+    await page.locator('#metric option:checked').filter({hasText:'TAP-2'}).waitFor({state:'attached'});
+    const table = page.locator('.comparison-values');
+    const exportValues = async () => {
+      const [file] = await Promise.all([page.waitForEvent('download'),
+        page.getByRole('button',{name:'Save visible candidate table as TSV'}).click()]);
+      assert.match(file.suggestedFilename(),/-comparison.tsv$/);
+      const [header,row] = (await readFile(await file.path(),'utf8')).split('\r\n');
+      const fields = row.split('\t');
+      return Object.fromEntries(header.split('\t').map((k,i) => [k,fields[i]]));
+    };
+    await page.getByTitle('Compare candidate values and sources').click();
+    await table.locator('.metric-source').click();
+    await table.locator('.comparison-detail').filter({hasText:referenceId}).waitFor();
+    await table.getByRole('button',{name:'Plot Total CDR Length'}).click();
+    await temp.fill('51');
+    await menu(/^Bookmarks…/);
+    await page.getByLabel('Bookmark name').fill('Original cohort');
+    await page.getByRole('button',{name:'Save',exact:true}).click();
+    await page.getByText('Original cohort',{exact:true}).waitFor();
+    await page.keyboard.press('Escape');
+    await page.reload();
+    await saved();
+    assert.equal(await temp.inputValue(),'');
+    await table.locator('.comparison-ref').waitFor();
+    const row = await exportValues();
+    assert.equal(row['Reference version'],reference.dataset.version);
+    assert.equal(row['Reference SHA-256'],createHash('sha256').update(referenceBytes).digest('hex'));
+    assert.equal(row['TAP-2 n'],'664');
+    assert.equal(row['TAP-2 percentile'],'44');
+    await checkCard(page,menu,'reference');
+    checks.push('original TAP version and missing candidate restored without temporary point');
+    await page.route(refPath,route => route.fulfill({status:404,body:''}));
+    await page.reload();
+    await saved();
+    await warning.filter({hasText:'Saved reference unavailable'}).waitFor();
+    assert.equal(await temp.count(),0);
+    assert.equal(await warning.locator('button').count(),0);
+    await table.waitFor();
+    const missing = await exportValues();
+    assert.equal(missing.Value,'47');
+    for (const key of ['TAP-2 percentile','TAP-2 median','TAP-2 n','Reference SHA-256'])
+      assert.equal(missing[key],'');
+    assert.match(missing['Reference warning'],/Saved reference unavailable/);
+    await checkCard(page,menu,'unavailable');
+    checks.push('comparison table to distribution and TSV, missing reference never exports percentiles');
+    await page.unroute(refPath);
+    const changed = structuredClone(reference);
+    changed.distributions[0].members[0].value += 1;
+    await page.route(refPath,route => route.fulfill({json:changed}));
+    await page.reload();
+    await saved();
+    const replace = warning.getByRole('button',{name:/Use installed version/});
+    await replace.waitFor();
+    assert.equal(await temp.count(),0);
+    await replace.click();
+    await page.getByTitle('Compare candidate values and sources').click();
+    await table.waitFor({state:'hidden'});
+    await temp.waitFor();
+    await page.reload();
+    await saved();
+    await temp.waitFor();
+    await menu(/^Bookmarks…/);
+    await page.getByRole('button',{name:'Open',exact:true}).click();
+    await replace.waitFor();
+    assert.equal(await temp.count(),0);
+    await table.waitFor();
+    await page.unroute(refPath);
+    await page.reload();
+    await saved();
+    await temp.waitFor();
+    assert.equal(await warning.count(),0);
+    checks.push('missing and changed package paused, explicit replacement persisted, original bookmark retained');
+  },refProject,join(profile,'reference-test'));
   assert.deepEqual(errors,[]);
   console.log(JSON.stringify({checks,errors}));
 } finally {

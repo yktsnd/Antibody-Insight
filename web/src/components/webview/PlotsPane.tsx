@@ -32,6 +32,10 @@ interface PlotsPaneProps {
   selectedCandidateId: string;
   selectedMetric: string;
   initialView?: PlotView;
+  referenceWarning: string;
+  referenceDigest?: string;
+  replacement?: string;
+  onReplaceReference: () => void;
   onViewChange: (view: PlotView) => void;
   theme: 'light' | 'dark';
   tapReference: TapReferencePackage | null;
@@ -131,7 +135,7 @@ export const PlotsPane: React.FC<PlotsPaneProps> = ({
   project,
   selectedCandidateId,
   selectedMetric,
-  initialView,
+  initialView, referenceWarning, referenceDigest, replacement, onReplaceReference,
   onViewChange,
   theme,
   tapReference,
@@ -826,7 +830,9 @@ export const PlotsPane: React.FC<PlotsPaneProps> = ({
             let ax = cIdx % 2 === 0 ? -58 : 58;
             if (relX < 0.25) ax = 58;
             if (relX > 0.72) ax = -58;
-            const ay = cIdx % 2 === 0 ? -16 : -26;
+            // A single callout can sit beside the pins, clear of the cohort labels.
+            if (clusters.length === 1) ax = relX < 0.5 ? 68 : -68;
+            const ay = clusters.length === 1 ? 12 : cIdx % 2 === 0 ? -16 : -26;
             annotations.push({
               x: anchorX,
               y: basePinY,
@@ -1346,10 +1352,12 @@ export const PlotsPane: React.FC<PlotsPaneProps> = ({
       });
     }
 
+    const singleValue = candSummaries.length <= 4 && candSummaries.every(point =>
+      point.mean === candSummaries[0].mean);
     const showLegend =
       (xAxisMode === 'candidate' &&
         ((plotStyle === 'bar' && rawMode && rawCandidateGroups.length <= 6) ||
-          (plotStyle === 'dist' && candSummaries.length <= 6) ||
+          (plotStyle === 'dist' && !singleValue && candSummaries.length <= 6) ||
           (plotStyle === 'profile' && project.candidates.length <= 6))) ||
       (xAxisMode !== 'candidate' && showTapOverlay);
 
@@ -1488,8 +1496,12 @@ export const PlotsPane: React.FC<PlotsPaneProps> = ({
         selected.length ? ' · '+selected.length+' records' : ' · No record';
       return axis + g.metric + ' · ' + g.label + ' · Active' + value;
     });
+    if (selectedTapVerdict && !profile && activeYContext) {
+      sources.push('Active · P'+selectedTapVerdict.tapClass.percentile+' · n='+activeYContext.sorted.length);
+    }
+    if (referenceWarning) sources.unshift(referenceWarning);
     if (tapReference && (showTapOverlay || profile) && groups.some(g=>g.tap))
-      sources.push(tapReference.dataset.title + ' · ' + tapReference.dataset.version);
+      sources.push([tapReference.dataset.title,tapReference.dataset.version,referenceDigest].filter(Boolean).join(' · '));
     if (tempCompareRaw.trim() && Number.isFinite(Number(tempCompareRaw)) && showTapOverlay &&
         ySortedTap.length && plotStyle === 'dist' && xAxisMode === 'candidate') sources.push('Temporary comparison · ' + tempCompareRaw);
     const png = await Plotly.toImage(el, {format:'png', width:660, height:375});
@@ -1564,9 +1576,10 @@ export const PlotsPane: React.FC<PlotsPaneProps> = ({
           type="button"
           className="btn-ghost"
           onClick={onOpenReference}
-          title="Browse all 5 TAP-2 clinical antibody benchmark distributions (n=664)"
+          disabled={!tapReference}
+          title={referenceWarning || "Browse TAP-2 clinical antibody benchmark distributions"}
         >
-          Ref (664)
+          {tapReference ? "Ref (664)" : "Ref"}
         </button>
         <button
           type="button"
@@ -1580,6 +1593,12 @@ export const PlotsPane: React.FC<PlotsPaneProps> = ({
           onExport={() => void handleExport('svg')} exportLabel="Save plot SVG" />
       </div>
 
+      {referenceWarning && <div role="status" className="text-[11px] px-2 py-1" id="referenceWarning">
+        {referenceWarning}
+        {replacement && <button type="button" className="ml-2" onClick={onReplaceReference}>
+          Use installed version · {replacement}
+        </button>}
+      </div>}
       <div className="strip !mb-1">
         <select
           id="metric"

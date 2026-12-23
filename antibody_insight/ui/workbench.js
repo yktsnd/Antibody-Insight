@@ -1979,7 +1979,12 @@ function prepareReferenceOptions(){
   by("referenceStatus").textContent=messages.join(" · ");
   by("referenceStatus").hidden=!messages.length;
   const compatible=references.filter(r=>referenceFitsAxis(r,metric));
-  const options=[opt("None", ""),...compatible.map(r=>opt(r.label+" · n="+r.n+"/"+r.members_total+" · "+r.dataset.version+(r.conditions===metric.conditions?"":" · conditions differ"),r.key))];
+  const options=[opt("None", ""),...compatible.map(r=>{
+    const duplicate=compatible.some(other=>other!==r&&other.label===r.label&&other.dataset.version===r.dataset.version);
+    const version=r.dataset.version+(duplicate?" · "+r.hash.slice(0,12):"");
+    return opt(r.label+" · n="+r.n+"/"+r.members_total+" · "+version+
+      (r.conditions===metric.conditions?"":" · conditions differ"),r.key);
+  })];
   if(view.referenceDistribution&&!compatible.some(r=>r.key===view.referenceDistribution)){
     options.push(opt(known?"Paused for this metric · "+known.label:"Unavailable reference version · "+view.referenceDistribution.slice(0,12),view.referenceDistribution));
   }
@@ -2797,7 +2802,7 @@ async function drawProfilePlot(){
     by("plotInfo").textContent=[prepared.length+" series",traces.length+"/"+candidates.length+" candidates",coverage]
       .filter(Boolean).join(" · ");
     displayAxes("Metric",layout.xaxis.title.text,0);
-    renderedPlot=traces.length?{traces,layout,session,version,description,candidates:null}:null;
+    renderedPlot=traces.length?{traces,layout,session,version,description,usesReference:tapSeries.length>0,candidates:null}:null;
   });
   await plotDraw;
 }
@@ -2964,6 +2969,7 @@ function drawPlot(){
     if(data){
       const source=data.dataset;
       const description=[data.label,"n="+data.n+" numeric / "+data.members_total+" members · "+data.missing+" missing · "+data.unit,
+        "Version · "+source.version+" · "+selectedReference.hash.slice(0,12),
         "Population · "+data.population,"Method · "+data.conditions,
         "Source · "+source.citation+" DOI "+(source.doi||"not supplied"),
         "License · "+source.license+" · "+source.license_url,
@@ -3993,6 +3999,30 @@ function pcaCardCaption(){
   return ["PCA",...labels,...excluded,"Point status · "+status,groups && "Ward k="+groups].filter(Boolean).join(" / ");
 }
 
+function cardReferenceCaption(){
+  if(view.featureSpace)return "";
+  const picker=by("referenceDistribution"), key=picker.value;
+  if(!key)return "";
+  const selected=project.reference_distributions?.find(item=>item.key===key);
+  const label=picker.selectedOptions[0]?.textContent;
+  if(!selected)return label;
+  const id=selected.hash.slice(0,12);
+  const source=label.includes(id)?label:label+" · "+id;
+  if(view.plotStyle==="profile")return renderedPlot?.usesReference?source:"Project range only";
+  const verdict=by("tapVerdict");
+  const pair=!verdict.hidden&&referenceComparison?.reference?.key===key&&
+    referenceComparison.pairs?.find(row=>row.id===detail?.candidate&&row.included);
+  const rank=pair&&pair.percentile!=null&&referenceComparison.conditions_match?
+    "Active · "+pair.value+" "+selected.unit+" · P"+pair.percentile:"";
+  if(view.plotStyle!=="dist")return rank?source+" · "+rank:"";
+  if(!renderedPlot?.reference||referenceComparison?.reference?.key!==key)return "Reference paused · "+source;
+  const match=referenceComparison.conditions_match;
+  const condition=match?"conditions match":view.includeConditionMismatch?
+    "conditions differ · values only, no percentile":"differing conditions excluded";
+  const temporary=!by("tempCompareLabel").hidden?"Temporary comparison · "+by("tempCompareValue").value:"";
+  return [source,condition,rank,temporary].filter(Boolean).join(" · ");
+}
+
 function cardContent() {
   const panes = ["antibodies","sequences","plots","structures"].map(id=>by(id).getBoundingClientRect());
   if (panes.some(r=>!r.width || !r.height || r.left<0 || r.top<0 ||
@@ -4016,7 +4046,7 @@ function cardContent() {
     !view.featureSpace && view.plotSelection?.candidateIds?.length &&
       ("Plot selection · "+view.plotSelection.candidateIds.length+" of "+project.candidates.length),
     !view.featureSpace && by("referenceScope").textContent,
-    !view.featureSpace && by("referenceDistribution").value && by("referenceDistribution").selectedOptions[0]?.textContent,
+    cardReferenceCaption(),
   ].filter(Boolean).join("   |   ");
   return {session:project.session, ticket, modelTicket, plotTicket, panes, caption,
     width:innerWidth, height:innerHeight};
@@ -4063,6 +4093,7 @@ action("observationCard", async()=>{
     ctx.fillText("Antibody Insight    /    "+new Date().toISOString().slice(0,16).replace("T"," ")+" UTC",16,height+23);
     ctx.fillStyle="#ffffff";ctx.font=font;
     lines.forEach((line,i)=>ctx.fillText(line,16,height+44+19*i));
+    by("cardPreview").alt=state.caption;
     by("cardPreview").src=canvas.toDataURL("image/png");
     by("cardDialog").showModal();
     cardSession=state.session;
@@ -4071,6 +4102,7 @@ action("observationCard", async()=>{
 by("cardDialog").addEventListener("close",()=>{
   cardSession=null;
   by("cardPreview").removeAttribute("src");
+  by("cardPreview").alt="Observation card preview";
 });
 action("saveCard",async()=>{
   if(!cardSession || project?.session!==cardSession)return;

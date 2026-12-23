@@ -21,6 +21,7 @@ export function ComparisonTable({data, color, plotIndex, onPlot, onRecords}: Pro
   const [details,setDetails] = useState<string>();
   if (!data.rows.length) return <p role="status">No measurements for this selection.</p>;
   return <div className="comparison-scroll">
+    {data.warning && <small>{data.warning}</small>}
     <table className="comparison-values" aria-label="Values by candidate and measurement context">
       <thead><tr>
         <th scope="col">Metric</th>
@@ -68,7 +69,10 @@ export function ComparisonTable({data, color, plotIndex, onPlot, onRecords}: Pro
               {candidate.label} · {value.mean} {gravy ? '(Kyte–Doolittle)' : obs.unit} · {value.basis}
               {value.n != null && ' · n='+value.n}{value.sd != null && ' · SD '+value.sd}{value.sem != null && ' · SEM '+value.sem}
             </div>)}
-            {reference && <div>P = percentile in the reference cohort.</div>}
+            {reference && <div>P = percentile in the reference cohort. {data.cohort?.version}
+              {data.cohort?.digest && <span title={data.cohort.digest}> · {data.cohort.digest.slice(0,12)}</span>}
+              {data.cohort?.doi && <div>DOI · {data.cohort.doi}</div>}
+            </div>}
           </td></tr>}
         </tbody>;
       })}

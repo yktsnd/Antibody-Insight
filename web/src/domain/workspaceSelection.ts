@@ -1,8 +1,8 @@
-import { measurementContextKey } from './webviewData';
+import { measurementContextKey, findComparableTapDistribution, groupMeasurementsByContext } from './webviewData';
 import { atlasRole } from './atlasCatalog';
 import { areComponentsComparable } from './sequenceTools';
 import { workspaceKey } from './demoMode';
-import type { MeasureViewMode, NumberingScheme, ProjectDataset } from './webviewTypes';
+import type { TapReferencePackage, MeasureViewMode, NumberingScheme, ProjectDataset } from './webviewTypes';
 
 export interface PlotView {
   // Index of a measurement in the exact serialized dataset, not a metric
@@ -17,7 +17,39 @@ export interface PlotView {
   showTapOverlay: boolean;
 }
 
+export interface ReferencePin {
+  version: string;
+  digest: string;
+}
+
+// Desktop references use the exact .aipref.json bytes as their identity.
+export async function readReference(bytes: ArrayBuffer) {
+  const pkg: TapReferencePackage = JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes));
+  if (!pkg?.dataset?.version?.trim() || !Array.isArray(pkg.distributions) || !pkg.distributions.length ||
+      pkg.distributions.some(d => !d.metric?.trim() || !d.unit?.trim() || !d.kind?.trim() ||
+        !d.conditions?.trim() || !Array.isArray(d.members) || !d.members.length ||
+        d.members.some(m => !Number.isFinite(m.value)))) throw new Error('Invalid reference package');
+  const pin = {version:pkg.dataset.version, digest:await digestBytes(bytes)};
+  return {pkg,pin};
+}
+
+export function validPin(pin: ReferencePin) {
+  return typeof pin?.version === 'string' && Boolean(pin.version.trim()) &&
+    typeof pin.digest === 'string' && /^[0-9a-f]{64}$/.test(pin.digest);
+}
+
+export function sameReference(pin: ReferencePin, installed?: ReferencePin) {
+  return validPin(pin) && pin.version === installed?.version && pin.digest === installed.digest;
+}
+
+export function usesReference(project: ProjectDataset, pkg: TapReferencePackage) {
+  return groupMeasurementsByContext(project.measurements).some(({rows}) =>
+    findComparableTapDistribution(pkg,rows[0].metric,rows));
+}
+
 export interface WorkspaceSelection {
+  reference?: ReferencePin;
+  showValues?: boolean;
   componentId: string;
   compareId: string;
   position: number;
@@ -56,15 +88,18 @@ export async function restoreWorkspaceSelection(
     if (rangeAnchor !== undefined && (!Number.isInteger(rangeAnchor) || rangeAnchor < 1 ||
         rangeAnchor > active.sequence.length || rangeAnchor === position)) return;
     const range = rangeAnchor === undefined ? {} : {rangeAnchor};
+    const table = saved.showValues === true ? {showValues:true} : {};
+    const reference = saved.reference === undefined ? {} :
+      {reference:validPin(saved.reference) ? saved.reference : {version:'',digest:''}};
     if (plot !== undefined && !validPlot(project, plot)) return;
     if (compare && !areComponentsComparable(active, compare)) {
       // Older gallery copies could select the first unrelated chain on import.
       // Keep the verified active residue and plot while dropping that reference.
       if (active.id === compare.id || active.kind !== compare.kind ||
           !(atlasRole(active) || atlasRole(compare))) return;
-      return { componentId, compareId: '', position, scheme, plot, ...range };
+      return { componentId, compareId: '', position, scheme, plot, ...range, ...reference, ...table };
     }
-    return { componentId, compareId, position, scheme, plot, ...range };
+    return { componentId, compareId, position, scheme, plot, ...range, ...reference, ...table };
   } catch {
     // Storage unavailable, corrupt snapshot, or no secure digest: use project defaults.
     return;
@@ -95,6 +130,8 @@ function validPlot(project: ProjectDataset, plot: PlotView) {
 // Bookmarks follow a series through new readings and reordered imports.
 // Keep raw provenance and sequence strings out of bookmark storage.
 export interface BookmarkPlot {
+  reference?: ReferencePin;
+  showValues?: boolean;
   view: PlotView;
   chain: string;
   x: string | null;
@@ -102,7 +139,10 @@ export interface BookmarkPlot {
 }
 
 async function digestKey(key: string) {
-  const bytes = new TextEncoder().encode(key);
+  return digestBytes(new TextEncoder().encode(key).buffer);
+}
+
+async function digestBytes(bytes: ArrayBuffer) {
   const digest = await crypto.subtle.digest('SHA-256', bytes);
   return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2,'0')).join('');
 }

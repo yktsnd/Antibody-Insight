@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import test from 'node:test';
+import { readReference, sameReference, usesReference } from './workspaceSelection';
 import { comparisonRows, comparisonTsv } from './comparisonRows';
 import { createPublicMaturationProject } from './webviewData';
 import type { MeasurementObservation, TapReferencePackage } from './webviewTypes';
@@ -42,4 +43,27 @@ test('different contexts, zero, missing and conflicting records are distinct in 
   assert.ok(text.includes('Experimental\t0\t') && text.includes('\tMissing'));
   assert.ok(text.includes('Multiple or unsupported records') && text.includes("'=unsafe") && text.includes('\t-1\t'));
   assert.deepEqual(comparisonRows({...project,measurements:[]},'c099','c098',ref).rows,[]);
+});
+
+test('Reference identity is byte exact and only comparable rows carry cohort details',async () => {
+  const file = fs.readFileSync('public/references/tap2-clinical-stage.aipref.json');
+  const {pkg,pin} = await readReference(Uint8Array.from(file).buffer);
+  assert.ok(sameReference(pin,pin));
+  assert.ok(!sameReference(pin,undefined));
+  assert.ok(!sameReference(pin,{...pin,version:'Different version'}));
+  const formatted = await readReference(new TextEncoder().encode(JSON.stringify(pkg)+'  ').buffer);
+  assert.ok(!sameReference(pin,formatted.pin));
+  const project = createPublicMaturationProject();
+  assert.ok(usesReference(project,pkg));
+  assert.ok(!usesReference({...project,measurements:[]},pkg));
+  const data = comparisonRows(project,'c099','c098',pkg,pin.digest);
+  const [header,...rows] = comparisonTsv(data).split('\r\n').map(line => line.split('\t'));
+  for (const row of rows) {
+    const matched = Boolean(row[header.indexOf('TAP-2 n')]);
+    assert.equal(row[header.indexOf('Reference SHA-256')],matched ? pin.digest : '');
+    assert.equal(row[header.indexOf('Reference DOI')],matched ? pkg.dataset.doi : '');
+  }
+  const broken = structuredClone(pkg);
+  broken.distributions[0].members[0].value = NaN;
+  await assert.rejects(readReference(new TextEncoder().encode(JSON.stringify(broken)).buffer));
 });

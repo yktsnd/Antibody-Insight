@@ -3,7 +3,7 @@ import type { ProjectDataset, TapReferencePackage } from './webviewTypes';
 
 export const sourceNames = { CALC: 'Calculated', EXP: 'Experimental', REF: 'Reference', EXT: 'External' };
 
-export function comparisonRows(project: ProjectDataset, active: string, other: string | undefined, reference?: TapReferencePackage | null) {
+export function comparisonRows(project: ProjectDataset, active: string, other: string | undefined, reference?: TapReferencePackage | null, digest?: string, warning?: string) {
   const ids = Array.from(new Set([active, other]));
   const columns = ids.flatMap(id => project.candidates.filter(c => c.id === id));
   const indexes = new Map(project.measurements.map((row,i)=>[row,i]));
@@ -25,17 +25,22 @@ export function comparisonRows(project: ProjectDataset, active: string, other: s
       reference: values.length ? { n: values.length, median: quantile(values, 0.5) } : null,
     }];
   }).sort((a,b) => Number(!!b.reference) - Number(!!a.reference));
-  return { columns, rows };
+  const cohort = reference && rows.some(row=>row.reference)
+    ? {version:reference.dataset.version,doi:reference.dataset.doi,digest} : undefined;
+  return { columns, rows, cohort, warning };
 }
 
 export function comparisonTsv(data: ReturnType<typeof comparisonRows>) {
   const lines = [['Candidate ID','Candidate','Metric','Unit','Origin','Value','Basis','n','SD','SEM',
-    'Sample','Conditions','Source','TAP-2 percentile','TAP-2 n','TAP-2 median','Status']];
+    'Sample','Conditions','Source','TAP-2 percentile','TAP-2 n','TAP-2 median','Status',
+    'Reference version','Reference DOI','Reference SHA-256','Reference warning']];
   for (const {obs,cells,reference} of data.rows) {
     for (const {candidate,value,count,rank,samples} of cells) {
       lines.push([candidate.id,candidate.label,obs.metric,obs.unit,sourceNames[obs.kind],
         value?.mean,value?.basis,value?.n,value?.sd,value?.sem,samples,obs.conditions,obs.source,rank?.percentile,
-        reference?.n,reference?.median,value ? 'Available' : count ? 'Multiple or unsupported records' : 'Missing']
+        reference?.n,reference?.median,value ? 'Available' : count ? 'Multiple or unsupported records' : 'Missing',
+        reference ? data.cohort?.version : '',reference ? data.cohort?.doi : '',
+        reference ? data.cohort?.digest : '',data.warning]
         .map(v => v == null ? '' : typeof v === 'number' ? String(v) :
           (/^\s*[=+@-]/.test(v) ? "'" : '') + v.replace(/[\t\r\n]+/g,' ')));
     }

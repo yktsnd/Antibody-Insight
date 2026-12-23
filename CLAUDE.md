@@ -112,6 +112,7 @@ Export/import `.aisnap` JSON files (view state only, no data).
 - Keep PCA feature and measurement selectors opaque. Resolve them locally and validate the calculation and optional Ward group count before restoring the view. See `tests/pca_selection_replay.py`.
 - Share exact distribution and profile selectors as opaque digests. Resolve them against the recipient's installed catalogue before changing state. Never substitute another version. Legacy /2 files without reference selectors clear the local comparison.
 - Web bookmarks use local digests of the active and comparison chains and of each axis context (metric, unit, kind, conditions, source). Row indexes are hints. Resolve both axes before changing the view. Missing contexts leave the workspace unchanged. Keep sequence-only bookmarks usable after the first import. See `web/src/domain/workspaceSelection.ts`.
+- Web views and bookmarks pin the raw reference bytes with SHA-256, matching the desktop package key. If the reference is missing or differs, suppress its ranks across the table, plots and exports. An explicit replacement affects the current workspace only. See `web/scripts/replay-workspace.mjs`.
 - Import verifies project identity. Reject mismatches and legacy /1 snapshots before applying state.
 
 ### ⑤ Drop Zones (Priority 5 — IMPLEMENTED)

@@ -255,7 +255,14 @@ def verify_reference(out, evidence=False):
             expect(page.locator("#status")).to_contain_text("snapshot saved")
             raw = path.with_suffix(".aisnap").read_text(encoding="utf8")
             assert "Synthetic replay" not in raw and dist["conditions"] not in raw and ref not in raw
+            invalid = json.loads(raw)
+            invalid["state"]["referenceDistribution"] = "0" * 64
+            path.with_suffix(".aisnap").write_text(json.dumps(invalid), encoding="utf8")
             page.locator("#referenceDistribution").select_option("")
+            open_project_menu(page, "importSnapshot")
+            expect(page.locator("#status")).to_contain_text("exact reference version is unavailable")
+            expect(page.locator("#referenceDistribution")).to_have_value("")
+            path.with_suffix(".aisnap").write_text(raw, encoding="utf8")
             page.locator("#metric").select_option("AA")
             open_project_menu(page, "importSnapshot")
             expect(page.locator("#status")).to_contain_text("View restored")
@@ -269,6 +276,14 @@ def verify_reference(out, evidence=False):
                 page.locator("#saveCard").click()
                 expect(page.locator("#status")).to_contain_text("card saved")
                 (out / "comparison.png").write_bytes(path.with_suffix(".png").read_bytes())
+            page.locator("#tempCompareValue").fill("51")
+            expect(page.locator("#tempCompareLabel")).to_be_visible()
+            open_project_menu(page, "observationCard")
+            expect(page.locator("#cardDialog")).to_be_visible(timeout=18000)
+            caption = page.locator("#cardPreview").get_attribute("alt")
+            assert package["sha"][:12] in caption and "Temporary comparison · 51" in caption
+            assert "Active · 47 aa · P44" in caption
+            page.keyboard.press("Escape")
             page.locator("#metric").select_option(alternate)
             expect(page.locator("#includeConditionMismatch")).not_to_be_checked()
             page.locator("#includeConditionMismatch").check()
@@ -284,6 +299,12 @@ def verify_reference(out, evidence=False):
             expect(page.locator("#includeConditionMismatch")).to_be_checked()
             expect(page.locator("#plotInfo")).to_contain_text("differing conditions included")
             expect(page.locator("#tempCompareValue")).to_be_hidden()
+            open_project_menu(page, "observationCard")
+            expect(page.locator("#cardDialog")).to_be_visible(timeout=18000)
+            caption = page.locator("#cardPreview").get_attribute("alt")
+            assert "values only, no percentile" in caption and "Temporary comparison" not in caption
+            assert " · P44" not in caption
+            page.keyboard.press("Escape")
             page.wait_for_function("()=>document.getElementById('plot').data?.[1]?.x.join(',')==='53'")
 
         return run(path, out, False, exercise=exercise, observation_exports=True)

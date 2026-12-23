@@ -56,7 +56,10 @@ function shortComponentLabel(label: string): string {
 }
 
 interface AntibodiesPaneProps {
-  startWithValues?: boolean;
+  showValues: boolean;
+  setShowValues: (visible:boolean) => void;
+  referenceDigest?: string;
+  referenceWarning?: string;
   plotIndex?: number;
   onPlotRow: (index:number, reference:boolean) => void;
   project: ProjectDataset;
@@ -81,7 +84,7 @@ export const AntibodiesPane: React.FC<AntibodiesPaneProps> = ({
   project,
   selectedComponentId,
   selectedCandidateId,
-  compareCandidateId, startWithValues, plotIndex, onPlotRow,
+  compareCandidateId, showValues, setShowValues, referenceDigest, referenceWarning, plotIndex, onPlotRow,
   visibleMetrics,
   onPreset,
   theme = 'light',
@@ -191,9 +194,8 @@ export const AntibodiesPane: React.FC<AntibodiesPaneProps> = ({
   };
 
   const metrics = useMemo(() => [...new Set(project.measurements.map(row => row.metric))], [project.measurements]);
-  const [showValues, setShowValues] = useState(!!startWithValues);
-  const comparison = useMemo(() => showValues ? comparisonRows(project, selectedCandidateId, compareCandidateId, tapReference) : null,
-    [showValues, project, selectedCandidateId, compareCandidateId, tapReference]);
+  const comparison = useMemo(() => showValues ? comparisonRows(project, selectedCandidateId, compareCandidateId, tapReference, referenceDigest, referenceWarning) : null,
+    [showValues, project, selectedCandidateId, compareCandidateId, tapReference, referenceDigest, referenceWarning]);
   const presets = {
     developability: metrics.filter(name => /total cdr length|viscosity|thermal stability|sasa|aggrega|\bagg\b|\bKD\b|affinity|IC50|EC50|SAP\b|TAP\b|hydropathy|charge|solubility|\bpI\b/i.test(name)),
     expression: metrics.filter(name => /yield|titer|titre|purity|monomer|endotoxin|expression|recovery/i.test(name)),
