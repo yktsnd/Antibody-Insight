@@ -141,13 +141,22 @@ function Workbench() {
   });
   const [plotGeneration, setPlotGeneration] = useState(0);
   const [projectGeneration, setProjectGeneration] = useState(0);
-  const [selectedComponentId, setSelectedComponentId] = useState(
+  const [rangeAnchor, setRangeAnchor] = useState<number>();
+  const [selectedComponentId, changeComponent] = useState(
     project.defaultComponentId
   );
   const [compareComponentId, setCompareComponentId] = useState<string>(
     project.defaultCompareComponentId ?? ''
   );
-  const [position, setPosition] = useState<number>(project.defaultPosition);
+  const [position, changePosition] = useState<number>(project.defaultPosition);
+  function setSelectedComponentId(id: string) {
+    changeComponent(id);
+    setRangeAnchor(undefined);
+  }
+  function setPosition(next: number, anchor?: number) {
+    changePosition(next);
+    setRangeAnchor(anchor !== next ? anchor : undefined);
+  }
   const [scheme, setScheme] = useState<NumberingScheme>('imgt');
   const [showDomains, setShowDomains] = useState(true);
   const [showOverlay, setShowOverlay] = useState(false);
@@ -321,7 +330,7 @@ function Workbench() {
     setSelectedComponentId(view?.componentId ?? next.defaultComponentId);
     setCompareComponentId(view?.compareId ?? next.defaultCompareComponentId ?? '');
     const defaultComponent = next.components.find(c => c.id === next.defaultComponentId);
-    setPosition(view?.position ?? Math.max(1, Math.min(defaultComponent?.sequence.length ?? 1, next.defaultPosition || 1)));
+    setPosition(view?.position ?? Math.max(1, Math.min(defaultComponent?.sequence.length ?? 1, next.defaultPosition || 1)), view?.rangeAnchor);
     setPlotView(view?.plot);
     const metric = next.measurements[view?.plot?.yRow ?? -1]?.metric ?? next.defaultMetric;
     setSelectedMetric(metric);
@@ -384,9 +393,9 @@ function Workbench() {
   useEffect(() => {
     if (exampleOnly || !projectHydrated) return;
     return rememberWorkspaceSelection(project, {
-      componentId: selectedComponentId, compareId: compareComponent?.id ?? '', position, scheme, plot: plotView,
+      componentId: selectedComponentId, compareId: compareComponent?.id ?? '', position, rangeAnchor, scheme, plot: plotView,
     });
-  }, [projectHydrated, project, selectedComponentId, compareComponent, position, scheme, plotView]);
+  }, [projectHydrated, project, selectedComponentId, compareComponent, position, rangeAnchor, scheme, plotView]);
 
   const referenceIdFor = (next: SequenceComponent) =>
     referenceForComponent(project.components, activeComponent, next, compareComponent)?.id ?? '';
@@ -804,7 +813,7 @@ function Workbench() {
       const image = await observationPng({
         title:project.title,
         candidate:project.candidates.find(c=>c.id===activeComponent.candidateId)?.label ?? 'Unknown candidate',
-        component:activeComponent.label, sequence:activeComponent.sequence, position,
+        component:activeComponent.label, sequence:activeComponent.sequence, position, rangeAnchor,
         numbering:activeNumbered ? scheme.toUpperCase()+' '+activeNumbered.schemePos+' · '+activeNumbered.region : '',
         compare:compareComponent && [project.candidates.find(c=>c.id===compareComponent.candidateId)?.label,
           compareComponent.label].filter(Boolean).join(' / '),
@@ -1205,6 +1214,7 @@ function Workbench() {
                   compareComponent={compareComponent}
                   alignRequest={alignRequest}
                   position={position}
+                  rangeAnchor={rangeAnchor}
                   scheme={scheme}
                   theme={theme}
                   showDomains={showDomains}
@@ -1282,6 +1292,7 @@ function Workbench() {
                   component={activeComponent}
                   compareComponent={compareComponent}
                   position={position}
+                  rangeAnchor={rangeAnchor}
                   scheme={scheme}
                   theme={theme}
                   showOverlay={showOverlay}
@@ -1629,7 +1640,7 @@ function Workbench() {
               projectId: project.id,
               componentId: activeComponent.id,
               compareComponentId: compareComponent?.id,
-              position,
+              position, rangeAnchor, scheme,
               metric: selectedMetric,
               showDomains,
               showOverlay,
@@ -1660,7 +1671,11 @@ function Workbench() {
           if (targetProject.id !== project.id) loadProjectDataset(targetProject);
           setSelectedComponentId(bm.componentId);
           setCompareComponentId(compare && areComponentsComparable(component, compare) ? compare.id : '');
-          setPosition(Math.max(1, Math.min(component.sequence.length || 1, bm.position || 1)));
+          const validAnchor = bm.rangeAnchor && Number.isInteger(bm.rangeAnchor) && bm.rangeAnchor > 0 &&
+            bm.rangeAnchor <= component.sequence.length && bm.position >= 1 && bm.position <= component.sequence.length;
+          setPosition(Math.max(1, Math.min(component.sequence.length || 1, bm.position || 1)),
+            validAnchor ? bm.rangeAnchor : undefined);
+          if (bm.scheme === 'imgt' || bm.scheme === 'kabat') setScheme(bm.scheme);
           setSelectedMetric(targetProject.measurements.some((row) => row.metric === bm.metric)
             ? bm.metric
             : targetProject.defaultMetric);

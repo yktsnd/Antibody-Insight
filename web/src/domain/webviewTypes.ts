@@ -161,6 +161,8 @@ export interface BookmarkItem {
   componentId: string;
   compareComponentId?: string;
   position: number;
+  rangeAnchor?: number;
+  scheme?: NumberingScheme;
   metric: string;
   showDomains: boolean;
   showOverlay: boolean;

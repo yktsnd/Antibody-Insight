@@ -4000,6 +4000,8 @@ function cardContent() {
     project.title,
     detail && owner(detail.candidate)+" / "+detail.label,
     detail && (by("activeContext").querySelector(".studio-context-position")?.textContent || "Position "+view.position),
+    activeSequenceRange() && !by("coordinate").textContent.includes("Range ") &&
+      ("Sequence range "+view.sequenceRange.start+"–"+view.sequenceRange.end),
     detail?.observed_ca_only && "Sequence · observed Cα only",
     coordinates && coordinates.filename+" · "+coordinates.origin,
     by("coordinate").textContent,
@@ -4077,7 +4079,7 @@ action("saveCard",async()=>{
   }finally{by("saveCard").disabled=false;}
 });
 const pcaSnapshotFields=["featureSpace","featureSpaceAxes","featureSpaceStatus","featureSpaceClusterCount"];
-const snapshotViewFields=["component","reference","model","position","style","structureColor",
+const snapshotViewFields=["component","reference","model","position","sequenceRange","numberingScheme","style","structureColor",
   "plotStyle","measureView","metric","xMetric","referenceDistribution","profileReferenceKey",
   "profileScope","plotBars","plotSelection","includeConditionMismatch"];
 action("exportSnapshot",async()=>{
@@ -4085,6 +4087,7 @@ action("exportSnapshot",async()=>{
   if(view.featureSpace && !renderedPlot?.featureSpace)
     throw new Error("Wait for a valid PCA plot before sharing.");
   const state=Object.fromEntries(snapshotViewFields.filter(key=>Object.hasOwn(view,key)).map(key=>[key,view[key]]));
+  state.numberingScheme=view.numberingScheme||"imgt";
   if(view.featureSpace){
     for(const key of pcaSnapshotFields)state[key]=view[key];
     // Hidden reference overlays and matrix filters are not part of a PCA plot.
@@ -4106,6 +4109,8 @@ action("importSnapshot",async()=>{
     if(key&&!project.reference_distributions.some(item=>item.key===key))
       throw new Error("Refresh the local reference catalogue before restoring this view.");
   }
+  // A single-position snapshot must not inherit a local range or linked selection.
+  Object.assign(view,{sequenceRange:null,alignmentWindow:null,featureSelection:null,codingLink:null});
   // A legacy snapshot has no reference selection. Never inherit a recipient's cohort.
   Object.assign(view,{referenceDistribution:"",profileReferenceKey:"",profileScope:"tap",
     includeConditionMismatch:false,plotSelection:null,matrixSelection:null,featureSpace:false,
@@ -4118,7 +4123,11 @@ action("importSnapshot",async()=>{
   drawTree();drawSequence();clearModel();
   await axes;
   if(project?.session!==session)return;
-  if(state.component)await select(state.component,true,state.position);
+  if(state.component){
+    await select(state.component,true,state.position);
+    if(project?.session!==session||detail?.id!==state.component)return;
+    if(state.sequenceRange)setSequenceRange(state.sequenceRange.start,state.sequenceRange.end,state.position);
+  }
   else await drawPlot();
   await save();
   const active=by("tree").querySelector('.component-row[data-selected="true"]');

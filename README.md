@@ -71,7 +71,11 @@ Clone the repository or choose **Code → Download ZIP** on GitHub. Extract the 
 
 **Menu → Observation card…** previews the four docked panes and a caption with the selection, source and time. Review visible sequences, file names and values before saving a PNG. **Share view…** saves a separate `.aisnap` for a colleague with the same project data. **Restore view…** returns to the selection while keeping newer notes. Install the same reference version to restore a distribution. Older snapshots without a reference selection clear the local comparison. Temporary values stay local.
 
-**Share a PCA view.** Hover over a point to see which component it opens. Choose **Share view…** after the plot appears. A colleague with a matching project and a desktop build that supports v3 snapshots can restore the selected features, measurement indicator and Ward group count. The app recomputes the plot locally. The snapshot omits feature values and scores. Other views still use v2.
+**Share a PCA view.** Hover over a point to see which component it opens. Choose **Share view…** after the plot appears. A colleague with a matching project and a desktop build that supports v3 snapshots can restore the selected features, measurement indicator and Ward group count. The app recomputes the plot locally. The snapshot omits feature values and scores. Single-position views without PCA still use v2.
+
+**Follow a range.** On desktop, drag across the sequence and choose **Share view…**. Both computers need a matching project and v4 support for ranges, including ranges on PCA views. The last residue you touched stays in focus. Click one residue to clear the range before sharing a reply.
+
+In the editable Web workspace, click the first residue and Shift-click the last, or extend the selection with Shift and the arrow keys. Check the mapped count in Structures. Save a bookmark to revisit the range in this browser or export an observation card for a colleague. Desktop view files and Web bookmarks are separate.
 
 **Menu → New from structure…** starts a separate `.ais` from one of the ten [structure examples](docs/structure-examples.md). Choose a new filename, then use **Import** to add your own records. Sequence positions count residues with observed Cα coordinates. Check the author chain and residue number in Structures.
 

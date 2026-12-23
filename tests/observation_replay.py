@@ -90,7 +90,7 @@ def verify_handoff(out, evidence=False):
             expect(page.locator(".studio-context-position")).to_contain_text(f"Computed IMGT {position} · FR1")
             expect(page.locator("#coordinate")).to_contain_text(
                 f"Chain A · {position} · sequence {position}", timeout=20000)
-            expect(page.locator(f'[title="Active position {position}"][aria-pressed=true]')).to_have_text(residue)
+            expect(page.locator(f'[data-base="{position}"][aria-pressed=true]')).to_have_text(residue)
             expect(page.locator("#metric option:checked")).to_contain_text(metric)
             result.setdefault("positions", []).append({
                 "chain": page.locator("#coordinate").inner_text(), "residue": residue,
@@ -106,7 +106,16 @@ def verify_handoff(out, evidence=False):
             open_project_menu(page, "exportSnapshot")
             expect(page.locator("#status")).to_contain_text("snapshot saved")
             raw = path.with_suffix(".aisnap").read_text(encoding="utf8")
-            assert json.loads(raw)["state"]["position"] == position
+            shared = json.loads(raw)
+            assert shared["state"]["position"] == position
+            assert shared["state"]["numberingScheme"] == "imgt"
+            if position == 12:
+                assert shared["schema"].endswith("/4")
+                assert shared["state"]["sequenceRange"] == {
+                    "component":shared["state"]["component"],"start":10,"end":12}
+            else:
+                assert shared["schema"].endswith("/2")
+                assert "sequenceRange" not in shared["state"]
             for private in ("Recipient draft", "Trastuzumab", "1N8Z", "Replay CSV", metric, path.name):
                 assert private not in raw
 
@@ -121,7 +130,13 @@ def verify_handoff(out, evidence=False):
                 has_text=metric).first.inner_text())
             page.locator("#tree .part").filter(has_text="Light · A").click()
             expect(page.locator("#coordinate")).to_contain_text("Chain A", timeout=20000)
-            move(page, 12)
+            cells = page.locator("#sequenceBody .base")
+            cells.nth(9).hover()
+            page.mouse.down()
+            cells.nth(11).hover()
+            page.mouse.up()
+            check(page, 12)
+            expect(page.locator("#coordinate")).to_contain_text("Range 10–12 · 3/3")
             send(page, sender, 12)
 
         def reply(page, pid):
@@ -130,7 +145,14 @@ def verify_handoff(out, evidence=False):
             page.locator("#noteText").fill("Recipient draft")
             page.locator("#saveNote").click()
             expect(page.locator("#noteDialog")).to_be_hidden()
+            # The recipient is using a different numbering scheme and another chain.
+            page.locator("#numberingToggle").click()
+            page.get_by_label("Numbering scheme", exact=True).select_option("kabat")
+            page.locator("#numberingToggle").click()
+            expect(page.locator(".studio-context-position")).to_contain_text("KABAT")
             receive(page, 12)
+            expect(page.locator("#coordinate")).to_contain_text("Range 10–12 · 3/3")
+            expect(page.locator('.base[data-range-selected="true"]')).to_have_count(3)
             open_project_menu(page, "note")
             expect(page.locator("#noteText")).to_have_value("Recipient draft")
             page.keyboard.press("Escape")
@@ -146,7 +168,10 @@ def verify_handoff(out, evidence=False):
         def finish(page, pid):
             expect(page.locator("#coordinate")).to_contain_text("Chain A", timeout=20000)
             check(page, 12)
+            expect(page.locator("#coordinate")).to_contain_text("Range 10–12 · 3/3")
             receive(page, 13)
+            expect(page.locator("#coordinate")).not_to_contain_text("Range")
+            expect(page.locator('.base[data-range-selected="true"]')).to_have_count(0)
             open_project_menu(page, "note")
             expect(page.locator("#noteText")).to_have_value(
                 "PDB 1N8Z · Residues with observed Cα only. Gaps are not filled.\nhttps://www.rcsb.org/structure/1N8Z")
@@ -175,7 +200,7 @@ def verify_number_jump(out, evidence=False):
                 page.locator("#pos").press("Tab")
                 coord = page.locator("#coordinate")
                 expect(coord).to_contain_text(f"Chain B · {key} · sequence {position}")
-                expect(page.locator(f'[title="Active position {position}"][aria-pressed=true]')).to_have_text(aa)
+                expect(page.locator(f'[data-base="{position}"][aria-pressed=true]')).to_have_text(aa)
                 if position == 1:
                     expect(coord).not_to_contain_text("PDB numbering")
                     continue

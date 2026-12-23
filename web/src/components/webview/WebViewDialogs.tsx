@@ -879,7 +879,7 @@ export const WebViewDialogs: React.FC<WebViewDialogsProps> = ({
                     <div>
                       <div className="font-semibold">{b.name}</div>
                       <div className="text-[11px] text-[var(--secondary)]">
-                        pos {b.position} · {b.metric} · {b.createdAt}
+                        pos {b.position}{b.rangeAnchor ? ' · Range '+Math.min(b.rangeAnchor,b.position)+'–'+Math.max(b.rangeAnchor,b.position) : ''} · {b.metric} · {b.createdAt}
                       </div>
                     </div>
                     <div className="flex gap-1">

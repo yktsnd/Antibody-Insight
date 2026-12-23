@@ -11,6 +11,7 @@ interface Observation {
   component: string;
   sequence: string;
   position: number;
+  rangeAnchor?: number;
   numbering: string;
   compare?: string;
   plot: PanelImage;
@@ -82,12 +83,17 @@ export async function observationPng(data: Observation): Promise<string> {
   text('SEQUENCES',752,header+33,16,teal,true);
   const {sequence,position} = data;
   if (sequence[position-1]) {
-    text(sequence[position-1]+position + (data.numbering ? '   ·   '+data.numbering : ''),752,header+73,23,ink,true);
-    const start = Math.max(0,Math.min(position-11,sequence.length-21));
+    const lo = Math.min(position,data.rangeAnchor ?? position);
+    const hi = Math.max(position,data.rangeAnchor ?? position);
+    const range = data.rangeAnchor ? ' · Range '+lo+'–'+hi : '';
+    text(sequence[position-1]+position + range + (data.numbering ? '   ·   '+data.numbering : ''),752,header+73,23,ink,true);
+    const center = hi-lo < 21 ? Math.floor((lo+hi)/2) : position;
+    const start = Math.max(0,Math.min(center-11,sequence.length-21));
+    if (hi-lo >= 21) text('Showing '+(start+1)+'–'+(start+21),752,header+151,15,muted);
     for (const [i,letter] of Array.from(sequence.slice(start,start+21)).entries()) {
       const active = i+start+1 === position;
       const x = 752+i*30;
-      rect(x,header+93,28,36,active ? teal : '#edf3f6');
+      rect(x,header+93,28,36,active ? teal : i+start+1 >= lo && i+start+1 <= hi ? '#a9e5df' : '#edf3f6');
       text(letter,x+6,header+119,19,active ? '#fff' : ink,true);
     }
   } else text('No residue selected',752,header+79,21,muted);

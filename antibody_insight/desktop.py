@@ -268,10 +268,9 @@ class Desktop:
                 state = json.loads(state_json) if isinstance(state_json, str) else state_json
             except (TypeError, json.JSONDecodeError) as exc:
                 raise ValueError("Invalid view state.") from exc
-            document = {"schema": snapshot.SCHEMA, "projectFingerprint": snapshot.project_fingerprint(path),
-                        "state": self._snapshot_state(state, path)}
-        if document["state"].get("featureSpace"):
-            document["schema"] = snapshot.PCA_SCHEMA
+            validated = self._snapshot_state(state, path)
+            document = {"schema": snapshot.schema_for(validated), "projectFingerprint": snapshot.project_fingerprint(path),
+                        "state": validated}
         dest = self._choose(save=True, types=("Antibody Insight Snapshot (*.aisnap)",),
                             name="Workspace view.aisnap")
         if not dest:
@@ -302,12 +301,12 @@ class Desktop:
             document = json.loads(raw.decode("utf-8-sig"))
         except (UnicodeDecodeError, json.JSONDecodeError) as exc:
             raise ValueError("Invalid snapshot file.") from exc
-        if not isinstance(document, dict) or document.get("schema") not in (snapshot.SCHEMA, snapshot.PCA_SCHEMA):
+        if not isinstance(document, dict) or document.get("schema") not in (snapshot.SCHEMA, snapshot.PCA_SCHEMA, snapshot.RANGE_SCHEMA):
             raise ValueError("This file is not an Antibody Insight snapshot.")
         with self._lock:
             self._check(session)
             state = document.get("state")
-            if not isinstance(state, dict) or (state.get("featureSpace") is True) != (document["schema"] == snapshot.PCA_SCHEMA):
+            if not isinstance(state, dict) or snapshot.schema_for(state) != document["schema"]:
                 raise ValueError("Invalid snapshot view type.")
             if document.get("projectFingerprint") != snapshot.project_fingerprint(path):
                 raise ValueError("This snapshot belongs to a different or modified project.")

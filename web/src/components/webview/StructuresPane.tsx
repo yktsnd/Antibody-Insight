@@ -39,6 +39,7 @@ interface StructuresPaneProps {
   component: SequenceComponent;
   compareComponent?: SequenceComponent;
   position: number;
+  rangeAnchor?: number;
   scheme: NumberingScheme;
   theme: 'light' | 'dark';
   showOverlay: boolean;
@@ -113,7 +114,7 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
   project,
   component,
   compareComponent,
-  position,
+  position, rangeAnchor,
   scheme,
   theme,
   showOverlay,
@@ -317,6 +318,15 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
     return substitutions;
   }, [alignment]);
 
+  const mappedRange = useMemo(() => {
+    if (!rangeAnchor || !primaryMapping) return null;
+    const lo = Math.min(position,rangeAnchor), hi = Math.max(position,rangeAnchor);
+    const keys = new Set<string>();
+    for (const [index,key] of primaryMapping.seqPosToResiKey) {
+      if (index >= lo && index <= hi) keys.add(key);
+    }
+    return {keys,label:'Range '+lo+'–'+hi+' · '+keys.size+'/'+(hi-lo+1)+' mapped'};
+  }, [rangeAnchor,position,primaryMapping]);
   const activeResiKey = primaryMapping?.seqPosToResiKey.get(position);
   const activeStructureResidue = activeResiKey && primaryBinding
     ? parsedPrimary?.residuesByChain[primaryBinding.chain]?.find(r => r.resiKey === activeResiKey)
@@ -530,6 +540,13 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
       }
     }
 
+    if (mappedRange?.keys.size) {
+      viewer.addStyle({model:0,chain:primaryBinding.chain,predicate: (atom: $3Dmol.AtomSpec) => {
+        const key = atomResidueKey(atom);
+        return key !== activeResiKey && mappedRange.keys.has(key);
+      }}, {stick:{radius:0.17,color:'#14978d'}});
+    }
+
     // Highlight active residue with crisp sticks + sphere
     if (activeResiKey) {
         viewer.addStyle(
@@ -590,6 +607,7 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
     superposition,
     compareBinding,
     activeResiKey,
+    mappedRange,
     primaryMapping,
     showMutations,
     diffPositions,
@@ -733,7 +751,7 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
     const origin = structureContext || primaryBinding.label + ' · ' +
       structureOriginLabel(primaryBinding) + ' · No mapped residue';
     const overlay = showOverlay && compLayout === 'overlay' && superposition && compareBinding;
-    const caption = [origin, primaryBinding.sourceNote,
+    const caption = [origin, mappedRange?.label, primaryBinding.sourceNote,
       overlay && 'Overlay · ' + overlay.label + ' · ' + structureOriginLabel(overlay),
       showOverlay && compLayout !== 'overlay' && 'Primary view only'].filter(Boolean).join(' / ');
     return {png:viewer.pngURI(), caption};
@@ -1009,6 +1027,7 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
           {/* Floating Active Coordinate Readout */}
           {primaryBinding && primaryPdbText && (
             <div id="structureContext" role="status" aria-live="polite" className={`mol-coord-pill ${colorScale ? 'with-color-scale' : ''}`}>
+              {mappedRange && <span>{mappedRange.label} · </span>}
               {activeResiKey ? (
                 <>
                   <strong>

@@ -85,7 +85,7 @@ const sample = createSyntheticExampleProject();
 test('Reload requires the exact dataset, not just a reusable project or component ID', async () => {
   const plot = { plotStyle: 'dist', measureMode: 'SD', profileScope: 'all', logX: false, logY: false,
     showTapOverlay: true, xRow: -1, yRow: 2 };
-  const selection = { componentId: 'ex-b-pep', compareId: 'ex-a-pep', position: 2, scheme: 'imgt', plot };
+  const selection = { componentId: 'ex-b-pep', compareId: 'ex-a-pep', position: 2, rangeAnchor: 1, scheme: 'imgt', plot };
   const raw = JSON.stringify({ digest: await workspaceIdentity(sample), ...selection });
   const stored = { getItem: () => raw };
   assert.deepEqual(await restoreWorkspaceSelection(structuredClone(sample), stored), selection);
@@ -100,6 +100,7 @@ test('Reload requires the exact dataset, not just a reusable project or componen
 test('Missing or corrupt selection, invalid position, mismatched reference or invalid axis uses project defaults', async () => {
   const view = { digest: await workspaceIdentity(sample), componentId: 'ex-b-pep', compareId: 'ex-a-pep', position: 1, scheme: 'imgt' };
   for (const patch of [
+    { rangeAnchor: 1 }, { rangeAnchor: 0 }, { rangeAnchor: 1.5 }, { rangeAnchor: 1000 },
     { componentId: 'missing' }, { position: 0 }, { position: 1000 }, { position: 1.5 },
     { compareId: 'ex-b-pep' }, { compareId: 'ex-a-rep' }, { plot: { yRow: 1000 } },
   ]) {

@@ -20,6 +20,7 @@ export interface WorkspaceSelection {
   componentId: string;
   compareId: string;
   position: number;
+  rangeAnchor?: number;
   scheme: NumberingScheme;
   plot?: PlotView;
 }
@@ -52,6 +53,10 @@ export async function restoreWorkspaceSelection(
     if (!active || !Number.isInteger(position) || position < 1 || position > Math.max(1, active.sequence.length) ||
         (compareId !== '' && !compare) ||
         (scheme !== 'imgt' && scheme !== 'kabat')) return;
+    const { rangeAnchor } = saved;
+    if (rangeAnchor !== undefined && (!Number.isInteger(rangeAnchor) || rangeAnchor < 1 ||
+        rangeAnchor > active.sequence.length || rangeAnchor === position)) return;
+    const range = rangeAnchor === undefined ? {} : {rangeAnchor};
     const validRow = (i: number) => Number.isInteger(i) && i >= 0 && i < project.measurements.length;
     if (plot && ((!validRow(plot.yRow) && !(plot.yRow === -1 && !project.measurements.length)) ||
         (plot.xRow !== -1 && (!validRow(plot.xRow) ||
@@ -64,9 +69,9 @@ export async function restoreWorkspaceSelection(
       // Keep the verified active residue and plot while dropping that reference.
       if (active.id === compare.id || active.kind !== compare.kind ||
           !(atlasRole(active) || atlasRole(compare))) return;
-      return { componentId, compareId: '', position, scheme, plot };
+      return { componentId, compareId: '', position, scheme, plot, ...range };
     }
-    return { componentId, compareId, position, scheme, plot };
+    return { componentId, compareId, position, scheme, plot, ...range };
   } catch {
     // Storage unavailable, corrupt snapshot, or no secure digest: use project defaults.
     return;

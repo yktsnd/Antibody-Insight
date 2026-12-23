@@ -37,7 +37,7 @@ async function checkCard(page,menu,label) {
   if (label !== 'records') assert.doesNotMatch(labels,/Compare ·|IMGT|KABAT/);
   const expected = {
     records:['Source: Batch A','1 au'],
-    structure:['1N8Z','A:12','No measurement records'],
+    structure:['1N8Z','A:12','No measurement records','Range 10–12','3/3 mapped'],
     combined:['1N8Z','Synthetic check','0 au','1 missing'],
   };
   for (const text of expected[label]) assert.ok(labels.includes(text),text);
@@ -185,6 +185,34 @@ try {
     copyUrl = page.url();
     assert.equal(await page.getByLabel('Active sequence',{exact:true}).inputValue(),'atlas-1N8Z-A');
     await page.locator('.wv-footer').filter({hasText:'A:12'}).waitFor();
+    const cell = pos => page.locator('[data-sequence-cell="'+pos+'"]').first();
+    const range = page.locator('.sequence-range-readout');
+    const checkRange = async () => {
+      await range.filter({hasText:'10–12'}).waitFor();
+      await page.locator('#structureContext').filter({hasText:'3/3 mapped'}).waitFor();
+      assert.equal(await page.locator('.is-range-selected').count(),3);
+      await page.locator('.wv-footer').filter({hasText:'A:12'}).waitFor();
+    };
+    await cell(10).click();
+    await cell(12).click({modifiers:['Shift']});
+    await checkRange();
+    await menu(/^Bookmarks…/);
+    await page.getByLabel('Bookmark name').fill('Check local span');
+    await page.getByRole('button',{name:'Save',exact:true}).click();
+    await page.getByText('Check local span',{exact:true}).waitFor();
+    await page.keyboard.press('Escape');
+    await page.reload();
+    await saved();
+    await checkRange();
+    await cell(13).click();
+    await range.waitFor({state:'hidden'});
+    await cell(13).press('Shift+ArrowLeft');
+    await range.filter({hasText:'12–13'}).waitFor();
+    await page.locator('#structureContext').filter({hasText:'2/2 mapped'}).waitFor();
+    await menu(/^Bookmarks…/);
+    await page.getByRole('button',{name:'Open',exact:true}).click();
+    await checkRange();
+    checks.push('range follows 1N8Z after reload, single selection and bookmark restore');
     await checkCard(page,menu,'structure');
     if(process.env.STARTER_EVIDENCE) await page.screenshot({path:process.env.STARTER_EVIDENCE});
     await page.getByRole('button',{name:'Import data',exact:true}).click();
@@ -208,6 +236,7 @@ try {
     assert.doesNotMatch(await page.locator('.wv-footer').innerText(),/vs|IMGT|KABAT/);
     assert.ok(await page.locator('#modeAlignBtn').isDisabled());
     checks.push('no heavy, target or untyped reference for light A');
+    await range.waitFor({state:'hidden'});
     await checkCard(page,menu,'combined');
     checks.push('created editable structure copy and imported synthetic FASTA');
   });

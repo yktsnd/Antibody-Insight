@@ -92,7 +92,8 @@ interface SequencesPaneProps {
   alignRequest?: number;
   isMaximized: boolean;
   interfaceSeqPositions?: number[];
-  onChangePosition: (pos: number) => void;
+  rangeAnchor?: number;
+  onChangePosition: (pos: number, anchor?: number) => void;
   onSelectComponent?: (compId: string, alignedPosition?: number) => void;
   onChangeCompare: (compId: string) => void;
   onSwapCompare?: (pos: number) => void;
@@ -117,7 +118,7 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
   alignRequest,
   isMaximized,
   interfaceSeqPositions,
-  onChangePosition,
+  onChangePosition, rangeAnchor,
   onSelectComponent,
   onChangeCompare,
   onSwapCompare,
@@ -146,7 +147,7 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
   );
   const [userSetZoom, setUserSetZoom] = useState(false);
   const [aaColorMode, setAaColorMode] = useState<AaColorMode>('cdrs');
-  const [residueRange, setResidueRange] = useState<{ anchor: number; end: number } | null>(null);
+  const residueRange = rangeAnchor ? { anchor: rangeAnchor, end: position } : null;
   const keyboardFocusPending = useRef(false);
   useEffect(() => {
     if (alignRequest && alignRequest > 0) {
@@ -428,12 +429,10 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
   const activeResidue = component.sequence[position - 1] ?? '';
 
   useEffect(() => {
-    setResidueRange(null);
     keyboardFocusPending.current = false;
   }, [component.id]);
 
   useEffect(() => {
-    setResidueRange(range => range && range.end !== position ? null : range);
     if (!keyboardFocusPending.current) return;
     keyboardFocusPending.current = false;
     seqBodyRef.current?.querySelector<HTMLButtonElement>(`[data-sequence-cell="${position}"]`)?.focus({ preventScroll: true });
@@ -567,12 +566,10 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
     if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
       e.preventDefault();
       const next = Math.max(1, Math.min(component.sequence.length, position + (e.key === 'ArrowLeft' ? -1 : 1)));
-      if (e.shiftKey) setResidueRange(range => ({ anchor: range?.anchor ?? position, end: next }));
-      else setResidueRange(null);
       setGapFocus(null);
       if (next !== position) {
         keyboardFocusPending.current = true;
-        onChangePosition(next);
+        onChangePosition(next, e.shiftKey ? rangeAnchor ?? position : undefined);
       }
     } else if (e.key === '[') {
       e.preventDefault();
@@ -1428,8 +1425,7 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
                               disabled={!pos}
                               onClick={(e) => {
                                 setGapFocus(null);
-                                setResidueRange(e.shiftKey ? { anchor: residueRange?.anchor ?? position, end: pos } : null);
-                                onChangePosition(pos);
+                                onChangePosition(pos, e.shiftKey ? rangeAnchor ?? position : undefined);
                               }}
                             >
                               {ch}

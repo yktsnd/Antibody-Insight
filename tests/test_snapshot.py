@@ -185,3 +185,27 @@ def test_pca_snapshot_is_opaque_and_rejects_incompatible_settings(tmp_path):
     default = dict(state, featureSpaceStatus="__any_measured__", featureSpaceClusterCount=None)
     app.export_snapshot("session", default)
     assert app.import_snapshot("session")["state"] == default
+
+def test_snapshot_range_tracks_component_and_preserves_active_position(tmp_path):
+    path, share = tmp_path / "range.ais", tmp_path / "range.aisnap"
+    make_project(path)
+    app = desktop_for(path, share)
+    component = "2" * 32
+    span = dict(component=component, start=1, end=4)
+    state = dict(component=component, position=3, sequenceRange=span, numberingScheme="kabat")
+    app.export_snapshot("session", dict(state, sequenceRange=dict(span, private="secret")))
+    doc = json.loads(share.read_text(encoding="utf8"))
+    assert doc["schema"] == snapshot.RANGE_SCHEMA
+    assert doc["state"] == state
+    assert app.import_snapshot("session")["state"] == state
+    for patch in (dict(start=0), dict(start=4), dict(start=True), dict(end=4.5), dict(end=2),
+                  dict(end=5), dict(component="f" * 32)):
+        bad = dict(state, sequenceRange=span | patch)
+        with pytest.raises(ValueError, match="range"):
+            app.export_snapshot("session", bad)
+        share.write_text(json.dumps(dict(doc, state=bad)), encoding="utf8")
+        with pytest.raises(ValueError, match="range"):
+            app.import_snapshot("session")
+    share.write_text(json.dumps(dict(doc, schema=snapshot.SCHEMA)), encoding="utf8")
+    with pytest.raises(ValueError, match="view type"):
+        app.import_snapshot("session")

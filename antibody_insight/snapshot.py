@@ -8,7 +8,16 @@ from . import project
 
 SCHEMA = "antibody-insight-snapshot/2"
 PCA_SCHEMA = "antibody-insight-snapshot/3"
+RANGE_SCHEMA = "antibody-insight-snapshot/4"
+
+
+def schema_for(state):
+    if state.get("sequenceRange") is not None:
+        return RANGE_SCHEMA
+    return PCA_SCHEMA if state.get("featureSpace") is True else SCHEMA
+
 ENUMS = {
+    "numberingScheme": {"imgt", "kabat"},
     "style": {"Stick", "Cartoon", "Sphere", "Surface"},
     "structureColor": {"default", "sap", "hydropathy", "positionMetric"},
     "plotStyle": {"bar", "dist", "box", "profile"},
@@ -98,6 +107,18 @@ def allowed_state(state, path, importing=False, *, reference_keys=()):
     position = state.get("position")
     if type(position) is int and 1 <= position <= 10_000_000:
         result["position"] = position
+    span = state.get("sequenceRange")
+    if span is not None:
+        component = result.get("component")
+        if not component or not isinstance(span, dict) or span.get("component") != component:
+            raise ValueError("Snapshot range does not match the selected component.")
+        start, end = span.get("start"), span.get("end")
+        with project.connection(path) as db:
+            length = db.execute("SELECT length(seq) FROM component WHERE id=?", (component,)).fetchone()[0]
+        if not (type(start) is int and type(end) is int and "position" in result
+                and 1 <= start < end <= length and start <= position <= end):
+            raise ValueError("Invalid snapshot sequence range.")
+        result["sequenceRange"] = dict(component=component, start=start, end=end)
     for key, choices in ENUMS.items():
         value = state.get(key)
         if isinstance(value, str) and value in choices:
