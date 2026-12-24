@@ -22,6 +22,16 @@ def load_detail(path):
             "hash": "a" * 64}, feature_index
 
 
+def test_missing_profiles_leave_annotated_cds_available_for_rna(monkeypatch, tmp_path):
+    detail, index = load_detail(FIXTURES / "cds_plus.gb")
+    monkeypatch.setattr(codon_metrics, "REFERENCE_PATH", tmp_path / "absent.json")
+    option = next(o for o in desktop.metric_feature_options(detail) if o["index"] == index)
+    assert not option["available"] and "not included" in option["reason"]
+    assert option["rna_available"]
+    with pytest.raises(ValueError, match="not included"):
+        codon_metrics.reference("human")
+
+
 def test_cai_matches_biopython_sharp_li_for_complete_synonymous_reference():
     table = CodonTable.unambiguous_dna_by_id[1]
     codons = list(table.forward_table)

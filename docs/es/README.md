@@ -4,9 +4,10 @@
     <img width="390" src="../../docs/assets/antibody-insight-lockup-light.png" alt="Antibody Insight">
   </picture>
 </h1>
-<p align="center"><a href="../../README.md">English</a>　·　<a href="../../docs/ja/README.md">日本語</a>　·　<a href="../../docs/es/README.md">Español</a></p>
+<p align="center"><a href="../../README.md">English</a> · <a href="../../docs/ja/README.md">日本語</a> · <a href="../../docs/zh-CN/README.md">简体中文</a> · <a href="../../docs/zh-TW/README.md">繁體中文</a> · <a href="../../docs/pt-BR/README.md">Português (BR)</a> · <b>Español</b></p>
 
 <p align="center"><strong>Del gráfico a un residuo en la estructura.</strong></p>
+<p align="center"><a href="https://yktsnd.github.io/Antibody-Insight/"><strong>▶ Probar en la web</strong></a> · <a href="https://yktsnd.github.io/Antibody-Insight/?example=compare&amp;plot=tap2">Comparar con TAP-2</a> · <a href="https://github.com/yktsnd/Antibody-Insight/releases/download/v2026.12.24/AntibodyInsight-Windows-x64.zip"><strong>Windows ↓</strong></a></p>
 <p align="center">
   <a href="https://github.com/yktsnd/Antibody-Insight/actions/workflows/web.yml"><img alt="Web UI CI" src="https://github.com/yktsnd/Antibody-Insight/actions/workflows/web.yml/badge.svg?branch=main"></a>
   <a href="#web"><img alt="Web • Node 24" src="https://img.shields.io/badge/Web-Node_24-007968"></a>
@@ -34,6 +35,12 @@ Ambas ediciones son gratuitas, funcionan en local y no requieren cuenta. La inte
 
 ## Web
 
+[Probar en la web](https://yktsnd.github.io/Antibody-Insight/) · [Comparar con TAP-2](https://yktsnd.github.io/Antibody-Insight/?example=compare&plot=tap2)
+
+La demo pública en inglés solo muestra los ejemplos incluidos. Para editar proyectos o usar tus propios datos, ejecuta la aplicación en local.
+
+**Ejecutar desde el código fuente**
+
 Instala Node.js 24 y ejecuta estos comandos desde la raíz del repositorio.
 
 ```sh
@@ -45,6 +52,14 @@ npm run dev -- --host 127.0.0.1 --strictPort
 Abre el [ejemplo TAP-2](http://127.0.0.1:3000/?example=compare&plot=tap2) o [My workspace](http://127.0.0.1:3000/?workspace=1) para editar. Exporta el JSON antes de borrar los datos del navegador.
 
 ## Windows
+
+[Windows (x64 ZIP)](https://github.com/yktsnd/Antibody-Insight/releases/download/v2026.12.24/AntibodyInsight-Windows-x64.zip) · [Releases / SHA-256](https://github.com/yktsnd/Antibody-Insight/releases/tag/v2026.12.24)
+
+El ZIP público no incluye perfiles de codones de humano y ratón. Usa el entorno local original para calcular índices de codones o reproducir ediciones basadas en CAI.
+
+Extrae todo el ZIP y abre `AntibodyInsight.exe` en la carpeta. Esta versión preliminar sin firma necesita Microsoft Edge WebView2. El ZIP no requiere Python.
+
+**Ejecutar desde el código fuente**
 
 Con Python 3.12 y Microsoft Edge WebView2 instalados, ejecuta estos comandos en PowerShell desde la raíz del repositorio.
 

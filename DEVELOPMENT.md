@@ -2,6 +2,12 @@
 
 [Full engineering log in Japanese](docs/ja/DEVELOPMENT.md) · [Acceptance requirements](docs/requirements/Product_Requirements_Public.md) · [Evidence archive](docs/evidence/) · [Design decisions](docs/future/README.md)
 
+## December 24, 2026 · Public previews
+
+The [public Web demo](https://yktsnd.github.io/Antibody-Insight/) serves bundled examples only. Edge checks at 390 and 1280 pixels covered the gallery, a local-workspace URL, 1IGT and TAP-2. Residue selection worked in all ten examples at 390 pixels. All six README editions were checked at 390 and 1050 pixels. The application interface remains in English.
+
+For the [Windows preview](https://github.com/yktsnd/Antibody-Insight/releases/tag/v2026.12.24), the Python suite passed 418 tests. The extracted ZIP passed CRC validation for 1,398 files. All seven executable icon resources matched the new ICO. The unsigned x64 executable saved and reopened a project on Windows 11 with WebView2 159.0.4402.78. This build excludes codon reference profiles pending redistribution review. See the [desktop guide](docs/desktop-guide.md) for the public build switch.
+
 ## December 24, 2026 · Project introduction
 
 The English, Japanese and Spanish introductions use the same Web comparison. The film opens with an animated Cα trace of 1IGT, then switches to the C098 and C099 example in the local Web app. The soundtrack is original. The 3D rotation illustrates a change of viewpoint.

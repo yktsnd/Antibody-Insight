@@ -4,9 +4,10 @@
     <img width="390" src="../../docs/assets/antibody-insight-lockup-light.png" alt="Antibody Insight">
   </picture>
 </h1>
-<p align="center"><a href="../../README.md">English</a>　·　<a href="../../docs/ja/README.md">日本語</a>　·　<a href="../../docs/es/README.md">Español</a></p>
+<p align="center"><a href="../../README.md">English</a> · <b>日本語</b> · <a href="../../docs/zh-CN/README.md">简体中文</a> · <a href="../../docs/zh-TW/README.md">繁體中文</a> · <a href="../../docs/pt-BR/README.md">Português (BR)</a> · <a href="../../docs/es/README.md">Español</a></p>
 
 <p align="center"><strong>グラフから、立体構造の一残基へ。</strong></p>
+<p align="center"><a href="https://yktsnd.github.io/Antibody-Insight/"><strong>▶ Web版を試す</strong></a> · <a href="https://yktsnd.github.io/Antibody-Insight/?example=compare&amp;plot=tap2">TAP-2比較</a> · <a href="https://github.com/yktsnd/Antibody-Insight/releases/download/v2026.12.24/AntibodyInsight-Windows-x64.zip"><strong>Windows版 ↓</strong></a></p>
 <p align="center">
   <a href="https://github.com/yktsnd/Antibody-Insight/actions/workflows/web.yml"><img alt="Web UI CI" src="https://github.com/yktsnd/Antibody-Insight/actions/workflows/web.yml/badge.svg?branch=main"></a>
   <a href="#web"><img alt="Web • Node 24" src="https://img.shields.io/badge/Web-Node_24-007968"></a>
@@ -34,6 +35,12 @@ TAP-2の分布で、C098とC099はどちらも**総CDR長46残基**に重なり�
 
 ## Web
 
+[Web版を試す](https://yktsnd.github.io/Antibody-Insight/) · [TAP-2比較](https://yktsnd.github.io/Antibody-Insight/?example=compare&plot=tap2)
+
+公開版は英語で、同梱例を閲覧できます。自分の資料の取り込みや編集にはローカル版をご利用ください。
+
+**ソースから起動する**
+
 Node.js 24を用意し、リポジトリのルートで実行します。
 
 ```sh
@@ -45,6 +52,14 @@ npm run dev -- --host 127.0.0.1 --strictPort
 起動後に[TAP-2の比較例](http://127.0.0.1:3000/?example=compare&plot=tap2)または編集用の[My workspace](http://127.0.0.1:3000/?workspace=1)を開きます。ブラウザーの保存領域を消去する前にJSONを書き出してください。
 
 ## Windows
+
+[Windows版 (x64 ZIP)](https://github.com/yktsnd/Antibody-Insight/releases/download/v2026.12.24/AntibodyInsight-Windows-x64.zip) · [Releases / SHA-256](https://github.com/yktsnd/Antibody-Insight/releases/tag/v2026.12.24)
+
+公開ZIPにはヒト・マウスのコドン参照データを含めていません。コドン指標の計算やCAIに基づく編集・再現には、元のローカル環境をお使いください。
+
+ZIP全体を展開し、フォルダー内の `AntibodyInsight.exe` を起動します。未署名のプレビュー版です。Microsoft Edge WebView2が必要です。ZIP版にPythonは不要です。
+
+**ソースから起動する**
 
 Python 3.12とMicrosoft Edge WebView2を用意し、リポジトリのルートからPowerShellで実行します。
 

@@ -1,4 +1,4 @@
-param([string]$Python = (Join-Path $PSScriptRoot '.venv/Scripts/python.exe'))
+param([string]$Python = (Join-Path $PSScriptRoot '.venv/Scripts/python.exe'), [switch]$PublicPreview)
 $ErrorActionPreference = 'Stop'
 Push-Location -LiteralPath $PSScriptRoot
 try {
@@ -11,9 +11,16 @@ try {
     }
     & $Python -B tools/collect_runtime_licenses.py --check
     if ($LASTEXITCODE -ne 0) { throw 'Runtime license snapshot is stale.' }
-    & $Python -B -m PyInstaller --noconfirm --windowed --onedir --icon antibody_insight/ui/antibody-insight.ico --name AntibodyInsight --copy-metadata immunum --copy-metadata ViennaRNA --copy-metadata mcp --collect-all mcp.server --collect-all mcp.client --collect-all RNA --add-data "antibody_insight/ui;antibody_insight/ui" --add-data "antibody_insight/data;antibody_insight/data" --add-data "web/public/structures/atlas;web/public/structures/atlas" --add-data "examples;examples" --add-data "third_party;third_party" --add-data "LICENSE;." --add-data "README.md;." --add-data "THIRD_PARTY.md;." antibody_insight/__main__.py
+    $referenceArgs = @()
+    if (-not $PublicPreview) {
+        $referenceArgs = @('--add-data', 'antibody_insight/data;antibody_insight/data')
+    }
+    & $Python -B -m PyInstaller --noconfirm --windowed --onedir --icon antibody_insight/ui/antibody-insight.ico --name AntibodyInsight --copy-metadata immunum --copy-metadata ViennaRNA --copy-metadata mcp --collect-all mcp.server --collect-all mcp.client --collect-all RNA --add-data "antibody_insight/ui;antibody_insight/ui" @referenceArgs --add-data "web/public/structures/atlas;web/public/structures/atlas" --add-data "examples;examples" --add-data "third_party;third_party" --add-data "LICENSE;." --add-data "README.md;." --add-data "THIRD_PARTY.md;." antibody_insight/__main__.py
     if ($LASTEXITCODE -ne 0) { throw 'Packaging failed.' }
     $bundle = Join-Path $PSScriptRoot 'dist/AntibodyInsight'
+    if ($PublicPreview -and (Get-ChildItem -LiteralPath $bundle -Filter codon_references.json -Recurse -File)) {
+        throw 'Unexpected codon reference data in public preview.'
+    }
     $archive = Join-Path $PSScriptRoot 'dist/AntibodyInsight-Windows-x64.zip'
     $temporary = "$archive.$([guid]::NewGuid()).tmp"
     try {

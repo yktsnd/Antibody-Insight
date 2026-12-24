@@ -4,9 +4,10 @@
     <img width="390" src="docs/assets/antibody-insight-lockup-light.png" alt="Antibody Insight">
   </picture>
 </h1>
-<p align="center"><a href="README.md">English</a>　·　<a href="docs/ja/README.md">日本語</a>　·　<a href="docs/es/README.md">Español</a></p>
+<p align="center"><b>English</b> · <a href="docs/ja/README.md">日本語</a> · <a href="docs/zh-CN/README.md">简体中文</a> · <a href="docs/zh-TW/README.md">繁體中文</a> · <a href="docs/pt-BR/README.md">Português (BR)</a> · <a href="docs/es/README.md">Español</a></p>
 
 <p align="center"><strong>Follow a difference from a plot to a single residue.</strong></p>
+<p align="center"><a href="https://yktsnd.github.io/Antibody-Insight/"><strong>▶ Try the Web demo</strong></a> · <a href="https://yktsnd.github.io/Antibody-Insight/?example=compare&amp;plot=tap2">TAP-2 comparison</a> · <a href="https://github.com/yktsnd/Antibody-Insight/releases/download/v2026.12.24/AntibodyInsight-Windows-x64.zip"><strong>Windows x64 ↓</strong></a></p>
 <p align="center">
   <a href="https://github.com/yktsnd/Antibody-Insight/actions/workflows/web.yml"><img alt="Web UI CI" src="https://github.com/yktsnd/Antibody-Insight/actions/workflows/web.yml/badge.svg?branch=main"></a>
   <a href="#web"><img alt="Web • Node 24" src="https://img.shields.io/badge/Web-Node_24-007968"></a>
@@ -34,6 +35,12 @@ Both editions are free to run locally. No account required. The app keeps missin
 
 ## Web
 
+[Try the Web demo](https://yktsnd.github.io/Antibody-Insight/) · [TAP-2 comparison](https://yktsnd.github.io/Antibody-Insight/?example=compare&plot=tap2)
+
+The public site opens bundled examples in English. Run locally to edit projects or use your own data.
+
+**Run from source**
+
 From the repository root with Node.js 24 installed, run
 
 ```sh
@@ -45,6 +52,14 @@ npm run dev -- --host 127.0.0.1 --strictPort
 Open the [TAP-2 example](http://127.0.0.1:3000/?example=compare&plot=tap2) or [My workspace](http://127.0.0.1:3000/?workspace=1) for editing. Export JSON for a backup. Browser storage can be cleared.
 
 ## Windows
+
+[Windows x64 (ZIP)](https://github.com/yktsnd/Antibody-Insight/releases/download/v2026.12.24/AntibodyInsight-Windows-x64.zip) · [Releases / SHA-256](https://github.com/yktsnd/Antibody-Insight/releases/tag/v2026.12.24)
+
+The public ZIP omits human and mouse codon profiles. Use the original local environment for codon metrics and CAI-based edits.
+
+Extract the entire ZIP and run `AntibodyInsight.exe` inside the folder. This unsigned preview needs Microsoft Edge WebView2. No Python installation is required for the ZIP.
+
+**Run from source**
 
 With Python 3.12 and Microsoft Edge WebView2 installed, run from the repository root in PowerShell.
 

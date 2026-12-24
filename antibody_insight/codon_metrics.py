@@ -28,6 +28,12 @@ COMPLEMENT = {"A": "T", "C": "G", "G": "C", "T": "A"}
 TABLE = CodonTable.unambiguous_dna_by_id[1]
 
 
+def _require_profiles():
+    if not REFERENCE_PATH.is_file():
+        raise ValueError("Codon reference profiles are not included in this installation. "
+                         "CAI, tAI and reference-based recoding require these profiles.")
+
+
 @lru_cache(maxsize=1)
 def _reference_asset():
     raw = REFERENCE_PATH.read_bytes()
@@ -46,6 +52,7 @@ def _reference_asset():
 def reference(host):
     if host not in {"human", "mouse"}:
         raise ValueError("Choose the human or mouse reference.")
+    _require_profiles()
     return _reference_asset()["profiles"][host]
 
 
@@ -109,6 +116,7 @@ def feature_options(detail):
                "location": feature.get("location", ""), "length": len(feature.get("translation") or "")}
         try:
             _codon_sequence(detail, index)
+            _require_profiles()
         except ValueError as error:
             row.update(available=False, reason=str(error))
         else:

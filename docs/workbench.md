@@ -82,11 +82,11 @@ py -3.12 -m venv .venv
 .\start.ps1
 ```
 
-See the [desktop guide](desktop-guide.md) for imports, references, exports and package builds. No binary release is published here.
+See the [desktop guide](desktop-guide.md) for imports, references, exports and package builds. Download the [Windows x64 preview](https://github.com/yktsnd/Antibody-Insight/releases) to run without Python.
 
 ### Web preview
 
-Try a bundled example in your browser. From the repository root with Node.js 24:
+[Try a bundled example on GitHub Pages](https://yktsnd.github.io/Antibody-Insight/). Run the editable version locally. From the repository root with Node.js 24:
 
 ```sh
 cd web

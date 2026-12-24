@@ -58,6 +58,8 @@ Run these from the repository root in the Python 3.12 environment created in the
 .\build.ps1
 ```
 
+For a free public preview, use `.\build.ps1 -PublicPreview`. This omits the human and mouse codon profiles pending redistribution review. The combined codon metrics calculation and CAI-based edit proposals and replay require those profiles. Keep projects that depend on these features in their original environment. The default build retains the local profiles.
+
 The build produces `dist/AntibodyInsight/AntibodyInsight.exe` and `dist/AntibodyInsight-Windows-x64.zip`. To test the actual package rather than source, use a separate replay output directory and pass the built executable:
 
 ```powershell
