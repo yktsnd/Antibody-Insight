@@ -1,3 +1,5 @@
+import {compatibleChain,sceneColors} from './domain/atlasScene';
+import {areComponentsComparable} from './domain/sequenceTools';
 import {useMarket} from './Market';
 import {openCoordinates} from './domain/localCoordinates';
 import {useEffect, useRef, useMemo, useState, type ReactNode} from 'react';
@@ -22,7 +24,22 @@ export function AtlasComparison({route,render}:{route:URLSearchParams;render:(pa
       const residue=route.get('residue')??residues[0].resiKey;
       if(route.has('vs')){
         const right=await getStructure(route.get('vs')!,stop.signal);
-        return observedPair(left,right,chain,route.get('other')??'',residue);
+        const pair=observedPair(left,right,chain,route.get('other')??'',residue);
+        const layers=route.getAll('also');
+        if(layers.length>sceneColors.length-2)throw Error('At most six structures can be visible.');
+        for(const token of layers){
+          const entry=entries.find(e=>token.startsWith(e.id+':'));
+          if(!entry||pair.candidates.some(c=>c.id==='atlas-'+entry.id))throw Error('Choose distinct bundled structures.');
+          const item=(await getStructure(entry.id,stop.signal)).project;
+          const extra=item.components.find(c=>c.id===item.id+'-'+token.slice(5));
+          const ref=pair.components.find(c=>c.id===pair.defaultComponentId)!;
+          if(!extra||!compatibleChain(ref,extra))throw Error('Check the additional chain.');
+          pair.components.push(...item.components);pair.structures.push(...item.structures);
+          pair.candidates.push(...item.candidates);
+          pair.sceneLayers=[...(pair.sceneLayers??[]),extra.id];
+          pair.title=pair.structures[0].label+' + '+(pair.candidates.length-1);
+        }
+        return pair;
       }
       const pos=residues.findIndex(r=>r.resiKey===residue);
       if(pos<0)throw Error('This residue has no observed coordinates.');
@@ -40,7 +57,7 @@ export function AtlasComparison({route,render}:{route:URLSearchParams;render:(pa
   return pair ? render(pair) : <main className="pdb-error" role="status">Opening {code}… <a href="?">Cancel</a></main>;
 }
 
-export function PdbPanel({project,active,position,open}:{project:ProjectDataset;active:SequenceComponent;position:number;open:(p:ProjectDataset)=>void}){
+export function PdbPanel({project,active,position,open,visible}:{visible:string[];project:ProjectDataset;active:SequenceComponent;position:number;open:(p:ProjectDataset)=>void}){
   const dialog=useRef<HTMLDialogElement>(null);
   const source=project.structures.find(s=>s.componentId===active.id)!;
   const current=entries.find(e=>'atlas-'+e.id===active.candidateId);
@@ -75,7 +92,7 @@ export function PdbPanel({project,active,position,open}:{project:ProjectDataset;
   const options=entries.filter(e=>'atlas-'+e.id!==single.id).sort((a,b)=>Number(b.topic===current?.topic)-Number(a.topic===current?.topic));
   for(const e of options)if(!q||[e.id,e.title].join(' ').toLowerCase().includes(q))results.set(e.id,e.title);
   const id=pdbCode(query);
-  if(id&&!results.has(id))results.set(id,'Public archive');
+  if(id){const label=results.get(id)??'Public archive';results.clear();results.set(id,label)}
   const reset=()=>{request.current?.abort();setLoaded(undefined);setChain('');setError('');setBusy(false)};
   async function load(input:string|File){
     reset();
@@ -84,7 +101,7 @@ export function PdbPanel({project,active,position,open}:{project:ProjectDataset;
     try{
       const next=typeof input==='string'?await getStructure(input,c.signal):await openCoordinates(input);
       if(c.signal.aborted)return;
-      if(next.project.id===single.id)throw Error('Already open. Pick a different structure.');
+      if(project.candidates.some(c=>c.id===next.project.id))throw Error('Already open. Pick a different structure.');
       setLoaded(next);
       const compatible=next.project.components.filter(comp=>role&&atlasRole(comp)===role);
       if(compatible.length===1)setChain(next.project.structures.find(s=>s.componentId===compatible[0].id)!.chain);
@@ -103,10 +120,25 @@ export function PdbPanel({project,active,position,open}:{project:ProjectDataset;
     window.addEventListener('drop',drop,true);
     return ()=>{window.removeEventListener('drop',drop,true);request.current?.abort()};
   },[active.id]);
+  function append(right:ProjectDataset,extra?:string){
+    const title=project.structures[0].label+' + '+project.candidates.length;
+    const selected=visible.slice(1);
+    if(extra)selected.push(extra);
+    const all=[...project.components,...right.components];
+    const primary=selected[0]&&all.find(c=>c.id===selected[0]);
+    const compare=primary&&areComponentsComparable(active,primary)?selected.shift():undefined;
+    open({...project,id:project.id+'-with-'+right.id,title,subtitle:title,
+      candidates:[...project.candidates,...right.candidates],components:all,structures:[...project.structures,...right.structures],
+      defaultComponentId:active.id,defaultPosition:position,defaultCompareComponentId:compare,sceneLayers:selected});
+  }
   function addAll(){
     if(!loaded)return;
     const right=loaded.project;
-    const title=single.subtitle+' + '+right.subtitle;
+    const title=project.structures[0].label+' + '+(project.candidates.length);
+    if(project.candidates.length>1){
+      append(right);
+      return;
+    }
     open({...single,id:single.id+'-with-'+right.id,title,subtitle:title,note:single.note+' '+right.note,
       candidates:[single,right].flatMap(p=>p.candidates.map(c=>({...c,label:p.subtitle+' · '+c.label}))),
       components:[...single.components,...right.components],structures:[...single.structures,...right.structures],
@@ -114,6 +146,10 @@ export function PdbPanel({project,active,position,open}:{project:ProjectDataset;
   }
   function align(){
     if(!loaded||!chain)return;
+    if(project.candidates.length>1){
+      if(visible.length>=sceneColors.length){setError('Hide a structure first (six visible).');return}
+      append(loaded.project,loaded.project.id+'-'+chain);return
+    }
     if(single.id.startsWith('atlas-local-')||loaded.entry.topic===-2){
       try{open(observedPair({project:single,parsed},loaded,source.chain,chain,key))}
       catch(e){setError((e as Error).message)}
@@ -143,7 +179,7 @@ export function PdbPanel({project,active,position,open}:{project:ProjectDataset;
         <button disabled={!chain} onClick={align}>Overlay {chain&&source.chain+' ↔ '+chain}</button>
         <button onClick={addAll} title="Keep both structures without fitting">Add all chains</button>
       </section>:<div className="structure-results">
-        {[...results].filter(([code])=>'atlas-'+code!==single.id).map(([code,label])=>
+        {[...results].filter(([code])=>!project.candidates.some(c=>c.id==='atlas-'+code)).map(([code,label])=>
           <button key={code} onClick={()=>void load(code)}><strong>{code}</strong> {label}</button>)}
         {!results.size&&<small>No linked structure.</small>}
       </div>}
@@ -171,7 +207,7 @@ export function DifferenceMap({active,other,position,select}:{
           onClick={()=>a&&select(a)}>{label}</button>
       })}</div>
       {!alignment.diffColumns.size && <p>No differences in the aligned sequences.</p>}
-      <small>– alignment gap · No quantitative measurements in these PDB examples.</small>
+      <small>– alignment gap</small>
     </>}
   </section>;
 }

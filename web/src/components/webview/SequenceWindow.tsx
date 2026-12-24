@@ -1,12 +1,12 @@
 import {useEffect,useRef,useState,type RefObject,type PointerEvent} from 'react';
 
 // Scroll the actual alignment. Panning must not move the selected atom.
-export function SequenceWindow({body,columns,selected,diffs}:{
-  body:RefObject<HTMLDivElement|null>;columns:number;selected:number;diffs:ReadonlySet<number>
+export function SequenceWindow({body,columns,selected,diffs,direct=false}:{
+  direct?:boolean;body:RefObject<HTMLDivElement|null>;columns:number;selected:number;diffs:ReadonlySet<number>
 }){
   const [view,setView]=useState({left:0,width:1});
   const offset=useRef(0);
-  const target=()=>body.current?.querySelector<HTMLElement>('.aln-blocks');
+  const target=()=>direct?body.current:body.current?.querySelector<HTMLElement>('.aln-blocks');
   useEffect(()=>{
     const el=target();
     if(!el)return;
@@ -31,7 +31,7 @@ export function SequenceWindow({body,columns,selected,diffs}:{
   const first=Math.floor(view.left*columns)+1,last=Math.min(columns,Math.ceil((view.left+view.width)*columns));
   return <div className="sequence-map">
     <span>1</span>
-    <div role="scrollbar" aria-orientation="horizontal" aria-controls="sequenceBody" aria-label="Pan sequence"
+    <div role="scrollbar" aria-orientation="horizontal" aria-controls={direct?"focus-sequence":"sequenceBody"} aria-label="Pan sequence"
       aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(view.left/Math.max(1-view.width,0.0001)*100)}
       aria-valuetext={'Columns '+first+'–'+last+' of '+columns} tabIndex={0}
       onKeyDown={e=>{

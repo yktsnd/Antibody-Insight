@@ -35,7 +35,10 @@ import type {
 
 import type { OverlayView } from '../../domain/workspaceSelection';
 
+import {sceneColors,type AtlasLayer} from '../../domain/atlasScene';
+const emptyLayers:AtlasLayer[]=[];
 interface StructuresPaneProps {
+  layers?:AtlasLayer[];
   captureRef?: React.Ref<PanelCapture>;
   project: ProjectDataset;
   component: SequenceComponent;
@@ -95,7 +98,7 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
   captureRef,
   project,
   component,
-  compareComponent, atlasComparison=false,
+  compareComponent, atlasComparison=false,layers=emptyLayers,
   position, rangeAnchor,
   scheme,
   theme,
@@ -168,7 +171,7 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
     setContacts(null);
     setSapVisible(false);
     setColorMode('default');
-    setAssemblyVisible(true);
+    setAssemblyVisible(!atlasComparison||(!showOverlay&&!layers.length));
   }, [primaryBinding?.id]);
 
   // Fetch PDB files
@@ -463,7 +466,7 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
       if (showAssembly && parsedPrimary) {
         parsedPrimary.chains.filter(chain => chain !== primaryBinding.chain).forEach(chain => {
           viewer!.setStyle({ chain, predicate: proteinAtoms.predicate }, {
-            cartoon: { color: atlasColor(project, chain), opacity: 0.8 },
+            cartoon: { color: (showOverlay||layers.length)?'#8fc5c1':atlasColor(project,chain), opacity: 0.65 },
           });
         });
       }
@@ -472,7 +475,7 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
     }
     viewer.setStyle(
       isAtlas ? { chain: primaryBinding.chain, predicate: proteinAtoms.predicate } : { chain: primaryBinding.chain },
-      buildRepStyle(isAtlas ? atlasColor(project, primaryBinding.chain) : colorMode === 'default' ? candidateColor(component.candidateId) : primaryColorFn)
+      buildRepStyle(isAtlas ? sceneColors[0] : colorMode === 'default' ? candidateColor(component.candidateId) : primaryColorFn)
     );
     if (primaryBinding.partnerChain && !isAtlas) {
       viewer.setStyle(
@@ -506,6 +509,12 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
           },
         }
       );
+    }
+
+    for(const layer of layers){
+      const extra=viewer.addModel(layer.pdb,'pdb');
+      extra.setStyle({},showAssembly?{cartoon:{color:layer.color,opacity:0.32}}:{});
+      extra.setStyle({chain:layer.chain},{cartoon:{color:layer.color,opacity:0.86}});
     }
 
     // Highlight interface contact residues in sky cyan when Interface toggle is on
@@ -589,7 +598,10 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
     } else if (savedView) {
       viewer.setView(savedView);
     } else {
-      viewer.zoomTo(showAssembly ? (showOverlay?{predicate:proteinAtoms.predicate}:proteinAtoms) : { model: 0, chain: primaryBinding.chain });
+      const shown=[primaryBinding.chain,...(showOverlay&&superposition&&compLayout==='overlay'&&compareBinding?[compareBinding.chain]:[]),...layers.map(l=>l.chain)];
+      viewer.zoomTo(showAssembly ? (showOverlay||layers.length?{predicate:proteinAtoms.predicate}:proteinAtoms)
+        : isAtlas&&shown.length>1?{predicate:(atom:$3Dmol.AtomSpec)=>shown[atom.model??0]===atom.chain}
+        : {model:0,chain:primaryBinding.chain});
       if(showAssembly&&container.clientWidth<container.clientHeight)viewer.zoom(Math.max(.45,container.clientWidth/container.clientHeight));
     }
     viewer.render();
@@ -619,6 +631,7 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
     isAtlas,
     showAssembly,
     parsedPrimary,
+    layers,atlasComparison,
     activeStructureResidue,
   ]);
 
@@ -697,7 +710,7 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
     }
     const v = primaryViewerRef.current;
     if (!v) return;
-    v.zoomTo(showOverlay?{predicate:proteinAtoms.predicate}:proteinAtoms);
+    v.zoomTo(showOverlay||layers.length?{predicate:proteinAtoms.predicate}:proteinAtoms);
     const frame=primaryDivRef.current;
     if(frame&&frame.clientWidth<frame.clientHeight)v.zoom(Math.max(.45,frame.clientWidth/frame.clientHeight));
     v.render();
@@ -754,7 +767,7 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
       .map(async binding => binding && (await coordinateSource(binding)).digest));
     const fingerprints = hashes[0] && 'PDB SHA-256 · '+hashes[0].slice(0,12)+
       (hashes[1] ? ' · compared '+hashes[1].slice(0,12) : '');
-    const caption = ['Seq '+activeAa+position+' · '+origin, mappedRange?.label, primaryBinding.sourceNote,
+    const caption = [...layers.map(l=>l.label+' '+l.chain+' · '+l.count+' pairs · RMSD '+l.rmsd+' Å'),'Seq '+activeAa+position+' · '+origin, mappedRange?.label, primaryBinding.sourceNote,
       showOverlay && !superposition && 'Overlay unavailable · primary only',
       overlay && 'Overlay · ' + overlay.label + ' · ' + structureOriginLabel(overlay) + ' · ' + otherPosition,
       overlay && superposition && 'Fit · '+superposition.pairedCount+' pairs · RMSD '+superposition.rmsd?.toFixed(3)+' Å',
@@ -794,13 +807,13 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
       <div className="pane-heading">
         <h1 id="structuresTitle">
           Structures{' '}
-          <small id="structureIdentity">
+          {!isAtlas&&<small id="structureIdentity">
             {primaryBinding
               ? `${primaryBinding.label} · ${primaryBinding.chain}${
                   primaryBinding.resolution ? ` · ${primaryBinding.resolution}` : ''
                 }`
               : 'Unbound'}
-          </small>
+          </small>}
         </h1>
         {primaryBinding && !isAtlas && (
           <button
@@ -816,6 +829,11 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
           onExport={handleSavePng} exportLabel="Save structure PNG" disabled={!primaryPdbText} />
       </div>
 
+      {isAtlas&&<div className="scene-key" aria-label="Displayed models">
+          {primaryBinding&&<b style={{borderColor:sceneColors[0]}}>{primaryBinding.label} · {primaryBinding.chain}</b>}
+          {showOverlay&&compareBinding&&<b style={{borderColor:sceneColors[1]}}>{compareBinding.label} · {compareBinding.chain}{superposition?.rmsd!=null?' · '+superposition.rmsd.toFixed(2)+' Å':''}{!superposition?' (no fit)':compLayout==='parallel'?' (split)':''}</b>}
+          {layers.map(l=><b key={l.id} style={{borderColor:l.color}} title={l.count+' pairs · RMSD '+l.rmsd+' Å'+(l.unique?'':' · One of multiple alignments')}>{l.label} · {l.chain} · {l.rmsd.toFixed(2)} Å{l.unique?'':' *'}</b>)}
+        </div>}
       {/* Single Compact Structure Controls Strip */}
       <div className="strip !mb-1">
         {isAtlas && (
@@ -910,7 +928,7 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
           )}
         </div>
 
-        {compareBinding && (
+        {compareBinding && !atlasComparison && (
           <button
             type="button"
             aria-pressed={showOverlay}
@@ -931,8 +949,7 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
       {/* Compact Overlay Strip */}
       {showOverlay && compareBinding && (
         <div id="overlayControls" className="strip !mb-1">
-          {atlasComparison && <small>{primaryBinding?.label} {primaryBinding?.chain} / {compareBinding.label} {compareBinding.chain}
-            {alignment?.tracks[1] && !alignment.tracks[1].unique && ' · One of multiple alignments'}</small>}
+          {atlasComparison && alignment?.tracks[1] && !alignment.tracks[1].unique && <small title="One of multiple optimal alignments">Ambiguous fit</small>}
           <div className="seg-group" role="group" aria-label="Comparison layout">
             <button
               type="button"
@@ -943,7 +960,7 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
             </button>
             <button
               type="button"
-              aria-pressed={compLayout === 'parallel'}
+              disabled={!!layers.length} aria-pressed={compLayout === 'parallel'}
               onClick={() => updateOverlay({layout:'parallel'})}
             >
               Split
@@ -974,7 +991,7 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
           </span>
 
           <span id="fitSummary" title="Fit range uses active structure author numbers. Alternate Cα positions use occupancy selection." className="text-[11.5px] font-semibold text-[var(--accent)] tabular-nums">
-            {fit
+            {layers.length?null:fit
               ? fit.rmsd === null
                 ? `${fit.pairedCount} matched Cα · need at least 3`
                 : `RMSD ${fit.rmsd.toFixed(3)} Å · ${fit.pairedCount} pairs` +
@@ -1010,9 +1027,9 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
       {/* 3Dmol Viewer Canvas Container */}
       <div id="structureViewport">
         <div className="mol-box">
-          {primaryBinding && primaryPdbText && (
+          {primaryBinding && primaryPdbText && !isAtlas && (
             <div className="mol-label-overlay">
-              <span className="swatch" style={{ background: isAtlas ? atlasColor(project, primaryBinding.chain) : candidateColor(primaryBinding.candidateId) }} />{' '}
+              <span className="swatch" style={{ background: isAtlas ? sceneColors[0] : candidateColor(primaryBinding.candidateId) }} />{' '}
               {primaryBinding.label} · {primaryBinding.chain}
               {primaryBinding.resolution ? ` · ${primaryBinding.resolution}` : ''}
               {isAtlas && showAssembly ? ` · ${parsedPrimary?.chains.length ?? 0} protein chains` : ''}
@@ -1031,7 +1048,7 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
           )}
 
           {/* Floating RMSD chip (top-right) when overlay is active */}
-          {showOverlay && superposition && superposition.rmsd !== null && (
+          {!isAtlas && showOverlay && superposition && superposition.rmsd !== null && (
             <div
               className="mol-coord-pill"
               style={{ left: 'auto', right: 8, bottom: 'auto', top: 8 }}
@@ -1041,7 +1058,7 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
           )}
 
           {/* Floating Active Coordinate Readout */}
-          {primaryBinding && primaryPdbText && (
+          {primaryBinding && primaryPdbText && !isAtlas && (
             <div id="structureContext" role="status" aria-live="polite" className={`mol-coord-pill ${colorScale ? 'with-color-scale' : ''}`}>
               {mappedRange && <span>{mappedRange.label} · </span>}
               {activeResiKey ? (

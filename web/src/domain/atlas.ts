@@ -67,7 +67,8 @@ export function observedPair(left: ReturnType<typeof atlasProject>, right: Retur
       return {...binding,id:chosen[i].id,componentId:chosen[i].id};
     });
     return {...a,id:a.id+'-vs-'+b.id,title,subtitle:title,note:a.note+' '+b.note,
-      candidates:[...a.candidates,...b.candidates],components:chosen,structures:bindings,
+      candidates:[...a.candidates,...b.candidates],components:[...chosen,...[...a.components,...b.components].filter(c=>c!==active&&c!==partner)],
+      structures:[...bindings,...[...a.structures,...b.structures].filter(s=>s.componentId!==active.id&&s.componentId!==partner.id)],
       defaultComponentId:chosen[0].id,defaultCompareComponentId:chosen[1].id,defaultPosition:index+1};
   }
   return {

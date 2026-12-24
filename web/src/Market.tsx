@@ -12,19 +12,19 @@ export function useMarket(){
   return {data,error};
 }
 
-type Mark={id:string;value?:number;temporary?:boolean};
+type Mark={id:string;value?:number;temporary?:boolean;color?:string};
 export function MarketPlot({metric,marks}:{metric:MarketMetric;marks:Mark[]}){
   const {lo,hi,ratio,bins}=marketBins(metric,marks.flatMap(m=>m.value==null?[]:[m.value]));
   const peak=Math.max(...bins);
   return <section className="market-plot">
     <header><strong>{metric.metric}</strong> <span>{metric.unit} · n={metric.members.length}</span></header>
-    <div>{marks.map((item,i)=><b key={i} style={item.temporary?{color:"var(--secondary)"}:undefined}>{item.id} · {item.value==null?'—':Number(item.value.toFixed(4))}</b>)}</div>
+    <div>{marks.map((item,i)=><b key={i} style={item.color?{color:item.color}:item.temporary?{color:"var(--secondary)"}:undefined}>{item.id} · {item.value==null?'—':Number(item.value.toFixed(4))}</b>)}</div>
     <svg viewBox="-6 0 460 100" role="img" aria-label={metric.metric+' · '+metric.members.length+' reference antibodies'}>
       {bins.map((n,i)=><rect key={i} x={i*14} width="13" y={92-n/peak*78} height={n/peak*78} fill="currentColor" opacity=".45">
         <title>{n} reference antibodies · {(lo+i*(hi-lo)/32).toFixed(3)} to {(lo+(i+1)*(hi-lo)/32).toFixed(3)}</title>
       </rect>)}
-      {marks.map((m,i)=>m.value!=null&&<g key={i} transform={'translate('+ratio(m.value)*448+',0)'} strokeDasharray={m.temporary?"4 3":undefined} stroke={m.temporary?"#78828c":i?'#e07623':'#168ac3'} strokeWidth={2.5}>
-        <path d="M0 8V92"/><circle cy={i?92:8} r="4" fill={m.temporary?'#78828c':i?'#e07623':'#168ac3'}/></g>)}
+      {marks.map((m,i)=>m.value!=null&&<g key={i} transform={'translate('+ratio(m.value)*448+',0)'} strokeDasharray={m.temporary?"4 3":undefined} stroke={m.color?m.color:m.temporary?"#78828c":i?'#e07623':'#168ac3'} strokeWidth={2.5}>
+        <path d="M0 8V92"/><circle cy={i?92:8} r="4" fill={m.color?m.color:m.temporary?'#78828c':i?'#e07623':'#168ac3'}/></g>)}
     </svg>
     <footer><span>{Number(lo.toFixed(3))}</span><span>{Number(hi.toFixed(3))}</span></footer>
     <details><summary>Method</summary>{metric.conditions} · {metric.source}. {metric.source.includes('TAP-2')?'Published reference Fvs.':'One entry per matched name. Missing domains excluded.'}</details>

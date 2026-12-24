@@ -172,3 +172,38 @@ test('local PDB preview keeps origin unknown, uses opaque IDs and rejects invali
   await assert.rejects(openCoordinates(new File([raw],'x.csv')),/Choose one/);
   await assert.rejects(openCoordinates(new File(['ATOM  invalid'],'x.pdb')),/coordinate columns/);
 });
+import {coordinateDomains,coordinateValues} from './atlasValues';
+import {fitLayer} from './atlasScene';
+import {initializeNumberingEngine} from './sequenceTools';
+
+test('calculate only supported coordinate values, never guess a partner or patch score',async()=>{
+  await initializeNumberingEngine(fs.readFileSync('src/vendor/immunum/immunum_bg.wasm'));
+  const p=example('1HIL'),d=coordinateDomains(p,p.id);
+  const values=coordinateValues(d,p.components[0],'').metrics;
+  assert.equal(values.length,15);
+  assert.equal(values.find(m=>m.metric==='Total CDR Length')?.value,53);
+  assert.equal(values.find(m=>m.metric==='VH pI')?.value.toFixed(4),'8.0042');
+  assert.ok(!values.some(m=>/PSH|PPC|PNC|SFvCSP/.test(m.metric)));
+  const full=example('1IGT'),domains=coordinateDomains(full,full.id);
+  const before=coordinateValues(domains,full.components[0],'');
+  assert.equal(before.options.length,2);
+  assert.equal(before.partner,undefined);
+  assert.ok(!before.metrics.some(m=>m.metric==='Total CDR Length'));
+  assert.ok(coordinateValues(domains,full.components[0],before.options[0].id).metrics.some(m=>m.metric==='Total CDR Length'));
+  const partial=example('3WD5');
+  assert.ok(!coordinateDomains(partial,partial.id).some(d=>d.chain==='H'));
+  const target=example('1N8Z');
+  assert.ok(!coordinateDomains(target,target.id).some(d=>d.chain==='C'));
+});
+
+test('three structures fit to one reference and reject mismatched chain roles',()=>{
+  const a=example('1HIL'),b=example('1DBJ'),c=example('1N8Z');
+  const all={...a,structures:[...a.structures,...b.structures,...c.structures],components:[...a.components,...b.components,...c.components]};
+  const fit=(id:string)=>fitLayer(all,a.components[0],id);
+  assert.equal(fit('atlas-1DBJ-H')?.count,213);
+  assert.equal(fit('atlas-1N8Z-B')?.rmsd.toFixed(2),'3.02');
+  assert.equal(fit('atlas-1N8Z-A'),undefined);
+  assert.equal(fit('atlas-1N8Z-C'),undefined);
+  assert.equal(fit('atlas-1HIL-B'),undefined);
+  assert.equal(fitLayer(all,a.components[0],'atlas-1N8Z-B',1,2),undefined);
+});

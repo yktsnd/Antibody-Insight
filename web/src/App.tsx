@@ -1,5 +1,7 @@
 import { encodeView, decodeView, viewLimit } from './domain/sharedView';
 import { observationPng, type PanelCapture } from './domain/observationCard';
+import {AtlasObjects} from './AtlasObjects';
+import {fitLayer,sceneColors,compatibleChain} from './domain/atlasScene';
 import {ReferencePlots} from './ReferencePlots';
 import {openCoordinates} from './domain/localCoordinates';
 import { entries } from './domain/atlas';
@@ -202,6 +204,8 @@ function Workbench({pair,open,back}:{pair?:ProjectDataset;open?:(p:ProjectDatase
   }
   const [scheme, setScheme] = useState<NumberingScheme>('imgt');
   const [showDomains, setShowDomains] = useState(true);
+  const [extraIds,setExtraIds]=useState<string[]>(pair?.sceneLayers??[]);
+  const [sceneError,setSceneError]=useState('');
   const [requestedOverlay, setOverlay] = useState<OverlayView|undefined>(()=>pair?.defaultCompareComponentId ? {
     fixed:pair.defaultComponentId,moving:pair.defaultCompareComponentId!,layout:'overlay',first:'',last:''
   }:undefined);
@@ -383,6 +387,45 @@ function Workbench({pair,open,back}:{pair?:ProjectDataset;open?:(p:ProjectDatase
       setStatusMessage('Overlay cleared. Check the structure pair and fit range.');
     }
   },[requestedOverlay,overlay,pair,fixed,moving]);
+
+  const layers=useMemo(()=>{
+    if(!pair)return [];
+    const selected=new Set([activeComponent.candidateId]);
+    if(overlay&&compareComponent)selected.add(compareComponent.candidateId);
+    return extraIds.flatMap(id=>{
+      const c=project.components.find(item=>item.id===id);
+      if(!c||selected.has(c.candidateId))return [];
+      const layer=fitLayer(project,activeComponent,id,overlay?.first?Number(overlay.first):undefined,overlay?.last?Number(overlay.last):undefined);
+      if(!layer)return [];
+      const color=sceneColors[selected.size];selected.add(c.candidateId);
+      return [{...layer,color}];
+    });
+  },[project,pair,extraIds,activeComponent,overlay,compareComponent]);
+  const visibleModels=useMemo(()=>[activeComponent.id,...(overlay&&compareComponent?[compareComponent.id]:[]),...layers.map(l=>l.id)],[activeComponent,overlay,compareComponent,layers]);
+  function chooseObjects(ids:string[]){
+    if(ids.length>=sceneColors.length){setSceneError('Six visible. Hide one to continue.');return}
+    setSceneError('');
+    const first=project.components.find(c=>c.id===ids[0]);
+    const second=first&&areComponentsComparable(activeComponent,first)?first:undefined;
+    setCompareComponentId(second?.id??'');
+    setOverlay(second&&fixed?{fixed,moving:second.id,layout:'overlay',first:'',last:''}:undefined);
+    setExtraIds(second?ids.slice(1):ids);
+    if(second)setAlignRequest(n=>n+1);
+  }
+  function toggleObject(id:string){
+    const c=project.components.find(c=>c.id===id);
+    if(!c||!compatibleChain(activeComponent,c))return;
+    const ids=visibleModels.slice(1).filter(key=>project.components.find(v=>v.id===key)?.candidateId!==c.candidateId);
+    if(!visibleModels.includes(id)){
+      if(!fitLayer(project,activeComponent,id)){setSceneError('No valid fit for this chain.');return}
+      ids.push(id);
+    }
+    chooseObjects(ids);
+  }
+  function soloObject(id:string){
+    setExtraIds([]);setSceneError('');setOverlay(undefined);setCompareComponentId('');
+    if(id!==activeComponent.id){setSelectedComponentId(id);setPosition(1)}
+  }
 
   const activeNumbered = useMemo(() => {
     if (activeComponent.kind !== 'AA' || project.structures.some(binding =>
@@ -1070,10 +1113,10 @@ function Workbench({pair,open,back}:{pair?:ProjectDataset;open?:(p:ProjectDatase
       <header className="wv-header">
         <a href="?" className="brand" title="All structure examples"><img className="brand-mark" src={import.meta.env.BASE_URL+"antibody-insight.svg"} width="23" height="23" alt="" />Antibody Insight</a>
         {back?<button onClick={back}>Back</button>:<a href={pair?.defaultCompareComponentId ? atlasURL : '?'} className="examples-link">{pair?.defaultCompareComponentId?'Back':'Examples'}</a>}
-        {pair&&open&&<PdbPanel key={activeComponent.id} project={project} active={activeComponent} position={position} open={open}/>}
+        {pair&&open&&<PdbPanel visible={visibleModels} key={activeComponent.id} project={project} active={activeComponent} position={position} open={open}/>}
         {pair && !pair.defaultCompareComponentId && entries.some(e=>e.id===pair.subtitle) &&
           <a className="examples-link" href={atlasURL+'&focus=1'}>Focus view</a>}
-        {pair?.defaultCompareComponentId&&<details className="sequence-changes"><summary>Differences</summary>
+        {pair&&compareComponent&&<details className="sequence-changes"><summary>Differences</summary>
           <DifferenceMap active={activeComponent} other={compareComponent} position={position} select={pos=>{setPosition(pos);setMobilePane('structures')}}/></details>}
         {exampleOnly&&!back&& <button onClick={() => location.reload()}>Reset</button>}
 
@@ -1304,7 +1347,8 @@ function Workbench({pair,open,back}:{pair?:ProjectDataset;open?:(p:ProjectDatase
           {isVisible('antibodies') && (
             <div className={currentPane === 'antibodies' ? "workspace-slot current" : "workspace-slot"} style={{ gridColumn: maximizedPane ? '1' : '1', gridRow: maximizedPane ? '1' : '1', minWidth: 0, minHeight: 0, display: 'flex' }}>
               <PaneFrame id="antibodies" theme={theme} onMessage={setStatusMessage} onCandidate={handleSelectCandidate}>
-                <AntibodiesPane
+                {pair?<AtlasObjects project={project} active={activeComponent} visible={visibleModels}
+                  select={soloObject} toggle={toggleObject} error={sceneError||(extraIds.length!==layers.length?'One or more fits unavailable.':'')}/>:<AntibodiesPane
                   key={projectGeneration}
                   showValues={showValues}
                   setShowValues={setShowValues}
@@ -1338,7 +1382,7 @@ function Workbench({pair,open,back}:{pair?:ProjectDataset;open?:(p:ProjectDatase
                   onToggleMaximize={() =>
                     setMaximizedPane((p) => (p === 'antibodies' ? null : 'antibodies'))
                   }
-                />
+                />}
               </PaneFrame>
             </div>
           )}
@@ -1358,7 +1402,7 @@ function Workbench({pair,open,back}:{pair?:ProjectDataset;open?:(p:ProjectDatase
           {isVisible('sequences') && (
             <div className={currentPane === 'sequences' ? "workspace-slot current" : "workspace-slot"} style={{ gridColumn: maximizedPane ? '1' : '3', gridRow: maximizedPane ? '1' : '1', minWidth: 0, minHeight: 0, display: 'flex' }}>
               <PaneFrame id="sequences" theme={theme} onMessage={setStatusMessage} onCandidate={handleSelectCandidate}>
-                <SequencesPane
+                <SequencesPane layerIds={pair?extraIds:undefined}
                   key={projectGeneration}
                   project={project}
                   component={activeComponent}
@@ -1373,8 +1417,11 @@ function Workbench({pair,open,back}:{pair?:ProjectDataset;open?:(p:ProjectDatase
                   isMaximized={maximizedPane === 'sequences'}
                   interfaceSeqPositions={interfacePositions}
                   onChangePosition={setPosition}
-                  onSelectComponent={handleSelectComponent}
-                  onChangeCompare={setCompareComponentId}
+                  onSelectComponent={pair?(id,pos)=>{
+                    if(id!==activeComponent.id)soloObject(id);
+                    if(pos)setPosition(pos);
+                  }:handleSelectComponent}
+                  onChangeCompare={pair?id=>{if(id)chooseObjects([id,...visibleModels.slice(1).filter(key=>project.components.find(c=>c.id===key)?.candidateId!==project.components.find(c=>c.id===id)?.candidateId)]);else chooseObjects([])}:setCompareComponentId}
                   onSwapCompare={handleSwapCompare}
                   onChangeScheme={setScheme}
                   onToggleDomains={() => setShowDomains((p) => !p)}
@@ -1409,7 +1456,7 @@ function Workbench({pair,open,back}:{pair?:ProjectDataset;open?:(p:ProjectDatase
           {isVisible('plots') && (
             <div className={currentPane === 'plots' ? "workspace-slot current" : "workspace-slot"} style={{ gridColumn: maximizedPane ? '1' : '1', gridRow: maximizedPane ? '1' : '3', minWidth: 0, minHeight: 0, display: 'flex' }}>
               <PaneFrame id="plots" theme={theme} onMessage={setStatusMessage} onCandidate={handleSelectCandidate}>
-                {pair ? <ReferencePlots tap={tapReference}/> : <PlotsPane
+                {pair ? <ReferencePlots visible={visibleModels} tap={tapReference} project={project} active={activeComponent}/> : <PlotsPane
                   onOpenImport={exampleOnly ? undefined : () => setDialog({ type:'import' })}
                   key={projectGeneration+'-'+plotGeneration}
                   project={project}
@@ -1446,7 +1493,7 @@ function Workbench({pair,open,back}:{pair?:ProjectDataset;open?:(p:ProjectDatase
           {isVisible('structures') && (
             <div className={currentPane === 'structures' ? "workspace-slot current" : "workspace-slot"} style={{ gridColumn: maximizedPane ? '1' : '3', gridRow: maximizedPane ? '1' : '3', minWidth: 0, minHeight: 0, display: 'flex' }}>
               <PaneFrame id="structures" theme={theme} onMessage={setStatusMessage} onCandidate={handleSelectCandidate}>
-                <StructuresPane atlasComparison={!!pair && pair.candidates.length>1}
+                <StructuresPane layers={layers} atlasComparison={!!pair && pair.candidates.length>1}
                   key={projectGeneration}
                   project={project}
                   component={activeComponent}
@@ -1459,7 +1506,7 @@ function Workbench({pair,open,back}:{pair?:ProjectDataset;open?:(p:ProjectDatase
                   onOverlayChange={setOverlay}
                   isMaximized={maximizedPane === 'structures'}
                   onChangePosition={setPosition}
-                  onToggleOverlay={() => setOverlay(overlay || !fixed || !moving ? undefined :
+                  onToggleOverlay={() => pair&&compareComponent?toggleObject(compareComponent.id):setOverlay(overlay || !fixed || !moving ? undefined :
                     {fixed,moving,first:'',last:'',layout:'overlay'})}
                   onOpenStructureValues={(binding, sapTotal) =>
                     setDialog({ type: 'structureValues', binding, sapTotal })
@@ -1682,8 +1729,8 @@ function Workbench({pair,open,back}:{pair?:ProjectDataset;open?:(p:ProjectDatase
       {/* Footer */}
       <footer className="wv-footer">
         <div id="activeContext">
-          {candidateTag(activeComponent, t('active'))}
-          {compareComponent && <><small>vs</small>{candidateTag(compareComponent, t('compare'))}</>}
+          {pair?<strong>{atlasLocation?.pdb} · {atlasLocation?.chain}</strong>:candidateTag(activeComponent, t('active'))}
+          {!pair&&compareComponent && <><small>vs</small>{candidateTag(compareComponent, t('compare'))}</>}
           <code>{activeComponent.sequence.length ? (activeComponent.sequence[position - 1] ?? '—') + position : '—'}
             {activeNumbered && ' · ' + scheme.toUpperCase() + ' ' + activeNumbered.schemePos + ' · ' + activeNumbered.region}
           </code>
@@ -1691,7 +1738,7 @@ function Workbench({pair,open,back}:{pair?:ProjectDataset;open?:(p:ProjectDatase
           {structureContext && <span title={structureContext}>{structureContext}</span>}
         </div>
         <span id="status" role="status" title={statusMessage}>{statusMessage === 'Ready' ? '' : statusMessage}</span>
-        {exampleOnly ? <small>Example · Unsaved</small> : <small title={t(storage)}>{storage === 'saved' ? t('local') : t(storage)}</small>}
+        {exampleOnly ? <small>{pair?'Unsaved':'Example · Unsaved'}</small> : <small title={t(storage)}>{storage === 'saved' ? t('local') : t(storage)}</small>}
         <button type="button" title={t('shortcuts') + ' (?)'} aria-label={t('shortcuts')}
           onClick={() => shortcuts.current?.showModal()}><Keyboard size={15} /></button>
       </footer>

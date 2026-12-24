@@ -91,6 +91,7 @@ export interface CandidateRecord {
 }
 
 export interface ProjectDataset {
+  sceneLayers?: string[]; // read-only structure viewer, in memory only
   id: string;
   title: string;
   subtitle: string;

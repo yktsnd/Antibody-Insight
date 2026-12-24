@@ -237,3 +237,19 @@
 .wv-header .pdb-panel .fit-chains button strong{display:inline;margin-right:8px}
 .wv-header .pdb-panel details{margin-top:10px;color:var(--secondary);font-size:12px}
 .wv-header .pdb-panel summary{cursor:pointer}
+.atlas-track .sequence-map{max-width:440px;margin:7px auto 0;flex-wrap:nowrap}
+.atlas-track .sequence-map [role=scrollbar]{height:19px}
+.atlas-shell .atlas-track .atlas-residues button{flex:0 0 27px;height:34px;font-size:13px}
+.objects .object-list{overflow:auto}
+.object-row{display:grid;align-items:center;grid-template-columns:30px minmax(72px,1fr) minmax(100px,1.3fr) auto;gap:6px;padding:7px 4px;border-left:3px solid;border-bottom:1px solid var(--line)}
+.object-row[data-active=true]{background:color-mix(in srgb,var(--accent) 7%,transparent)}
+.object-row .object-name{display:grid;text-align:left;height:auto;padding:2px;border:0;background:none;justify-content:stretch}
+.object-name strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.object-name small,.chain-properties{color:var(--secondary);font-size:11px}
+.object-row select{min-width:0;max-width:100%}
+.object-row button:first-child{display:grid;place-items:center;padding:3px}
+.object-row button:first-child:disabled{opacity:1}
+.scene-key{display:flex;gap:5px;flex:none;flex-wrap:wrap;margin-bottom:5px}
+.scene-key b{font-size:11px;border-left:4px solid;border-radius:2px;padding:1px 5px;font-weight:550;overflow-wrap:anywhere}
+.chain-properties{margin-top:5px}
+.chain-properties summary{cursor:pointer}

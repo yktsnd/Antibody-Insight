@@ -1,3 +1,4 @@
+import {sceneColors} from '../../domain/atlasScene';
 import {SequenceWindow} from './SequenceWindow';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { getCandidatePalette } from './AntibodiesPane';
@@ -85,6 +86,7 @@ interface SequencesPaneProps {
   project: ProjectDataset;
   component: SequenceComponent;
   compareComponent?: SequenceComponent;
+  layerIds?:string[];
   position: number;
   scheme: NumberingScheme;
   theme?: 'light' | 'dark';
@@ -110,7 +112,7 @@ interface SequencesPaneProps {
 export const SequencesPane: React.FC<SequencesPaneProps> = ({
   project,
   component,
-  compareComponent,
+  compareComponent,layerIds,
   position,
   scheme,
   theme = 'light',
@@ -174,7 +176,7 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
   );
   const candidate = candidateIndex >= 0 ? project.candidates[candidateIndex] : undefined;
   const candidateColor =
-    candidateIndex >= 0 ? palette[candidateIndex % palette.length] : '#87939e';
+    layerIds ? sceneColors[0] : candidateIndex >= 0 ? palette[candidateIndex % palette.length] : '#87939e';
   const atlasComponentIds = useMemo(() => new Set(project.structures
     .filter(binding => binding.id.startsWith('atlas-') &&
       project.components.some(c => c.id === binding.componentId && c.candidateId === binding.candidateId))
@@ -184,6 +186,7 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
   // The same candidate can have several comparable records. Keep their
   // short labels distinct and stable across swaps and changes in row order.
   const trackNames = useMemo(() => {
+    if(layerIds)return new Map(project.structures.map(s=>[s.componentId,s.label+' '+s.chain]));
     const groups = new Map<string, SequenceComponent[]>();
     const names = new Map<string, string>();
     const labels = new Map(project.candidates.map(c => [c.id, c.label.split(' · ')[0]]));
@@ -210,8 +213,8 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
   const candidateLabel = (comp: SequenceComponent) =>
     project.candidates.find(c => c.id === comp.candidateId)?.label ?? comp.candidateId;
   const compareChoices = useMemo(
-    () => project.components.filter((c) => areComponentsComparable(component, c)),
-    [project.components, component]
+    () => project.components.filter((c) => (!layerIds||component.candidateId!==c.candidateId)&&areComponentsComparable(component, c)),
+    [project.components, component,layerIds]
   );
 
   const validCompareComponent = useMemo(
@@ -238,10 +241,11 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
   const effectiveStackMode = !isAtlas && effectiveViewMode === 'align' && stackMode && stackCount >= 3;
   const alignment = useMemo(() => {
     const references = activeCompare ? [activeCompare] : [];
+    if(isAtlas&&effectiveViewMode==='align'&&layerIds)references.push(...layerIds.flatMap(id=>compareChoices.filter(c=>c.id===id&&c.id!==activeCompare?.id)));
     if (effectiveStackMode) references.push(...compareChoices.filter(c => c.id !== activeCompare?.id).slice(0, 23 - references.length));
     const coordinateOnly = isAtlas || references.some(c => atlasComponentIds.has(c.id));
     return alignSequences(component, references, scheme, coordinateOnly);
-  }, [component, activeCompare, effectiveStackMode, compareChoices, scheme, isAtlas, atlasComponentIds]);
+  }, [component, activeCompare, effectiveStackMode, compareChoices, scheme, isAtlas, atlasComponentIds,layerIds,effectiveViewMode]);
 
   const basePositions = alignment.tracks[0].positions;
   const effectiveDiffPositions = alignment.diffPositions;
@@ -256,7 +260,7 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
       comp,
       candLabel: trackNames.get(comp.id) ?? fullLabel,
       fullLabel,
-      color: candIdx >= 0 ? palette[candIdx % palette.length] : '#87939e',
+      color: layerIds?sceneColors[i+1]:candIdx >= 0 ? palette[candIdx % palette.length] : '#87939e',
       positions: track.positions,
       unique: track.unique,
       target: gapFocus === null ? mappedPosition(alignment, i + 1, position) : null,
@@ -694,7 +698,7 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
               </button>
             )}
 
-            {stackCount >= 3 && (
+            {!isAtlas && stackCount >= 3 && (
               <button
                 type="button"
                 id="stackAlignBtn"

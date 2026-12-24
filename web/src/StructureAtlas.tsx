@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import {SequenceWindow} from './components/webview/SequenceWindow';
 import { ArrowLeft, ArrowRight, ExternalLink, Link2, Moon, RotateCcw, Sun } from 'lucide-react';
 import { type AtlasEntry, atlasColor, atlasProject, entries, topics } from './domain/atlas';
 import { PaneFrame } from './components/webview/PaneActions';
@@ -233,7 +234,7 @@ function Explorer({entry, theme}:{entry:AtlasEntry; theme:'light'|'dark'}) {
         <button onClick={()=>copy()}><Link2 size={14}/> {local?'Local link':'Copy link'}</button>
         <a href={'?pdb='+entry.id+'&focus=1'} title="Reset example view"><RotateCcw size={14}/> Reset</a>
       </div>
-      <div className="atlas-residues" ref={strip} aria-label="Observed sequence">
+      <div id="focus-sequence" className="atlas-residues" ref={strip} aria-label="Observed sequence">
         {residues.map((r,i)=><button key={r.resiKey} aria-pressed={r===selected}
           tabIndex={r===selected?0:-1} onKeyDown={event=>{
             const next=i+(event.key==='ArrowRight'?1:event.key==='ArrowLeft'?-1:0);
@@ -243,8 +244,8 @@ function Explorer({entry, theme}:{entry:AtlasEntry; theme:'light'|'dark'}) {
             }
           }} onClick={()=>change(i+1)}>{r.aa1}<small>{r.resiKey}</small></button>)}
       </div>
-      <div className="atlas-range"><input type="range" aria-label="Observed residue" min={1} max={residues.length} value={position} onChange={e=>change(Number(e.target.value))}/><small>{position} / {residues.length}</small></div>
-      <small role="status">{feedback || 'PDB author numbering · Observed residues only. Gaps are not filled.'}</small>
+      <SequenceWindow body={strip} direct columns={residues.length} selected={position-1} diffs={new Set<number>()}/>
+      <small role="status">{feedback || 'PDB numbering · observed only'}</small>
     </section>
     <dialog className="shortcut-sheet" ref={details}><button onClick={()=>details.current?.close()}>Close</button>
       <h2>{entry.id} · {chain}:{selected.resiKey}</h2>
