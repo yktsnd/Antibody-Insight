@@ -983,6 +983,7 @@ export const WebViewDialogs: React.FC<WebViewDialogsProps> = ({
                 <span>Format</span>
                 <input
                   className="w-full min-w-0"
+                  placeholder="e.g. BsAb + ADC"
                   value={candDraft.format ?? ''}
                   onChange={(e) => setCandDraft((p) => ({ ...p, format: e.target.value }))}
                 />
@@ -1019,6 +1020,15 @@ export const WebViewDialogs: React.FC<WebViewDialogsProps> = ({
                 onChange={(e) => setCandDraft((p) => ({ ...p, conditions: e.target.value }))}
               />
             </label>
+            <details>
+              <summary>Conjugation &amp; DAR</summary>
+              <label className="grid gap-1">Conjugation sites
+                <input value={candDraft.conjugationSites??''} onChange={e=>setCandDraft(p=>({...p,conjugationSites:e.target.value}))}/>
+              </label>
+              <label className="grid gap-1">DAR distribution
+                <input value={candDraft.darDistribution??''} onChange={e=>setCandDraft(p=>({...p,darDistribution:e.target.value}))}/>
+              </label>
+            </details>
             <label className="grid gap-1">
               <span>Notes</span>
               <textarea

@@ -1,3 +1,5 @@
+import {FormatFilter} from './FormatFilter';
+import {matchesFormats,productFormat} from './domain/formats';
 import {useEffect,useRef,useState} from 'react';
 import {marketCatalog,marketBins,matchedMetric,type Catalog,type MarketMetric} from './domain/market';
 import type {MeasurementObservation,ProjectDataset} from './domain/webviewTypes';
@@ -49,6 +51,7 @@ function Sources({data}:{data:Catalog}){
   return <details className="market-sources"><summary>Sources</summary>
     <p>FDA Purple Book · Licensed + Rx presentations in the current table. One row per brand, proper name and BLA. Includes combinations and biosimilars. Excludes discontinued presentations. Name-based screen for antibody stems. This is not a worldwide register or confirmation of sales.</p>
     <p>EU · Authorised human medicines in EMA's 23 Dec 2026 report, one per EMA number. Japan · MHLW price-listed injections on 15 Dec 2026, one per code. Neither listing verifies sales. Japanese ingredient aliases are curated search aids.</p>
+    <p>Formats use Thera-SAbDab component records and linked product or domain evidence. Tags may overlap. A linked PDB may contain only a fragment.</p>
     <p>Reference distributions use only matched 351(a) single-ingredient whole monoclonal antibody names and complete variable domains. These are calculated sequence properties, not measured product values or whole-IgG pI. PDB links are reported variable-domain sequence matches for the named component, not evidence that a formulation is identical.</p>
     <a href={data.sources[0].url}>FDA data CSV</a> · <a href={data.sources[2].url}>EMA XLSX</a> · <a href={data.sources[3].url}>MHLW XLSX</a> · <a href="https://opig.stats.ox.ac.uk/webapps/sabdab-sabpred/therasabdab" target="_blank" rel="noreferrer">Thera-SAbDab ↗</a> · <a href={import.meta.env.BASE_URL+'atlas/us-products.json'} download>Download data</a>
   </details>;
@@ -80,18 +83,20 @@ export function Market(){
   const {data,error}=useMarket();
   const [region,setRegion]=useState<'US'|'EU'|'JP'>(()=>{const value=new URLSearchParams(location.search).get('market');return value==='JP'||value==='EU'?value:'US'});
   const [query,setQuery]=useState('');
+  const [formats,setFormats]=useState<string[]>([]);
   const [pdbOnly,setPdbOnly]=useState(false);
   const [mode,setMode]=useState<'products'|'plots'>(new URLSearchParams(location.search).get('market')==='properties'?'plots':'products');
   const [a,setA]=useState('rituximab');
   if(!data)return <main className="atlas-directory" role="status">{error||'Opening product catalog…'}</main>;
   const names=[...new Set(data.metrics.flatMap(m=>m.members.map(v=>v.id)))].sort();
   const all=region==='US'?data.products:region==='EU'?data.europe:data.japan;
-  const results=all.filter(p=>{
+  const rows=all.map(p=>({p,...productFormat(p,data)})).filter(({p,tags})=>{
     const entries=p.names.map(n=>data.links[n]).filter(Boolean);
     return (!pdbOnly||entries.some(e=>e.pdbs.length))&&
-      [p.brand,p.proper,...p.names,...('bla' in p?[p.bla,p.applicant]:[p.code,p.org]),...entries.flatMap(e=>[e.target,...e.pdbs])]
+      [p.brand,p.proper,...tags,...p.names,...('bla' in p?[p.bla,p.applicant]:[p.code,p.org]),...entries.flatMap(e=>[e.target,...e.pdbs])]
         .join(' ').normalize('NFKC').toLowerCase().includes(query.trim().normalize('NFKC').toLowerCase());
   });
+  const results=rows.filter(row=>matchesFormats(row.tags,formats));
   return <main className="atlas-directory market" id="workspace">
     <h1>Antibody products</h1>
     <div className="market-tabs">
@@ -106,11 +111,15 @@ export function Market(){
       </div>
       <p>{region==='US'?'FDA · Licensed Rx · Nov 2026':region==='EU'?'EMA · Authorised · 23 Dec 2026':'MHLW · Listed injections · 15 Dec 2026'}</p>
       <div className="market-search"><input type="search" aria-label="Search products" placeholder="Brand, ingredient, target, code or PDB" value={query} onChange={e=>setQuery(e.target.value)}/>
+        <FormatFilter rows={rows.map(r=>r.tags)} value={formats} onChange={setFormats}/>
         <label><input type="checkbox" checked={pdbOnly} onChange={e=>setPdbOnly(e.target.checked)}/> With PDB links</label>
         <span role="status">{results.length} of {all.length}</span></div>
-      {!results.length&&<p>No matching product in this list. <button onClick={()=>{setQuery('');setPdbOnly(false)}}>Clear filters</button></p>}
-      <div className="market-list">{results.map(p=><article key={['bla' in p?p.bla:p.code,p.brand,p.proper].join('/')}>
+      {!results.length&&<p>No matching product in this list. <button onClick={()=>{setQuery('');setPdbOnly(false);setFormats([])}}>Clear filters</button></p>}
+      <div className="market-list">{results.map(({p,tags,sources})=><article key={['bla' in p?p.bla:p.code,p.brand,p.proper].join('/')}>
         <div><strong>{p.brand}</strong><p>{p.proper}</p>
+          <div className="format-tags">{tags.map(tag=><span key={tag}>{tag}</span>)}
+            {sources.map(url=><a key={url} href={url} target="_blank" rel="noreferrer" aria-label="Format evidence">↗</a>)}
+          </div>
         {'bla' in p?<details><summary>BLA {p.bla} · {p.pathway}</summary>{p.applicant} · {p.routes.join(', ')} · Presentation approval dates: {p.dates.join(', ')}</details>:
           <details><summary>{p.code}</summary>{p.org} · {p.detail}
           {p.url&&<a href={p.url} target="_blank" rel="noreferrer">EMA ↗</a>}</details>}</div>

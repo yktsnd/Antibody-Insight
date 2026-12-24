@@ -1,3 +1,5 @@
+import {FormatFilter} from '../../FormatFilter';
+import {formatTags,matchesFormats} from '../../domain/formats';
 import { ComparisonTable } from './ComparisonTable';
 import { comparisonRows, comparisonTsv } from '../../domain/comparisonRows';
 import { ChevronDown, ChevronRight, ArrowUp, ArrowDown, Ellipsis } from 'lucide-react';
@@ -100,6 +102,7 @@ export const AntibodiesPane: React.FC<AntibodiesPaneProps> = ({
   const [compactMetric, setCompactMetric] = useState('');
   const phoneMetric = visibleMetrics.includes(compactMetric) ? compactMetric : visibleMetrics[0];
   const [expandedValue, setExpandedValue] = useState('');
+  const [formats,setFormats]=useState<string[]>([]);
   const [filterText, setFilterText] = useState('');
   const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>(() => {
     const init: Record<string, boolean> = {};
@@ -162,6 +165,7 @@ export const AntibodiesPane: React.FC<AntibodiesPaneProps> = ({
   const filteredCandidates = useMemo(() => {
     const q = filterText.trim().toLowerCase();
     const list = project.candidates.filter((c) => {
+      if (!matchesFormats(formatTags(c.format),formats)) return false;
       if (!q) return true;
       const comps = componentsByCandidate.get(c.id) ?? [];
       return (
@@ -183,7 +187,7 @@ export const AntibodiesPane: React.FC<AntibodiesPaneProps> = ({
     });
 
     return list;
-  }, [project.candidates, filterText, componentsByCandidate, sortCol, sortAsc, summaryByCandidateMetric]);
+  }, [project.candidates, formats, filterText, componentsByCandidate, sortCol, sortAsc, summaryByCandidateMetric]);
 
   const handleSort = (col: string) => {
     if (sortCol === col) setSortAsc((p) => !p);
@@ -231,7 +235,8 @@ export const AntibodiesPane: React.FC<AntibodiesPaneProps> = ({
     <section id="antibodies" className="pane-section" aria-labelledby="antibodiesTitle">
       <div className="pane-heading">
         <h1 id="antibodiesTitle">
-          Antibodies <small>{project.candidates.length}</small>
+          Antibodies <small>{!comparison&&filteredCandidates.length!==project.candidates.length
+            ? filteredCandidates.length+'/'+project.candidates.length : project.candidates.length}</small>
         </h1>
         <button type="button" className="btn-ghost" aria-pressed={showValues}
           title="Compare candidate values and sources" onClick={()=>setShowValues(!showValues)}>
@@ -274,7 +279,12 @@ export const AntibodiesPane: React.FC<AntibodiesPaneProps> = ({
           value={filterText}
           onChange={(e) => setFilterText(e.target.value)}
         />
-        {project.candidates.length > 1 && (
+        {(formats.length>0||project.candidates.some(c=>c.format?.trim())) &&
+          <FormatFilter rows={project.candidates.map(c=>formatTags(c.format))} value={formats} onChange={setFormats}/>}
+        {!filteredCandidates.some(c=>c.id===selectedCandidateId)&&(formats.length>0||filterText.trim())&&
+          <button type="button" className="btn-ghost" title="Active candidate hidden by filters. Show all candidates."
+            onClick={()=>{setFormats([]);setFilterText('')}}>Show all</button>}
+        {project.candidates.length > 1 && filteredCandidates.length>1 && (
           <button
             type="button"
             className="btn-ghost text-[11px] !px-1.5"
@@ -392,7 +402,7 @@ export const AntibodiesPane: React.FC<AntibodiesPaneProps> = ({
                           }}
                         >
                           <span className="swatch" style={{ background: swatch }} />
-                          <span className="truncate">{cand.label}</span>
+                          <span className="truncate">{cand.label}</span>{cand.format&&<small title={cand.format} className="truncate opacity-70">{formatTags(cand.format).join(" · ")}</small>}
                         </button>
                         {!isCandSelected && <button type="button" className="compare-trigger"
                           aria-label={`Compare with ${cand.label}`} aria-pressed={compareCandidateId === cand.id}

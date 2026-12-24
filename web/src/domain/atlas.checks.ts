@@ -1,5 +1,6 @@
 import { alignSequences } from './alignment';
-import { comparisonRole } from './atlasCatalog';
+import {formatTags,matchesFormats,productFormat} from './formats';
+import { contactOptions, comparisonRole } from './atlasCatalog';
 import { importReference, referenceForComponent } from './candidateSelection';
 import { areComponentsComparable } from './sequenceTools';
 import { workspaceIdentity, restoreWorkspaceSelection } from './workspaceSelection';
@@ -276,4 +277,40 @@ test('local inspection plot preferences restore for the matching project only an
   assert.equal(await restoreWorkspaceSelection({...p,title:'Other'},storage),undefined);
   assert.equal(readInspectionPlot({...inspectionPlot,distribution:{...inspectionPlot.distribution,field:'x'.repeat(513)}}),undefined);
   assert.equal(readInspectionPlot({...inspectionPlot,mode:'unexpected' as 'reference'}),undefined);
+});
+
+test('product formats follow presentations and allow overlapping labels',()=>{
+  const data:Catalog=JSON.parse(fs.readFileSync('public/atlas/us-products.json','utf8'));
+  const tags=(brand:string)=>productFormat(data.products.find(p=>p.brand===brand)!,data).tags;
+  assert.deepEqual(tags('Herceptin'),['Whole mAb']);
+  for(const name of ['Kadcyla','Enhertu','Adcetris','Datroway'])assert.deepEqual(tags(name),['ADC']);
+  assert.ok(tags('Blincyto').includes('BsAb'));
+  assert.ok(tags('Cablivi').includes('VHH'));
+  for(const rows of [data.japan,data.europe]){
+    const shared=rows.filter(p=>p.names.includes('trastuzumab'));
+    assert.ok(shared.some(p=>productFormat(p,data).tags.includes('ADC')));
+    assert.ok(shared.some(p=>!productFormat(p,data).tags.includes('ADC')));
+  }
+  const multi=productFormat(data.japan.find(p=>p.names.includes('ozoralizumab'))!,data).tags;
+  assert.ok(multi.includes('BsAb')&&multi.includes('VHH'));
+  assert.deepEqual(formatTags('Fab (HC-His6 / LC κ)'),['Fab']);
+  assert.deepEqual(formatTags('BsAb + ADC'),['BsAb','ADC']);
+  assert.ok(matchesFormats(multi,['ADC','VHH']));
+  assert.ok(!matchesFormats(formatTags(),['ADC']));
+  assert.deepEqual(formatTags(),['Unclassified']);
+});
+
+test('contact selector uses target roles, never infers antigen from chain count',()=>{
+  const fab=example('1HIL').components[0];
+  assert.deepEqual(contactOptions(fab,'B',['A','B']).options,[]);
+  const complex=example('1N8Z');
+  for(const c of complex.components){
+    const chain=c.id.slice(-1);
+    const result=contactOptions(c,chain,['A','B','C']);
+    assert.equal(result.automatic,chain!=='C');
+    assert.deepEqual(result.options.map(o=>o.id),chain==='C'?['A','B']:['C']);
+  }
+  const manual=contactOptions({...fab,id:'custom'},'B',['A','B','C'],'A');
+  assert.deepEqual(manual.options.map(o=>o.id),['C']);
+  assert.equal(manual.automatic,false);
 });

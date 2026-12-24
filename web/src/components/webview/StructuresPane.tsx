@@ -1,6 +1,6 @@
 import type {SapTask,SapReply} from '../../domain/sapDisplay.worker';
 import {atlasNumbering,elementColor,residueAtoms} from '../../domain/residueInspection';
-import { atlasRole } from '../../domain/atlasCatalog';
+import { atlasRole, contactOptions } from '../../domain/atlasCatalog';
 import { coordinateSource } from '../../domain/coordinateSource';
 import type { PanelCapture } from '../../domain/observationCard';
 import { atlasColor, authorNumberJump, alignedObservedPairs } from '../../domain/atlas';
@@ -169,6 +169,9 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
   useEffect(()=>{setShowMutations(!atlasComparison)},[atlasComparison,component.id,compareComponent?.id]);
   const [assemblyVisible, setAssemblyVisible] = useState(true);
   const [contacts, setContacts] = useState<InterfaceContact[] | null>(null);
+  const [surface,setSurface]=useState(false);
+  const [surfaceState,setSurfaceState]=useState<'busy'|'failed'|'ready'>('ready');
+  const [selectedContact,setSelectedContact]=useState('');
   const [selectedPartner, setSelectedPartner] = useState('');
   const [loadError, setLoadError] = useState<string | null>(null);
 
@@ -213,10 +216,12 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
 
   useEffect(() => {
     if (primaryBinding) {
-      setRepresentation(primaryBinding.defaultStyle);
+      setSurface(primaryBinding.defaultStyle==='Surface');
+      setRepresentation(primaryBinding.defaultStyle==='Surface'?'Cartoon':primaryBinding.defaultStyle);
     }
     setContacts(null);
     setSelectedPartner('');
+    setSelectedContact('');
     if(!isAtlas)setColorMode('default');
     setAssemblyVisible(!atlasComparison||(!showOverlay&&!layers.length));
   }, [primaryBinding?.id]);
@@ -315,6 +320,11 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
   }, [primaryBinding, parsedPrimary, isAtlas, component, project.structures, project.components]);
   const partnerChain = partnerOptions.length === 1 ? partnerOptions[0]
     : partnerOptions.includes(selectedPartner) ? selectedPartner : undefined;
+
+  const contact=contactOptions(component,primaryBinding?.chain??'',
+    parsedPrimary?.modelCount===1?parsedPrimary.chains:[],primaryBinding?.partnerChain);
+  const contactChain=contact.automatic?contact.options[0].id:contact.options.find(o=>o.id===selectedContact)?.id;
+  const contactLabel=contact.reverse?'Antibody':'Antigen';
 
   // Score original coordinates off the UI thread. Each result belongs to one
   // model and chain, even when multiple files reuse the same author numbers.
@@ -554,7 +564,6 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
     const buildRepStyle = (
       baseColor: string | ((atom: $3Dmol.AtomSpec) => string)
     ): $3Dmol.AtomStyleSpec => {
-      if (representation === 'Surface') return {};
       if (representation === 'Stick' && colorMode==='default') return {stick:{radius:0.16,colorfunc:byElement}};
       if (representation === 'Sphere' && colorMode==='default') return {sphere:{scale:0.35,colorfunc:byElement}};
       if (representation === 'Stick') return { stick: { radius: 0.16, color: typeof baseColor === 'string' ? baseColor : undefined, colorfunc: typeof baseColor === 'function' ? baseColor : undefined } };
@@ -587,7 +596,7 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
       isAtlas ? { chain: primaryBinding.chain, predicate: proteinAtoms.predicate } : { chain: primaryBinding.chain },
       buildRepStyle(colorMode === 'default' ? (isAtlas?sceneColors[0]:candidateColor(component.candidateId)) : primaryColorFn)
     );
-    if (partnerChain && colorMode==='default' && (!isAtlas || contacts !== null)) {
+    if (partnerChain && colorMode==='default' && !isAtlas) {
       viewer.setStyle(
         { model: 0, chain: partnerChain },
         {
@@ -599,11 +608,25 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
       );
     }
 
-    if (representation === 'Surface') {
-      const surfaceStyle = { opacity: 0.85, colorfunc: primaryColorFn };
-      viewer.addSurface($3Dmol.SurfaceType.SES, surfaceStyle, isAtlas
-        ? { chain: primaryBinding.chain, predicate: proteinAtoms.predicate }
-        : { chain: primaryBinding.chain });
+    let cancelled=false;
+    const activeKeys=new Set(contacts?.map(c=>c.resiKey));
+    const otherKeys=new Set(contacts?.map(c=>c.partnerResiKey));
+    if (surface) {
+      const colorfunc=(atom:$3Dmol.AtomSpec)=>{
+        if(atom.chain===primaryBinding.chain&&activeKeys.has(atomResidueKey(atom)))return '#0ea5e9';
+        if(atom.chain===contactChain&&otherKeys.has(atomResidueKey(atom)))return '#f59e0b';
+        if(colorMode==='default'&&atom.chain&&atom.chain!==primaryBinding.chain)
+          return isAtlas?atlasColor(project,atom.chain):'#92a3ae';
+        return primaryColorFn(atom);
+      };
+      setSurfaceState('busy');
+      const selection=isAtlas&&!showAssembly?{...proteinAtoms,chain:primaryBinding.chain}:proteinAtoms;
+      try {
+        const style={opacity:0.58,colorfunc};
+        Promise.resolve(viewer.addSurface($3Dmol.SurfaceType.SES,style,selection))
+          .then(()=>{if(!cancelled)setSurfaceState('ready')})
+          .catch(()=>{if(!cancelled)setSurfaceState('failed')});
+      } catch {setSurfaceState('failed')}
     }
 
     // Highlight overlay model inside same viewer when compLayout === 'overlay'
@@ -624,10 +647,13 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
 
     // Highlight interface contact residues in sky cyan when Interface toggle is on
     if (contacts && contacts.length > 0) {
-      const contactKeys = new Set(contacts.map(c => c.resiKey));
-      if (contactKeys.size) {
+      if(contactChain&&(!isAtlas||showAssembly)){
+        viewer.addStyle({model:0,chain:contactChain,predicate:atom=>otherKeys.has(atomResidueKey(atom))},
+          {stick:{radius:0.14,color:'#f59e0b'}});
+      }
+      if (activeKeys.size) {
         viewer.addStyle(
-          { model: 0, chain: primaryBinding.chain, predicate: (atom: $3Dmol.AtomSpec) => contactKeys.has(atomResidueKey(atom)) },
+          { model: 0, chain: primaryBinding.chain, predicate: (atom: $3Dmol.AtomSpec) => activeKeys.has(atomResidueKey(atom)) },
           {
             stick: { radius: 0.14, color: '#0ea5e9' },
           }
@@ -721,7 +747,9 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
       if(showAssembly&&container.clientWidth<container.clientHeight)viewer.zoom(Math.max(.45,container.clientWidth/container.clientHeight));
     }
     viewer.render();
+    return ()=>{cancelled=true};
   }, [
+    surface,contactChain,
     primaryPdbText,
     primaryBinding,
     representation,
@@ -846,14 +874,15 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
       setContacts(null);
       return;
     }
-    if (!parsedPrimary || !primaryBinding || !partnerChain || !analysisMapping) return;
+    if (!parsedPrimary || !primaryBinding || !contactChain || !analysisMapping) return;
     const found = findInterfaceContacts(
       parsedPrimary,
       primaryBinding.chain,
-      partnerChain,
+      contactChain,
       analysisMapping,
       4.5
     );
+    setAssemblyVisible(true);
     setContacts(found);
   };
 
@@ -956,8 +985,11 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
           <option value="Cartoon">Cartoon</option>
           <option value="Stick">Stick</option>
           <option value="Sphere">Sphere</option>
-          <option value="Surface">Surface</option>
         </select>
+        <button type="button" aria-label="Surface" aria-pressed={surface}
+          title="Solvent-excluded surface · visible protein chains of the active model"
+          onClick={()=>setSurface(v=>!v)}>Surface{surface&&surfaceState==='busy'?'…':''}</button>
+        {surface&&surfaceState==='failed'&&<small role="status">Surface unavailable</small>}
 
         <select
           aria-label="Structure coloring"
@@ -999,15 +1031,21 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
       </div>
       <div className="analysis-controls" role="group" aria-label="Structure analysis">
         <div className="seg-group">
-          {partnerOptions.length > 0 && (
+          {contact.options.length>0&&!contact.automatic&&
+            <select aria-label={contactLabel+' chain'} value={contactChain??''}
+              onChange={e=>{setSelectedContact(e.target.value);setContacts(null)}}>
+              <option value="">{contactLabel}…</option>
+              {contact.options.map(o=><option key={o.id} value={o.id}>{o.label}</option>)}
+            </select>}
+          {contactChain && (
             <button
               type="button"
               aria-pressed={contacts !== null}
               onClick={handleFindContacts}
-              disabled={!analysisMapping || !partnerChain}
-              title={`Find contacts with ${partnerChain ?? 'selected partner'} (≤4.5 Å)`}
+              disabled={!analysisMapping}
+              title={`Mapped residues within 4.5 Å of chain ${contactChain} · nearest heavy-atom contact`}
             >
-              Interface{partnerOptions.length===1?' · '+partnerChain:''}
+              {contactLabel}{contact.automatic?' · '+contact.options[0].label:''}
             </button>
           )}
           {mappedDiffPositions.size > 0 && (
@@ -1023,8 +1061,8 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
           )}
         </div>
 
-        {partnerOptions.length > 1 && <select aria-label="Interface partner chain"
-          value={partnerChain ?? ''} onChange={e => { setSelectedPartner(e.target.value); setContacts(null); }}>
+        {colorMode==='sap'&&partnerOptions.length > 1 && <select aria-label="SAP context chain"
+          value={partnerChain ?? ''} onChange={e => { setSelectedPartner(e.target.value); }}>
           <option value="">Select partner</option>
           {partnerOptions.map(chain => <option key={chain} value={chain}>Partner {chain}</option>)}
         </select>}
@@ -1113,7 +1151,7 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
           {contacts && contacts.length > 0 && (
         <div className="flex items-center gap-1 overflow-x-auto pb-1 text-[11px] flex-shrink-0">
           <span className="font-semibold text-[var(--secondary)] whitespace-nowrap">
-            {primaryBinding?.chain}↔{partnerChain} ({contacts.length}):
+            {primaryBinding?.chain}↔{contactChain} ({contacts.length}):
           </span>
           {contacts.map((c) => (
             <button
@@ -1125,8 +1163,7 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
               onClick={() => onChangePosition(c.seqPos)}
               title={`${c.aa1}${c.seqPos} (${c.resiKey}) ↔ ${c.partnerChain}:${c.partnerAa1}${c.partnerResiKey} (${c.minDistanceA} Å)`}
             >
-              {c.aa1}
-              {c.seqPos}
+              {c.aa1}{c.resiKey}
             </button>
           ))}
         </div>

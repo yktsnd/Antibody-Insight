@@ -1426,7 +1426,7 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
                         const featTag = dnaFeat ? ` · ${dnaFeat.label} (${dnaFeat.type})` : '';
                         const resiteTag =
                           resiteList && resiteList.length > 0 ? ` · Cut: ${resiteList.join(', ')}` : '';
-                        const ifaceTag = isIface ? ' · H↔L contact' : '';
+                        const ifaceTag = isIface ? ' · Interchain contact' : '';
                         const showTick = pos > 0 && pos % 10 === 0;
                         const inRange = Boolean(pos && residueRange &&
                           pos >= Math.min(residueRange.anchor, residueRange.end) &&

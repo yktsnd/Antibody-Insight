@@ -44,6 +44,21 @@ for (const entry of entries) {
   }
 }
 
+// Only bundled chain identities can supply an automatic contact partner.
+export function contactOptions(c:SequenceComponent,chain:string,chains:string[],paired?:string){
+  const role=atlasRole({...c,id:c.id.replace(/^atlas-manual-/,'')});
+  const reverse=!!role?.startsWith('target:');
+  const options=chains.flatMap(id=>{
+    if(id===chain||id===paired)return [];
+    if(!role)return [{id,label:id}];
+    const other=atlasRoles.get(c.candidateId+'-'+id);
+    if(!other)return [];
+    if(reverse)return other==='H'||other==='L'?[{id,label:other+' · '+id}]:[];
+    return other.startsWith('target:')?[{id,label:other.slice(7)}]:[];
+  });
+  return {options,reverse,automatic:!!role&&options.length===1};
+}
+
 export function atlasRole(c: SequenceComponent) {
   if(c.kind==='AA' && c.id.startsWith('atlas-manual-atlas-'))return 'manual-pair';
   return c.kind === 'AA' && c.id.slice(0, -2) === c.candidateId
