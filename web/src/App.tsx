@@ -1,5 +1,6 @@
 import { encodeView, decodeView, viewLimit } from './domain/sharedView';
 import { observationPng, type PanelCapture } from './domain/observationCard';
+import {atlasNumbering} from './domain/residueInspection';
 import {AtlasObjects} from './AtlasObjects';
 import {fitLayer,sceneColors,compatibleChain} from './domain/atlasScene';
 import {ReferencePlots} from './ReferencePlots';
@@ -202,7 +203,7 @@ function Workbench({pair,open,back}:{pair?:ProjectDataset;open?:(p:ProjectDatase
     changePosition(next);
     setRangeAnchor(anchor !== next ? anchor : undefined);
   }
-  const [scheme, setScheme] = useState<NumberingScheme>('imgt');
+  const [scheme, setScheme] = useState<NumberingScheme>(pair&&route.get('scheme')==='kabat'?'kabat':'imgt');
   const [showDomains, setShowDomains] = useState(true);
   const [extraIds,setExtraIds]=useState<string[]>(pair?.sceneLayers??[]);
   const [sceneError,setSceneError]=useState('');
@@ -428,16 +429,18 @@ function Workbench({pair,open,back}:{pair?:ProjectDataset;open?:(p:ProjectDatase
   }
 
   const activeNumbered = useMemo(() => {
-    if (activeComponent.kind !== 'AA' || project.structures.some(binding =>
-      binding.id.startsWith('atlas-') && binding.componentId === activeComponent.id &&
-      binding.candidateId === activeComponent.candidateId)) return undefined;
+    if(activeComponent.kind!=='AA')return undefined;
+    if(project.structures.some(s=>s.componentId===activeComponent.id&&s.id.startsWith('atlas-'))){
+      const row=atlasNumbering(project,activeComponent,scheme)[position-1];
+      return row?.schemePos?row:undefined;
+    }
     const nums = numberAntibodySequence(
       activeComponent.sequence,
       activeComponent.chainRole,
       scheme
     );
     return nums.find((r) => r.seqPos === position && r.region !== 'Unassigned');
-  }, [activeComponent, position, scheme, project.structures]);
+  }, [activeComponent, position, scheme, project]);
 
   const loadProjectDataset = (next: ProjectDataset, view?: WorkspaceSelection) => {
     next = normalizeStructureOrigins(next);
@@ -1113,9 +1116,9 @@ function Workbench({pair,open,back}:{pair?:ProjectDataset;open?:(p:ProjectDatase
       <header className="wv-header">
         <a href="?" className="brand" title="All structure examples"><img className="brand-mark" src={import.meta.env.BASE_URL+"antibody-insight.svg"} width="23" height="23" alt="" />Antibody Insight</a>
         {back?<button onClick={back}>Back</button>:<a href={pair?.defaultCompareComponentId ? atlasURL : '?'} className="examples-link">{pair?.defaultCompareComponentId?'Back':'Examples'}</a>}
-        {pair&&open&&<PdbPanel visible={visibleModels} key={activeComponent.id} project={project} active={activeComponent} position={position} open={open}/>}
+        {pair&&open&&<PdbPanel scheme={scheme} visible={visibleModels} key={activeComponent.id} project={project} active={activeComponent} position={position} open={open}/>}
         {pair && !pair.defaultCompareComponentId && entries.some(e=>e.id===pair.subtitle) &&
-          <a className="examples-link" href={atlasURL+'&focus=1'}>Focus view</a>}
+          <a className="examples-link" href={atlasURL+'&focus=1&scheme='+scheme}>{PUBLIC_DEMO?'Focus view':'Focus / Edit copy'}</a>}
         {pair&&compareComponent&&<details className="sequence-changes"><summary>Differences</summary>
           <DifferenceMap active={activeComponent} other={compareComponent} position={position} select={pos=>{setPosition(pos);setMobilePane('structures')}}/></details>}
         {exampleOnly&&!back&& <button onClick={() => location.reload()}>Reset</button>}

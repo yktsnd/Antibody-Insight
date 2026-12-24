@@ -1,3 +1,4 @@
+import {atlasNumbering,elementColor,residueAtoms} from '../../domain/residueInspection';
 import { coordinateSource } from '../../domain/coordinateSource';
 import type { PanelCapture } from '../../domain/observationCard';
 import { atlasColor, authorNumberJump, alignedObservedPairs } from '../../domain/atlas';
@@ -77,6 +78,7 @@ function colorForValue(t: number): string {
   return `#${[r, g, b].map(v => v.toString(16).padStart(2, '0')).join('')}`;
 }
 
+const byElement=(atom:$3Dmol.AtomSpec)=>elementColor(atom.elem);
 const missingColor = '#87939e';
 const atomResidueKey = (atom: $3Dmol.AtomSpec) => `${atom.resi}${(atom.icode ?? '').trim()}`;
 const residueSelection = (chain: string, key: string, model = 0) => ({
@@ -299,10 +301,10 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
 
   const numbered = useMemo(
     () =>
-      !isAtlas && component.kind === 'AA'
+      isAtlas ? atlasNumbering(project,component,scheme) : component.kind === 'AA'
         ? numberAntibodySequence(component.sequence, component.chainRole, scheme)
         : [],
-    [component, scheme, isAtlas]
+    [project,component, scheme, isAtlas]
   );
 
   const diffPositions = useMemo(() => {
@@ -326,6 +328,9 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
     return {keys,label:'Range '+lo+'–'+hi+' · '+keys.size+'/'+(hi-lo+1)+' mapped'};
   }, [rangeAnchor,position,primaryMapping]);
   const activeResiKey = primaryMapping?.seqPosToResiKey.get(position);
+  const atoms=useMemo(()=>residueAtoms(parsedPrimary,primaryBinding?.chain,activeResiKey),[parsedPrimary,primaryBinding,activeResiKey]);
+  const [picked,setPicked]=useState<{binding:string;key:string;name:string}>();
+  const selectedAtom=picked&&picked.binding===primaryBinding?.id&&picked.key===activeResiKey?atoms.find(a=>a.name===picked.name):undefined;
   const activeStructureResidue = activeResiKey && primaryBinding
     ? parsedPrimary?.residuesByChain[primaryBinding.chain]?.find(r => r.resiKey === activeResiKey)
     : undefined;
@@ -431,6 +436,8 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
       baseColor: string | ((atom: $3Dmol.AtomSpec) => string)
     ): $3Dmol.AtomStyleSpec => {
       if (representation === 'Surface') return {};
+      if (representation === 'Stick' && colorMode==='default') return {stick:{radius:0.16,colorfunc:byElement}};
+      if (representation === 'Sphere' && colorMode==='default') return {sphere:{scale:0.35,colorfunc:byElement}};
       if (representation === 'Stick') return { stick: { radius: 0.16, color: typeof baseColor === 'string' ? baseColor : undefined, colorfunc: typeof baseColor === 'function' ? baseColor : undefined } };
       if (representation === 'Sphere') return { sphere: { scale: 0.35, color: typeof baseColor === 'string' ? baseColor : undefined, colorfunc: typeof baseColor === 'function' ? baseColor : undefined } };
       return {
@@ -442,7 +449,7 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
     };
 
     const primaryColorFn = (atom: $3Dmol.AtomSpec): string => {
-      if (isAtlas) return atlasColor(project,primaryBinding.chain);
+      if (isAtlas && colorMode==='default') return sceneColors[0];
       if (colorMode === 'hydropathy') {
         const kd = KD_HYDROPATHY[aa3To1[atom.resn ?? ''] ?? ''];
         if (kd === undefined) return missingColor;
@@ -475,7 +482,7 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
     }
     viewer.setStyle(
       isAtlas ? { chain: primaryBinding.chain, predicate: proteinAtoms.predicate } : { chain: primaryBinding.chain },
-      buildRepStyle(isAtlas ? sceneColors[0] : colorMode === 'default' ? candidateColor(component.candidateId) : primaryColorFn)
+      buildRepStyle(colorMode === 'default' ? (isAtlas?sceneColors[0]:candidateColor(component.candidateId)) : primaryColorFn)
     );
     if (primaryBinding.partnerChain && !isAtlas) {
       viewer.setStyle(
@@ -555,12 +562,11 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
 
     // The other chain can have coordinates even when the active one has none.
     if (showOverlay && superposition && compLayout === 'overlay' && compareBinding && otherKey) {
-      const cmpColor = candidateColor(compareBinding.candidateId);
       viewer.addStyle(
         residueSelection(compareBinding.chain, otherKey, 1),
         {
-          stick: { radius: 0.22, color: cmpColor },
-          sphere: { radius: 0.38, color: cmpColor },
+          stick: { radius: 0.22, colorfunc: byElement },
+          sphere: { radius: 0.38, colorfunc: byElement },
         }
       );
     }
@@ -569,11 +575,20 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
         viewer.addStyle(
           residueSelection(primaryBinding.chain, activeResiKey),
           {
-            stick: { radius: 0.25, color: isAtlas ? '#8b5cf6' : '#d77217' },
-            sphere: { radius: 0.46, color: isAtlas ? '#8b5cf6' : '#d77217' },
+            stick: { radius: 0.22, colorfunc: byElement },
+            sphere: { radius: 0.38, colorfunc: byElement },
           }
         );
-        if (isAtlas && activeStructureResidue) {
+        if(selectedAtom){
+          const {x,y,z,name,element}=selectedAtom;
+          viewer.addStyle({model:0,chain:primaryBinding.chain,predicate:(a:$3Dmol.AtomSpec)=>atomResidueKey(a)===activeResiKey&&a.atom?.trim()===name},
+            {sphere:{radius:0.56,color:elementColor(element)}});
+          viewer.addLabel(name+' · '+element,{
+            position:{x,y,z},screenOffset:{x:12,y:-18},fontSize:13,fontColor:'#fff',
+            backgroundColor:'#213047',backgroundOpacity:0.95,borderColor:elementColor(element),
+            borderThickness:2,inFront:true
+          },undefined,true);
+        }else if (isAtlas && activeStructureResidue) {
           const { x, y, z } = activeStructureResidue.ca;
           viewer.addLabel(`${primaryBinding.chain}:${activeResiKey}`, {
             position: { x, y, z }, screenOffset: { x: 14, y: -16 },
@@ -588,7 +603,10 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
       viewer.setClickable({ model: 0, chain: primaryBinding.chain }, true, (atom: $3Dmol.AtomSpec) => {
         if (!atom) return;
         const seqPos = primaryMapping.resiKeyToSeqPos.get(atomResidueKey(atom));
-        if (seqPos) onChangePositionRef.current(seqPos);
+        if (seqPos) {
+          setPicked({binding:primaryBinding.id,key:atomResidueKey(atom),name:atom.atom?.trim()??''});
+          onChangePositionRef.current(seqPos);
+        }
       });
     }
 
@@ -616,7 +634,7 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
     compLayout,
     superposition,
     compareBinding,
-    activeResiKey,
+    activeResiKey,selectedAtom,
     mappedRange,
     primaryMapping,
     showMutations,
@@ -669,11 +687,10 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
       { cartoon: { color: atlasComparison ? '#e67d27' : candidateColor(compareBinding.candidateId) } }
     );
     if (otherKey) {
-        const cmpColor = candidateColor(compareBinding.candidateId);
-        viewer.addStyle(
-          residueSelection(compareBinding.chain, otherKey),
-          { stick: { radius: 0.24, color: cmpColor }, sphere: { radius: 0.42, color: cmpColor } }
-        );
+      viewer.addStyle(
+        residueSelection(compareBinding.chain, otherKey),
+        { stick: { radius: 0.24, colorfunc: byElement }, sphere: { radius: 0.42, colorfunc: byElement } }
+      );
     }
     viewer.resize();
     viewer.zoomTo(showAssembly?{}:{ chain: compareBinding.chain });
@@ -794,10 +811,10 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
     }
   };
 
-  const colorScale = isAtlas ? null : colorMode === 'hydropathy'
+  const colorScale = colorMode === 'hydropathy'
     ? { label: 'Kyte–Doolittle', min: '−4.5', max: '+4.5' }
     : colorMode === 'bfactor'
-      ? { label: 'B-factor (Å²)', min: '≤10', max: '≥60' }
+      ? { label: 'B field', min: '≤10', max: '≥60' }
       : colorMode === 'sap' && sapResult
         ? { label: 'SAP score', min: '≤−1.5', max: '≥1.5' }
         : null;
@@ -855,21 +872,21 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
           <option value="Surface">Surface</option>
         </select>
 
-        {!isAtlas && <select
+        <select
           aria-label="Structure coloring"
           value={colorMode}
-          title="Color 3D structure by chain, Kyte-Doolittle water-repelling scale, crystallographic flexibility (B-factor), or exposed hydrophobic aggregation patches (SAP)"
+          title="Color active chain. B uses the deposited field, whose meaning depends on the source."
           onChange={(e) => {
             const next = e.target.value as StructureColorMode;
             setColorMode(next);
             setSapVisible(next === 'sap');
           }}
         >
-          <option value="default">Candidate</option>
-          <option value="hydropathy">Water-repelling (KD)</option>
-          <option value="bfactor">Flexibility (B-factor)</option>
-          <option value="sap">Aggreg. risk (SAP)</option>
-        </select>}
+          <option value="default">{isAtlas?'Default':'Candidate'}</option>
+          <option value="hydropathy">Hydropathy (KD)</option>
+          <option value="bfactor" disabled={!atomBFactors.size}>B field</option>
+          {!isAtlas&&<option value="sap">Aggreg. risk (SAP)</option>}
+        </select>
 
         <div className="seg-group" role="group" aria-label="Structure tools">
           <button
@@ -1024,6 +1041,22 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
         </div>
       )}
 
+      {primaryBinding&&activeResiKey&&atoms.length>0&&<div className="atom-inspector">
+        <details key={primaryBinding.id+':'+activeResiKey}>
+          <summary>Atoms <span>{[...new Set(atoms.map(a=>a.element))].map(el=><b key={el}><i style={{background:elementColor(el)}}/>{el}</b>)}</span>
+            {selectedAtom&&<strong>{selectedAtom.name} · {selectedAtom.element}</strong>}
+          </summary>
+          <div className="atom-list">
+            {[false,true].map(backbone=><div key={String(backbone)}><small>{backbone?'Backbone':'Side chain'}</small>
+              {atoms.filter(a=>a.backbone===backbone).map(a=><button key={a.name}
+                aria-pressed={a===selectedAtom} title={a.name+' · '+a.element+(a.altLoc?' · alt '+a.altLoc:'')}
+                onClick={()=>setPicked(a===selectedAtom?undefined:{binding:primaryBinding.id,key:activeResiKey,name:a.name})}>
+                <i style={{background:elementColor(a.element)}}/>{a.name} · {a.element}</button>)}
+              {!atoms.some(a=>a.backbone===backbone)&&<span>—</span>}
+            </div>)}
+          </div>
+        </details>
+      </div>}
       {/* 3Dmol Viewer Canvas Container */}
       <div id="structureViewport">
         <div className="mol-box">
@@ -1058,7 +1091,7 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
           )}
 
           {/* Floating Active Coordinate Readout */}
-          {primaryBinding && primaryPdbText && !isAtlas && (
+          {primaryBinding && primaryPdbText && (
             <div id="structureContext" role="status" aria-live="polite" className={`mol-coord-pill ${colorScale ? 'with-color-scale' : ''}`}>
               {mappedRange && <span>{mappedRange.label} · </span>}
               {activeResiKey ? (
@@ -1066,13 +1099,13 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
                   <strong>
                     PDB {primaryBinding.chain}:{activeResiKey}
                   </strong>{' '}
-                  {isAtlas ? activeStructureResidue?.aa1 : `· Seq ${activeAa}${position}`}
+                  {isAtlas ? activeStructureResidue?.resn : `· Seq ${activeAa}${position}`}
                   {numberJump}
                   {activeStructureResidue && activeStructureResidue.aa1 !== activeAa
                     ? ` · PDB ${activeStructureResidue.aa1}` : ''}
                   {isMutatedPos ? ` · Δ${compareAa}→${activeAa}` : ''}
-                  {activeNumbered ? ` · ${scheme.toUpperCase()} ${activeNumbered.schemePos} (${activeNumbered.region})` : ''}
-                  {!isAtlas && activeBfactor !== undefined ? ` · B ${activeBfactor.toFixed(1)}` : ''}
+                  {activeNumbered ? ` · ${scheme==='imgt'?'IMGT':'Kabat'} ${activeNumbered.schemePos} (${activeNumbered.region})` : ''}
+                  {(!isAtlas||colorMode==='bfactor') && activeBfactor !== undefined ? ` · B ${activeBfactor.toFixed(1)}` : ''}
                   {activeSap !== undefined ? ` · SAP ${activeSap.toFixed(2)}` : ''}
                   {activeContact
                     ? ` · ↔${activeContact.partnerChain}:${activeContact.partnerResiKey} (${activeContact.minDistanceA}Å)`

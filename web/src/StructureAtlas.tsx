@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
+import {atlasNumbering} from './domain/residueInspection';
+import type {NumberingScheme} from './domain/webviewTypes';
 import {SequenceWindow} from './components/webview/SequenceWindow';
 import { ArrowLeft, ArrowRight, ExternalLink, Link2, Moon, RotateCcw, Sun } from 'lucide-react';
 import { type AtlasEntry, atlasColor, atlasProject, entries, topics } from './domain/atlas';
@@ -118,6 +120,7 @@ function Explorer({entry, theme}:{entry:AtlasEntry; theme:'light'|'dark'}) {
   const [data,setData]=useState<ReturnType<typeof atlasProject>>();
   const [creating,setCreating]=useState(false);
   const [failed,setFailed]=useState(false);
+  const [scheme,setScheme]=useState<NumberingScheme>(new URLSearchParams(location.search).get('scheme')==='kabat'?'kabat':'imgt');
   const [chain,setChain]=useState(Object.keys(entry.chains)[0]);
   const [position,setPosition]=useState(1);
   const strip=useRef<HTMLDivElement>(null);
@@ -156,6 +159,7 @@ function Explorer({entry, theme}:{entry:AtlasEntry; theme:'light'|'dark'}) {
   const component=project.components.find(c=>c.id.endsWith('-'+chain))!;
   const residues=parsed.residuesByChain[chain];
   const selected=residues[position-1];
+  const rows=atlasNumbering(project,component,scheme);
   const source='https://www.rcsb.org/structure/'+entry.id;
   const change=(next:number)=>{setPosition(next);setFeedback('')};
   const local=['127.0.0.1','localhost','[::1]'].includes(location.hostname);
@@ -184,7 +188,7 @@ function Explorer({entry, theme}:{entry:AtlasEntry; theme:'light'|'dark'}) {
       return;
     }
     const url=new URL(location.pathname,location.origin);
-    url.search=new URLSearchParams({pdb:entry.id,chain,residue:selected.resiKey,focus:'1'}).toString();
+    url.search=new URLSearchParams({pdb:entry.id,chain,residue:selected.resiKey,focus:'1',scheme}).toString();
     try {await navigator.clipboard.writeText(url.href);setFeedback('Link copied · '+entry.id+' '+chain+':'+selected.resiKey)}
     catch {setFeedback(url.href)}
   };
@@ -193,10 +197,10 @@ function Explorer({entry, theme}:{entry:AtlasEntry; theme:'light'|'dark'}) {
       .map(([c,label])=>({key:e.id+':'+c,title:e.id+' · '+label+' '+c})));
   const peer=peers.find(p=>p.key===partner)??peers[0];
   const [vs,other]=peer?.key.split(':')??[];
-  const compareUrl=peer?'?'+new URLSearchParams({example:'atlas',pdb:entry.id,chain,residue:selected.resiKey,vs,other}):'';
+  const compareUrl=peer?'?'+new URLSearchParams({example:'atlas',pdb:entry.id,chain,residue:selected.resiKey,vs,other,scheme}):'';
   return <main id="workspace" className={'atlas-explorer'+(full?' atlas-max':'')}>
     <aside>
-      <a href={'?'+new URLSearchParams({pdb:entry.id,chain,residue:selected.resiKey})}><ArrowLeft size={14}/> Back to 4 panes</a>
+      <a href={'?'+new URLSearchParams({pdb:entry.id,chain,residue:selected.resiKey,scheme})}><ArrowLeft size={14}/> Back to 4 panes</a>
       <h1>{entry.title}</h1>
       <div className="atlas-metadata"><a href={source} target="_blank" rel="noreferrer">{entry.id} <ExternalLink size={12}/></a> · X-ray · {entry.resolution} Å</div>
       <p>{entry.note}</p>
@@ -223,29 +227,31 @@ function Explorer({entry, theme}:{entry:AtlasEntry; theme:'light'|'dark'}) {
     <div className="atlas-viewer">
       <PaneFrame id="structures" theme={theme} onCandidate={()=>{}} onMessage={setFeedback}>
         <StructuresPane key={chain} project={project} component={component} position={position}
-          scheme="imgt" theme={theme} isMaximized={full} onOverlayChange={()=>{}}
+          scheme={scheme} theme={theme} isMaximized={full} onOverlayChange={()=>{}}
           onToggleMaximize={()=>setFull(v=>!v)} onChangePosition={change} onToggleOverlay={()=>{}}
           onOpenStructureValues={()=>details.current?.showModal()} />
       </PaneFrame>
     </div>
     <section className="atlas-track">
       <div><strong>{entry.id} · {chain}:{selected.resiKey} · {selected.resn}</strong>
+        {!!rows.length&&<select aria-label="Numbering scheme" value={scheme} onChange={e=>setScheme(e.target.value as NumberingScheme)}>
+          <option value="imgt">IMGT</option><option value="kabat">Kabat</option></select>}
         <button onClick={()=>copy(true)}>Copy ID</button>
         <button onClick={()=>copy()}><Link2 size={14}/> {local?'Local link':'Copy link'}</button>
         <a href={'?pdb='+entry.id+'&focus=1'} title="Reset example view"><RotateCcw size={14}/> Reset</a>
       </div>
       <div id="focus-sequence" className="atlas-residues" ref={strip} aria-label="Observed sequence">
-        {residues.map((r,i)=><button key={r.resiKey} aria-pressed={r===selected}
+        {residues.map((r,i)=><button key={r.resiKey} className={rows[i]?.isCdr?'focus-cdr':''} title={'PDB '+chain+':'+r.resiKey+(rows[i]?.schemePos?' · '+scheme.toUpperCase()+' '+rows[i].schemePos+' '+rows[i].region:'')} aria-pressed={r===selected}
           tabIndex={r===selected?0:-1} onKeyDown={event=>{
             const next=i+(event.key==='ArrowRight'?1:event.key==='ArrowLeft'?-1:0);
             if(i!==next && residues[next]){
               event.preventDefault();change(next+1);
               strip.current?.querySelectorAll('button')[next]?.focus({preventScroll:true});
             }
-          }} onClick={()=>change(i+1)}>{r.aa1}<small>{r.resiKey}</small></button>)}
+          }} onClick={()=>change(i+1)}>{r.aa1}<small>{rows.length?rows[i]?.schemePos||'–':r.resiKey}</small></button>)}
       </div>
       <SequenceWindow body={strip} direct columns={residues.length} selected={position-1} diffs={new Set<number>()}/>
-      <small role="status">{feedback || 'PDB numbering · observed only'}</small>
+      <small role="status">{feedback || (rows.length?'Observed sequence · '+(scheme==='imgt'?'IMGT':'Kabat'):'PDB numbering · observed only')}</small>
     </section>
     <dialog className="shortcut-sheet" ref={details}><button onClick={()=>details.current?.close()}>Close</button>
       <h2>{entry.id} · {chain}:{selected.resiKey}</h2>

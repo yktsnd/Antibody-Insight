@@ -57,7 +57,7 @@ export function AtlasComparison({route,render}:{route:URLSearchParams;render:(pa
   return pair ? render(pair) : <main className="pdb-error" role="status">Opening {code}… <a href="?">Cancel</a></main>;
 }
 
-export function PdbPanel({project,active,position,open,visible}:{visible:string[];project:ProjectDataset;active:SequenceComponent;position:number;open:(p:ProjectDataset)=>void}){
+export function PdbPanel({project,active,position,open,visible,scheme}:{scheme:string;visible:string[];project:ProjectDataset;active:SequenceComponent;position:number;open:(p:ProjectDataset)=>void}){
   const dialog=useRef<HTMLDialogElement>(null);
   const source=project.structures.find(s=>s.componentId===active.id)!;
   const current=entries.find(e=>'atlas-'+e.id===active.candidateId);
@@ -153,7 +153,7 @@ export function PdbPanel({project,active,position,open,visible}:{visible:string[
     if(single.id.startsWith('atlas-local-')||loaded.entry.topic===-2){
       try{open(observedPair({project:single,parsed},loaded,source.chain,chain,key))}
       catch(e){setError((e as Error).message)}
-    }else location.assign('?'+new URLSearchParams({pdb:source.label,chain:source.chain,residue:key,vs:loaded.entry.id,other:chain}));
+    }else location.assign('?'+new URLSearchParams({pdb:source.label,chain:source.chain,residue:key,vs:loaded.entry.id,other:chain,scheme}));
   }
   return <><button className="add-structure" onClick={()=>dialog.current?.showModal()}>+ Compare</button>
     <dialog className="market-modal pdb-panel" ref={dialog} onDragOver={e=>e.preventDefault()}>

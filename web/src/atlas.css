@@ -224,7 +224,7 @@
 .sequence-changes .diff-map{position:fixed;top:65px;left:3vw;z-index:100;width:min(480px,94vw);max-height:65vh;box-shadow:var(--card-shadow);border:1px solid var(--line)}
 .market-select,.tap-gallery>div:first-of-type{grid-template-columns:1fr}
 .tap-grid section>div>b:only-of-type,.tap-gallery label:only-child{color:#087db6}
-@media(max-width:740px){.wv-header:has(.add-structure) .examples-link[href*="focus"]{display:none}}
+@media(max-width:740px){.sample-only .wv-header:has(.add-structure){flex-wrap:wrap;height:auto;min-height:40px;gap:5px;padding-block:4px}}
 
 .wv-shell .wv-header .pdb-panel button{white-space:normal;height:auto;max-height:none;line-height:1.4;overflow-wrap:anywhere;display:block;padding:7px;text-align:left}
 .wv-shell .wv-header .pdb-panel section>button{display:inline-block;margin:2px}
@@ -253,3 +253,29 @@
 .scene-key b{font-size:11px;border-left:4px solid;border-radius:2px;padding:1px 5px;font-weight:550;overflow-wrap:anywhere}
 .chain-properties{margin-top:5px}
 .chain-properties summary{cursor:pointer}
+/* Keep the assignment next to the sequence. Author positions remain on the model. */
+.coordinate-numbering,.unassigned-domain{flex:none;font-size:11px;overflow-x:auto}
+.coordinate-numbering .seg-group{flex-shrink:0}
+.coordinate-numbering select{max-width:112px}
+.unassigned-domain{color:var(--secondary)}
+.atlas-shell button.focus-cdr:not([aria-pressed=true]){background:color-mix(in srgb,var(--accent) 13%,var(--surface))}
+.atom-inspector{flex:none;font-size:11px;margin:0 0 4px;min-width:0}
+.atom-inspector summary{cursor:pointer;line-height:21px;color:var(--secondary);width:fit-content}
+.atom-inspector summary span{margin:0 6px}
+.atom-inspector b,.atom-inspector button{display:inline-flex;align-items:center;gap:3px;font-weight:550;margin:0 4px}
+.atom-inspector i{width:10px;height:10px;display:inline-block;border-radius:50%;border:1px solid #7e8b9755}
+.atom-list{overflow-y:auto;max-height:92px}
+.atom-list>div{display:flex;align-items:center;gap:3px;flex-wrap:wrap;padding-bottom:3px}
+.atom-list small{min-width:60px;font-size:11px}
+.atom-list button{font-size:11px;white-space:nowrap;margin:0}
+.atom-list button[aria-pressed=true]{border-color:var(--accent);color:var(--accent)}
+@media(max-width:640px){.coordinate-numbering{gap:3px}.coordinate-numbering .region-tab{padding-inline:4px}}
+
+#sequences .sequence-detail-bar.coordinate-numbering{flex-wrap:wrap;gap:4px 6px}
+#sequences .coordinate-numbering .seg-group{max-width:100%;overflow-x:auto}
+@media(max-width:760px){
+ #sequences .coordinate-numbering .seg-group{order:3;width:100%}
+ #sequences .coordinate-numbering .region-tab{flex:1;padding-inline:3px}
+ #sequences .coordinate-numbering>span{margin-left:0;font-size:11px}
+ #sequences .coordinate-numbering select{max-width:85px}
+}

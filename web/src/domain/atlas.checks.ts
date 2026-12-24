@@ -207,3 +207,38 @@ test('three structures fit to one reference and reject mismatched chain roles',(
   assert.equal(fit('atlas-1HIL-B'),undefined);
   assert.equal(fitLayer(all,a.components[0],'atlas-1N8Z-B',1,2),undefined);
 });
+import {atlasNumbering,residueAtoms,elementColor} from './residueInspection';
+import {parsePdbText} from './structuralAlignment';
+
+test('numbering switches leave the observed residue, insertions and PDB chain intact',async()=>{
+  await initializeNumberingEngine(fs.readFileSync('src/vendor/immunum/immunum_bg.wasm'));
+  const project=example('1HIL'),heavy=project.components.find(c=>c.id.endsWith('-B'))!;
+  const parsed=parsePdbText(project.structures[0].embeddedPdb!);
+  const index=parsed.residuesByChain.B.findIndex(r=>r.resiKey==='93');
+  const imgt=atlasNumbering(project,heavy,'imgt');
+  const kabat=atlasNumbering(project,heavy,'kabat');
+  assert.equal(index,96);
+  assert.deepEqual([imgt[index].aa,imgt[index].schemePos,imgt[index].region],['A','105','CDR3']);
+  assert.deepEqual([kabat[index].aa,kabat[index].schemePos,kabat[index].region],['A','93','FR3']);
+  assert.equal(kabat[parsed.residuesByChain.B.findIndex(r=>r.resiKey==='82C')].schemePos,'82C');
+  assert.equal(imgt.at(-1)?.schemePos,'');
+  const complex=example('1N8Z');
+  assert.deepEqual(atlasNumbering(complex,complex.components.find(c=>c.id.endsWith('-C'))!,'imgt'),[]);
+  const partial=example('3WD5');
+  assert.deepEqual(atlasNumbering(partial,partial.components.find(c=>c.id.endsWith('-H'))!,'kabat'),[]);
+});
+
+test('atom inspection respects insertion codes and distinguishes alpha carbon from calcium',()=>{
+  const text=fs.readFileSync('public/structures/atlas/1HIL.pdb','utf8');
+  const parsed=parsePdbText(text);
+  const first=residueAtoms(parsed,'B','1');
+  assert.equal(first.find(a=>a.name==='CA')?.element,'C');
+  assert.equal(first.find(a=>a.name==='CA')?.backbone,true);
+  assert.equal(first.find(a=>a.name==='OE1')?.element,'O');
+  assert.equal(first.find(a=>a.name==='OE1')?.backbone,false);
+  const inserted=residueAtoms(parsed,'B','82C');
+  assert.ok(inserted.length);
+  assert.ok(inserted.every(a=>a.icode==='C'&&a.chain==='B'&&a.resn==='LEU'));
+  assert.deepEqual(residueAtoms(parsed,'B','9999'),[]);
+  assert.equal(new Set(['N','C','O','S'].map(elementColor)).size,4);
+});

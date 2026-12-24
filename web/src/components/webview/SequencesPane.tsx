@@ -1,3 +1,4 @@
+import {atlasNumbering} from '../../domain/residueInspection';
 import {sceneColors} from '../../domain/atlasScene';
 import {SequenceWindow} from './SequenceWindow';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
@@ -231,10 +232,10 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
 
   const numbered = useMemo(
     () =>
-      !isAtlas && component.kind === 'AA'
+      isAtlas ? atlasNumbering(project,component,scheme) : component.kind === 'AA'
         ? numberAntibodySequence(component.sequence, component.chainRole, scheme)
         : [],
-    [component, scheme, isAtlas]
+    [project,component, scheme, isAtlas]
   );
 
   const stackCount = Math.min(24, compareChoices.length + 1);
@@ -324,7 +325,7 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
 
   const proteinProps = useMemo(
     () =>
-      !isAtlas && component.kind === 'AA'
+      component.kind === 'AA'
         ? calculateProteinProperties(component.sequence, propPh)
         : null,
     [component, propPh, isAtlas]
@@ -718,7 +719,7 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
                 <summary title="Alignment method and uncertainty" aria-label="Alignment method">ⓘ</summary>
                 <div>{alignment.method}{uncertain ? ' · Multiple optimal paths' : ''}{gapFocus !== null ? ' · Base gap' : ''}
                   <p>{isAtlas || (activeCompare && atlasComponentIds.has(activeCompare.id))
-                    ? 'Coordinate sequences use pairwise alignment (+2 match, −1 mismatch, −5 gap open, −1 extend). No antibody numbering is applied.'
+                    ? 'Coordinate sequences use pairwise alignment (+2 match, −1 mismatch, −5 gap open, −1 extend). IMGT/Kabat annotations do not alter the fit.'
                     : 'Shared domains use chain and scheme positions. Unnumbered spans use independent global pairs to the first row (+2 match, −1 mismatch, −5 gap open, −1 extend).'}</p>
                 </div>
               </details>
@@ -818,7 +819,7 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
               % ID
             </button>
           )}
-          {!isAtlas && <button
+          <button
             type="button"
             aria-pressed={showProperties}
             onClick={() => setShowProperties((p) => !p)}
@@ -829,7 +830,7 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
             }
           >
             Props
-          </button>}
+          </button>
           {component.kind === 'DNA' && (
             <button
               type="button"
@@ -857,14 +858,15 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
       </div>
 
       {/* Slim Region & Feature Strip for AA */}
-      {!isAtlas && component.kind === 'AA' &&
+      {isAtlas&&!domainBands.length&&<small className="unassigned-domain">IMGT / Kabat · no complete variable domain</small>}
+      {(!isAtlas||domainBands.length>0) && component.kind === 'AA' &&
           (component.kind === 'AA' ||
           (showDomains && (domainBands.length > 0 || componentFeatures.length > 0)) ||
           (codingComp && onJumpToLinkedDna) ||
           activeCompare ||
           activeAaCodon ||
           activeNumbered) && (
-          <div id="numberingPanel" className="domain-strip sequence-detail-bar">
+          <div id="numberingPanel" className={"domain-strip sequence-detail-bar"+(isAtlas?" coordinate-numbering":"")}>
             <select
               aria-label="Color scheme"
               value={aaColorMode}
@@ -876,7 +878,7 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
               <option value="hydropathy">Water-repelling</option>
               <option value="charge">Charge</option>
             </select>
-            {showDomains && domainBands.length > 0 && (
+            {(isAtlas||showDomains) && domainBands.length > 0 && (
               <>
                 <select
                   aria-label="Numbering scheme"
@@ -938,7 +940,7 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
               {activeResidue}
               {position}
               {activeAaCodon ? ` · ${activeAaCodon}` : ''}
-              {activeNumbered?.schemePos ? ` · ${scheme.toUpperCase()} ${activeNumbered.schemePos}` : ''}
+              {activeNumbered?.schemePos ? ` · ${scheme==='kabat'?'Kabat':'IMGT'} ${activeNumbered.schemePos}` : isAtlas?' · —':''}
             </span>
 
             <div className="ml-auto flex items-center gap-1">
@@ -1090,8 +1092,9 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
         )}
 
         {/* Properties Panel */}
-        {!isAtlas && showProperties && (
+        {showProperties && (
           <div id="propertiesPanel" className="panel-box">
+            {isAtlas&&<small>Observed chain · {component.sequence.length} aa</small>}
             {proteinProps?.valid ? (
               <>
                 <div className="strip !mb-1">
@@ -1124,7 +1127,7 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
                   </label>
                 </div>
                 <dl className="property-values">
-                  <div title="Molecular weight of the full amino-acid chain">
+                  <div title="Molecular weight of the displayed amino-acid sequence">
                     <dt>Mol. Weight (MW)</dt>
                     <dd>{proteinProps.molecularWeightDa.toLocaleString()} Da</dd>
                   </div>
@@ -1306,7 +1309,7 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
               <div key={row.column} className="aln-row">
                 {/* Left Track Label Gutter */}
                 <div className="aln-gutter">
-                  {!isAtlas && showDomains && component.kind === 'AA' && <div className="sequence-band-gutter" aria-hidden="true" />}
+                  {showDomains && component.kind === 'AA' && (!isAtlas||domainBands.length>0) && <div className="sequence-band-gutter" aria-hidden="true" />}
                   <div className="aln-gutter-ruler">{row.startPos}</div>
                   <div className="aln-track-label" title={`${candidate?.label ?? queryTrackName} · ${component.label}`}>
                     <span className="swatch" style={{ background: candidateColor }} />
@@ -1334,7 +1337,7 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
                 {/* Aligned 10-residue blocks */}
                 <div className="aln-blocks">
                   <div className="sequence-aligned-row">
-                    {!isAtlas && showDomains && component.kind === 'AA' && (
+                    {showDomains && component.kind === 'AA' && (!isAtlas||domainBands.length>0) && (
                       <div className="sequence-region-bands" style={{ gridTemplateColumns: `repeat(${row.chars.length}, var(--sequence-cell-width))` }}>
                         {regionRuns.filter(span => span.start < row.column + row.chars.length && span.start + span.length > row.column).map(span => {
                           const start = Math.max(span.start, row.column);
@@ -1372,7 +1375,7 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
                         const dnaTone = dnaFeat ? featureToneClass(dnaFeat.type) : '';
                         const resiteList = component.kind === 'DNA' && showDomains ? restrictionByPos.get(pos) : undefined;
                         const aaCls =
-                          component.kind === 'AA' && !isAtlas
+                          component.kind === 'AA'
                             ? getAaColorClass(ch, aaColorMode, Boolean(numInfo?.isCdr))
                             : dnaTone;
                         const riskHits = showRisks ? liabilityByPos.get(pos) : undefined;

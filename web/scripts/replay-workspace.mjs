@@ -41,7 +41,8 @@ async function checkCard(page,menu,label) {
   const labels = (await page.evaluate(() => window.readCardLabels())).replace(/\s+/g,' ');
   assert.doesNotMatch(labels,/Private project note test/);
   if (label === 'unavailable') assert.doesNotMatch(labels,/Active · P|n=664/);
-  if (!['records','pair','noFit','insert','missing','split'].includes(label)) assert.doesNotMatch(labels.split('PLOTS')[0],/Compare ·|IMGT|KABAT/);
+  if (['structure','combined'].includes(label)) assert.match(labels.split('PLOTS')[0],/IMGT/);
+  else if (!['records','pair','noFit','insert','missing','split'].includes(label)) assert.doesNotMatch(labels.split('PLOTS')[0],/Compare ·|IMGT|KABAT/);
   const expected = {
     records:['Source: Batch A','1 au'],
     pair:['PDB SHA-256 · '+fixedHash.slice(0,12)+' · compared '+movingHash.slice(0,12),'C098','C099','7N3G','7N3H','H:27 (F)','H:27 (I)','Overlay ·','RMSD 0.761 Å','10 pairs use alternate Cα positions','Author range · 10–60','Active · P35'],
@@ -352,7 +353,7 @@ try {
     checks.push('new project saved');
     await page.goto(origin+'/?example=synthetic');
     await page.getByText('Example A / B · Plasmid',{exact:true}).waitFor();
-    await Promise.all([page.waitForEvent('load'),page.getByRole('button',{name:'Reset example'}).click()]);
+    await Promise.all([page.waitForEvent('load'),page.getByRole('button',{name:'Reset',exact:true}).click()]);
     await page.getByText('Example · Unsaved',{exact:true}).waitFor();
     assert.equal(await page.locator('#projectTitle .storage-dot').count(),0);
     assert.equal(await page.getByRole('button',{name:'Menu',exact:true}).count(),0);
@@ -371,19 +372,20 @@ try {
   });
   let copyUrl;
   const openCopy = async page => {
+    await page.getByRole('link',{name:'Focus / Edit copy'}).click();
     await page.getByRole('button',{name:'Open as new project'}).click();
     await page.waitForURL(/workspace=1&copy=atlas-1N8Z-/);
     await page.locator('#projectTitle .storage-dot.saved').waitFor({state:'attached'});
     assert.match(await page.locator('#projectTitle').innerText(),/Trastuzumab/);
   };
   await withBrowser(async (page,menu,saved) => {
-    await page.goto(origin+'/?pdb=1IGT&chain=B&residue=100H');
+    await page.goto(origin+'/?pdb=1IGT&chain=B&residue=100H&focus=1');
     const readout = page.locator('#structureContext');
-    await readout.filter({hasText:'PDB B:100H Y · PDB numbering 97→100H'}).waitFor();
-    assert.equal(await page.getByLabel('Observed residue',{exact:true}).inputValue(),'102');
+    await readout.filter({hasText:'PDB B:100H TYR · PDB numbering 97→100H'}).waitFor();
+    assert.equal(await page.locator('.atlas-residues button').nth(101).getAttribute('aria-pressed'),'true');
     if (process.env.JUMP_EVIDENCE) await page.screenshot({path:process.env.JUMP_EVIDENCE});
-    await page.locator('.atlas-residues button').filter({hasText:'G97'}).click();
-    await readout.filter({hasText:'PDB B:97 G · PDB numbering 97→100H'}).waitFor();
+    await page.locator('.atlas-residues button[title^="PDB B:97 ·"], .atlas-residues button[title="PDB B:97"]').click();
+    await readout.filter({hasText:'PDB B:97 GLY · PDB numbering 97→100H'}).waitFor();
     checks.push('author numbering jump across adjacent observed residues');
     await page.goto(origin+'/?pdb=1N8Z&chain=A&residue=12');
     await openCopy(page);
@@ -464,7 +466,8 @@ try {
     await page.locator('#plotContainer svg.main-svg').first().waitFor();
     await page.getByLabel('Active sequence',{exact:true}).selectOption('atlas-1N8Z-A');
     await page.locator('.wv-footer').filter({hasText:'1N8Z'}).waitFor();
-    assert.doesNotMatch(await page.locator('.wv-footer').innerText(),/vs|IMGT|KABAT/);
+    assert.doesNotMatch(await page.locator('.wv-footer').innerText(),/vs/);
+    assert.match(await page.locator('.wv-footer').innerText(),/IMGT/);
     assert.ok(await page.locator('#modeAlignBtn').isDisabled());
     checks.push('no heavy, target or untyped reference for light A');
     await range.waitFor({state:'hidden'});
