@@ -41,7 +41,9 @@
 
 [線上試用](https://yktsnd.github.io/Antibody-Insight/) · [TAP-2 比較](https://yktsnd.github.io/Antibody-Insight/?example=compare&plot=tap2)
 
-公開展示版僅供瀏覽內建範例。如要匯入自己的資料或編輯專案，請使用本機版。
+[美國、歐盟和日本抗體藥物](https://yktsnd.github.io/Antibody-Insight/?market=1) · [美國參考分布（15 項）](https://yktsnd.github.io/Antibody-Insight/?market=properties) · [PDB 1MLC](https://yktsnd.github.io/Antibody-Insight/?pdb=1MLC)
+
+檢視內建的十個範例以外的結構時，瀏覽器會將公開的 PDB 編號傳送至 RCSB 或 PDBe。請使用本機版匯入私人資料或編輯專案。
 
 **從原始碼執行**
 

@@ -24,7 +24,7 @@ export function atlasProject(entry: AtlasEntry, pdb: string) {
     components, measurements:[], defaultMetric:'', defaultComponentId:components[0].id, defaultPosition:1,
     structures:components.map(c=>({
       id:c.id, candidateId:id, componentId:c.id, label:entry.id, origin:'Experimental',
-      chain:c.id.slice(-1), defaultStyle:'Cartoon', resolution:entry.resolution+' Å',
+      chain:c.id.slice(-1), defaultStyle:'Cartoon', resolution:entry.resolution ? entry.resolution+' Å' : undefined, sourceNote:entry.note,
       pdbUrl:'/structures/atlas/'+entry.id+'.pdb', embeddedPdb:pdb,
     })),
   };
@@ -54,10 +54,22 @@ export function observedPair(left: ReturnType<typeof atlasProject>, right: Retur
   const active=a.components.find(c=>c.id===a.id+'-'+chain);
   const partner=b.components.find(c=>c.id===b.id+'-'+other);
   const index=left.parsed.residuesByChain[chain]?.findIndex(r=>r.resiKey===residue);
-  if (!active || !partner || a.id===b.id || !atlasRole(active) ||
-      atlasRole(active)!==atlasRole(partner) || index===undefined || index<0)
+  if (!active || !partner || a.id===b.id || index===undefined || index<0 ||
+      (atlasRole(active) && atlasRole(partner) && atlasRole(active)!==atlasRole(partner)))
     throw Error('Invalid chain pair or residue');
   const title=a.subtitle+' vs '+b.subtitle;
+  if (!atlasRole(active) || !atlasRole(partner)) {
+    // An archive chain is not assigned an antibody role. Keep the explicitly
+    // chosen pair isolated, including when only one side has a known role.
+    const chosen=[active,partner].map(c=>({...c,id:'atlas-manual-'+c.id}));
+    const bindings=[a,b].map((p,i)=>{
+      const binding=p.structures.find(s=>s.componentId===[active,partner][i].id)!;
+      return {...binding,id:chosen[i].id,componentId:chosen[i].id};
+    });
+    return {...a,id:a.id+'-vs-'+b.id,title,subtitle:title,note:a.note+' '+b.note,
+      candidates:[...a.candidates,...b.candidates],components:chosen,structures:bindings,
+      defaultComponentId:chosen[0].id,defaultCompareComponentId:chosen[1].id,defaultPosition:index+1};
+  }
   return {
     ...a,id:a.id+'-vs-'+b.id,title,subtitle:title,note:a.note+' '+b.note,
     candidates:[a,b].flatMap(p=>p.candidates.map(c=>({...c,label:p.subtitle+' · '+c.label}))),

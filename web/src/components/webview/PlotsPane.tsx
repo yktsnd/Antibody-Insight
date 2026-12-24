@@ -1,3 +1,4 @@
+import { MarketReference } from '../../Market';
 import type { PanelCapture } from '../../domain/observationCard';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Plotly from 'plotly.js-basic-dist-min';
@@ -1580,6 +1581,7 @@ export const PlotsPane: React.FC<PlotsPaneProps> = ({
         >
           {tapReference ? "Ref (664)" : "Ref"}
         </button>
+        <MarketReference rows={metricObs} project={project} selected={selectedCandidateId}/>
         <button
           type="button"
           className="btn-ghost"

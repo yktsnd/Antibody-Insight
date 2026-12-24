@@ -36,6 +36,7 @@ export function TapGallery(){
   const names=[...new Set(pkg.distributions.flatMap(d=>d.members.map(m=>m.id)))].sort();
   return <main id="workspace" className="atlas-directory tap-gallery">
     <h1>TAP-2 · {names.length} clinical-stage Fvs</h1>
+    <a href="?market=1">Product catalog &amp; US sequence properties →</a>
     <p>Phase II or later, including investigational antibodies. Values from the published reference, not calculated from PDB examples.</p>
     <div>{[left,right].map((value,i)=><label key={i}>{i?'B':'A'}
       <select aria-label={'Antibody '+(i?'B':'A')} value={value} onChange={e=>(i?setRight:setLeft)(e.target.value)}>

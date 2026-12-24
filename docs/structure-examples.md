@@ -2,6 +2,14 @@
 
 The structure atlas contains ten selected public PDB entries for exploring antibody architecture, fragments and antibody–target complexes. The examples are a small teaching and inspection set. They are not a representative survey of antibodies or a basis for clinical decisions.
 
+## Open and compare
+
+Open [1HIL](https://yktsnd.github.io/Antibody-Insight/?pdb=1HIL) and move the slider under the candidate table. The strip uses author residue numbers. The sequence pane counts observed residues. Choose **Align & overlay** for 1DBJ, or enter a second ID and choose a comparable chain. The structure pane opens first on phones. Tap **Compare** for the slider.
+
+Outside the ten bundled extracts, [open a public ID](https://yktsnd.github.io/Antibody-Insight/?pdb=1MLC) to fetch mmCIF from RCSB or PDBe. The archive receives the ID. A shared link can trigger the same request. The viewer uses observed standard protein residues and MSE in the first model. It does not infer antibody roles or assemble missing chains. The reader expects one atom per line, single alphanumeric author chain IDs and unambiguous PDB-compatible coordinates. Limits are 20 MiB per file, 99,999 retained atoms and 32 protein chains. Check the original entry for other components and models.
+
+See the [product catalog sources and comparison criteria](../web/THIRD_PARTY.md#antibody-product-catalog) before interpreting distributions.
+
 ## Whole antibodies
 
 These intact IgG structures let the reader inspect the arrangement of the arms and Fc. Each entry represents a different antibody and a deposited crystal structure.

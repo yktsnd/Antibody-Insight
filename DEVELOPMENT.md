@@ -2,6 +2,10 @@
 
 [Full engineering log in Japanese](docs/ja/DEVELOPMENT.md) · [Acceptance requirements](docs/requirements/Product_Requirements_Public.md) · [Evidence archive](docs/evidence/) · [Design decisions](docs/future/README.md)
 
+## December 24, 2026 · Archive viewer and product references
+
+Public structure links open the linked workspace. The [catalog](web/THIRD_PARTY.md#antibody-product-catalog) separates regulatory records, matched component structures and calculated reference values. Typecheck, public build and 55 Web tests passed. Edge checks at 1280 and 390 CSS pixels covered US, EU and Japanese searches, 2OSL and 1MLC, the 1HIL/1DBJ overlay and VH pI against 110 reference domains. These checks do not constitute user evaluation or verify worldwide product coverage.
+
 ## December 24, 2026 · Public previews
 
 The [public Web demo](https://yktsnd.github.io/Antibody-Insight/) serves bundled examples only. Edge checks at 390 and 1280 pixels covered the gallery, a local-workspace URL, 1IGT and TAP-2. Residue selection worked in all ten examples at 390 pixels. All six README editions were checked at 390 and 1050 pixels. The application interface remains in English.

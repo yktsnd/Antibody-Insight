@@ -45,6 +45,7 @@ for (const entry of entries) {
 }
 
 export function atlasRole(c: SequenceComponent) {
+  if(c.kind==='AA' && c.id.startsWith('atlas-manual-atlas-'))return 'manual-pair';
   return c.kind === 'AA' && c.id.slice(0, -2) === c.candidateId
     ? atlasRoles.get(c.id) : undefined;
 }

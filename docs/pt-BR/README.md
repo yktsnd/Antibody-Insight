@@ -41,7 +41,9 @@ As duas versões são gratuitas e funcionam localmente, sem cadastro. A interfac
 
 [Testar na web](https://yktsnd.github.io/Antibody-Insight/) · [Comparar no TAP-2](https://yktsnd.github.io/Antibody-Insight/?example=compare&plot=tap2)
 
-A demonstração pública permite explorar os exemplos incluídos. Para editar projetos ou importar seus dados, use a versão local.
+[Produtos dos EUA, da UE e do Japão](https://yktsnd.github.io/Antibody-Insight/?market=1) · [15 distribuições de referência dos EUA](https://yktsnd.github.io/Antibody-Insight/?market=properties) · [PDB 1MLC](https://yktsnd.github.io/Antibody-Insight/?pdb=1MLC)
+
+Além dos dez exemplos, o navegador envia o código PDB ao RCSB ou PDBe. Use a versão local para editar e abrir arquivos privados.
 
 **Executar a partir do código-fonte**
 

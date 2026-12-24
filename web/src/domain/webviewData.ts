@@ -460,7 +460,8 @@ function buildCodingPlasmidForAa(
 export function makeAntibodyDerivedMetrics(
   candidateId: string,
   heavy: string,
-  light: string
+  light: string,
+  extended = false
 ) {
   const numberedH = numberAntibodySequence(heavy, 'H', 'imgt');
   const numberedL = numberAntibodySequence(light, 'L', 'imgt');
@@ -484,6 +485,23 @@ export function makeAntibodyDerivedMetrics(
   if (vlSequence) {
     const vlProps = calculateProteinProperties(vlSequence, 7.4);
     metrics.push({ id: `${candidateId}-vlcharge`, candidateId, metric: 'VL Net charge (pH 7.4)', value: vlProps.netCharge, unit: 'e', kind: 'CALC', conditions: 'Biopython Bjellqvist pKa; pH 7.4; Immunum-numbered K/L variable domain', source: 'Biopython IsoelectricPoint; Immunum 2.1.0; sequence' });
+  }
+  // Keep existing project fingerprints stable. Extra descriptors are opt-in.
+  if (extended) for (const [domain,seq] of [['VH',vhSequence],['VL',vlSequence]] as const){
+    if(!seq)continue;
+    const props=calculateProteinProperties(seq);
+    const extra:[string,string,number|null,string][]=[
+      ['Mass','Da',props.molecularWeightDa,'Average amino acid masses'],
+      ['Aromatic residues','%',props.aromaticPct,'F, W and Y content'],
+      ['Extinction (reduced)','M⁻¹ cm⁻¹',props.extinctionReduced,'Reduced cysteines'],
+      ['Extinction (cystine)','M⁻¹ cm⁻¹',props.extinctionCystine,'Paired cysteines'],
+    ];
+    if(domain==='VL') extra.push(['pI','pI',props.theoreticalPi,'Bjellqvist pI'],['Hydropathy (GRAVY)','KD',props.gravy,'Kyte-Doolittle']);
+    for(const [label,unit,value,method] of extra){
+      if(value!==null && Number.isFinite(value)) metrics.push({id:candidateId+'-'+domain+'-'+label,candidateId,
+        metric:domain+' '+label,unit,value,kind:'CALC',conditions:method+'; Immunum-numbered '+domain+' variable domain',
+        source:'Antibody Insight; Immunum 2.1.0; sequence'});
+    }
   }
   if (vhSequence && vlSequence) {
     metrics.push({
@@ -1127,7 +1145,7 @@ export function buildFastaImportBatch(
     const heavy = groupComps.find((c) => c.kind === 'AA' && c.chainRole === 'H');
     const light = groupComps.find((c) => c.kind === 'AA' && c.chainRole === 'L');
     if (heavy && light) {
-      measurements.push(...makeAntibodyDerivedMetrics(candId, heavy.sequence, light.sequence));
+      measurements.push(...makeAntibodyDerivedMetrics(candId, heavy.sequence, light.sequence, true));
     }
   }
 

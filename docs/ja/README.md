@@ -41,7 +41,9 @@ TAP-2の分布で、C098とC099はどちらも**総CDR長46残基**に重なり�
 
 [Web版を試す](https://yktsnd.github.io/Antibody-Insight/) · [TAP-2比較](https://yktsnd.github.io/Antibody-Insight/?example=compare&plot=tap2)
 
-公開版は英語で、同梱例を閲覧できます。自分の資料の取り込みや編集にはローカル版をご利用ください。
+[米国・EU・日本の抗体医薬品](https://yktsnd.github.io/Antibody-Insight/?market=1) · [米国の参照分布15指標](https://yktsnd.github.io/Antibody-Insight/?market=properties) · [PDB 1MLC](https://yktsnd.github.io/Antibody-Insight/?pdb=1MLC)
+
+同梱10例以外の構造を開くと、ブラウザーが公開PDB IDをRCSBまたはPDBeに送ります。手元の資料の取り込みと編集にはローカル版をご利用ください。
 
 **ソースから起動する**
 

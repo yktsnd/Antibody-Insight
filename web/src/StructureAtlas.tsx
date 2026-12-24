@@ -8,6 +8,8 @@ import { openProjectFiles, projectFiles, projectOpenError } from './domain/openP
 import { createCopy, listCopies, type ProjectCopy } from './domain/localProjectStore';
 import { isProjectDataset } from './domain/webviewData';
 import {atlasRole} from './domain/atlasCatalog';
+import {Market} from './Market';
+import {pdbCode} from './domain/pdbArchive';
 import {TapGallery} from './TapGallery';
 import './atlas.css';
 
@@ -32,6 +34,8 @@ function Directory() {
     if (!PUBLIC_DEMO) void listCopies().then(setCopies).catch(()=>setCopies([]));
   },[]);
   const [query, setQuery] = useState('');
+  const [archive,setArchive]=useState('');
+  const [invalid,setInvalid]=useState(false);
   const [expanded,setExpanded]=useState<number[]>([]);
   const filtered = entries.filter(e => [e.id, e.title, e.note, ({Trastuzumab:"Herceptin",Pembrolizumab:"Keytruda",Adalimumab:"Humira"} as Record<string,string>)[e.title.split(" ")[0]], ...topics[e.topic]].join(' ').toLowerCase().includes(query.trim().toLowerCase()));
   return <main id="workspace" className="atlas-directory"
@@ -44,6 +48,17 @@ function Directory() {
       <div><small>STRUCTURE EXAMPLES</small><h1>What would you like to see?</h1></div>
       <input type="search" aria-label="Search structures" placeholder="Search these 10 examples" value={query} onChange={e=>setQuery(e.target.value)} />
     </div>
+    <form className="archive-open" onSubmit={e=>{
+      e.preventDefault();
+      const id=pdbCode(archive);
+      if(!id){setInvalid(true);return}
+      location.assign('?pdb='+id);
+    }}>
+      <label htmlFor="archive-id">Open a PDB structure</label>
+      <input id="archive-id" placeholder="e.g. 1MLC" value={archive} maxLength={18} onChange={e=>{setArchive(e.target.value);setInvalid(false)}}/>
+      <button type="submit">Open in 4 panes →</button>
+      <small>{invalid?'Enter a 4-character or extended PDB ID.':'Protein chains · Only the ID goes to RCSB / PDBe'}</small>
+    </form>
     {!PUBLIC_DEMO && <div className="atlas-projects">
       <input type="file" accept={projectFiles} multiple hidden ref={projectInput}
         aria-label="Web project and optional view" onChange={event=>{
@@ -81,14 +96,14 @@ function Directory() {
         </section>;
       })}
     </div>
-    {!filtered.length && <p role="status">No match in the ten examples. {/^[0-9][a-z0-9]{3}$/i.test(query.trim()) &&
-      <a target="_blank" rel="noreferrer" href={'https://www.rcsb.org/structure/'+query.trim().toUpperCase()}>Look up {query.trim().toUpperCase()} on RCSB PDB ↗</a>} <button onClick={()=>setQuery('')}>Clear search</button></p>}
+    {!filtered.length && <p role="status">No match in the ten examples. {pdbCode(query)&&<a href={'?pdb='+pdbCode(query)}>Open {pdbCode(query)} from PDB →</a>} <button onClick={()=>setQuery('')}>Clear</button></p>}
     <div className="atlas-paths">
+      <a href="?market=1"><strong>Antibody products</strong><small>US · EU · Japan · pI &amp; more</small></a>
       <a href="?example=compare&plot=tap2"><strong>Compare C098 &amp; C099</strong><small>Plot → sequence → 3D</small></a>
       <a href="?tap=cohort"><strong>Explore TAP-2</strong><small>5 metrics · 664 clinical-stage Fvs</small></a>
     </div>
     <div className="atlas-bottom"><span>10 PDB examples · Protein coordinates only</span>
-      <a download href={import.meta.env.BASE_URL+"atlas/therapeutic-examples.csv"}>5 selected PDB entries ↓ CSV</a>
+      <a href="?market=properties">US reference distributions →</a>
       <a href="https://github.com/yktsnd/Antibody-Insight/issues/new" target="_blank" rel="noreferrer">Give feedback ↗</a>
     </div>
   </main>;
@@ -164,7 +179,7 @@ function Explorer({entry, theme}:{entry:AtlasEntry; theme:'light'|'dark'}) {
       return;
     }
     const url=new URL(location.pathname,location.origin);
-    url.search=new URLSearchParams({pdb:entry.id,chain,residue:selected.resiKey}).toString();
+    url.search=new URLSearchParams({pdb:entry.id,chain,residue:selected.resiKey,focus:'1'}).toString();
     try {await navigator.clipboard.writeText(url.href);setFeedback('Link copied · '+entry.id+' '+chain+':'+selected.resiKey)}
     catch {setFeedback(url.href)}
   };
@@ -176,7 +191,7 @@ function Explorer({entry, theme}:{entry:AtlasEntry; theme:'light'|'dark'}) {
   const compareUrl=peer?'?'+new URLSearchParams({example:'atlas',pdb:entry.id,chain,residue:selected.resiKey,vs,other}):'';
   return <main id="workspace" className={'atlas-explorer'+(full?' atlas-max':'')}>
     <aside>
-      <a href="?"><ArrowLeft size={14}/> All examples</a>
+      <a href={'?'+new URLSearchParams({pdb:entry.id,chain,residue:selected.resiKey})}><ArrowLeft size={14}/> Back to 4 panes</a>
       <h1>{entry.title}</h1>
       <div className="atlas-metadata"><a href={source} target="_blank" rel="noreferrer">{entry.id} <ExternalLink size={12}/></a> · X-ray · {entry.resolution} Å</div>
       <p>{entry.note}</p>
@@ -212,7 +227,7 @@ function Explorer({entry, theme}:{entry:AtlasEntry; theme:'light'|'dark'}) {
       <div><strong>{entry.id} · {chain}:{selected.resiKey} · {selected.resn}</strong>
         <button onClick={()=>copy(true)}>Copy ID</button>
         <button onClick={()=>copy()}><Link2 size={14}/> {local?'Local link':'Copy link'}</button>
-        <a href={'?pdb='+entry.id} title="Reset example view"><RotateCcw size={14}/> Reset</a>
+        <a href={'?pdb='+entry.id+'&focus=1'} title="Reset example view"><RotateCcw size={14}/> Reset</a>
       </div>
       <div className="atlas-residues" ref={strip} aria-label="Observed sequence">
         {residues.map((r,i)=><button key={r.resiKey} aria-pressed={r===selected}
@@ -241,11 +256,11 @@ export function StructureAtlas({id}:{id:string}){
   const entry=entries.find(e=>e.id===id.toUpperCase());
   return <div className="wv-shell atlas-shell">
     <header className="wv-header"><a className="brand" href="?"><img className="brand-mark" src={import.meta.env.BASE_URL+"antibody-insight.svg"} width="23" height="23" alt="" />Antibody Insight</a>
-      {(id || location.search.includes('tap=cohort')) && <a href="?">Examples</a>}
+      {(id || location.search.includes('tap=cohort') || location.search.includes('market=')) && <a href="?">Examples</a>}
       {PUBLIC_DEMO ? <a href="https://github.com/yktsnd/Antibody-Insight" rel="noreferrer">Get the app ↗</a> : <a href="?workspace=1">My workspace</a>}
       <button aria-label="Toggle theme" onClick={()=>setTheme(theme==='light'?'dark':'light')}>{theme==='light'?<Moon size={15}/>:<Sun size={15}/>}</button>
     </header>
     {id&&!entry&&<p role="alert">No such bundled entry. Choose a structure below.</p>}
-    {new URLSearchParams(location.search).get('tap')==='cohort'?<TapGallery/>:entry?<Explorer entry={entry} theme={theme}/>:<Directory/>}
+    {new URLSearchParams(location.search).has('market')?<Market/>:new URLSearchParams(location.search).get('tap')==='cohort'?<TapGallery/>:entry?<Explorer entry={entry} theme={theme}/>:<Directory/>}
   </div>;
 }

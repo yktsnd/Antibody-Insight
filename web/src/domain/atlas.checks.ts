@@ -117,3 +117,43 @@ test('TAP-2 covers five metrics in the clinical cohort and preserves zero',()=>{
   assert.equal(pkg.distributions.find((r:{metric:string})=>r.metric==='CDR-vicinity PPC')
     .members.find((m:{id:string})=>m.id==='Obinutuzumab').value,0);
 });
+import { pdbCode, readArchiveCif } from './pdbArchive';
+import { type Catalog, matchedMetric, marketBins } from './market';
+import type { MeasurementObservation } from './webviewTypes';
+
+test('PDB lookup validates IDs, keeps author insertions and uses one model',()=>{
+  assert.equal(pdbCode(' 1mlc '),'1MLC');
+  assert.equal(pdbCode('PDB_00001mlc'),'1MLC');
+  assert.equal(pdbCode('pdb_10000001'),'pdb_10000001');
+  for(const s of ['0abc','1abc/','https://example.org','1abc?q',''])assert.equal(pdbCode(s),'');
+  const columns='group_PDB label_comp_id auth_asym_id auth_seq_id label_atom_id type_symbol label_alt_id pdbx_PDB_ins_code Cartn_x Cartn_y Cartn_z occupancy B_iso_or_equiv pdbx_PDB_model_num';
+  const cif='data_1ABC\n_entry.id 1ABC\nloop_\n'+columns.split(' ').map(x=>'_atom_site.'+x+'\n').join('')+
+    'ATOM GLY H 99 CA C . A 1 2 3 1 10 1\nATOM GLY H 99 CA C . A 2 3 4 1 10 2\n#';
+  const result=readArchiveCif('1ABC',cif);
+  assert.deepEqual(result.parsed.residuesByChain.H.map(r=>r.resiKey),['99A']);
+  assert.match(result.entry.note,/First model/);
+  assert.throws(()=>readArchiveCif('1DEF',cif),/mismatch/);
+  assert.throws(()=>readArchiveCif('1ABC',cif.replaceAll(' CA ',' CB ')),/Cα/);
+  assert.throws(()=>readArchiveCif('1ABC',cif.replace(' H ',' HH ')),/chain IDs/);
+  assert.throws(()=>readArchiveCif('1ABC',cif.replace('1 2 3','1 ? 3')),/Unsupported/);
+});
+
+test('market snapshot keeps distinct coverage units and exact calculation contracts',()=>{
+  const d:Catalog=JSON.parse(fs.readFileSync(new URL('../../public/atlas/us-products.json',import.meta.url),'utf8'));
+  assert.equal(d.products.length,254);
+  assert.equal(new Set(d.products.map(p=>p.bla)).size,241);
+  assert.equal(new Set(d.europe.map(p=>p.code)).size,235);
+  assert.equal(new Set(d.japan.map(p=>p.code)).size,301);
+  assert.equal(new Set(Object.values(d.links).flatMap(l=>l.pdbs)).size,165);
+  assert.ok(d.japan.some(p=>p.proper.includes('リツキシマブ')&&p.names.includes('rituximab')));
+  assert.ok(d.links.rituximab.pdbs.includes('2OSL'));
+  assert.equal(d.metrics.length,15);
+  for(const metric of d.metrics){
+    const n=metric.metric==='Total CDR Length'?109:110;
+    assert.equal(new Set(metric.members.map(m=>m.id)).size,n);
+    assert.equal(marketBins(metric,[]).bins.reduce((a,b)=>a+b),n);
+    const row={...metric,kind:'CALC',value:1,candidateId:'x',id:'test'} as MeasurementObservation;
+    assert.equal(matchedMetric(d,[row]),metric);
+    for(const k of ['unit','conditions','kind','source'])assert.equal(matchedMetric(d,[row,{...row,[k]:'other'}]),undefined);
+  }
+});
