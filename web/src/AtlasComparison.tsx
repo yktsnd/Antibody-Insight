@@ -198,17 +198,23 @@ export function PdbPanel({project,active,position,open,visible,scheme,editable=f
     </dialog></>;
 }
 
-export function DifferenceMap({active,other,position,select}:{
+export function DifferenceMap({active,other,position,select,close}:{close:()=>void;
   active:SequenceComponent;other?:SequenceComponent;position:number;select:(n:number)=>void
 }){
   const alignment=useMemo(()=>alignSequences(active,other?[other]:[],'imgt',true),[active,other]);
   const track=alignment.tracks[1];
+  const rows=[...alignment.diffColumns];
+  const [page,setPage]=useState(0);
+  const size=12;
+  const pages=Math.ceil(rows.length/size);
+  const first=page*size;
   return <section className="diff-map">
-    <h3>Sequence differences</h3>
+    <button className="diff-close" aria-label="Close differences" onClick={close}>×</button>
+    <h3>Differences · {rows.length}</h3>
     {!track || !other ? <p>{alignment.error || 'Choose a matching chain in Sequences.'}</p> : <>
-      <p>{active.label} vs {other.label} · Observed sequence positions</p>
-      {!track.unique && <p role="status">Multiple optimal alignments. Differences below describe one alignment only.</p>}
-      <div>{[...alignment.diffColumns].map(i=>{
+      <p>{active.label} ↔ {other.label} · Observed positions</p>
+      {!track.unique && <p role="status">One of multiple alignments.</p>}
+      <div className="diff-cells">{rows.slice(first,first+size).map(i=>{
         const a=alignment.tracks[0].positions[i], b=track.positions[i];
         const label=(a ? active.sequence[a-1]+a : '–')+' / '+(b ? other.sequence[b-1]+b : '–');
         return <button key={i} disabled={!a} aria-pressed={a===position}
@@ -216,7 +222,9 @@ export function DifferenceMap({active,other,position,select}:{
           onClick={()=>a&&select(a)}>{label}</button>
       })}</div>
       {!alignment.diffColumns.size && <p>No differences in the aligned sequences.</p>}
-      <small>– alignment gap</small>
+      {pages>1&&<footer><button disabled={!page} aria-label="Previous differences" onClick={()=>setPage(page-1)}>←</button>
+        <span>{first+1}–{Math.min(first+size,rows.length)} / {rows.length}</span>
+        <button disabled={page===pages-1} aria-label="Next differences" onClick={()=>setPage(page+1)}>→</button></footer>}
     </>}
   </section>;
 }

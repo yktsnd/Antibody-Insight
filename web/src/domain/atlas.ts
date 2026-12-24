@@ -57,7 +57,7 @@ export function observedPair(left: ReturnType<typeof atlasProject>, right: Retur
   if (!active || !partner || a.id===b.id || index===undefined || index<0 ||
       (atlasRole(active) && atlasRole(partner) && atlasRole(active)!==atlasRole(partner)))
     throw Error('Invalid chain pair or residue');
-  const title=a.subtitle+' vs '+b.subtitle;
+  const title=a.subtitle+' ↔ '+b.subtitle;
   if (!atlasRole(active) || !atlasRole(partner)) {
     // An archive chain is not assigned an antibody role. Keep the explicitly
     // chosen pair isolated, including when only one side has a known role.

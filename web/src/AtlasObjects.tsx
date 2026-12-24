@@ -21,10 +21,10 @@ export function AtlasObjects({project,active,visible,toggle,select,changeChain,e
         const name=source.label;
         return <div key={c.id} className="object-row" data-active={base} style={{borderLeftColor:sceneColors[index]??'transparent'}}>
           <button disabled={base||(!actual&&!canFit)} aria-label={(actual?'Hide ':'Show ')+name} aria-pressed={!!actual}
-            title={base?'Current reference':canFit?'Toggle overlay':'Choose a matching chain'} onClick={()=>toggle(current.id)}
+            title={base?'Selected chain':canFit?'Toggle overlay':'Choose a matching chain'} onClick={()=>toggle(current.id)}
             style={{color:sceneColors[index]??'var(--secondary)'}}>{actual?<Eye size={16}/>:<EyeOff size={16}/>}</button>
           <div className="object-name" title={source.sourceNote}><strong>{name}</strong>
-          <small>{base?'Reference':actual?'Overlay':'Hidden'}</small></div>
+          <small>{base?'Selected':actual?'Shown':'Hidden'}</small></div>
           <select aria-label={'Chain for '+name} value={current.id} onChange={e=>{
             const id=e.target.value;setChoices({...choices,[c.id]:id});
             if(base)changeChain(id);else if(actual)toggle(id);

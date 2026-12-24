@@ -397,7 +397,7 @@ export const AntibodiesPane: React.FC<AntibodiesPaneProps> = ({
                         {!isCandSelected && <button type="button" className="compare-trigger"
                           aria-label={`Compare with ${cand.label}`} aria-pressed={compareCandidateId === cand.id}
                           title="Compare with active chain · Shift+click candidate"
-                          onClick={() => onCompareCandidate(cand.id)}>vs</button>}
+                          onClick={() => onCompareCandidate(cand.id)}>Compare</button>}
                       </div>
                       <button
                         type="button"

@@ -373,7 +373,7 @@ try {
   await withBrowser(async (page,menu,saved) => {
     const button = name => page.getByRole('button',{name,exact:true}).first();
     await page.goto(origin+'/?pdb=1HIL&chain=B&residue=93&vs=1DBJ&other=H');
-    await page.getByLabel('Numbering scheme',{exact:true}).selectOption('kabat');
+    await page.getByRole('group',{name:'Numbering scheme'}).getByRole('button',{name:'Kabat'}).click();
     await button('% ID').click();
     await page.getByText(/Shared numbered positions/).waitFor();
     await button('US properties').click();

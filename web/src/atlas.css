@@ -301,3 +301,21 @@
   .wv-header:has(.sequence-changes) .wv-tabs { order:0; }
   .sample-only .wv-header .examples-link { padding-inline:4px; }
 }
+.scheme-switch,.analysis-controls,.diff-map footer{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+.scheme-switch {padding:2px;background:var(--subtle);border-radius:6px;flex:none}
+.wv-shell .scheme-switch button,.atlas-shell .scheme-switch button {font-size:12px;min-height:28px;padding:3px 8px;border:1px solid transparent}
+.scheme-switch button[aria-pressed=true]{background:var(--surface);color:var(--accent);border-color:currentColor;font-weight:700}
+.structure-controls,.analysis-controls{flex:none;gap:5px}
+.analysis-controls{padding:4px 0;border-top:1px solid var(--line)}
+.analysis-controls:empty,.analysis-controls:has(>.seg-group:empty:only-child){display:none}
+.analysis-controls .seg-group{flex-wrap:wrap}
+.analysis-controls button,.analysis-controls select,.sap-progress{font-size:11px}
+.sap-progress{color:var(--accent)}
+.sequence-changes .diff-map{background:var(--surface,#fff);color:var(--ink);border-radius:10px;box-shadow:0 12px 45px #0003;white-space:normal;z-index:1000}
+.diff-map .diff-close{float:right;font-size:18px;padding:3px 10px}
+.diff-cells{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px}
+.diff-cells button{min-height:33px;white-space:normal;overflow-wrap:anywhere}
+.diff-map footer{margin-top:8px;justify-content:space-between}
+.diff-map footer button{min-width:38px}
+.inspection-save a{color:var(--accent);padding:8px 0}
+@media(max-width:480px){.wv-shell .structure-controls .seg-group button{padding-inline:5px}.wv-shell .structure-controls select{max-width:124px}.sequence-changes .diff-map{top:72px}}

@@ -1,3 +1,4 @@
+import type {SapTask,SapReply} from '../../domain/sapDisplay.worker';
 import {atlasNumbering,elementColor,residueAtoms} from '../../domain/residueInspection';
 import { atlasRole } from '../../domain/atlasCatalog';
 import { coordinateSource } from '../../domain/coordinateSource';
@@ -10,7 +11,7 @@ import { getCandidatePalette } from './AntibodiesPane';
 import { PaneActions } from './PaneActions';
 import './SequenceStructurePane.css';
 import {
-  computeStaticSap,
+
   findInterfaceContacts,
   mapSequenceToPdb,
   parsePdbText,
@@ -81,6 +82,20 @@ function colorForValue(t: number): string {
 }
 
 const byElement=(atom:$3Dmol.AtomSpec)=>elementColor(atom.elem);
+function depositedFields(pdb:string|null){
+    const values = new Map<string, number>();
+    for (const line of (pdb ?? '').split(/\r?\n/)) {
+      if (line.startsWith('ENDMDL')) break;
+      if (!line.startsWith('ATOM  ') && !line.startsWith('HETATM')) continue;
+      const raw = line.slice(60, 66).trim();
+      const value = Number(raw);
+      if (!raw || !Number.isFinite(value)) continue;
+      const key = `${line[21] ?? ' '}|${Number(line.slice(22, 26).trim())}${(line[26] ?? '').trim()}|${line.slice(12, 16).trim()}`;
+      values.set(key, value);
+    }
+    return values;
+}
+
 const missingColor = '#87939e';
 const atomResidueKey = (atom: $3Dmol.AtomSpec) => `${atom.resi}${(atom.icode ?? '').trim()}`;
 const residueSelection = (chain: string, key: string, model = 0) => ({
@@ -149,7 +164,7 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
   const updateOverlay = (patch: Partial<OverlayView>) => {
     if (overlayView) onOverlayChange({...overlayView,...patch});
   };
-  const [sapVisible, setSapVisible] = useState(false);
+
   const [showMutations, setShowMutations] = useState(!atlasComparison);
   useEffect(()=>{setShowMutations(!atlasComparison)},[atlasComparison,component.id,compareComponent?.id]);
   const [assemblyVisible, setAssemblyVisible] = useState(true);
@@ -202,8 +217,7 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
     }
     setContacts(null);
     setSelectedPartner('');
-    setSapVisible(false);
-    setColorMode('default');
+    if(!isAtlas)setColorMode('default');
     setAssemblyVisible(!atlasComparison||(!showOverlay&&!layers.length));
   }, [primaryBinding?.id]);
 
@@ -302,26 +316,75 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
   const partnerChain = partnerOptions.length === 1 ? partnerOptions[0]
     : partnerOptions.includes(selectedPartner) ? selectedPartner : undefined;
 
-  const sapCalculation = useMemo(() => {
-    if (!sapVisible || colorMode !== 'sap' || !parsedPrimary || !primaryBinding || !analysisMapping) {
-      return { value: null, error: null };
+  // Score original coordinates off the UI thread. Each result belongs to one
+  // model and chain, even when multiple files reuse the same author numbers.
+  const tasks=useMemo(()=>{
+    if(colorMode!=='sap'||!primaryBinding||!primaryPdbText||!analysisMapping)return [];
+    const jobs:SapTask[]=[{key:'0:'+primaryBinding.chain,pdb:primaryPdbText,chain:primaryBinding.chain,
+      sequence:component.sequence,partner:partnerChain,mapping:analysisMapping}];
+    if(!isAtlas)return jobs;
+    const models=[primaryBinding,showOverlay?compareBinding:undefined,...layers.map(l=>project.structures.find(s=>s.componentId===l.id))];
+    models.forEach((model,index)=>{
+      if(!model?.embeddedPdb)return;
+      const bindings=project.structures.filter(s=>s.candidateId===model.candidateId&&s.embeddedPdb===model.embeddedPdb&&s.id.startsWith('atlas-'));
+      for(const b of bindings){
+        if(!index&&b.chain===model.chain||!showAssembly&&b.chain!==model.chain)continue;
+        const c=project.components.find(c=>c.id===b.componentId);
+        if(!c)continue;
+        const role=atlasRole(c);
+        const partners=bindings.filter(other=>{
+          const a=project.components.find(a=>a.id===other.componentId);
+          return a && (role==='H'&&atlasRole(a)==='L'||role==='L'&&atlasRole(a)==='H');
+        });
+        const partner=!index&&b.chain===partnerChain?model.chain:partners.length===1?partners[0].chain:undefined;
+        jobs.push({key:index+':'+b.chain,pdb:model.embeddedPdb,chain:b.chain,sequence:c.sequence,partner});
+      }
+    });
+    return jobs;
+  },[colorMode,primaryBinding,primaryPdbText,analysisMapping,component.sequence,partnerChain,isAtlas,showAssembly,showOverlay,compareBinding,layers,project]);
+  const [batch,setBatch]=useState<{jobs:SapTask[];results:Record<string,SapReply>}>();
+  useEffect(()=>{
+    if(!tasks.length){setBatch(undefined);return}
+    const worker=new Worker(new URL('../../domain/sapDisplay.worker.ts',import.meta.url),{type:'module'});
+    const results:Record<string,SapReply>={};
+    let index=0;
+    worker.onmessage=({data}:MessageEvent<SapReply>)=>{
+      results[data.key]=data;
+      setBatch({jobs:tasks,results:{...results}});
+      if(++index<tasks.length)worker.postMessage(tasks[index]);else worker.terminate();
+    };
+    worker.onerror=()=>{
+      for(const t of tasks.slice(index))results[t.key]={key:t.key,error:'Calculation unavailable'};
+      setBatch({jobs:tasks,results:{...results}});worker.terminate();
+    };
+    worker.postMessage(tasks[0]);
+    return ()=>worker.terminate();
+  },[tasks]);
+  const scores=batch?.jobs===tasks?batch.results:undefined;
+  const activeScore=scores?.['0:'+primaryBinding?.chain];
+  const sapResult=activeScore?.result;
+  const pending=tasks.length-Object.keys(scores??{}).length;
+  const unavailable=Object.values(scores??{}).filter(r=>r.error).length;
+  const atomBFactors=useMemo(()=>depositedFields(primaryPdbText),[primaryPdbText]);
+  const fields=useMemo(()=>colorMode==='bfactor'
+    ?[atomBFactors,depositedFields(comparePdbText),...layers.map(l=>depositedFields(l.pdb))]:[],
+    [colorMode,atomBFactors,comparePdbText,layers]);
+  const propertyColor=useMemo(()=>(index:number)=>(atom:$3Dmol.AtomSpec)=>{
+    if(colorMode==='hydropathy'){
+      const kd=KD_HYDROPATHY[aa3To1[atom.resn??'']??''];
+      return kd===undefined?missingColor:colorForValue((kd+4.5)/9);
     }
-    try {
-      return {
-        value: computeStaticSap(
-          parsedPrimary,
-          primaryBinding.chain,
-          component.sequence,
-          analysisMapping,
-          partnerChain
-        ),
-        error: null,
-      };
-    } catch (err) {
-      return { value: null, error: err instanceof Error ? err.message : String(err) };
+    if(colorMode==='bfactor'){
+      const value=fields[index]?.get(`${atom.chain??' '}|${atomResidueKey(atom)}|${atom.atom??''}`);
+      return typeof value==='number'&&Number.isFinite(value)?colorForValue((value-10)/50):missingColor;
     }
-  }, [sapVisible, colorMode, parsedPrimary, primaryBinding, analysisMapping, component.sequence, partnerChain]);
-  const sapResult = sapCalculation.value;
+    const score=scores?.[index+':'+atom.chain]?.result?.scoresByResiKey[atomResidueKey(atom)];
+    if(score===undefined)return missingColor;
+    // Fixed, symmetric scale across all structures. Only the display clips.
+    const t=Math.min(1,Math.abs(score)/0.30);
+    const end=score<0?[20,88,196]:[223,65,11];
+    return '#'+[145,205,184].map((v,i)=>Math.round(v+(end[i]-v)*t).toString(16).padStart(2,'0')).join('');
+  },[colorMode,scores,fields]);
 
   const alignment = useMemo(() =>
     primaryBinding?.componentId === component.id && component.kind === 'AA' && compareComponent?.kind === 'AA'
@@ -424,19 +487,6 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
     const residues = parsed.residuesByChain[compareBinding.chain] ?? [];
     return { ...mapSequenceToPdb(compareComponent.sequence,residues), residues };
   }, [comparePdbText, compareBinding, compareComponent]);
-  const atomBFactors = useMemo(() => {
-    const values = new Map<string, number>();
-    for (const line of (primaryPdbText ?? '').split(/\r?\n/)) {
-      if (line.startsWith('ENDMDL')) break;
-      if (!line.startsWith('ATOM  ') && !line.startsWith('HETATM')) continue;
-      const raw = line.slice(60, 66).trim();
-      const value = Number(raw);
-      if (!raw || !Number.isFinite(value)) continue;
-      const key = `${line[21] ?? ' '}|${Number(line.slice(22, 26).trim())}${(line[26] ?? '').trim()}|${line.slice(12, 16).trim()}`;
-      values.set(key, value);
-    }
-    return values;
-  }, [primaryPdbText]);
   const activeNumbered = numbered.find((r) => r.seqPos === position && r.region !== 'Unassigned');
   const activeSap = activeResiKey ? sapResult?.scoresByResiKey[activeResiKey] : undefined;
   const activeBfactor = useMemo(() => {
@@ -517,43 +567,27 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
       };
     };
 
-    const primaryColorFn = (atom: $3Dmol.AtomSpec): string => {
-      if (isAtlas && colorMode==='default') return sceneColors[0];
-      if (colorMode === 'hydropathy') {
-        const kd = KD_HYDROPATHY[aa3To1[atom.resn ?? ''] ?? ''];
-        if (kd === undefined) return missingColor;
-        return colorForValue((kd + 4.5) / 9);
-      }
-      if (colorMode === 'bfactor') {
-        const value = atomBFactors.get(`${atom.chain ?? ' '}|${atomResidueKey(atom)}|${atom.atom ?? ''}`);
-        return value === undefined ? missingColor : colorForValue((value - 10) / 50);
-      }
-      if (colorMode === 'sap' && sapResult) {
-        const s = sapResult.scoresByResiKey[atomResidueKey(atom)];
-        if (s === undefined) return missingColor;
-        return colorForValue((s + 1.5) / 3.0);
-      }
-      return colorMode === 'default' ? candidateColor(component.candidateId) : missingColor;
-    };
-
+    const primaryColorFn = colorMode==='default'?()=>isAtlas?sceneColors[0]:candidateColor(component.candidateId):propertyColor(0);
+    const modelStyle=(index:number,color:string,opacity:number):$3Dmol.AtomStyleSpec=>colorMode==='default'
+      ? {cartoon:{color,opacity}}:{cartoon:{colorfunc:propertyColor(index)}};
     // Primary chain vs partner chain vs other
     if (isAtlas) {
       viewer.setStyle({}, {});
       if (showAssembly && parsedPrimary) {
         parsedPrimary.chains.filter(chain => chain !== primaryBinding.chain).forEach(chain => {
           viewer!.setStyle({ chain, predicate: proteinAtoms.predicate }, {
-            cartoon: { color: (showOverlay||layers.length)?'#8fc5c1':atlasColor(project,chain), opacity: 0.65 },
+            ...modelStyle(0,(showOverlay||layers.length)?'#8fc5c1':atlasColor(project,chain),0.65),
           });
         });
       }
     } else {
-      viewer.setStyle({}, { cartoon: { color: theme === 'dark' ? '#36495a' : '#cfdbe4', opacity: 0.55 } });
+      viewer.setStyle({},modelStyle(0,theme==='dark'?'#36495a':'#cfdbe4',0.55));
     }
     viewer.setStyle(
       isAtlas ? { chain: primaryBinding.chain, predicate: proteinAtoms.predicate } : { chain: primaryBinding.chain },
       buildRepStyle(colorMode === 'default' ? (isAtlas?sceneColors[0]:candidateColor(component.candidateId)) : primaryColorFn)
     );
-    if (partnerChain && (!isAtlas || contacts !== null)) {
+    if (partnerChain && colorMode==='default' && (!isAtlas || contacts !== null)) {
       viewer.setStyle(
         { model: 0, chain: partnerChain },
         {
@@ -575,22 +609,17 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
     // Highlight overlay model inside same viewer when compLayout === 'overlay'
     if (showOverlay && compLayout === 'overlay' && superposition) {
       viewer.addModel(superposition.transformedPdb, 'pdb');
-      viewer.setStyle({ model: 1 }, showAssembly ? {cartoon:{color:'#dca675',opacity:0.52}} : {});
+      viewer.setStyle({ model: 1 }, showAssembly ? modelStyle(1,'#dca675',0.52) : {});
       viewer.setStyle(
         { model: 1, chain: compareBinding?.chain },
-        {
-          cartoon: {
-            color: atlasComparison ? '#e67d27' : candidateColor(compareBinding?.candidateId ?? ''),
-            opacity: 0.78,
-          },
-        }
+        modelStyle(1,atlasComparison?'#e67d27':candidateColor(compareBinding?.candidateId??''),0.78)
       );
     }
 
-    for(const layer of layers){
+    for(const [i,layer] of layers.entries()){
       const extra=viewer.addModel(layer.pdb,'pdb');
-      extra.setStyle({},showAssembly?{cartoon:{color:layer.color,opacity:0.32}}:{});
-      extra.setStyle({chain:layer.chain},{cartoon:{color:layer.color,opacity:0.86}});
+      extra.setStyle({},showAssembly?modelStyle(i+2,layer.color,0.32):{});
+      extra.setStyle({chain:layer.chain},modelStyle(i+2,layer.color,0.86));
     }
 
     // Highlight interface contact residues in sky cyan when Interface toggle is on
@@ -652,7 +681,7 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
           const {x,y,z,name,element}=selectedAtom;
           viewer.addStyle({model:0,chain:primaryBinding.chain,predicate:(a:$3Dmol.AtomSpec)=>atomResidueKey(a)===activeResiKey&&a.atom?.trim()===name},
             {sphere:{radius:0.56,color:elementColor(element)}});
-          viewer.addLabel(name+' · '+element,{
+          viewer.addLabel(name,{
             position:{x,y,z},screenOffset:{x:12,y:-18},fontSize:13,fontColor:'#fff',
             backgroundColor:'#213047',backgroundOpacity:0.95,borderColor:elementColor(element),
             borderThickness:2,inFront:true
@@ -698,7 +727,7 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
     representation,
     colorMode,
     theme,
-    sapResult,
+    sapResult,propertyColor,
     showOverlay,
     compLayout,
     superposition,
@@ -752,10 +781,10 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
     viewer.setBackgroundColor(bgHex, 1.0);
     viewer.clear();
     viewer.addModel(superposition.transformedPdb, 'pdb');
-    viewer.setStyle({}, atlasComparison && !showAssembly ? {} : { cartoon: { color: theme === 'dark' ? '#36495a' : '#cfdbe4', opacity: 0.5 } });
+    viewer.setStyle({}, atlasComparison && !showAssembly ? {} : colorMode!=='default'?{cartoon:{colorfunc:propertyColor(1)}}:{ cartoon: { color: theme === 'dark' ? '#36495a' : '#cfdbe4', opacity: 0.5 } });
     viewer.setStyle(
       { chain: compareBinding.chain },
-      { cartoon: { color: atlasComparison ? '#e67d27' : candidateColor(compareBinding.candidateId) } }
+      colorMode==='default'?{ cartoon: { color: atlasComparison ? '#e67d27' : candidateColor(compareBinding.candidateId) } }:{cartoon:{colorfunc:propertyColor(1)}}
     );
     if (otherKey) {
       viewer.addStyle(
@@ -766,7 +795,7 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
     viewer.resize();
     viewer.zoomTo(showAssembly?{}:{ chain: compareBinding.chain });
     viewer.render();
-  }, [showAssembly,atlasComparison,showOverlay, compLayout, superposition, compareBinding, theme, otherKey, project.candidates, palette]);
+  }, [propertyColor,colorMode,showAssembly,atlasComparison,showOverlay, compLayout, superposition, compareBinding, theme, otherKey, project.candidates, palette]);
 
   // Handle ResizeObserver so splitters re-fit canvas cleanly
   useEffect(() => {
@@ -810,16 +839,6 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
     cameraMode.current = 'residue';
     v.zoomTo(residueSelection(primaryBinding.chain, activeResiKey));
     v.render();
-  };
-
-  const handleCalculateSap = () => {
-    if (sapVisible && colorMode === 'sap') {
-      setSapVisible(false);
-      setColorMode('default');
-    } else if (primaryMapping) {
-      setColorMode('sap');
-      setSapVisible(true);
-    }
   };
 
   const handleFindContacts = () => {
@@ -884,7 +903,7 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
     : colorMode === 'bfactor'
       ? { label: 'B field', min: '≤10', max: '≥60' }
       : colorMode === 'sap' && sapResult
-        ? { label: 'SAP score', min: '≤−1.5', max: '≥1.5' }
+        ? { label: 'SAP', min: '≤−0.30', max: '≥0.30' }
         : null;
 
   return (
@@ -920,7 +939,7 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
           {layers.map(l=><b key={l.id} style={{borderColor:l.color}} title={l.count+' pairs · RMSD '+l.rmsd+' Å'+(l.unique?'':' · One of multiple alignments')}>{l.label} · {l.chain} · {l.rmsd.toFixed(2)} Å{l.unique?'':' *'}</b>)}
         </div>}
       {/* Single Compact Structure Controls Strip */}
-      <div className="strip !mb-1">
+      <div className="strip !mb-1 structure-controls">
         {isAtlas && (
           <div className="seg-group structure-chain-toggle" role="group" aria-label="Visible protein chains">
             <button type="button" aria-pressed={showAssembly} onClick={() => setAssemblyVisible(true)}
@@ -943,11 +962,10 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
         <select
           aria-label="Structure coloring"
           value={colorMode}
-          title="Color active chain. B uses the deposited field, whose meaning depends on the source."
+          title="Color visible chains. B uses the deposited field, whose meaning depends on the source."
           onChange={(e) => {
             const next = e.target.value as StructureColorMode;
             setColorMode(next);
-            setSapVisible(next === 'sap');
           }}
         >
           <option value="default">{isAtlas?'Default':'Candidate'}</option>
@@ -977,18 +995,10 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
           >
             Focus
           </button>
-          <button
-            type="button"
-            aria-pressed={sapVisible && colorMode === 'sap'}
-            onClick={handleCalculateSap}
-            disabled={!analysisMapping}
-            title={
-              sapCalculation.error ??
-              'Surface Aggregation Propensity (SAP): highlights surface-exposed hydrophobic patches linked to aggregation risk'
-            }
-          >
-            SAP
-          </button>
+        </div>
+      </div>
+      <div className="analysis-controls" role="group" aria-label="Structure analysis">
+        <div className="seg-group">
           {partnerOptions.length > 0 && (
             <button
               type="button"
@@ -997,7 +1007,7 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
               disabled={!analysisMapping || !partnerChain}
               title={`Find contacts with ${partnerChain ?? 'selected partner'} (≤4.5 Å)`}
             >
-              Interface
+              Interface{partnerOptions.length===1?' · '+partnerChain:''}
             </button>
           )}
           {mappedDiffPositions.size > 0 && (
@@ -1018,7 +1028,7 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
           <option value="">Select partner</option>
           {partnerOptions.map(chain => <option key={chain} value={chain}>Partner {chain}</option>)}
         </select>}
-        {partnerOptions.length === 1 && <small>Partner {partnerChain}</small>}
+
 
         {compareBinding && (!atlasComparison||editableComparison) && (
           <button
@@ -1034,13 +1044,10 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
 
       {showMutations && mappedDiffPositions.size>0 && !alignment?.tracks[1]?.unique &&
         <small role="status">* Shown alignment only · other alignments possible</small>}
-      {sapCalculation.error && colorMode === 'sap' && (
-        <div className="text-[11px] text-[var(--secondary)]" role="status">
-          SAP unavailable: {sapCalculation.error}
-        </div>
-      )}
-      {colorMode === 'sap' && sapResult && <small role="status">
-        SAP · {partnerChain ? `context chain ${partnerChain}` : 'selected chain only'} · {sapResult.scoredPositions}/{component.sequence.length} scored
+      {colorMode==='sap' && !!tasks.length && <small role="status" className="sap-progress">
+        {sapResult&&<>{primaryBinding?.chain} · {sapResult.scoredPositions}/{component.sequence.length} scored {partnerChain?'· with '+partnerChain:'· isolated'} </>}
+        {pending>0&&<>Calculating SAP · {tasks.length-pending}/{tasks.length} chains</>}
+        {activeScore?.error || (unavailable>0?unavailable+' chains unavailable':'')}
       </small>}
       {primaryPdbText && !analysisMapping && <small role="status">
         Analysis unavailable · No unique, single-model sequence mapping
@@ -1127,15 +1134,15 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
 
       {primaryBinding&&activeResiKey&&atoms.length>0&&<div className="atom-inspector">
         <details key={primaryBinding.id+':'+activeResiKey}>
-          <summary>Atoms <span>{[...new Set(atoms.map(a=>a.element))].map(el=><b key={el}><i style={{background:elementColor(el)}}/>{el}</b>)}</span>
-            {selectedAtom&&<strong>{selectedAtom.name} · {selectedAtom.element}</strong>}
+          <summary>Atoms
+            {selectedAtom&&<strong>{selectedAtom.name}</strong>}
           </summary>
           <div className="atom-list">
             {[false,true].map(backbone=><div key={String(backbone)}><small>{backbone?'Backbone':'Side chain'}</small>
               {atoms.filter(a=>a.backbone===backbone).map(a=><button key={a.name}
                 aria-pressed={a===selectedAtom} title={a.name+' · '+a.element+(a.altLoc?' · alt '+a.altLoc:'')}
                 onClick={()=>setPicked(a===selectedAtom?undefined:{binding:primaryBinding.id,key:activeResiKey,name:a.name})}>
-                <i style={{background:elementColor(a.element)}}/>{a.name} · {a.element}</button>)}
+                <i style={{background:elementColor(a.element)}}/>{a.name}</button>)}
               {!atoms.some(a=>a.backbone===backbone)&&<span>—</span>}
             </div>)}
           </div>
@@ -1194,7 +1201,7 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
                   {activeContact
                     ? ` · ↔${activeContact.partnerChain}:${activeContact.partnerResiKey} (${activeContact.minDistanceA}Å)`
                     : ''}
-                  {sapVisible && sapResult ? ` · ΣSAP+ ${sapResult.totalPositiveSap.toFixed(2)}` : ''}
+                  {sapResult ? ` · ΣSAP+ ${sapResult.totalPositiveSap.toFixed(2)}` : ''}
                 </>
               ) : (
                 <span>
@@ -1209,7 +1216,7 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
           {primaryPdbText && colorScale && (
             <div className="structure-color-scale" aria-label={`${colorScale.label}, ${colorScale.min} to ${colorScale.max}. Gray indicates unavailable values.`}>
               <div>{colorScale.label}</div>
-              <div className="structure-color-gradient" />
+              <div className="structure-color-gradient" style={colorMode==='sap'?{background:'linear-gradient(90deg,#1458c4,#91cdb8,#df410b)'}:undefined} />
               <div className="structure-color-limits"><span>{colorScale.min}</span><span>{colorScale.max}</span></div>
             </div>
           )}

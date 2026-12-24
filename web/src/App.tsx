@@ -168,6 +168,7 @@ function Workbench({pair,open,back}:{pair?:ProjectDataset;open?:(p:ProjectDatase
   const distribution=useRef<NonNullable<ProjectDataset['inspection']>['distribution']>(pair?.inspection?.distribution);
   const [inspectionPlot,setInspectionPlot]=useState<InspectionPlotState>();
   const differences=useRef<HTMLDetailsElement>(null);
+  const titleSheet=useRef<HTMLDialogElement>(null);
   const saveSheet = useRef<HTMLDialogElement>(null);
   const [copyError,setCopyError]=useState('');
   const [copyBusy,setCopyBusy]=useState(false);
@@ -1201,7 +1202,9 @@ function Workbench({pair,open,back}:{pair?:ProjectDataset;open?:(p:ProjectDatase
         {pair && !pair.defaultCompareComponentId && entries.some(e=>e.id===pair.subtitle) &&
           <a className="examples-link" href={atlasURL+'&focus=1&scheme='+scheme}>Focus view</a>}
         {tab==='project'&&coordinatePair&&compareComponent&&<details ref={differences} className="sequence-changes"><summary>Differences</summary>
-          <DifferenceMap active={activeComponent} other={compareComponent} position={position} select={pos=>{if(differences.current)differences.current.open=false;setPosition(pos);focusPane('structures')}}/></details>}
+          <DifferenceMap key={activeComponent.id+compareComponent.id} close={()=>{if(differences.current)differences.current.open=false}} active={activeComponent} other={compareComponent} position={position} select={pos=>{if(differences.current)differences.current.open=false;setPosition(pos);focusPane('structures')}}/></details>}
+        {tab==='project'&&inspectedRefSnapshot&&currentPane==='structures'&&
+          <button onClick={()=>{handleInspectAlignedReference(null);focusPane('sequences')}}>↩ Sequence</button>}
         {readOnly&&!PUBLIC_DEMO&&<button className="edit-copy" disabled={copyBusy} onClick={()=>void editCopy()}>Edit copy</button>}
         {readOnly&&<button aria-label="Save options" onClick={()=>saveSheet.current?.showModal()}>Save</button>}
         {readOnly&&!back&& <button onClick={() => location.reload()}>Reset</button>}
@@ -1255,15 +1258,27 @@ function Workbench({pair,open,back}:{pair?:ProjectDataset;open?:(p:ProjectDatase
           type="button"
           id="projectTitle"
           className="project-pill"
-          title={readOnly ? 'All structure examples' : `${project.subtitle} (click to switch)`}
-          onClick={() => readOnly ? location.assign('?') : setDialog({ type: 'example' })}
+          aria-haspopup="dialog"
+          title={readOnly ? 'Current selection' : `${project.subtitle} (click to switch)`}
+          onClick={() => readOnly ? titleSheet.current?.showModal() : setDialog({ type: 'example' })}
         >
           {!readOnly && <i className={'storage-dot ' + storage} title={t(storage)} aria-label={t(storage)} />}
-          <span>{project.title}</span>
+          <span>{project.title.replace(/ vs /g,' ↔ ')}</span>
           <small>{project.candidates.length} {t(project.candidates.length === 1 ? 'candidate' : 'candidates')}</small>
           <ChevronDown size={13} />
         </button>
 
+        <dialog ref={titleSheet} className="shortcut-sheet inspection-save" aria-label="Current selection"
+          onClick={e=>{if(e.target===e.currentTarget)titleSheet.current?.close()}}>
+          <button aria-label="Close" onClick={()=>titleSheet.current?.close()}><X size={15}/></button>
+          <h2>{project.title.replace(/ vs /g,' ↔ ')}</h2>
+          <div className="save-choices">
+            {paneOrder.map(id=><button key={id} onClick={()=>{titleSheet.current?.close();focusPane(id)}}>
+              {t(id)}{id==='sequences'?' · '+activeComponent.label:id==='structures'&&atlasLocation?' · '+atlasLocation.pdb+' '+atlasLocation.chain:''}
+            </button>)}
+            <a href="?">All examples ↗</a>
+          </div>
+        </dialog>
         <nav className="wv-nav" aria-label="Workspace actions">
           <button type="button" aria-label="Workspace help" title="Workspace help (?)"
             onClick={() => shortcuts.current?.showModal()}><CircleHelp size={15} /></button>
@@ -1418,7 +1433,7 @@ function Workbench({pair,open,back}:{pair?:ProjectDataset;open?:(p:ProjectDatase
 
       {tab === 'project' && !pair && !coordinateChain && showHint && project.candidates.length > 1 && (
         <aside className="compare-hint">
-          {tapExample && tapReference && selectedMetric === "Total CDR Length" && plotView?.plotStyle === "dist" && plotView.showTapOverlay ? <span>Same CDR length? Check Sequences. <a href="?tap=cohort">All 5 TAP-2 metrics for reference Fvs →</a></span> : compareComponent ? <span>Select a highlighted difference to find it in 3D.</span> : <span>Choose a chain, then tap <b>vs</b> on another candidate to compare. <span className="wide-hint">Shift+click also works.</span></span>}
+          {tapExample && tapReference && selectedMetric === "Total CDR Length" && plotView?.plotStyle === "dist" && plotView.showTapOverlay ? <span>Same CDR length? Check Sequences. <a href="?tap=cohort">All 5 TAP-2 metrics for reference Fvs →</a></span> : compareComponent ? <span>Select a highlighted difference to find it in 3D.</span> : <span>Choose a chain, then tap <b>Compare</b> on another candidate to compare. <span className="wide-hint">Shift+click also works.</span></span>}
           <button type="button" aria-label="Dismiss comparison tip" onClick={dismissHint}><X size={14} /></button>
         </aside>
       )}
@@ -1525,7 +1540,7 @@ function Workbench({pair,open,back}:{pair?:ProjectDataset;open?:(p:ProjectDatase
                   onSwapCompare={handleSwapCompare}
                   onChangeScheme={setScheme}
                   onToggleDomains={() => setShowDomains((p) => !p)}
-                  onInspectAlignedReference={handleInspectAlignedReference}
+                  onInspectAlignedReference={pos=>{handleInspectAlignedReference(pos);focusPane('structures')}}
                   onOpenInDesign={readOnly ? undefined : (compId) => {
                     setSelectedComponentId(compId);
                     setDesignInitialPos(position);
@@ -1833,7 +1848,7 @@ function Workbench({pair,open,back}:{pair?:ProjectDataset;open?:(p:ProjectDatase
       <footer className="wv-footer">
         <div id="activeContext">
           {pair?<strong>{atlasLocation?.pdb} · {atlasLocation?.chain}</strong>:candidateTag(activeComponent, t('active'))}
-          {!pair&&compareComponent && <><small>vs</small>{candidateTag(compareComponent, t('compare'))}</>}
+          {!pair&&compareComponent && <><small>↔</small>{candidateTag(compareComponent, t('compare'))}</>}
           <code>{activeComponent.sequence.length ? (activeComponent.sequence[position - 1] ?? '—') + position : '—'}
             {activeNumbered && ' · ' + scheme.toUpperCase() + ' ' + activeNumbered.schemePos + ' · ' + activeNumbered.region}
           </code>
@@ -1866,7 +1881,7 @@ function Workbench({pair,open,back}:{pair?:ProjectDataset;open?:(p:ProjectDatase
       <dialog ref={shortcuts} className="shortcut-sheet" aria-label={t('shortcuts')}>
         <button type="button" aria-label="Close" onClick={() => shortcuts.current?.close()}><X size={15} /></button>
         <h2>Compare candidates</h2>
-        <p>Select a chain, then press <b>vs</b> beside a second candidate or Shift+click its name.
+        <p>Select a chain, then press <b>Compare</b> beside a second candidate or Shift+click its name.
           Choose a marked difference in Sequences to inspect its position in Structures when coordinates are available.</p>
         <p>The bottom bar follows your selection. A dot marks a sequence difference. A hatched bar slot means missing data.</p>
         <h2>{t('shortcuts')}</h2>

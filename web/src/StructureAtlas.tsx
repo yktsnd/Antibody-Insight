@@ -1,3 +1,4 @@
+import {NumberingSwitch} from './components/webview/NumberingSwitch';
 import { useEffect, useRef, useState } from 'react';
 import {atlasNumbering} from './domain/residueInspection';
 import type {NumberingScheme} from './domain/webviewTypes';
@@ -235,8 +236,7 @@ function Explorer({entry, theme}:{entry:AtlasEntry; theme:'light'|'dark'}) {
     </div>
     <section className="atlas-track">
       <div><strong>{entry.id} · {chain}:{selected.resiKey} · {selected.resn}</strong>
-        {!!rows.length&&<select aria-label="Numbering scheme" value={scheme} onChange={e=>setScheme(e.target.value as NumberingScheme)}>
-          <option value="imgt">IMGT</option><option value="kabat">Kabat</option></select>}
+        {!!rows.length&&<NumberingSwitch scheme={scheme} change={setScheme}/>}
         <button onClick={()=>copy(true)}>Copy ID</button>
         <button onClick={()=>copy()}><Link2 size={14}/> {local?'Local link':'Copy link'}</button>
         <a href={'?pdb='+entry.id+'&focus=1'} title="Reset example view"><RotateCcw size={14}/> Reset</a>

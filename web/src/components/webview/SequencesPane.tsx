@@ -1,3 +1,4 @@
+import {NumberingSwitch} from './NumberingSwitch';
 import {atlasNumbering} from '../../domain/residueInspection';
 import {sceneColors} from '../../domain/atlasScene';
 import {SequenceWindow} from './SequenceWindow';
@@ -711,12 +712,12 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
               onChange={(e) => onChangeCompare(e.target.value)}
               className="sequence-target-select"
             >
-              <option value="">Pick reference…</option>
+              <option value="">Compare with…</option>
               {compareChoices.map((c) => {
                 const candLabel = trackNames.get(c.id);
                 return (
                   <option key={c.id} value={c.id}>
-                    vs {shortTrackNames.get(c.id) ?? candLabel} · {c.label}
+                    {shortTrackNames.get(c.id) ?? candLabel} · {c.label}
                   </option>
                 );
               })}
@@ -748,7 +749,7 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
                   : refPosition === null ? 'No unique aligned residue'
                   : `Inspect compared structure (${compareTrackName} · ${refPosition})`}
               >
-                {inspectedReferenceActive ? '← Active' : '3D Ref'}
+                {inspectedReferenceActive?'↩ ':'3D → '}{shortTrackNames.get(activeCompare.id)??compareTrackName}
               </button>
             )}
 
@@ -933,16 +934,7 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
             </select>
             {(isAtlas||showDomains) && domainBands.length > 0 && (
               <>
-                <select
-                  aria-label="Numbering scheme"
-                  value={scheme}
-                  onChange={(e) => onChangeScheme(e.target.value as NumberingScheme)}
-                  className="!py-0.5 !px-1.5 text-[11px] font-semibold"
-                >
-                  <option value="imgt">IMGT</option>
-                  <option value="kabat">Kabat</option>
-                </select>
-
+                <NumberingSwitch scheme={scheme} change={onChangeScheme}/>
                 <div className="seg-group" role="group" aria-label="Antibody regions">
                   {domainBands.map((band) => {
                     const isActive =
