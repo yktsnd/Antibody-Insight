@@ -288,7 +288,7 @@ export function superposePdbStructures(
   fixedChain: string,
   movingPdbText: string,
   movingChain: string,
-  fitRange?: { first?: number; last?: number }
+  fitRange?: { first?: number; last?: number; observedPairs?: ReadonlyMap<number,number> }
 ): SuperpositionResult {
   const fixedParsed = parsePdbText(fixedPdbText);
   const movingParsed = parsePdbText(movingPdbText);
@@ -298,7 +298,7 @@ export function superposePdbStructures(
   const movingByKey = new Map(movingRes.map((r) => [r.resiKey, r]));
   const pairs: Array<{ f: [number, number, number]; m: [number, number, number] }> = [];
 
-  const aligned = mapSequenceToPdb(
+  const aligned = fitRange?.observedPairs ? null : mapSequenceToPdb(
     fixedRes.map((residue) => residue.aa1).join(''),
     movingRes
   );
@@ -307,8 +307,9 @@ export function superposePdbStructures(
     const fr = fixedRes[index];
     if (fitRange?.first !== undefined && fr.resi < fitRange.first) continue;
     if (fitRange?.last !== undefined && fr.resi > fitRange.last) continue;
-    const movingKey = aligned.seqPosToResiKey.get(index + 1);
-    const mr = movingKey ? movingByKey.get(movingKey) : undefined;
+    const movingKey = aligned?.seqPosToResiKey.get(index + 1);
+    const observed = fitRange?.observedPairs?.get(index + 1);
+    const mr = observed ? movingRes[observed - 1] : movingKey ? movingByKey.get(movingKey) : undefined;
     if (!mr) continue;
     if (fr.ca.altLoc || mr.ca.altLoc) alternatePairCount++;
     pairs.push({

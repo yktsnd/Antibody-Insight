@@ -1,6 +1,7 @@
 import { encodeView, decodeView, viewLimit } from './domain/sharedView';
 import { observationPng, type PanelCapture } from './domain/observationCard';
 import { StructureAtlas } from './StructureAtlas';
+import { AtlasComparison, DifferenceMap } from './AtlasComparison';
 import { demoStorageKey, PUBLIC_DEMO } from './domain/demoMode';
 import { CircleHelp, ListTree, AlignLeft, ChartColumn, Box, ChevronDown, Moon, Sun, Upload, Menu, FilePlus2, FolderOpen, PanelsTopLeft, FileJson, FileText, FileSpreadsheet, Keyboard, X, BookMarked, NotebookPen, PanelsLeftBottom } from 'lucide-react';
 import { PaneFrame } from './components/webview/PaneActions';
@@ -114,23 +115,25 @@ function loadPrefs(): SavedPrefs {
 const route = new URLSearchParams(location.search);
 const tapExample = route.get('example') === 'compare' && route.get('plot') === 'tap2';
 const synthetic = route.get('example') === 'synthetic';
-const exampleOnly = PUBLIC_DEMO || synthetic || route.get('example') === 'compare';
+const atlasExample = route.get('example') === 'atlas';
+const exampleOnly = atlasExample || PUBLIC_DEMO || synthetic || route.get('example') === 'compare';
 
 export function App() {
+  if (atlasExample) return <AtlasComparison route={route} render={pair=><Workbench pair={pair}/>}/>;
   if (!PUBLIC_DEMO && route.has('copy') && !isProjectSlot(projectSlot))
     return <main role="alert">Invalid project link. <a href="?">All examples</a></main>;
   if (synthetic || route.get('example') === 'compare' || (!PUBLIC_DEMO && route.has('workspace'))) return <Workbench />;
   return <StructureAtlas id={route.get('pdb') ?? ''} />;
 }
 
-function Workbench() {
+function Workbench({pair}:{pair?:ProjectDataset}) {
   const initialPrefs = useMemo(() => loadPrefs(), []);
   const [theme, setTheme] = useState<'light' | 'dark'>(initialPrefs.theme);
   const [splitWidthPct, setSplitWidthPct] = useState(initialPrefs.splitWidthPct);
   const [splitHeightPct, setSplitHeightPct] = useState(initialPrefs.splitHeightPct);
   const [tab, setTab] = useState<WorkspaceTab>('project');
 
-  const [project, setProject] = useState<ProjectDataset>(() => synthetic ? createSyntheticExampleProject() : exampleOnly ? createPublicMaturationProject() : loadSavedProject());
+  const [project, setProject] = useState<ProjectDataset>(() => pair ? pair : synthetic ? createSyntheticExampleProject() : exampleOnly ? createPublicMaturationProject() : loadSavedProject());
   const [structureContext, setStructureContext] = useState('');
   const [storage, setStorage] = useState<'saving' | 'saved' | 'failed'>('saving');
   const shortcuts = useRef<HTMLDialogElement>(null);
@@ -169,7 +172,9 @@ function Workbench() {
   }
   const [scheme, setScheme] = useState<NumberingScheme>('imgt');
   const [showDomains, setShowDomains] = useState(true);
-  const [requestedOverlay, setOverlay] = useState<OverlayView>();
+  const [requestedOverlay, setOverlay] = useState<OverlayView|undefined>(()=>pair ? {
+    fixed:pair.defaultComponentId,moving:pair.defaultCompareComponentId!,layout:'overlay',first:'',last:''
+  }:undefined);
   const [interfacePositions, setInterfacePositions] = useState<number[]>([]);
   const [inspectedRefSnapshot, setInspectedRefSnapshot] = useState<{
     compId: string;
@@ -182,7 +187,7 @@ function Workbench() {
     return project.defaultMetric ? [project.defaultMetric] : [];
   });
   const [mobilePane, setMobilePane] = useState<PaneId>(tapExample ? 'plots' : exampleOnly && !synthetic ? 'sequences' : 'antibodies');
-  const [alignRequest, setAlignRequest] = useState(0);
+  const [alignRequest, setAlignRequest] = useState(pair ? 1 : 0);
   const [showHint, setShowHint] = useState(() => {
     try { return exampleOnly || !localStorage.getItem(demoStorageKey('ai.compare-hint.v1')); } catch { return true; }
   });
@@ -333,10 +338,14 @@ function Workbench() {
   const overlay = useMemo(() => overlayForPair(requestedOverlay,fixed,moving),[requestedOverlay,fixed,moving]);
   useEffect(() => {
     if (requestedOverlay && !overlay) {
+      if (pair && fixed && moving && fixed!==moving) {
+        setOverlay({fixed,moving,layout:requestedOverlay.layout,first:'',last:''});
+        return;
+      }
       setOverlay(undefined);
       setStatusMessage('Overlay cleared. Check the structure pair and fit range.');
     }
-  },[requestedOverlay,overlay]);
+  },[requestedOverlay,overlay,pair,fixed,moving]);
 
   const activeNumbered = useMemo(() => {
     if (activeComponent.kind !== 'AA' || project.structures.some(binding =>
@@ -1023,7 +1032,7 @@ function Workbench() {
       {/* Header Chrome Matching WebView */}
       <header className="wv-header">
         <a href="?" className="brand" title="All structure examples"><img className="brand-mark" src={import.meta.env.BASE_URL+"antibody-insight.svg"} width="23" height="23" alt="" />Antibody Insight</a>
-        <a href="?" className="examples-link">Structures</a>
+        <a href={pair ? '?'+new URLSearchParams({pdb:route.get('pdb')!,chain:route.get('chain')!,residue:route.get('residue')!}) : '?'} className="examples-link">{pair?'Change pair':'Structures'}</a>
         {exampleOnly && <button onClick={() => location.reload()}>Reset example</button>}
 
         <div className="wv-tabs" role="tablist" aria-label="Workspace tabs">
@@ -1226,7 +1235,7 @@ function Workbench() {
 
       {tab === 'project' && showHint && project.candidates.length > 1 && (
         <aside className="compare-hint">
-          {tapExample && tapReference && selectedMetric === "Total CDR Length" && plotView?.plotStyle === "dist" && plotView.showTapOverlay ? <span>Same CDR length? Check the differences in Sequences.</span> : compareComponent ? <span>Select a highlighted difference to find it in 3D.</span> : <span>Choose a chain, then tap <b>vs</b> on another candidate to compare. <span className="wide-hint">Shift+click also works.</span></span>}
+          {pair ? <span>{pair.title} · Observed residues only. Compare aligned chains in Sequences and Structures.</span> : tapExample && tapReference && selectedMetric === "Total CDR Length" && plotView?.plotStyle === "dist" && plotView.showTapOverlay ? <span>Same CDR length? Check Sequences. <a href="?tap=cohort">All 5 TAP-2 metrics for reference Fvs →</a></span> : compareComponent ? <span>Select a highlighted difference to find it in 3D.</span> : <span>Choose a chain, then tap <b>vs</b> on another candidate to compare. <span className="wide-hint">Shift+click also works.</span></span>}
           <button type="button" aria-label="Dismiss comparison tip" onClick={dismissHint}><X size={14} /></button>
         </aside>
       )}
@@ -1358,7 +1367,8 @@ function Workbench() {
           {isVisible('plots') && (
             <div className={currentPane === 'plots' ? "workspace-slot current" : "workspace-slot"} style={{ gridColumn: maximizedPane ? '1' : '1', gridRow: maximizedPane ? '1' : '3', minWidth: 0, minHeight: 0, display: 'flex' }}>
               <PaneFrame id="plots" theme={theme} onMessage={setStatusMessage} onCandidate={handleSelectCandidate}>
-                <PlotsPane
+                {pair ? <DifferenceMap active={activeComponent} other={compareComponent} position={position}
+                  select={pos=>{setPosition(pos);setMobilePane('structures')}}/> : <PlotsPane
                   onOpenImport={exampleOnly ? undefined : () => setDialog({ type:'import' })}
                   key={projectGeneration+'-'+plotGeneration}
                   project={project}
@@ -1386,7 +1396,7 @@ function Workbench() {
                   onToggleMaximize={() =>
                     setMaximizedPane((p) => (p === 'plots' ? null : 'plots'))
                   }
-                />
+                />}
               </PaneFrame>
             </div>
           )}
@@ -1395,7 +1405,7 @@ function Workbench() {
           {isVisible('structures') && (
             <div className={currentPane === 'structures' ? "workspace-slot current" : "workspace-slot"} style={{ gridColumn: maximizedPane ? '1' : '3', gridRow: maximizedPane ? '1' : '3', minWidth: 0, minHeight: 0, display: 'flex' }}>
               <PaneFrame id="structures" theme={theme} onMessage={setStatusMessage} onCandidate={handleSelectCandidate}>
-                <StructuresPane
+                <StructuresPane atlasComparison={!!pair}
                   key={projectGeneration}
                   project={project}
                   component={activeComponent}
@@ -1648,7 +1658,7 @@ function Workbench() {
         {paneOrder.map((id, i) => {
           const Icon = [ListTree, AlignLeft, ChartColumn, Box][i];
           return <button key={id} type="button" aria-pressed={currentPane === id} onClick={() => focusPane(id)}>
-            <Icon size={17} />{t(id)}
+            <Icon size={17} />{pair && id==='plots'?'Differences':t(id)}
           </button>;
         })}
       </nav>}

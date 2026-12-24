@@ -116,3 +116,34 @@
   .atlas-projects{margin:0 0 12px}
   .atlas-projects small{flex:1;min-width:150px}
 }
+
+.atlas-paths,.tap-grid,.tap-gallery>div:first-of-type{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:16px 0}
+.atlas-shell .atlas-paths a,.tap-grid section,.atlas-pair{border-radius:12px;background:var(--surface);border:1px solid var(--line);padding:14px}
+.atlas-shell .atlas-paths a{justify-content:space-between;flex-wrap:wrap}
+.atlas-pair{margin:12px 0;font-size:13px}
+.atlas-pair a{font-weight:600}
+.atlas-pair select,.tap-gallery select{display:block;width:100%;height:34px;margin:6px 0;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:6px}
+.atlas-track .atlas-residues{position:relative;display:flex;flex-wrap:nowrap;justify-content:start;overflow-x:auto;gap:2px;margin:9px 0 0;scrollbar-width:thin}
+.atlas-shell .atlas-track .atlas-residues button{flex:0 0 32px;height:39px;border-radius:4px}
+.atlas-track{min-width:0}
+.atlas-track .atlas-range input{flex:1;min-width:40px}
+.diff-map{padding:12px;overflow:auto;font-size:13px;width:100%}
+.diff-map h3{font-size:15px}
+.diff-map p,.diff-map small{display:block;margin:8px 0;color:var(--secondary)}
+.diff-map button{margin:2px;font:12px monospace;padding:5px}
+.diff-map button[aria-pressed=true]{background:var(--accent);color:var(--surface)}
+.tap-grid section>div{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-variant-numeric:tabular-nums}
+.tap-grid span{font-size:12px;margin-right:auto}
+.tap-grid svg{display:block;width:100%;margin:6px 0;color:var(--secondary)}
+.tap-grid details{font-size:12px;margin-top:6px;cursor:pointer}
+.tap-grid b:first-of-type,.tap-gallery label:first-child{color:#087db6}
+.tap-grid b:last-of-type,.tap-gallery label:last-child{color:#bc5f0e}
+[data-theme=dark] .tap-grid b:first-of-type,[data-theme=dark] .tap-gallery label:first-child{color:#78cefc}
+[data-theme=dark] .tap-grid b:last-of-type,[data-theme=dark] .tap-gallery label:last-child{color:#ffc487}
+@media(max-width:800px){
+.atlas-paths,.tap-grid{grid-template-columns:1fr}
+.atlas-pair{display:flex;gap:8px;align-items:center;margin:0;padding:6px 10px}
+.atlas-pair label{flex:1;min-width:0}
+.atlas-pair a{max-width:43%}
+.atlas-track{flex:none}
+}

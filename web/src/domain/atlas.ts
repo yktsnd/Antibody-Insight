@@ -1,4 +1,4 @@
-import type { AtlasEntry } from './atlasCatalog';
+import { atlasRole, type AtlasEntry } from './atlasCatalog';
 export { entries, type AtlasEntry } from './atlasCatalog';
 import { parsePdbText } from './structuralAlignment';
 import type { ProjectDataset } from './webviewTypes';
@@ -46,4 +46,32 @@ export function authorNumberJump(residues: { resi:number; resiKey:string }[], po
 export function atlasColor(project:ProjectDataset, chain:string) {
   const index=project.structures.findIndex(binding=>binding.chain===chain);
   return ['#14847e','#69bfaf',project.structures.length===4?'#38789e':'#e29a42','#76b7db'][index] ?? '#8995a1';
+}
+
+export function observedPair(left: ReturnType<typeof atlasProject>, right: ReturnType<typeof atlasProject>,
+  chain: string, other: string, residue: string): ProjectDataset {
+  const a=left.project, b=right.project;
+  const active=a.components.find(c=>c.id===a.id+'-'+chain);
+  const partner=b.components.find(c=>c.id===b.id+'-'+other);
+  const index=left.parsed.residuesByChain[chain]?.findIndex(r=>r.resiKey===residue);
+  if (!active || !partner || a.id===b.id || !atlasRole(active) ||
+      atlasRole(active)!==atlasRole(partner) || index===undefined || index<0)
+    throw Error('Invalid chain pair or residue');
+  const title=a.subtitle+' vs '+b.subtitle;
+  return {
+    ...a,id:a.id+'-vs-'+b.id,title,subtitle:title,note:a.note+' '+b.note,
+    candidates:[a,b].flatMap(p=>p.candidates.map(c=>({...c,label:p.subtitle+' · '+c.label}))),
+    components:[...a.components,...b.components],structures:[...a.structures,...b.structures],
+    defaultComponentId:active.id,defaultCompareComponentId:partner.id,defaultPosition:index+1,
+  };
+}
+
+export function alignedObservedPairs(alignment: import('./alignment').SequenceAlignment) {
+  const [a,b]=alignment.tracks;
+  const pairs=new Map<number,number>();
+  if(b) a.positions.forEach((pos,i)=>{
+    const partner=b.positions[i];
+    if(pos && partner)pairs.set(pos,partner);
+  });
+  return pairs;
 }

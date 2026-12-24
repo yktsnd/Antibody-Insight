@@ -6,7 +6,8 @@ import { workspaceIdentity, restoreWorkspaceSelection } from './workspaceSelecti
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import test from 'node:test';
-import { atlasProject, authorNumberJump, entries } from './atlas';
+import { atlasProject, authorNumberJump, entries, observedPair, alignedObservedPairs } from './atlas';
+import { superposePdbStructures } from './structuralAlignment';
 
 const counts: Record<string, Record<string, number>> = {
   '1IGT':{A:214,B:444,C:214,D:444},'1IGY':{A:213,B:430,C:213,D:434},
@@ -76,4 +77,43 @@ test('legacy atlas comparison is cleared without losing the active residue', asy
   assert.equal(restored?.position,12);
   assert.equal(restored?.componentId,view.componentId);
   assert.equal(restored?.compareId,'');
+});
+
+test('observed Fab comparison keeps author numbering and fits the displayed alignment only',()=>{
+  function load(id:string){
+    return atlasProject(entries.find(e=>e.id===id)!,fs.readFileSync('public/structures/atlas/'+id+'.pdb','utf8'));
+  }
+  const hil=load('1HIL'), dbj=load('1DBJ');
+  assert.throws(()=>observedPair(hil,dbj,'B','L','228'));
+  assert.throws(()=>observedPair(hil,dbj,'B','H','999'));
+  assert.throws(()=>observedPair(hil,hil,'B','B','228'));
+  for(const [c,d] of [['B','H'],['A','L']]){
+    const pair=observedPair(hil,dbj,c,d,hil.parsed.residuesByChain[c].at(-1)!.resiKey);
+    const a=pair.components.find(s=>s.id===pair.defaultComponentId)!;
+    const b=pair.components.find(s=>s.id===pair.defaultCompareComponentId)!;
+    assert.equal(pair.defaultPosition,a.sequence.length);
+    const alignment=alignSequences(a,[b],'imgt',true);
+    const observedPairs=alignedObservedPairs(alignment);
+    const fit=superposePdbStructures(hil.project.structures[0].embeddedPdb!,c,dbj.project.structures[0].embeddedPdb!,d,{observedPairs});
+    assert.equal(fit.pairedCount,observedPairs.size);
+    assert.ok(fit.rmsd!==null && Number.isFinite(fit.rmsd));
+    if(c==='B'){
+      assert.equal(alignment.tracks[1].unique,false);
+      assert.equal(pair.defaultPosition,214);
+      assert.equal(fit.pairedCount,213);
+    }
+    assert.equal(superposePdbStructures(hil.project.structures[0].embeddedPdb!,c,dbj.project.structures[0].embeddedPdb!,d,
+      {observedPairs:new Map([[1,1],[2,2]])}).rmsd,null);
+  }
+});
+
+test('TAP-2 covers five metrics in the clinical cohort and preserves zero',()=>{
+  const pkg=JSON.parse(fs.readFileSync('public/references/tap2-clinical-stage.aipref.json','utf8'));
+  assert.equal(pkg.distributions.length,5);
+  for (const row of pkg.distributions){
+    assert.equal(new Set(row.members.map((m:{id:string})=>m.id)).size,664);
+    assert.ok(!row.members.some((m:{id:string})=>['C098','C099'].includes(m.id)));
+  }
+  assert.equal(pkg.distributions.find((r:{metric:string})=>r.metric==='CDR-vicinity PPC')
+    .members.find((m:{id:string})=>m.id==='Obinutuzumab').value,0);
 });

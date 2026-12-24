@@ -7,6 +7,8 @@ import { PUBLIC_DEMO } from './domain/demoMode';
 import { openProjectFiles, projectFiles, projectOpenError } from './domain/openProject';
 import { createCopy, listCopies, type ProjectCopy } from './domain/localProjectStore';
 import { isProjectDataset } from './domain/webviewData';
+import {atlasRole} from './domain/atlasCatalog';
+import {TapGallery} from './TapGallery';
 import './atlas.css';
 
 function Directory() {
@@ -40,7 +42,7 @@ function Directory() {
     }}>
     <div className="atlas-intro">
       <div><small>STRUCTURE EXAMPLES</small><h1>What would you like to see?</h1></div>
-      <input type="search" aria-label="Search structures" placeholder="PDB ID, antibody or target" value={query} onChange={e=>setQuery(e.target.value)} />
+      <input type="search" aria-label="Search structures" placeholder="Search these 10 examples" value={query} onChange={e=>setQuery(e.target.value)} />
     </div>
     {!PUBLIC_DEMO && <div className="atlas-projects">
       <input type="file" accept={projectFiles} multiple hidden ref={projectInput}
@@ -79,10 +81,15 @@ function Directory() {
         </section>;
       })}
     </div>
-    {!filtered.length && <p role="status">No bundled entry matches. Try 1IGT or HER2. <button onClick={()=>setQuery('')}>Clear search</button></p>}
-    <div className="atlas-bottom"><span>Experimental structures · Protein coordinates only · No upload required</span>
-      <a download href={import.meta.env.BASE_URL+"atlas/therapeutic-examples.csv"}>Therapeutic examples ↓ CSV</a>
-      <a href="?example=compare&plot=tap2">C098 / C099 vs 664 Fvs · TAP-2 →</a>
+    {!filtered.length && <p role="status">No match in the ten examples. {/^[0-9][a-z0-9]{3}$/i.test(query.trim()) &&
+      <a target="_blank" rel="noreferrer" href={'https://www.rcsb.org/structure/'+query.trim().toUpperCase()}>Look up {query.trim().toUpperCase()} on RCSB PDB ↗</a>} <button onClick={()=>setQuery('')}>Clear search</button></p>}
+    <div className="atlas-paths">
+      <a href="?example=compare&plot=tap2"><strong>Compare C098 &amp; C099</strong><small>Plot → sequence → 3D</small></a>
+      <a href="?tap=cohort"><strong>Explore TAP-2</strong><small>5 metrics · 664 clinical-stage Fvs</small></a>
+    </div>
+    <div className="atlas-bottom"><span>10 PDB examples · Protein coordinates only</span>
+      <a download href={import.meta.env.BASE_URL+"atlas/therapeutic-examples.csv"}>5 selected PDB entries ↓ CSV</a>
+      <a href="https://github.com/yktsnd/Antibody-Insight/issues/new" target="_blank" rel="noreferrer">Give feedback ↗</a>
     </div>
   </main>;
 }
@@ -93,6 +100,13 @@ function Explorer({entry, theme}:{entry:AtlasEntry; theme:'light'|'dark'}) {
   const [failed,setFailed]=useState(false);
   const [chain,setChain]=useState(Object.keys(entry.chains)[0]);
   const [position,setPosition]=useState(1);
+  const strip=useRef<HTMLDivElement>(null);
+  const [partner,setPartner]=useState('');
+  useEffect(()=>{
+    const el=strip.current;
+    const current=el?.querySelector<HTMLElement>('[aria-pressed=true]');
+    if(el && current)el.scrollLeft=current.offsetLeft-(el.clientWidth-current.offsetWidth)/2;
+  },[chain,position,data]);
   const [full,setFull]=useState(false);
   const [feedback,setFeedback]=useState('');
   const details=useRef<HTMLDialogElement>(null);
@@ -154,7 +168,12 @@ function Explorer({entry, theme}:{entry:AtlasEntry; theme:'light'|'dark'}) {
     try {await navigator.clipboard.writeText(url.href);setFeedback('Link copied · '+entry.id+' '+chain+':'+selected.resiKey)}
     catch {setFeedback(url.href)}
   };
-  const first=Math.min(Math.max(0,position-7),Math.max(0,residues.length-13));
+  const peers=entries.filter(e=>e!==entry).sort((a,b)=>Number(b.topic===entry.topic)-Number(a.topic===entry.topic))
+    .flatMap(e=>Object.entries(e.chains).filter(([c])=>atlasRole({...component,id:'atlas-'+e.id+'-'+c,candidateId:'atlas-'+e.id})===atlasRole(component))
+      .map(([c,label])=>({key:e.id+':'+c,title:e.id+' · '+label+' '+c})));
+  const peer=peers.find(p=>p.key===partner)??peers[0];
+  const [vs,other]=peer?.key.split(':')??[];
+  const compareUrl=peer?'?'+new URLSearchParams({example:'atlas',pdb:entry.id,chain,residue:selected.resiKey,vs,other}):'';
   return <main id="workspace" className={'atlas-explorer'+(full?' atlas-max':'')}>
     <aside>
       <a href="?"><ArrowLeft size={14}/> All examples</a>
@@ -165,6 +184,14 @@ function Explorer({entry, theme}:{entry:AtlasEntry; theme:'light'|'dark'}) {
         {Object.entries(entry.chains).map(([c,label])=><button key={c} aria-pressed={c===chain} onClick={()=>{setChain(c);change(1)}}>
           <i style={{background:atlasColor(project,c)}}/><strong>{c}</strong> {label} <small>{parsed.residuesByChain[c].length} observed</small>
         </button>)}
+      </div>
+      <div className="atlas-pair">
+        {peer ? <>
+          <label>Compare {entry.id} · {chain} with
+            <select value={peer.key} onChange={e=>setPartner(e.target.value)}>{peers.map(p=><option key={p.key} value={p.key}>{p.title}</option>)}</select>
+          </label>
+          <a href={compareUrl}>Align sequences &amp; overlay 3D →</a>
+        </> : <small>No matching target. Choose a heavy or light chain to compare.</small>}
       </div>
       {!PUBLIC_DEMO && <button className="atlas-start" disabled={creating} onClick={startProject}>
         {creating?'Creating…':'Open as new project'}
@@ -187,8 +214,17 @@ function Explorer({entry, theme}:{entry:AtlasEntry; theme:'light'|'dark'}) {
         <button onClick={()=>copy()}><Link2 size={14}/> {local?'Local link':'Copy link'}</button>
         <a href={'?pdb='+entry.id} title="Reset example view"><RotateCcw size={14}/> Reset</a>
       </div>
-      <div className="atlas-range"><input type="range" aria-label="Observed residue" min={1} max={residues.length} value={position} onChange={e=>change(Number(e.target.value))}/><small>{first+1}–{Math.min(first+13,residues.length)} / {residues.length}</small></div>
-      <div className="atlas-residues">{residues.slice(first,first+13).map((r,i)=><button key={r.resiKey} aria-pressed={r===selected} onClick={()=>change(first+i+1)}>{r.aa1}<small>{r.resiKey}</small></button>)}</div>
+      <div className="atlas-residues" ref={strip} aria-label="Observed sequence">
+        {residues.map((r,i)=><button key={r.resiKey} aria-pressed={r===selected}
+          tabIndex={r===selected?0:-1} onKeyDown={event=>{
+            const next=i+(event.key==='ArrowRight'?1:event.key==='ArrowLeft'?-1:0);
+            if(i!==next && residues[next]){
+              event.preventDefault();change(next+1);
+              strip.current?.querySelectorAll('button')[next]?.focus({preventScroll:true});
+            }
+          }} onClick={()=>change(i+1)}>{r.aa1}<small>{r.resiKey}</small></button>)}
+      </div>
+      <div className="atlas-range"><input type="range" aria-label="Observed residue" min={1} max={residues.length} value={position} onChange={e=>change(Number(e.target.value))}/><small>{position} / {residues.length}</small></div>
       <small role="status">{feedback || 'PDB author numbering · Observed residues only. Gaps are not filled.'}</small>
     </section>
     <dialog className="shortcut-sheet" ref={details}><button onClick={()=>details.current?.close()}>Close</button>
@@ -205,12 +241,11 @@ export function StructureAtlas({id}:{id:string}){
   const entry=entries.find(e=>e.id===id.toUpperCase());
   return <div className="wv-shell atlas-shell">
     <header className="wv-header"><a className="brand" href="?"><img className="brand-mark" src={import.meta.env.BASE_URL+"antibody-insight.svg"} width="23" height="23" alt="" />Antibody Insight</a>
-      <a href="?example=compare&plot=tap2" title="Compare C098 and C099 with 664 reference Fvs">TAP-2</a>
-      <a href="?example=compare">Compare</a>
-      {PUBLIC_DEMO ? <a href="https://github.com/yktsnd/Antibody-Insight" rel="noreferrer">GitHub</a> : <a href="?workspace=1">My workspace</a>}
+      {(id || location.search.includes('tap=cohort')) && <a href="?">Examples</a>}
+      {PUBLIC_DEMO ? <a href="https://github.com/yktsnd/Antibody-Insight" rel="noreferrer">Get the app ↗</a> : <a href="?workspace=1">My workspace</a>}
       <button aria-label="Toggle theme" onClick={()=>setTheme(theme==='light'?'dark':'light')}>{theme==='light'?<Moon size={15}/>:<Sun size={15}/>}</button>
     </header>
     {id&&!entry&&<p role="alert">No such bundled entry. Choose a structure below.</p>}
-    {entry?<Explorer entry={entry} theme={theme}/>:<Directory/>}
+    {new URLSearchParams(location.search).get('tap')==='cohort'?<TapGallery/>:entry?<Explorer entry={entry} theme={theme}/>:<Directory/>}
   </div>;
 }

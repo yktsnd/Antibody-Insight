@@ -1,6 +1,6 @@
 import { coordinateSource } from '../../domain/coordinateSource';
 import type { PanelCapture } from '../../domain/observationCard';
-import { atlasColor, authorNumberJump } from '../../domain/atlas';
+import { atlasColor, authorNumberJump, alignedObservedPairs } from '../../domain/atlas';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import * as $3Dmol from '3dmol';
 import { Network } from 'lucide-react';
@@ -40,6 +40,7 @@ interface StructuresPaneProps {
   project: ProjectDataset;
   component: SequenceComponent;
   compareComponent?: SequenceComponent;
+  atlasComparison?: boolean;
   position: number;
   rangeAnchor?: number;
   scheme: NumberingScheme;
@@ -94,7 +95,7 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
   captureRef,
   project,
   component,
-  compareComponent,
+  compareComponent, atlasComparison=false,
   position, rangeAnchor,
   scheme,
   theme,
@@ -148,13 +149,14 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
 
   const primaryBinding = boundStructure(project.structures, component);
   const isAtlas = primaryBinding?.id.startsWith('atlas-') ?? false;
-  const showAssembly = isAtlas && assemblyVisible;
+  const showAssembly = isAtlas && assemblyVisible && !(atlasComparison && showOverlay);
   useEffect(() => {
     onInterfaceChangeRef.current?.(!isAtlas && contacts ? contacts.map((c) => c.seqPos) : []);
   }, [contacts, isAtlas]);
   const requestedCompareBinding = primaryBinding && compareComponent
     ? boundStructure(project.structures, compareComponent) : undefined;
-  const compareBinding = isAtlas || requestedCompareBinding?.id.startsWith('atlas-')
+  const compareBinding = atlasComparison && isAtlas && requestedCompareBinding?.id.startsWith('atlas-')
+    ? requestedCompareBinding : isAtlas || requestedCompareBinding?.id.startsWith('atlas-')
     ? undefined : requestedCompareBinding;
   const primaryPdbText = primaryPdb && primaryPdb.binding === primaryBinding ? primaryPdb.text : null;
   const comparePdbText = comparePdb && comparePdb.binding === compareBinding ? comparePdb.text : null;
@@ -248,6 +250,20 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
   }, [isAtlas, sapVisible, colorMode, parsedPrimary, primaryBinding, primaryMapping, component.sequence]);
   const sapResult = sapCalculation.value;
 
+  const alignment = useMemo(() =>
+    (atlasComparison || (!isAtlas && !requestedCompareBinding?.id.startsWith('atlas-'))) &&
+      primaryBinding?.componentId === component.id && component.kind === 'AA' && compareComponent?.kind === 'AA'
+      ? alignSequences(component, [compareComponent], scheme)
+      : null,
+    [component, compareComponent, primaryBinding, scheme, isAtlas, requestedCompareBinding, atlasComparison]
+  );
+
+  // An atlas sequence contains exactly the observed Cα positions, in file order.
+  // Fit the same alignment columns the researcher sees, including a non-unique path.
+  const observedPairs = useMemo(()=>{
+    if(!atlasComparison || !alignment) return undefined;
+    return alignedObservedPairs(alignment);
+  },[atlasComparison,alignment]);
   const fit = useMemo(() => {
     if (!showOverlay || !primaryPdbText || !comparePdbText || !primaryBinding || !compareBinding) {
       return null;
@@ -260,6 +276,7 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
       comparePdbText,
       compareBinding.chain,
       {
+        observedPairs,
         first: fitFirst ? f : undefined,
         last: fitLast ? l : undefined,
       }
@@ -270,6 +287,7 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
     comparePdbText,
     primaryBinding,
     compareBinding,
+    observedPairs,
     fitFirst,
     fitLast,
   ]);
@@ -284,13 +302,6 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
     [component, scheme, isAtlas]
   );
 
-  const alignment = useMemo(() =>
-    !isAtlas && !requestedCompareBinding?.id.startsWith('atlas-') &&
-      primaryBinding?.componentId === component.id && component.kind === 'AA' && compareComponent?.kind === 'AA'
-      ? alignSequences(component, [compareComponent], scheme)
-      : null,
-    [component, compareComponent, primaryBinding, scheme, isAtlas, requestedCompareBinding]
-  );
   const diffPositions = useMemo(() => {
     const substitutions = new Set<number>();
     if (alignment?.tracks[1]?.unique) {
@@ -490,7 +501,7 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
         { model: 1, chain: compareBinding?.chain },
         {
           cartoon: {
-            color: candidateColor(compareBinding?.candidateId ?? ''),
+            color: atlasComparison ? '#e67d27' : candidateColor(compareBinding?.candidateId ?? ''),
             opacity: 0.78,
           },
         }
@@ -641,7 +652,7 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
     viewer.setStyle({}, { cartoon: { color: theme === 'dark' ? '#36495a' : '#cfdbe4', opacity: 0.5 } });
     viewer.setStyle(
       { chain: compareBinding.chain },
-      { cartoon: { color: candidateColor(compareBinding.candidateId) } }
+      { cartoon: { color: atlasComparison ? '#e67d27' : candidateColor(compareBinding.candidateId) } }
     );
     if (otherKey) {
         const cmpColor = candidateColor(compareBinding.candidateId);
@@ -804,7 +815,7 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
 
       {/* Single Compact Structure Controls Strip */}
       <div className="strip !mb-1">
-        {isAtlas && (
+        {isAtlas && !(atlasComparison && showOverlay) && (
           <div className="seg-group structure-chain-toggle" role="group" aria-label="Visible protein chains">
             <button type="button" aria-pressed={showAssembly} onClick={() => setAssemblyVisible(true)}
               title="Show all protein chains in the supplied coordinates">All chains</button>
@@ -848,7 +859,7 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
           >
             {isAtlas ? 'Fit chain' : 'Fit'}
           </button>
-          {isAtlas && (
+          {isAtlas && !(atlasComparison && showOverlay) && (
             <button type="button" onClick={handleFitAll} disabled={!primaryPdbText}
               title="Fit all protein chains in the supplied coordinates">Fit all</button>
           )}
@@ -917,6 +928,8 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
       {/* Compact Overlay Strip */}
       {showOverlay && compareBinding && (
         <div id="overlayControls" className="strip !mb-1">
+          {atlasComparison && <small>{primaryBinding?.label} {primaryBinding?.chain} / {compareBinding.label} {compareBinding.chain}
+            {alignment?.tracks[1] && !alignment.tracks[1].unique && ' · One of multiple alignments'}</small>}
           <div className="seg-group" role="group" aria-label="Comparison layout">
             <button
               type="button"
@@ -1098,7 +1111,7 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
         {showOverlay && compLayout === 'parallel' && superposition && compareBinding && (
           <div className="mol-box">
             <div className="mol-label-overlay">
-              <span className="swatch" style={{ background: candidateColor(compareBinding.candidateId) }} />{' '}
+              <span className="swatch" style={{ background: atlasComparison ? '#e67d27' : candidateColor(compareBinding.candidateId) }} />{' '}
               {compareBinding.label} · {compareBinding.chain}
               {compareBinding.resolution ? ` · ${compareBinding.resolution}` : ''}
               <span
