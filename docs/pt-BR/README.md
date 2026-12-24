@@ -39,6 +39,8 @@ As duas versões são gratuitas e funcionam localmente, sem cadastro. A interfac
 
 ## Web
 
+**Continue a partir de uma estrutura.** Use Sequences → % ID para comparar posições com numeração em comum e Structures → Atoms para ver os elementos da cadeia lateral. Salve uma imagem com Save → Observation card. Exporte o JSON e abra-o na versão Web local com Open project, ou use Edit copy diretamente nessa versão. Em Plots, alterne entre Measurements e Reference distributions. Confira as sequências e coordenadas do JSON antes de compartilhá-lo.
+
 [Testar na web](https://yktsnd.github.io/Antibody-Insight/) · [Comparar no TAP-2](https://yktsnd.github.io/Antibody-Insight/?example=compare&plot=tap2)
 
 [Produtos dos EUA, da UE e do Japão](https://yktsnd.github.io/Antibody-Insight/?market=1) · [15 distribuições de referência dos EUA](https://yktsnd.github.io/Antibody-Insight/?market=properties) · [PDB 1MLC](https://yktsnd.github.io/Antibody-Insight/?pdb=1MLC)

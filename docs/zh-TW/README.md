@@ -39,6 +39,8 @@
 
 ## Web
 
+**繼續分析結構。** 在 Sequences → % ID 查看共有編號位置的一致率，在 Structures → Atoms 查看側鏈元素。使用 Save → Observation card 儲存 PNG。匯出專案 JSON 後，在本機 Web 版選取 Open project，或直接用 Edit copy 建立獨立副本。在 Plots 中切換 Measurements 和 Reference distributions。分享前請檢查 JSON 中的序列與座標。
+
 [線上試用](https://yktsnd.github.io/Antibody-Insight/) · [TAP-2 比較](https://yktsnd.github.io/Antibody-Insight/?example=compare&plot=tap2)
 
 [美國、歐盟和日本抗體藥物](https://yktsnd.github.io/Antibody-Insight/?market=1) · [美國參考分布（15 項）](https://yktsnd.github.io/Antibody-Insight/?market=properties) · [PDB 1MLC](https://yktsnd.github.io/Antibody-Insight/?pdb=1MLC)

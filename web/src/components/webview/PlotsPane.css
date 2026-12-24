@@ -127,3 +127,44 @@
     font-size: 12px;
   }
 }
+.plot-mode-container {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+}
+
+.plot-mode-switch {
+  grid-area: 1 / 1;
+  justify-self: start;
+  margin: 0 0 4px;
+}
+
+.plot-mode-body {
+  grid-area: 2 / 1;
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+}
+
+.plot-mode-body > .pane-section {
+  flex: 1 1 0;
+  width: 100%;
+  min-width: 0;
+}
+
+.plot-mode-hidden {
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.plot-mode-container:not(:has(.plot-mode-switch)) {
+  grid-template-rows: minmax(0, 1fr);
+}
+
+.plot-mode-container:not(:has(.plot-mode-switch)) > .plot-mode-body {
+  grid-area: 1 / 1;
+}

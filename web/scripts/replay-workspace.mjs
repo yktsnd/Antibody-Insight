@@ -370,9 +370,33 @@ try {
     assert.equal(await page.getByLabel('Project note',{exact:true}).inputValue(),note);
     checks.push('local note restored after browser restart');
   });
+  await withBrowser(async (page,menu,saved) => {
+    const button = name => page.getByRole('button',{name,exact:true}).first();
+    await page.goto(origin+'/?pdb=1HIL&chain=B&residue=93&vs=1DBJ&other=H');
+    await page.getByLabel('Numbering scheme',{exact:true}).selectOption('kabat');
+    await button('% ID').click();
+    await page.getByText(/Shared numbered positions/).waitFor();
+    await button('US properties').click();
+    await page.getByLabel('Reference metric',{exact:true}).waitFor();
+    await button('Edit copy').click();
+    await page.waitForURL(/workspace=1&copy=local-file-/);
+    await saved();
+    const selection = page.locator('#structureContext').filter({hasText:'Kabat 93'});
+    await selection.waitFor();
+    await page.getByLabel('Reference metric',{exact:true}).waitFor();
+    assert.equal(await button('US properties').getAttribute('aria-pressed'),'true');
+    await button('Measurements').click();
+    await button('Reference distributions').click();
+    assert.equal(await button('US properties').getAttribute('aria-pressed'),'true');
+    await page.reload();
+    await saved();
+    await selection.waitFor();
+    await page.getByLabel('Displayed models').filter({hasText:'1DBJ'}).waitFor();
+    checks.push('Fab comparison retains selected residue, numbering, overlay and reference source in an editable copy');
+  },undefined,join(profile,'inspection-test'));
   let copyUrl;
   const openCopy = async page => {
-    await page.getByRole('link',{name:'Focus / Edit copy'}).click();
+    await page.getByRole('link',{name:'Focus view'}).click();
     await page.getByRole('button',{name:'Open as new project'}).click();
     await page.waitForURL(/workspace=1&copy=atlas-1N8Z-/);
     await page.locator('#projectTitle .storage-dot.saved').waitFor({state:'attached'});

@@ -242,3 +242,26 @@ test('atom inspection respects insertion codes and distinguishes alpha carbon fr
   assert.deepEqual(residueAtoms(parsed,'B','9999'),[]);
   assert.equal(new Set(['N','C','O','S'].map(elementColor)).size,4);
 });
+
+import {inspectionProject,initialInspection} from './inspectionProject';
+
+test('inspection handoff keeps author selection, scheme and compared chains without editing the example',()=>{
+  const source=(id:string)=>atlasProject(entries.find(e=>e.id===id)!,fs.readFileSync('public/structures/atlas/'+id+'.pdb','utf8'));
+  const pair=observedPair(source('1HIL'),source('1DBJ'),'B','H','93');
+  const overlay={fixed:'atlas-1HIL-B',moving:'atlas-1DBJ-H',layout:'overlay' as const,first:'',last:''};
+  const selection={componentId:overlay.fixed,compareId:overlay.moving,position:97,rangeAnchor:94,scheme:'kabat' as const,overlay};
+  const copy=inspectionProject(pair,selection,[]);
+  assert.equal(pair.inspection,undefined);
+  assert.deepEqual(initialInspection(JSON.parse(JSON.stringify(copy))),selection);
+  assert.equal(initialInspection({...copy,defaultCompareComponentId:undefined})?.overlay,undefined);
+  assert.equal(copy.candidates[0].source,'PDB 1HIL');
+  assert.throws(()=>inspectionProject(pair,{...selection,componentId:'absent'},[]));
+});
+
+test('an unknown coordinate source is never promoted to a public PDB by copying',()=>{
+  const p=example('1HIL');
+  for(const s of p.structures){s.origin='Unknown';s.label='private.pdb';s.pdbUrl='';}
+  const copy=inspectionProject(p,{componentId:p.defaultComponentId,compareId:'',position:1,scheme:'imgt'},[]);
+  assert.equal(copy.structures[0].origin,'Unknown');
+  assert.equal(copy.candidates[0].source,'Local coordinates · source unknown');
+});

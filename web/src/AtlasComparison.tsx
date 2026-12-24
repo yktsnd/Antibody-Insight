@@ -93,6 +93,7 @@ export function PdbPanel({project,active,position,open,visible,scheme}:{scheme:s
   for(const e of options)if(!q||[e.id,e.title].join(' ').toLowerCase().includes(q))results.set(e.id,e.title);
   const id=pdbCode(query);
   if(id){const label=results.get(id)??'Public archive';results.clear();results.set(id,label)}
+  const available=[...results].filter(([code])=>!project.candidates.some(c=>c.id==='atlas-'+code));
   const reset=()=>{request.current?.abort();setLoaded(undefined);setChain('');setError('');setBusy(false)};
   async function load(input:string|File){
     reset();
@@ -179,11 +180,11 @@ export function PdbPanel({project,active,position,open,visible,scheme}:{scheme:s
         <button disabled={!chain} onClick={align}>Overlay {chain&&source.chain+' ↔ '+chain}</button>
         <button onClick={addAll} title="Keep both structures without fitting">Add all chains</button>
       </section>:<div className="structure-results">
-        {[...results].filter(([code])=>!project.candidates.some(c=>c.id==='atlas-'+code)).map(([code,label])=>
+        {available.map(([code,label])=>
           <button key={code} onClick={()=>void load(code)}><strong>{code}</strong> {label}</button>)}
-        {!results.size&&<small>No linked structure.</small>}
+        {!available.length&&<small>{results.size?'Already open. Choose another structure.':'No linked structure.'}</small>}
       </div>}
-      <details><summary>Details</summary>{single.note}<p>Files stay in this tab. Public IDs go to RCSB / PDBe.</p>
+      <details><summary>Details</summary>{single.note}<p>Local files stay on this device. Public IDs go to RCSB / PDBe.</p>
       {loaded&&<p>Overlay fits one chain pair. Add all chains keeps the original coordinates.</p>}
       {loaded?.project.structures.map(s=><p key={s.id}>{s.chain} · {loaded.entry.chains[s.chain]}</p>)}</details>
     </dialog></>;

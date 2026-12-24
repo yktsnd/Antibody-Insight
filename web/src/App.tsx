@@ -1,5 +1,6 @@
 import { encodeView, decodeView, viewLimit } from './domain/sharedView';
 import { observationPng, type PanelCapture } from './domain/observationCard';
+import {inspectionProject,initialInspection} from './domain/inspectionProject';
 import {atlasNumbering} from './domain/residueInspection';
 import {AtlasObjects} from './AtlasObjects';
 import {fitLayer,sceneColors,compatibleChain} from './domain/atlasScene';
@@ -126,7 +127,7 @@ const exampleOnly = atlasExample || PUBLIC_DEMO || synthetic || route.get('examp
 
 export function App() {
   const [preview,setPreview]=useState<ProjectDataset>();
-  const [previous,setPrevious]=useState<ProjectDataset>();
+  const [history,setHistory]=useState<ProjectDataset[]>([]);
   const [notice,setNotice]=useState('');
   async function previewFile(file:File){
     try{setPreview((await openCoordinates(file)).project);setNotice('')}
@@ -150,23 +151,31 @@ export function App() {
     window.addEventListener('drop',drop,true);
     return ()=>{active=false;window.removeEventListener('dragover',drag,true);window.removeEventListener('drop',drop,true)};
   },[preview]);
-  if(preview)return <Workbench key={preview.id+preview.defaultComponentId+preview.defaultCompareComponentId} pair={preview} open={p=>{setPrevious(preview);setPreview(p)}} back={()=>{setPreview(previous);setPrevious(undefined)}}/>;
+  if(preview)return <Workbench key={history.length+'-'+preview.id} pair={preview}
+    open={(p,previous)=>{setHistory(h=>[...h,previous]);setPreview(p)}}
+    back={()=>{setPreview(history.at(-1));setHistory(h=>h.slice(0,-1))}}/>;
   if(notice)return <main className="pdb-error" role="alert">{notice} <button onClick={()=>setNotice('')}>Back</button></main>;
-  if (atlasExample) return <AtlasComparison route={route} render={pair=><Workbench pair={pair} open={setPreview}/>}/>;
+  if (atlasExample) return <AtlasComparison route={route} render={pair=><Workbench pair={pair} open={(p,previous)=>{setHistory([previous]);setPreview(p)}}/>}/>;
   if (!PUBLIC_DEMO && route.has('copy') && !isProjectSlot(projectSlot))
     return <main role="alert">Invalid project link. <a href="?">All examples</a></main>;
   if (synthetic || route.get('example') === 'compare' || (!PUBLIC_DEMO && route.has('workspace'))) return <Workbench />;
   return <StructureAtlas id={route.get('pdb') ?? ''} onPreview={previewFile} />;
 }
 
-function Workbench({pair,open,back}:{pair?:ProjectDataset;open?:(p:ProjectDataset)=>void;back?:()=>void}) {
+function Workbench({pair,open,back}:{pair?:ProjectDataset;open?:(p:ProjectDataset,previous:ProjectDataset)=>void;back?:()=>void}) {
+  // A private file opened on the local home page must never autosave over a workspace.
+  const readOnly = exampleOnly || !!pair;
+  const distribution=useRef<NonNullable<ProjectDataset['inspection']>['distribution']>(pair?.inspection?.distribution);
+  const saveSheet = useRef<HTMLDialogElement>(null);
+  const [copyError,setCopyError]=useState('');
+  const [copyBusy,setCopyBusy]=useState(false);
   const initialPrefs = useMemo(() => loadPrefs(), []);
   const [theme, setTheme] = useState<'light' | 'dark'>(initialPrefs.theme);
   const [splitWidthPct, setSplitWidthPct] = useState(initialPrefs.splitWidthPct);
   const [splitHeightPct, setSplitHeightPct] = useState(initialPrefs.splitHeightPct);
   const [tab, setTab] = useState<WorkspaceTab>('project');
 
-  const [project, setProject] = useState<ProjectDataset>(() => pair ? pair : synthetic ? createSyntheticExampleProject() : exampleOnly ? createPublicMaturationProject() : loadSavedProject());
+  const [project, setProject] = useState<ProjectDataset>(() => pair ? pair : synthetic ? createSyntheticExampleProject() : readOnly ? createPublicMaturationProject() : loadSavedProject());
   const [structureContext, setStructureContext] = useState('');
   const [storage, setStorage] = useState<'saving' | 'saved' | 'failed'>('saving');
   const shortcuts = useRef<HTMLDialogElement>(null);
@@ -187,7 +196,7 @@ function Workbench({pair,open,back}:{pair?:ProjectDataset;open?:(p:ProjectDatase
   });
   const [plotGeneration, setPlotGeneration] = useState(0);
   const [projectGeneration, setProjectGeneration] = useState(0);
-  const [rangeAnchor, setRangeAnchor] = useState<number>();
+  const [rangeAnchor, setRangeAnchor] = useState<number|undefined>(pair?.inspection?.rangeAnchor);
   const [selectedComponentId, changeComponent] = useState(
     project.defaultComponentId
   );
@@ -196,6 +205,7 @@ function Workbench({pair,open,back}:{pair?:ProjectDataset;open?:(p:ProjectDatase
   );
   const [position, changePosition] = useState<number>(project.defaultPosition);
   function setSelectedComponentId(id: string) {
+    if(!pair)setExtraIds([]);
     changeComponent(id);
     setRangeAnchor(undefined);
   }
@@ -203,11 +213,11 @@ function Workbench({pair,open,back}:{pair?:ProjectDataset;open?:(p:ProjectDatase
     changePosition(next);
     setRangeAnchor(anchor !== next ? anchor : undefined);
   }
-  const [scheme, setScheme] = useState<NumberingScheme>(pair&&route.get('scheme')==='kabat'?'kabat':'imgt');
+  const [scheme, setScheme] = useState<NumberingScheme>(pair?.inspection?.scheme??(pair&&route.get('scheme')==='kabat'?'kabat':'imgt'));
   const [showDomains, setShowDomains] = useState(true);
   const [extraIds,setExtraIds]=useState<string[]>(pair?.sceneLayers??[]);
   const [sceneError,setSceneError]=useState('');
-  const [requestedOverlay, setOverlay] = useState<OverlayView|undefined>(()=>pair?.defaultCompareComponentId ? {
+  const [requestedOverlay, setOverlay] = useState<OverlayView|undefined>(()=>pair?.inspection?initialInspection(pair)?.overlay:pair?.defaultCompareComponentId ? {
     fixed:pair.defaultComponentId,moving:pair.defaultCompareComponentId!,layout:'overlay',first:'',last:''
   }:undefined);
   const [interfacePositions, setInterfacePositions] = useState<number[]>([]);
@@ -221,14 +231,14 @@ function Workbench({pair,open,back}:{pair?:ProjectDataset;open?:(p:ProjectDatase
   const [visibleMetrics, setVisibleMetrics] = useState<string[]>(() => {
     return project.defaultMetric ? [project.defaultMetric] : [];
   });
-  const [mobilePane, setMobilePane] = useState<PaneId>(pair ? (pair.candidates.length>1&&!pair.defaultCompareComponentId?'antibodies':'structures') : tapExample ? 'plots' : exampleOnly && !synthetic ? 'sequences' : 'antibodies');
+  const [mobilePane, setMobilePane] = useState<PaneId>(pair ? (pair.candidates.length>1&&!pair.defaultCompareComponentId?'antibodies':'structures') : tapExample ? 'plots' : readOnly && !synthetic ? 'sequences' : 'antibodies');
   const [alignRequest, setAlignRequest] = useState(pair?.defaultCompareComponentId ? 1 : 0);
   const [showHint, setShowHint] = useState(() => {
-    try { return exampleOnly || !localStorage.getItem(demoStorageKey('ai.compare-hint.v1')); } catch { return true; }
+    try { return readOnly || !localStorage.getItem(demoStorageKey('ai.compare-hint.v1')); } catch { return true; }
   });
   function dismissHint() {
     setShowHint(false);
-    try { if (!exampleOnly) localStorage.setItem(demoStorageKey('ai.compare-hint.v1'), 'seen'); } catch { /* Session only */ }
+    try { if (!readOnly) localStorage.setItem(demoStorageKey('ai.compare-hint.v1'), 'seen'); } catch { /* Session only */ }
   }
   const [hiddenPanes, setHiddenPanes] = useState<PaneId[]>([]);
   const [maximizedPane, setMaximizedPane] = useState<PaneId | null>(null);
@@ -257,7 +267,7 @@ function Workbench({pair,open,back}:{pair?:ProjectDataset;open?:(p:ProjectDatase
 
   const [bookmarks, setBookmarks] = useState<BookmarkItem[]>(() => {
     try {
-      const raw = exampleOnly ? null : localStorage.getItem(BOOKMARKS_KEY);
+      const raw = readOnly ? null : localStorage.getItem(BOOKMARKS_KEY);
       return raw ? JSON.parse(raw) : [];
     } catch {
       return [];
@@ -266,7 +276,7 @@ function Workbench({pair,open,back}:{pair?:ProjectDataset;open?:(p:ProjectDatase
 
   const [libraryParts, setLibraryParts] = useState<LibraryPart[]>(() => {
     try {
-      const raw = exampleOnly ? null : localStorage.getItem(LIBRARY_KEY);
+      const raw = readOnly ? null : localStorage.getItem(LIBRARY_KEY);
       return raw ? JSON.parse(raw) : createInitialLibraryParts();
     } catch {
       return createInitialLibraryParts();
@@ -300,7 +310,7 @@ function Workbench({pair,open,back}:{pair?:ProjectDataset;open?:(p:ProjectDatase
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
     try {
-      if (!exampleOnly) localStorage.setItem(
+      if (!readOnly) localStorage.setItem(
         PREFS_KEY,
         JSON.stringify({ theme, splitWidthPct, splitHeightPct })
       );
@@ -311,7 +321,7 @@ function Workbench({pair,open,back}:{pair?:ProjectDataset;open?:(p:ProjectDatase
 
   const persistedBookmarks = useRef(bookmarks);
   useEffect(() => {
-    if (exampleOnly || persistedBookmarks.current === bookmarks) return;
+    if (readOnly || persistedBookmarks.current === bookmarks) return;
     try {
       localStorage.setItem(BOOKMARKS_KEY, JSON.stringify(bookmarks));
       persistedBookmarks.current = bookmarks;
@@ -322,21 +332,21 @@ function Workbench({pair,open,back}:{pair?:ProjectDataset;open?:(p:ProjectDatase
 
   useEffect(() => {
     try {
-      if (!exampleOnly) localStorage.setItem(LIBRARY_KEY, JSON.stringify(libraryParts));
+      if (!readOnly) localStorage.setItem(LIBRARY_KEY, JSON.stringify(libraryParts));
     } catch {
       // ignore
     }
   }, [libraryParts]);
 
   useEffect(() => {
-    if (exampleOnly || projectSlot || !projectHydrated) return;
+    if (readOnly || projectSlot || !projectHydrated) return;
     try {
       const serializable: ProjectDataset = {
         ...project,
         structures: project.structures
           .filter((s) => !s.pdbUrl.startsWith('mem://') || Boolean(s.embeddedPdb))
       };
-      if (!exampleOnly) localStorage.setItem(PROJECT_STORAGE_KEY, JSON.stringify(serializable));
+      if (!readOnly) localStorage.setItem(PROJECT_STORAGE_KEY, JSON.stringify(serializable));
     } catch {
       // ignore storage quota errors
     }
@@ -376,7 +386,9 @@ function Workbench({pair,open,back}:{pair?:ProjectDataset;open?:(p:ProjectDatase
     return {pdb:binding.label,chain:binding.chain,residues:parsePdbText(binding.embeddedPdb).residuesByChain[binding.chain]};
   },[pair,project,activeComponent]);
   const atlasURL=atlasLocation?'?'+new URLSearchParams({pdb:atlasLocation.pdb,chain:atlasLocation.chain,residue:atlasLocation.residues[position-1]?.resiKey??''}):'?';
+  const coordinateChain=!!fixed?.startsWith('atlas-');
   const moving = compareComponent && boundStructure(project.structures,compareComponent)?.id;
+  const coordinatePair=coordinateChain && !!moving?.startsWith('atlas-');
   const overlay = useMemo(() => overlayForPair(requestedOverlay,fixed,moving),[requestedOverlay,fixed,moving]);
   useEffect(() => {
     if (requestedOverlay && !overlay) {
@@ -390,7 +402,7 @@ function Workbench({pair,open,back}:{pair?:ProjectDataset;open?:(p:ProjectDatase
   },[requestedOverlay,overlay,pair,fixed,moving]);
 
   const layers=useMemo(()=>{
-    if(!pair)return [];
+    if(!coordinateChain || (!pair&&!overlay))return [];
     const selected=new Set([activeComponent.candidateId]);
     if(overlay&&compareComponent)selected.add(compareComponent.candidateId);
     return extraIds.flatMap(id=>{
@@ -401,7 +413,7 @@ function Workbench({pair,open,back}:{pair?:ProjectDataset;open?:(p:ProjectDatase
       const color=sceneColors[selected.size];selected.add(c.candidateId);
       return [{...layer,color}];
     });
-  },[project,pair,extraIds,activeComponent,overlay,compareComponent]);
+  },[project,pair,coordinateChain,extraIds,activeComponent,overlay,compareComponent]);
   const visibleModels=useMemo(()=>[activeComponent.id,...(overlay&&compareComponent?[compareComponent.id]:[]),...layers.map(l=>l.id)],[activeComponent,overlay,compareComponent,layers]);
   function chooseObjects(ids:string[]){
     if(ids.length>=sceneColors.length){setSceneError('Six visible. Hide one to continue.');return}
@@ -451,8 +463,14 @@ function Workbench({pair,open,back}:{pair?:ProjectDataset;open?:(p:ProjectDatase
   };
 
   const applyProjectView = (next: ProjectDataset, view?: WorkspaceSelection) => {
+    view ??= initialInspection(next);
+    const extras=Array.isArray(next.sceneLayers)?next.sceneLayers.filter(id=>typeof id==='string' &&
+      next.structures.some(s=>s.id===id && s.id.startsWith('atlas-'))).slice(0,4):[];
+
+    if(view?.overlay)setAlignRequest(n=>n+1);
     setProjectGeneration((generation) => generation + 1);
     setSelectedComponentId(view?.componentId ?? next.defaultComponentId);
+    setExtraIds(view?.overlay && view.componentId===next.defaultComponentId && view.compareId===next.defaultCompareComponentId?extras:[]);
     setCompareComponentId(view?.compareId ?? next.defaultCompareComponentId ?? '');
     const defaultComponent = next.components.find(c => c.id === next.defaultComponentId);
     setPosition(view?.position ?? Math.max(1, Math.min(defaultComponent?.sequence.length ?? 1, next.defaultPosition || 1)), view?.rangeAnchor);
@@ -478,7 +496,7 @@ function Workbench({pair,open,back}:{pair?:ProjectDataset;open?:(p:ProjectDatase
 
   useEffect(() => {
     let cancelled = false;
-    if (exampleOnly) { setProjectHydrated(true); return; }
+    if (readOnly) { setProjectHydrated(true); return; }
     let canSave = !projectSlot;
     void loadLocalProject()
       .catch(() => null) // Fall back to the synchronous localStorage snapshot.
@@ -520,7 +538,7 @@ function Workbench({pair,open,back}:{pair?:ProjectDataset;open?:(p:ProjectDatase
   }, []);
 
   useEffect(() => {
-    if (exampleOnly || !projectHydrated) return;
+    if (readOnly || !projectHydrated) return;
     let current = true;
     setStorage('saving');
     void saveLocalProject(project).then(() => {
@@ -535,7 +553,7 @@ function Workbench({pair,open,back}:{pair?:ProjectDataset;open?:(p:ProjectDatase
   }, [project, projectHydrated]);
 
   useEffect(() => {
-    if (exampleOnly || !projectHydrated) return;
+    if (readOnly || !projectHydrated) return;
     if (installed === undefined || preserveSavedView.current) return;
     return rememberWorkspaceSelection(project, {
       reference: pin, showValues, showDomains, overlay,
@@ -757,8 +775,27 @@ function Workbench({pair,open,back}:{pair?:ProjectDataset;open?:(p:ProjectDatase
     }
   };
 
+  function currentInspection(){
+    const result=inspectionProject(project,{componentId:activeComponent.id,compareId:compareComponent?.id??'',
+      position,rangeAnchor,scheme,overlay},layers.map(layer=>layer.id));
+    result.inspection!.distribution=distribution.current;
+    return result;
+  }
+  async function editCopy(){
+    if(PUBLIC_DEMO||copyBusy)return;
+    setCopyBusy(true);
+    try{
+      const key=await addProject('local-file',pair?currentInspection():{...project,defaultComponentId:activeComponent.id,
+        defaultPosition:position,defaultCompareComponentId:compareComponent?.id});
+      location.assign('?workspace=1&copy='+key);
+    }catch{
+      setCopyError('Could not save a separate copy. Check browser storage or export JSON.');
+      saveSheet.current?.showModal();
+      setCopyBusy(false);
+    }
+  }
   const handleExportProjectJson = () => {
-    const json = JSON.stringify(project, null, 2);
+    const json = JSON.stringify(pair?currentInspection():project, null, 2);
     const blob = new Blob([json], { type: 'application/json;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -771,7 +808,7 @@ function Workbench({pair,open,back}:{pair?:ProjectDataset;open?:(p:ProjectDatase
 
   const opening = useRef(false);
   const openSeparate = async (create:()=>Promise<string>) => {
-    if (opening.current || exampleOnly) return;
+    if (opening.current || readOnly) return;
     if (storage !== 'saved') {
       setStatusMessage(storage === 'saving' ? 'Still saving. Try again shortly.' : 'Local save failed. Export JSON before leaving this page.');
       return;
@@ -1052,7 +1089,7 @@ function Workbench({pair,open,back}:{pair?:ProjectDataset;open?:(p:ProjectDatase
     const key = event.key.toLowerCase();
     if (pane) focusPane(pane);
     else if (key === 'd') setTheme(theme === 'dark' ? 'light' : 'dark');
-    else if (key === 'i' && !exampleOnly) setDialog({ type: 'import' });
+    else if (key === 'i' && !readOnly) setDialog({ type: 'import' });
     else if (key === 'e') event.shiftKey ? handleExportCsv() : handleExportFasta();
     else return;
     event.preventDefault();
@@ -1091,7 +1128,7 @@ function Workbench({pair,open,back}:{pair?:ProjectDataset;open?:(p:ProjectDatase
 
   return (
     <div
-      className={'wv-shell' + (tab === 'project' ? ' project-shell' : '') + (exampleOnly ? ' sample-only' : '')}
+      className={'wv-shell' + (tab === 'project' ? ' project-shell' : '') + (readOnly ? ' sample-only' : '')}
       onPointerDownCapture={allowViewChanges}
       onKeyDownCapture={allowViewChanges}
       onDropCapture={allowViewChanges}
@@ -1101,7 +1138,7 @@ function Workbench({pair,open,back}:{pair?:ProjectDataset;open?:(p:ProjectDatase
       }}
       onDragOver={(e) => {
         if (e.dataTransfer.types.includes('Files')) {
-          if (exampleOnly) { e.preventDefault(); return; }
+          if (readOnly) { e.preventDefault(); return; }
           e.preventDefault();
           if (!isDraggingFile) setIsDraggingFile(true);
         }
@@ -1109,19 +1146,30 @@ function Workbench({pair,open,back}:{pair?:ProjectDataset;open?:(p:ProjectDatase
       onDragLeave={(e) => {
         if (e.currentTarget === e.target) setIsDraggingFile(false);
       }}
-      onDrop={(e) => exampleOnly ? e.preventDefault() : void handleWorkspaceDrop(e)}
+      onDrop={(e) => readOnly ? e.preventDefault() : void handleWorkspaceDrop(e)}
     >
       {isDraggingFile && <div className="wv-drop-overlay">Drop FASTA / GB / PDB / CSV / JSON</div>}
       {/* Header Chrome Matching WebView */}
       <header className="wv-header">
         <a href="?" className="brand" title="All structure examples"><img className="brand-mark" src={import.meta.env.BASE_URL+"antibody-insight.svg"} width="23" height="23" alt="" />Antibody Insight</a>
         {back?<button onClick={back}>Back</button>:<a href={pair?.defaultCompareComponentId ? atlasURL : '?'} className="examples-link">{pair?.defaultCompareComponentId?'Back':'Examples'}</a>}
-        {pair&&open&&<PdbPanel scheme={scheme} visible={visibleModels} key={activeComponent.id} project={project} active={activeComponent} position={position} open={open}/>}
+        {pair&&open&&<PdbPanel scheme={scheme} visible={visibleModels} key={activeComponent.id} project={project} active={activeComponent} position={position} open={p=>open({...p,inspection:{scheme,distribution:distribution.current,overlay:p.defaultCompareComponentId?
+          {fixed:p.defaultComponentId,moving:p.defaultCompareComponentId,layout:'overlay',first:'',last:''}:undefined}},currentInspection())}/>}
         {pair && !pair.defaultCompareComponentId && entries.some(e=>e.id===pair.subtitle) &&
-          <a className="examples-link" href={atlasURL+'&focus=1&scheme='+scheme}>{PUBLIC_DEMO?'Focus view':'Focus / Edit copy'}</a>}
-        {pair&&compareComponent&&<details className="sequence-changes"><summary>Differences</summary>
+          <a className="examples-link" href={atlasURL+'&focus=1&scheme='+scheme}>Focus view</a>}
+        {coordinatePair&&compareComponent&&<details className="sequence-changes"><summary>Differences</summary>
           <DifferenceMap active={activeComponent} other={compareComponent} position={position} select={pos=>{setPosition(pos);setMobilePane('structures')}}/></details>}
-        {exampleOnly&&!back&& <button onClick={() => location.reload()}>Reset</button>}
+        {readOnly&&!PUBLIC_DEMO&&<button className="edit-copy" disabled={copyBusy} onClick={()=>void editCopy()}>Edit copy</button>}
+        {readOnly&&<button aria-label="Save options" onClick={()=>saveSheet.current?.showModal()}>Save</button>}
+        {readOnly&&!back&& <button onClick={() => location.reload()}>Reset</button>}
+        <dialog ref={saveSheet} className="shortcut-sheet inspection-save" aria-label="Save options">
+          <button onClick={()=>saveSheet.current?.close()}>Close</button>
+          <h2>Save on this device</h2>
+          <button onClick={()=>{saveSheet.current?.close();void openCard()}}>Observation card…</button>
+          <button onClick={()=>{handleExportProjectJson();saveSheet.current?.close()}}>Export project JSON</button>
+          <p>Includes sequences and available coordinates. Open in local Web → Open project.</p>
+          {copyError&&<p role="alert">{copyError}</p>}
+        </dialog>
 
         <div className="wv-tabs" role="tablist" aria-label="Workspace tabs">
           <button
@@ -1160,10 +1208,10 @@ function Workbench({pair,open,back}:{pair?:ProjectDataset;open?:(p:ProjectDatase
           type="button"
           id="projectTitle"
           className="project-pill"
-          title={exampleOnly ? 'All structure examples' : `${project.subtitle} (click to switch)`}
-          onClick={() => exampleOnly ? location.assign('?') : setDialog({ type: 'example' })}
+          title={readOnly ? 'All structure examples' : `${project.subtitle} (click to switch)`}
+          onClick={() => readOnly ? location.assign('?') : setDialog({ type: 'example' })}
         >
-          {!exampleOnly && <i className={'storage-dot ' + storage} title={t(storage)} aria-label={t(storage)} />}
+          {!readOnly && <i className={'storage-dot ' + storage} title={t(storage)} aria-label={t(storage)} />}
           <span>{project.title}</span>
           <small>{project.candidates.length} {t(project.candidates.length === 1 ? 'candidate' : 'candidates')}</small>
           <ChevronDown size={13} />
@@ -1276,7 +1324,7 @@ function Workbench({pair,open,back}:{pair?:ProjectDataset;open?:(p:ProjectDatase
                     setDialog({ type: 'bookmarks' });
                   }}
                 >
-                  <BookMarked size={14} /><span>{exampleOnly ? 'Bookmarks…' : 'Bookmarks & sharing…'}</span>
+                  <BookMarked size={14} /><span>{readOnly ? 'Bookmarks…' : 'Bookmarks & sharing…'}</span>
                   {bookmarks.length > 0 && (
                     <span className="text-[10.5px] text-[var(--secondary)] tabular-nums">
                       {bookmarks.length}
@@ -1321,7 +1369,7 @@ function Workbench({pair,open,back}:{pair?:ProjectDataset;open?:(p:ProjectDatase
         </nav>
       </header>
 
-      {tab === 'project' && !pair && showHint && project.candidates.length > 1 && (
+      {tab === 'project' && !pair && !coordinateChain && showHint && project.candidates.length > 1 && (
         <aside className="compare-hint">
           {tapExample && tapReference && selectedMetric === "Total CDR Length" && plotView?.plotStyle === "dist" && plotView.showTapOverlay ? <span>Same CDR length? Check Sequences. <a href="?tap=cohort">All 5 TAP-2 metrics for reference Fvs →</a></span> : compareComponent ? <span>Select a highlighted difference to find it in 3D.</span> : <span>Choose a chain, then tap <b>vs</b> on another candidate to compare. <span className="wide-hint">Shift+click also works.</span></span>}
           <button type="button" aria-label="Dismiss comparison tip" onClick={dismissHint}><X size={14} /></button>
@@ -1405,7 +1453,7 @@ function Workbench({pair,open,back}:{pair?:ProjectDataset;open?:(p:ProjectDatase
           {isVisible('sequences') && (
             <div className={currentPane === 'sequences' ? "workspace-slot current" : "workspace-slot"} style={{ gridColumn: maximizedPane ? '1' : '3', gridRow: maximizedPane ? '1' : '1', minWidth: 0, minHeight: 0, display: 'flex' }}>
               <PaneFrame id="sequences" theme={theme} onMessage={setStatusMessage} onCandidate={handleSelectCandidate}>
-                <SequencesPane layerIds={pair?extraIds:undefined}
+                <SequencesPane layerIds={coordinateChain?extraIds:undefined}
                   key={projectGeneration}
                   project={project}
                   component={activeComponent}
@@ -1424,12 +1472,12 @@ function Workbench({pair,open,back}:{pair?:ProjectDataset;open?:(p:ProjectDatase
                     if(id!==activeComponent.id)soloObject(id);
                     if(pos)setPosition(pos);
                   }:handleSelectComponent}
-                  onChangeCompare={pair?id=>{if(id)chooseObjects([id,...visibleModels.slice(1).filter(key=>project.components.find(c=>c.id===key)?.candidateId!==project.components.find(c=>c.id===id)?.candidateId)]);else chooseObjects([])}:setCompareComponentId}
+                  onChangeCompare={pair?id=>{if(id)chooseObjects([id,...visibleModels.slice(1).filter(key=>project.components.find(c=>c.id===key)?.candidateId!==project.components.find(c=>c.id===id)?.candidateId)]);else chooseObjects([])}:id=>{setExtraIds([]);setCompareComponentId(id)}}
                   onSwapCompare={handleSwapCompare}
                   onChangeScheme={setScheme}
                   onToggleDomains={() => setShowDomains((p) => !p)}
                   onInspectAlignedReference={handleInspectAlignedReference}
-                  onOpenInDesign={exampleOnly ? undefined : (compId) => {
+                  onOpenInDesign={readOnly ? undefined : (compId) => {
                     setSelectedComponentId(compId);
                     setDesignInitialPos(position);
                     setTab('design');
@@ -1459,8 +1507,9 @@ function Workbench({pair,open,back}:{pair?:ProjectDataset;open?:(p:ProjectDatase
           {isVisible('plots') && (
             <div className={currentPane === 'plots' ? "workspace-slot current" : "workspace-slot"} style={{ gridColumn: maximizedPane ? '1' : '1', gridRow: maximizedPane ? '1' : '3', minWidth: 0, minHeight: 0, display: 'flex' }}>
               <PaneFrame id="plots" theme={theme} onMessage={setStatusMessage} onCandidate={handleSelectCandidate}>
-                {pair ? <ReferencePlots visible={visibleModels} tap={tapReference} project={project} active={activeComponent}/> : <PlotsPane
-                  onOpenImport={exampleOnly ? undefined : () => setDialog({ type:'import' })}
+                {pair ? <ReferencePlots onDistribution={value=>{distribution.current=value}} captureRef={capturePlot} visible={visibleModels} tap={tapReference} project={project} active={activeComponent}/> : <PlotsPane
+                  atlas={coordinateChain?{active:activeComponent,visible:visibleModels}:undefined}
+                  onOpenImport={readOnly ? undefined : () => setDialog({ type:'import' })}
                   key={projectGeneration+'-'+plotGeneration}
                   project={project}
                   selectedCandidateId={activeComponent.candidateId}
@@ -1496,7 +1545,7 @@ function Workbench({pair,open,back}:{pair?:ProjectDataset;open?:(p:ProjectDatase
           {isVisible('structures') && (
             <div className={currentPane === 'structures' ? "workspace-slot current" : "workspace-slot"} style={{ gridColumn: maximizedPane ? '1' : '3', gridRow: maximizedPane ? '1' : '3', minWidth: 0, minHeight: 0, display: 'flex' }}>
               <PaneFrame id="structures" theme={theme} onMessage={setStatusMessage} onCandidate={handleSelectCandidate}>
-                <StructuresPane layers={layers} atlasComparison={!!pair && pair.candidates.length>1}
+                <StructuresPane layers={layers} atlasComparison={coordinatePair} editableComparison={!pair&&coordinatePair}
                   key={projectGeneration}
                   project={project}
                   component={activeComponent}
@@ -1514,7 +1563,7 @@ function Workbench({pair,open,back}:{pair?:ProjectDataset;open?:(p:ProjectDatase
                   onOpenStructureValues={(binding, sapTotal) =>
                     setDialog({ type: 'structureValues', binding, sapTotal })
                   }
-                  onOpenImport={exampleOnly ? undefined : () => setDialog({ type: 'import', pdbComponentId: activeComponent.id })}
+                  onOpenImport={readOnly ? undefined : () => setDialog({ type: 'import', pdbComponentId: activeComponent.id })}
                   onToggleMaximize={() =>
                     setMaximizedPane((p) => (p === 'structures' ? null : 'structures'))
                   }
@@ -1741,7 +1790,7 @@ function Workbench({pair,open,back}:{pair?:ProjectDataset;open?:(p:ProjectDatase
           {structureContext && <span title={structureContext}>{structureContext}</span>}
         </div>
         <span id="status" role="status" title={statusMessage}>{statusMessage === 'Ready' ? '' : statusMessage}</span>
-        {exampleOnly ? <small>{pair?'Unsaved':'Example · Unsaved'}</small> : <small title={t(storage)}>{storage === 'saved' ? t('local') : t(storage)}</small>}
+        {readOnly ? <small>{pair?'Unsaved':'Example · Unsaved'}</small> : <small title={t(storage)}>{storage === 'saved' ? t('local') : t(storage)}</small>}
         <button type="button" title={t('shortcuts') + ' (?)'} aria-label={t('shortcuts')}
           onClick={() => shortcuts.current?.showModal()}><Keyboard size={15} /></button>
       </footer>
@@ -1774,7 +1823,7 @@ function Workbench({pair,open,back}:{pair?:ProjectDataset;open?:(p:ProjectDatase
           <dt>Ctrl + Alt + 1–4</dt><dd>{paneOrder.map(id => t(id)).join(' · ')}</dd>
           <dt>← / →</dt><dd>Move along a sequence or switch tabs</dd>
           <dt>Shift + ← / →</dt><dd>Select a sequence range</dd>
-          <dt>Ctrl + D{!exampleOnly && " / I"}</dt><dd>Toggle theme{!exampleOnly && " / Import"}</dd>
+          <dt>Ctrl + D{!readOnly && " / I"}</dt><dd>Toggle theme{!readOnly && " / Import"}</dd>
           <dt>Ctrl + Alt + E / + Shift</dt><dd>Project FASTA / Results CSV</dd>
           <dt>Esc</dt><dd>Close dialog, menu or enlarged pane</dd>
         </dl>
@@ -1848,7 +1897,7 @@ function Workbench({pair,open,back}:{pair?:ProjectDataset;open?:(p:ProjectDatase
           }));
           setStatusMessage('Removed measurement record');
         }}
-        onTransferView={exampleOnly ? undefined : transferView}
+        onTransferView={readOnly ? undefined : transferView}
         onAddBookmark={async (name) => {
           const plot = plotView && await bookmarkPlot(project,activeComponent.id,compareComponent?.id,plotView,overlay)
             .catch(() => undefined);

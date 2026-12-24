@@ -279,3 +279,15 @@
  #sequences .coordinate-numbering>span{margin-left:0;font-size:11px}
  #sequences .coordinate-numbering select{max-width:85px}
 }
+
+.inspection-save { max-width:min(360px,92vw); }
+.inspection-save h2 { margin:12px 0; font-size:16px; }
+.inspection-save p { white-space:normal; font-size:12px; line-height:1.5; color:var(--secondary); }
+.inspection-save button + button { margin:4px; }
+.wv-header button.edit-copy { color:var(--accent); font-weight:600; }
+@media(max-width:740px){
+  .sample-only .wv-header { flex-wrap:wrap; height:auto; gap:4px; }
+  .wv-header:has(.sequence-changes) a.brand { display:none; }
+  .wv-header:has(.sequence-changes) .wv-tabs { order:0; }
+  .sample-only .wv-header .examples-link { padding-inline:4px; }
+}

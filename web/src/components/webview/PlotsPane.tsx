@@ -21,14 +21,17 @@ import {
 import type {
   MeasureViewMode,
   ProjectDataset,
+  SequenceComponent,
   TapReferencePackage,
 } from '../../domain/webviewTypes';
+import { ReferencePlots } from '../../ReferencePlots';
 
 import type { PlotView } from '../../domain/workspaceSelection';
 import { canUseLogScale, issueDescription, shouldSuggestLogY, valueIssue, type PlotIssue } from '../../domain/plotValueState';
 
 interface PlotsPaneProps {
   captureRef?: React.Ref<PanelCapture>;
+  atlas?: { active: SequenceComponent; visible: string[] };
   project: ProjectDataset;
   selectedCandidateId: string;
   selectedMetric: string;
@@ -131,7 +134,32 @@ function computeHistogramBins(values: number[], numBins = 22) {
   return bins;
 }
 
-export const PlotsPane: React.FC<PlotsPaneProps> = ({
+// Keep both views mounted so changing views does not discard their controls.
+export const PlotsPane: React.FC<PlotsPaneProps> = props => {
+  const [mode, setMode] = useState<'measurements' | 'reference'>(props.atlas&&props.project.inspection?.distribution&&!props.project.measurements.length?'reference':'measurements');
+  const measurementCapture = useRef<PanelCapture>(null);
+  const referenceCapture = useRef<PanelCapture>(null);
+  const reference = !!props.atlas && mode === 'reference';
+  React.useImperativeHandle(props.captureRef, () => async () => {
+    const capture = reference ? referenceCapture.current : measurementCapture.current;
+    return capture ? capture() : { caption: 'Plot unavailable' };
+  });
+  return <div className="plot-mode-container">
+    {props.atlas && <div className="plot-mode-switch seg-group" role="group" aria-label="Plot source">
+      <button type="button" aria-pressed={!reference} onClick={() => setMode('measurements')}>Measurements</button>
+      <button type="button" aria-pressed={reference} onClick={() => setMode('reference')}>Reference distributions</button>
+    </div>}
+    <div className={'plot-mode-body' + (reference ? ' plot-mode-hidden' : '')} inert={reference}>
+      <MeasurementPlots {...props} captureRef={measurementCapture}/>
+    </div>
+    {props.atlas && <div className={'plot-mode-body' + (!reference ? ' plot-mode-hidden' : '')} inert={!reference}>
+      <ReferencePlots project={props.project} active={props.atlas.active} visible={props.atlas.visible}
+        tap={props.tapReference} captureRef={referenceCapture} embedded/>
+    </div>}
+  </div>;
+};
+
+const MeasurementPlots: React.FC<PlotsPaneProps> = ({
   captureRef,
   project,
   selectedCandidateId,

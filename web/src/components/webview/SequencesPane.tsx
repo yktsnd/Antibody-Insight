@@ -24,6 +24,8 @@ import {
   KD_HYDROPATHY,
   numberAntibodySequence,
   type SequenceLiabilityHit,
+  type NumberedResidue,
+  type RegionIdentityRow,
   translateDna,
 } from '../../domain/sequenceTools';
 import type {
@@ -34,6 +36,30 @@ import type {
 
 type AaColorMode = 'cdrs' | 'chemistry' | 'hydropathy' | 'charge';
 type SequenceViewMode = 'single' | 'align';
+
+// Coordinate extracts can omit residues. Only shared numbered positions are
+// comparable, and an unobserved position is never counted as a substitution.
+function observedRegionIdentities(left: NumberedResidue[], right: NumberedResidue[]): RegionIdentityRow[] {
+  const key = (r: NumberedResidue) => `${r.chain}:${r.domainIndex}:${r.schemePos}`;
+  const valid = (r: NumberedResidue) => r.region !== 'Unassigned' && !!r.chain && r.domainIndex !== undefined && !!r.schemePos;
+  const a = new Map(left.filter(valid).map(r => [key(r), r]));
+  const b = new Map(right.filter(valid).map(r => [key(r), r]));
+  const rows: RegionIdentityRow[] = [];
+  for (const region of ['FR1', 'CDR1', 'FR2', 'CDR2', 'FR3', 'CDR3', 'FR4']) {
+    const keys = new Set([...a, ...b].filter(([, r]) => r.region === region).map(([k]) => k));
+    let matches = 0, mismatches = 0, gaps = 0;
+    for (const k of keys) {
+      const x = a.get(k), y = b.get(k);
+      if (!x || !y || x.region !== y.region) gaps++;
+      else if (x.aa === y.aa) matches++;
+      else mismatches++;
+    }
+    const length = matches + mismatches;
+    if (length || gaps) rows.push({ region, length, matches, mismatches, gaps,
+      identityPct: length ? Math.round(matches / length * 1000) / 10 : 0 });
+  }
+  return rows;
+}
 
 function featureToneClass(type: NonNullable<SequenceComponent['features']>[number]['type']): string {
   if (type === 'Signal peptide') return 'feat-signal';
@@ -276,11 +302,18 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
   );
 
   const liabilityHits = useMemo(
-    () =>
-      !isAtlas && component.kind === 'AA'
-        ? detectSequenceLiabilities(component.sequence, component.chainRole, scheme)
-        : [],
-    [component.kind, component.sequence, component.chainRole, scheme, isAtlas]
+    () => {
+      if (component.kind !== 'AA') return [];
+      if (!isAtlas) return detectSequenceLiabilities(component.sequence, component.chainRole, scheme);
+      // atlasNumbering only assigns complete, coordinate-contiguous variable
+      // domains. Require every motif residue to belong to that domain.
+      const first = numbered.find(r => r.chain && r.region !== 'Unassigned');
+      if (!first?.chain) return [];
+      const positions = new Set(numbered.filter(r => r.chain === first.chain && r.domainIndex === first.domainIndex && r.region !== 'Unassigned').map(r => r.seqPos));
+      return detectSequenceLiabilities(component.sequence, first.chain === 'H' ? 'H' : 'L', scheme)
+        .filter(hit => Array.from({ length: hit.endPos - hit.startPos + 1 }, (_, i) => hit.startPos + i).every(p => positions.has(p)));
+    },
+    [component.kind, component.sequence, component.chainRole, scheme, isAtlas, numbered]
   );
 
   const liabilityByPos = useMemo(() => {
@@ -296,11 +329,15 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
   }, [liabilityHits]);
 
   const regionRows = useMemo(
-    () =>
-      !isAtlas && activeCompare && !atlasComponentIds.has(activeCompare.id) && component.kind === 'AA'
-        ? computeRegionIdentities(component, activeCompare, scheme)
-        : [],
-    [component, activeCompare, scheme, isAtlas, atlasComponentIds]
+    () => {
+      if (!activeCompare || component.kind !== 'AA') return [];
+      const compareIsAtlas = atlasComponentIds.has(activeCompare.id);
+      if (!isAtlas && !compareIsAtlas) return computeRegionIdentities(component, activeCompare, scheme);
+      const right = compareIsAtlas ? atlasNumbering(project, activeCompare, scheme)
+        : numberAntibodySequence(activeCompare.sequence, activeCompare.chainRole, scheme);
+      return observedRegionIdentities(numbered, right);
+    },
+    [component, activeCompare, scheme, isAtlas, atlasComponentIds, project, numbered]
   );
 
   // Unified search: numeric position jump (#27, 27, I27) vs sequence motif
@@ -799,7 +836,7 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
               Regions
             </button>
           )}
-          {!isAtlas && component.kind === 'AA' && component.sequence.length >= 70 && (
+          {component.kind === 'AA' && component.sequence.length >= 70 && (!isAtlas || numbered.some(r => r.region !== 'Unassigned')) && (
             <button
               type="button"
               aria-pressed={showRisks}
@@ -809,7 +846,7 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
               Risk{liabilityHits.length > 0 ? ` ${liabilityHits.length}` : ''}
             </button>
           )}
-          {!isAtlas && effectiveViewMode === 'align' && activeCompare && !atlasComponentIds.has(activeCompare.id) && component.kind === 'AA' && (
+          {effectiveViewMode === 'align' && activeCompare && component.kind === 'AA' && (
             <button
               type="button"
               aria-pressed={showIdentityTable}
@@ -1062,15 +1099,22 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
         selected={basePositions.indexOf(position)} diffs={alignment.diffColumns}/>}
       <div id="sequenceBody" ref={seqBodyRef}>
         {/* Identity Breakdown Table */}
-        {!isAtlas && showIdentityTable && regionRows.length > 0 && (
+        {showRisks && isAtlas && <small role="status">{numbered.some(r => r.region !== 'Unassigned')
+          ? 'Observed variable domain · motif flags only' : 'Risk flags unavailable · no complete coordinate-mapped variable domain'}</small>}
+        {showIdentityTable && activeCompare && regionRows.length === 0 && (
+          <small role="status">Regional identity unavailable · no shared numbered domain</small>
+        )}
+        {showIdentityTable && activeCompare && regionRows.length > 0 && (
           <div className="panel-box overflow-auto">
+            {(isAtlas || atlasComponentIds.has(activeCompare.id)) && <small>Shared numbered positions · unpaired positions excluded from % ID</small>}
             <table className="w-full text-[11.5px] border-collapse tabular-nums">
               <thead>
                 <tr className="border-b border-[var(--line)] text-[var(--secondary)]">
                   <th className="py-1 px-2 text-left">Region</th>
-                  <th className="py-1 px-2 text-right">Len</th>
+                  <th className="py-1 px-2 text-right">{isAtlas || atlasComponentIds.has(activeCompare.id) ? 'Paired' : 'Len'}</th>
                   <th className="py-1 px-2 text-right">Match</th>
                   <th className="py-1 px-2 text-right">Diff</th>
+                  <th className="py-1 px-2 text-right">Unpaired</th>
                   <th className="py-1 px-2 text-right">% ID</th>
                 </tr>
               </thead>
@@ -1083,7 +1127,8 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
                     <td className="py-1 px-2 text-right text-[var(--diff-mark)] font-semibold">
                       {r.mismatches}
                     </td>
-                    <td className="py-1 px-2 text-right font-semibold">{r.identityPct}%</td>
+                    <td className="py-1 px-2 text-right">{r.gaps}</td>
+                    <td className="py-1 px-2 text-right font-semibold">{isAtlas || atlasComponentIds.has(activeCompare.id) ? (r.length ? `${r.identityPct}%` : '—') : `${r.identityPct}%`}</td>
                   </tr>
                 ))}
               </tbody>
@@ -1380,7 +1425,7 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
                             : dnaTone;
                         const riskHits = showRisks ? liabilityByPos.get(pos) : undefined;
                         const isRisk = Boolean(riskHits && riskHits.length > 0);
-                        const isIface = !isAtlas && component.kind === 'AA' && interfaceSet.has(pos);
+                        const isIface = component.kind === 'AA' && interfaceSet.has(pos);
                         const deltaTag = isDiff && pos && compareCh && !uncertain
                           ? ` · Δ ${compareCh}→${ch}${component.kind === 'AA' ? ' (' + describeMutationDelta(compareCh, ch) + ')' : ''}`
                           : '';

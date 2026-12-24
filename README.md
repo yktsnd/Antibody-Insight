@@ -39,6 +39,8 @@ Both editions are free to run locally. No account required. The app keeps missin
 
 ## Web
 
+**Keep working from a structure.** [Compare two Fabs](https://yktsnd.github.io/Antibody-Insight/?pdb=1HIL&chain=B&residue=93&vs=1DBJ&other=H). Choose **Sequences → % ID** for shared numbered positions or **Structures → Atoms** to inspect a side chain. **Save → Observation card** creates a PNG. To continue editing, export the project JSON and open it in local Web with **Open project**. In local Web, **Edit copy** opens an independent project directly. Switch between **Measurements** and **Reference distributions** in Plots. JSON may include private sequences and coordinates.
+
 [Try the Web demo](https://yktsnd.github.io/Antibody-Insight/) · [TAP-2 comparison](https://yktsnd.github.io/Antibody-Insight/?example=compare&plot=tap2)
 
 [US, EU & Japan products](https://yktsnd.github.io/Antibody-Insight/?market=1) · [15 US reference distributions](https://yktsnd.github.io/Antibody-Insight/?market=properties) · [PDB 1MLC](https://yktsnd.github.io/Antibody-Insight/?pdb=1MLC)

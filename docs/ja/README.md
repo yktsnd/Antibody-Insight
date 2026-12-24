@@ -39,6 +39,8 @@ TAP-2の分布で、C098とC099はどちらも**総CDR長46残基**に重なり�
 
 ## Web
 
+**[Fabの比較](https://yktsnd.github.io/Antibody-Insight/?pdb=1HIL&chain=B&residue=93&vs=1DBJ&other=H)から続ける。** Sequences → % ID で共通の番号が付いた位置の一致率、Structures → Atoms で側鎖の元素を確認できます。Save → Observation card でPNGを保存。編集するには、Save から書き出したJSONをローカルWebの Open project で開きます。ローカルWebでは Edit copy で直接複製できます。Plots で Measurements と Reference distributions を切り替えられます。JSONには配列や座標が含まれるので、共有前に確認してください。
+
 [Web版を試す](https://yktsnd.github.io/Antibody-Insight/) · [TAP-2比較](https://yktsnd.github.io/Antibody-Insight/?example=compare&plot=tap2)
 
 [米国・EU・日本の抗体医薬品](https://yktsnd.github.io/Antibody-Insight/?market=1) · [米国の参照分布15指標](https://yktsnd.github.io/Antibody-Insight/?market=properties) · [PDB 1MLC](https://yktsnd.github.io/Antibody-Insight/?pdb=1MLC)

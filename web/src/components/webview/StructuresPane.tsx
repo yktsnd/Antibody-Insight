@@ -1,4 +1,5 @@
 import {atlasNumbering,elementColor,residueAtoms} from '../../domain/residueInspection';
+import { atlasRole } from '../../domain/atlasCatalog';
 import { coordinateSource } from '../../domain/coordinateSource';
 import type { PanelCapture } from '../../domain/observationCard';
 import { atlasColor, authorNumberJump, alignedObservedPairs } from '../../domain/atlas';
@@ -45,6 +46,7 @@ interface StructuresPaneProps {
   component: SequenceComponent;
   compareComponent?: SequenceComponent;
   atlasComparison?: boolean;
+  editableComparison?: boolean;
   position: number;
   rangeAnchor?: number;
   scheme: NumberingScheme;
@@ -96,11 +98,37 @@ const originBadge = (binding: StructureBinding) => {
     : binding.origin === 'Example' ? 'EXAMPLE' : 'Unknown';
   return binding.originDeclared && binding.origin !== 'Unknown' ? `${short} · user` : short;
 };
+
+// Match the scoring used by mapSequenceToPdb. A tied optimal traceback does
+// not establish residue correspondence, even if one path looks plausible.
+function uniqueCoordinateMapping(sequence: string, observed: string): boolean {
+  const a = sequence.toUpperCase();
+  if (a === observed) return true;
+  if (!a.length || !observed.length || a.length * observed.length > 4_000_000) return false;
+  let scores = new Int32Array(observed.length + 1);
+  let counts = new Uint8Array(observed.length + 1).fill(1);
+  for (let j = 1; j <= observed.length; j++) scores[j] = -2 * j;
+  for (let i = 1; i <= a.length; i++) {
+    const next = new Int32Array(observed.length + 1);
+    const ways = new Uint8Array(observed.length + 1).fill(1);
+    next[0] = -2 * i;
+    for (let j = 1; j <= observed.length; j++) {
+      const diagonal = scores[j - 1] + (a[i - 1] === observed[j - 1] ? 4 : -1);
+      const up = scores[j] - 2, left = next[j - 1] - 2;
+      const best = next[j] = Math.max(diagonal, up, left);
+      ways[j] = Math.min(2, (diagonal === best ? counts[j - 1] : 0) +
+        (up === best ? counts[j] : 0) + (left === best ? ways[j - 1] : 0));
+    }
+    scores = next;
+    counts = ways;
+  }
+  return counts[observed.length] === 1;
+}
 export const StructuresPane: React.FC<StructuresPaneProps> = ({
   captureRef,
   project,
   component,
-  compareComponent, atlasComparison=false,layers=emptyLayers,
+  compareComponent, editableComparison=false, atlasComparison=false,layers=emptyLayers,
   position, rangeAnchor,
   scheme,
   theme,
@@ -122,9 +150,11 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
     if (overlayView) onOverlayChange({...overlayView,...patch});
   };
   const [sapVisible, setSapVisible] = useState(false);
-  const [showMutations, setShowMutations] = useState(true);
+  const [showMutations, setShowMutations] = useState(!atlasComparison);
+  useEffect(()=>{setShowMutations(!atlasComparison)},[atlasComparison,component.id,compareComponent?.id]);
   const [assemblyVisible, setAssemblyVisible] = useState(true);
   const [contacts, setContacts] = useState<InterfaceContact[] | null>(null);
+  const [selectedPartner, setSelectedPartner] = useState('');
   const [loadError, setLoadError] = useState<string | null>(null);
 
   // Tag loaded coordinates with their binding: an outstanding fetch for a
@@ -156,8 +186,8 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
   const isAtlas = primaryBinding?.id.startsWith('atlas-') ?? false;
   const showAssembly = isAtlas && assemblyVisible;
   useEffect(() => {
-    onInterfaceChangeRef.current?.(!isAtlas && contacts ? contacts.map((c) => c.seqPos) : []);
-  }, [contacts, isAtlas]);
+    onInterfaceChangeRef.current?.(contacts ? contacts.map((c) => c.seqPos) : []);
+  }, [contacts]);
   const requestedCompareBinding = primaryBinding && compareComponent
     ? boundStructure(project.structures, compareComponent) : undefined;
   const compareBinding = atlasComparison && isAtlas && requestedCompareBinding?.id.startsWith('atlas-')
@@ -171,6 +201,7 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
       setRepresentation(primaryBinding.defaultStyle);
     }
     setContacts(null);
+    setSelectedPartner('');
     setSapVisible(false);
     setColorMode('default');
     setAssemblyVisible(!atlasComparison||(!showOverlay&&!layers.length));
@@ -234,8 +265,45 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
     return mapSequenceToPdb(component.sequence, chainRes);
   }, [component.kind, parsedPrimary, primaryBinding, component.sequence, isAtlas]);
 
+  // Analyses use only verified sequence/coordinate matches. The general
+  // mapping remains available for inspecting deposited coordinates.
+  const analysisMapping = useMemo(() => {
+    if (!primaryMapping || !parsedPrimary || !primaryBinding || parsedPrimary.modelCount !== 1) return null;
+    const chainResidues = parsedPrimary.residuesByChain[primaryBinding.chain] ?? [];
+    if (!uniqueCoordinateMapping(component.sequence, chainResidues.map(r => r.aa1).join(''))) return null;
+    const residues = new Map(chainResidues.map(r => [r.resiKey, r]));
+    const forward = new Map<number, string>();
+    const reverse = new Map<string, number>();
+    for (const [pos, key] of primaryMapping.seqPosToResiKey) {
+      if (residues.get(key)?.aa1 !== component.sequence[pos - 1]?.toUpperCase() || reverse.has(key)) continue;
+      forward.set(pos, key);
+      reverse.set(key, pos);
+    }
+    if (!forward.size) return null;
+    return {seqPosToResiKey: forward, resiKeyToSeqPos: reverse,
+      unobservedSeqPositions: Array.from({length:component.sequence.length}, (_, i) => i + 1).filter(p => !forward.has(p))};
+  }, [primaryMapping, parsedPrimary, primaryBinding, component.sequence]);
+
+  const partnerOptions = useMemo(() => {
+    if (!primaryBinding || !parsedPrimary || parsedPrimary.modelCount !== 1) return [];
+    const available = (chain: string) => chain !== primaryBinding.chain && Boolean(parsedPrimary.residuesByChain[chain]?.length);
+    if (!isAtlas) return primaryBinding.partnerChain && available(primaryBinding.partnerChain) ? [primaryBinding.partnerChain] : [];
+    const role = atlasRole(component);
+    const opposite = role === 'H' ? 'L' : role === 'L' ? 'H' : undefined;
+    if (!opposite) return [];
+    return project.structures.filter(binding => {
+      const c = project.components.find(item => item.id === binding.componentId && item.candidateId === component.candidateId);
+      return c && binding.candidateId === component.candidateId && atlasRole(c) === opposite &&
+        (binding.embeddedPdb && primaryBinding.embeddedPdb
+          ? binding.embeddedPdb === primaryBinding.embeddedPdb
+          : Boolean(binding.pdbUrl && binding.pdbUrl === primaryBinding.pdbUrl)) && available(binding.chain);
+    }).map(binding => binding.chain);
+  }, [primaryBinding, parsedPrimary, isAtlas, component, project.structures, project.components]);
+  const partnerChain = partnerOptions.length === 1 ? partnerOptions[0]
+    : partnerOptions.includes(selectedPartner) ? selectedPartner : undefined;
+
   const sapCalculation = useMemo(() => {
-    if (isAtlas || !sapVisible || colorMode !== 'sap' || !parsedPrimary || !primaryBinding || !primaryMapping) {
+    if (!sapVisible || colorMode !== 'sap' || !parsedPrimary || !primaryBinding || !analysisMapping) {
       return { value: null, error: null };
     }
     try {
@@ -244,23 +312,22 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
           parsedPrimary,
           primaryBinding.chain,
           component.sequence,
-          primaryMapping,
-          primaryBinding.partnerChain
+          analysisMapping,
+          partnerChain
         ),
         error: null,
       };
     } catch (err) {
       return { value: null, error: err instanceof Error ? err.message : String(err) };
     }
-  }, [isAtlas, sapVisible, colorMode, parsedPrimary, primaryBinding, primaryMapping, component.sequence]);
+  }, [sapVisible, colorMode, parsedPrimary, primaryBinding, analysisMapping, component.sequence, partnerChain]);
   const sapResult = sapCalculation.value;
 
   const alignment = useMemo(() =>
-    (atlasComparison || (!isAtlas && !requestedCompareBinding?.id.startsWith('atlas-'))) &&
-      primaryBinding?.componentId === component.id && component.kind === 'AA' && compareComponent?.kind === 'AA'
-      ? alignSequences(component, [compareComponent], scheme)
+    primaryBinding?.componentId === component.id && component.kind === 'AA' && compareComponent?.kind === 'AA'
+      ? alignSequences(component, [compareComponent], scheme, isAtlas || !!requestedCompareBinding?.id.startsWith('atlas-'))
       : null,
-    [component, compareComponent, primaryBinding, scheme, isAtlas, requestedCompareBinding, atlasComparison]
+    [component, compareComponent, primaryBinding, scheme, isAtlas, requestedCompareBinding]
   );
 
   // An atlas sequence contains exactly the observed Cα positions, in file order.
@@ -309,14 +376,16 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
 
   const diffPositions = useMemo(() => {
     const substitutions = new Set<number>();
-    if (alignment?.tracks[1]?.unique) {
+    if (alignment?.tracks[1] && (alignment.tracks[1].unique || atlasComparison)) {
       for (const column of alignment.diffColumns) {
         const pos = alignment.tracks[0].positions[column];
         if (pos !== null && alignment.tracks[1].positions[column] !== null) substitutions.add(pos);
       }
     }
     return substitutions;
-  }, [alignment]);
+  }, [alignment,atlasComparison]);
+  const mappedDiffPositions = useMemo(() => new Set([...diffPositions].filter(pos =>
+    analysisMapping?.seqPosToResiKey.has(pos))), [diffPositions, analysisMapping]);
 
   const mappedRange = useMemo(() => {
     if (!rangeAnchor || !primaryMapping) return null;
@@ -484,9 +553,9 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
       isAtlas ? { chain: primaryBinding.chain, predicate: proteinAtoms.predicate } : { chain: primaryBinding.chain },
       buildRepStyle(colorMode === 'default' ? (isAtlas?sceneColors[0]:candidateColor(component.candidateId)) : primaryColorFn)
     );
-    if (primaryBinding.partnerChain && !isAtlas) {
+    if (partnerChain && (!isAtlas || contacts !== null)) {
       viewer.setStyle(
-        { chain: primaryBinding.partnerChain },
+        { model: 0, chain: partnerChain },
         {
           cartoon: {
             color: theme === 'dark' ? '#7b93aa' : '#89a3b8',
@@ -525,7 +594,7 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
     }
 
     // Highlight interface contact residues in sky cyan when Interface toggle is on
-    if (!isAtlas && contacts && contacts.length > 0) {
+    if (contacts && contacts.length > 0) {
       const contactKeys = new Set(contacts.map(c => c.resiKey));
       if (contactKeys.size) {
         viewer.addStyle(
@@ -538,10 +607,10 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
     }
 
     // Highlight all sequence differences across the 3D fold when Mut toggle is on
-    if (showMutations && diffPositions.size > 0 && primaryMapping) {
-      for (const pos of diffPositions) {
+    if (showMutations && mappedDiffPositions.size > 0 && analysisMapping) {
+      for (const pos of mappedDiffPositions) {
         if (pos === position) continue;
-        const rk = primaryMapping.seqPosToResiKey.get(pos);
+        const rk = analysisMapping.seqPosToResiKey.get(pos);
         if (!rk) continue;
         viewer.addStyle(
           residueSelection(primaryBinding.chain, rk),
@@ -638,7 +707,9 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
     mappedRange,
     primaryMapping,
     showMutations,
-    diffPositions,
+    mappedDiffPositions,
+    analysisMapping,
+    partnerChain,
     position,
     contacts,
     atomBFactors,
@@ -756,15 +827,12 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
       setContacts(null);
       return;
     }
-    if (!parsedPrimary || !primaryBinding || !primaryBinding.partnerChain || !primaryMapping) {
-      setContacts([]);
-      return;
-    }
+    if (!parsedPrimary || !primaryBinding || !partnerChain || !analysisMapping) return;
     const found = findInterfaceContacts(
       parsedPrimary,
       primaryBinding.chain,
-      primaryBinding.partnerChain,
-      primaryMapping,
+      partnerChain,
+      analysisMapping,
       4.5
     );
     setContacts(found);
@@ -885,7 +953,7 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
           <option value="default">{isAtlas?'Default':'Candidate'}</option>
           <option value="hydropathy">Hydropathy (KD)</option>
           <option value="bfactor" disabled={!atomBFactors.size}>B field</option>
-          {!isAtlas&&<option value="sap">Aggreg. risk (SAP)</option>}
+          <option value="sap" disabled={!analysisMapping}>SAP</option>
         </select>
 
         <div className="seg-group" role="group" aria-label="Structure tools">
@@ -909,30 +977,30 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
           >
             Focus
           </button>
-          {!isAtlas && <button
+          <button
             type="button"
             aria-pressed={sapVisible && colorMode === 'sap'}
             onClick={handleCalculateSap}
-            disabled={!parsedPrimary || !primaryMapping}
+            disabled={!analysisMapping}
             title={
               sapCalculation.error ??
               'Surface Aggregation Propensity (SAP): highlights surface-exposed hydrophobic patches linked to aggregation risk'
             }
           >
             SAP
-          </button>}
-          {!isAtlas && primaryBinding?.partnerChain && (
+          </button>
+          {partnerOptions.length > 0 && (
             <button
               type="button"
               aria-pressed={contacts !== null}
               onClick={handleFindContacts}
-              disabled={!parsedPrimary}
-              title={`Find heavy↔light chain interface contacts (${primaryBinding.chain}↔${primaryBinding.partnerChain} ≤4.5 Å)`}
+              disabled={!analysisMapping || !partnerChain}
+              title={`Find contacts with ${partnerChain ?? 'selected partner'} (≤4.5 Å)`}
             >
               Interface
             </button>
           )}
-          {!isAtlas && diffPositions.size > 0 && (
+          {mappedDiffPositions.size > 0 && (
             <button
               type="button"
               aria-pressed={showMutations}
@@ -940,28 +1008,43 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
               disabled={!primaryPdbText}
               title="Highlight all sequence differences vs compared chain on the 3D fold"
             >
-              Mut {diffPositions.size}
+              Differences {mappedDiffPositions.size}{!alignment?.tracks[1]?.unique?' *':''}
             </button>
           )}
         </div>
 
-        {compareBinding && !atlasComparison && (
+        {partnerOptions.length > 1 && <select aria-label="Interface partner chain"
+          value={partnerChain ?? ''} onChange={e => { setSelectedPartner(e.target.value); setContacts(null); }}>
+          <option value="">Select partner</option>
+          {partnerOptions.map(chain => <option key={chain} value={chain}>Partner {chain}</option>)}
+        </select>}
+        {partnerOptions.length === 1 && <small>Partner {partnerChain}</small>}
+
+        {compareBinding && (!atlasComparison||editableComparison) && (
           <button
             type="button"
             aria-pressed={showOverlay}
             onClick={onToggleOverlay}
             title={`Superpose ${compareBinding.label} onto ${primaryBinding?.label ?? 'primary'}`}
           >
-            Overlay
+            {editableComparison?'Show comparison':'Overlay'}
           </button>
         )}
       </div>
 
+      {showMutations && mappedDiffPositions.size>0 && !alignment?.tracks[1]?.unique &&
+        <small role="status">* Shown alignment only · other alignments possible</small>}
       {sapCalculation.error && colorMode === 'sap' && (
         <div className="text-[11px] text-[var(--secondary)]" role="status">
           SAP unavailable: {sapCalculation.error}
         </div>
       )}
+      {colorMode === 'sap' && sapResult && <small role="status">
+        SAP · {partnerChain ? `context chain ${partnerChain}` : 'selected chain only'} · {sapResult.scoredPositions}/{component.sequence.length} scored
+      </small>}
+      {primaryPdbText && !analysisMapping && <small role="status">
+        Analysis unavailable · No unique, single-model sequence mapping
+      </small>}
 
       {/* Compact Overlay Strip */}
       {showOverlay && compareBinding && (
@@ -1019,12 +1102,13 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
       )}
 
       {/* Interactive Interface Residue Chips */}
-          {!isAtlas && contacts && contacts.length > 0 && (
+          {contacts && contacts.length === 0 && <small role="status">No mapped contacts within 4.5 Å</small>}
+          {contacts && contacts.length > 0 && (
         <div className="flex items-center gap-1 overflow-x-auto pb-1 text-[11px] flex-shrink-0">
           <span className="font-semibold text-[var(--secondary)] whitespace-nowrap">
-            {primaryBinding?.chain}↔{primaryBinding?.partnerChain} ({contacts.length}):
+            {primaryBinding?.chain}↔{partnerChain} ({contacts.length}):
           </span>
-          {contacts.slice(0, 20).map((c) => (
+          {contacts.map((c) => (
             <button
               key={c.resiKey}
               type="button"
