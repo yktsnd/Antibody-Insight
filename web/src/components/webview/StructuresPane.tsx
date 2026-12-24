@@ -149,7 +149,7 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
 
   const primaryBinding = boundStructure(project.structures, component);
   const isAtlas = primaryBinding?.id.startsWith('atlas-') ?? false;
-  const showAssembly = isAtlas && assemblyVisible && !(atlasComparison && showOverlay);
+  const showAssembly = isAtlas && assemblyVisible;
   useEffect(() => {
     onInterfaceChangeRef.current?.(!isAtlas && contacts ? contacts.map((c) => c.seqPos) : []);
   }, [contacts, isAtlas]);
@@ -496,7 +496,7 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
     // Highlight overlay model inside same viewer when compLayout === 'overlay'
     if (showOverlay && compLayout === 'overlay' && superposition) {
       viewer.addModel(superposition.transformedPdb, 'pdb');
-      viewer.setStyle({ model: 1 }, {});
+      viewer.setStyle({ model: 1 }, showAssembly ? {cartoon:{color:'#dca675',opacity:0.52}} : {});
       viewer.setStyle(
         { model: 1, chain: compareBinding?.chain },
         {
@@ -589,7 +589,8 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
     } else if (savedView) {
       viewer.setView(savedView);
     } else {
-      viewer.zoomTo(showAssembly ? proteinAtoms : { model: 0, chain: primaryBinding.chain });
+      viewer.zoomTo(showAssembly ? (showOverlay?{predicate:proteinAtoms.predicate}:proteinAtoms) : { model: 0, chain: primaryBinding.chain });
+      if(showAssembly&&container.clientWidth<container.clientHeight)viewer.zoom(Math.max(.45,container.clientWidth/container.clientHeight));
     }
     viewer.render();
   }, [
@@ -649,7 +650,7 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
     viewer.setBackgroundColor(bgHex, 1.0);
     viewer.clear();
     viewer.addModel(superposition.transformedPdb, 'pdb');
-    viewer.setStyle({}, { cartoon: { color: theme === 'dark' ? '#36495a' : '#cfdbe4', opacity: 0.5 } });
+    viewer.setStyle({}, atlasComparison && !showAssembly ? {} : { cartoon: { color: theme === 'dark' ? '#36495a' : '#cfdbe4', opacity: 0.5 } });
     viewer.setStyle(
       { chain: compareBinding.chain },
       { cartoon: { color: atlasComparison ? '#e67d27' : candidateColor(compareBinding.candidateId) } }
@@ -662,9 +663,9 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
         );
     }
     viewer.resize();
-    viewer.zoomTo({ chain: compareBinding.chain });
+    viewer.zoomTo(showAssembly?{}:{ chain: compareBinding.chain });
     viewer.render();
-  }, [showOverlay, compLayout, superposition, compareBinding, theme, otherKey, project.candidates, palette]);
+  }, [showAssembly,atlasComparison,showOverlay, compLayout, superposition, compareBinding, theme, otherKey, project.candidates, palette]);
 
   // Handle ResizeObserver so splitters re-fit canvas cleanly
   useEffect(() => {
@@ -696,7 +697,9 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
     }
     const v = primaryViewerRef.current;
     if (!v) return;
-    v.zoomTo(proteinAtoms);
+    v.zoomTo(showOverlay?{predicate:proteinAtoms.predicate}:proteinAtoms);
+    const frame=primaryDivRef.current;
+    if(frame&&frame.clientWidth<frame.clientHeight)v.zoom(Math.max(.45,frame.clientWidth/frame.clientHeight));
     v.render();
   };
 
@@ -815,7 +818,7 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
 
       {/* Single Compact Structure Controls Strip */}
       <div className="strip !mb-1">
-        {isAtlas && !(atlasComparison && showOverlay) && (
+        {isAtlas && (
           <div className="seg-group structure-chain-toggle" role="group" aria-label="Visible protein chains">
             <button type="button" aria-pressed={showAssembly} onClick={() => setAssemblyVisible(true)}
               title="Show all protein chains in the supplied coordinates">All chains</button>
@@ -859,7 +862,7 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
           >
             {isAtlas ? 'Fit chain' : 'Fit'}
           </button>
-          {isAtlas && !(atlasComparison && showOverlay) && (
+          {isAtlas && (
             <button type="button" onClick={handleFitAll} disabled={!primaryPdbText}
               title="Fit all protein chains in the supplied coordinates">Fit all</button>
           )}

@@ -41,6 +41,32 @@ function numberField(value:string,width:number,places:number) {
   if(s.length>width)throw Error(unsupported);
   return s.padStart(width);
 }
+// Display the depositor's molecule names without inferring H/L roles from IDs.
+function moleculeNames(lines:string[]){
+  const names=new Map<string,string>();
+  let i=lines.findIndex(line=>line.startsWith('_entity.'));
+  if(i<0)return names;
+  const columns:string[]=[],values:string[]=[];
+  while(lines[i]?.startsWith('_entity.')){
+    const [key,...rest]=fields(lines[i++]);columns.push(key);values.push(...rest);
+  }
+  const index=columns.indexOf('_entity.id'),name=columns.indexOf('_entity.pdbx_description');
+  if(index<0||name<0)return names;
+  for(;i<lines.length;i++){
+    if(lines[i].startsWith('#')||lines[i].startsWith('loop_')||lines[i].startsWith('_'))break;
+    if(lines[i].startsWith(';')){
+      const start=i++;
+      while(i<lines.length&&!lines[i].startsWith(';'))i++;
+      values.push(lines.slice(start,i).join(' ').slice(1).trim());
+    }else values.push(...fields(lines[i]));
+  }
+  if(values.length%columns.length)return names;
+  for(let j=0;j<values.length;j+=columns.length){
+    const label=values[j+name];
+    if(label&&label!=='.'&&label!=='?')names.set(values[j+index],[...new Set(label.split(',').map(part=>part.trim()))].join(', '));
+  }
+  return names;
+}
 export function readArchiveCif(id:string,text:string){
   const lines=text.split(/\r?\n/);
   const first=lines.findIndex(x=>x.trimStart().startsWith('_atom_site.'));
@@ -51,6 +77,7 @@ export function readArchiveCif(id:string,text:string){
   let i=first;
   while(lines[i]?.trimStart().startsWith('_atom_site.'))columns.push(lines[i++].trim().slice(11));
   const index=(name:string)=>columns.indexOf(name);
+  const names=moleculeNames(lines);
   const output:string[]=[], chains:Record<string,string>={};
   const seen=new Map<string,string>();
   let model='',ensemble=false,modified=false;
@@ -77,7 +104,7 @@ export function readArchiveCif(id:string,text:string){
     const source=val('label_asym_id')+':'+val('label_seq_id')+':'+res;
     if(seen.has(key)&&seen.get(key)!==source)throw Error('Ambiguous author residue IDs. Open the original at RCSB.');
     seen.set(key,source);
-    if(atom==='CA')chains[chain]='Protein';
+    if(atom==='CA')chains[chain]=names.get(val('label_entity_id'))??'Protein';
     if(output.length>=99999)throw Error(large);
     const xyz=['Cartn_x','Cartn_y','Cartn_z'].map(k=>numberField(val(k),8,3)).join('');
     const name=atom.length===4||element.length===2?atom.padEnd(4):' '+atom.padEnd(3);

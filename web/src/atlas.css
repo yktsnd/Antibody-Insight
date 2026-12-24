@@ -185,10 +185,6 @@
 .pdb-panel>div,.pdb-panel form{margin:9px 0;gap:6px}
 .pdb-panel a,.pdb-error a{color:var(--accent)}
 .pdb-panel p,.pdb-panel small{color:var(--secondary)}
-.pdb-panel input[type=range]{width:100%;accent-color:var(--accent)}
-.pdb-panel .pdb-track{flex-wrap:nowrap;overflow:auto;gap:2px}
-.pdb-track button{display:grid;min-width:32px;font:13px monospace;padding:4px 1px}
-.pdb-track button[aria-pressed=true]{border:2px solid var(--accent)}
 .pdb-panel label,.pdb-panel select{max-width:100%}
 @media(max-width:850px){
 .atlas-paths{grid-template-columns:1fr}
@@ -200,3 +196,44 @@
 .market-list article button{justify-self:start}
 .market-tabs a{margin-left:0}
 }
+.sequence-map{display:flex;align-items:center;gap:8px;color:var(--secondary);font-size:11px;margin:5px 0 9px;flex:none}
+.sequence-map [role=scrollbar]{position:relative;flex:1;touch-action:none;cursor:grab;height:23px;border:1px solid var(--line);border-radius:5px;background:repeating-linear-gradient(90deg,var(--line) 0 1px,transparent 1px 5%)}
+.sequence-map [role=scrollbar]:active{cursor:grabbing}
+.sequence-map [role=scrollbar]>*{pointer-events:none;position:absolute;top:0;height:100%}
+.sequence-map i{width:1px;background:#de9740;opacity:.7}
+.sequence-map b{width:2px;background:var(--accent)}
+.sequence-map div span{border:1px solid var(--accent);background:color-mix(in srgb,var(--accent) 18%,transparent);border-radius:4px;text-align:center;overflow:hidden;font:16px/20px monospace;color:var(--accent)}
+.reference-plots{overflow:auto;font-size:12px;line-height:1.5}
+.reference-plots>*{flex:none}
+.reference-plots .strip{flex-wrap:wrap;gap:5px;margin:4px 0 10px}
+.reference-plots select{min-width:100px;max-width:100%;flex:1}
+.reference-plots input{width:92px}
+.reference-plots a,.add-structure,.sequence-changes summary{color:var(--accent);cursor:pointer}
+.reference-plots small,.pdb-panel small{display:block;margin-top:8px;color:var(--secondary);font-size:11px}
+.reference-plots .market-plot svg{max-height:175px;color:var(--secondary)}
+.pdb-panel.market-modal{width:min(94vw,565px);white-space:normal;text-align:left}
+.pdb-panel input[type=search]{flex:1;min-width:180px}
+.pdb-panel .structure-results,.fit-chains{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(205px,100%),1fr));gap:6px;max-height:36vh;overflow:auto;margin:12px 0}
+.pdb-panel button{border:1px solid var(--line);border-radius:6px;text-align:left;padding:7px;white-space:normal;height:auto}
+.pdb-panel button:hover,.pdb-panel button[aria-pressed=true]{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,transparent)}
+.pdb-panel button:disabled{opacity:.45}
+.pdb-panel section h3{margin:12px 0}
+.drop-pdb{position:relative;border:1px dashed var(--accent);color:var(--accent);padding:6px;border-radius:6px;cursor:pointer}
+.drop-pdb input{position:absolute;inset:0;opacity:0;width:100%;cursor:pointer}
+.drop-pdb:focus-within{outline:2px solid var(--accent)}
+.sequence-changes .diff-map{position:fixed;top:65px;left:3vw;z-index:100;width:min(480px,94vw);max-height:65vh;box-shadow:var(--card-shadow);border:1px solid var(--line)}
+.market-select,.tap-gallery>div:first-of-type{grid-template-columns:1fr}
+.tap-grid section>div>b:only-of-type,.tap-gallery label:only-child{color:#087db6}
+@media(max-width:740px){.wv-header:has(.add-structure) .examples-link[href*="focus"]{display:none}}
+
+.wv-shell .wv-header .pdb-panel button{white-space:normal;height:auto;max-height:none;line-height:1.4;overflow-wrap:anywhere;display:block;padding:7px;text-align:left}
+.wv-shell .wv-header .pdb-panel section>button{display:inline-block;margin:2px}
+.pdb-panel .fit-chains button span{display:block;color:var(--secondary);margin-top:3px}
+.pdb-panel .fit-chains button strong{display:block}
+.pdb-panel .fit-chains button[aria-pressed=true]{box-shadow:inset 3px 0 var(--accent)}
+.wv-shell .wv-header .pdb-panel .structure-results button strong{margin-right:6px}
+.pdb-panel .fit-chains{align-items:stretch}
+.pdb-panel input[type=search]{width:100%}
+.wv-header .pdb-panel .fit-chains button strong{display:inline;margin-right:8px}
+.wv-header .pdb-panel details{margin-top:10px;color:var(--secondary);font-size:12px}
+.wv-header .pdb-panel summary{cursor:pointer}

@@ -1,5 +1,7 @@
+import {useMarket} from './Market';
+import {openCoordinates} from './domain/localCoordinates';
 import {useEffect, useRef, useMemo, useState, type ReactNode} from 'react';
-import {entries,observedPair} from './domain/atlas';
+import {entries,observedPair,atlasProject} from './domain/atlas';
 import {getStructure,pdbCode} from './domain/pdbArchive';
 import {atlasRole} from './domain/atlasCatalog';
 import {parsePdbText} from './domain/structuralAlignment';
@@ -38,58 +40,117 @@ export function AtlasComparison({route,render}:{route:URLSearchParams;render:(pa
   return pair ? render(pair) : <main className="pdb-error" role="status">Opening {code}… <a href="?">Cancel</a></main>;
 }
 
-export function PdbPanel({project,active,position,select}:{project:ProjectDataset;active:SequenceComponent;position:number;select:(p:number)=>void}){
+export function PdbPanel({project,active,position,open}:{project:ProjectDataset;active:SequenceComponent;position:number;open:(p:ProjectDataset)=>void}){
+  const dialog=useRef<HTMLDialogElement>(null);
   const source=project.structures.find(s=>s.componentId===active.id)!;
-  const id=source.label;
-  const current=entries.find(e=>e.id===id);
-  const options=entries.filter(e=>e.id!==id).sort((a,b)=>Number(b.topic===current?.topic)-Number(a.topic===current?.topic))
-    .flatMap(e=>Object.entries(e.chains).filter(([c])=>!atlasRole(active)||atlasRole({...active,id:'atlas-'+e.id+'-'+c,candidateId:'atlas-'+e.id})===atlasRole(active))
-      .map(([c,label])=>({key:e.id+':'+c,title:e.id+' · '+label+' '+c})));
-  const [choice,setChoice]=useState('');
-  const [code,setCode]=useState('');
+  const current=entries.find(e=>'atlas-'+e.id===active.candidateId);
+  const single=useMemo(()=>{
+    if(project.candidates.length===1)return project;
+    const chains=Object.fromEntries(parsePdbText(source.embeddedPdb!).chains.map(c=>[c,'Protein']));
+    const entry=current??{id:active.candidateId.slice(6),topic:-1,title:source.label,chains,note:source.sourceNote??'',resolution:source.resolution?.split(' ')[0]??''};
+    const item=atlasProject(entry,source.embeddedPdb!).project;
+    item.subtitle=source.label;
+    item.structures.forEach(s=>{s.origin=source.origin;s.label=source.label;s.pdbUrl=source.pdbUrl});
+    return item;
+  },[project,source,active.candidateId,current]);
+  const role=atlasRole(single.components.find(c=>c.id===single.id+'-'+source.chain)!);
+  const {data}=useMarket();
+  const [query,setQuery]=useState('');
   const [loaded,setLoaded]=useState<Awaited<ReturnType<typeof getStructure>>>();
   const [error,setError]=useState('');
+  const request=useRef<AbortController|undefined>(undefined);
   const [busy,setBusy]=useState(false);
   const [chain,setChain]=useState('');
-  const list=useMemo(()=>parsePdbText(source.embeddedPdb!).residuesByChain[source.chain],[source]);
-  const selected=list[position-1];
-  const track=useRef<HTMLDivElement>(null);
-  useEffect(()=>{
-    const strip=track.current;
-    const button=strip?.querySelector<HTMLButtonElement>('[aria-pressed=true]');
-    if(strip&&button)strip.scrollLeft+=button.getBoundingClientRect().left-strip.getBoundingClientRect().left+(button.offsetWidth-strip.clientWidth)/2;
-  },[selected]);
-  const link=(vs:string,other:string)=>'?'+new URLSearchParams({pdb:id,chain:source.chain,residue:selected.resiKey,vs,other});
-  const [vs,other]=(options.find(o=>o.key===choice)??(current?options[0]:undefined))?.key.split(':')??[];
-  async function check(){
-    const input=pdbCode(code);
-    if(!input||input===id){setError('Enter a different PDB ID.');return}
-    setBusy(true);setError('');
-    try{
-      const data=await getStructure(input,new AbortController().signal);
-      setLoaded(data);setChain('');
-    } catch(e){setError((e as Error).message)} finally{setBusy(false)}
+  const parsed=useMemo(()=>parsePdbText(source.embeddedPdb!),[source]);
+  const key=parsed.residuesByChain[source.chain][position-1]?.resiKey;
+  const q=query.normalize('NFKC').trim().toLowerCase();
+  const results=new Map<string,string>();
+  if(q&&data)for(const p of [...data.products,...data.europe,...data.japan]){
+    for(const n of p.names){
+      const meta=data.links[n];
+      if(!meta?.pdbs.length||![p.brand,p.proper,n,meta.target,...meta.pdbs].join(' ').normalize('NFKC').toLowerCase().includes(q))continue;
+      for(const id of meta.pdbs)if(!results.has(id))results.set(id,n+' · '+meta.target);
+    }
   }
-  return <section className="pdb-panel">
-    <h3><a href={'https://www.rcsb.org/structure/'+id} target="_blank" rel="noreferrer">{id} ↗</a> · {source.chain}:{selected.resiKey} {selected.resn}</h3>
-    <p>{project.note}</p>
-    <input type="range" aria-label="Observed residue" min={1} max={list.length} value={position} onChange={e=>select(Number(e.target.value))}/>
-    <div className="pdb-track" ref={track}>{list.slice(Math.max(0,position-8),position+7).map(r=><button key={r.resiKey} aria-pressed={selected===r} onClick={()=>select(list.indexOf(r)+1)}>{r.aa1}<small>{r.resiKey}</small></button>)}</div>
-    {options.length>0 && <div><label>Compare with <select value={vs?vs+':'+other:''} onChange={e=>setChoice(e.target.value)}>{!current&&<option value="">Choose a chain</option>}{options.map(o=><option key={o.key} value={o.key}>{o.title}</option>)}</select></label>
-      {vs&&<a href={link(vs,other)}>Align &amp; overlay →</a>}</div>}
-    <form onSubmit={e=>{e.preventDefault();void check()}}>
-      <input aria-label="Second PDB ID" placeholder="Another PDB ID" value={code} disabled={busy} onChange={e=>{setCode(e.target.value);setLoaded(undefined);setError('')}}/>
-      <button disabled={busy}>{busy?'Loading…':'Find chains'}</button>
-    </form>
-    {error&&<p role="alert">{error}</p>}
-    {loaded&&<div><select aria-label="Second chain" value={chain} onChange={e=>setChain(e.target.value)}><option value="">Choose a chain</option>
-      {loaded.project.structures.map((s,i)=>{
-        const c=loaded.project.components[i];
-        return <option key={s.id} value={s.chain} disabled={!!atlasRole(active)&&!!atlasRole(c)&&atlasRole(active)!==atlasRole(c)}>{s.label} · {c.label} · {c.sequence.length} aa</option>;
-      })}</select>
-      {chain&&<a href={link(loaded.entry.id,chain)}>Align &amp; overlay →</a>}</div>}
-    <small>Observed residues only · Archive requests send the ID to RCSB / PDBe. Pick biologically comparable chains.</small>
-  </section>;
+  const options=entries.filter(e=>'atlas-'+e.id!==single.id).sort((a,b)=>Number(b.topic===current?.topic)-Number(a.topic===current?.topic));
+  for(const e of options)if(!q||[e.id,e.title].join(' ').toLowerCase().includes(q))results.set(e.id,e.title);
+  const id=pdbCode(query);
+  if(id&&!results.has(id))results.set(id,'Public archive');
+  const reset=()=>{request.current?.abort();setLoaded(undefined);setChain('');setError('');setBusy(false)};
+  async function load(input:string|File){
+    reset();
+    const c=new AbortController();request.current=c;
+    setBusy(true);
+    try{
+      const next=typeof input==='string'?await getStructure(input,c.signal):await openCoordinates(input);
+      if(c.signal.aborted)return;
+      if(next.project.id===single.id)throw Error('Already open. Pick a different structure.');
+      setLoaded(next);
+      const compatible=next.project.components.filter(comp=>role&&atlasRole(comp)===role);
+      if(compatible.length===1)setChain(next.project.structures.find(s=>s.componentId===compatible[0].id)!.chain);
+      else if(next.project.components.length===1&&!atlasRole(next.project.components[0]))setChain(next.project.structures[0].chain);
+    }catch(e){if(!c.signal.aborted)setError((e as Error).message)}
+    finally{if(!c.signal.aborted)setBusy(false)}
+  }
+  useEffect(()=>{
+    function drop(e:DragEvent){
+      if(!e.dataTransfer?.files.length)return;
+      e.preventDefault();e.stopPropagation();
+      if(!dialog.current?.open)dialog.current?.showModal();
+      if(e.dataTransfer.files.length!==1){reset();setError('Drop one PDB at a time.');return}
+      void load(e.dataTransfer.files[0]);
+    }
+    window.addEventListener('drop',drop,true);
+    return ()=>{window.removeEventListener('drop',drop,true);request.current?.abort()};
+  },[active.id]);
+  function addAll(){
+    if(!loaded)return;
+    const right=loaded.project;
+    const title=single.subtitle+' + '+right.subtitle;
+    open({...single,id:single.id+'-with-'+right.id,title,subtitle:title,note:single.note+' '+right.note,
+      candidates:[single,right].flatMap(p=>p.candidates.map(c=>({...c,label:p.subtitle+' · '+c.label}))),
+      components:[...single.components,...right.components],structures:[...single.structures,...right.structures],
+      defaultComponentId:single.id+'-'+source.chain,defaultPosition:position,defaultCompareComponentId:undefined});
+  }
+  function align(){
+    if(!loaded||!chain)return;
+    if(single.id.startsWith('atlas-local-')||loaded.entry.topic===-2){
+      try{open(observedPair({project:single,parsed},loaded,source.chain,chain,key))}
+      catch(e){setError((e as Error).message)}
+    }else location.assign('?'+new URLSearchParams({pdb:source.label,chain:source.chain,residue:key,vs:loaded.entry.id,other:chain}));
+  }
+  return <><button className="add-structure" onClick={()=>dialog.current?.showModal()}>+ Compare</button>
+    <dialog className="market-modal pdb-panel" ref={dialog} onDragOver={e=>e.preventDefault()}>
+      <button onClick={()=>dialog.current?.close()}>Close</button>
+      <h2>{source.label} · {active.label}</h2>
+      {!loaded&&<form onSubmit={e=>{e.preventDefault();if(id)void load(id);else if(results.size===1)void load([...results.keys()][0])}}>
+        <input type="search" value={query} placeholder="PDB, drug or target" aria-label="Find a structure" onChange={e=>{reset();setQuery(e.target.value)}}/>
+        <label className="drop-pdb">Open .pdb<input type="file" accept=".pdb" onChange={e=>{const f=e.target.files?.[0];if(f)void load(f);e.target.value=''}}/></label>
+      </form>}
+      {error&&<p role="alert">{error}</p>}
+      {busy?<p role="status">Opening…</p>:loaded?<section>
+        <button onClick={reset}>← Results</button>
+        <strong> {loaded.project.subtitle}</strong>
+
+        <div className="fit-chains">{loaded.project.structures.map((s,i)=>{
+          const c=loaded.project.components[i],other=atlasRole(c);
+          const list=loaded.parsed.residuesByChain[s.chain];
+          const description=loaded.entry.chains[s.chain];
+          const short=/^heavy chain of /i.test(description)?'Heavy':/^light chain of /i.test(description)?'Light':description;
+          return <button key={s.id} title={description+' · '+list[0].resiKey+'–'+list.at(-1)?.resiKey} disabled={!!role&&!!other&&role!==other} aria-pressed={chain===s.chain} onClick={()=>setChain(s.chain)}>
+            <strong>{s.chain} · {short}</strong> {c.sequence.length} aa</button>;
+        })}</div>
+        <button disabled={!chain} onClick={align}>Overlay {chain&&source.chain+' ↔ '+chain}</button>
+        <button onClick={addAll} title="Keep both structures without fitting">Add all chains</button>
+      </section>:<div className="structure-results">
+        {[...results].filter(([code])=>'atlas-'+code!==single.id).map(([code,label])=>
+          <button key={code} onClick={()=>void load(code)}><strong>{code}</strong> {label}</button>)}
+        {!results.size&&<small>No linked structure.</small>}
+      </div>}
+      <details><summary>Details</summary>{single.note}<p>Files stay in this tab. Public IDs go to RCSB / PDBe.</p>
+      {loaded&&<p>Overlay fits one chain pair. Add all chains keeps the original coordinates.</p>}
+      {loaded?.project.structures.map(s=><p key={s.id}>{s.chain} · {loaded.entry.chains[s.chain]}</p>)}</details>
+    </dialog></>;
 }
 
 export function DifferenceMap({active,other,position,select}:{

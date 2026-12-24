@@ -4,7 +4,13 @@ The structure atlas contains ten selected public PDB entries for exploring antib
 
 ## Open and compare
 
-Open [1HIL](https://yktsnd.github.io/Antibody-Insight/?pdb=1HIL) and move the slider under the candidate table. The strip uses author residue numbers. The sequence pane counts observed residues. Choose **Align & overlay** for 1DBJ, or enter a second ID and choose a comparable chain. The structure pane opens first on phones. Tap **Compare** for the slider.
+Open [1HIL](https://yktsnd.github.io/Antibody-Insight/?pdb=1HIL). Drag the shaded window above **Sequences** to scroll horizontally without changing the selected atom. Choose **Wrap** for multiple rows. Select a residue to locate it in **Structures**. The sequence counts observed residues, while the structure uses author numbering.
+
+Use **+ Compare** to find 1DBJ or search by medicine, ingredient or target. **Add all chains** keeps both entries in the candidate list. For **Overlay**, pick the chain to fit. The transform uses this pair even when all chains are visible. For archive entries, chain descriptions come from the depositor when available.
+
+Drop a single .pdb file on the gallery or a structure example to inspect it in memory. The viewer assumes no experimental or predicted origin for local files. It reads the first model, requires single alphanumeric chain IDs and does not upload or save the file. Reloading ends the preview. Use a local workspace to edit and save projects.
+
+**Plots** shows the TAP-2 clinical reference or US sequence properties. Select one reference antibody or type a temporary value in the indicated units. The marker describes the chosen reference or number. The viewer does not assign it to the displayed structure.
 
 Outside the ten bundled extracts, [open a public ID](https://yktsnd.github.io/Antibody-Insight/?pdb=1MLC) to fetch mmCIF from RCSB or PDBe. The archive receives the ID. A shared link can trigger the same request. The viewer uses observed standard protein residues and MSE in the first model. It does not infer antibody roles or assemble missing chains. The reader expects one atom per line, single alphanumeric author chain IDs and unambiguous PDB-compatible coordinates. Limits are 20 MiB per file, 99,999 retained atoms and 32 protein chains. Check the original entry for other components and models.
 

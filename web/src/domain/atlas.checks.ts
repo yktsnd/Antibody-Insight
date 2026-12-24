@@ -126,12 +126,13 @@ test('PDB lookup validates IDs, keeps author insertions and uses one model',()=>
   assert.equal(pdbCode('PDB_00001mlc'),'1MLC');
   assert.equal(pdbCode('pdb_10000001'),'pdb_10000001');
   for(const s of ['0abc','1abc/','https://example.org','1abc?q',''])assert.equal(pdbCode(s),'');
-  const columns='group_PDB label_comp_id auth_asym_id auth_seq_id label_atom_id type_symbol label_alt_id pdbx_PDB_ins_code Cartn_x Cartn_y Cartn_z occupancy B_iso_or_equiv pdbx_PDB_model_num';
-  const cif='data_1ABC\n_entry.id 1ABC\nloop_\n'+columns.split(' ').map(x=>'_atom_site.'+x+'\n').join('')+
-    'ATOM GLY H 99 CA C . A 1 2 3 1 10 1\nATOM GLY H 99 CA C . A 2 3 4 1 10 2\n#';
+  const columns='label_entity_id group_PDB label_comp_id auth_asym_id auth_seq_id label_atom_id type_symbol label_alt_id pdbx_PDB_ins_code Cartn_x Cartn_y Cartn_z occupancy B_iso_or_equiv pdbx_PDB_model_num';
+  const cif='data_1ABC\n_entry.id 1ABC\nloop_\n_entity.id\n_entity.pdbx_description\n1 "Fab fragment"\n#\nloop_\n'+columns.split(' ').map(x=>'_atom_site.'+x+'\n').join('')+
+    '1 ATOM GLY H 99 CA C . A 1 2 3 1 10 1\n1 ATOM GLY H 99 CA C . A 2 3 4 1 10 2\n#';
   const result=readArchiveCif('1ABC',cif);
   assert.deepEqual(result.parsed.residuesByChain.H.map(r=>r.resiKey),['99A']);
   assert.match(result.entry.note,/First model/);
+  assert.equal(result.entry.chains.H,'Fab fragment');
   assert.throws(()=>readArchiveCif('1DEF',cif),/mismatch/);
   assert.throws(()=>readArchiveCif('1ABC',cif.replaceAll(' CA ',' CB ')),/Cα/);
   assert.throws(()=>readArchiveCif('1ABC',cif.replace(' H ',' HH ')),/chain IDs/);
@@ -156,4 +157,18 @@ test('market snapshot keeps distinct coverage units and exact calculation contra
     assert.equal(matchedMetric(d,[row]),metric);
     for(const k of ['unit','conditions','kind','source'])assert.equal(matchedMetric(d,[row,{...row,[k]:'other'}]),undefined);
   }
+});
+import { openCoordinates } from './localCoordinates';
+
+test('local PDB preview keeps origin unknown, uses opaque IDs and rejects invalid coordinates',async()=>{
+  const raw=fs.readFileSync('public/structures/atlas/1HIL.pdb','utf8');
+  const local=await openCoordinates(new File([raw],'1HIL.pdb'));
+  assert.equal(local.project.components.length,2);
+  assert.equal(local.project.components.every(c=>comparisonRole(c)===undefined),true);
+  assert.ok(local.project.structures.every(s=>s.origin==='Unknown'&&!s.pdbUrl&&!s.id.includes('1HIL')));
+  const second=await openCoordinates(new File([raw],'1HIL.pdb'));
+  assert.notEqual(local.project.id,second.project.id);
+  await assert.rejects(openCoordinates(new File(['END'],'x.pdb')),/protein chains/);
+  await assert.rejects(openCoordinates(new File([raw],'x.csv')),/Choose one/);
+  await assert.rejects(openCoordinates(new File(['ATOM  invalid'],'x.pdb')),/coordinate columns/);
 });

@@ -1,3 +1,4 @@
+import {SequenceWindow} from './SequenceWindow';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { getCandidatePalette } from './AntibodiesPane';
 import { PaneActions } from './PaneActions';
@@ -142,6 +143,7 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
   const [stackMode, setStackMode] = useState(false);
   const [propPh, setPropPh] = useState(7.4);
   const [primerSeq, setPrimerSeq] = useState('GAATTCGCCACCATGGACTGG');
+  const [wrap,setWrap]=useState(false);
   const [zoomChunk, setZoomChunk] = useState<number>(() =>
     typeof window !== 'undefined' && window.innerWidth <= 640 ? 20 : 30
   );
@@ -461,7 +463,7 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
         rowBlocks.scrollLeft += tRect.right - (bRect.right - 16);
       }
     }
-  }, [position, component.id, alignment, gapFocus, zoomChunk]);
+  }, [position, component.id, alignment, gapFocus, zoomChunk,wrap]);
 
   const stepDiff = (dir: -1 | 1) => {
     if (!alignment.diffColumns.size) return;
@@ -521,11 +523,14 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
+
+  const continuous=isAtlas&&!wrap;
+  const rowSize=continuous?Math.max(1,basePositions.length):zoomChunk;
   const sequenceRows = useMemo(() => {
     const seq = component.sequence.toUpperCase();
     const rows: Array<{ column: number; startPos: number | string; chars: string[] }> = [];
-    for (let column = 0; column < basePositions.length; column += zoomChunk) {
-      const positions = basePositions.slice(column, column + zoomChunk);
+    for (let column = 0; column < basePositions.length; column += rowSize) {
+      const positions = basePositions.slice(column, column + rowSize);
       rows.push({
         column,
         startPos: positions.find(p => p !== null) ?? '–',
@@ -533,7 +538,7 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
       });
     }
     return rows;
-  }, [component.sequence, basePositions, zoomChunk]);
+  }, [component.sequence, basePositions, rowSize]);
 
   const queryTrackName = trackNames.get(component.id) ?? 'Query';
   const compareTrackName = trackNames.get(activeCompare?.id ?? '') ?? 'Ref';
@@ -605,6 +610,7 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
         <button type="button" className="btn-ghost" title="Export the active sequence only" onClick={handleSaveSvg}>
           SVG
         </button>
+        {isAtlas&&<button onClick={()=>setWrap(!wrap)} aria-pressed={wrap}>Wrap</button>}
         <PaneActions id="sequences" isMaximized={isMaximized} onToggleMaximize={onToggleMaximize}
           onExport={handleSaveFasta} exportLabel="Save active sequence FASTA" disabled={!component.sequence} />
       </div>
@@ -1046,6 +1052,8 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
         </div>
       )}
 
+      {continuous&&<SequenceWindow key={component.id} body={seqBodyRef} columns={basePositions.length}
+        selected={basePositions.indexOf(position)} diffs={alignment.diffColumns}/>}
       <div id="sequenceBody" ref={seqBodyRef}>
         {/* Identity Breakdown Table */}
         {!isAtlas && showIdentityTable && regionRows.length > 0 && (

@@ -13,7 +13,7 @@ import {pdbCode} from './domain/pdbArchive';
 import {TapGallery} from './TapGallery';
 import './atlas.css';
 
-function Directory() {
+function Directory({onPreview}:{onPreview:(f:File)=>void}) {
   const [copies,setCopies] = useState<ProjectCopy[]>([]);
   const projectInput = useRef<HTMLInputElement>(null);
   const [opening,setOpening] = useState(false);
@@ -57,6 +57,10 @@ function Directory() {
       <label htmlFor="archive-id">Open a PDB structure</label>
       <input id="archive-id" placeholder="e.g. 1MLC" value={archive} maxLength={18} onChange={e=>{setArchive(e.target.value);setInvalid(false)}}/>
       <button type="submit">Open in 4 panes →</button>
+      {PUBLIC_DEMO&&<label className="drop-pdb">Drop or open .pdb<input type="file" accept=".pdb" onChange={e=>{
+        const f=e.target.files?.[0];if(!f)return;
+        onPreview(f);e.target.value='';
+      }}/></label>}
       <small>{invalid?'Enter a 4-character or extended PDB ID.':'Protein chains · Only the ID goes to RCSB / PDBe'}</small>
     </form>
     {!PUBLIC_DEMO && <div className="atlas-projects">
@@ -250,7 +254,7 @@ function Explorer({entry, theme}:{entry:AtlasEntry; theme:'light'|'dark'}) {
   </main>;
 }
 
-export function StructureAtlas({id}:{id:string}){
+export function StructureAtlas({id,onPreview}:{id:string;onPreview:(f:File)=>void}){
   const [theme,setTheme]=useState<'light'|'dark'>(()=>matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');
   useEffect(()=>{document.documentElement.dataset.theme=theme},[theme]);
   const entry=entries.find(e=>e.id===id.toUpperCase());
@@ -261,6 +265,6 @@ export function StructureAtlas({id}:{id:string}){
       <button aria-label="Toggle theme" onClick={()=>setTheme(theme==='light'?'dark':'light')}>{theme==='light'?<Moon size={15}/>:<Sun size={15}/>}</button>
     </header>
     {id&&!entry&&<p role="alert">No such bundled entry. Choose a structure below.</p>}
-    {new URLSearchParams(location.search).has('market')?<Market/>:new URLSearchParams(location.search).get('tap')==='cohort'?<TapGallery/>:entry?<Explorer entry={entry} theme={theme}/>:<Directory/>}
+    {new URLSearchParams(location.search).has('market')?<Market/>:new URLSearchParams(location.search).get('tap')==='cohort'?<TapGallery/>:entry?<Explorer entry={entry} theme={theme}/>:<Directory onPreview={onPreview}/>}
   </div>;
 }

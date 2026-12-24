@@ -1,5 +1,7 @@
 import { encodeView, decodeView, viewLimit } from './domain/sharedView';
 import { observationPng, type PanelCapture } from './domain/observationCard';
+import {ReferencePlots} from './ReferencePlots';
+import {openCoordinates} from './domain/localCoordinates';
 import { entries } from './domain/atlas';
 import { StructureAtlas } from './StructureAtlas';
 import { AtlasComparison, DifferenceMap, PdbPanel } from './AtlasComparison';
@@ -120,14 +122,41 @@ const atlasExample = route.get('example') === 'atlas' || (route.has('pdb') && !r
 const exampleOnly = atlasExample || PUBLIC_DEMO || synthetic || route.get('example') === 'compare';
 
 export function App() {
-  if (atlasExample) return <AtlasComparison route={route} render={pair=><Workbench pair={pair}/>}/>;
+  const [preview,setPreview]=useState<ProjectDataset>();
+  const [previous,setPrevious]=useState<ProjectDataset>();
+  const [notice,setNotice]=useState('');
+  async function previewFile(file:File){
+    try{setPreview((await openCoordinates(file)).project);setNotice('')}
+    catch(e){setNotice((e as Error).message)}
+  }
+  useEffect(()=>{
+    if(!exampleOnly||preview||atlasExample)return;
+    let active=true;
+    const drag=(e:DragEvent)=>{if(e.dataTransfer?.types.includes('Files'))e.preventDefault()};
+    const drop=async(e:DragEvent)=>{
+      const files=e.dataTransfer?.files;
+      if(!files?.length)return;
+      e.preventDefault();e.stopPropagation();
+      try{
+        if(files.length!==1)throw Error('Drop one PDB at a time.');
+        const result=await openCoordinates(files[0]);
+        if(active){setNotice('');setPreview(result.project)}
+      }catch(err){if(active)setNotice((err as Error).message)}
+    };
+    window.addEventListener('dragover',drag,true);
+    window.addEventListener('drop',drop,true);
+    return ()=>{active=false;window.removeEventListener('dragover',drag,true);window.removeEventListener('drop',drop,true)};
+  },[preview]);
+  if(preview)return <Workbench key={preview.id+preview.defaultComponentId+preview.defaultCompareComponentId} pair={preview} open={p=>{setPrevious(preview);setPreview(p)}} back={()=>{setPreview(previous);setPrevious(undefined)}}/>;
+  if(notice)return <main className="pdb-error" role="alert">{notice} <button onClick={()=>setNotice('')}>Back</button></main>;
+  if (atlasExample) return <AtlasComparison route={route} render={pair=><Workbench pair={pair} open={setPreview}/>}/>;
   if (!PUBLIC_DEMO && route.has('copy') && !isProjectSlot(projectSlot))
     return <main role="alert">Invalid project link. <a href="?">All examples</a></main>;
   if (synthetic || route.get('example') === 'compare' || (!PUBLIC_DEMO && route.has('workspace'))) return <Workbench />;
-  return <StructureAtlas id={route.get('pdb') ?? ''} />;
+  return <StructureAtlas id={route.get('pdb') ?? ''} onPreview={previewFile} />;
 }
 
-function Workbench({pair}:{pair?:ProjectDataset}) {
+function Workbench({pair,open,back}:{pair?:ProjectDataset;open?:(p:ProjectDataset)=>void;back?:()=>void}) {
   const initialPrefs = useMemo(() => loadPrefs(), []);
   const [theme, setTheme] = useState<'light' | 'dark'>(initialPrefs.theme);
   const [splitWidthPct, setSplitWidthPct] = useState(initialPrefs.splitWidthPct);
@@ -187,7 +216,7 @@ function Workbench({pair}:{pair?:ProjectDataset}) {
   const [visibleMetrics, setVisibleMetrics] = useState<string[]>(() => {
     return project.defaultMetric ? [project.defaultMetric] : [];
   });
-  const [mobilePane, setMobilePane] = useState<PaneId>(pair ? 'structures' : tapExample ? 'plots' : exampleOnly && !synthetic ? 'sequences' : 'antibodies');
+  const [mobilePane, setMobilePane] = useState<PaneId>(pair ? (pair.candidates.length>1&&!pair.defaultCompareComponentId?'antibodies':'structures') : tapExample ? 'plots' : exampleOnly && !synthetic ? 'sequences' : 'antibodies');
   const [alignRequest, setAlignRequest] = useState(pair?.defaultCompareComponentId ? 1 : 0);
   const [showHint, setShowHint] = useState(() => {
     try { return exampleOnly || !localStorage.getItem(demoStorageKey('ai.compare-hint.v1')); } catch { return true; }
@@ -346,7 +375,7 @@ function Workbench({pair}:{pair?:ProjectDataset}) {
   const overlay = useMemo(() => overlayForPair(requestedOverlay,fixed,moving),[requestedOverlay,fixed,moving]);
   useEffect(() => {
     if (requestedOverlay && !overlay) {
-      if (pair?.defaultCompareComponentId && fixed && moving && fixed!==moving) {
+      if (pair && pair.candidates.length>1 && fixed && moving && fixed!==moving) {
         setOverlay({fixed,moving,layout:requestedOverlay.layout,first:'',last:''});
         return;
       }
@@ -1040,10 +1069,13 @@ function Workbench({pair}:{pair?:ProjectDataset}) {
       {/* Header Chrome Matching WebView */}
       <header className="wv-header">
         <a href="?" className="brand" title="All structure examples"><img className="brand-mark" src={import.meta.env.BASE_URL+"antibody-insight.svg"} width="23" height="23" alt="" />Antibody Insight</a>
-        <a href={pair?.defaultCompareComponentId ? atlasURL : '?'} className="examples-link">{pair?.defaultCompareComponentId?'Change pair':'Examples'}</a>
+        {back?<button onClick={back}>Back</button>:<a href={pair?.defaultCompareComponentId ? atlasURL : '?'} className="examples-link">{pair?.defaultCompareComponentId?'Back':'Examples'}</a>}
+        {pair&&open&&<PdbPanel key={activeComponent.id} project={project} active={activeComponent} position={position} open={open}/>}
         {pair && !pair.defaultCompareComponentId && entries.some(e=>e.id===pair.subtitle) &&
           <a className="examples-link" href={atlasURL+'&focus=1'}>Focus view</a>}
-        {exampleOnly && <button onClick={() => location.reload()}>Reset example</button>}
+        {pair?.defaultCompareComponentId&&<details className="sequence-changes"><summary>Differences</summary>
+          <DifferenceMap active={activeComponent} other={compareComponent} position={position} select={pos=>{setPosition(pos);setMobilePane('structures')}}/></details>}
+        {exampleOnly&&!back&& <button onClick={() => location.reload()}>Reset</button>}
 
         <div className="wv-tabs" role="tablist" aria-label="Workspace tabs">
           <button
@@ -1243,9 +1275,9 @@ function Workbench({pair}:{pair?:ProjectDataset}) {
         </nav>
       </header>
 
-      {tab === 'project' && showHint && project.candidates.length > 1 && (
+      {tab === 'project' && !pair && showHint && project.candidates.length > 1 && (
         <aside className="compare-hint">
-          {pair ? <span>{pair.title} · Observed residues only. Compare aligned chains in Sequences and Structures.</span> : tapExample && tapReference && selectedMetric === "Total CDR Length" && plotView?.plotStyle === "dist" && plotView.showTapOverlay ? <span>Same CDR length? Check Sequences. <a href="?tap=cohort">All 5 TAP-2 metrics for reference Fvs →</a></span> : compareComponent ? <span>Select a highlighted difference to find it in 3D.</span> : <span>Choose a chain, then tap <b>vs</b> on another candidate to compare. <span className="wide-hint">Shift+click also works.</span></span>}
+          {tapExample && tapReference && selectedMetric === "Total CDR Length" && plotView?.plotStyle === "dist" && plotView.showTapOverlay ? <span>Same CDR length? Check Sequences. <a href="?tap=cohort">All 5 TAP-2 metrics for reference Fvs →</a></span> : compareComponent ? <span>Select a highlighted difference to find it in 3D.</span> : <span>Choose a chain, then tap <b>vs</b> on another candidate to compare. <span className="wide-hint">Shift+click also works.</span></span>}
           <button type="button" aria-label="Dismiss comparison tip" onClick={dismissHint}><X size={14} /></button>
         </aside>
       )}
@@ -1377,8 +1409,7 @@ function Workbench({pair}:{pair?:ProjectDataset}) {
           {isVisible('plots') && (
             <div className={currentPane === 'plots' ? "workspace-slot current" : "workspace-slot"} style={{ gridColumn: maximizedPane ? '1' : '1', gridRow: maximizedPane ? '1' : '3', minWidth: 0, minHeight: 0, display: 'flex' }}>
               <PaneFrame id="plots" theme={theme} onMessage={setStatusMessage} onCandidate={handleSelectCandidate}>
-                {pair && !pair.defaultCompareComponentId ? <PdbPanel key={activeComponent.id} project={project} active={activeComponent} position={position} select={setPosition}/> : pair ? <DifferenceMap active={activeComponent} other={compareComponent} position={position}
-                  select={pos=>{setPosition(pos);setMobilePane('structures')}}/> : <PlotsPane
+                {pair ? <ReferencePlots tap={tapReference}/> : <PlotsPane
                   onOpenImport={exampleOnly ? undefined : () => setDialog({ type:'import' })}
                   key={projectGeneration+'-'+plotGeneration}
                   project={project}
@@ -1415,7 +1446,7 @@ function Workbench({pair}:{pair?:ProjectDataset}) {
           {isVisible('structures') && (
             <div className={currentPane === 'structures' ? "workspace-slot current" : "workspace-slot"} style={{ gridColumn: maximizedPane ? '1' : '3', gridRow: maximizedPane ? '1' : '3', minWidth: 0, minHeight: 0, display: 'flex' }}>
               <PaneFrame id="structures" theme={theme} onMessage={setStatusMessage} onCandidate={handleSelectCandidate}>
-                <StructuresPane atlasComparison={!!pair?.defaultCompareComponentId}
+                <StructuresPane atlasComparison={!!pair && pair.candidates.length>1}
                   key={projectGeneration}
                   project={project}
                   component={activeComponent}
@@ -1668,7 +1699,7 @@ function Workbench({pair}:{pair?:ProjectDataset}) {
         {paneOrder.map((id, i) => {
           const Icon = [ListTree, AlignLeft, ChartColumn, Box][i];
           return <button key={id} type="button" aria-pressed={currentPane === id} onClick={() => focusPane(id)}>
-            <Icon size={17} />{pair && id==='plots'?(pair.defaultCompareComponentId?'Differences':'Compare'):t(id)}
+            <Icon size={17} />{t(id)}
           </button>;
         })}
       </nav>}
