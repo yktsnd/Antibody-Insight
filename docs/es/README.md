@@ -21,6 +21,10 @@
 
 <p align="center"><a href="https://raw.githubusercontent.com/yktsnd/Antibody-Insight/main/docs/assets/antibody-insight.mp4"><strong>▶ Ver el vídeo · 20 s</strong></a>　·　<a href="../../docs/assets/cover.png">Imagen fija</a>　·　<a href="#web">Web</a>　·　<a href="#windows">Windows</a></p>
 
+**[Primera versión](https://github.com/yktsnd/Antibody-Insight/releases/tag/v2026.12.24) · En desarrollo activo**
+
+¿Qué te facilitaría el trabajo? [Abre una incidencia](https://github.com/yktsnd/Antibody-Insight/issues/new) o [escríbeme por correo](mailto:yukiti.snd@gmail.com) para proponer mejoras o contarme qué te ha resultado difícil. También agradezco los [pull requests](https://github.com/yktsnd/Antibody-Insight/pulls), incluso para pequeñas correcciones y traducciones. No incluyas datos de investigación confidenciales.
+
 ## Misma longitud de las CDR. ¿Qué cambia?
 
 C098 y C099 coinciden en **46 aminoácidos** de longitud total de las CDR en la distribución TAP-2. Selecciona un rombo y busca la posición **27** de la cadena pesada. C098 tiene **F** y C099 tiene **I**. Activa **Overlay** para ver la posición en ambas estructuras.

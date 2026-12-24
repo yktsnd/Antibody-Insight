@@ -21,6 +21,10 @@
 
 <p align="center"><a href="https://raw.githubusercontent.com/yktsnd/Antibody-Insight/main/docs/assets/antibody-insight.mp4"><strong>▶ 動画 · 20秒</strong></a>　·　<a href="../../docs/assets/cover.png">静止画</a>　·　<a href="#web">Web</a>　·　<a href="#windows">Windows</a></p>
 
+**[初版](https://github.com/yktsnd/Antibody-Insight/releases/tag/v2026.12.24) · 現在も開発中です**
+
+「ここが使いにくい」「こんな機能がほしい」など、改善のご提案を大募集中です。[Issue](https://github.com/yktsnd/Antibody-Insight/issues/new) または [メール](mailto:yukiti.snd@gmail.com) でお気軽にお知らせください。小さな修正や翻訳も含め、[プルリクエスト（PR）](https://github.com/yktsnd/Antibody-Insight/pulls) も大歓迎です！ 機密の研究データは含めないでください。
+
 ## CDRの合計は同じ。配列はどこが違う？
 
 TAP-2の分布で、C098とC099はどちらも**総CDR長46残基**に重なります。ひし形の点を選び、重鎖の配列を**27番**までたどると、C098は**F**、C099は**I**です。**Overlay** で2つの構造を重ねて、同じ位置を見比べてください。

@@ -21,6 +21,10 @@
 
 <p align="center"><a href="https://raw.githubusercontent.com/yktsnd/Antibody-Insight/main/docs/assets/antibody-insight.mp4"><strong>▶ Watch the film · 20 s</strong></a>　·　<a href="docs/assets/cover.png">Still image</a>　·　<a href="#web">Web</a>　·　<a href="#windows">Windows</a></p>
 
+**[First release](https://github.com/yktsnd/Antibody-Insight/releases/tag/v2026.12.24) · Under active development**
+
+What would make your work easier? [Open an issue](https://github.com/yktsnd/Antibody-Insight/issues/new) or [email me](mailto:yukiti.snd@gmail.com) with ideas, bugs or anything that slowed you down. [Pull requests](https://github.com/yktsnd/Antibody-Insight/pulls) are very welcome, including small fixes and translations. Please leave out confidential research data.
+
 ## Same CDR length. What changes?
 
 C098 and C099 land on **46 amino acids** in the TAP-2 distribution. Click either diamond and follow the heavy chain to position **27**. C098 has **F** there. C099 has **I**. Turn on **Overlay** to inspect the two structures at that position.

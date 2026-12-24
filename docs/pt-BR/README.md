@@ -21,6 +21,10 @@
 
 <p align="center"><a href="https://raw.githubusercontent.com/yktsnd/Antibody-Insight/main/docs/assets/antibody-insight.mp4"><strong>▶ Assistir ao vídeo · 20 s</strong></a>　·　<a href="../../docs/assets/cover.png">Imagem</a>　·　<a href="#web">Web</a>　·　<a href="#windows">Windows</a></p>
 
+**[Primeira versão](https://github.com/yktsnd/Antibody-Insight/releases/tag/v2026.12.24) · Em desenvolvimento ativo**
+
+O que facilitaria seu trabalho? [Abra uma issue](https://github.com/yktsnd/Antibody-Insight/issues/new) ou [envie um e-mail](mailto:yukiti.snd@gmail.com) com sugestões, dificuldades ou relatos de erros. [Pull requests](https://github.com/yktsnd/Antibody-Insight/pulls) são muito bem-vindos, inclusive para pequenas correções e traduções. Não inclua dados de pesquisa confidenciais.
+
 ## Mesmo comprimento total das CDRs. O que muda na sequência?
 
 No gráfico do TAP-2, C098 e C099 coincidem em **46 aminoácidos** de comprimento total das CDRs. Clique em um dos losangos e procure a **posição 27** na sequência da cadeia pesada. Em C098, há uma **F**. Em C099, há uma **I**. Ative **Overlay** para comparar essa posição nas duas estruturas sobrepostas.

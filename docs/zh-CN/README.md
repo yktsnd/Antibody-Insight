@@ -21,6 +21,10 @@
 
 <p align="center"><a href="https://raw.githubusercontent.com/yktsnd/Antibody-Insight/main/docs/assets/antibody-insight.mp4"><strong>▶ 观看视频 · 20 秒</strong></a>　·　<a href="../../docs/assets/cover.png">静态图</a>　·　<a href="#web">Web</a>　·　<a href="#windows">Windows</a></p>
 
+**[首个版本](https://github.com/yktsnd/Antibody-Insight/releases/tag/v2026.12.24) · 持续开发中**
+
+哪些地方不够顺手？还希望增加什么功能？欢迎[提交 Issue](https://github.com/yktsnd/Antibody-Insight/issues/new) 或[发邮件](mailto:yukiti.snd@gmail.com)告诉我。也非常欢迎[提交 PR](https://github.com/yktsnd/Antibody-Insight/pulls)，哪怕只是修正一处文字或改进翻译。请勿附上保密的研究数据。
+
 ## CDR 总长度相同，序列哪里不同？
 
 在 TAP-2 分布图中，C098 和 C099 的 CDR 总长度都是 **46 个氨基酸**。点击任一菱形标记，查看重链序列的**第 27 位**。C098 在这里是 **F**，C099 是 **I**。开启 **Overlay**，在叠合的三维结构中查看对应位置。
