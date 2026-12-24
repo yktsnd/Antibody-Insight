@@ -283,7 +283,17 @@
 .inspection-save { max-width:min(360px,92vw); }
 .inspection-save h2 { margin:12px 0; font-size:16px; }
 .inspection-save p { white-space:normal; font-size:12px; line-height:1.5; color:var(--secondary); }
-.inspection-save button + button { margin:4px; }
+.inspection-save .save-choices { display:grid; gap:6px; clear:both; }
+.inspection-save .save-choices button { float:none; width:100%; min-height:36px; justify-content:flex-start; }
+#workspace.has-maximized > .workspace-slot:not(.current) { visibility:hidden; pointer-events:none; }
+@media(max-width:767px){
+  .wv-header:has(.add-structure) .project-pill { order:2; flex:1 1 112px; min-width:0; max-width:none; }
+  .wv-header:has(.add-structure) .project-pill small { display:none; }
+  .wv-header:has(.add-structure) .wv-nav { order:3; margin-left:auto; }
+  .wv-header:has(.add-structure) .wv-tabs { flex:none; }
+  .wv-shell .wv-header:has(.add-structure) a.brand { display:none; }
+  .wv-shell .wv-header:has(.add-structure) { gap:4px; }
+}
 .wv-header button.edit-copy { color:var(--accent); font-weight:600; }
 @media(max-width:740px){
   .sample-only .wv-header { flex-wrap:wrap; height:auto; gap:4px; }

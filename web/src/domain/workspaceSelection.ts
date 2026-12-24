@@ -66,7 +66,19 @@ export function overlayForPair(saved: OverlayView | undefined, fixed?: string, m
     return {...saved,fixed,moving};
 }
 
+export interface InspectionPlotState {
+  mode:'measurements'|'reference';
+  distribution:NonNullable<NonNullable<ProjectDataset['inspection']>['distribution']>;
+}
+export function readInspectionPlot(value:InspectionPlotState|undefined):InspectionPlotState|undefined {
+  if(!value || (value.mode!=='measurements' && value.mode!=='reference'))return;
+  const d=value.distribution;
+  if(!d || typeof d.us!=='boolean' || ![d.chosen,d.field,d.highlight].every(v=>typeof v==='string'&&v.length<=512))return;
+  return {mode:value.mode,distribution:{us:d.us,field:d.field,highlight:d.highlight,chosen:d.chosen}};
+}
+
 export interface WorkspaceSelection {
+  inspectionPlot?:InspectionPlotState;
   overlay?: OverlayView;
   reference?: ReferencePin;
   showValues?: boolean;
@@ -113,7 +125,8 @@ export async function restoreWorkspaceSelection(
     if (rangeAnchor !== undefined && (!Number.isInteger(rangeAnchor) || rangeAnchor < 1 ||
         rangeAnchor > active.sequence.length || rangeAnchor === position)) return;
     const range = rangeAnchor === undefined ? {} : {rangeAnchor};
-    const table = { ...(saved.showDomains === false ? {showDomains:false} : {}),
+    const inspectionPlot=readInspectionPlot(saved.inspectionPlot);
+    const table = { ...(inspectionPlot?{inspectionPlot}:{}), ...(saved.showDomains === false ? {showDomains:false} : {}),
       ...(saved.showValues === true ? {showValues:true} : {}),
       ...(saved.overlay && compare ? {overlay:saved.overlay} : {}) };
     const reference = saved.reference === undefined ? {} :
@@ -163,6 +176,7 @@ export function validPlot(project: ProjectDataset, plot: PlotView) {
 // Bookmarks follow a series through new readings and reordered imports.
 // Keep raw provenance and sequence strings out of bookmark storage.
 export interface BookmarkPlot {
+  inspectionPlot?:InspectionPlotState;
   coordinates?: string;
   overlay?: OverlayView;
   reference?: ReferencePin;

@@ -168,3 +168,21 @@
 .plot-mode-container:not(:has(.plot-mode-switch)) > .plot-mode-body {
   grid-area: 1 / 1;
 }
+
+.reference-plots .pane-heading {
+  flex-wrap: wrap;
+}
+
+.reference-plots .market-mark {
+  font-size: 13px;
+  margin: 5px 0;
+  border: 1px solid var(--line);
+  padding: 3px 6px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+
+.reference-plots .market-mark[aria-pressed="true"] {
+  outline: 1px solid currentColor;
+}

@@ -3,9 +3,9 @@ import type {ProjectDataset,SequenceComponent} from './domain/webviewTypes';
 import {sceneColors,compatibleChain} from './domain/atlasScene';
 import {useState} from 'react';
 
-export function AtlasObjects({project,active,visible,toggle,select,error}:{
+export function AtlasObjects({project,active,visible,toggle,select,changeChain,error}:{
   project:ProjectDataset;active:SequenceComponent;visible:string[];
-  toggle:(id:string)=>void;select:(id:string)=>void;error:string;
+  changeChain:(id:string)=>void;toggle:(id:string)=>void;select:(id:string)=>void;error:string;
 }){
   const [choices,setChoices]=useState<Record<string,string>>({});
   return <section id="antibodies" className="pane-section objects">
@@ -27,7 +27,7 @@ export function AtlasObjects({project,active,visible,toggle,select,error}:{
           <small>{base?'Reference':actual?'Overlay':'Hidden'}</small></div>
           <select aria-label={'Chain for '+name} value={current.id} onChange={e=>{
             const id=e.target.value;setChoices({...choices,[c.id]:id});
-            if(base)select(id);else if(actual)toggle(id);
+            if(base)changeChain(id);else if(actual)toggle(id);
           }}>{chains.map(comp=><option key={comp.id} value={comp.id} disabled={!!actual&&!base&&!compatibleChain(active,comp)}>
             {project.structures.find(s=>s.componentId===comp.id)?.chain} · {comp.label.split(' · ')[0]} · {comp.sequence.length} aa
           </option>)}</select>

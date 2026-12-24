@@ -57,20 +57,20 @@ export function AtlasComparison({route,render}:{route:URLSearchParams;render:(pa
   return pair ? render(pair) : <main className="pdb-error" role="status">Opening {code}… <a href="?">Cancel</a></main>;
 }
 
-export function PdbPanel({project,active,position,open,visible,scheme}:{scheme:string;visible:string[];project:ProjectDataset;active:SequenceComponent;position:number;open:(p:ProjectDataset)=>void}){
+export function PdbPanel({project,active,position,open,visible,scheme,editable=false}:{editable?:boolean;scheme:string;visible:string[];project:ProjectDataset;active:SequenceComponent;position:number;open:(p:ProjectDataset)=>void}){
   const dialog=useRef<HTMLDialogElement>(null);
   const source=project.structures.find(s=>s.componentId===active.id)!;
   const current=entries.find(e=>'atlas-'+e.id===active.candidateId);
   const single=useMemo(()=>{
-    if(project.candidates.length===1)return project;
+    if(editable||project.candidates.length===1)return project;
     const chains=Object.fromEntries(parsePdbText(source.embeddedPdb!).chains.map(c=>[c,'Protein']));
     const entry=current??{id:active.candidateId.slice(6),topic:-1,title:source.label,chains,note:source.sourceNote??'',resolution:source.resolution?.split(' ')[0]??''};
     const item=atlasProject(entry,source.embeddedPdb!).project;
     item.subtitle=source.label;
     item.structures.forEach(s=>{s.origin=source.origin;s.label=source.label;s.pdbUrl=source.pdbUrl});
     return item;
-  },[project,source,active.candidateId,current]);
-  const role=atlasRole(single.components.find(c=>c.id===single.id+'-'+source.chain)!);
+  },[project,source,active.candidateId,current,editable]);
+  const role=atlasRole({...active,id:active.id.replace(/^atlas-manual-/,'')});
   const {data}=useMarket();
   const [query,setQuery]=useState('');
   const [loaded,setLoaded]=useState<Awaited<ReturnType<typeof getStructure>>>();
@@ -79,7 +79,7 @@ export function PdbPanel({project,active,position,open,visible,scheme}:{scheme:s
   const [busy,setBusy]=useState(false);
   const [chain,setChain]=useState('');
   const parsed=useMemo(()=>parsePdbText(source.embeddedPdb!),[source]);
-  const key=parsed.residuesByChain[source.chain][position-1]?.resiKey;
+  const key=parsed.residuesByChain[source.chain]?.[position-1]?.resiKey;
   const q=query.normalize('NFKC').trim().toLowerCase();
   const results=new Map<string,string>();
   if(q&&data)for(const p of [...data.products,...data.europe,...data.japan]){
@@ -112,7 +112,7 @@ export function PdbPanel({project,active,position,open,visible,scheme}:{scheme:s
   }
   useEffect(()=>{
     function drop(e:DragEvent){
-      if(!e.dataTransfer?.files.length)return;
+      if(!e.dataTransfer?.files.length || (editable&&!dialog.current?.open))return;
       e.preventDefault();e.stopPropagation();
       if(!dialog.current?.open)dialog.current?.showModal();
       if(e.dataTransfer.files.length!==1){reset();setError('Drop one PDB at a time.');return}
@@ -120,7 +120,7 @@ export function PdbPanel({project,active,position,open,visible,scheme}:{scheme:s
     }
     window.addEventListener('drop',drop,true);
     return ()=>{window.removeEventListener('drop',drop,true);request.current?.abort()};
-  },[active.id]);
+  },[active.id,editable]);
   function append(right:ProjectDataset,extra?:string){
     const title=project.structures[0].label+' + '+project.candidates.length;
     const selected=visible.slice(1);
@@ -128,6 +128,14 @@ export function PdbPanel({project,active,position,open,visible,scheme}:{scheme:s
     const all=[...project.components,...right.components];
     const primary=selected[0]&&all.find(c=>c.id===selected[0]);
     const compare=primary&&areComponentsComparable(active,primary)?selected.shift():undefined;
+    if(editable){
+      const updated={...project,candidates:[...project.candidates,...right.candidates],
+        components:all,structures:[...project.structures,...right.structures],
+        defaultComponentId:active.id,defaultPosition:position,defaultCompareComponentId:compare,sceneLayers:selected};
+      open(updated);
+      reset();setQuery('');dialog.current?.close();
+      return;
+    }
     open({...project,id:project.id+'-with-'+right.id,title,subtitle:title,
       candidates:[...project.candidates,...right.candidates],components:all,structures:[...project.structures,...right.structures],
       defaultComponentId:active.id,defaultPosition:position,defaultCompareComponentId:compare,sceneLayers:selected});
@@ -136,7 +144,7 @@ export function PdbPanel({project,active,position,open,visible,scheme}:{scheme:s
     if(!loaded)return;
     const right=loaded.project;
     const title=project.structures[0].label+' + '+(project.candidates.length);
-    if(project.candidates.length>1){
+    if(editable||project.candidates.length>1){
       append(right);
       return;
     }
@@ -147,7 +155,7 @@ export function PdbPanel({project,active,position,open,visible,scheme}:{scheme:s
   }
   function align(){
     if(!loaded||!chain)return;
-    if(project.candidates.length>1){
+    if(editable||project.candidates.length>1){
       if(visible.length>=sceneColors.length){setError('Hide a structure first (six visible).');return}
       append(loaded.project,loaded.project.id+'-'+chain);return
     }

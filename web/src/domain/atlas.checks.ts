@@ -265,3 +265,15 @@ test('an unknown coordinate source is never promoted to a public PDB by copying'
   assert.equal(copy.structures[0].origin,'Unknown');
   assert.equal(copy.candidates[0].source,'Local coordinates · source unknown');
 });
+
+import {readInspectionPlot,serializeSelection} from './workspaceSelection';
+test('local inspection plot preferences restore for the matching project only and discard invalid modes', async()=>{
+  const p=example('1HIL');
+  const inspectionPlot={mode:'reference' as const,distribution:{us:true,field:'VH pI',chosen:'',highlight:''}};
+  const text=await serializeSelection(p,{componentId:p.defaultComponentId,compareId:'',scheme:'imgt',position:1,inspectionPlot});
+  const storage={getItem:()=>text};
+  assert.deepEqual((await restoreWorkspaceSelection(p,storage))?.inspectionPlot,inspectionPlot);
+  assert.equal(await restoreWorkspaceSelection({...p,title:'Other'},storage),undefined);
+  assert.equal(readInspectionPlot({...inspectionPlot,distribution:{...inspectionPlot.distribution,field:'x'.repeat(513)}}),undefined);
+  assert.equal(readInspectionPlot({...inspectionPlot,mode:'unexpected' as 'reference'}),undefined);
+});

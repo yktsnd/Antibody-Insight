@@ -736,6 +736,22 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
               </button>
             )}
 
+            {activeCompare && (
+              <button
+                type="button"
+                id="inspectReferenceBtn"
+                className="btn-ghost !px-1.5"
+                aria-pressed={inspectedReferenceActive}
+                disabled={!inspectedReferenceActive && refPosition === null}
+                onClick={() => onInspectAlignedReference(refPosition)}
+                title={inspectedReferenceActive ? 'Return to active candidate in 3D'
+                  : refPosition === null ? 'No unique aligned residue'
+                  : `Inspect compared structure (${compareTrackName} · ${refPosition})`}
+              >
+                {inspectedReferenceActive ? '← Active' : '3D Ref'}
+              </button>
+            )}
+
             {!isAtlas && stackCount >= 3 && (
               <button
                 type="button"
@@ -990,24 +1006,6 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
                   title={`Jump to codon in ${codingComp.label}`}
                 >
                   DNA ↗
-                </button>
-              )}
-              {effectiveViewMode === 'align' && activeCompare && (
-                <button
-                  type="button"
-                  id="inspectReferenceBtn"
-                  className="text-[11px]"
-                  aria-pressed={inspectedReferenceActive}
-                  disabled={!inspectedReferenceActive && refPosition === null}
-                  onClick={() => onInspectAlignedReference(refPosition)}
-                  title={
-                    inspectedReferenceActive
-                      ? 'Return to active candidate in 3D'
-                      : refPosition === null ? 'No unique aligned residue'
-                      : `Inspect compared structure (${compareTrackName} · ${refPosition})`
-                  }
-                >
-                  {inspectedReferenceActive ? '← Active' : '3D Ref'}
                 </button>
               )}
             </div>

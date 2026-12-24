@@ -7,6 +7,9 @@ import {useEffect,useImperativeHandle,useMemo,useRef,useState,type Ref} from 're
 import type {PanelCapture} from './domain/observationCard';
 import {MarketPlot,useMarket} from './Market';
 import type {TapReferencePackage} from './domain/webviewTypes';
+import {PaneActions} from './components/webview/PaneActions';
+
+export type ReferenceDistributionState = NonNullable<NonNullable<ProjectDataset['inspection']>['distribution']>;
 
 // Only use chains from the selected coordinate file with matching observed sequences.
 function domainsFor(project:ProjectDataset,componentId:string){
@@ -41,15 +44,22 @@ async function captureDistribution(svg:SVGSVGElement):Promise<string>{
   }finally{URL.revokeObjectURL(url);}
 }
 
-export function ReferencePlots({tap,project,active,visible,captureRef,embedded=false,onDistribution}:{onDistribution?:(state:NonNullable<ProjectDataset['inspection']>['distribution'])=>void;visible:string[];tap:TapReferencePackage|null;project:ProjectDataset;active:SequenceComponent;captureRef?:Ref<PanelCapture>;embedded?:boolean}){
+export function ReferencePlots({tap,project,active,visible,captureRef,embedded=false,onDistribution,distribution,onPickComponent,isMaximized=false,onToggleMaximize}:{onDistribution?:(state:ReferenceDistributionState)=>void;distribution?:ReferenceDistributionState;onPickComponent?:(id:string)=>void;isMaximized?:boolean;onToggleMaximize?:()=>void;visible:string[];tap:TapReferencePackage|null;project:ProjectDataset;active:SequenceComponent;captureRef?:Ref<PanelCapture>;embedded?:boolean}){
   const {data,error}=useMarket();
   const plotRoot=useRef<HTMLDivElement>(null);
   const saved=project.inspection?.distribution;
-  const [us,setUS]=useState(saved?.us===true);
-  const [field,setField]=useState(typeof saved?.field==='string'?saved.field:'');
-  const [highlight,setHighlight]=useState(typeof saved?.highlight==='string'?saved.highlight:'');
-  const [chosen,setChosen]=useState(typeof saved?.chosen==='string'?saved.chosen:'');
-  useEffect(()=>{onDistribution?.({us,field,highlight,chosen})},[us,field,highlight,chosen,onDistribution]);
+  const [local,setLocal]=useState<ReferenceDistributionState>(()=>({
+    us:saved?.us===true,field:typeof saved?.field==='string'?saved.field:'',
+    highlight:typeof saved?.highlight==='string'?saved.highlight:'',
+    chosen:typeof saved?.chosen==='string'?saved.chosen:'',
+  }));
+  const {us,field,highlight,chosen}=distribution??local;
+  function update(patch:Partial<ReferenceDistributionState>){
+    const next={...(distribution??local),...patch};
+    if(!distribution)setLocal(next);
+    onDistribution?.(next);
+  }
+  useEffect(()=>{if(!distribution)onDistribution?.(local)},[distribution,local,onDistribution]);
   const domains=useMemo(()=>domainsFor(project,active.id),[project,active.id]);
   const {primary,partner,options,metrics:own,observed}=useMemo(()=>coordinateValues(domains,active,chosen),[domains,active,chosen]);
   const source=project.structures.find(s=>s.componentId===active.id);
@@ -71,11 +81,37 @@ export function ReferencePlots({tap,project,active,visible,captureRef,embedded=f
     return {id:source.label+' · '+chain,value:calc?.value,color};
   });
   const value=points[0]?.value,calc=value!=null;
-  const marks=points.some(p=>p.value!=null)?points:[];
+  const marks:Array<{id:string;value?:number;color:string;selectable?:boolean;selected?:boolean}>=
+    points.map((p,i)=>({...p,selectable:!!onPickComponent,selected:i===0}));
   const mark=metric?.members.find(m=>m.id===highlight);
   if(highlight)marks.push({id:highlight,value:mark?.value,color:'#768496'});
   const point=value;
   const rank=metric?.members.length&&point!=null&&Number.isFinite(point)?percentileRank(metric.members.map(m=>m.value).sort((a,b)=>a-b),point):undefined;
+  function exportSvg(){
+    const svg=plotRoot.current?.querySelector('svg');
+    if(!svg||!metric)return;
+    const ns='http://www.w3.org/2000/svg';
+    const out=document.createElementNS(ns,'svg');
+    const provenance=[metric.source,metric.conditions,!us?tap?.dataset.version:undefined].filter(Boolean).join(' · ');
+    const lines=provenance.match(/.{1,70}(?:\s|$)|.{1,70}/g)??[];
+    const height=140+(marks.length+lines.length)*16;
+    out.setAttribute('xmlns',ns);out.setAttribute('viewBox','0 0 460 '+height);
+    out.setAttribute('width','920');out.setAttribute('height',String(height*2));
+    const addText=(label:string,y:number)=>{
+      const text=document.createElementNS(ns,'text');
+      text.setAttribute('x','6');text.setAttribute('y',String(y));text.setAttribute('font-size','11');
+      text.setAttribute('fill','#354b5e');text.textContent=label;out.appendChild(text);
+    };
+    addText(metric.metric+' · '+metric.unit+' · n='+metric.members.length,15);
+    const chart=svg.cloneNode(true) as SVGSVGElement;
+    chart.setAttribute('x','0');chart.setAttribute('y','23');chart.setAttribute('width','460');
+    chart.setAttribute('height','100');chart.setAttribute('color','#354b5e');out.appendChild(chart);
+    marks.forEach((m,i)=>addText(m.id+' · '+(m.value??'Unavailable'),136+i*16));
+    lines.forEach((line,i)=>addText(line.trim(),136+(marks.length+i)*16));
+    const url=URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(out)],{type:'image/svg+xml'}));
+    const link=document.createElement('a');link.href=url;link.download='Reference plot.svg';link.click();
+    window.setTimeout(()=>URL.revokeObjectURL(url),1000);
+  }
   useImperativeHandle(captureRef,()=>async()=>{
     const caption=metric
       ? [metric.metric,metric.unit,metric.source,metric.conditions,'n='+metric.members.length,
@@ -91,21 +127,24 @@ export function ReferencePlots({tap,project,active,visible,captureRef,embedded=f
   return <section className="pane-section reference-plots" id={embedded?undefined:'plots'}>
     <div className="pane-heading"><h1>Plots</h1>
       <div className="seg-group">{['TAP-2','US properties'].map((label,i)=>
-        <button key={label} aria-pressed={us===!!i} onClick={()=>{setUS(!!i);setField('');setHighlight('');}}>{label}</button>)}</div>
+        <button key={label} aria-pressed={us===!!i} onClick={()=>update({us:!!i,field:'',highlight:''})}>{label}</button>)}</div>
       <a href={us?'?market=properties':'?tap=cohort'} target="_blank" rel="noreferrer">All ↗</a>
+      {onToggleMaximize&&<PaneActions id="plots" isMaximized={isMaximized} onToggleMaximize={onToggleMaximize}
+        onExport={exportSvg} exportLabel="Save reference plot SVG" disabled={!metric}/>}
     </div>
     {metric?<><div className="strip">
-      <select aria-label="Reference metric" value={metric.metric} onChange={e=>{setField(e.target.value);}}>
+      <select aria-label="Reference metric" value={metric.metric} onChange={e=>update({field:e.target.value})}>
         {metrics?.map(m=><option key={m.metric}>{m.metric}</option>)}</select>
-      <select aria-label="Highlight reference" value={highlight} onChange={e=>{setHighlight(e.target.value);}}>
+      <select aria-label="Highlight reference" value={highlight} onChange={e=>update({highlight:e.target.value})}>
         <option value="">Antibody…</option>
         {[...new Set(metrics?.flatMap(m=>m.members.map(v=>v.id)))].sort().map(n=><option key={n}>{n}</option>)}
       </select>
-      {options.length>1&&<select aria-label="Partner chain" value={partner?.id??''} onChange={e=>setChosen(e.target.value)}>
+      {options.length>1&&<select aria-label="Partner chain" value={partner?.id??''} onChange={e=>update({chosen:e.target.value})}>
         <option value="">Pair with…</option>{options.map(d=><option key={d.id} value={d.id}>{d.chain} · V{d.role}</option>)}
       </select>}
     </div>
-    <div ref={plotRoot}><MarketPlot metric={metric} marks={marks}/></div>
+    <div ref={plotRoot}><MarketPlot metric={metric} marks={marks}
+      onSelectMark={onPickComponent?i=>{if(models[i])onPickComponent(models[i].source.componentId)}:undefined}/></div>
     {rank!==undefined&&<small title="Fraction at or below this value, rounded and limited to P1–P99">{source?.label} · P{rank}</small>}
     <small>{calc?'Calculated · '+(us?'US reference':'TAP-2') :!us&&metric.metric!=='Total CDR Length'?'Reference only · requires TAP structural model':!primary?'No complete variable domain':!partner?'Select a complete partner chain':'Unavailable'}</small>
     {observed.valid&&<details className="chain-properties" open={!calc}><summary>{source?.label} · {source?.chain} · observed chain</summary>

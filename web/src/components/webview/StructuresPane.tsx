@@ -1027,7 +1027,7 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
             onClick={onToggleOverlay}
             title={`Superpose ${compareBinding.label} onto ${primaryBinding?.label ?? 'primary'}`}
           >
-            {editableComparison?'Show comparison':'Overlay'}
+            {editableComparison?(showOverlay?'Hide overlays':'Show overlays'):'Overlay'}
           </button>
         )}
       </div>

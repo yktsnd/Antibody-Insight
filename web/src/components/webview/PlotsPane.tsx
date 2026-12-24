@@ -1,3 +1,4 @@
+import {readInspectionPlot} from '../../domain/workspaceSelection';
 import { MarketReference } from '../../Market';
 import type { PanelCapture } from '../../domain/observationCard';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
@@ -32,6 +33,9 @@ import { canUseLogScale, issueDescription, shouldSuggestLogY, valueIssue, type P
 interface PlotsPaneProps {
   captureRef?: React.Ref<PanelCapture>;
   atlas?: { active: SequenceComponent; visible: string[] };
+  inspectionState?: InspectionPlotState;
+  onInspectionChange?: (state: InspectionPlotState) => void;
+  onPickComponent?: (id: string) => void;
   project: ProjectDataset;
   selectedCandidateId: string;
   selectedMetric: string;
@@ -51,6 +55,8 @@ interface PlotsPaneProps {
   onOpenReference: () => void;
   onToggleMaximize: () => void;
 }
+
+type InspectionPlotState = import('../../domain/workspaceSelection').InspectionPlotState;
 
 function shortMetricLabel(metric: string): string {
   return getMetricGlossaryEntry(metric).shortLabel;
@@ -136,25 +142,35 @@ function computeHistogramBins(values: number[], numBins = 22) {
 
 // Keep both views mounted so changing views does not discard their controls.
 export const PlotsPane: React.FC<PlotsPaneProps> = props => {
-  const [mode, setMode] = useState<'measurements' | 'reference'>(props.atlas&&props.project.inspection?.distribution&&!props.project.measurements.length?'reference':'measurements');
+  const [local, setLocal] = useState<InspectionPlotState>(()=>({
+    mode:props.atlas&&props.project.inspection?.distribution&&!props.project.measurements.length?'reference':'measurements',
+    distribution:readInspectionPlot({mode:'reference',distribution:props.project.inspection?.distribution!})?.distribution??{us:false,field:'',highlight:'',chosen:''},
+  }));
+  const inspection=props.inspectionState??local;
+  function update(next:InspectionPlotState){
+    if(!props.inspectionState)setLocal(next);
+    props.onInspectionChange?.(next);
+  }
   const measurementCapture = useRef<PanelCapture>(null);
   const referenceCapture = useRef<PanelCapture>(null);
-  const reference = !!props.atlas && mode === 'reference';
+  const reference = !!props.atlas && inspection.mode === 'reference';
   React.useImperativeHandle(props.captureRef, () => async () => {
     const capture = reference ? referenceCapture.current : measurementCapture.current;
     return capture ? capture() : { caption: 'Plot unavailable' };
   });
   return <div className="plot-mode-container">
     {props.atlas && <div className="plot-mode-switch seg-group" role="group" aria-label="Plot source">
-      <button type="button" aria-pressed={!reference} onClick={() => setMode('measurements')}>Measurements</button>
-      <button type="button" aria-pressed={reference} onClick={() => setMode('reference')}>Reference distributions</button>
+      <button type="button" aria-pressed={!reference} onClick={() => update({...inspection,mode:'measurements'})}>Measurements</button>
+      <button type="button" aria-pressed={reference} onClick={() => update({...inspection,mode:'reference'})}>Reference distributions</button>
     </div>}
     <div className={'plot-mode-body' + (reference ? ' plot-mode-hidden' : '')} inert={reference}>
       <MeasurementPlots {...props} captureRef={measurementCapture}/>
     </div>
     {props.atlas && <div className={'plot-mode-body' + (!reference ? ' plot-mode-hidden' : '')} inert={!reference}>
       <ReferencePlots project={props.project} active={props.atlas.active} visible={props.atlas.visible}
-        tap={props.tapReference} captureRef={referenceCapture} embedded/>
+        tap={props.tapReference} captureRef={referenceCapture} embedded distribution={inspection.distribution}
+        onDistribution={distribution=>update({...inspection,distribution})} onPickComponent={props.onPickComponent}
+        isMaximized={props.isMaximized} onToggleMaximize={props.onToggleMaximize}/>
     </div>}
   </div>;
 };

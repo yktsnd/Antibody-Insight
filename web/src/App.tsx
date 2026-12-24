@@ -43,7 +43,7 @@ import { projectSlot, isProjectSlot, workspaceKey } from './domain/demoMode';
 import { loadReference, openProjectFiles, projectFiles, projectOpenError } from './domain/openProject';
 import { addProject, entrySelection, loadLocalProject, saveLocalProject } from './domain/localProjectStore';
 import {
-  bookmarkPlot, resolveBookmarkPlot,
+  bookmarkPlot, resolveBookmarkPlot, readInspectionPlot, type InspectionPlotState,
   sameReference, usesReference, validPin, type ReferencePin,
   rememberWorkspaceSelection,
   restoreWorkspaceSelection,
@@ -166,6 +166,8 @@ function Workbench({pair,open,back}:{pair?:ProjectDataset;open?:(p:ProjectDatase
   // A private file opened on the local home page must never autosave over a workspace.
   const readOnly = exampleOnly || !!pair;
   const distribution=useRef<NonNullable<ProjectDataset['inspection']>['distribution']>(pair?.inspection?.distribution);
+  const [inspectionPlot,setInspectionPlot]=useState<InspectionPlotState>();
+  const differences=useRef<HTMLDetailsElement>(null);
   const saveSheet = useRef<HTMLDialogElement>(null);
   const [copyError,setCopyError]=useState('');
   const [copyBusy,setCopyBusy]=useState(false);
@@ -205,7 +207,7 @@ function Workbench({pair,open,back}:{pair?:ProjectDataset;open?:(p:ProjectDatase
   );
   const [position, changePosition] = useState<number>(project.defaultPosition);
   function setSelectedComponentId(id: string) {
-    if(!pair)setExtraIds([]);
+    if(!pair&&id!==selectedComponentId&&!visibleModels.includes(id))setExtraIds([]);
     changeComponent(id);
     setRangeAnchor(undefined);
   }
@@ -402,7 +404,7 @@ function Workbench({pair,open,back}:{pair?:ProjectDataset;open?:(p:ProjectDatase
   },[requestedOverlay,overlay,pair,fixed,moving]);
 
   const layers=useMemo(()=>{
-    if(!coordinateChain || (!pair&&!overlay))return [];
+    if(!coordinateChain || (!pair&&compareComponent&&!overlay))return [];
     const selected=new Set([activeComponent.candidateId]);
     if(overlay&&compareComponent)selected.add(compareComponent.candidateId);
     return extraIds.flatMap(id=>{
@@ -464,13 +466,14 @@ function Workbench({pair,open,back}:{pair?:ProjectDataset;open?:(p:ProjectDatase
 
   const applyProjectView = (next: ProjectDataset, view?: WorkspaceSelection) => {
     view ??= initialInspection(next);
+    setInspectionPlot(readInspectionPlot(view?.inspectionPlot));
     const extras=Array.isArray(next.sceneLayers)?next.sceneLayers.filter(id=>typeof id==='string' &&
       next.structures.some(s=>s.id===id && s.id.startsWith('atlas-'))).slice(0,4):[];
 
     if(view?.overlay)setAlignRequest(n=>n+1);
     setProjectGeneration((generation) => generation + 1);
     setSelectedComponentId(view?.componentId ?? next.defaultComponentId);
-    setExtraIds(view?.overlay && view.componentId===next.defaultComponentId && view.compareId===next.defaultCompareComponentId?extras:[]);
+    setExtraIds((view?.componentId??next.defaultComponentId)===next.defaultComponentId && (view?.compareId??next.defaultCompareComponentId??'')===(next.defaultCompareComponentId??'')?extras:[]);
     setCompareComponentId(view?.compareId ?? next.defaultCompareComponentId ?? '');
     const defaultComponent = next.components.find(c => c.id === next.defaultComponentId);
     setPosition(view?.position ?? Math.max(1, Math.min(defaultComponent?.sequence.length ?? 1, next.defaultPosition || 1)), view?.rangeAnchor);
@@ -556,10 +559,10 @@ function Workbench({pair,open,back}:{pair?:ProjectDataset;open?:(p:ProjectDatase
     if (readOnly || !projectHydrated) return;
     if (installed === undefined || preserveSavedView.current) return;
     return rememberWorkspaceSelection(project, {
-      reference: pin, showValues, showDomains, overlay,
+      reference: pin, showValues, showDomains, overlay, inspectionPlot,
       componentId: selectedComponentId, compareId: compareComponent?.id ?? '', position, rangeAnchor, scheme, plot: plotView,
     });
-  }, [projectHydrated, project, selectedComponentId, compareComponent, position, rangeAnchor, scheme, plotView, installed, pin, showValues, showDomains, overlay]);
+  }, [projectHydrated, project, selectedComponentId, compareComponent, position, rangeAnchor, scheme, plotView, installed, pin, showValues, showDomains, overlay,inspectionPlot]);
 
   const referenceIdFor = (next: SequenceComponent) =>
     referenceForComponent(project.components, activeComponent, next, compareComponent)?.id ?? '';
@@ -616,6 +619,42 @@ function Workbench({pair,open,back}:{pair?:ProjectDataset;open?:(p:ProjectDatase
     if (references.length === 1) compareWith(references[0]);
     else if (references.length) setDialog({ type: 'chooseComponent', candidate, references });
     else setStatusMessage(`No matching chain in ${candidate.label}. Comparison unchanged.`);
+  }
+
+  // A direct click supplies its own observed position. A plot click does not:
+  // transfer only a unique alignment, otherwise start at the first residue.
+  function inspectModel(id:string,pos?:number){
+    const next=project.components.find(c=>c.id===id);
+    if(!next)return;
+    if(id===activeComponent.id){if(pos)setPosition(pos);return}
+    const mapped=pos??candidatePosition(activeComponent,next,position,scheme);
+    const others=visibleModels.filter(key=>{
+      const c=project.components.find(item=>item.id===key);
+      return c && compatibleChain(next,c);
+    });
+    const partner=others.find(key=>areComponentsComparable(next,project.components.find(c=>c.id===key)!));
+    setInspectedRefSnapshot(null);
+    setSelectedComponentId(id);
+    setPosition(mapped??1);
+    setCompareComponentId(partner??'');
+    setOverlay(partner?{fixed:id,moving:partner,layout:'overlay',first:'',last:''}:undefined);
+    setExtraIds(others.filter(key=>key!==partner));
+    if(partner)setAlignRequest(n=>n+1);
+    setStatusMessage(mapped==null?'No unique match · showing start':next.label);
+  }
+  function pickMarker(id:string){
+    inspectModel(id);
+    focusPane('sequences');
+  }
+  function appendCoordinates(next:ProjectDataset){
+    if(!isProjectDataset(next)){setStatusMessage('Cannot add this structure.');return}
+    const compare=next.defaultCompareComponentId;
+    setProject(next);
+    setCompareComponentId(compare??'');
+    setExtraIds(next.sceneLayers??[]);
+    if(compare && overlay?.moving!==compare)setOverlay({fixed:activeComponent.id,moving:compare,layout:'overlay',first:'',last:''});
+    if(compare)setAlignRequest(n=>n+1);
+    focusPane(compare||next.sceneLayers?.length?'structures':'antibodies');
   }
 
   const handleSwapCompare = (alignedPosition: number) => {
@@ -854,7 +893,7 @@ function Workbench({pair,open,back}:{pair?:ProjectDataset;open?:(p:ProjectDatase
 
   const isVisible = (pane: PaneId) => {
     if (hiddenPanes.includes(pane)) return false;
-    if (maximizedPane && maximizedPane !== pane) return false;
+    // Maximizing keeps sibling panes mounted for card capture and view state.
     return true;
   };
 
@@ -1061,11 +1100,12 @@ function Workbench({pair,open,back}:{pair?:ProjectDataset;open?:(p:ProjectDatase
   }
 
   function workspaceKeys(event: KeyboardEvent) {
-    if (!projectHydrated || event.defaultPrevented || event.isComposing || dialog || cardDialog.current?.open || shortcuts.current?.open) return;
+    if (document.querySelector('dialog[open]') || !projectHydrated || event.defaultPrevented || event.isComposing || dialog || cardDialog.current?.open || shortcuts.current?.open) return;
     const target = event.target as HTMLElement;
     if (!target.closest) return;
     if (event.key === 'Escape') {
-      if (menuOpen) setMenuOpen(false);
+      if(differences.current?.open)differences.current.open=false;
+      else if (menuOpen) setMenuOpen(false);
       else if (maximizedPane) setMaximizedPane(null);
       return;
     }
@@ -1155,19 +1195,26 @@ function Workbench({pair,open,back}:{pair?:ProjectDataset;open?:(p:ProjectDatase
         {back?<button onClick={back}>Back</button>:<a href={pair?.defaultCompareComponentId ? atlasURL : '?'} className="examples-link">{pair?.defaultCompareComponentId?'Back':'Examples'}</a>}
         {pair&&open&&<PdbPanel scheme={scheme} visible={visibleModels} key={activeComponent.id} project={project} active={activeComponent} position={position} open={p=>open({...p,inspection:{scheme,distribution:distribution.current,overlay:p.defaultCompareComponentId?
           {fixed:p.defaultComponentId,moving:p.defaultCompareComponentId,layout:'overlay',first:'',last:''}:undefined}},currentInspection())}/>}
+        {!readOnly&&tab==='project'&&coordinateChain&&boundStructure(project.structures,activeComponent)?.embeddedPdb&&
+          <PdbPanel editable key={activeComponent.id} scheme={scheme} visible={visibleModels} project={project}
+            active={activeComponent} position={position} open={appendCoordinates}/>}
         {pair && !pair.defaultCompareComponentId && entries.some(e=>e.id===pair.subtitle) &&
           <a className="examples-link" href={atlasURL+'&focus=1&scheme='+scheme}>Focus view</a>}
-        {coordinatePair&&compareComponent&&<details className="sequence-changes"><summary>Differences</summary>
-          <DifferenceMap active={activeComponent} other={compareComponent} position={position} select={pos=>{setPosition(pos);setMobilePane('structures')}}/></details>}
+        {tab==='project'&&coordinatePair&&compareComponent&&<details ref={differences} className="sequence-changes"><summary>Differences</summary>
+          <DifferenceMap active={activeComponent} other={compareComponent} position={position} select={pos=>{if(differences.current)differences.current.open=false;setPosition(pos);focusPane('structures')}}/></details>}
         {readOnly&&!PUBLIC_DEMO&&<button className="edit-copy" disabled={copyBusy} onClick={()=>void editCopy()}>Edit copy</button>}
         {readOnly&&<button aria-label="Save options" onClick={()=>saveSheet.current?.showModal()}>Save</button>}
         {readOnly&&!back&& <button onClick={() => location.reload()}>Reset</button>}
         <dialog ref={saveSheet} className="shortcut-sheet inspection-save" aria-label="Save options">
-          <button onClick={()=>saveSheet.current?.close()}>Close</button>
+          <button aria-label="Close" onClick={()=>saveSheet.current?.close()}><X size={15}/></button>
           <h2>Save on this device</h2>
+          <div className="save-choices">
           <button onClick={()=>{saveSheet.current?.close();void openCard()}}>Observation card…</button>
           <button onClick={()=>{handleExportProjectJson();saveSheet.current?.close()}}>Export project JSON</button>
-          <p>Includes sequences and available coordinates. Open in local Web → Open project.</p>
+          <button onClick={()=>{handleExportFasta();saveSheet.current?.close()}}>All sequences · FASTA</button>
+          {!!project.measurements.length&&<button onClick={()=>{handleExportCsv();saveSheet.current?.close()}}>Results · CSV</button>}
+          </div>
+          <p>JSON includes sequences and coordinates. Open in local Web.</p>
           {copyError&&<p role="alert">{copyError}</p>}
         </dialog>
 
@@ -1399,7 +1446,7 @@ function Workbench({pair,open,back}:{pair?:ProjectDataset;open?:(p:ProjectDatase
             <div className={currentPane === 'antibodies' ? "workspace-slot current" : "workspace-slot"} style={{ gridColumn: maximizedPane ? '1' : '1', gridRow: maximizedPane ? '1' : '1', minWidth: 0, minHeight: 0, display: 'flex' }}>
               <PaneFrame id="antibodies" theme={theme} onMessage={setStatusMessage} onCandidate={handleSelectCandidate}>
                 {pair?<AtlasObjects project={project} active={activeComponent} visible={visibleModels}
-                  select={soloObject} toggle={toggleObject} error={sceneError||(extraIds.length!==layers.length?'One or more fits unavailable.':'')}/>:<AntibodiesPane
+                  select={soloObject} changeChain={inspectModel} toggle={toggleObject} error={sceneError||(extraIds.length!==layers.length?'One or more fits unavailable.':'')}/>:<AntibodiesPane
                   key={projectGeneration}
                   showValues={showValues}
                   setShowValues={setShowValues}
@@ -1407,6 +1454,7 @@ function Workbench({pair,open,back}:{pair?:ProjectDataset;open?:(p:ProjectDatase
                   referenceWarning={referenceWarning}
                   plotIndex={plotView?.yRow}
                   onPlotRow={(index,reference) => {
+                    setInspectionPlot(state=>state?{...state,mode:'measurements'}:undefined);
                     setSelectedMetric(project.measurements[index].metric);
                     setPlotView({xRow:-1, yRow:index, plotStyle:reference?'dist':'bar',
                       measureMode:'SD', profileScope:'tap', logX:false, logY:false, showTapOverlay:reference});
@@ -1468,10 +1516,11 @@ function Workbench({pair,open,back}:{pair?:ProjectDataset;open?:(p:ProjectDatase
                   isMaximized={maximizedPane === 'sequences'}
                   interfaceSeqPositions={interfacePositions}
                   onChangePosition={setPosition}
-                  onSelectComponent={pair?(id,pos)=>{
-                    if(id!==activeComponent.id)soloObject(id);
-                    if(pos)setPosition(pos);
-                  }:handleSelectComponent}
+                  onSelectComponent={(id,pos)=>{
+                    if(coordinateChain&&visibleModels.includes(id))inspectModel(id,pos);
+                    else if(pair)inspectModel(id,pos);
+                    else handleSelectComponent(id,pos);
+                  }}
                   onChangeCompare={pair?id=>{if(id)chooseObjects([id,...visibleModels.slice(1).filter(key=>project.components.find(c=>c.id===key)?.candidateId!==project.components.find(c=>c.id===id)?.candidateId)]);else chooseObjects([])}:id=>{setExtraIds([]);setCompareComponentId(id)}}
                   onSwapCompare={handleSwapCompare}
                   onChangeScheme={setScheme}
@@ -1507,7 +1556,9 @@ function Workbench({pair,open,back}:{pair?:ProjectDataset;open?:(p:ProjectDatase
           {isVisible('plots') && (
             <div className={currentPane === 'plots' ? "workspace-slot current" : "workspace-slot"} style={{ gridColumn: maximizedPane ? '1' : '1', gridRow: maximizedPane ? '1' : '3', minWidth: 0, minHeight: 0, display: 'flex' }}>
               <PaneFrame id="plots" theme={theme} onMessage={setStatusMessage} onCandidate={handleSelectCandidate}>
-                {pair ? <ReferencePlots onDistribution={value=>{distribution.current=value}} captureRef={capturePlot} visible={visibleModels} tap={tapReference} project={project} active={activeComponent}/> : <PlotsPane
+                {pair ? <ReferencePlots onPickComponent={pickMarker} isMaximized={maximizedPane==='plots'}
+                  onToggleMaximize={()=>setMaximizedPane(p=>p==='plots'?null:'plots')} onDistribution={value=>{distribution.current=value}} captureRef={capturePlot} visible={visibleModels} tap={tapReference} project={project} active={activeComponent}/> : <PlotsPane
+                  onPickComponent={pickMarker} inspectionState={inspectionPlot} onInspectionChange={setInspectionPlot}
                   atlas={coordinateChain?{active:activeComponent,visible:visibleModels}:undefined}
                   onOpenImport={readOnly ? undefined : () => setDialog({ type:'import' })}
                   key={projectGeneration+'-'+plotGeneration}
@@ -1913,7 +1964,7 @@ function Workbench({pair,open,back}:{pair?:ProjectDataset;open?:(p:ProjectDatase
               componentId: activeComponent.id,
               compareComponentId: compareComponent?.id,
               position, rangeAnchor, scheme,
-              metric: selectedMetric, plot: {...plot,reference:pin,showValues},
+              metric: selectedMetric, plot: {...plot,reference:pin,showValues,inspectionPlot},
               showDomains,
               showOverlay: Boolean(overlay),
               createdAt: new Date().toLocaleDateString(),
@@ -1950,6 +2001,7 @@ function Workbench({pair,open,back}:{pair?:ProjectDataset;open?:(p:ProjectDatase
           }
           if (targetProject.id !== project.id) loadProjectDataset(targetProject);
           if (bm.plot) {
+            setInspectionPlot(readInspectionPlot(bm.plot.inspectionPlot));
             setSavedPin(bm.plot.reference);
             setShowValues(bm.plot.showValues === true);
           }
