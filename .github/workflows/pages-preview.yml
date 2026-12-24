@@ -1,19 +1,32 @@
-name: Build Pages preview artifact
-
+name: Publish Web demo
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'web/**'
+      - '.github/workflows/pages-preview.yml'
+      - 'THIRD_PARTY.md'
+      - 'LICENSE'
 
 permissions:
   contents: read
 
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
 jobs:
-  preview:
+  build:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: web
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -21,11 +34,32 @@ jobs:
           cache-dependency-path: web/package-lock.json
       - run: npm ci --no-audit --no-fund
       - run: npm run lint
+      - run: npx tsx --test src/domain/webviewEngine.test.ts
       - run: npm run build
         env:
           VITE_PUBLIC_DEMO: 'true'
-      - uses: actions/upload-artifact@v4
+      - name: Check project path and include attribution
+        run: |
+          grep -q '/Antibody-Insight/assets/' dist/index.html
+          test -f dist/structures/atlas/1IGT.pdb
+          test -f dist/references/tap2-clinical-stage.aipref.json
+          cp ../LICENSE dist/LICENSE.txt
+          cp ../THIRD_PARTY.md dist/THIRD_PARTY.md
+          cp THIRD_PARTY.md dist/WEB_NOTICES.md
+          cp src/vendor/immunum/LICENSE dist/Immunum-LICENSE.txt
+      - uses: actions/upload-pages-artifact@v3
         with:
-          name: antibody-insight-pages-preview
-          path: web/dist/
-          if-no-files-found: error
+          path: web/dist
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy read-only example gallery
+        id: deployment
+        uses: actions/deploy-pages@v4

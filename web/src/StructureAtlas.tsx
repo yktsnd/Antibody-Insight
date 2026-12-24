@@ -207,7 +207,7 @@ export function StructureAtlas({id}:{id:string}){
     <header className="wv-header"><a className="brand" href="?"><img className="brand-mark" src={import.meta.env.BASE_URL+"antibody-insight.svg"} width="23" height="23" alt="" />Antibody Insight</a>
       <a href="?example=compare&plot=tap2" title="Compare C098 and C099 with 664 reference Fvs">TAP-2</a>
       <a href="?example=compare">Compare</a>
-      {!PUBLIC_DEMO && <a href="?workspace=1">My workspace</a>}
+      {PUBLIC_DEMO ? <a href="https://github.com/yktsnd/Antibody-Insight" rel="noreferrer">GitHub</a> : <a href="?workspace=1">My workspace</a>}
       <button aria-label="Toggle theme" onClick={()=>setTheme(theme==='light'?'dark':'light')}>{theme==='light'?<Moon size={15}/>:<Sun size={15}/>}</button>
     </header>
     {id&&!entry&&<p role="alert">No such bundled entry. Choose a structure below.</p>}
