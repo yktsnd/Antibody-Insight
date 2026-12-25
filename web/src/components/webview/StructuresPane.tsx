@@ -40,7 +40,12 @@ import type { OverlayView } from '../../domain/workspaceSelection';
 
 import {sceneColors,type AtlasLayer} from '../../domain/atlasScene';
 const emptyLayers:AtlasLayer[]=[];
+import {chemistry,type Feature} from '../../domain/chemistry';
+import {ChemistryPicker,type ChemistryView} from '../../ChemistryPicker';
+
 interface StructuresPaneProps {
+  chemistryView:ChemistryView;
+  onFeatures:(features:Feature[])=>void;
   layers?:AtlasLayer[];
   captureRef?: React.Ref<PanelCapture>;
   project: ProjectDataset;
@@ -154,7 +159,7 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
   onOpenStructureValues,
   onOpenImport,
   onToggleMaximize,
-  onInterfaceSeqPositionsChange,
+  chemistryView,onFeatures,onInterfaceSeqPositionsChange,
   onStructureContext,
 }) => {
   const [representation, setRepresentation] = useState<StructureRepresentation>('Cartoon');
@@ -186,6 +191,9 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
   const overlayDivRef = useRef<HTMLDivElement | null>(null);
   const primaryViewerRef = useRef<$3Dmol.GLViewer | null>(null);
   const overlayViewerRef = useRef<$3Dmol.GLViewer | null>(null);
+  const cachedModels=useRef<string[]>([]);
+  const surfaceCache=useRef<{key:string;contacts:unknown;scores:unknown}|null>(null);
+  const lastFeature=useRef<Feature|undefined>(undefined);
   const sceneRef = useRef<{ id: string; text: string; assembly: boolean } | null>(null);
   const cameraMode = useRef<'assembly' | 'chain' | 'residue'>('chain');
   useEffect(() => () => {
@@ -303,6 +311,22 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
       unobservedSeqPositions: Array.from({length:component.sequence.length}, (_, i) => i + 1).filter(p => !forward.has(p))};
   }, [primaryMapping, parsedPrimary, primaryBinding, component.sequence]);
 
+  const features=useMemo(()=>primaryPdbText&&primaryBinding&&parsedPrimary?.modelCount===1
+    ?chemistry(primaryPdbText,primaryBinding.chain,analysisMapping):[],[primaryPdbText,primaryBinding,analysisMapping,parsedPrimary]);
+  const chooseFeature=chemistryView.choose;
+  const requestedFeature=useRef(new URLSearchParams(location.search).get('feature'));
+  useEffect(()=>{
+    onFeatures(features);
+    const code=requestedFeature.current;
+    const i=code&&/^[A-Z0-9]{1,5}$/.test(code)
+      ?features.findIndex(f=>f.positions.length&&f.label.endsWith(' · '+code)):-1;
+    chooseFeature(i);
+    if(i>=0){
+      requestedFeature.current=null;
+      onChangePositionRef.current(features[i].positions[0]);
+    }
+  },[features,onFeatures,chooseFeature]);
+  const feature=features===chemistryView.features?features[chemistryView.selected]:undefined;
   const partnerOptions = useMemo(() => {
     if (!primaryBinding || !parsedPrimary || parsedPrimary.modelCount !== 1) return [];
     const available = (chain: string) => chain !== primaryBinding.chain && Boolean(parsedPrimary.residuesByChain[chain]?.length);
@@ -323,8 +347,14 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
 
   const contact=contactOptions(component,primaryBinding?.chain??'',
     parsedPrimary?.modelCount===1?parsedPrimary.chains:[],primaryBinding?.partnerChain);
+  // A deposited light/heavy pair is not a target, regardless of author letters.
+  if(!contact.known){
+    const label=(chain:string)=>project.components.find(c=>c.candidateId===component.candidateId&&c.id===component.candidateId+'-'+chain)?.label??'';
+    const ab=(name:string)=>/\b(heavy|light)\s+chain\b/i.test(name);
+    contact.options=contact.options.filter(o=>!(ab(component.label)&&ab(label(o.id))));
+  }
   const contactChain=contact.automatic?contact.options[0].id:contact.options.find(o=>o.id===selectedContact)?.id;
-  const contactLabel=contact.reverse?'Antibody':'Antigen';
+  const contactLabel=!contact.known?'Contacts':contact.reverse?'Antibody':'Antigen';
 
   // Score original coordinates off the UI thread. Each result belongs to one
   // model and chain, even when multiple files reuse the same author numbers.
@@ -555,10 +585,20 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
     if (!sameScene) cameraMode.current = showAssembly ? 'assembly' : 'chain';
     sceneRef.current = { id: primaryBinding.id, text: primaryPdbText, assembly: showAssembly };
     viewer.setBackgroundColor(bgHex, 1.0);
-    viewer.clear();
-    viewer.removeAllSurfaces();
-
-    viewer.addModel(primaryPdbText, 'pdb');
+    const models=[primaryPdbText];
+    if(showOverlay&&compLayout==='overlay'&&superposition)models.push(superposition.transformedPdb);
+    models.push(...layers.map(l=>l.pdb));
+    const reuse=previous&&models.length===cachedModels.current.length&&models.every((m,i)=>cachedModels.current[i]===m);
+    if(!reuse){
+      viewer.clear();
+      cachedModels.current=models;
+      surfaceCache.current=null;
+      for(const text of models)viewer.addModel(text,'pdb');
+    }
+    // Leave the triangulated surface and camera intact on selection changes.
+    viewer.removeAllLabels();
+    viewer.removeAllShapes();
+    viewer.setStyle({model:0},{});
 
     // Helper for style object
     const buildRepStyle = (
@@ -608,10 +648,20 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
       );
     }
 
-    let cancelled=false;
+    const surfaceKey=JSON.stringify([primaryBinding.id,primaryBinding.chain,showAssembly,colorMode,
+      isAtlas?sceneColors[0]:candidateColor(component.candidateId),contactChain]);
+    const oldSurface=surfaceCache.current;
+    const rebuild=surface&&(!oldSurface||oldSurface.key!==surfaceKey||oldSurface.contacts!==contacts||
+      oldSurface.scores!==(colorMode==='sap'?scores:null));
+    if(oldSurface&&(!surface||rebuild)){
+      viewer.removeAllSurfaces();
+      surfaceCache.current=null;
+    }
     const activeKeys=new Set(contacts?.map(c=>c.resiKey));
     const otherKeys=new Set(contacts?.map(c=>c.partnerResiKey));
-    if (surface) {
+    if (rebuild) {
+      const job={key:surfaceKey,contacts,scores:colorMode==='sap'?scores:null};
+      surfaceCache.current=job;
       const colorfunc=(atom:$3Dmol.AtomSpec)=>{
         if(atom.chain===primaryBinding.chain&&activeKeys.has(atomResidueKey(atom)))return '#0ea5e9';
         if(atom.chain===contactChain&&otherKeys.has(atomResidueKey(atom)))return '#f59e0b';
@@ -624,14 +674,13 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
       try {
         const style={opacity:0.58,colorfunc};
         Promise.resolve(viewer.addSurface($3Dmol.SurfaceType.SES,style,selection))
-          .then(()=>{if(!cancelled)setSurfaceState('ready')})
-          .catch(()=>{if(!cancelled)setSurfaceState('failed')});
+          .then(()=>{if(surfaceCache.current===job)setSurfaceState('ready')})
+          .catch(()=>{if(surfaceCache.current===job)setSurfaceState('failed')});
       } catch {setSurfaceState('failed')}
     }
 
     // Highlight overlay model inside same viewer when compLayout === 'overlay'
     if (showOverlay && compLayout === 'overlay' && superposition) {
-      viewer.addModel(superposition.transformedPdb, 'pdb');
       viewer.setStyle({ model: 1 }, showAssembly ? modelStyle(1,'#dca675',0.52) : {});
       viewer.setStyle(
         { model: 1, chain: compareBinding?.chain },
@@ -640,7 +689,7 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
     }
 
     for(const [i,layer] of layers.entries()){
-      const extra=viewer.addModel(layer.pdb,'pdb');
+      const extra=viewer.getModel(models.length-layers.length+i);
       extra.setStyle({},showAssembly?modelStyle(i+2,layer.color,0.32):{});
       extra.setStyle({chain:layer.chain},modelStyle(i+2,layer.color,0.86));
     }
@@ -734,8 +783,28 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
       });
     }
 
+    const featureAtoms=feature&&new Set(feature.keys);
+    const featureSelection={model:0,predicate:(atom:$3Dmol.AtomSpec)=>
+      !!featureAtoms?.has(atom.chain+':'+atomResidueKey(atom))};
+    if(feature){
+      const points=new Map(viewer.selectedAtoms(featureSelection).map(a=>
+        [a.chain+':'+atomResidueKey(a)+':'+a.atom?.trim(),{x:a.x!,y:a.y!,z:a.z!}]));
+      const ss=feature.kind==='SS';
+      const bonds=ss?[feature.keys.map(k=>k+':SG')]:feature.bonds;
+      for(const [a,b] of bonds){
+        const start=points.get(a),end=points.get(b);
+        if(start&&end)viewer.addCylinder({start,end,radius:0.16,color:ss?'#eab308':'#14b8a6'});
+      }
+      viewer.addStyle(featureSelection,{stick:{radius:0.23,colorfunc:byElement},sphere:{scale:0.21,colorfunc:byElement}});
+    }
     viewer.resize();
-    if (cameraMode.current === 'residue' && activeResiKey) {
+    const focusFeature=feature&&feature!==lastFeature.current;
+    lastFeature.current=feature;
+    if(focusFeature){
+      cameraMode.current='chain';
+      viewer.zoomTo(featureSelection);
+      viewer.zoom(0.67);
+    } else if (cameraMode.current === 'residue' && activeResiKey) {
       viewer.zoomTo(residueSelection(primaryBinding.chain, activeResiKey));
     } else if (savedView) {
       viewer.setView(savedView);
@@ -747,9 +816,8 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
       if(showAssembly&&container.clientWidth<container.clientHeight)viewer.zoom(Math.max(.45,container.clientWidth/container.clientHeight));
     }
     viewer.render();
-    return ()=>{cancelled=true};
   }, [
-    surface,contactChain,
+    feature,surface,contactChain,
     primaryPdbText,
     primaryBinding,
     representation,
@@ -1029,12 +1097,13 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
           </button>
         </div>
       </div>
+      <ChemistryPicker view={chemistryView} jump={onChangePosition}/>
       <div className="analysis-controls" role="group" aria-label="Structure analysis">
         <div className="seg-group">
           {contact.options.length>0&&!contact.automatic&&
             <select aria-label={contactLabel+' chain'} value={contactChain??''}
               onChange={e=>{setSelectedContact(e.target.value);setContacts(null)}}>
-              <option value="">{contactLabel}…</option>
+              <option value="">{contact.known?contactLabel:'Chain'}…</option>
               {contact.options.map(o=><option key={o.id} value={o.id}>{o.label}</option>)}
             </select>}
           {contactChain && (

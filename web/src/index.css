@@ -1988,3 +1988,9 @@ body.pane-window.wv-shell { margin: 0; height: 100dvh; padding: 6px; }
 .shortcut-sheet.observation-preview{width:min(94vw,1100px);max-width:94vw}
 .observation-preview img{display:block;width:100%;max-height:65vh;object-fit:contain;margin-block:12px}
 .observation-preview a{display:inline-block;padding:7px 14px;margin-top:10px;border-radius:5px;background:var(--accent);color:var(--surface);font-weight:600}
+
+.chemistry-picker{display:flex;align-items:center;flex-wrap:wrap;gap:4px;font-size:11px;flex:none;margin:2px 0}
+.chemistry-picker select{max-width:min(100%,245px);text-overflow:ellipsis}
+.chemistry-picker details{max-width:100%;overflow-wrap:anywhere;max-height:64px;overflow:auto}
+.chemistry-picker summary{cursor:pointer;color:var(--secondary)}
+.aln-res.chem-site{box-shadow:inset 0 -3px #df951d}

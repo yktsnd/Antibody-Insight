@@ -114,6 +114,9 @@ export function Market(){
         <FormatFilter rows={rows.map(r=>r.tags)} value={formats} onChange={setFormats}/>
         <label><input type="checkbox" checked={pdbOnly} onChange={e=>setPdbOnly(e.target.checked)}/> With PDB links</label>
         <span role="status">{results.length} of {all.length}</span></div>
+      {(formats.includes('ADC')||query.trim().toLowerCase()==='adc')&&<p>
+        <a href="?pdb=9YZZ&chain=H&feature=A1CZS">ADC research example · 9YZZ · Linker–payload →</a>
+      </p>}
       {!results.length&&<p>No matching product in this list. <button onClick={()=>{setQuery('');setPdbOnly(false);setFormats([])}}>Clear filters</button></p>}
       <div className="market-list">{results.map(({p,tags,sources})=><article key={['bla' in p?p.bla:p.code,p.brand,p.proper].join('/')}>
         <div><strong>{p.brand}</strong><p>{p.proper}</p>
@@ -126,6 +129,7 @@ export function Market(){
         <div>{p.names.map(n=>{
           const meta=data.links[n];
           return <div key={n}><small>{n} · {meta?.target||'Target unavailable'}</small>
+            {tags.includes('ADC')&&!!meta?.pdbs.length&&<small> · Antibody matches only</small>}
             <div className="market-links">{meta?.pdbs.length?meta.pdbs.map(id=><a key={id} href={'?pdb='+id}>{id}</a>):<small>No PDB match in this snapshot</small>}</div>
           </div>})}</div>
         {'bla' in p&&p.pathway==='351(a)'&&p.names.length===1&&names.includes(p.names[0])&&p.proper.split('-')[0].toLowerCase()===p.names[0] &&

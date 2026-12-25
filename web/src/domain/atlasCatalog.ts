@@ -20,7 +20,7 @@ export const entries: AtlasEntry[] = [
   { id:'1HIL', topic:1, title:'17/9 · Fab', resolution:'2.00', chains:fab,
     note:'One unbound Fab (A and B). This snapshot alone cannot establish induced fit.' },
   { id:'1DBJ', topic:1, title:'DB3 · Fab′', resolution:'2.70', chains:{H:'Heavy',L:'Light'},
-    note:'Protein chains of a steroid-bound Fab′. The small-molecule ligand is omitted. This is not 17/9.' },
+    note:'Steroid-bound Fab′. Inspect AE2 in the structure. This is not 17/9.' },
   { id:'1N8Z', topic:2, title:'Trastuzumab · HER2', resolution:'2.52', chains:{...fab,C:'HER2'},
     note:'Fab with the HER2 extracellular domain. The antibody Fc is not present.' },
   { id:'5JXE', topic:2, title:'Pembrolizumab · PD-1', resolution:'2.90', chains:{G:'Heavy',F:'Light',A:'PD-1'},
@@ -56,7 +56,7 @@ export function contactOptions(c:SequenceComponent,chain:string,chains:string[],
     if(reverse)return other==='H'||other==='L'?[{id,label:other+' · '+id}]:[];
     return other.startsWith('target:')?[{id,label:other.slice(7)}]:[];
   });
-  return {options,reverse,automatic:!!role&&options.length===1};
+  return {options,reverse,known:!!role,automatic:!!role&&options.length===1};
 }
 
 export function atlasRole(c: SequenceComponent) {

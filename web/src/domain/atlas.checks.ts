@@ -314,3 +314,39 @@ test('contact selector uses target roles, never infers antigen from chain count'
   assert.deepEqual(manual.options.map(o=>o.id),['C']);
   assert.equal(manual.automatic,false);
 });
+
+import {chemistry} from './chemistry';
+test('linked sugars and disulfides keep author IDs separate from observed sequence indexes',async()=>{
+  const raw=fs.readFileSync('public/structures/atlas/1IGT.pdb','utf8');
+  const {project,parsed}=await openCoordinates(new File([raw],'example.pdb'));
+  const map={resiKeyToSeqPos:new Map(parsed.residuesByChain.B.map((r,i)=>[r.resiKey,i+1])),
+    seqPosToResiKey:new Map<number,string>(),unobservedSeqPositions:[]};
+  const sites=chemistry(project.structures[0].embeddedPdb!,'B',map);
+  const glycan=sites.find(f=>f.kind==='Glycan'&&f.keys.includes('B:314'))!;
+  assert.deepEqual(glycan.positions,[298]);
+  assert.equal(glycan.keys.length,10);
+  assert.ok(glycan.bonds.some(([a,b])=>a==='B:314:ND2'&&b==='E:1:C1'));
+  assert.ok(sites.some(f=>f.kind==='SS'&&f.label==='A:214–B:128'&&f.positions.length===1));
+  assert.ok(sites.some(f=>f.kind==='SS'&&f.label==='B:22–B:92'&&f.positions.length===2));
+  assert.ok(!sites.some(f=>f.keys.includes('D:314')&&f.positions.length));
+  const fab=fs.readFileSync('public/structures/atlas/1DBJ.pdb','utf8');
+  const steroid=chemistry(fab,'H',null).find(f=>f.kind==='Ligand')!;
+  assert.match(steroid.detail,/AE2.*AETIOCHOLANOLONE/);
+  assert.deepEqual(steroid.positions,[]);
+});
+
+test('mmCIF retains extended ligand IDs and explicit links without adding residues',()=>{
+  const columns='label_entity_id group_PDB label_comp_id auth_asym_id auth_seq_id label_atom_id type_symbol label_alt_id pdbx_PDB_ins_code Cartn_x Cartn_y Cartn_z occupancy B_iso_or_equiv pdbx_PDB_model_num';
+  const keys='conn_type_id ptnr1_auth_asym_id ptnr1_auth_seq_id ptnr1_label_atom_id ptnr2_auth_asym_id ptnr2_auth_seq_id ptnr2_label_atom_id ptnr2_symmetry';
+  const cif='data_1ABC\n_entry.id 1ABC\nloop_\n'+keys.split(' ').map(k=>'_struct_conn.'+k+'\n').join('')+
+    'covale H 175 SG H 301 C75 1_555\n#\nloop_\n'+columns.split(' ').map(k=>'_atom_site.'+k+'\n').join('')+
+    '1 ATOM CYS H 175 CA C . ? 1 2 3 1 10 1\n1 ATOM CYS H 175 SG S . ? 2 2 3 1 10 1\n'+
+    '2 HETATM A1CZS H 301 C75 C . ? 3 2 3 1 10 1\n3 HETATM HOH H 401 O O . ? 4 2 3 1 10 1\n#';
+  const result=readArchiveCif('1ABC',cif);
+  assert.equal(result.project.components[0].sequence,'C');
+  const features=chemistry(result.project.structures[0].embeddedPdb!,'H',null);
+  assert.equal(features.length,1);
+  assert.deepEqual(features[0].bonds,[['H:175:SG','H:301:C75']]);
+  assert.match(features[0].label,/A1CZS/);
+  assert.deepEqual(chemistry(readArchiveCif('1ABC',cif.replace('1_555','2_555')).project.structures[0].embeddedPdb!,'H',null)[0].bonds,[]);
+});

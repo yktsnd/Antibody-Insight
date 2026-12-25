@@ -1,3 +1,8 @@
+SSBOND   1 CYS A   54    CYS A  123                          1555   1555  2.03
+SSBOND   7 CYS F   23    CYS F   92                          1555   1555  2.03
+SSBOND   8 CYS F  138    CYS F  198                          1555   1555  2.03
+SSBOND   9 CYS G   22    CYS G   96                          1555   1555  2.03
+SSBOND  10 CYS G  147    CYS G  203                          1555   1555  2.03
 ATOM      1  N   PRO A  34       3.250 -56.187   6.501  1.00 97.20           N
 ATOM      2  CA  PRO A  34       4.161 -55.157   5.992  1.00 95.69           C
 ATOM      3  C   PRO A  34       5.323 -55.750   5.202  1.00 95.86           C

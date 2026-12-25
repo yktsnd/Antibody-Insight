@@ -1,3 +1,7 @@
+SSBOND   1 CYS A   23    CYS A   88                          1555   1555  2.27
+SSBOND   2 CYS A  134    CYS A  194                          1555   1555  2.54
+SSBOND   3 CYS B   22    CYS B   92                          1555   1555  2.33
+SSBOND   4 CYS B  142    CYS B  208                          1555   1555  2.41
 ATOM      1  N   ASP A   1     -24.827  56.692  65.313  1.00 32.36           N
 ATOM      2  CA  ASP A   1     -25.588  55.647  64.671  1.00 30.24           C
 ATOM      3  C   ASP A   1     -24.955  54.410  65.251  1.00 29.51           C

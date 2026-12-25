@@ -120,6 +120,8 @@ function Directory({onPreview}:{onPreview:(f:File)=>void}) {
 
 function Explorer({entry, theme}:{entry:AtlasEntry; theme:'light'|'dark'}) {
   const [data,setData]=useState<ReturnType<typeof atlasProject>>();
+  const [features,onFeatures]=useState<import('./domain/chemistry').Feature[]>([]);
+  const [selectedFeature,choose]=useState(-1);
   const [creating,setCreating]=useState(false);
   const [failed,setFailed]=useState(false);
   const [scheme,setScheme]=useState<NumberingScheme>(new URLSearchParams(location.search).get('scheme')==='kabat'?'kabat':'imgt');
@@ -228,7 +230,7 @@ function Explorer({entry, theme}:{entry:AtlasEntry; theme:'light'|'dark'}) {
     </aside>
     <div className="atlas-viewer">
       <PaneFrame id="structures" theme={theme} onCandidate={()=>{}} onMessage={setFeedback}>
-        <StructuresPane key={chain} project={project} component={component} position={position}
+        <StructuresPane onFeatures={onFeatures} chemistryView={{features,selected:selectedFeature,choose}} key={chain} project={project} component={component} position={position}
           scheme={scheme} theme={theme} isMaximized={full} onOverlayChange={()=>{}}
           onToggleMaximize={()=>setFull(v=>!v)} onChangePosition={change} onToggleOverlay={()=>{}}
           onOpenStructureValues={()=>details.current?.showModal()} />

@@ -1,3 +1,32 @@
+HETNAM     NAG 2-ACETAMIDO-2-DEOXY-BETA-D-GLUCOPYRANOSE
+SSBOND   1 CYS C    4    CYS C   31                          1555   1555  2.03
+SSBOND   2 CYS C  140    CYS C  170                          1555   1555  2.03
+SSBOND   3 CYS C  173    CYS C  182                          1555   1555  2.04
+SSBOND   4 CYS C  177    CYS C  190                          1555   1555  2.03
+SSBOND   5 CYS C  198    CYS C  205                          1555   1555  2.03
+SSBOND   6 CYS C  202    CYS C  213                          1555   1555  2.03
+SSBOND   7 CYS C  214    CYS C  222                          1555   1555  2.03
+SSBOND   8 CYS C  218    CYS C  230                          1555   1555  2.03
+SSBOND   9 CYS C  233    CYS C  242                          1555   1555  2.04
+SSBOND  10 CYS C  246    CYS C  273                          1555   1555  2.03
+SSBOND  11 CYS C  277    CYS C  289                          1555   1555  2.03
+SSBOND  12 CYS C  293    CYS C  309                          1555   1555  2.03
+SSBOND  13 CYS C  312    CYS C  316                          1555   1555  2.03
+SSBOND  14 CYS C  320    CYS C  345                          1555   1555  2.03
+SSBOND  15 CYS C  453    CYS C  482                          1555   1555  2.03
+SSBOND  16 CYS C  489    CYS C  498                          1555   1555  2.03
+SSBOND  17 CYS C  493    CYS C  506                          1555   1555  2.03
+SSBOND  18 CYS C  509    CYS C  518                          1555   1555  2.03
+SSBOND  19 CYS C  522    CYS C  538                          1555   1555  2.03
+SSBOND  20 CYS C  541    CYS C  554                          1555   1555  2.03
+SSBOND  21 CYS C  545    CYS C  562                          1555   1555  2.03
+SSBOND  22 CYS C  565    CYS C  574                          1555   1555  2.03
+SSBOND  23 CYS C  578    CYS C  601                          1555   1555  2.03
+SSBOND  24 CYS A   23    CYS A   88                          1555   1555  2.03
+SSBOND  25 CYS A  134    CYS A  194                          1555   1555  2.01
+SSBOND  26 CYS B   22    CYS B   96                          1555   1555  2.03
+SSBOND  27 CYS B  147    CYS B  203                          1555   1555  2.03
+LINK         ND2 ASN C 237                 C1  NAG C 701     1555   1555  1.48
 ATOM      1  N   THR C   1     -16.080  31.366 -40.941  1.00103.37           N
 ATOM      2  CA  THR C   1     -15.471  31.622 -42.241  1.00 99.26           C
 ATOM      3  C   THR C   1     -16.326  32.552 -43.095  1.00 91.82           C
@@ -7761,4 +7790,18 @@ ATOM   7762  O   VAL B 218      36.850  79.690  -8.628  1.00113.89           O
 ATOM   7763  CB  VAL B 218      34.916  77.417  -7.598  1.00111.36           C
 ATOM   7764  CG1 VAL B 218      33.674  76.558  -7.571  1.00103.87           C
 ATOM   7765  CG2 VAL B 218      36.079  76.615  -8.144  1.00110.00           C
+HETATM 7767  C1  NAG C 701     -19.478  45.231 -43.676  1.00 64.97           C
+HETATM 7768  C2  NAG C 701     -20.468  44.440 -44.579  1.00 59.41           C
+HETATM 7769  C3  NAG C 701     -21.440  43.615 -43.734  1.00 66.19           C
+HETATM 7770  C4  NAG C 701     -20.680  42.713 -42.774  1.00 67.82           C
+HETATM 7771  C5  NAG C 701     -19.786  43.560 -41.878  1.00 64.40           C
+HETATM 7772  C6  NAG C 701     -18.969  42.719 -40.922  1.00 63.60           C
+HETATM 7773  C7  NAG C 701     -21.226  45.146 -46.798  1.00 50.98           C
+HETATM 7774  C8  NAG C 701     -22.029  46.140 -47.576  1.00 43.92           C
+HETATM 7775  N2  NAG C 701     -21.196  45.324 -45.474  1.00 54.56           N
+HETATM 7776  O3  NAG C 701     -22.249  42.817 -44.592  1.00 72.27           O
+HETATM 7777  O4  NAG C 701     -21.586  41.954 -41.979  1.00 60.64           O
+HETATM 7778  O5  NAG C 701     -18.861  44.312 -42.683  1.00 64.41           O
+HETATM 7779  O6  NAG C 701     -17.653  43.225 -40.755  1.00 66.50           O
+HETATM 7780  O7  NAG C 701     -20.625  44.224 -47.343  1.00 59.68           O
 END

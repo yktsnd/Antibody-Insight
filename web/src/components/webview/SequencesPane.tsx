@@ -110,7 +110,9 @@ function getAaColorClass(aa: string, mode: AaColorMode, isCdr: boolean): string 
   return 'aa-neutral';
 }
 
+import {ChemistryPicker,type ChemistryView} from '../../ChemistryPicker';
 interface SequencesPaneProps {
+  chemistryView?:ChemistryView;
   project: ProjectDataset;
   component: SequenceComponent;
   compareComponent?: SequenceComponent;
@@ -148,7 +150,7 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
   inspectedReferenceActive,
   alignRequest,
   isMaximized,
-  interfaceSeqPositions,
+  chemistryView,interfaceSeqPositions,
   onChangePosition, rangeAnchor,
   onSelectComponent,
   onChangeCompare,
@@ -427,6 +429,13 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
     return project.components.find((c) => c.id === component.linkedProteinComponentId);
   }, [project.components, component.linkedProteinComponentId]);
 
+  const siteLabels=useMemo(()=>{
+    const labels=new Map<number,string>();
+    for(const f of chemistryView?.features??[])for(const pos of f.positions){
+      labels.set(pos,[labels.get(pos),f.kind+' '+f.label].filter(Boolean).join(', '));
+    }
+    return labels;
+  },[chemistryView?.features]);
   const interfaceSet = useMemo(
     () => new Set(interfaceSeqPositions ?? []),
     [interfaceSeqPositions]
@@ -658,6 +667,7 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
           onExport={handleSaveFasta} exportLabel="Save active sequence FASTA" disabled={!component.sequence} />
       </div>
 
+      <ChemistryPicker view={chemistryView} jump={onChangePosition}/>
       {/* Primary Sequence Mode & Controls Bar */}
       <div className="strip sequence-control-bar">
         <div className="seg-group sequence-mode" role="group" aria-label="Sequence view mode">
@@ -1426,7 +1436,8 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
                         const featTag = dnaFeat ? ` · ${dnaFeat.label} (${dnaFeat.type})` : '';
                         const resiteTag =
                           resiteList && resiteList.length > 0 ? ` · Cut: ${resiteList.join(', ')}` : '';
-                        const ifaceTag = isIface ? ' · Interchain contact' : '';
+                        const siteLabel=siteLabels.get(pos);
+                        const ifaceTag = (isIface ? ' · Interchain contact' : '')+(siteLabel?' · '+siteLabel:'');
                         const showTick = pos > 0 && pos % 10 === 0;
                         const inRange = Boolean(pos && residueRange &&
                           pos >= Math.min(residueRange.anchor, residueRange.end) &&
@@ -1464,9 +1475,9 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
                                 isMotif ? 'is-motif' : ''
                               } ${isRisk ? 'is-risk' : ''} ${
                                 resiteList && resiteList.length > 0 ? 'is-resite' : ''
-                              } ${isIface ? 'is-iface' : ''}`}
+                              } ${isIface ? 'is-iface' : ''} ${siteLabel?'chem-site':''}`}
                               aria-pressed={isSelected ? 'true' : undefined}
-                              aria-label={pos ? `${queryTrackName} ${ch}${pos}${isDiff ? ', aligned difference' : ''}${inRange ? ', in selected range' : ''}` : 'Alignment gap'}
+                              aria-label={pos ? `${queryTrackName} ${ch}${pos}${siteLabel?', '+siteLabel:''}${isDiff ? ', aligned difference' : ''}${inRange ? ', in selected range' : ''}` : 'Alignment gap'}
                               title={
                                 !pos ? `${queryTrackName} · gap` : numInfo?.schemePos
                                   ? `${queryTrackName} ${ch}${pos} · ${scheme.toUpperCase()} ${numInfo.schemePos} (${numInfo.region})${ifaceTag}${deltaTag}${riskTag}`

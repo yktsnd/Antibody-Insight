@@ -67,6 +67,37 @@ function moleculeNames(lines:string[]){
   }
   return names;
 }
+// Keep deposited same-copy connectivity alongside the fixed-width coordinates.
+function links(lines:string[]){
+  const records:string[]=[];
+  let i=lines.findIndex(l=>l.startsWith('_struct_conn.'));
+  if(i<0)return records;
+  const keys:string[]=[],tokens:string[]=[];
+  while(lines[i]?.startsWith('_struct_conn.')){
+    const [key,...rest]=fields(lines[i++]);keys.push(key.slice(13));tokens.push(...rest);
+  }
+  while(lines[i]&&!/^(#|_|loop_)/.test(lines[i])){
+    if(lines[i].startsWith(';'))return records;
+    tokens.push(...fields(lines[i++]));
+  }
+  if(tokens.length%keys.length)return records;
+  for(let j=0;j<tokens.length;j+=keys.length){
+    const get=(k:string)=>keys.includes(k)?tokens[j+keys.indexOf(k)]:'';
+    const type=get('conn_type_id');
+    if(!/^(disulf|covale)/.test(type))continue;
+    const ends=[1,2].map(n=>{
+      const p='ptnr'+n+'_';
+      const sym=get(p+'symmetry');
+      if(sym&&sym!=='1_555')return '';
+      const ins=get('pdbx_'+p+'PDB_ins_code').replace(/^[.?]$/,'');
+      const ref=get(p+'auth_asym_id')+':'+get(p+'auth_seq_id')+ins;
+      return /^[a-zA-Z0-9]:-?\d+[a-zA-Z]?$/.test(ref)?ref:'';
+    });
+    const atoms=[get('ptnr1_label_atom_id'),get('ptnr2_label_atom_id')];
+    if(ends.every(Boolean))records.push('REMARK 950 '+(type==='disulf'?'SS':'LINK')+' '+[...ends,...atoms].join(' '));
+  }
+  return records;
+}
 export function readArchiveCif(id:string,text:string){
   const lines=text.split(/\r?\n/);
   const first=lines.findIndex(x=>x.trimStart().startsWith('_atom_site.'));
@@ -78,6 +109,8 @@ export function readArchiveCif(id:string,text:string){
   while(lines[i]?.trimStart().startsWith('_atom_site.'))columns.push(lines[i++].trim().slice(11));
   const index=(name:string)=>columns.indexOf(name);
   const names=moleculeNames(lines);
+  const longCodes=new Set<string>();
+  const hetNames=new Map<string,string>();
   const output:string[]=[], chains:Record<string,string>={};
   const seen=new Map<string,string>();
   let model='',ensemble=false,modified=false;
@@ -89,26 +122,31 @@ export function readArchiveCif(id:string,text:string){
     if(tokens.length!==columns.length)throw Error(unsupported);
     const val=(key:string)=>tokens[index(key)]??'';
     const record=val('group_PDB'), res=val('label_comp_id');
-    if(record!=='ATOM' && !(record==='HETATM' && res==='MSE'))continue;
+    const extra=record==='HETATM'&&res!=='MSE';
+    if(record!=='ATOM'&&record!=='HETATM'||['HOH','DOD','WAT'].includes(res))continue;
+    if(extra&&!/^[A-Za-z0-9]{1,5}$/.test(res)){modified=true;continue}
     if(!model)model=val('pdbx_PDB_model_num');
     if(model!==val('pdbx_PDB_model_num')){ensemble=true;break}
-    if(!/^(ALA|ARG|ASN|ASP|CYS|GLN|GLU|GLY|HIS|ILE|LEU|LYS|MET|PHE|PRO|SER|THR|TRP|TYR|VAL|MSE)$/.test(res)){
+    if(!extra&&!/^(ALA|ARG|ASN|ASP|CYS|GLN|GLU|GLY|HIS|ILE|LEU|LYS|MET|PHE|PRO|SER|THR|TRP|TYR|VAL|MSE)$/.test(res)){
       modified=true;continue;
     }
     const chain=val('auth_asym_id'),pos=val('auth_seq_id'),atom=val('label_atom_id'),element=val('type_symbol');
     const alt=val('label_alt_id').replace(/^[.?]$/,' '),ins=val('pdbx_PDB_ins_code').replace(/^[.?]$/,' ');
+    if(extra&&(!/^[A-Za-z0-9]$/.test(chain)||pos.length>4||!/^[A-Za-z0-9'*+-]{1,4}$/.test(atom))){modified=true;continue}
     if(!/^[A-Za-z0-9]$/.test(chain))throw Error('Multi-character author chain IDs cannot be displayed safely. Open the original at RCSB.');
-    if(!/^-?\d+$/.test(pos)||pos.length>4||!/^[A-Za-z0-9]{1,4}$/.test(atom)||!/^[A-Za-z]{1,2}$/.test(element)||
+    if(!/^-?\d+$/.test(pos)||pos.length>4||!/^[A-Za-z0-9'*+-]{1,4}$/.test(atom)||!/^[A-Za-z]{1,2}$/.test(element)||
        !/^[ A-Za-z0-9]$/.test(ins)||!/^[ A-Za-z0-9]$/.test(alt))throw Error(unsupported);
     const key=chain+':'+pos+ins;
+    if(extra&&res.length>3)longCodes.add('REMARK 951 '+key.trim()+' '+res);
     const source=val('label_asym_id')+':'+val('label_seq_id')+':'+res;
     if(seen.has(key)&&seen.get(key)!==source)throw Error('Ambiguous author residue IDs. Open the original at RCSB.');
     seen.set(key,source);
-    if(atom==='CA')chains[chain]=names.get(val('label_entity_id'))??'Protein';
+    if(extra&&names.has(val('label_entity_id')))hetNames.set(res,names.get(val('label_entity_id'))!);
+    if(!extra&&atom==='CA')chains[chain]=names.get(val('label_entity_id'))??'Protein';
     if(output.length>=99999)throw Error(large);
     const xyz=['Cartn_x','Cartn_y','Cartn_z'].map(k=>numberField(val(k),8,3)).join('');
     const name=atom.length===4||element.length===2?atom.padEnd(4):' '+atom.padEnd(3);
-    output.push(record.padEnd(6)+String(output.length+1).padStart(5)+' '+name+alt+res+' '+chain+pos.padStart(4)+ins+'   '+xyz+
+    output.push(record.padEnd(6)+String(output.length+1).padStart(5)+' '+name+alt+(res.length>3?'UNL':res.padStart(3))+' '+chain+pos.padStart(4)+ins+'   '+xyz+
       numberField(val('occupancy'),6,2)+numberField(val('B_iso_or_equiv'),6,2)+'          '+element.padStart(2));
   }
   if(!Object.keys(chains).length)throw Error('No supported protein chains with Cα coordinates. DNA, RNA and ligands alone cannot be shown.');
@@ -116,8 +154,9 @@ export function readArchiveCif(id:string,text:string){
   const res=Number(field('_refine.ls_d_res_high')||field('_em_3d_reconstruction.resolution'));
   const method=field('_exptl.method')||'See PDB entry';
   const entry:AtlasEntry={id,topic:-1,title:id,chains,resolution:res>0&&Number.isFinite(res)?String(res):'',
-    note:[method,ensemble?'First model only':'',modified?'Nonstandard residues or non-protein chains omitted':'','Observed protein coordinates only'].filter(Boolean).join(' · ')};
-  const pdb=output.filter(l=>Object.hasOwn(chains,l[21])).join('\n')+'\nEND\n';
+    note:[method,ensemble?'First model only':'',modified?'Some unsupported records omitted':'','Observed coordinates'].filter(Boolean).join(' · ')};
+  const pdb=[...links(lines),...longCodes,...Array.from(hetNames,([id,name])=>'REMARK 952 '+id+' '+name.slice(0,512)),
+    ...output.filter(l=>l.startsWith('HETATM')||Object.hasOwn(chains,l[21]))].join('\n')+'\nEND\n';
   return {entry,...atlasProject(entry,pdb)};
 }
 

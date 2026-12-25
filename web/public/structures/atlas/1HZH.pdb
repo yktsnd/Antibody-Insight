@@ -1,3 +1,23 @@
+HETNAM     NAG 2-ACETAMIDO-2-DEOXY-BETA-D-GLUCOPYRANOSE
+HETNAM     BMA BETA-D-MANNOPYRANOSE
+HETNAM     MAN ALPHA-D-MANNOPYRANOSE
+HETNAM     GAL BETA-D-GALACTOPYRANOSE
+HETNAM     FUC ALPHA-L-FUCOPYRANOSE
+SSBOND   1 CYS H   22    CYS H   92                          1555   1555  2.04
+SSBOND   2 CYS H  142    CYS H  208                          1555   1555  2.04
+SSBOND   3 CYS H  230    CYS L  214                          1555   1555  2.03
+SSBOND   4 CYS H  239    CYS K  239                          1555   1555  2.05
+SSBOND   5 CYS H  274    CYS H  340                          1555   1555  2.03
+SSBOND   6 CYS H  390    CYS H  456                          1555   1555  2.03
+SSBOND   7 CYS K   22    CYS K   92                          1555   1555  2.02
+SSBOND   8 CYS K  142    CYS K  208                          1555   1555  2.03
+SSBOND   9 CYS K  230    CYS M  214                          1555   1555  2.03
+SSBOND  10 CYS K  274    CYS K  340                          1555   1555  2.04
+SSBOND  11 CYS K  390    CYS K  456                          1555   1555  2.03
+SSBOND  12 CYS L   23    CYS L   88                          1555   1555  2.04
+SSBOND  13 CYS L  134    CYS L  194                          1555   1555  2.03
+SSBOND  14 CYS M   23    CYS M   88                          1555   1555  2.05
+SSBOND  15 CYS M  134    CYS M  194                          1555   1555  2.03
 ATOM      1  N   GLN H   1     106.670 138.421 203.253  1.00114.51           N
 ATOM      2  CA  GLN H   1     106.686 138.107 201.795  1.00114.44           C
 ATOM      3  C   GLN H   1     107.546 136.866 201.553  1.00114.40           C

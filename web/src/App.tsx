@@ -223,6 +223,9 @@ function Workbench({pair,open,back}:{pair?:ProjectDataset;open?:(p:ProjectDatase
   const [requestedOverlay, setOverlay] = useState<OverlayView|undefined>(()=>pair?.inspection?initialInspection(pair)?.overlay:pair?.defaultCompareComponentId ? {
     fixed:pair.defaultComponentId,moving:pair.defaultCompareComponentId!,layout:'overlay',first:'',last:''
   }:undefined);
+  const [featureSet,setFeatureSet]=useState<import('./domain/chemistry').Feature[]>([]);
+  const [selectedFeature,chooseFeature]=useState(-1);
+  const chemistryView={features:featureSet,selected:selectedFeature,choose:chooseFeature};
   const [interfacePositions, setInterfacePositions] = useState<number[]>([]);
   const [inspectedRefSnapshot, setInspectedRefSnapshot] = useState<{
     compId: string;
@@ -1529,6 +1532,7 @@ function Workbench({pair,open,back}:{pair?:ProjectDataset;open?:(p:ProjectDatase
                   showDomains={showDomains}
                   inspectedReferenceActive={Boolean(inspectedRefSnapshot)}
                   isMaximized={maximizedPane === 'sequences'}
+                  chemistryView={chemistryView}
                   interfaceSeqPositions={interfacePositions}
                   onChangePosition={setPosition}
                   onSelectComponent={(id,pos)=>{
@@ -1633,6 +1637,7 @@ function Workbench({pair,open,back}:{pair?:ProjectDataset;open?:(p:ProjectDatase
                   onToggleMaximize={() =>
                     setMaximizedPane((p) => (p === 'structures' ? null : 'structures'))
                   }
+                  chemistryView={chemistryView} onFeatures={setFeatureSet}
                   onInterfaceSeqPositionsChange={setInterfacePositions}
                   captureRef={captureStructure}
                   onStructureContext={setStructureContext}
