@@ -17,9 +17,9 @@
   <a href="../../LICENSE"><img alt="Apache 2.0" src="https://img.shields.io/badge/Code-Apache_2.0-253550"></a>
 </p>
 
-[![La estructura 1IGT en rotación y una comparación independiente de C098 y C099](../../docs/assets/tour.gif)](https://raw.githubusercontent.com/yktsnd/Antibody-Insight/main/docs/assets/antibody-insight.mp4)
+[![El enlace del conjugado en 9YZZ, la numeración IMGT y Kabat y las distribuciones TAP-2](../../docs/assets/tour.gif)](https://raw.githubusercontent.com/yktsnd/Antibody-Insight/main/docs/assets/antibody-insight.mp4)
 
-<p align="center"><a href="https://raw.githubusercontent.com/yktsnd/Antibody-Insight/main/docs/assets/antibody-insight.mp4"><strong>▶ Ver el vídeo · 20 s</strong></a>　·　<a href="../../docs/assets/cover.png">Imagen fija</a>　·　<a href="#web">Web</a>　·　<a href="#windows">Windows</a></p>
+<p align="center"><a href="https://raw.githubusercontent.com/yktsnd/Antibody-Insight/main/docs/assets/antibody-insight.mp4"><strong>▶ Ver el vídeo · 20 s</strong></a>　·　<a href="https://yktsnd.github.io/Antibody-Insight/?pdb=9YZZ&amp;chain=H&amp;feature=A1CZS">Abrir el sitio de conjugación de 9YZZ</a>　·　<a href="../../docs/assets/cover.png">Imagen fija</a>　·　<a href="#web">Web</a>　·　<a href="#windows">Windows</a></p>
 
 **[Primera versión](https://github.com/yktsnd/Antibody-Insight/releases/tag/v2026.12.24) · En desarrollo activo**
 
@@ -81,6 +81,6 @@ Windows usa `.ais` para el proyecto y `.aisnap` para la vista. La versión web u
 
 ## Fuentes y guías
 
-La animación inicial muestra [1IGT](../../web/public/structures/atlas/SOURCES.md). La comparación usa [7N3G](https://www.rcsb.org/structure/7N3G) y [7N3H](https://www.rcsb.org/structure/7N3H). El percentil TAP-2 indica la posición entre 664 Fv en desarrollo clínico. No demuestra eficacia ni explica el efecto de una sustitución.
+El vídeo comienza con el enlazador y el fármaco de [9YZZ](https://www.rcsb.org/structure/9YZZ). El ejemplo de C098 y C099 usa [7N3G](https://www.rcsb.org/structure/7N3G) y [7N3H](https://www.rcsb.org/structure/7N3H). El percentil TAP-2 indica la posición entre 664 Fv en desarrollo clínico. No demuestra eficacia ni explica el efecto de una sustitución.
 
 [Guía en inglés](../../docs/workbench.md) · [Windows](../../docs/desktop-guide.md) · [Referencias](../../examples/references/README.md) · [Verificación](../../DEVELOPMENT.md) · [Avisos](../../THIRD_PARTY.md) · [Licencia](../../LICENSE)

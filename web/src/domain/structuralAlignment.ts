@@ -62,7 +62,7 @@ export interface InterfaceContact {
   minDistanceA: number;
 }
 
-const AA3_TO_1: Record<string, string> = {
+export const AA3_TO_1: Record<string, string> = {
   ALA: 'A', ARG: 'R', ASN: 'N', ASP: 'D', CYS: 'C',
   GLN: 'Q', GLU: 'E', GLY: 'G', HIS: 'H', ILE: 'I',
   LEU: 'L', LYS: 'K', MET: 'M', PHE: 'F', PRO: 'P',

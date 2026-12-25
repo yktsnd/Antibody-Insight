@@ -17,9 +17,9 @@
   <a href="LICENSE"><img alt="Apache 2.0" src="https://img.shields.io/badge/Code-Apache_2.0-253550"></a>
 </p>
 
-[![A rotating 1IGT structure, then a separate comparison of C098 and C099 in the Web app](docs/assets/tour.gif)](https://raw.githubusercontent.com/yktsnd/Antibody-Insight/main/docs/assets/antibody-insight.mp4)
+[![Explore the 9YZZ linker–payload, IMGT and Kabat numbering, and TAP-2 distributions](docs/assets/tour.gif)](https://raw.githubusercontent.com/yktsnd/Antibody-Insight/main/docs/assets/antibody-insight.mp4)
 
-<p align="center"><a href="https://raw.githubusercontent.com/yktsnd/Antibody-Insight/main/docs/assets/antibody-insight.mp4"><strong>▶ Watch the film · 20 s</strong></a>　·　<a href="docs/assets/cover.png">Still image</a>　·　<a href="#web">Web</a>　·　<a href="#windows">Windows</a></p>
+<p align="center"><a href="https://raw.githubusercontent.com/yktsnd/Antibody-Insight/main/docs/assets/antibody-insight.mp4"><strong>▶ Watch the film · 20 s</strong></a>　·　<a href="https://yktsnd.github.io/Antibody-Insight/?pdb=9YZZ&amp;chain=H&amp;feature=A1CZS">Open 9YZZ at the attachment site</a>　·　<a href="docs/assets/cover.png">Still image</a>　·　<a href="#web">Web</a>　·　<a href="#windows">Windows</a></p>
 
 **[First release](https://github.com/yktsnd/Antibody-Insight/releases/tag/v2026.12.24) · Under active development**
 
@@ -81,6 +81,6 @@ Use `.ais` for a desktop project and `.aisnap` for a view. Web uses JSON and `.a
 
 ## Evidence and guides
 
-The opening animation traces the backbone of [1IGT](web/public/structures/atlas/SOURCES.md). The comparison uses [7N3G](https://www.rcsb.org/structure/7N3G) and [7N3H](https://www.rcsb.org/structure/7N3H). A TAP-2 percentile describes position among 664 clinical-stage Fvs. It cannot establish efficacy or explain the effect of a substitution.
+The film opens on the linker–payload in [9YZZ](https://www.rcsb.org/structure/9YZZ). The separate C098/C099 walkthrough uses [7N3G](https://www.rcsb.org/structure/7N3G) and [7N3H](https://www.rcsb.org/structure/7N3H). A TAP-2 percentile describes position among 664 clinical-stage Fvs. It cannot establish efficacy or explain the effect of a substitution.
 
 [Workbench guide](docs/workbench.md) · [Desktop guide](docs/desktop-guide.md) · [Reference data](examples/references/README.md) · [Verification](DEVELOPMENT.md) · [Third-party notices](THIRD_PARTY.md) · [License](LICENSE)

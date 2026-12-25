@@ -350,3 +350,24 @@ test('mmCIF retains extended ligand IDs and explicit links without adding residu
   assert.match(features[0].label,/A1CZS/);
   assert.deepEqual(chemistry(readArchiveCif('1ABC',cif.replace('1_555','2_555')).project.structures[0].embeddedPdb!,'H',null)[0].bonds,[]);
 });
+
+test('archive numbering projects across unresolved residues only with verified polymer indices',async()=>{
+  await initializeNumberingEngine(fs.readFileSync('src/vendor/immunum/immunum_bg.wasm'));
+  const project=example('1HIL');
+  const residues=parsePdbText(project.structures[0].embeddedPdb!).residuesByChain.B;
+  const scheme=['asym_id','seq_id','mon_id','pdb_strand_id'].map(k=>'_pdbx_poly_seq_scheme.'+k);
+  const atoms='label_asym_id label_seq_id label_entity_id group_PDB label_comp_id auth_asym_id auth_seq_id label_atom_id type_symbol label_alt_id pdbx_PDB_ins_code Cartn_x Cartn_y Cartn_z occupancy B_iso_or_equiv pdbx_PDB_model_num'.split(' ').map(k=>'_atom_site.'+k);
+  const data=['data_1ABC','_entry.id 1ABC','loop_',...scheme,
+    ...residues.map((r,i)=>'X '+(i+1)+' '+r.resn+' H'),'#','loop_',...atoms,
+    ...residues.flatMap((r,i)=>i===0||i===95?[]:[
+      ['X',i+1,1,'ATOM',r.resn,'H',r.resi,'CA','C','.',r.icode||'?',r.ca.x,r.ca.y,r.ca.z,1,10,1].join(' ')]),'#'].join('\n');
+  const p=readArchiveCif('1ABC',data).project;
+  const rows=atlasNumbering(p,p.components[0],'imgt');
+  assert.equal(rows.length,residues.length-2);
+  assert.equal(rows[94].schemePos,'105');
+  assert.equal(rows[94].seqPos,95);
+  assert.equal(rows[94].polymerPos,97);
+  assert.equal(atlasNumbering(p,p.components[0],'kabat')[94].schemePos,'93');
+  const invalid=readArchiveCif('1ABC',data.replace('X 97 1 ATOM','X 95 1 ATOM')).project;
+  assert.deepEqual(coordinateDomains(invalid,invalid.id),[]);
+});

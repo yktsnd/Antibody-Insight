@@ -17,9 +17,9 @@
   <a href="../../LICENSE"><img alt="Apache 2.0" src="https://img.shields.io/badge/Code-Apache_2.0-253550"></a>
 </p>
 
-[![全長抗体1IGTの回転表示と、別の例であるC098とC099の比較](../../docs/assets/tour.gif)](https://raw.githubusercontent.com/yktsnd/Antibody-Insight/main/docs/assets/antibody-insight.mp4)
+[![9YZZのリンカーと薬物の結合部位、IMGT・Kabat番号、TAP-2分布をたどる](../../docs/assets/tour.gif)](https://raw.githubusercontent.com/yktsnd/Antibody-Insight/main/docs/assets/antibody-insight.mp4)
 
-<p align="center"><a href="https://raw.githubusercontent.com/yktsnd/Antibody-Insight/main/docs/assets/antibody-insight.mp4"><strong>▶ 動画 · 20秒</strong></a>　·　<a href="../../docs/assets/cover.png">静止画</a>　·　<a href="#web">Web</a>　·　<a href="#windows">Windows</a></p>
+<p align="center"><a href="https://raw.githubusercontent.com/yktsnd/Antibody-Insight/main/docs/assets/antibody-insight.mp4"><strong>▶ 動画 · 20秒</strong></a>　·　<a href="https://yktsnd.github.io/Antibody-Insight/?pdb=9YZZ&amp;chain=H&amp;feature=A1CZS">9YZZの結合部位を開く</a>　·　<a href="../../docs/assets/cover.png">静止画</a>　·　<a href="#web">Web</a>　·　<a href="#windows">Windows</a></p>
 
 **[初版](https://github.com/yktsnd/Antibody-Insight/releases/tag/v2026.12.24) · 現在も開発中です**
 
@@ -81,6 +81,6 @@ Windows版の案件は `.ais`、表示は `.aisnap` です。Web版はJSONと `.
 
 ## 出典とガイド
 
-動画の冒頭は[1IGTの主鎖](../../web/public/structures/atlas/SOURCES.md)、比較例は[7N3G](https://www.rcsb.org/structure/7N3G)と[7N3H](https://www.rcsb.org/structure/7N3H)です。TAP-2のパーセンタイルは臨床開発段階の664件のFvの中での位置を表します。薬効や置換の影響は判断できません。
+動画の冒頭は[9YZZ](https://www.rcsb.org/structure/9YZZ)のリンカー・薬物部分です。別のC098/C099比較例は[7N3G](https://www.rcsb.org/structure/7N3G)と[7N3H](https://www.rcsb.org/structure/7N3H)です。TAP-2のパーセンタイルは臨床開発段階の664件のFvの中での位置を表します。薬効や置換の影響は判断できません。
 
 [操作ガイド（英語）](../../docs/workbench.md) · [Windows版（英語）](../../docs/desktop-guide.md) · [参照データ](../../examples/references/README.md) · [開発記録](../../docs/ja/DEVELOPMENT.md) · [第三者の権利表記](../../THIRD_PARTY.md) · [ライセンス](../../LICENSE)

@@ -319,3 +319,10 @@
 .diff-map footer button{min-width:38px}
 .inspection-save a{color:var(--accent);padding:8px 0}
 @media(max-width:480px){.wv-shell .structure-controls .seg-group button{padding-inline:5px}.wv-shell .structure-controls select{max-width:124px}.sequence-changes .diff-map{top:72px}}
+
+.tap-five{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:3px;margin-bottom:7px;font-variant-numeric:tabular-nums}
+.tap-five span{grid-column:1/-1;font-size:11px;color:var(--secondary)}
+.tap-five button{display:grid;justify-content:center;text-align:center;padding:3px 0;font-size:11px;min-width:0}
+.tap-five button[aria-pressed=true]{border-color:var(--accent);color:var(--accent)}
+.tap-five b{font-weight:500;white-space:nowrap}
+.aln-col[data-missing]{border-left:2px dashed #dc8829}

@@ -308,13 +308,13 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
     () => {
       if (component.kind !== 'AA') return [];
       if (!isAtlas) return detectSequenceLiabilities(component.sequence, component.chainRole, scheme);
-      // atlasNumbering only assigns complete, coordinate-contiguous variable
-      // domains. Require every motif residue to belong to that domain.
+      // Never report a sequence motif across a missing segment.
       const first = numbered.find(r => r.chain && r.region !== 'Unassigned');
       if (!first?.chain) return [];
       const positions = new Set(numbered.filter(r => r.chain === first.chain && r.domainIndex === first.domainIndex && r.region !== 'Unassigned').map(r => r.seqPos));
       return detectSequenceLiabilities(component.sequence, first.chain === 'H' ? 'H' : 'L', scheme)
-        .filter(hit => Array.from({ length: hit.endPos - hit.startPos + 1 }, (_, i) => hit.startPos + i).every(p => positions.has(p)));
+        .filter(hit => Array.from({ length: hit.endPos - hit.startPos + 1 }, (_, i) => hit.startPos + i).every(p => positions.has(p)&&
+          (p===hit.startPos||!numbered[p-1].polymerPos||numbered[p-1].polymerPos===Number(numbered[p-2].polymerPos)+1)));
     },
     [component.kind, component.sequence, component.chainRole, scheme, isAtlas, numbered]
   );
@@ -1436,8 +1436,10 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
                         const featTag = dnaFeat ? ` · ${dnaFeat.label} (${dnaFeat.type})` : '';
                         const resiteTag =
                           resiteList && resiteList.length > 0 ? ` · Cut: ${resiteList.join(', ')}` : '';
+                        const gapBefore=pos>1&&numInfo?.polymerPos&&numbered[pos-2]?.polymerPos
+                          ?numInfo.polymerPos-numbered[pos-2].polymerPos!-1:0;
                         const siteLabel=siteLabels.get(pos);
-                        const ifaceTag = (isIface ? ' · Interchain contact' : '')+(siteLabel?' · '+siteLabel:'');
+                        const ifaceTag = (gapBefore>0?' · '+gapBefore+' unobserved before':'')+(isIface ? ' · Interchain contact' : '')+(siteLabel?' · '+siteLabel:'');
                         const showTick = pos > 0 && pos % 10 === 0;
                         const inRange = Boolean(pos && residueRange &&
                           pos >= Math.min(residueRange.anchor, residueRange.end) &&
@@ -1447,6 +1449,7 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
                           <div
                             key={column}
                             data-column={column + 1}
+                            data-missing={gapBefore>0?gapBefore:undefined}
                             data-pos={pos || undefined}
                             style={gapFocus === column ? { outline: '2px solid var(--pick)' } : undefined}
                             className={`aln-col ${isSelected ? 'is-selected' : ''} ${

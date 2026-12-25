@@ -11,15 +11,15 @@ export function ChemistryPicker({view,jump}:{view?:ChemistryView;jump:(n:number)
   const {features,selected,choose}=view;
   const current=features[selected];
   return <div className="chemistry-picker">
-    <select aria-label="Structure features" value={selected} onChange={e=>{
+    <select aria-label="Modification" title="Modification" value={selected} onChange={e=>{
       const i=Number(e.target.value);
       choose(i);
       const pos=features[i]?.positions[0];
       if(pos)jump(pos);
     }}>
-      <option value={-1}>{[...new Set(features.map(f=>f.kind))].join(' · ')}</option>
+      <option value={-1}>Modification</option>
       {(['Linker–payload','Glycan','Modification','Ligand','SS'] as const).map(kind=>
-        features.some(f=>f.kind===kind)&&<optgroup key={kind} label={kind}>
+        features.some(f=>f.kind===kind)&&<optgroup key={kind} label={kind==='SS'?'Disulfide (SS)':kind==='Modification'?'Other modifications':kind}>
           {features.map((f,i)=>f.kind===kind&&<option key={i} value={i}>{kind} · {f.label}</option>)}
         </optgroup>)}
     </select>

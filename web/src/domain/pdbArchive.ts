@@ -1,3 +1,4 @@
+import { AA3_TO_1 } from './structuralAlignment';
 import { atlasProject, entries } from './atlas';
 import type { AtlasEntry } from './atlasCatalog';
 
@@ -98,6 +99,31 @@ function links(lines:string[]){
   }
   return records;
 }
+// Preserve the deposited polymer and the explicit observed-to-polymer index.
+function polymers(lines:string[],observed:Map<string,Map<string,number>>){
+  let i=lines.findIndex(l=>l.startsWith('_pdbx_poly_seq_scheme.'));
+  if(i<0)return [];
+  const keys:string[]=[];
+  while(lines[i]?.startsWith('_pdbx_poly_seq_scheme.'))keys.push(lines[i++].trim().split('.')[1]);
+  const chains=new Map<string,{seq:string;asym:string;invalid:boolean}>();
+  for(;i<lines.length&&!/^(#|loop_|_)/.test(lines[i]);i++){
+    const values=fields(lines[i]);
+    if(values.length!==keys.length)return [];
+    const get=(k:string)=>values[keys.indexOf(k)];
+    const chain=get('pdb_strand_id'),asym=get('asym_id');
+    if(!observed.has(chain))continue;
+    const row=chains.get(chain)??{seq:'',asym,invalid:false};
+    const aa=AA3_TO_1[get('mon_id')];
+    if(!aa||row.asym!==asym||Number(get('seq_id'))!==row.seq.length+1)row.invalid=true;
+    row.seq+=aa??'X';
+    chains.set(chain,row);
+  }
+  return [...chains].flatMap(([id,row])=>{
+    const map=observed.get(id)!;
+    if(row.invalid||row.seq.length>4096||[...map.keys()].some(k=>!k.startsWith(row.asym+':')))return [];
+    return ['REMARK 953 '+id+' '+row.seq+' '+[...map].map(([k,n])=>k.split(':')[1]+'='+n).join(',')];
+  });
+}
 export function readArchiveCif(id:string,text:string){
   const lines=text.split(/\r?\n/);
   const first=lines.findIndex(x=>x.trimStart().startsWith('_atom_site.'));
@@ -109,6 +135,7 @@ export function readArchiveCif(id:string,text:string){
   while(lines[i]?.trimStart().startsWith('_atom_site.'))columns.push(lines[i++].trim().slice(11));
   const index=(name:string)=>columns.indexOf(name);
   const names=moleculeNames(lines);
+  const observed=new Map<string,Map<string,number>>();
   const longCodes=new Set<string>();
   const hetNames=new Map<string,string>();
   const output:string[]=[], chains:Record<string,string>={};
@@ -142,7 +169,11 @@ export function readArchiveCif(id:string,text:string){
     if(seen.has(key)&&seen.get(key)!==source)throw Error('Ambiguous author residue IDs. Open the original at RCSB.');
     seen.set(key,source);
     if(extra&&names.has(val('label_entity_id')))hetNames.set(res,names.get(val('label_entity_id'))!);
-    if(!extra&&atom==='CA')chains[chain]=names.get(val('label_entity_id'))??'Protein';
+    if(!extra&&atom==='CA'){
+      chains[chain]=names.get(val('label_entity_id'))??'Protein';
+      if(!observed.has(chain))observed.set(chain,new Map());
+      observed.get(chain)!.set(val('label_asym_id')+':'+pos+ins.trim(),Number(val('label_seq_id')));
+    }
     if(output.length>=99999)throw Error(large);
     const xyz=['Cartn_x','Cartn_y','Cartn_z'].map(k=>numberField(val(k),8,3)).join('');
     const name=atom.length===4||element.length===2?atom.padEnd(4):' '+atom.padEnd(3);
@@ -155,7 +186,7 @@ export function readArchiveCif(id:string,text:string){
   const method=field('_exptl.method')||'See PDB entry';
   const entry:AtlasEntry={id,topic:-1,title:id,chains,resolution:res>0&&Number.isFinite(res)?String(res):'',
     note:[method,ensemble?'First model only':'',modified?'Some unsupported records omitted':'','Observed coordinates'].filter(Boolean).join(' · ')};
-  const pdb=[...links(lines),...longCodes,...Array.from(hetNames,([id,name])=>'REMARK 952 '+id+' '+name.slice(0,512)),
+  const pdb=[...polymers(lines,observed),...links(lines),...longCodes,...Array.from(hetNames,([id,name])=>'REMARK 952 '+id+' '+name.slice(0,512)),
     ...output.filter(l=>l.startsWith('HETATM')||Object.hasOwn(chains,l[21]))].join('\n')+'\nEND\n';
   return {entry,...atlasProject(entry,pdb)};
 }

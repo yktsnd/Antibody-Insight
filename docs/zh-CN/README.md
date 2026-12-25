@@ -17,9 +17,9 @@
   <a href="../../LICENSE"><img alt="Apache 2.0" src="https://img.shields.io/badge/Code-Apache_2.0-253550"></a>
 </p>
 
-[![旋转展示 1IGT 全长抗体，随后用另一个实例比较 C098 和 C099](../../docs/assets/tour.gif)](https://raw.githubusercontent.com/yktsnd/Antibody-Insight/main/docs/assets/antibody-insight.mp4)
+[![查看 9YZZ 的连接子与药物、IMGT 和 Kabat 编号以及 TAP-2 分布](../../docs/assets/tour.gif)](https://raw.githubusercontent.com/yktsnd/Antibody-Insight/main/docs/assets/antibody-insight.mp4)
 
-<p align="center"><a href="https://raw.githubusercontent.com/yktsnd/Antibody-Insight/main/docs/assets/antibody-insight.mp4"><strong>▶ 观看视频 · 20 秒</strong></a>　·　<a href="../../docs/assets/cover.png">静态图</a>　·　<a href="#web">Web</a>　·　<a href="#windows">Windows</a></p>
+<p align="center"><a href="https://raw.githubusercontent.com/yktsnd/Antibody-Insight/main/docs/assets/antibody-insight.mp4"><strong>▶ 观看视频 · 20 秒</strong></a>　·　<a href="https://yktsnd.github.io/Antibody-Insight/?pdb=9YZZ&amp;chain=H&amp;feature=A1CZS">打开 9YZZ 的偶联位点</a>　·　<a href="../../docs/assets/cover.png">静态图</a>　·　<a href="#web">Web</a>　·　<a href="#windows">Windows</a></p>
 
 **[首个版本](https://github.com/yktsnd/Antibody-Insight/releases/tag/v2026.12.24) · 持续开发中**
 
@@ -81,6 +81,6 @@ Windows 版使用 `.ais` 保存项目、`.aisnap` 保存视图。Web 版使用 J
 
 ## 数据来源与指南
 
-视频开头展示 [1IGT 的主链](../../web/public/structures/atlas/SOURCES.md)。比较示例采用 [7N3G](https://www.rcsb.org/structure/7N3G) 和 [7N3H](https://www.rcsb.org/structure/7N3H)。TAP-2 百分位数表示一个指标在 664 个处于临床开发阶段的 Fv 中的相对位置，不能据此判断疗效或推断氨基酸替换的影响。
+视频开头展示 [9YZZ](https://www.rcsb.org/structure/9YZZ) 的连接子与药物。另一个 C098/C099 比较示例采用 [7N3G](https://www.rcsb.org/structure/7N3G) 和 [7N3H](https://www.rcsb.org/structure/7N3H)。TAP-2 百分位数表示一个指标在 664 个处于临床开发阶段的 Fv 中的相对位置，不能据此判断疗效或推断氨基酸替换的影响。
 
 [操作指南（英文）](../../docs/workbench.md) · [Windows 指南](../../docs/desktop-guide.md) · [参考数据](../../examples/references/README.md) · [验证记录](../../DEVELOPMENT.md) · [第三方声明](../../THIRD_PARTY.md) · [许可证](../../LICENSE)

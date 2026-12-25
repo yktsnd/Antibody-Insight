@@ -14,8 +14,9 @@ export function atlasNumbering(project:ProjectDataset,c:SequenceComponent,scheme
   const cached=cache.get(key);
   if(cached)return cached;
   const domain=coordinateDomains(project,c.candidateId).find(d=>d.id===c.id);
-  const rows=domain?numberAntibodySequence(c.sequence,domain.role==='H'?'H':'L',scheme):[];
-  const single=rows.map(r=>r.domainIndex===0?r:{...r,schemePos:'',region:'Unassigned' as const,isCdr:false});
+  const rows=domain?numberAntibodySequence(domain.seq,domain.role==='H'?'H':'L',scheme):[];
+  const mapped=domain?.observed?domain.observed.map((n,i)=>({...rows[n-1],seqPos:i+1,polymerPos:n})):rows;
+  const single=mapped.map(r=>r.domainIndex===0?r:{...r,schemePos:'',region:'Unassigned' as const,isCdr:false});
   cache.set(key,single);
   return single;
 }

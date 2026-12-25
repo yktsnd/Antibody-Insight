@@ -50,7 +50,8 @@ export function ReferencePlots({tap,project,active,visible,captureRef,embedded=f
   const saved=project.inspection?.distribution;
   const [local,setLocal]=useState<ReferenceDistributionState>(()=>({
     us:saved?.us===true,field:typeof saved?.field==='string'?saved.field:'',
-    highlight:typeof saved?.highlight==='string'?saved.highlight:'',
+    highlight:typeof saved?.highlight==='string'?saved.highlight:
+      active.candidateId==='atlas-9YZZ'&&/trastuzumab/i.test(active.label)?'Trastuzumab':'',
     chosen:typeof saved?.chosen==='string'?saved.chosen:'',
   }));
   const {us,field,highlight,chosen}=distribution??local;
@@ -76,7 +77,7 @@ export function ReferencePlots({tap,project,active,visible,captureRef,embedded=f
   const points=models.map(({primary,partner,metrics,source,color})=>{
     const calc=metrics.find(m=>m.metric===metric?.metric&&m.unit===metric.unit&&
       (!us||(metric.conditions===m.conditions&&'source' in metric&&metric.source===m.source)));
-    const chain=metric?.metric==='Total CDR Length'?source.chain+(partner?'+'+partner.chain:''):
+    const chain=!us?source.chain+(partner?'+'+partner.chain:''):
       metric?.metric.startsWith('V'+primary?.role+' ')?source.chain:partner?.chain??source.chain;
     return {id:source.label+' · '+chain,value:calc?.value,color};
   });
@@ -92,7 +93,7 @@ export function ReferencePlots({tap,project,active,visible,captureRef,embedded=f
     if(!svg||!metric)return;
     const ns='http://www.w3.org/2000/svg';
     const out=document.createElementNS(ns,'svg');
-    const provenance=[metric.source,metric.conditions,!us?tap?.dataset.version:undefined].filter(Boolean).join(' · ');
+    const provenance=[primary?.observed?'Sequence values from deposited PDB polymer':undefined,metric.source,metric.conditions,!us?tap?.dataset.version:undefined].filter(Boolean).join(' · ');
     const lines=provenance.match(/.{1,70}(?:\s|$)|.{1,70}/g)??[];
     const height=140+(marks.length+lines.length)*16;
     out.setAttribute('xmlns',ns);out.setAttribute('viewBox','0 0 460 '+height);
@@ -114,7 +115,7 @@ export function ReferencePlots({tap,project,active,visible,captureRef,embedded=f
   }
   useImperativeHandle(captureRef,()=>async()=>{
     const caption=metric
-      ? [metric.metric,metric.unit,metric.source,metric.conditions,'n='+metric.members.length,
+      ? [metric.metric,metric.unit,primary?.observed?'PDB polymer sequence':undefined,metric.source,metric.conditions,'n='+metric.members.length,
           ...points.map(p=>p.id+' · '+(p.value==null?'Unavailable':String(p.value))),
           highlight ? 'Reference marker · '+highlight+' · '+(mark?.value??'Unavailable') : undefined,
           rank===undefined?undefined:'P'+rank,
@@ -143,6 +144,17 @@ export function ReferencePlots({tap,project,active,visible,captureRef,embedded=f
         <option value="">Pair with…</option>{options.map(d=><option key={d.id} value={d.id}>{d.chain} · V{d.role}</option>)}
       </select>}
     </div>
+    {!us&&metrics&&<div className="tap-five" role="group" aria-label="TAP-2 metrics">
+      <span>{source?.label} · {primary?.observed?'PDB sequence':'Calculated'}</span>
+      {metrics.map(m=><button key={m.metric} aria-pressed={metric.metric===m.metric} title={m.metric}
+        onClick={()=>update({field:m.metric})}>
+        <b>{m.metric==='Total CDR Length'?'CDR aa':m.metric.replace('CDR-vicinity ','')}</b>
+        <strong>{own.find(v=>v.metric===m.metric&&v.unit===m.unit)?.value??'—'}</strong>
+      </button>)}
+      {highlight&&<><span>Ref · {highlight}</span>{metrics.map(m=>
+        <button key={m.metric} title={'TAP-2 reference · '+highlight+' · '+m.metric}
+          onClick={()=>update({field:m.metric})}>{m.members.find(v=>v.id===highlight)?.value??'—'}</button>)}</>}
+    </div>}
     <div ref={plotRoot}><MarketPlot metric={metric} marks={marks}
       onSelectMark={onPickComponent?i=>{if(models[i])onPickComponent(models[i].source.componentId)}:undefined}/></div>
     {rank!==undefined&&<small title="Fraction at or below this value, rounded and limited to P1–P99">{source?.label} · P{rank}</small>}

@@ -20,6 +20,7 @@ export interface NumberedResidue {
   chain?: 'H' | 'K' | 'L';
   domainIndex?: number;
   confidence?: number;
+  polymerPos?:number;
 }
 
 export interface DomainBandSummary {

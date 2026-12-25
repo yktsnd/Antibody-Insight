@@ -12,19 +12,32 @@ export function coordinateDomains(project:ProjectDataset,candidate:string){
   return bindings.flatMap(s=>{
     const c=project.components.find(v=>v.id===s.componentId);
     if(!c||atlasRole(c)?.startsWith('target:'))return [];
-    const seq=c.sequence;
+    const ca=chains[s.chain];
+    if(!ca||ca.map(r=>r.aa1).join('')!==c.sequence||s.embeddedPdb!==pdb)return [];
+    const prefix='REMARK 953 '+s.chain+' ';
+    const record=pdb.split(/\r?\n/).find(line=>line.startsWith(prefix))?.slice(prefix.length);
+    let seq=c.sequence;
+    let observed:number[]|undefined;
+    if(record){
+      const [declared,pairs]=record.split(' ');
+      if(!/^[A-Z]{1,4096}$/.test(declared)||!pairs)return [];
+      const map=new Map(pairs.split(',').map(pair=>{const [key,n]=pair.split('=');return [key,Number(n)]}));
+      if(map.size!==ca.length||pairs.split(',').length!==map.size)return [];
+      observed=ca.map(r=>map.get(r.resiKey)??0);
+      if(observed.some((n,i,a)=>!Number.isInteger(n)||n<1||declared[n-1]!==c.sequence[i]||(i>0&&n<=a[i-1])))return [];
+      seq=declared;
+    }
     const rows=numberAntibodySequence(seq,undefined,'imgt').filter(r=>r.chain);
     if(!rows.length||rows.some(r=>r.domainIndex!==0||r.chain!==rows[0].chain))return [];
     const role=rows[0].chain==='H'?'H':'L';
     const domain=getCompleteVariableDomainSequence(seq,role);
     if(!domain||domain!==rows.map(r=>r.aa).join(''))return [];
-    const ca=chains[s.chain];
-    if(!ca||ca.length!==seq.length)return [];
-    for(let i=1;i<rows.length;i++){
+    if(observed&&!observed.some(n=>n>=rows[0].seqPos&&n<=rows[rows.length-1].seqPos))return [];
+    if(!observed)for(let i=1;i<rows.length;i++){
       const a=ca[rows[i-1].seqPos-1].ca,b=ca[rows[i].seqPos-1].ca;
       if(rows[i].seqPos!==rows[i-1].seqPos+1||Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z)>4.5)return [];
     }
-    return [{id:c.id,role,chain:s.chain,seq,domain}];
+    return [{id:c.id,role,chain:s.chain,seq,domain,observed}];
   });
 }
 
