@@ -2,6 +2,14 @@
 
 [See the public CD20 comparison](cd20-tap2-walkthrough.md). This guide is for the Windows desktop app and its local `.ais` projects.
 
+## One start screen
+
+The Windows package runs the editable [Web workspace](features.md) locally in WebView2. Choose **Desktop projects · .ais** for the native file picker, Excel and SnapGene imports, the library and existing SQLite projects. Opening an .ais path directly starts that project.
+
+**Menu → Explore selected structure** opens an independent preview of the current model at the selected author chain, residue and insertion code. It needs a mapped position. The preview uses the original PDB where available or the displayed coordinates for mmCIF. It carries no measurements, project notes or edit history. Use **Edit copy** for a separate Web project. Closing the preview leaves the desktop project intact.
+
+**Menu → Explore** opens the gallery. Web projects stay in this Windows user’s WebView2 profile, separate from browser storage. Export JSON for a backup. Public PDB ID requests need a network connection.
+
 ## Keep the same target in view
 
 - **Antibodies**: expand a candidate to choose its DNA or protein component. **Columns** controls which values appear. Select a heading to plot its series, or use the adjacent arrow to sort. Select one or more cells and choose **Plot selection** to plot that range; **All candidates** clears the range. Use the candidate's **i** button for reported format and attached details. Reported sites are not automatically mapped to coordinates.
@@ -50,7 +58,7 @@ Close the desktop app before copying `.ais`. Keep any reference `.aipref.json` a
 
 ## Verify a Windows build
 
-Run these from the repository root in the Python 3.12 environment created in the [README](../README.md#windows-desktop):
+Run these from the repository root in the Python 3.12 environment created in the [README](../README.md#windows):
 
 ```powershell
 .\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
@@ -58,7 +66,7 @@ Run these from the repository root in the Python 3.12 environment created in the
 .\build.ps1
 ```
 
-For a free public preview, use `.\build.ps1 -PublicPreview`. This omits the human and mouse codon profiles pending redistribution review. The combined codon metrics calculation and CAI-based edit proposals and replay require those profiles. Keep projects that depend on these features in their original environment. The default build retains the local profiles.
+The Windows build also requires Node.js 24. Run `npm ci` in `web` before the first build. For a free public preview, use `.\build.ps1 -PublicPreview`. This omits the human and mouse codon profiles pending redistribution review. The combined codon metrics calculation and CAI-based edit proposals and replay require those profiles. Keep projects that depend on these features in their original environment. The default build retains the local profiles.
 
 The build produces `dist/AntibodyInsight/AntibodyInsight.exe` and `dist/AntibodyInsight-Windows-x64.zip`. To test the actual package rather than source, use a separate replay output directory and pass the built executable:
 

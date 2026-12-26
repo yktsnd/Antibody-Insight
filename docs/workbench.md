@@ -2,15 +2,15 @@
 
 [Home](../README.md) · [Windows](#windows-desktop) · [Web](#web-preview) · [CD20](#real-example)
 
-**Where do two candidates sit among 664 clinical-stage Fvs?** Choose **TAP-2** on the Web home screen. C098 and C099 both have a total CDR length of 46 aa. The markers share one x-coordinate. Select **Sequences** to see where the chains differ. This example has one comparable TAP-2 metric. The ten structure examples open independently.
+**Where do two candidates sit among 664 clinical-stage Fvs?** [Open the TAP-2 comparison](https://yktsnd.github.io/Antibody-Insight/?example=compare&plot=tap2). C098 and C099 both have a total CDR length of 46 aa. The markers share one x-coordinate. Select **Sequences** to see where the chains differ. This example has one comparable TAP-2 metric. The ten structure examples open independently.
 
 **Check the evidence.** In the TAP-2 example, open **Antibodies** on a phone or look at the upper-left pane on desktop. Select a metric name for conditions and sources. Its chart button opens that exact measurement context in Plots. **Candidates** returns to the list, and **Values** returns to the comparison. The pane download saves the displayed pair as a TSV with units, sample labels, sources and missing values. Percentiles apply only to compatible metrics. They describe position within the cohort.
 
-**Try it with a colleague.** Open **Antibody & target → 1N8Z**. Select **C** for HER2 or **B** for the heavy chain, move the slider and choose **Copy ID**. The copied text identifies the PDB entry, author chain and residue, including insertion codes. **Local link** reopens the selection on the same running server. On another computer, start the same preview and append the query beginning with `?` to its address.
+**Try it with a colleague.** Open [1N8Z](https://yktsnd.github.io/Antibody-Insight/?pdb=1N8Z&chain=B&focus=1) in Focus view. Select **C** for HER2 or **B** for the heavy chain, choose a residue and choose **Copy ID**. The copied text identifies the PDB entry, author chain and residue, including insertion codes. **Local link** reopens the selection on the same running server. On another computer, start the same preview and append the query beginning with `?` to its address.
 
-[View the residue screen](assets/structure-view.png) · [Therapeutic examples (CSV)](../web/public/atlas/therapeutic-examples.csv) · [Coordinate sources](../web/public/structures/atlas/SOURCES.md)
+[Open the residue viewer](https://yktsnd.github.io/Antibody-Insight/?pdb=1N8Z&chain=B&focus=1) · [Therapeutic examples (CSV)](../web/public/atlas/therapeutic-examples.csv) · [Coordinate sources](../web/public/structures/atlas/SOURCES.md)
 
-The examples contain protein coordinates only. Missing positions stay missing. A single crystal structure cannot establish motion, affinity or a clinical effect.
+The examples include selected coordinates and recorded modifications. Missing positions stay missing. A single crystal structure cannot establish motion, affinity or a clinical effect.
 
 ## Real example
 
@@ -94,17 +94,17 @@ npm ci
 npm run dev -- --host 127.0.0.1 --strictPort
 ```
 
-Open [127.0.0.1:3000](http://127.0.0.1:3000/). Open a structure or choose **Compare** for C098 / C099. Both paths use bundled data and leave the saved project alone. **Reset example** discards temporary changes. In the local build, choose [My workspace](http://127.0.0.1:3000/?workspace=1) to open your own data. **Menu → Export JSON** saves the full Web dataset, including notes, sequences and embedded structures. Only share that file with authorized recipients. **New project** and **Open JSON…** create separate local copies. Choose **My workspace** to return to the original workspace. Reloading the same dataset can restore the last selection and plots in the same browser when storage and Web Crypto are available. The Web app does not open desktop `.ais` files.
+Open [127.0.0.1:3000](http://127.0.0.1:3000/). Open a structure or [compare C098 / C099](http://127.0.0.1:3000/?example=compare&plot=tap2). Both paths use bundled data and leave the saved project alone. **Reset example** discards temporary changes. In the local build, choose [My workspace](http://127.0.0.1:3000/?workspace=1) to open your own data. **Menu → Export JSON** saves the full Web dataset, including notes, sequences and embedded structures. Only share that file with authorized recipients. **New project** and **Open JSON…** create separate local copies. Choose **My workspace** to return to the original workspace. Reloading the same dataset can restore the last selection and plots in the same browser when storage and Web Crypto are available. The Web app does not open desktop `.ais` files.
 
 **Save an observation in the local Web workspace.** Choose **Menu → Observation card…** to preview a PNG. Review the visible names, sequence, values and sources before sharing.
 
-**Start with a structure in the local Web build.** Choose a chain and residue, then **Open as new project**. Each click creates a separate browser copy with the observed coordinates. Add your files with **Import**. Reopen the copy under **Local projects** on the examples page in the same browser and site. Export JSON before clearing browser storage. The public demo stays read-only.
+**Start with a structure in the local Web build.** Choose a chain and residue, then **Edit copy** in the workspace or **Open as new project** in Focus view. Each click creates a separate browser copy with the observed coordinates. Add your files with **Import**. Reopen the copy under **Local projects** on the examples page in the same browser and site. Export JSON before clearing browser storage. The public demo stays read-only.
 
 In **My workspace**, dropping a PDB file opens the same review as the import dialog. Check the chain and choose **Experimental** or **Predicted** only when the source is known. Both are user declarations. Older local PDB imports that were automatically tagged Experimental open as **Unknown** until their source is verified. Keep the original project when moving between app versions.
 
 #### Follow a selection across panes
 
-In the bundled C098 / C099 example, select **C099 → Heavy chain → I27**. The status bar brings together IMGT 28, the linked DNA triplet at 145–147 (ATC), and experimental structure 7N3H, chain H, residue 27. A dot marks each sequence difference. Select **Surface** and **Water-repelling (KD)** to see the numeric color scale.
+In the bundled C098 / C099 example, select **C099 → Heavy chain → I27**. The status bar brings together IMGT 28, the linked DNA triplet at 145–147 (ATC), and experimental structure 7N3H, chain H, residue 27. A dot marks each sequence difference. Select **Surface** and **Hydropathy (KD)** to see the numeric color scale.
 
 To keep the current chain and position, **Shift+click** another candidate name or tap **vs**. If several chains match, choose one. The active candidate stays in place. On a phone, use the four buttons at the bottom to switch panes. Choose a metric in the table and tap a value marked **≈** to see its full stored precision.
 
@@ -114,7 +114,7 @@ Column presets use the metrics available in the current project. Hatched slots i
 
 When a positive bar is at most 5% of the largest, **Log Y** may be suggested. You choose whether to switch. The logarithmic summary view uses points to show values without implying a zero baseline. Nonpositive values or lower error bounds disable the switch.
 
-## Exploring the new controls
+## Comparing and restoring views
 
 In **Plots**, choose a compatible reference distribution and enter a temporary value in the same units to see where it falls. Clear the field to remove the marker. This input does not add a measurement to your project.
 
@@ -122,7 +122,7 @@ On Windows, press **Ctrl+K** to find a candidate, component, metric or command. 
 
 **Share view** saves a local `.aisnap` file. Open the matching project before using **Restore view**. Keep the project separately. The snapshot carries selected view fields, not notes or project records. Changed datasets and legacy v1 snapshots are rejected.
 
-[Design proposals](future/README.md) · [Illustrated concept demo](assets/demo.html) · [Desktop guide](desktop-guide.md)
+[Design proposals](future/README.md) · [Feature guide](features.md) · [Desktop guide](desktop-guide.md)
 
 ## Verification
 

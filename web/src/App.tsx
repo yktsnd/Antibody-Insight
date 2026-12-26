@@ -5,6 +5,7 @@ import {atlasNumbering} from './domain/residueInspection';
 import {AtlasObjects} from './AtlasObjects';
 import {fitLayer,sceneColors,compatibleChain} from './domain/atlasScene';
 import {ReferencePlots} from './ReferencePlots';
+import {takeSelection} from './WindowsWorkspace';
 import {openCoordinates} from './domain/localCoordinates';
 import { entries } from './domain/atlas';
 import { StructureAtlas } from './StructureAtlas';
@@ -129,6 +130,10 @@ export function App() {
   const [preview,setPreview]=useState<ProjectDataset>();
   const [history,setHistory]=useState<ProjectDataset[]>([]);
   const [notice,setNotice]=useState('');
+  useEffect(()=>{
+    if(route.get("selection")!=="1")return;
+    void takeSelection().then(p=>{if(p)setPreview(p)}).catch(e=>setNotice(String(e.message)));
+  },[]);
   async function previewFile(file:File){
     try{setPreview((await openCoordinates(file)).project);setNotice('')}
     catch(e){setNotice((e as Error).message)}

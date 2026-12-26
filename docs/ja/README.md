@@ -1,13 +1,13 @@
 <h1 align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="../../docs/assets/antibody-insight-lockup-dark.png">
-    <img width="390" src="../../docs/assets/antibody-insight-lockup-light.png" alt="Antibody Insight">
+    <source media="(prefers-color-scheme: dark)" srcset="../assets/antibody-insight-lockup-dark.png">
+    <img width="390" src="../assets/antibody-insight-lockup-light.png" alt="Antibody Insight">
   </picture>
 </h1>
-<p align="center"><a href="../../README.md">English</a> · <b>日本語</b> · <a href="../../docs/zh-CN/README.md">简体中文</a> · <a href="../../docs/zh-TW/README.md">繁體中文</a> · <a href="../../docs/pt-BR/README.md">Português (BR)</a> · <a href="../../docs/es/README.md">Español</a></p>
+<p align="center"><a href="../../README.md">English</a> · <b>日本語</b> · <a href="../zh-CN/README.md">简体中文</a> · <a href="../zh-TW/README.md">繁體中文</a> · <a href="../pt-BR/README.md">Português (BR)</a> · <a href="../es/README.md">Español</a></p>
 
-<p align="center"><strong>グラフから、立体構造の一残基へ。</strong></p>
-<p align="center"><a href="https://yktsnd.github.io/Antibody-Insight/"><strong>▶ Web版を試す</strong></a> · <a href="https://yktsnd.github.io/Antibody-Insight/?example=compare&amp;plot=tap2">TAP-2比較</a> · <a href="https://github.com/yktsnd/Antibody-Insight/releases/download/v2026.12.24/AntibodyInsight-Windows-x64.zip"><strong>Windows版 ↓</strong></a></p>
+<p align="center"><strong>抗体を、配列から立体構造まで。</strong></p>
+<p align="center"><a href="https://yktsnd.github.io/Antibody-Insight/"><strong>▶ Web版を試す</strong></a> · <a href="https://yktsnd.github.io/Antibody-Insight/?example=compare&amp;plot=tap2">TAP-2比較</a> · <a href="https://github.com/yktsnd/Antibody-Insight/releases/download/v2026.12.26/AntibodyInsight-Windows-x64.zip"><strong>Windows版 ↓</strong></a></p>
 <p align="center">
   <a href="https://github.com/yktsnd/Antibody-Insight/actions/workflows/web.yml"><img alt="Web UI CI" src="https://github.com/yktsnd/Antibody-Insight/actions/workflows/web.yml/badge.svg?branch=main"></a>
   <a href="#web"><img alt="Web • Node 24" src="https://img.shields.io/badge/Web-Node_24-007968"></a>
@@ -17,37 +17,45 @@
   <a href="../../LICENSE"><img alt="Apache 2.0" src="https://img.shields.io/badge/Code-Apache_2.0-253550"></a>
 </p>
 
-[![9YZZのリンカーと薬物の結合部位、IMGT・Kabat番号、TAP-2分布をたどる](../../docs/assets/tour.gif)](https://raw.githubusercontent.com/yktsnd/Antibody-Insight/main/docs/assets/antibody-insight.mp4)
+[![抗体を、配列から立体構造まで。](../assets/tour.gif)](https://github.com/yktsnd/Antibody-Insight/releases/download/v2026.12.26/Antibody-Insight-Explore.mp4)
 
-<p align="center"><a href="https://raw.githubusercontent.com/yktsnd/Antibody-Insight/main/docs/assets/antibody-insight.mp4"><strong>▶ 動画 · 20秒</strong></a>　·　<a href="https://yktsnd.github.io/Antibody-Insight/?pdb=9YZZ&amp;chain=H&amp;feature=A1CZS">9YZZの結合部位を開く</a>　·　<a href="../../docs/assets/cover.png">静止画</a>　·　<a href="#web">Web</a>　·　<a href="#windows">Windows</a></p>
+<p align="center"><a href="https://github.com/yktsnd/Antibody-Insight/releases/download/v2026.12.26/Antibody-Insight-Explore.mp4"><strong>▶ 動画を見る · 30秒</strong></a> · <a href="features.md">機能と操作</a> · <a href="../roadmap.md">開発予定</a></p>
 
-**[初版](https://github.com/yktsnd/Antibody-Insight/releases/tag/v2026.12.24) · 現在も開発中です**
+グラフの一点から、気になる残基へ。立体構造の原子を選べば、配列の同じ位置に戻れます。
 
-「ここが使いにくい」「こんな機能がほしい」など、改善のご提案を大募集中です。[Issue](https://github.com/yktsnd/Antibody-Insight/issues/new) または [メール](mailto:yukiti.snd@gmail.com) でお気軽にお知らせください。小さな修正や翻訳も含め、[プルリクエスト（PR）](https://github.com/yktsnd/Antibody-Insight/pulls) も大歓迎です！ 機密の研究データは含めないでください。
+## まず試す
 
-## CDRの合計は同じ。配列はどこが違う？
+| やりたいこと | 操作 |
+| --- | --- |
+| [配列を比べる](https://yktsnd.github.io/Antibody-Insight/?example=compare&plot=tap2) | C098 / C099 → Sequences → Align → IMGT / Kabat |
+| [抗原との接触を見る](https://yktsnd.github.io/Antibody-Insight/?pdb=1N8Z&chain=B) | 1N8Z → Structures → Antigen · HER2 |
+| [修飾位置を探す](https://yktsnd.github.io/Antibody-Insight/?pdb=9YZZ&chain=H&feature=A1CZS) | 9YZZ → Modification → Linker–payload |
+| [医薬品を探す](https://yktsnd.github.io/Antibody-Insight/?market=1) | Format → ADC / BsAb / VHH |
+| [観察を画像に残す](https://yktsnd.github.io/Antibody-Insight/?pdb=1IGT&chain=B) | 1IGT → Save → Observation card |
+
+**手元の資料**　[Windows](#windows) · SnapGene / Excel / mmCIF　 ·　[Web](#web) · FASTA / GenBank / CSV (local)
+
+**[機能と操作](features.md)** · [Surface / SAP / Overlay](../structure-examples.md) · [Windows](../desktop-guide.md)
+
+<details>
+<summary>CDRの合計は同じ。配列はどこが違う？</summary>
 
 TAP-2の分布で、C098とC099はどちらも**総CDR長46残基**に重なります。ひし形の点を選び、重鎖の配列を**27番**までたどると、C098は**F**、C099は**I**です。**Overlay** で2つの構造を重ねて、同じ位置を見比べてください。
 
-![同じ画面でTAP-2の分布、重鎖27番のFとI、構造の重ね合わせを確認](../../docs/assets/comparison.png)
+![同じ画面でTAP-2の分布、重鎖27番のFとI、構造の重ね合わせを確認](../assets/comparison.png)
 
-**同僚に続きを見てもらう。** 編集画面で **Menu → Export JSON** を選び、**Bookmarks & sharing… → Save Web view** で表示を保存します。受け取った人は **Open project…** で2ファイルを一緒に開けます。別案件として保存するため、元の作業に戻れます。JSONにはデータやメモも含まれます。共有範囲を確認してください。
+TAP-2の参照集団は臨床開発段階の664件のFvです。Web版では対応するVH/VLペアから総CDR長を計算します。PSH・PPC・PNC・SFvCSPは既報の参照値です。順位から薬効は判断できません。
 
-**別の問いから始める。** [全長抗体・Fab・抗原との複合体の10例](../../docs/structure-examples.md)から選べます。1N8ZではトラスツズマブとHER2の位置関係を観察できます。Windows版には[抗CD20抗体の比較例](../../docs/cd20-tap2-walkthrough.md)もあります。
-
-両方とも無料で手元のPCで動き、アカウントは不要です。画面は英語です。欠測とゼロを区別し、候補の選択は研究者に委ねます。
+</details>
 
 ## Web
 
-**[Fabの比較](https://yktsnd.github.io/Antibody-Insight/?pdb=1HIL&chain=B&residue=93&vs=1DBJ&other=H)から続ける。** Sequences → % ID で共通の番号が付いた位置の一致率、Structures → Atoms で側鎖の元素を確認できます。Save → Observation card でPNGを保存。編集するには、Save から書き出したJSONをローカルWebの Open project で開きます。ローカルWebでは Edit copy で直接複製できます。Plots で Measurements と Reference distributions を切り替えられます。JSONには配列や座標が含まれるので、共有前に確認してください。
-
-[Web版を試す](https://yktsnd.github.io/Antibody-Insight/) · [TAP-2比較](https://yktsnd.github.io/Antibody-Insight/?example=compare&plot=tap2)
-
 [米国・EU・日本の抗体医薬品](https://yktsnd.github.io/Antibody-Insight/?market=1) · [米国の参照分布15指標](https://yktsnd.github.io/Antibody-Insight/?market=properties) · [PDB 1MLC](https://yktsnd.github.io/Antibody-Insight/?pdb=1MLC)
 
-同梱10例以外の構造を開くと、ブラウザーが公開PDB IDをRCSBまたはPDBeに送ります。手元の資料の取り込みと編集にはローカル版をご利用ください。
+公開PDB IDを入力するか、手元の .pdb を1件ドロップして一時表示できます。非公開の案件にはローカルWeb版かWindows版をお使いください。 同梱10例以外の構造を開くと、ブラウザーが公開PDB IDをRCSBまたはPDBeに送ります。
 
-**ソースから起動する**
+<details>
+<summary>ローカルで起動 · Node.js 24</summary>
 
 Node.js 24を用意し、リポジトリのルートで実行します。
 
@@ -59,15 +67,20 @@ npm run dev -- --host 127.0.0.1 --strictPort
 
 起動後に[TAP-2の比較例](http://127.0.0.1:3000/?example=compare&plot=tap2)または編集用の[My workspace](http://127.0.0.1:3000/?workspace=1)を開きます。ブラウザーの保存領域を消去する前にJSONを書き出してください。
 
+</details>
+
 ## Windows
 
-[Windows版 (x64 ZIP)](https://github.com/yktsnd/Antibody-Insight/releases/download/v2026.12.24/AntibodyInsight-Windows-x64.zip) · [Releases / SHA-256](https://github.com/yktsnd/Antibody-Insight/releases/tag/v2026.12.24)
+Windows版もローカルWeb版と同じ4ペインで起動します。Excel・SnapGene・既存案件は **Desktop projects · .ais** から。案件の **Menu → Explore selected structure** で、選択中の構造と対応する残基を新画面で確認できます。
 
-公開ZIPにはヒト・マウスのコドン参照データを含めていません。コドン指標の計算やCAIに基づく編集・再現には、元のローカル環境をお使いください。
+[Windows版 (x64 ZIP)](https://github.com/yktsnd/Antibody-Insight/releases/download/v2026.12.26/AntibodyInsight-Windows-x64.zip) · [Releases / SHA-256](https://github.com/yktsnd/Antibody-Insight/releases/tag/v2026.12.26)
 
 ZIP全体を展開し、フォルダー内の `AntibodyInsight.exe` を起動します。未署名のプレビュー版です。Microsoft Edge WebView2が必要です。ZIP版にPythonは不要です。
 
-**ソースから起動する**
+公開ZIPにはヒト・マウスのコドン参照データを含めていません。コドン指標の計算やCAIに基づく編集・再現には、元のローカル環境をお使いください。
+
+<details>
+<summary>ローカルで起動 · Python 3.12</summary>
 
 Python 3.12とMicrosoft Edge WebView2を用意し、リポジトリのルートからPowerShellで実行します。
 
@@ -77,10 +90,20 @@ py -3.12 -m venv .venv
 .\start.ps1
 ```
 
+</details>
+
 Windows版の案件は `.ais`、表示は `.aisnap` です。Web版はJSONと `.aiview` を使います。復元には同じ版の一致する案件が必要です。
+
+## 今後の予定
+
+研究者同士で観察を引き継げるかを検証し、座標の欠測表示と、注釈付きDNAから残基までの移動を改善します。 [→ 開発予定](../roadmap.md)
+
+**[無料・開発中](https://github.com/yktsnd/Antibody-Insight/releases/tag/v2026.12.26)**
+
+「ここが使いにくい」「こんな機能がほしい」など、改善のご提案を大募集中です。[Issue](https://github.com/yktsnd/Antibody-Insight/issues/new) または [メール](mailto:yukiti.snd@gmail.com) でお気軽にお知らせください。小さな修正や翻訳も含め、[プルリクエスト（PR）](https://github.com/yktsnd/Antibody-Insight/pulls) も大歓迎です！ 機密の研究データは含めないでください。
 
 ## 出典とガイド
 
-動画の冒頭は[9YZZ](https://www.rcsb.org/structure/9YZZ)のリンカー・薬物部分です。別のC098/C099比較例は[7N3G](https://www.rcsb.org/structure/7N3G)と[7N3H](https://www.rcsb.org/structure/7N3H)です。TAP-2のパーセンタイルは臨床開発段階の664件のFvの中での位置を表します。薬効や置換の影響は判断できません。
+動画の出典 · [1IGT](https://www.rcsb.org/structure/1IGT) · [7N3G](https://www.rcsb.org/structure/7N3G) · [7N3H](https://www.rcsb.org/structure/7N3H) · [1N8Z](https://www.rcsb.org/structure/1N8Z) · [9YZZ](https://www.rcsb.org/structure/9YZZ)
 
-[操作ガイド（英語）](../../docs/workbench.md) · [Windows版（英語）](../../docs/desktop-guide.md) · [参照データ](../../examples/references/README.md) · [開発記録](../../docs/ja/DEVELOPMENT.md) · [第三者の権利表記](../../THIRD_PARTY.md) · [ライセンス](../../LICENSE)
+[操作ガイド（英語）](../workbench.md) · [Windows版（英語）](../desktop-guide.md) · [参照データ](../../examples/references/README.md) · [開発記録](../ja/DEVELOPMENT.md) · [第三者の権利表記](../../THIRD_PARTY.md) · [ライセンス](../../LICENSE)

@@ -16,6 +16,12 @@ Outside the ten bundled extracts, [open a public ID](https://yktsnd.github.io/An
 
 See the [product catalog sources and comparison criteria](../web/THIRD_PARTY.md#antibody-product-catalog) before interpreting distributions.
 
+## Inspect a site
+
+- **Structures → Surface** shows the molecular surface. Use the **Default** color menu for **Hydropathy (KD)**, **B field** or **SAP** when available. SAP requires a mapped structure and differs from TAP-2 PSH.
+- **Antigen · HER2** in [1N8Z](https://yktsnd.github.io/Antibody-Insight/?pdb=1N8Z&chain=B) highlights nearby residues. **Contacts** alone does not assign an antigen role.
+- **Modification** in Sequences or Structures selects a recorded site. Try a glycan in [1IGT](https://yktsnd.github.io/Antibody-Insight/?pdb=1IGT&chain=B) or the [9YZZ linker–payload](https://yktsnd.github.io/Antibody-Insight/?pdb=9YZZ&chain=H&feature=A1CZS). The latter requests public archive data. Published values for a related antibody do not constitute measurements of its conjugate.
+
 ## Whole antibodies
 
 These intact IgG structures let the reader inspect the arrangement of the arms and Fc. Each entry represents a different antibody and a deposited crystal structure.
@@ -35,7 +41,7 @@ These entries provide two examples of heavy and light chains. They come from dif
 | Entry | Reason for inclusion |
 | --- | --- |
 | [1HIL](https://www.rcsb.org/structure/1HIL) | 17/9 Fab, with no antigen chain in this extract |
-| [1DBJ](https://www.rcsb.org/structure/1DBJ) | DB3 Fab′, with the deposited steroid ligand omitted from the extract |
+| [1DBJ](https://www.rcsb.org/structure/1DBJ) | DB3 Fab′, with the deposited AE2 ligand (H:229) |
 
 ## Antibodies and targets
 
@@ -53,6 +59,6 @@ The [downloadable CSV](../web/public/atlas/therapeutic-examples.csv) lists the f
 
 ## Data and offline use
 
-The bundled PDB extracts retain selected `ATOM` records with original author chain IDs, residue numbering and alternate-location fields. They omit headers, `HETATM` records, model delimiters, waters and other chains. They do not reconstruct biological assemblies or missing atoms. In particular, the TNF-α trimer and the steroid in 1DBJ are absent from these extracts. Consult each original RCSB entry for complete coordinates, experimental details and assembly information.
+The extracts keep selected protein coordinates, non-water heteroatoms and relevant bond and modification records. Original chain IDs, author numbering, insertion codes and alternate locations are retained. Missing atoms and biological assemblies are not reconstructed. See the source list for extraction criteria.
 
 The application uses bundled files for the atlas. The source and FDA links require a network connection when opened. The [source list](../web/public/structures/atlas/SOURCES.md) credits the original authors and describes reproduction. PDB archive data are available under [CC0 1.0](https://www.wwpdb.org/about/usage-policies). Cite the original structure authors and publications when using the data.

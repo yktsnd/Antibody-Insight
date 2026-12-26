@@ -3723,6 +3723,11 @@ function renderPreview(result){
   }
   by("confirm").hidden=false;
 }
+action("exploreWorkspace", () => api().explore());
+action("exploreSelection", () => {
+  if (!project || view.model == null || !coordinates) throw Error("Select a structure and a mapped residue first.");
+  return api().explore(project.session, view.component, view.model, view.position);
+});
 action("openExampleAsProject", async () => {
   const select = by("atlasEntry");
   select.replaceChildren();
@@ -4219,6 +4224,10 @@ new ResizeObserver(()=>{if(viewer)viewer.resize();}).observe(by("molecule"));
 new ResizeObserver(()=>{if(parallelViewer&&!by("overlayMolecule").hidden)parallelViewer.resize();}).observe(by("overlayMolecule"));
 window.addEventListener("pywebviewready",async()=>{
   try{
+    if (await api().explorer_available?.()) {
+      by("exploreWorkspace").hidden=false;
+      by("exploreSelection").hidden=false;
+    }
     const data=await api().attach_window();
     detachedPaneId=data?.window_pane||null;
     nativeWindowId=data?.window_id||"main";

@@ -2,6 +2,10 @@
 
 [Full engineering log in Japanese](docs/ja/DEVELOPMENT.md) · [Acceptance requirements](docs/requirements/Product_Requirements_Public.md) · [Evidence archive](docs/evidence/) · [Design decisions](docs/future/README.md)
 
+## December 26, 2026 · Explore antibodies
+
+The [feature guide](docs/features.md) maps 45 tasks to the controls in each edition. The new film follows real selections in the Web application. The six README editions, both feature guides and the roadmap were rendered locally in Edge at 390 and 1050 CSS pixels. TypeScript and 68 Web tests passed. Windows now bundles the editable Web UI in WebView2 and keeps the existing desktop project tools. Automated checks and researcher acceptance are tracked separately.
+
 ## December 24, 2026 · Archive viewer and product references
 
 Public structure links open the linked workspace. The [catalog](web/THIRD_PARTY.md#antibody-product-catalog) separates regulatory records, matched component structures and calculated reference values. Typecheck, public build and 55 Web tests passed. Edge checks at 1280 and 390 CSS pixels covered US, EU and Japanese searches, 2OSL and 1MLC, the 1HIL/1DBJ overlay and VH pI against 110 reference domains. These checks do not constitute user evaluation or verify worldwide product coverage.

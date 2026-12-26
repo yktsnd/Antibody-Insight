@@ -1,4 +1,8 @@
-# Future Design Documents
+# Design archive
+
+[Current roadmap](../roadmap.md) · [Available features](../features.md)
+
+These Japanese working papers preserve the original design discussions. Proposed behaviors may differ from the released app.
 
 These documents were produced on 2026-12-22 by four instances of Claude Opus 4.6 (one coordinator + three independent designers A/B/C), then reviewed by Codex on 2026-12-22.
 

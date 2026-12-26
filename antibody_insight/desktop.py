@@ -1397,6 +1397,36 @@ class Desktop:
             self._ai_mcp_bridge = None
         self._close_pane_windows()
 
+    def explorer_available(self):
+        return hasattr(self, "_explore")
+
+    def explore(self, session=None, component=None, model=None, position=None):
+        if not self.explorer_available():
+            raise ValueError("Build the Windows workspace first.")
+        selection = None
+        if model is not None:
+            data = self.coordinates(session, component, model)
+            if type(position) is not int or not 1 <= position <= len(data["mapping"]):
+                raise ValueError("Select a mapped position.")
+            key = data["mapping"][position - 1]
+            if not key:
+                raise ValueError("No coordinates for this residue.")
+            # Prefer the deposited PDB so that linked modifications survive the handoff.
+            # For mmCIF use the same PDB representation displayed in the source viewer.
+            pdb = data["display_pdb"]
+            if Path(data["filename"]).suffix.lower() == ".pdb":
+                with self._lock:
+                    self._check(session)
+                    with project.connection(self._path) as db:
+                        source = db.execute("SELECT bytes FROM source WHERE hash=?",
+                                            (data["hash"],)).fetchone()
+                    if source and hashlib.sha256(source["bytes"]).hexdigest() == data["hash"]:
+                        pdb = bytes(source["bytes"]).decode("ascii", errors="replace")
+            selection = dict(pdb=pdb, chain=data["chain"],
+                             residue=str(key[0]) + (key[1] or "").strip(),
+                             name=Path(data["filename"]).stem + ".pdb")
+        self._explore(selection)
+
     def attach_window(self):
         window_id = getattr(self._window_context, "window_id", "main")
         expected = self._window_panes.get(window_id)
@@ -2747,12 +2777,20 @@ class WindowAPI:
         return dispatch
 
 
-def launch(initial=None):
-    desktop = Desktop(initial)
+def create_project_window(desktop):
     window = webview.create_window("Antibody Insight",str(BASE/"ui/index.html"),
                                    js_api=WindowAPI(desktop, "main"),width=1250,height=830,min_size=(800,580))
     desktop._windows["main"] = window
     window.events.closed += desktop._main_closed
+    return window
+
+
+def launch(initial=None):
+    if os.name == "nt":
+        from . import explorer
+        if (explorer.SITE / "index.html").is_file():
+            return explorer.run(initial)
+    create_project_window(Desktop(initial))
     storage_path = os.environ.get("ANTIBODY_INSIGHT_WEBVIEW_STORAGE_PATH")
     temporary_storage = None
     if not storage_path:

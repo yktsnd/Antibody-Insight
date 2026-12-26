@@ -1,6 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 795 128" width="795" height="128"><rect width="128" height="128" rx="31" fill="#081531"/>
-<path d="M25 32L57 68V101M57 68L84 38" stroke="#54EFD4" stroke-width="14" stroke-linejoin="round" stroke-linecap="round" fill="none"/>
-<path d="M17 52L33 70" stroke="#83B6FF" stroke-width="9" stroke-linecap="round"/>
-<path d="M99 53L112 67" stroke="#F5FFFF" stroke-width="10" stroke-linecap="round"/>
-<circle cx="85" cy="37" r="21" stroke="#F5FFFF" stroke-width="8" fill="#081531"/>
-<circle cx="85" cy="37" r="9" fill="#FF9979"/><text x="156" y="94" font-family="Arial,sans-serif" font-weight="700" font-size="87" letter-spacing="-4" fill="#081531">Antibody <tspan fill="#007968">Insight</tspan></text></svg>

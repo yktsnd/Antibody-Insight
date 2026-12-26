@@ -1,3 +1,4 @@
+import {DesktopProjects} from './WindowsWorkspace';
 import {NumberingSwitch} from './components/webview/NumberingSwitch';
 import { useEffect, useRef, useState } from 'react';
 import {atlasNumbering} from './domain/residueInspection';
@@ -271,6 +272,7 @@ export function StructureAtlas({id,onPreview}:{id:string;onPreview:(f:File)=>voi
   return <div className="wv-shell atlas-shell">
     <header className="wv-header"><a className="brand" href="?"><img className="brand-mark" src={import.meta.env.BASE_URL+"antibody-insight.svg"} width="23" height="23" alt="" />Antibody Insight</a>
       {(id || location.search.includes('tap=cohort') || location.search.includes('market=')) && <a href="?">Examples</a>}
+      <DesktopProjects/>
       {PUBLIC_DEMO ? <a href="https://github.com/yktsnd/Antibody-Insight" rel="noreferrer">Get the app ↗</a> : <a href="?workspace=1">My workspace</a>}
       <button aria-label="Toggle theme" onClick={()=>setTheme(theme==='light'?'dark':'light')}>{theme==='light'?<Moon size={15}/>:<Sun size={15}/>}</button>
     </header>

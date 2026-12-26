@@ -1,0 +1,89 @@
+# Feature guide
+
+[Home](../README.md) · [日本語](ja/features.md) · [Web examples](structure-examples.md) · [Windows guide](desktop-guide.md) · [Roadmap](roadmap.md)
+
+**Web** and **Local Web** controls are also built into Windows. Local Web adds editing. For **Windows** rows, choose **Desktop projects · .ais**. To bring a mapped site back, use **Menu → Explore selected structure**. Each row shows one route. On a phone, switch panes with the bottom tabs. Controls depend on the selected data.
+
+## Explore an example
+
+| Task | Edition | Route |
+|---|---|---|
+| Whole antibody, Fab or complex | Web | [Examples](https://yktsnd.github.io/Antibody-Insight/) → 1IGT / 1HIL / 1N8Z |
+| Public structure or local preview | Web | PDB ID / drag .pdb |
+| Product, target or molecular format | Web | [US / EU / JP](https://yktsnd.github.io/Antibody-Insight/?market=1) → Format → ADC / BsAb / VHH → Apply |
+| Add structures or chains | Web | + Compare → PDB ID / name → Add all chains |
+| Select the reference or hide an overlay | Web | Antibodies → Solo / 👁 |
+
+## Follow a residue
+
+| Task | Edition | Route |
+|---|---|---|
+| Align two chains | Web | Sequences → Align → chain |
+| Compare numbered regions | Web | Sequences → % ID |
+| Numbering and regions | Web | Sequences → IMGT / Kabat → FR / CDR |
+| Find a motif, position or difference | Web | Sequences → Find / #pos · Differences |
+| Sequence properties and motif flags | Web | Sequences → Props / Risk |
+| Locate a residue in 3D | Web | Sequences → residue → Structures → Focus |
+| Return to the sequence | Web | Structures → atom → Sequences |
+| Superpose chains and check fit | Web | [Overlay](https://yktsnd.github.io/Antibody-Insight/?pdb=1N8Z&chain=B&residue=30&vs=9YZZ&other=H) → RMSD / pairs |
+| Side chains and elements | Web | Structures → Atoms |
+| Surface and coloring | Web | Structures → Surface · Default → B field / SAP |
+| Antigen contacts | Web | [1N8Z](https://yktsnd.github.io/Antibody-Insight/?pdb=1N8Z&chain=B) → Antigen · HER2 |
+| Disulfides, glycans and ligands | Web | Sequences / Structures → Modification |
+| Linker and payload | Web | [9YZZ](https://yktsnd.github.io/Antibody-Insight/?pdb=9YZZ&chain=H&feature=A1CZS) → Modification → Linker–payload |
+
+## Compare measurements
+
+| Task | Edition | Route |
+|---|---|---|
+| Link a plot to a candidate | Web | [TAP-2](https://yktsnd.github.io/Antibody-Insight/?example=compare&plot=tap2) → Plots → ◆ → Sequences |
+| Check units, conditions and sources | Web | C098 / C099 → Antibodies → Values → metric |
+| Five reference distributions | Web | 1N8Z → Plots → TAP-2 → CDR aa / PSH / PPC / PNC / SFvCSP |
+| 15 US reference properties | Web | Plots → US properties · [catalog](https://yktsnd.github.io/Antibody-Insight/?market=properties) |
+| Readings, replicates and summaries | Windows | Import → [CSV](../examples/measurement-series.csv) → Plots → Records |
+| Distribution or two axes | Windows | Plots → Bar / Box / Dist / Profile · X / Y |
+| Multivariate view | Windows | Plots → PCA feature space |
+
+## Bring your own data
+
+| Task | Edition | Route |
+|---|---|---|
+| Edit a copy of an example | Local Web | Edit copy → Import |
+| Recover an exported project | Local Web | Open project → JSON |
+| Sequences and measurements | Local Web | My workspace → Import → FASTA / GenBank / CSV |
+| SnapGene, Excel, FASTA or GenBank | Windows | Import → Choose file → Save reviewed records |
+| PDB and mmCIF files | Windows | Import → Choose file → .pdb / .cif |
+| Components and recorded ADC details | Windows | Antibodies → candidate → ⓘ |
+| Choose metrics and sort | Windows | Antibodies → Columns → column heading |
+
+## Inspect annotated DNA
+
+| Task | Edition | Route |
+|---|---|---|
+| Circular map and annotated intervals | Windows | Sequences → Map / Annotations → CDS |
+| Translation and original codons | Windows | Annotated translations → verified CDS → protein |
+| Composition, GC and molecular weight | Windows | Sequences → Properties → DNA |
+| RNA folding by range | Windows | RNA range → Calculate RNA structure |
+| Align or stack records | Windows | Sequences → Compare → Align sequences / Stack |
+| Compare selected intervals | Windows | Sequences → Compare regions |
+| Reusable parts and history | Windows | Library · Design |
+
+## Save and resume
+
+| Task | Edition | Route |
+|---|---|---|
+| Image with sources | Web | Save → Observation card |
+| Sequences, results or full data | Web | Save → FASTA / CSV / Export project JSON |
+| Restore a Web view | Local Web | Menu → Bookmarks & sharing → Save Web view / Open Web view |
+| Bookmark or annotate a project | Windows | Menu → Bookmarks / Project note |
+| Share a desktop view | Windows | Share view → .aisnap → Restore view |
+| Export data or an image | Windows | Menu → Export FASTA / Results CSV / Observation card |
+
+## What the data supports
+
+- **Mapping** · Up to six structures can be visible. Check the reference chain, fit count and any ambiguity warning. Missing coordinates stay missing. A contact indicates proximity. A motif flag alone cannot confirm a modification.
+- **References** · Web calculates total CDR length for compatible VH/VL pairs. The other four TAP-2 metrics use published values. SAP is separate from PSH. US properties describe sequence-derived values for compatible variable domains.
+- **DNA** · Check annotations and translation before tracing a codon. The app cannot establish the original design software, signal peptide origin or marketed identity from an arbitrary sequence. Profile-dependent CAI and tAI require local reference data omitted from the Windows ZIP.
+- **Sharing** · Pair Web JSON with .aiview or desktop .ais with .aisnap. The matching project is required. Review notes and sequences before sharing. A dropped PDB preview disappears on reload.
+
+[File limits and sources](structure-examples.md) · [Sharing and recovery](workbench.md) · [Reference data](../examples/references/README.md)
