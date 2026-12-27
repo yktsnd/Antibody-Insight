@@ -3,7 +3,7 @@ import {numberAntibodySequence} from './domain/sequenceTools';
 import {parsePdbText} from './domain/structuralAlignment';
 import {originalModel} from './domain/localCoordinates';
 import type {ProjectDataset} from './domain/webviewTypes';
-import {PUBLIC_DEMO} from './domain/demoMode';
+import {modelScores} from './domain/modelScores';
 
 type Result = {
   status:'calculated'; method:string; version:string; model_method:string; model_version:string;
@@ -12,11 +12,7 @@ type Result = {
 };
 const names=['Total CDR Length','CDR-vicinity PSH','CDR-vicinity PPC','CDR-vicinity PNC','SFvCSP'];
 const results=new WeakMap<File,Result>();
-const token=!PUBLIC_DEMO && typeof document!=='undefined' && location.hostname==='127.0.0.1'
-  ? document.querySelector<HTMLMetaElement>('meta[name="tap-model-token"]')?.content : undefined;
-
 export function tapInput(project:ProjectDataset,component:string){
-  if(!token)return;
   const file=originalModel.get(project);
   if(!file)return;
   const rows=project.structures;
@@ -32,7 +28,7 @@ export function TapModel({input,onChange}:{input:NonNullable<ReturnType<typeof t
   const [error,setError]=useState('');
   const {file,heavy,light,result}=input;
   async function run(){
-    if(!token||busy||!version.trim())return;
+    if(busy||!version.trim())return;
     setBusy(true);setError('');
     try{
       if(file.size>2*1024*1024)throw Error('Choose a single Fv model under 2 MiB.');
@@ -51,14 +47,14 @@ export function TapModel({input,onChange}:{input:NonNullable<ReturnType<typeof t
       }
       const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text));
       const hex=Array.from(new Uint8Array(hash),v=>v.toString(16).padStart(2,'0')).join('');
-      const response=await fetch('/tap-model',{method:'POST',redirect:'error',credentials:'omit',
-        headers:{'Content-Type':'application/json','X-Model-Token':token},body:JSON.stringify({
-          model_method:'ABodyBuilder2',model_version:version.trim(),pdb_text:text,
-          heavy_sequence:heavy,light_sequence:light,
-        })});
-      const data=await response.json();
-      if(!response.ok)throw Error(data.error||'TAP calculation unavailable.');
-      const value=data as Result;
+      const scores=modelScores(text,heavy,light);
+      const value:Result={
+        status:'calculated',method:'TAP',version:'2.0.1',model_method:'ABodyBuilder2',
+        model_version:version.trim(),pdb_sha256:hex,
+        metrics:names.map((metric,i)=>({metric,unit:i?'score':'aa',value:scores[i]})),
+        conditions:'IMGT; Kyte & Doolittle; pH 7.4; declared ABodyBuilder2 model',
+        source:'Browser adaptation of Oxford TAP 2.0.1; doi:10.1073/pnas.1810576116; doi:10.1038/s42003-023-05744-8',
+      };
       if(value.status!=='calculated'||value.version!=='2.0.1'||value.model_method!=='ABodyBuilder2'||
          value.model_version!==version.trim()||value.pdb_sha256!==hex||value.metrics?.length!==5||
          !names.every((name,i)=>value.metrics.some(v=>v.metric===name&&v.unit===(i?'score':'aa')&&Number.isFinite(v.value))))

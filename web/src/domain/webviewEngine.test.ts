@@ -1,3 +1,4 @@
+import './visibleCandidateCsv.checks';
 import { encodeView, decodeView, viewLimit } from './sharedView';
 import './structureOrigin.checks';
 import './atlas.checks';

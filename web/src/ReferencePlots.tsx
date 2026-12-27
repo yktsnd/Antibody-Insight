@@ -1,5 +1,5 @@
 import {metricText} from './domain/metricDisplay';
-import {originalModel} from './domain/localCoordinates';
+
 import {TapModel,tapInput} from './TapModel';
 import {getCompleteVariableDomainSequence} from './domain/sequenceTools';
 import {sceneColors} from './domain/atlasScene';
@@ -216,9 +216,6 @@ export function ReferencePlots({registered=false,palette=sceneColors,tap,project
         <option value="">Pair with…</option>{options.map(d=><option key={d.id} value={d.id}>{d.chain} · V{d.role} {distances.get(d.id)}</option>)}
       </select>}
     </div>
-    {!us&&!input&&originalModel.has(project)&&project.structures.length===2&&
-      ['H','L'].every(chain=>project.structures.some(s=>s.chain===chain))&&
-      <small><a href="https://github.com/yktsnd/Antibody-Insight/blob/main/docs/tap2-local.md" target="_blank" rel="noreferrer">Calculate TAP-2 for an ABodyBuilder2 model in Local Web ↗</a></small>}
     {input&&<TapModel key={active.candidateId} input={input} onChange={()=>refresh(n=>n+1)}/>}
     {options.length>1&&<small>{partner?'User-selected pair · unverified':'Choose the partner chain'}</small>}
     {metrics&&<div className={us?'tap-five property-grid':'tap-five'} role="group" aria-label={us?'US properties':'TAP-2 metrics'}>

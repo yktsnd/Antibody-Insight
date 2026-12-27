@@ -9,19 +9,23 @@ import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 const {chromium}=createRequire(import.meta.url)('playwright-core');
 const [python,dir,out]=process.argv.slice(2);
-const server=spawn(python,['-I','-B',process.env.TAP2_WEB_SCRIPT||'../tools/tap2_web.py','--no-browser'],{stdio:['ignore','pipe','inherit'],windowsHide:true});
+const standalone=fs.existsSync(python)&&fs.statSync(python).isDirectory();
+const base=python.includes('public')?'/Antibody-Insight/':'/';
+const preview=standalone?await (await import('vite')).preview({configFile:false,base,build:{outDir:python},preview:{host:'127.0.0.1',port:0}}):null;
+const server=standalone?null:spawn(python,['-I','-B',process.env.TAP2_WEB_SCRIPT||'../tools/tap2_web.py','--no-browser'],{stdio:['ignore','pipe','inherit'],windowsHide:true});
 let browser;
 const errors=[];
 try{
-  const lines=createInterface({input:server.stdout});
-  const [url]=await Promise.race([once(lines,'line'),once(server,'exit').then(()=>{throw Error('Local server unavailable')})]);
-  assert.equal((await fetch(url+'tap-model',{method:'POST'})).status,403);
+  const lines=server&&createInterface({input:server.stdout});
+  const [url]=preview?['http://127.0.0.1:'+preview.httpServer.address().port+base]:await Promise.race([once(lines,'line'),once(server,'exit').then(()=>{throw Error('Local server unavailable')})]);
+  if(server)assert.equal((await fetch(url+'tap-model',{method:'POST'})).status,403);
   browser=await chromium.launch({channel:'msedge',headless:true,args:['--enable-unsafe-swiftshader']});
   const a=await browser.newPage({viewport:{width:1400,height:960},acceptDownloads:true});
   a.setDefaultTimeout(18000);
   a.on('pageerror',e=>errors.push(e.message));
   await a.route('**/*',r=>{
     const u=new URL(r.request().url());
+    if(r.request().method()==='POST'){errors.push('unexpected POST');return r.abort()}
     if(u.protocol.startsWith('http')&&u.origin!==new URL(url).origin){errors.push(u.origin);return r.abort()}
     return r.continue();
   });
@@ -69,5 +73,5 @@ try{
   throw e;
 }finally{
   await browser?.close();
-  server.kill();
+  server?.kill();await preview?.close();
 }
