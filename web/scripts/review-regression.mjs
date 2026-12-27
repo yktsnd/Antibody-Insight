@@ -85,7 +85,7 @@ await check('controls',async()=>{
  await go('?market=properties');await a.getByLabel('US reference antibody').selectOption('trastuzumab');await click('TAP-2 cohort →');
  await wait(650);assert.equal((await a.getByLabel('TAP-2 antibody').inputValue()).toLowerCase(),'trastuzumab');
  await go('?example=compare&plot=tap2');await click('US properties');await shot('usref');
- assert.equal(await a.locator('.market-modal .market-plot b[style]').count(),2);
+ assert.equal(await a.locator('.reference-plots .market-mark').count(),2);
 });
 await check('library-digest',async()=>{
  await go('?workspace=1');await click('Library');await click('+ New part');

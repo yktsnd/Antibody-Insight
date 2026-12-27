@@ -6,7 +6,7 @@ import {inspectionProject,initialInspection} from './domain/inspectionProject';
 import {atlasNumbering} from './domain/residueInspection';
 import {AtlasObjects} from './AtlasObjects';
 import {fitLayer,sceneColors,compatibleChain} from './domain/atlasScene';
-import {ReferencePlots} from './ReferencePlots';
+
 import {takeSelection} from './WindowsWorkspace';
 import {openCoordinates} from './domain/localCoordinates';
 import { entries } from './domain/atlas';
@@ -172,8 +172,6 @@ export function App() {
 function Workbench({pair,open,back}:{pair?:ProjectDataset;open?:(p:ProjectDataset,previous:ProjectDataset)=>void;back?:()=>void}) {
   // A private file opened on the local home page must never autosave over a workspace.
   const readOnly = exampleOnly || !!pair;
-  const [partnerId,setPartnerId]=useState(pair?.inspection?.distribution?.chosen??'');
-  const distribution=useRef<NonNullable<ProjectDataset['inspection']>['distribution']>(pair?.inspection?.distribution);
   const [inspectionPlot,setInspectionPlot]=useState<InspectionPlotState>();
   const differences=useRef<HTMLDetailsElement>(null);
   const titleSheet=useRef<HTMLDialogElement>(null);
@@ -417,6 +415,14 @@ function Workbench({pair,open,back}:{pair?:ProjectDataset;open?:(p:ProjectDatase
   },[pair,project,activeComponent]);
   const atlasURL=atlasLocation?'?'+new URLSearchParams({pdb:atlasLocation.pdb,chain:atlasLocation.chain,residue:atlasLocation.residues[position-1]?.resiKey??''}):'?';
   const coordinateChain=!!fixed?.startsWith('atlas-');
+  const defaultDistribution=project.inspection?.distribution??{us:false,field:'',highlight:'',chosen:''};
+  const currentDistribution=inspectionPlot?.distribution??defaultDistribution;
+  const validChoice=!currentDistribution.chosen||(currentDistribution.owner??project.defaultComponentId)===activeComponent.id;
+  const distribution=validChoice?currentDistribution:{...currentDistribution,chosen:''};
+  const mode=inspectionPlot?.mode??(pair||tapExample||(!project.measurements.length&&coordinateChain)?'reference':'measurements');
+  useEffect(()=>{
+    if(!validChoice)setInspectionPlot({mode,distribution});
+  },[validChoice,activeComponent.id]);
   const moving = compareComponent && boundStructure(project.structures,compareComponent)?.id;
   const coordinatePair=coordinateChain && !!moving?.startsWith('atlas-');
   const overlay = useMemo(() => overlayForPair(requestedOverlay,fixed,moving),[requestedOverlay,fixed,moving]);
@@ -846,7 +852,7 @@ function Workbench({pair,open,back}:{pair?:ProjectDataset;open?:(p:ProjectDatase
   function currentInspection(){
     const result=inspectionProject(project,{componentId:activeComponent.id,compareId:compareComponent?.id??'',
       position,rangeAnchor,scheme,overlay},layers.map(layer=>layer.id));
-    result.inspection!.distribution=distribution.current;
+    result.inspection!.distribution=distribution;
     return result;
   }
   async function editCopy(){
@@ -1247,7 +1253,7 @@ function Workbench({pair,open,back}:{pair?:ProjectDataset;open?:(p:ProjectDatase
         {!readOnly&&<Recovery key={'review-'+projectGeneration} project={project} ready={storage==='saved'} onCopy={copy=>void openSeparate(()=>addProject('local-new',copy))}/>}
         <a href="?" className="brand" title="All structure examples"><img className="brand-mark" src={import.meta.env.BASE_URL+"antibody-insight.svg"} width="23" height="23" alt="" />Antibody Insight</a>
         {back?<button onClick={back}>Back</button>:<a href={pair?.defaultCompareComponentId ? atlasURL : '?'} className="examples-link">{pair?.defaultCompareComponentId?'Back':'Examples'}</a>}
-        {pair&&open&&<PdbPanel scheme={scheme} visible={visibleModels} key={activeComponent.id} project={project} active={activeComponent} position={position} open={p=>open({...p,inspection:{scheme,distribution:distribution.current,overlay:p.defaultCompareComponentId?
+        {pair&&open&&<PdbPanel scheme={scheme} visible={visibleModels} key={activeComponent.id} project={project} active={activeComponent} position={position} open={p=>open({...p,inspection:{scheme,distribution:distribution,overlay:p.defaultCompareComponentId?
           {fixed:p.defaultComponentId,moving:p.defaultCompareComponentId,layout:'overlay',first:'',last:''}:undefined}},currentInspection())}/>}
         {!readOnly&&tab==='project'&&coordinateChain&&boundStructure(project.structures,activeComponent)?.embeddedPdb&&
           <PdbPanel editable key={activeComponent.id} scheme={scheme} visible={visibleModels} project={project}
@@ -1490,7 +1496,7 @@ function Workbench({pair,open,back}:{pair?:ProjectDataset;open?:(p:ProjectDatase
         </nav>
       </header>
 
-      {tab === 'project' && !pair && !coordinateChain && showHint && project.candidates.length > 1 && (
+      {tab === 'project' && !pair && !coordinateChain && mode!=='reference' && showHint && project.candidates.length > 1 && (
         <aside className="compare-hint">
           {tapExample && tapReference && selectedMetric === "Total CDR Length" && plotView?.plotStyle === "dist" && plotView.showTapOverlay ? <span>Same CDR length? Check Sequences. <a href="?tap=cohort">All 5 TAP-2 metrics for reference Fvs →</a></span> : compareComponent ? <span>Select a highlighted difference to find it in 3D.</span> : <span>Choose a chain, then tap <b>Compare</b> on another candidate to compare. <span className="wide-hint">Shift+click also works.</span></span>}
           <button type="button" aria-label="Dismiss comparison tip" onClick={dismissHint}><X size={14} /></button>
@@ -1519,7 +1525,7 @@ function Workbench({pair,open,back}:{pair?:ProjectDataset;open?:(p:ProjectDatase
           {isVisible('antibodies') && (
             <div className={currentPane === 'antibodies' ? "workspace-slot current" : "workspace-slot"} style={{ gridColumn: maximizedPane ? '1' : '1', gridRow: maximizedPane ? '1' : '1', minWidth: 0, minHeight: 0, display: 'flex' }}>
               <PaneFrame id="antibodies" theme={theme} onMessage={setStatusMessage} onCandidate={handleSelectCandidate}>
-                {pair?<AtlasObjects project={project} active={activeComponent} visible={visibleModels}
+                {pair?<AtlasObjects onValues={()=>{setInspectionPlot({mode:'reference',distribution});focusPane('plots')}} project={project} active={activeComponent} visible={visibleModels}
                   select={soloObject} changeChain={inspectModel} toggle={toggleObject} error={sceneError||(extraIds.length!==layers.length?'One or more fits unavailable.':'')}/>:<AntibodiesPane
                   key={projectGeneration}
                   showValues={showValues}
@@ -1528,7 +1534,7 @@ function Workbench({pair,open,back}:{pair?:ProjectDataset;open?:(p:ProjectDatase
                   referenceWarning={referenceWarning}
                   plotIndex={plotView?.yRow}
                   onPlotRow={(index,reference) => {
-                    setInspectionPlot(state=>state?{...state,mode:'measurements'}:undefined);
+                    setInspectionPlot({mode:reference?'reference':'measurements',distribution:reference?{...distribution,us:false,field:project.measurements[index].metric}:distribution});
                     setSelectedMetric(project.measurements[index].metric);
                     setPlotView({xRow:-1, yRow:index, plotStyle:reference?'dist':'bar',
                       measureMode:'SD', profileScope:'tap', logX:false, logY:false, showTapOverlay:reference});
@@ -1631,10 +1637,14 @@ function Workbench({pair,open,back}:{pair?:ProjectDataset;open?:(p:ProjectDatase
           {isVisible('plots') && (
             <div className={currentPane === 'plots' ? "workspace-slot current" : "workspace-slot"} style={{ gridColumn: maximizedPane ? '1' : '1', gridRow: maximizedPane ? '1' : '3', minWidth: 0, minHeight: 0, display: 'flex' }}>
               <PaneFrame id="plots" theme={theme} onMessage={setStatusMessage} onCandidate={handleSelectCandidate}>
-                {pair ? <ReferencePlots onPickComponent={pickMarker} isMaximized={maximizedPane==='plots'}
-                  onToggleMaximize={()=>setMaximizedPane(p=>p==='plots'?null:'plots')} onDistribution={value=>{distribution.current=value;setPartnerId(value.chosen)}} captureRef={capturePlot} visible={visibleModels} tap={tapReference} project={project} active={activeComponent}/> : <PlotsPane
-                  onPickComponent={pickMarker} inspectionState={inspectionPlot} onInspectionChange={setInspectionPlot}
-                  atlas={coordinateChain?{active:activeComponent,visible:visibleModels}:undefined}
+                <PlotsPane
+                  onPickComponent={id=>{if(coordinateChain)pickMarker(id);else{
+                    const component=project.components.find(c=>c.id===id);
+                    if(component)handleSelectCandidate(component.candidateId);
+                    focusPane('sequences');
+                  }}}
+                  inspectionState={{mode,distribution}} onInspectionChange={setInspectionPlot}
+                  atlas={{active:activeComponent,visible:coordinateChain?visibleModels:[activeComponent.id,...(compareComponent?[compareComponent.id]:[])],registered:!coordinateChain,locked:!!pair&&!project.measurements.length}}
                   onOpenImport={readOnly ? undefined : () => setDialog({ type:'import' })}
                   key={projectGeneration+'-'+plotGeneration}
                   project={project}
@@ -1662,7 +1672,7 @@ function Workbench({pair,open,back}:{pair?:ProjectDataset;open?:(p:ProjectDatase
                   onToggleMaximize={() =>
                     setMaximizedPane((p) => (p === 'plots' ? null : 'plots'))
                   }
-                />}
+                />
               </PaneFrame>
             </div>
           )}
@@ -1672,7 +1682,7 @@ function Workbench({pair,open,back}:{pair?:ProjectDataset;open?:(p:ProjectDatase
             <div className={currentPane === 'structures' ? "workspace-slot current" : "workspace-slot"} style={{ gridColumn: maximizedPane ? '1' : '3', gridRow: maximizedPane ? '1' : '3', minWidth: 0, minHeight: 0, display: 'flex' }}>
               <PaneFrame id="structures" theme={theme} onMessage={setStatusMessage} onCandidate={handleSelectCandidate}>
                 <StructuresPane referencePartner={project.structures.find(s=>s.candidateId===activeComponent.candidateId&&s.componentId!==activeComponent.id&&
-                    s.componentId===(pair?partnerId:(inspectionPlot?.distribution??project.inspection?.distribution)?.chosen))?.chain} layers={layers} atlasComparison={coordinatePair} editableComparison={!pair&&coordinatePair}
+                    s.componentId===distribution.chosen)?.chain} layers={layers} atlasComparison={coordinatePair} editableComparison={!pair&&coordinatePair}
                   key={projectGeneration}
                   project={project}
                   component={activeComponent}
@@ -1983,6 +1993,7 @@ function Workbench({pair,open,back}:{pair?:ProjectDataset;open?:(p:ProjectDatase
             prev.includes(obs.metric) ? prev : [...prev, obs.metric]
           );
           setSelectedMetric(obs.metric);
+          setInspectionPlot({mode:'measurements',distribution});
           // The newly added reading may share its name with another source.
           setPlotView({ xRow:-1, yRow:project.measurements.length, plotStyle:'bar',
             measureMode:'SD', profileScope:'tap', logX:false, logY:false, showTapOverlay:false });

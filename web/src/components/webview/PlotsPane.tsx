@@ -32,7 +32,7 @@ import { canUseLogScale, issueDescription, shouldSuggestLogY, valueIssue, type P
 
 interface PlotsPaneProps {
   captureRef?: React.Ref<PanelCapture>;
-  atlas?: { active: SequenceComponent; visible: string[] };
+  atlas?: { active: SequenceComponent; visible: string[]; registered?:boolean; locked?:boolean };
   inspectionState?: InspectionPlotState;
   onInspectionChange?: (state: InspectionPlotState) => void;
   onPickComponent?: (id: string) => void;
@@ -160,15 +160,15 @@ export const PlotsPane: React.FC<PlotsPaneProps> = props => {
   });
   return <div className="plot-mode-container">
     {props.atlas && <div className="plot-mode-switch seg-group" role="group" aria-label="Plot source">
-      <button type="button" aria-pressed={!reference} onClick={() => update({...inspection,mode:'measurements'})}>Measurements</button>
+      <button type="button" disabled={props.atlas.locked} title={props.atlas.locked?'No measurement records':undefined} aria-pressed={!reference} onClick={() => update({...inspection,mode:'measurements'})}>Measurements</button>
       <button type="button" aria-pressed={reference} onClick={() => update({...inspection,mode:'reference'})}>Reference distributions</button>
     </div>}
     <div className={'plot-mode-body' + (reference ? ' plot-mode-hidden' : '')} inert={reference}>
-      <MeasurementPlots {...props} captureRef={measurementCapture}/>
+      {!props.atlas?.locked&&<MeasurementPlots {...props} captureRef={measurementCapture}/>}
     </div>
     {props.atlas && <div className={'plot-mode-body' + (!reference ? ' plot-mode-hidden' : '')} inert={!reference}>
-      <ReferencePlots project={props.project} active={props.atlas.active} visible={props.atlas.visible}
-        tap={props.tapReference} captureRef={referenceCapture} embedded distribution={inspection.distribution}
+      <ReferencePlots registered={props.atlas.registered} palette={getCandidatePalette(props.theme)} project={props.project} active={props.atlas.active} visible={props.atlas.visible}
+        tap={props.tapReference} captureRef={referenceCapture} embedded={!props.atlas.locked} distribution={inspection.distribution}
         onDistribution={distribution=>update({...inspection,distribution})} onPickComponent={props.onPickComponent}
         isMaximized={props.isMaximized} onToggleMaximize={props.onToggleMaximize}/>
     </div>}
@@ -1547,6 +1547,7 @@ const MeasurementPlots: React.FC<PlotsPaneProps> = ({
       sources.push([tapReference.dataset.title,tapReference.dataset.version,referenceDigest].filter(Boolean).join(' · '));
     if (tempCompareRaw.trim() && Number.isFinite(Number(tempCompareRaw)) && showTapOverlay &&
         ySortedTap.length && plotStyle === 'dist' && xAxisMode === 'candidate') sources.push('Temporary comparison · ' + tempCompareRaw);
+    if(summaryMode)sources.push('Error bars where available · '+measureMode);
     for(const g of groups){
       for(const r of g.rows){
         if(!r.eventTime&&r.sd==null&&r.sem==null&&r.n==null)continue;

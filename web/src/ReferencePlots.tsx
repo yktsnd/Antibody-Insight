@@ -1,5 +1,6 @@
+import {getCompleteVariableDomainSequence} from './domain/sequenceTools';
 import {sceneColors} from './domain/atlasScene';
-import {percentileRank} from './domain/webviewData';
+import {percentileRank,quantile} from './domain/webviewData';
 import {coordinateDomains,coordinateValues} from './domain/atlasValues';
 import {parsePdbText} from './domain/structuralAlignment';
 import type {ProjectDataset,SequenceComponent} from './domain/webviewTypes';
@@ -12,7 +13,16 @@ import {PaneActions} from './components/webview/PaneActions';
 export type ReferenceDistributionState = NonNullable<NonNullable<ProjectDataset['inspection']>['distribution']>;
 
 // Only use chains from the selected coordinate file with matching observed sequences.
-function domainsFor(project:ProjectDataset,componentId:string){
+function domainsFor(project:ProjectDataset,componentId:string,registered=false):ReturnType<typeof coordinateDomains>{
+  if(registered){
+    const id=project.components.find(c=>c.id===componentId)?.candidateId;
+    return project.components.flatMap(c=>{
+      const role=c.chainRole;
+      if(c.candidateId!==id||c.kind!=='AA'||(role!=='H'&&role!=='L'))return [];
+      const domain=getCompleteVariableDomainSequence(c.sequence,role);
+      return domain?[{id:c.id,seq:c.sequence,domain,chain:role,role,observed:undefined}]:[];
+    });
+  }
   const source=project.structures.find(s=>s.componentId===componentId);
   if(!source?.embeddedPdb)return [];
   const chains=parsePdbText(source.embeddedPdb).residuesByChain;
@@ -28,23 +38,23 @@ async function captureDistribution(svg:SVGSVGElement):Promise<string>{
   clone.setAttribute('xmlns','http://www.w3.org/2000/svg');
   clone.setAttribute('color','#354b5e');
   clone.setAttribute('width','920');
-  clone.setAttribute('height','200');
+  clone.setAttribute('height','320');
   const url=URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(clone)],{type:'image/svg+xml'}));
   try{
     const image=new Image();
     image.src=url;
     await image.decode();
     const canvas=document.createElement('canvas');
-    canvas.width=920;canvas.height=200;
+    canvas.width=920;canvas.height=320;
     const ctx=canvas.getContext('2d');
     if(!ctx)throw Error('Canvas unavailable');
-    ctx.fillStyle='#ffffff';ctx.fillRect(0,0,920,200);
-    ctx.drawImage(image,0,0,920,200);
+    ctx.fillStyle='#ffffff';ctx.fillRect(0,0,920,320);
+    ctx.drawImage(image,0,0,920,320);
     return canvas.toDataURL('image/png');
   }finally{URL.revokeObjectURL(url);}
 }
 
-export function ReferencePlots({tap,project,active,visible,captureRef,embedded=false,onDistribution,distribution,onPickComponent,isMaximized=false,onToggleMaximize}:{onDistribution?:(state:ReferenceDistributionState)=>void;distribution?:ReferenceDistributionState;onPickComponent?:(id:string)=>void;isMaximized?:boolean;onToggleMaximize?:()=>void;visible:string[];tap:TapReferencePackage|null;project:ProjectDataset;active:SequenceComponent;captureRef?:Ref<PanelCapture>;embedded?:boolean}){
+export function ReferencePlots({registered=false,palette=sceneColors,tap,project,active,visible,captureRef,embedded=false,onDistribution,distribution,onPickComponent,isMaximized=false,onToggleMaximize}:{registered?:boolean;palette?:string[];onDistribution?:(state:ReferenceDistributionState)=>void;distribution?:ReferenceDistributionState;onPickComponent?:(id:string)=>void;isMaximized?:boolean;onToggleMaximize?:()=>void;visible:string[];tap:TapReferencePackage|null;project:ProjectDataset;active:SequenceComponent;captureRef?:Ref<PanelCapture>;embedded?:boolean}){
   const {data,error}=useMarket();
   const plotRoot=useRef<HTMLDivElement>(null);
   const saved=project.inspection?.distribution;
@@ -61,19 +71,35 @@ export function ReferencePlots({tap,project,active,visible,captureRef,embedded=f
     onDistribution?.(next);
   }
   useEffect(()=>{if(!distribution)onDistribution?.(local)},[distribution,local,onDistribution]);
-  const domains=useMemo(()=>domainsFor(project,active.id),[project,active.id]);
+  const domains=useMemo(()=>domainsFor(project,active.id,registered),[project,active.id,registered]);
   const {primary,partner,options,metrics:own,observed}=useMemo(()=>coordinateValues(domains,active,chosen),[domains,active,chosen]);
-  const source=project.structures.find(s=>s.componentId===active.id);
+  function binding(c:SequenceComponent){
+    return registered?{componentId:c.id,chain:c.chainRole??c.label,label:project.candidates.find(v=>v.id===c.candidateId)?.label,sourceNote:'Registered sequence',embeddedPdb:undefined}:project.structures.find(s=>s.componentId===c.id);
+  }
+  const source=binding(active);
+  const distances=useMemo(()=>{
+    const values=new Map<string,string>();
+    if(!source?.embeddedPdb||!primary||options.length<2)return values;
+    const chains=parsePdbText(source.embeddedPdb).residuesByChain;
+    for(const d of options){
+      let min=Infinity;
+      const a=chains[primary.chain],b=chains[d.chain];
+      if(a.length*b.length>1000000)continue;
+      for(const u of a)for(const v of b)min=Math.min(min,Math.hypot(u.ca.x-v.ca.x,u.ca.y-v.ca.y,u.ca.z-v.ca.z));
+      if(Number.isFinite(min))values.set(d.id,min.toFixed(1)+' Å');
+    }
+    return values;
+  },[source?.embeddedPdb,options,primary]);
   const fallback=us?(primary?.role==='L'?'VL pI':'VH pI'):'Total CDR Length';
   const metrics=us?data?.metrics:tap?.distributions.map(m=>({...m,source:'Raybould et al. · TAP-2'}));
   const metric=metrics?.find(m=>m.metric===field)??metrics?.find(m=>m.metric===fallback)??metrics?.[0];
   const models=useMemo(()=>[...new Set([active.id,...visible])].flatMap((id,i)=>{
     const c=project.components.find(comp=>comp.id===id);
-    const s=project.structures.find(binding=>binding.componentId===id);
+    const s=c&&binding(c);
     if(!c||!s)return [];
-    const result=i===0?{primary,partner,metrics:own}:coordinateValues(domainsFor(project,c.id),c,'');
-    return [{...result,source:s,color:sceneColors[i%sceneColors.length]}];
-  }),[visible,project,active.id,primary,partner,own]);
+    const result=i===0?{primary,partner,metrics:own}:coordinateValues(domainsFor(project,c.id,registered),c,'');
+    return [{...result,source:s,color:registered?palette[project.candidates.findIndex(v=>v.id===c.candidateId)%palette.length]:sceneColors[i%sceneColors.length]}];
+  }),[visible,project,active.id,primary,partner,own,registered,palette]);
   const points=models.map(({primary,partner,metrics,source,color})=>{
     const calc=metrics.find(m=>m.metric===metric?.metric&&m.unit===metric.unit&&
       (!us||(metric.conditions===m.conditions&&'source' in metric&&metric.source===m.source)));
@@ -87,15 +113,18 @@ export function ReferencePlots({tap,project,active,visible,captureRef,embedded=f
   const mark=metric?.members.find(m=>m.id===highlight);
   if(highlight)marks.push({id:highlight,value:mark?.value,color:'#768496'});
   const point=value;
-  const rank=metric?.members.length&&point!=null&&Number.isFinite(point)?percentileRank(metric.members.map(m=>m.value).sort((a,b)=>a-b),point):undefined;
-  function exportSvg(){
+  const sorted=metric?.members.map(m=>m.value).sort((a,b)=>a-b)??[];
+  const rank=sorted.length&&point!=null&&Number.isFinite(point)?percentileRank(sorted,point):undefined;
+  const interval=point==null||!sorted.length?'':point<quantile(sorted,.05)?'Below P5':point>quantile(sorted,.95)?'Above P95':'Within P5–P95';
+  const [exportError,setExportError]=useState(false);
+  async function exportChart(format:'svg'|'png'){
     const svg=plotRoot.current?.querySelector('svg');
     if(!svg||!metric)return;
     const ns='http://www.w3.org/2000/svg';
     const out=document.createElementNS(ns,'svg');
-    const provenance=[primary?.observed?'Sequence values from deposited PDB polymer':undefined,metric.source,metric.conditions,!us?tap?.dataset.version:undefined].filter(Boolean).join(' · ');
+    const provenance=[rank!=null?'P'+rank+' · '+interval:undefined,options.length>1&&partner?'User-selected pair · unverified':undefined,primary?.observed?'Sequence values from deposited PDB polymer':undefined,metric.source,metric.conditions,!us?tap?.dataset.version:undefined].filter(Boolean).join(' · ');
     const lines=provenance.match(/.{1,70}(?:\s|$)|.{1,70}/g)??[];
-    const height=140+(marks.length+lines.length)*16;
+    const height=200+(marks.length+lines.length)*16;
     out.setAttribute('xmlns',ns);out.setAttribute('viewBox','0 0 460 '+height);
     out.setAttribute('width','920');out.setAttribute('height',String(height*2));
     const addText=(label:string,y:number)=>{
@@ -106,16 +135,27 @@ export function ReferencePlots({tap,project,active,visible,captureRef,embedded=f
     addText(metric.metric+' · '+metric.unit+' · n='+metric.members.length,15);
     const chart=svg.cloneNode(true) as SVGSVGElement;
     chart.setAttribute('x','0');chart.setAttribute('y','23');chart.setAttribute('width','460');
-    chart.setAttribute('height','100');chart.setAttribute('color','#354b5e');out.appendChild(chart);
-    marks.forEach((m,i)=>addText(m.id+' · '+(m.value??'Unavailable'),136+i*16));
-    lines.forEach((line,i)=>addText(line.trim(),136+(marks.length+i)*16));
+    chart.setAttribute('height','160');chart.setAttribute('color','#354b5e');out.appendChild(chart);
+    marks.forEach((m,i)=>addText(m.id+' · '+(m.value??'Unavailable'),196+i*16));
+    lines.forEach((line,i)=>addText(line.trim(),196+(marks.length+i)*16));
+    setExportError(false);
     const url=URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(out)],{type:'image/svg+xml'}));
-    const link=document.createElement('a');link.href=url;link.download='Reference plot.svg';link.click();
-    window.setTimeout(()=>URL.revokeObjectURL(url),1000);
+    try{
+      const link=document.createElement('a');link.href=url;
+      if(format==='png'){
+        const img=new Image();img.src=url;await img.decode();
+        const canvas=document.createElement('canvas');canvas.width=920;canvas.height=height*2;
+        const ctx=canvas.getContext('2d')!;
+        ctx.fillStyle='white';ctx.fillRect(0,0,920,height*2);ctx.drawImage(img,0,0);
+        link.href=canvas.toDataURL();
+      }
+      link.download='Reference plot.'+format;link.click();
+    }catch{setExportError(true)}
+    finally{window.setTimeout(()=>URL.revokeObjectURL(url),1000)}
   }
   useImperativeHandle(captureRef,()=>async()=>{
     const caption=metric
-      ? [metric.metric,metric.unit,primary?.observed?'PDB polymer sequence':undefined,metric.source,metric.conditions,'n='+metric.members.length,
+      ? [metric.metric,metric.unit,options.length>1&&partner?'User-selected pair · unverified':undefined,primary?.observed?'PDB polymer sequence':undefined,metric.source,metric.conditions,'n='+metric.members.length,
           ...points.map(p=>p.id+' · '+(p.value==null?'Unavailable':String(p.value))),
           highlight ? 'Reference marker · '+highlight+' · '+(mark?.value??'Unavailable') : undefined,
           rank===undefined?undefined:'P'+rank,
@@ -130,22 +170,24 @@ export function ReferencePlots({tap,project,active,visible,captureRef,embedded=f
       <div className="seg-group">{['TAP-2','US properties'].map((label,i)=>
         <button key={label} aria-pressed={us===!!i} onClick={()=>update({us:!!i,field:'',highlight:''})}>{label}</button>)}</div>
       <a href={(us?'?market=properties':'?tap=cohort')+(highlight?'&highlight='+encodeURIComponent(highlight):'')} target="_blank" rel="noreferrer">All ↗</a>
+      <button type="button" title="Save reference PNG" disabled={!metric} onClick={()=>void exportChart('png')}>PNG</button>
+      {exportError&&<small role="alert">Export unavailable</small>}
       {onToggleMaximize&&<PaneActions id="plots" isMaximized={isMaximized} onToggleMaximize={onToggleMaximize}
-        onExport={exportSvg} exportLabel="Save reference plot SVG" disabled={!metric}/>}
+        onExport={()=>void exportChart('svg')} exportLabel="Save reference plot SVG" disabled={!metric}/>}
     </div>
     {metric?<><div className="strip">
       <select aria-label="Reference metric" value={metric.metric} onChange={e=>update({field:e.target.value})}>
         {metrics?.map(m=><option key={m.metric}>{m.metric}</option>)}</select>
       <select aria-label="Highlight reference" value={highlight} onChange={e=>update({highlight:e.target.value})}>
-        <option value="">Antibody…</option>
+        <option value="">Highlight reference…</option>
         {[...new Set(metrics?.flatMap(m=>m.members.map(v=>v.id)))].sort().map(n=><option key={n}>{n}</option>)}
       </select>
-      {options.length>1&&<select aria-label="Partner chain" value={partner?.id??''} onChange={e=>update({chosen:e.target.value})}>
-        <option value="">Pair with…</option>{options.map(d=><option key={d.id} value={d.id}>{d.chain} · V{d.role}</option>)}
+      {options.length>1&&<select aria-label="Partner chain" value={partner?.id??''} onChange={e=>update({chosen:e.target.value,owner:active.id})}>
+        <option value="">Pair with…</option>{options.map(d=><option key={d.id} value={d.id}>{d.chain} · V{d.role} {distances.get(d.id)}</option>)}
       </select>}
     </div>
     {!us&&metrics&&<div className="tap-five" role="group" aria-label="TAP-2 metrics">
-      <span>{source?.label} · {primary?.observed?'PDB sequence':'Calculated'}</span>
+      <span>{source?.label} · {!primary?'Unavailable':!partner?'Single domain':primary.observed?'PDB sequence':'Calculated'}</span>
       {metrics.map(m=><button key={m.metric} aria-pressed={metric.metric===m.metric} title={m.metric+(m.metric==='Total CDR Length'?' · calculated for complete VH + VL':' · published references only')}
         onClick={()=>update({field:m.metric})}>
         <b>{m.metric==='Total CDR Length'?'CDR aa':m.metric.replace('CDR-vicinity ','')}</b>
@@ -157,11 +199,11 @@ export function ReferencePlots({tap,project,active,visible,captureRef,embedded=f
     </div>}
     <div ref={plotRoot}><MarketPlot metric={metric} marks={marks}
       onSelectMark={onPickComponent?i=>{if(models[i])onPickComponent(models[i].source.componentId)}:undefined}/></div>
-    {rank!==undefined&&<small title="Fraction at or below this value, rounded and limited to P1–P99">{source?.label} · P{rank}</small>}
-    <small>{calc?'Calculated · '+(us?'US reference':'TAP-2') :!us&&metric.metric!=='Total CDR Length'?'Reference only · requires TAP structural model':!primary?'No complete variable domain':!partner?'Choose the partner chain from this complex':'Unavailable'}</small>
+    {rank!==undefined&&<small title="Fraction at or below this value, rounded and limited to P1–P99">{source?.label} · P{rank} · {interval}</small>}
+    <small>{calc?'Calculated · '+(us?'US reference':'TAP-2') :!us&&metric.metric!=='Total CDR Length'?'Reference only · requires TAP structural model':!primary?'No complete variable domain':!partner?options.length?'Choose the partner chain':'Partner domain unavailable':'Unavailable'}</small>
     {!us&&<small>CDR length · VH + VL · Other four metrics · published reference only</small>}
-    {options.length>1&&<small>Verify partner in 3D · {primary?.chain} + {partner?.chain??'?'}</small>}
-    {observed.valid&&<details className="chain-properties" open={!calc}><summary>{source?.label} · {source?.chain} · observed chain ({active.sequence.length} aa)</summary>
+    {options.length>1&&<small>{registered?'Verify pair':'Verify partner in 3D'} · {primary?.chain} + {partner?.chain??'?'} {!!distances.size&&' · min Cα distance '+(distances.get(chosen)??'')} · pairing unverified</small>}
+    {!registered&&observed.valid&&<details className="chain-properties" open={!calc}><summary>{source?.label} · {source?.chain} · observed chain ({active.sequence.length} aa)</summary>
       <small>{source?.sourceNote} · {primary?.observed?'Numbering from verified polymer correspondence · '+primary.seq.length+' aa':'Observed sequence only · no verified polymer projection'}</small>
       <span>{active.sequence.length} aa · whole observed chain pI {observed.theoreticalPi?.toFixed(2)??'—'} · {observed.molecularWeightDa.toFixed(0)} Da · GRAVY {observed.gravy.toFixed(2)}</span>
     </details>}

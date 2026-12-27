@@ -3,13 +3,13 @@ import type {ProjectDataset,SequenceComponent} from './domain/webviewTypes';
 import {sceneColors,compatibleChain} from './domain/atlasScene';
 import {useState} from 'react';
 
-export function AtlasObjects({project,active,visible,toggle,select,changeChain,error}:{
-  project:ProjectDataset;active:SequenceComponent;visible:string[];
+export function AtlasObjects({onValues,project,active,visible,toggle,select,changeChain,error}:{
+  onValues:()=>void;project:ProjectDataset;active:SequenceComponent;visible:string[];
   changeChain:(id:string)=>void;toggle:(id:string)=>void;select:(id:string)=>void;error:string;
 }){
   const [choices,setChoices]=useState<Record<string,string>>({});
   return <section id="antibodies" className="pane-section objects">
-    <div className="pane-heading"><h1>Antibodies <small>{visible.length} / {project.candidates.length} visible</small></h1></div>
+    <div className="pane-heading"><h1>Antibodies <small>{visible.length} / {project.candidates.length} visible</small></h1><button onClick={onValues}>Values</button></div>
     <div className="object-list">
       {project.candidates.map(c=>{
         const chains=project.components.filter(comp=>comp.candidateId===c.id);

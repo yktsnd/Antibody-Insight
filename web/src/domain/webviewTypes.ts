@@ -93,7 +93,7 @@ export interface CandidateRecord {
 
 export interface ProjectDataset {
   sceneLayers?: string[];
-  inspection?: {scheme:NumberingScheme;distribution?: {us:boolean;field:string;highlight:string;chosen:string};rangeAnchor?:number;overlay?:import('./workspaceSelection').OverlayView};
+  inspection?: {scheme:NumberingScheme;distribution?: {us:boolean;field:string;highlight:string;chosen:string;owner?:string};rangeAnchor?:number;overlay?:import('./workspaceSelection').OverlayView};
   id: string;
   title: string;
   subtitle: string;
