@@ -382,3 +382,19 @@ test('Local polymer projection requires complete and consistent deposited record
   assert.equal(localPolymer([...lines,lines[1]],'H',ca),undefined);
   assert.equal(localPolymer(lines,'H',ca.slice().reverse()),undefined);
 });
+
+import {chainTable} from './chainTable';
+import {createPublicMaturationProject as registeredExample} from './webviewData';
+test('Registered and coordinate views keep chain calculations separate from submitted records',()=>{
+  const p=registeredExample();
+  const before=JSON.stringify(p);
+  const chain=p.components.find(c=>c.id==='c099-h')!;
+  const result=chainTable(p,chain,[chain.id],{});
+  assert.equal(result.project.measurements.filter(m=>m.metric==='Chain length').length,2);
+  assert.equal(result.project.measurements.find(m=>m.metric==='Chain length')?.value,230);
+  assert.equal(JSON.stringify(p),before);
+  const overlay={fixed:'str-c099-h',moving:'str-c098-h',first:'',last:'',layout:'overlay' as const};
+  const saved={...p,inspection:{overlay,scheme:'imgt' as const}};
+  assert.deepEqual(initialInspection(saved)?.overlay,overlay);
+  assert.equal(initialInspection({...saved,defaultComponentId:'c099-l'})?.overlay,undefined);
+});

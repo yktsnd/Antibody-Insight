@@ -6,6 +6,10 @@
 
 ## Explore an example
 
+Open **Antibodies** to filter candidates, choose **Columns**, inspect **Values** or export the table. Expand a candidate to select a chain. For multiple structures, use **Show**, **Hide** or **Solo** to control visibility. In **Structures**, **All chains** controls what you see. The selected chain pair determines the fit.
+
+**Plots → Chain properties** compares the selected protein sequences. Coordinate files can omit unresolved residues. The calculated values describe the observed chains in those files and stay separate from imported measurements. DNA, measured values and format filters appear when the example supplies the relevant data.
+
 | Task | Edition | Route |
 |---|---|---|
 | Whole antibody, Fab or complex | Web | [Examples](https://yktsnd.github.io/Antibody-Insight/) → 1IGT / 1HIL / 1N8Z |
@@ -104,6 +108,6 @@ When several partner chains are available, the selector shows the minimum observ
 
 ### Reviewing an older local project
 
-Back up the original JSON. **Review legacy data** appears for earlier CSV imports or temporary Library comparisons. Paste the original CSV, check each proposed change and choose **Create reviewed copy**. The tool matches the old import against the original rows and offers corrections only where the match is unique. Check the source independently, including any duplicate readings. Missing originals, ambiguous rows and linked parts require manual review. An old import ID alone does not establish a problem. The new copy has its own local storage slot. Export its JSON separately.
+Back up the original JSON. For earlier imports, choose **Menu → Check against original CSV** and paste the original file contents. To omit temporary Library comparisons, choose **Menu → Exclude temporary sequences**. Each action appears only for projects with relevant data. Select the changes and choose **Save changes as a copy**. The tool matches the old import against the original rows and offers corrections only where the match is unique. Check the source independently, including any duplicate readings. Missing originals, ambiguous rows and linked parts require manual review. An old import ID alone does not establish a problem. The new copy has its own local storage slot. Export its JSON separately.
 
 **Measured** imports as EXP. Include event_time and either sd/sem or error_type and error for the same uncertainty. Check any warnings before appending records. PNG and SVG measurement exports include measurement context. Check captions for sensitive information before sharing.

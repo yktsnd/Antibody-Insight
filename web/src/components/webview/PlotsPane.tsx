@@ -1,3 +1,4 @@
+import {sceneColors} from '../../domain/atlasScene';
 import {readInspectionPlot} from '../../domain/workspaceSelection';
 import { MarketReference } from '../../Market';
 import type { PanelCapture } from '../../domain/observationCard';
@@ -31,6 +32,11 @@ import type { PlotView } from '../../domain/workspaceSelection';
 import { canUseLogScale, issueDescription, shouldSuggestLogY, valueIssue, type PlotIssue } from '../../domain/plotValueState';
 
 interface PlotsPaneProps {
+  chainData?: ProjectDataset;
+  chainMetric?: string;
+  onChainMetric?: (name:string)=>void;
+  plotChains?: boolean;
+  onPlotChains?: (value:boolean)=>void;
   captureRef?: React.Ref<PanelCapture>;
   atlas?: { active: SequenceComponent; visible: string[]; registered?:boolean; locked?:boolean };
   inspectionState?: InspectionPlotState;
@@ -160,15 +166,18 @@ export const PlotsPane: React.FC<PlotsPaneProps> = props => {
   });
   return <div className="plot-mode-container">
     {props.atlas && <div className="plot-mode-switch seg-group" role="group" aria-label="Plot source">
-      <button type="button" disabled={props.atlas.locked} title={props.atlas.locked?'No measurement records':undefined} aria-pressed={!reference} onClick={() => update({...inspection,mode:'measurements'})}>Measurements</button>
+      <button type="button" disabled={props.atlas.locked} title={props.atlas.locked?'No measurement records':undefined} aria-pressed={!reference&&!props.plotChains} onClick={() => {props.onPlotChains?.(false);update({...inspection,mode:'measurements'})}}>Measurements</button>
       <button type="button" aria-pressed={reference} onClick={() => update({...inspection,mode:'reference'})}>Reference distributions</button>
+      {props.chainData&&<button type="button" aria-pressed={!reference&&props.plotChains} onClick={()=>{props.onPlotChains?.(true);update({...inspection,mode:'measurements'})}}>Chain properties</button>}
     </div>}
     <div className={'plot-mode-body' + (reference ? ' plot-mode-hidden' : '')} inert={reference}>
-      {!props.atlas?.locked&&<MeasurementPlots {...props} captureRef={measurementCapture}/>}
+      {props.chainData&&props.plotChains?<MeasurementPlots {...props} key="chain" project={props.chainData} selectedMetric={props.chainMetric??'Chain length'}
+        onChangeMetric={props.onChainMetric??props.onChangeMetric} initialView={undefined} onViewChange={()=>{}} captureRef={measurementCapture}/>
+        :!props.atlas?.locked&&<MeasurementPlots {...props} captureRef={measurementCapture}/>}
     </div>
     {props.atlas && <div className={'plot-mode-body' + (!reference ? ' plot-mode-hidden' : '')} inert={!reference}>
       <ReferencePlots registered={props.atlas.registered} palette={getCandidatePalette(props.theme)} project={props.project} active={props.atlas.active} visible={props.atlas.visible}
-        tap={props.tapReference} captureRef={referenceCapture} embedded={!props.atlas.locked} distribution={inspection.distribution}
+        tap={props.tapReference} captureRef={referenceCapture} embedded={!props.atlas.locked||props.plotChains} distribution={inspection.distribution}
         onDistribution={distribution=>update({...inspection,distribution})} onPickComponent={props.onPickComponent}
         isMaximized={props.isMaximized} onToggleMaximize={props.onToggleMaximize}/>
     </div>}
@@ -177,6 +186,7 @@ export const PlotsPane: React.FC<PlotsPaneProps> = props => {
 
 const MeasurementPlots: React.FC<PlotsPaneProps> = ({
   captureRef,
+  plotChains,atlas,
   project,
   selectedCandidateId,
   selectedMetric,
@@ -268,6 +278,7 @@ const MeasurementPlots: React.FC<PlotsPaneProps> = ({
   const xRow = project.measurements.indexOf(xMetricObs[0]);
   const yRow = project.measurements.indexOf(metricObs[0]);
   useEffect(() => {
+    if(plotChains)return;
     onViewChange({ xRow, yRow, plotStyle, measureMode, profileScope, logX, logY, showTapOverlay });
   }, [onViewChange, xRow, yRow, plotStyle, measureMode, profileScope, logX, logY, showTapOverlay]);
 
@@ -405,7 +416,10 @@ const MeasurementPlots: React.FC<PlotsPaneProps> = ({
     if (!el) return;
 
     const isDark = theme === 'dark';
-    const palette = getCandidatePalette(theme);
+    const palette = atlas&&!atlas.registered?project.candidates.map(c=>{
+      const i=atlas.visible.findIndex(id=>project.components.some(comp=>comp.id===id&&comp.candidateId===c.id));
+      return sceneColors[i]??'#8292a1';
+    }):getCandidatePalette(theme);
     const textColor = isDark ? '#e6edf4' : '#142230';
     const mutedColor = isDark ? '#9eb0c2' : '#5a6e82';
     const gridColor = isDark ? 'rgba(42, 55, 69, 0.7)' : 'rgba(220, 229, 238, 0.85)';
@@ -1521,6 +1535,7 @@ const MeasurementPlots: React.FC<PlotsPaneProps> = ({
     effectiveProfileAll,
     tapReference,
     tempCompareRaw,
+    atlas?.visible,
     onSelectCandidate,
   ]);
 
@@ -1654,14 +1669,14 @@ const MeasurementPlots: React.FC<PlotsPaneProps> = ({
         <h1 id="plotsTitle">
           Plots <small title={[counts.caption, activeYContext?.label].filter(Boolean).join(' · ')}>{counts.caption}</small>
         </h1>
-        <button
+        {plotChains?<small>{project.measurements[0]?.conditions} · calculated</small>:<button
           type="button"
           className="btn-ghost"
           onClick={onOpenRecords}
           title="Measurement records and provenance"
         >
           Data
-        </button>
+        </button>}
         <button
           type="button"
           className="btn-ghost"

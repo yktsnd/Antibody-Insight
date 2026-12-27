@@ -19,11 +19,13 @@ export function inspectionProject(project:ProjectDataset, view:WorkspaceSelectio
 
 export function initialInspection(p:ProjectDataset):WorkspaceSelection|undefined {
   const data=p.inspection;
-  if(!data || !p.structures.some(s=>s.id.startsWith('atlas-') && s.componentId===p.defaultComponentId))return;
+  if(!data)return;
+  const fixed=p.structures.find(s=>s.componentId===p.defaultComponentId);
+  const moving=p.structures.find(s=>s.componentId===p.defaultCompareComponentId);
   const {rangeAnchor,scheme,overlay}=data;
   const length=p.components.find(c=>c.id===p.defaultComponentId)?.sequence.length??0;
   return {componentId:p.defaultComponentId,compareId:p.defaultCompareComponentId??'',position:p.defaultPosition,
     scheme:scheme==='kabat'?'kabat':'imgt',
     rangeAnchor:typeof rangeAnchor==='number'&&Number.isInteger(rangeAnchor)&&rangeAnchor>0&&rangeAnchor<=length?rangeAnchor:undefined,
-    overlay:overlayForPair(overlay,p.defaultComponentId,p.defaultCompareComponentId)};
+    overlay:overlayForPair(overlay,fixed?.id,moving?.id)};
 }
