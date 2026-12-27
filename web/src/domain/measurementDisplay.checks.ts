@@ -152,3 +152,11 @@ test('A summary-only bar ignores a separate raw record; Dist and Profile cannot 
   assert.equal(singleton.value?.mean, 0);
   assert.equal(singleton.value?.basis, 'Individual');
 });
+
+test('Reject competing headers before any row is assigned',()=>{
+  for(const header of ['id,candidate,assay,metric,value,unit','candidate,id,metric,assay,value,unit']){
+    const result=parseMeasurementDelimitedTextDetailed(header+'\nC098,C099,Plate7,KD,123,nM',project.candidates);
+    assert.match(result.error??'',/Conflicting/);
+    assert.equal(result.rows.length,0);
+  }
+});

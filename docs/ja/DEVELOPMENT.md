@@ -3304,3 +3304,9 @@ Web型検査と68試験を通過。Edge上でMarkdownをローカル描画し、
 
 ### Windows共通画面
 Windows WebView2へ編集Webビルドを同梱。既存 .ais は専用画面で維持し、Menu → Explore selected structure で選択モデルと著者鎖・番号・挿入コードを渡す。測定値・メモの同期は行わない。対応不能時は停止する。配布ZIPから展開したEXEで1N8ZのSurface、既存案件からB:30 LYS（IMGT 35、CDR1）への移動、TAP-2例のEdit copyとLocal projectsからの再開を確認。selection_replayで .ais を別プロセスで再開。Python 420件・Web 68件・型検査と公開ビルド通過。ZIP内の共通画面全ファイルをビルド結果と照合し、除外対象の参照データがないことを確認。実利用者による初見評価は未実施。
+## 2026-12-27 Web 受入再走計画
+Q1–43 の受領・観察・比較・出力と R/AC/V の公開版対応を docs/requirements/Product_Requirements_Public.md に従い検証する。変更前基準 dc3ec2f。
+1. ID-01/02 DA-01 PR-02。CSV、FASTA、Library比較から表・再読込・FASTAへ。正常入力、列衝突、混在、重複、0と欠測を照合。
+2. SQ-01/02。PDBファイルとIDから鎖・番号・出典を照合。7N3H H:27、1DQJ、改番、1MLCの複数相手。不確実な投影は保留。
+3. UI-01 PR-02。各入口から比較、検索、保存へ往復。狭幅、タブ反復、長名、エラーを含める。
+4. DA-02 RF-01。US全15項目、TAP-2の計算と参照、ペア名、単位、出力を照合。QA-01 はWebと配布物別に記録。

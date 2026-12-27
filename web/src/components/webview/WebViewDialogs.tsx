@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { parseFastaText } from '../../domain/sequenceTools';
+import { invalidFastaRecords, parseFastaText } from '../../domain/sequenceTools';
 import { parsePdbText } from '../../domain/structuralAlignment';
 import { getMetricGlossaryEntry, isIndividualMeasurement } from '../../domain/webviewData';
 import type {
@@ -60,7 +60,7 @@ interface WebViewDialogsProps {
   ) => void;
   onImportGenBank: (candidateId: string, text: string) => void;
   onImportPdb: (componentId: string, label: string, chain: string, pdbText: string, origin: PdbImportOrigin) => void;
-  onImportMeasurements: (text: string) => void;
+  onImportMeasurements: (text: string) => boolean;
 }
 
 export const WebViewDialogs: React.FC<WebViewDialogsProps> = ({
@@ -190,6 +190,7 @@ export const WebViewDialogs: React.FC<WebViewDialogsProps> = ({
       : `>${importLabel.trim() || 'Imported'}\n${trimmed}`;
     return parseFastaText(normalized);
   }, [dialog, importKind, importText, importLabel]);
+  const invalid = importKind==='fasta'?invalidFastaRecords(importText):[];
   const needsFastaType = importMolKind === 'auto' && parsedFastaPreview.some((entry) => entry.kind === 'ambiguous');
 
   React.useEffect(() => {
@@ -485,10 +486,10 @@ export const WebViewDialogs: React.FC<WebViewDialogsProps> = ({
               <div className="strip justify-between items-center">
                 <span className="text-[11px] text-[var(--secondary)]">
                   {importKind === 'fasta' && importText.trim()
-                    ? needsFastaType
+                    ? invalid.length ? invalid.join("; ") : needsFastaType
                       ? 'Ambiguous sequence. Choose AA or DNA for this file, or import mixed types separately.'
                       : parsedFastaPreview.length > 0
-                        ? `${parsedFastaPreview.length} sequence${parsedFastaPreview.length > 1 ? 's' : ''} ready`
+                        ? `${parsedFastaPreview.map(x=>x.header+' · '+(importMolKind==='auto'?x.kind:importMolKind)).join(', ')} — ${parsedFastaPreview.length} sequence${parsedFastaPreview.length > 1 ? 's' : ''} ready`
                         : 'Invalid FASTA sequence characters'
                     : ''}
                 </span>
@@ -498,7 +499,7 @@ export const WebViewDialogs: React.FC<WebViewDialogsProps> = ({
                   disabled={
                     !importText.trim() ||
                     (importKind === 'pdb' && (!importCompId || !pdbChains.includes(importChain))) ||
-                    (importKind === 'fasta' && (parsedFastaPreview.length === 0 || needsFastaType))
+                    (importKind === 'fasta' && (invalid.length>0 || parsedFastaPreview.length === 0 || needsFastaType))
                   }
                   onClick={() => {
                     if (importKind === 'fasta') {
@@ -517,7 +518,7 @@ export const WebViewDialogs: React.FC<WebViewDialogsProps> = ({
                       setImportText('');
                       onClose();
                     } else if (importKind === 'csv') {
-                      onImportMeasurements(importText);
+                      if(!onImportMeasurements(importText))return;
                       setImportText('');
                       onClose();
                     } else {

@@ -30,7 +30,7 @@ import {
   mapPositionOnComponentSwitch,
   numberAntibodySequence,
   initializeNumberingEngine,
-  parseFastaText,
+  parseFastaText, invalidFastaRecords,
   parseGenBankText,
   parseMeasurementDelimitedText,
   parseMeasurementDelimitedTextDetailed,
@@ -629,4 +629,10 @@ test('Web handoff keeps private identifiers out and requires exact local data an
     {position:1.5},{fit:null},{fit:{layout:'overlay',first:'',last:''}},{scheme:'other'},
     {plot:{...valid.plot,yRow:9999}},{plot:{...valid.plot,extra:1}},{format:'future'}])
     await assert.rejects(decodeView(project,JSON.stringify({...valid,...bad}),reference));
+});
+
+test('Review all FASTA headers and respect explicit protein labels',()=>{
+  const text='>Alpha protein\nACGTACGTACGT\n>Beta protein\nMPEP-TIDE\n>Gamma protein\nMQELVK';
+  assert.deepEqual(invalidFastaRecords(text),['Beta protein · invalid characters']);
+  assert.equal(parseFastaText(text)[0].kind,'AA');
 });
