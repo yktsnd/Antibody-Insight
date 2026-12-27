@@ -6,6 +6,10 @@
 
 ## Explore an example
 
+Open **Antibodies** to filter candidates, choose **Columns**, inspect **Values** or export the table. Expand a candidate to select a chain. For multiple structures, use **Show**, **Hide** or **Solo** to control visibility. In **Structures**, **All chains** controls what you see. The selected chain pair determines the fit.
+
+**Plots → Chain properties** compares the selected protein sequences. Coordinate files can omit unresolved residues. The calculated values describe the observed chains in those files and stay separate from imported measurements. DNA, measured values and format filters appear when the example supplies the relevant data.
+
 | Task | Edition | Route |
 |---|---|---|
 | Whole antibody, Fab or complex | Web | [Examples](https://yktsnd.github.io/Antibody-Insight/) → 1IGT / 1HIL / 1N8Z |
