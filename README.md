@@ -7,7 +7,8 @@
 <p align="center"><b>English</b> · <a href="docs/ja/README.md">日本語</a> · <a href="docs/zh-CN/README.md">简体中文</a> · <a href="docs/zh-TW/README.md">繁體中文</a> · <a href="docs/pt-BR/README.md">Português (BR)</a> · <a href="docs/es/README.md">Español</a></p>
 
 <p align="center"><strong>Explore antibodies. From sequence to structure.</strong></p>
-<p align="center"><a href="https://yktsnd.github.io/Antibody-Insight/"><strong>▶ Try the Web demo</strong></a> · <a href="https://yktsnd.github.io/Antibody-Insight/?example=compare&amp;plot=tap2">TAP-2 comparison</a> · <a href="https://github.com/yktsnd/Antibody-Insight/releases/download/v2026.12.27.3/AntibodyInsight-Windows-x64.zip"><strong>Windows x64 ↓</strong></a></p>
+<p align="center"><a href="https://yktsnd.github.io/Antibody-Insight/"><strong>▶ Try the Web demo</strong></a> · <a href="https://yktsnd.github.io/Antibody-Insight/?example=compare&amp;plot=tap2">TAP-2 comparison</a> · <a href="https://github.com/yktsnd/Antibody-Insight/releases/download/v2026.12.27.4/AntibodyInsight-Windows-x64.zip"><strong>Windows x64 ↓</strong></a></p>
+<p align="center"><a href="docs/tap2-local.md">Calculate TAP-2 locally · setup</a> · <a href="https://github.com/yktsnd/Antibody-Insight/releases/download/v2026.12.27.4/AntibodyInsight-TAP2-Local-Web.zip">TAP-2 Local Web ZIP ↓</a></p>
 <p align="center">
   <a href="https://github.com/yktsnd/Antibody-Insight/actions/workflows/web.yml"><img alt="Web UI CI" src="https://github.com/yktsnd/Antibody-Insight/actions/workflows/web.yml/badge.svg?branch=main"></a>
   <a href="#web"><img alt="Web • Node 24" src="https://img.shields.io/badge/Web-Node_24-007968"></a>
@@ -73,7 +74,7 @@ Open the [TAP-2 example](http://127.0.0.1:3000/?example=compare&plot=tap2) or [M
 
 Windows now opens the same four panes as local Web. Choose **Desktop projects · .ais** for Excel, SnapGene and existing projects. In a desktop project, use **Menu → Explore selected structure** to inspect a mapped residue in the new workspace.
 
-[Windows x64 (ZIP)](https://github.com/yktsnd/Antibody-Insight/releases/download/v2026.12.27.3/AntibodyInsight-Windows-x64.zip) · [Releases / SHA-256](https://github.com/yktsnd/Antibody-Insight/releases/tag/v2026.12.27.3)
+[Windows x64 (ZIP)](https://github.com/yktsnd/Antibody-Insight/releases/download/v2026.12.27.4/AntibodyInsight-Windows-x64.zip) · [Releases / SHA-256](https://github.com/yktsnd/Antibody-Insight/releases/tag/v2026.12.27.4)
 
 Extract the entire ZIP and run `AntibodyInsight.exe` inside the folder. This unsigned preview needs Microsoft Edge WebView2. No Python installation is required for the ZIP.
 
@@ -98,7 +99,7 @@ Use `.ais` for a desktop project and `.aisnap` for a view. Web uses JSON and `.a
 
 Test the handoff between two researchers, make missing coordinates easier to spot and improve the path from annotated DNA to a selected residue. [→ Roadmap](docs/roadmap.md)
 
-**[Free · In development](https://github.com/yktsnd/Antibody-Insight/releases/tag/v2026.12.27.3)**
+**[Free · In development](https://github.com/yktsnd/Antibody-Insight/releases/tag/v2026.12.27.4)**
 
 What would make your work easier? [Open an issue](https://github.com/yktsnd/Antibody-Insight/issues/new) or [email me](mailto:yukiti.snd@gmail.com) with ideas, bugs or anything that slowed you down. [Pull requests](https://github.com/yktsnd/Antibody-Insight/pulls) are very welcome, including small fixes and translations. Please leave out confidential research data.
 
