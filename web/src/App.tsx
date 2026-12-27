@@ -200,6 +200,7 @@ function Workbench({pair,open,back,reset}:{reset?:()=>void;pair?:ProjectDataset;
   const setProject:React.Dispatch<React.SetStateAction<ProjectDataset>>=React.useCallback(next=>{
     storeProject(p=>populatedProject(typeof next==='function'?next(p):next));
   },[]);
+  const [savedAt,setSavedAt]=useState('');
   const [storage, setStorage] = useState<'saving' | 'saved' | 'failed'>('saving');
   const shortcuts = useRef<HTMLDialogElement>(null);
   const [missingCopy, setMissingCopy] = useState(false);
@@ -627,7 +628,7 @@ function Workbench({pair,open,back,reset}:{reset?:()=>void;pair?:ProjectDataset;
     let current = true;
     setStorage('saving');
     void saveLocalProject(project).then(() => {
-      if (current) setStorage('saved');
+      if (current) { setStorage('saved'); setSavedAt(new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit',second:'2-digit'})); }
     }).catch((error: unknown) => {
       if (!current) return;
       setStorage('failed');
@@ -1350,7 +1351,9 @@ function Workbench({pair,open,back,reset}:{reset?:()=>void;pair?:ProjectDataset;
           <dialog ref={candidatePicker} className="shortcut-sheet inspection-save" aria-label="Compare candidates">
             <button aria-label="Close" onClick={()=>candidatePicker.current?.close()}><X size={15}/></button>
             <h2>Compare with {project.candidates.find(c=>c.id===activeComponent.candidateId)?.label}</h2>
-            <div className="save-choices">{project.candidates.filter(c=>c.id!==activeComponent.candidateId).map(c=>
+            <div className="save-choices">
+          <button disabled={copyBusy} onClick={()=>{saveSheet.current?.close();void editCopy()}}>Save in this browser</button>
+          <button onClick={()=>openJsonInputRef.current?.click()}>Open project JSON…</button>{project.candidates.filter(c=>c.id!==activeComponent.candidateId).map(c=>
               <button key={c.id} onClick={()=>{candidatePicker.current?.close();requestComparison(c.id)}}>{c.label}</button>)}</div>
           </dialog>
         </>}
@@ -1366,14 +1369,20 @@ function Workbench({pair,open,back,reset}:{reset?:()=>void;pair?:ProjectDataset;
         {readOnly&&<button onClick={()=>reset?reset():location.reload()}>Reset</button>}
         <dialog ref={saveSheet} className="shortcut-sheet inspection-save" aria-label="Save options">
           <button aria-label="Close" onClick={()=>saveSheet.current?.close()}><X size={15}/></button>
-          <h2>Save on this device</h2>
+          <h2>Save a copy</h2>
           <div className="save-choices">
+          <button disabled={copyBusy} onClick={()=>{saveSheet.current?.close();void editCopy()}}>Save in this browser</button>
+          <button onClick={()=>openJsonInputRef.current?.click()}>Open project JSON…</button>
           <button onClick={()=>{saveSheet.current?.close();void openCard()}}>Observation card…</button>
           <button onClick={()=>{handleExportProjectJson();saveSheet.current?.close()}}>Export project JSON</button>
           <button onClick={()=>{handleExportFasta();saveSheet.current?.close()}}>All sequences · FASTA</button>
           {!!project.measurements.length&&<button onClick={()=>{handleExportCsv();saveSheet.current?.close()}}>Results · CSV</button>}
           </div>
-          <p>JSON reopens in local Web with sequences and coordinates. PNG is a snapshot. {back?'Local files are not in the URL.':''}</p>
+          <p>JSON keeps the project and selection. FASTA saves sequences only. PNG saves an image.</p>
+          <details><summary>Storage &amp; privacy</summary>
+            <p>Browser copies stay in this profile on this site. Clearing site data removes them. Keep a JSON backup.</p>
+            <p>Opening the site loads the app and examples from this host. Files you open stay on this device. Reopening the hosted site may require internet access.</p>
+          </details>
           {copyError&&<p role="alert">{copyError}</p>}
         </dialog>
 
@@ -1429,6 +1438,8 @@ function Workbench({pair,open,back,reset}:{reset?:()=>void;pair?:ProjectDataset;
           <button aria-label="Close" onClick={()=>titleSheet.current?.close()}><X size={15}/></button>
           <h2>{project.title.replace(/ vs /g,' ↔ ')}</h2>
           <div className="save-choices">
+          <button disabled={copyBusy} onClick={()=>{saveSheet.current?.close();void editCopy()}}>Save in this browser</button>
+          <button onClick={()=>openJsonInputRef.current?.click()}>Open project JSON…</button>
             {paneOrder.map(id=><button key={id} onClick={()=>{titleSheet.current?.close();focusPane(id)}}>
               {t(id)}{id==='sequences'?' · '+activeComponent.label:id==='structures'&&atlasLocation?' · '+atlasLocation.pdb+' '+atlasLocation.chain:''}
             </button>)}
@@ -1455,7 +1466,15 @@ function Workbench({pair,open,back,reset}:{reset?:()=>void;pair?:ProjectDataset;
             onChange={e => {
               const files = Array.from(e.target.files ?? []);
               e.target.value = '';
-              if (files.length) void openSeparate(() => openProjectFiles(files));
+              if (!files.length) return;
+              if (!readOnly) { void openSeparate(() => openProjectFiles(files)); return; }
+              if (opening.current) return;
+              opening.current=true;
+              void openProjectFiles(files).then(key=>location.assign('?workspace=1&copy='+key)).catch(error=>{
+                opening.current=false;
+                setCopyError(projectOpenError(error));
+                if (!saveSheet.current?.open) saveSheet.current?.showModal();
+              });
             }}
           />
 
@@ -2028,7 +2047,7 @@ function Workbench({pair,open,back,reset}:{reset?:()=>void;pair?:ProjectDataset;
           {structureContext && <span title={structureContext}>{structureContext}</span>}
         </div>
         <span id="status" role="status" title={statusMessage}>{statusMessage === 'Ready' ? '' : statusMessage}</span>
-        {readOnly ? <small>{project.candidates.some(c=>c.id.startsWith('atlas-local-'))?'Local file · Unsaved':'Example · Unsaved'}</small> : <small title={t(storage)}>{storage === 'saved' ? t('local') : t(storage)}</small>}
+        {readOnly ? <small>{project.candidates.some(c=>c.id.startsWith('atlas-local-'))?'Local file · Unsaved':'Example · Unsaved'}</small> : <small title={t(storage)}>{storage === 'saved' ? 'Saved in browser · '+savedAt : t(storage)}</small>}
         <button type="button" title={t('shortcuts') + ' (?)'} aria-label={t('shortcuts')}
           onClick={() => shortcuts.current?.showModal()}><Keyboard size={15} /></button>
       </footer>
