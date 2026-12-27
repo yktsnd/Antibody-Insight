@@ -79,27 +79,49 @@ function valueBasis(value: CandidateValue): string {
   return value.basis === 'Individual' ? 'Single record' : `${value.basis} · n=${value.n ?? 'unknown'}`;
 }
 
+type ContextIssue = PlotIssue | 'other context';
+type ValueMode = 'individual' | 'summary' | 'candidate';
+type MetricAvailability = Map<string, Set<string>>;
+
+// A candidate can have a record for the metric without having one in the
+// selected context. Keep that distinction without combining contexts.
+function contextIssue(candidate: CandidateValues[number] | undefined, mode: ValueMode,
+  metric: string, available: MetricAvailability, candidateId = candidate?.cand.id): ContextIssue | null {
+  const issue = valueIssue(candidate, mode);
+  return issue === 'missing' && candidateId && available.get(metric)?.has(candidateId)
+    ? 'other context' : issue;
+}
+
 function measurementCounts(
-  candidates: CandidateValues,
+  entries: Array<{ candidate: CandidateValues[number]; metric: string }>,
   mode: 'individual' | 'summary' | 'candidate' | 'profile' | 'paired',
-  xCandidates?: CandidateValues
+  available: MetricAvailability,
+  xCandidates?: CandidateValues,
+  xMetric = ''
 ) {
-  let shown = 0, missing = 0, excluded = 0, ambiguous = 0;
-  candidates.forEach((candidate, idx) => {
-    if (!candidate.records.length || (xCandidates && !xCandidates[idx]?.records.length)) missing++;
-    else if (mode === 'individual') {
-      if (candidate.individuals.length) shown += candidate.individuals.length;
-      else excluded++;
-    } else if (mode === 'summary' && !candidate.summaryRows.length) excluded++;
-    else if ((mode === 'summary' ? candidate.summary : candidate.value) &&
-      (!xCandidates || xCandidates[idx].value)) shown++;
-    else ambiguous++;
+  let shown = 0, missing = 0, other = 0, excluded = 0, ambiguous = 0;
+  entries.forEach(({candidate, metric}, idx) => {
+    const issues = [
+      contextIssue(candidate, mode === 'individual' || mode === 'summary' ? mode : 'candidate', metric, available),
+      ...(mode === 'paired' ? [contextIssue(xCandidates?.[idx], 'candidate', xMetric, available, candidate.cand.id)] : [])
+    ];
+    if (issues.includes('missing')) missing++;
+    else if (issues.includes('other context')) other++;
+    else if (issues.includes('no individual readings') || issues.includes('no summary')) excluded++;
+    else if (issues.includes('ambiguous')) ambiguous++;
+    else shown += mode === 'individual' ? candidate.individuals.length : 1;
   });
   const unit = { individual: 'reading', summary: 'summary', candidate: 'candidate', profile: 'value', paired: 'pair' }[mode];
   const label = shown === 1 ? unit : mode === 'summary' ? 'summaries' : unit + 's';
-  const caption = [`${shown} ${label}`, excluded && `${excluded} ${mode === 'summary' ? 'raw only' : 'summary only'}`,
+  const otherLabel = mode === 'profile' ? (other === 1 ? 'value' : 'values') : (other === 1 ? 'candidate' : 'candidates');
+  const caption = [`${shown} ${label}`, other && `${other} ${otherLabel} in other contexts`,
+    excluded && `${excluded} ${mode === 'summary' ? 'raw only' : 'summary only'}`,
     ambiguous && `${ambiguous} ambiguous`, missing && `${missing} missing`].filter(Boolean).join(' · ');
   return { caption, shown };
+}
+
+function contextIssueDescription(issue: ContextIssue, metric: string) {
+  return issue === 'other context' ? `Records exist for ${metric} in other measurement contexts` : issueDescription(issue, metric);
 }
 
 function formatPlotValue(v: number): string {
@@ -242,6 +264,16 @@ const MeasurementPlots: React.FC<PlotsPaneProps> = ({
       min: Math.min(...values), max: Math.max(...values) };
   }), [project.candidates, project.measurements, tapReference]);
 
+  const availableByMetric = useMemo<MetricAvailability>(() => {
+    const available = new Map<string, Set<string>>();
+    for (const row of project.measurements) {
+      const ids = available.get(row.metric) ?? new Set<string>();
+      ids.add(row.candidateId);
+      available.set(row.metric, ids);
+    }
+    return available;
+  }, [project.measurements]);
+
   const profileTapSeries = useMemo(() => series.filter(group => group.tap), [series]);
   const profileTapMetrics = Array.from(new Set(profileTapSeries.map(group => group.metric)));
   const effectiveProfileAll = profileTapSeries.length === 0 || profileScope === 'all';
@@ -256,7 +288,10 @@ const MeasurementPlots: React.FC<PlotsPaneProps> = ({
       differs: peers.some(p => (p.rows[0][key]?.trim() || '') !== (row[key]?.trim() || '')),
       text: label+': '+(row[key]?.trim() || 'unknown'),
     }));
-    return options.sort((a,b) => Number(b.differs)-Number(a.differs)).map(item => item.text).join(' · ');
+    const sourceDiffers = peers.some(p => (p.rows[0].source?.trim() || '') !== (row.source?.trim() || ''));
+    const firstCandidate = project.candidates.find(c => c.id === row.candidateId)?.label;
+    const prefix = sourceDiffers ? [firstCandidate, row.source?.match(/#[^#]+$/)?.[0]].filter(Boolean).join(' · ') : '';
+    return [prefix, ...options.sort((a,b) => Number(b.differs)-Number(a.differs)).map(item => item.text)].filter(Boolean).join(' · ');
   }
   const yContextGroups = series.filter(group => group.metric === selectedMetric);
   const activeYContext = yContextGroups.find(group => group.key === yContextKey) ?? yContextGroups[0];
@@ -285,31 +320,34 @@ const MeasurementPlots: React.FC<PlotsPaneProps> = ({
   const hasSummaries = candidates.some(c => c.summaryRows.length);
   const rawMode = plotStyle === 'box' || (plotStyle === 'bar' && (!hasSummaries || measureMode === 'individual'));
   const summaryMode = plotStyle === 'bar' && !rawMode && xAxisMode === 'candidate';
-  const counts = xAxisMode !== 'candidate' ? measurementCounts(candidates, 'paired', activeXContext?.candidates ?? [])
-    : plotStyle === 'profile' ? measurementCounts(profileSeries.flatMap(group => group.candidates), 'profile')
-    : measurementCounts(candidates, rawMode ? 'individual' : summaryMode ? 'summary' : 'candidate');
+  const entriesFor = (values: CandidateValues, metric: string) => values.map(candidate => ({candidate, metric}));
+  const counts = xAxisMode !== 'candidate'
+    ? measurementCounts(entriesFor(candidates, selectedMetric), 'paired', availableByMetric, activeXContext?.candidates, xAxisMode)
+    : plotStyle === 'profile'
+      ? measurementCounts(profileSeries.flatMap(group => entriesFor(group.candidates, group.metric)), 'profile', availableByMetric)
+      : measurementCounts(entriesFor(candidates, selectedMetric), rawMode ? 'individual' : summaryMode ? 'summary' : 'candidate', availableByMetric);
 
   // These entries occupy a separate, non-quantitative area of the view.
   // A missing axis is never replaced with a numeric value.
   const plotIssues = useMemo(() => {
     const entries: Array<{ id: string; label: string; detail: string; description: string }> = [];
-    const add = (candidate: CandidateValues[number], issue: PlotIssue, metric: string, axis = '', context = '') => {
+    const add = (candidate: CandidateValues[number], issue: ContextIssue, metric: string, axis = '', context = '') => {
       entries.push({
         id: candidate.cand.id, label: candidate.cand.label,
-        detail: `${axis ? axis + ' · ' : ''}${issue}`,
-        description: [issueDescription(issue, metric), context].filter(Boolean).join(' · '),
+        detail: `${axis ? axis + ' · ' : ''}${issue === 'other context' ? 'other contexts' : issue}`,
+        description: [contextIssueDescription(issue, metric), context].filter(Boolean).join(' · '),
       });
     };
     if (xAxisMode !== 'candidate') {
       candidates.forEach((candidate, idx) => {
-        const xIssue = valueIssue(activeXContext?.candidates[idx], 'candidate');
-        const yIssue = valueIssue(candidate, 'candidate');
+        const xIssue = contextIssue(activeXContext?.candidates[idx], 'candidate', xAxisMode, availableByMetric, candidate.cand.id);
+        const yIssue = contextIssue(candidate, 'candidate', selectedMetric, availableByMetric);
         if (xIssue) add(candidate, xIssue, xAxisMode, 'X');
         if (yIssue) add(candidate, yIssue, selectedMetric, 'Y');
       });
     } else if (plotStyle === 'profile') {
       profileSeries.forEach(group => group.candidates.forEach(candidate => {
-        const issue = valueIssue(candidate, 'candidate');
+        const issue = contextIssue(candidate, 'candidate', group.metric, availableByMetric);
         const contexts = profileSeries.filter(other => other.metric === group.metric);
         const label = shortMetricLabel(group.metric) + (contexts.length > 1 ? ` · ${contexts.indexOf(group) + 1}` : '');
         if (issue) add(candidate, issue, group.metric, label, group.label);
@@ -317,12 +355,12 @@ const MeasurementPlots: React.FC<PlotsPaneProps> = ({
     } else {
       const mode = rawMode ? 'individual' : summaryMode ? 'summary' : 'candidate';
       candidates.forEach(candidate => {
-        const issue = valueIssue(candidate, mode);
+        const issue = contextIssue(candidate, mode, selectedMetric, availableByMetric);
         if (issue) add(candidate, issue, selectedMetric);
       });
     }
     return entries;
-  }, [xAxisMode, candidates, activeXContext, selectedMetric, plotStyle, profileSeries, rawMode, summaryMode]);
+  }, [xAxisMode, candidates, activeXContext, selectedMetric, plotStyle, profileSeries, rawMode, summaryMode, availableByMetric]);
 
   const plottedCandidateIds = useMemo(() => {
     if (xAxisMode !== 'candidate') return candidates.filter((c, i) =>
@@ -1358,7 +1396,7 @@ const MeasurementPlots: React.FC<PlotsPaneProps> = ({
       if (groups.length > 7) customXAxis.tickangle = -35;
       // Hatched slots have paper-relative height. They carry no measurement.
       groups.forEach((candidate, i) => {
-        const issue = valueIssue(candidate, rawMode ? 'individual' : summaryMode ? 'summary' : 'candidate');
+        const issue = contextIssue(candidate, rawMode ? 'individual' : summaryMode ? 'summary' : 'candidate', selectedMetric, availableByMetric);
         if (!issue) return;
         const left = i - 0.27, right = i + 0.27;
         shapes.push({
@@ -1376,8 +1414,8 @@ const MeasurementPlots: React.FC<PlotsPaneProps> = ({
         annotationCandidates.set(annotations.length, candidate.cand.id);
         annotations.push({
           x: i, y: 0.14, xref: 'x', yref: 'paper', showarrow: false,
-          text: issue === 'missing' ? '—' : issue === 'ambiguous' ? '?' : '—',
-          hovertext: issueDescription(issue, selectedMetric), captureevents: true, font: { color: mutedColor, size: 12 },
+          text: issue === 'other context' ? '↗' : issue === 'ambiguous' ? '?' : '—',
+          hovertext: contextIssueDescription(issue, selectedMetric), captureevents: true, font: { color: mutedColor, size: 12 },
         });
       });
     }
@@ -1526,6 +1564,7 @@ const MeasurementPlots: React.FC<PlotsPaneProps> = ({
     activeXContext,
     activeYContext,
     candidates,
+    availableByMetric,
     counts.shown,
     hasSummaries,
     rawMode,
@@ -1548,8 +1587,11 @@ const MeasurementPlots: React.FC<PlotsPaneProps> = ({
       const row = selected.length === 1 ? selected[0] : null;
       const summary = row && !isIndividualMeasurement(row)
         ? ' · ' + (row.statistic || 'Summary') + (row.n == null ? '' : ' n=' + row.n) : '';
+      const selectedSeries = g.candidates.find(c => c.cand.id === selectedCandidateId);
+      const selectedIssue = contextIssue(selectedSeries, 'candidate', g.metric, availableByMetric, selectedCandidateId);
       const value = row ? ' · ' + row.value + ' ' + row.unit + summary :
-        selected.length ? ' · '+selected.length+' records' : ' · No record';
+        selected.length ? ' · '+selected.length+' records' :
+        selectedIssue === 'other context' ? ' · Other measurement contexts' : ' · No record';
       const other=project.candidates.length===2?g.rows.filter(r=>r.candidateId!==selectedCandidateId):[];
       const comparison=other.length===1?' · '+project.candidates.find(c=>c.id===other[0].candidateId)?.label+' · '+other[0].value+' '+other[0].unit:'';
       return axis + g.metric + ' · ' + g.label + ' · Active '+(project.candidates.find(c=>c.id===selectedCandidateId)?.label??'') + value + comparison;
@@ -1570,6 +1612,8 @@ const MeasurementPlots: React.FC<PlotsPaneProps> = ({
           r.n!=null?'n='+r.n:'',r.sd!=null?'SD '+r.sd:'',r.sem!=null?'SEM '+r.sem:''].filter(Boolean).join(' / '));
       }
     }
+    if (plotIssues.length) sources.push('Values not plotted · ' + plotIssues.map(issue =>
+      [issue.label, issue.detail].join(' · ')).join('; '));
     return [counts.caption,...sources].join('  /  ');
   }
   React.useImperativeHandle(captureRef, () => async () => {
