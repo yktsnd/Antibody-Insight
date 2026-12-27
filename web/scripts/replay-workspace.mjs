@@ -502,7 +502,7 @@ try {
     const replay = labels.find(label => label.includes('Replay CSV'));
     assert.ok(control && replay);
     assert.equal(await context(page).locator('option:checked').innerText(),replay);
-    assert.match(replay,/^Source: Replay CSV/);
+    assert.match(replay,/^Trastuzumab · HER2 · Source: Replay CSV · Conditions: Synthetic only · Unit: au · Type: CALC$/);
     await cell(10).click();
     await cell(12).click({modifiers:['Shift']});
     await checkRange();
