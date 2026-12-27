@@ -725,7 +725,10 @@ function Workbench({pair,open,back,reset}:{reset?:()=>void;pair?:ProjectDataset;
     setOverlay(partner?{fixed:id,moving:partner,layout:'overlay',first:'',last:''}:undefined);
     setExtraIds(others.filter(key=>key!==partner));
     if(partner)setAlignRequest(n=>n+1);
-    setStatusMessage(mapped==null?'No unique match · showing start':next.label);
+    const chain=project.structures.find(s=>s.componentId===id)?.chain??next.chainRole??next.label;
+    setStatusMessage(mapped==null
+      ?`Chain ${chain} · position 1 · previous position not transferred (no unique match)`
+      :next.label);
   }
   function pickMarker(id:string){
     inspectModel(id);

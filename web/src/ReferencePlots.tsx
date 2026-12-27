@@ -32,24 +32,39 @@ function domainsFor(project:ProjectDataset,componentId:string,registered=false):
   return coordinateDomains({...project,structures},source.candidateId);
 }
 
-// Capture the distribution actually displayed, including its current marker in the caption.
-async function captureDistribution(svg:SVGSVGElement):Promise<string>{
-  const clone=svg.cloneNode(true) as SVGSVGElement;
+// Include the same interpretation when the chart is exported or captured.
+function annotatedChart(svg:SVGSVGElement,annotation:string):SVGSVGElement{
+  const ns='http://www.w3.org/2000/svg';
+  const outer=document.createElementNS(ns,'svg');
+  outer.setAttribute('viewBox','0 0 460 185');
+  const label=document.createElementNS(ns,'text');
+  label.setAttribute('x','6');label.setAttribute('y','15');
+  label.setAttribute('font-size','11');label.setAttribute('fill','#354b5e');
+  label.textContent=annotation;outer.appendChild(label);
+  const chart=svg.cloneNode(true) as SVGSVGElement;
+  chart.setAttribute('x','0');chart.setAttribute('y','22');
+  chart.setAttribute('width','460');chart.setAttribute('height','160');
+  chart.setAttribute('color','#354b5e');outer.appendChild(chart);
+  return outer;
+}
+
+async function captureDistribution(svg:SVGSVGElement,annotation:string):Promise<string>{
+  const clone=annotatedChart(svg,annotation);
   clone.setAttribute('xmlns','http://www.w3.org/2000/svg');
   clone.setAttribute('color','#354b5e');
   clone.setAttribute('width','920');
-  clone.setAttribute('height','320');
+  clone.setAttribute('height','370');
   const url=URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(clone)],{type:'image/svg+xml'}));
   try{
     const image=new Image();
     image.src=url;
     await image.decode();
     const canvas=document.createElement('canvas');
-    canvas.width=920;canvas.height=320;
+    canvas.width=920;canvas.height=370;
     const ctx=canvas.getContext('2d');
     if(!ctx)throw Error('Canvas unavailable');
-    ctx.fillStyle='#ffffff';ctx.fillRect(0,0,920,320);
-    ctx.drawImage(image,0,0,920,320);
+    ctx.fillStyle='#ffffff';ctx.fillRect(0,0,920,370);
+    ctx.drawImage(image,0,0,920,370);
     return canvas.toDataURL('image/png');
   }finally{URL.revokeObjectURL(url);}
 }
@@ -105,24 +120,29 @@ export function ReferencePlots({registered=false,palette=sceneColors,tap,project
       (!us||(metric.conditions===m.conditions&&'source' in metric&&metric.source===m.source)));
     const chain=metric?.metric==='Total CDR Length'?source.chain+(partner?'+'+partner.chain:''):
       metric?.metric.startsWith('V'+primary?.role+' ')?source.chain:partner?.chain??source.chain;
-    return {id:source.label+' · '+chain,value:calc?.value,color};
+    return {id:source.label+' · '+chain,value:calc?.value,color,componentId:source.componentId};
   });
-  const value=points[0]?.value,calc=value!=null;
-  const marks:Array<{id:string;value?:number;color:string;selectable?:boolean;selected?:boolean}>=
-    points.map((p,i)=>({...p,selectable:!!onPickComponent,selected:i===0}));
+  const value=points[0]?.value,calc=value!=null&&Number.isFinite(value);
+  const marks:Array<{id:string;value?:number;color:string;componentId?:string;selectable?:boolean;selected?:boolean}>=
+    points.flatMap((p,i)=>p.value!=null&&Number.isFinite(p.value)?[{...p,selectable:!!onPickComponent,selected:i===0}]:[]);
   const mark=metric?.members.find(m=>m.id===highlight);
-  if(highlight)marks.push({id:highlight,value:mark?.value,color:'#768496'});
+  if(highlight&&mark)marks.push({id:highlight,value:mark.value,color:'#768496'});
   const point=value;
   const sorted=metric?.members.map(m=>m.value).sort((a,b)=>a-b)??[];
   const rank=sorted.length&&point!=null&&Number.isFinite(point)?percentileRank(sorted,point):undefined;
-  const interval=point==null||!sorted.length?'':point<quantile(sorted,.05)?'Below P5':point>quantile(sorted,.95)?'Above P95':'Within P5–P95';
+  const interval=!calc||point==null||!sorted.length?'':point<quantile(sorted,.05)?'Below P5':point>quantile(sorted,.95)?'Above P95':'Within P5–P95';
+  const unavailableReason=!us&&metric?.metric!=='Total CDR Length'?'TAP structural model required':
+    !primary?'No complete variable domain':!partner?(options.length?'Choose the partner chain':'Partner domain unavailable'):'No value for this metric';
+  const cutoff95=sorted.length?Number(quantile(sorted,.95).toFixed(3)):undefined;
+  const annotation=calc?`${interval}${cutoff95===undefined?'':` · P95 cutoff ${cutoff95} ${metric?.unit??''}`}${rank===undefined?'':` · Rank P${rank}`}`:
+    `Reference only · ${unavailableReason}`;
   const [exportError,setExportError]=useState(false);
   async function exportChart(format:'svg'|'png'){
     const svg=plotRoot.current?.querySelector('svg');
     if(!svg||!metric)return;
     const ns='http://www.w3.org/2000/svg';
     const out=document.createElementNS(ns,'svg');
-    const provenance=[rank!=null?'P'+rank+' · '+interval:undefined,options.length>1&&partner?'User-selected pair · unverified':undefined,primary?.observed?'Sequence values from deposited PDB polymer':undefined,metric.source,metric.conditions,!us?tap?.dataset.version:undefined].filter(Boolean).join(' · ');
+    const provenance=[annotation,rank!=null?'Rank: fraction at or below value, ties included':undefined,options.length>1&&partner?'User-selected pair · unverified':undefined,primary?.observed?'Sequence values from deposited PDB polymer':undefined,metric.source,metric.conditions,!us?tap?.dataset.version:undefined].filter(Boolean).join(' · ');
     const lines=provenance.match(/.{1,70}(?:\s|$)|.{1,70}/g)??[];
     const height=200+(marks.length+lines.length)*16;
     out.setAttribute('xmlns',ns);out.setAttribute('viewBox','0 0 460 '+height);
@@ -158,12 +178,12 @@ export function ReferencePlots({registered=false,palette=sceneColors,tap,project
       ? [metric.metric,metric.unit,options.length>1&&partner?'User-selected pair · unverified':undefined,primary?.observed?'PDB polymer sequence':undefined,metric.source,metric.conditions,'n='+metric.members.length,
           ...points.map(p=>p.id+' · '+(p.value==null?'Unavailable':String(p.value))),
           highlight ? 'Reference marker · '+highlight+' · '+(mark?.value??'Unavailable') : undefined,
-          rank===undefined?undefined:'P'+rank,
+          annotation,
           !us && tap ? [tap.dataset.title,tap.dataset.version].join(' · ') : undefined].filter(Boolean).join(' · ')
       : 'Reference distribution unavailable';
     const svg=plotRoot.current?.querySelector('svg');
     if(!metric||!svg)return {caption};
-    return {png:await captureDistribution(svg),caption};
+    return {png:await captureDistribution(svg,annotation),caption};
   });
   return <section className="pane-section reference-plots" id={embedded?undefined:'plots'}>
     <div className="pane-heading"><h1>Plots</h1>
@@ -197,10 +217,16 @@ export function ReferencePlots({registered=false,palette=sceneColors,tap,project
         <button key={m.metric} title={'TAP-2 reference · '+highlight+' · '+m.metric}
           onClick={()=>update({field:m.metric})}>{m.members.find(v=>v.id===highlight)?.value??'—'}</button>)}</>}
     </div>}
-    <div ref={plotRoot}><MarketPlot metric={metric} marks={marks}
-      onSelectMark={onPickComponent?i=>{if(models[i])onPickComponent(models[i].source.componentId)}:undefined}/></div>
-    {rank!==undefined&&<small title="Fraction at or below this value, rounded and limited to P1–P99">{source?.label} · P{rank} · {interval}</small>}
-    <small>{calc?'Calculated · '+(us?'US reference':'TAP-2') :!us&&metric.metric!=='Total CDR Length'?'Reference only · requires TAP structural model':!primary?'No complete variable domain':!partner?options.length?'Choose the partner chain':'Partner domain unavailable':'Unavailable'}</small>
+    <div ref={plotRoot}>
+      <div className="reference-interpretation" role="status">{annotation}
+        {rank!==undefined&&<small>Rank counts values ≤ this value, including ties.</small>}
+      </div>
+      <MarketPlot metric={metric} marks={marks}
+      onSelectMark={onPickComponent?i=>{const id=marks[i]?.componentId;if(id)onPickComponent(id)}:undefined}/></div>
+    <details className="reference-method"><summary>Rank and interval method</summary>
+      <small>Rank is the percentage of reference values at or below the target, including ties. It is rounded to the nearest integer and limited to P1–P99. The interval compares the target with the interpolated P5 and P95 cutoffs before display rounding. Ties can put a target within the interval even when its rank exceeds P95.</small>
+    </details>
+    {calc&&<small>Calculated · {us?'US reference':'TAP-2'}</small>}
     {!us&&<small>CDR length · VH + VL · Other four metrics · published reference only</small>}
     {options.length>1&&<small>{registered?'Verify pair':'Verify partner in 3D'} · {primary?.chain} + {partner?.chain??'?'} {!!distances.size&&' · min Cα distance '+(distances.get(chosen)??'')} · pairing unverified</small>}
     {!registered&&observed.valid&&<details className="chain-properties" open={!calc}><summary>{source?.label} · {source?.chain} · observed chain ({active.sequence.length} aa)</summary>
