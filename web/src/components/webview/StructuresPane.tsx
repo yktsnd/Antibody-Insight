@@ -211,7 +211,9 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
 
   const primaryBinding = boundStructure(project.structures, component);
   const isAtlas = primaryBinding?.id.startsWith('atlas-') ?? false;
-  const showAssembly = isAtlas && assemblyVisible;
+  const chainControls = isAtlas || !!(showOverlay && compareComponent);
+  const showAssembly = chainControls && assemblyVisible;
+  const selectedOnly = chainControls && !showAssembly;
   useEffect(() => {
     onInterfaceChangeRef.current?.(contacts ? contacts.map((c) => c.seqPos) : []);
   }, [contacts]);
@@ -630,26 +632,26 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
           });
         });
       }
-    } else {
-      viewer.setStyle({},modelStyle(0,theme==='dark'?'#36495a':'#cfdbe4',0.55));
+    } else if (!selectedOnly) {
+      viewer.setStyle(showAssembly ? proteinAtoms : {model:0},modelStyle(0,theme==='dark'?'#36495a':'#cfdbe4',0.55));
     }
     viewer.setStyle(
-      isAtlas ? { chain: primaryBinding.chain, predicate: proteinAtoms.predicate } : { chain: primaryBinding.chain },
+      isAtlas ? { ...proteinAtoms, chain: primaryBinding.chain } : { model: 0, chain: primaryBinding.chain },
       buildRepStyle(colorMode === 'default' ? (isAtlas?sceneColors[0]:candidateColor(component.candidateId)) : primaryColorFn)
     );
-    if (partnerChain && colorMode==='default' && !isAtlas) {
+    if (partnerChain && colorMode==='default' && !isAtlas && !selectedOnly) {
       viewer.setStyle(
         { model: 0, chain: partnerChain },
         {
           cartoon: {
-            color: theme === 'dark' ? '#7b93aa' : '#89a3b8',
+            color: showAssembly ? candidateColor(component.candidateId) : theme === 'dark' ? '#7b93aa' : '#89a3b8',
             opacity: 0.85,
           },
         }
       );
     }
 
-    const surfaceKey=JSON.stringify([primaryBinding.id,primaryBinding.chain,showAssembly,colorMode,
+    const surfaceKey=JSON.stringify([primaryBinding.id,primaryBinding.chain,showAssembly,selectedOnly,colorMode,
       isAtlas?sceneColors[0]:candidateColor(component.candidateId),contactChain]);
     const oldSurface=surfaceCache.current;
     const rebuild=surface&&(!oldSurface||oldSurface.key!==surfaceKey||oldSurface.contacts!==contacts||
@@ -671,7 +673,7 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
         return primaryColorFn(atom);
       };
       setSurfaceState('busy');
-      const selection=isAtlas&&!showAssembly?{...proteinAtoms,chain:primaryBinding.chain}:proteinAtoms;
+      const selection=selectedOnly?{...proteinAtoms,chain:primaryBinding.chain}:proteinAtoms;
       try {
         const style={opacity:0.58,colorfunc};
         Promise.resolve(viewer.addSurface($3Dmol.SurfaceType.SES,style,selection))
@@ -682,7 +684,14 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
 
     // Highlight overlay model inside same viewer when compLayout === 'overlay'
     if (showOverlay && compLayout === 'overlay' && superposition) {
-      viewer.setStyle({ model: 1 }, showAssembly ? modelStyle(1,'#dca675',0.52) : {});
+      viewer.setStyle({ model: 1 }, {});
+      if (showAssembly) {
+        viewer.setStyle({ ...proteinAtoms, model: 1 }, modelStyle(1,atlasComparison?'#dca675':theme==='dark'?'#36495a':'#cfdbe4',0.52));
+        if (!atlasComparison && compareBinding?.partnerChain) {
+          viewer.setStyle({ ...proteinAtoms, model: 1, chain: compareBinding.partnerChain },
+            modelStyle(1,candidateColor(compareBinding.candidateId),0.78));
+        }
+      }
       viewer.setStyle(
         { model: 1, chain: compareBinding?.chain },
         modelStyle(1,atlasComparison?'#e67d27':candidateColor(compareBinding?.candidateId??''),0.78)
@@ -697,7 +706,7 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
 
     // Highlight interface contact residues in sky cyan when Interface toggle is on
     if (contacts && contacts.length > 0) {
-      if(contactChain&&(!isAtlas||showAssembly)){
+      if(contactChain&&!selectedOnly){
         viewer.addStyle({model:0,chain:contactChain,predicate:atom=>otherKeys.has(atomResidueKey(atom))},
           {stick:{radius:0.14,color:'#f59e0b'}});
       }
@@ -843,7 +852,7 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
     project.candidates,
     palette,
     otherKey,
-    isAtlas,
+    isAtlas, selectedOnly,
     showAssembly,
     parsedPrimary,
     layers,atlasComparison,
@@ -878,7 +887,14 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
     viewer.setBackgroundColor(bgHex, 1.0);
     viewer.clear();
     viewer.addModel(superposition.transformedPdb, 'pdb');
-    viewer.setStyle({}, atlasComparison && !showAssembly ? {} : colorMode!=='default'?{cartoon:{colorfunc:propertyColor(1)}}:{ cartoon: { color: theme === 'dark' ? '#36495a' : '#cfdbe4', opacity: 0.5 } });
+    viewer.setStyle({}, {});
+    if (showAssembly) {
+      viewer.setStyle(proteinAtoms, colorMode!=='default'?{cartoon:{colorfunc:propertyColor(1)}}:{ cartoon: { color: theme === 'dark' ? '#36495a' : '#cfdbe4', opacity: 0.5 } });
+      if (!atlasComparison && compareBinding.partnerChain && colorMode==='default') {
+        viewer.setStyle({ ...proteinAtoms, chain: compareBinding.partnerChain },
+          {cartoon:{color:candidateColor(compareBinding.candidateId)}});
+      }
+    }
     viewer.setStyle(
       { chain: compareBinding.chain },
       colorMode==='default'?{ cartoon: { color: atlasComparison ? '#e67d27' : candidateColor(compareBinding.candidateId) } }:{cartoon:{colorfunc:propertyColor(1)}}
@@ -890,7 +906,7 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
       );
     }
     viewer.resize();
-    viewer.zoomTo(showAssembly?{}:{ chain: compareBinding.chain });
+    viewer.zoomTo(showAssembly?proteinAtoms:{ chain: compareBinding.chain });
     viewer.render();
   }, [propertyColor,colorMode,showAssembly,atlasComparison,showOverlay, compLayout, superposition, compareBinding, theme, otherKey, project.candidates, palette]);
 
@@ -924,6 +940,8 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
     }
     const v = primaryViewerRef.current;
     if (!v) return;
+    overlayViewerRef.current?.zoomTo(proteinAtoms);
+    overlayViewerRef.current?.render();
     v.zoomTo(showOverlay||layers.length?{predicate:proteinAtoms.predicate}:proteinAtoms);
     const frame=primaryDivRef.current;
     if(frame&&frame.clientWidth<frame.clientHeight)v.zoom(Math.max(.45,frame.clientWidth/frame.clientHeight));
@@ -1048,7 +1066,7 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
         </div>}
       {/* Single Compact Structure Controls Strip */}
       <div className="strip !mb-1 structure-controls">
-        {isAtlas && (
+        {chainControls && (
           <div className="seg-group structure-chain-toggle" role="group" aria-label="Visible protein chains">
             <button type="button" aria-pressed={showAssembly} onClick={() => setAssemblyVisible(true)}
               title="Show all protein chains in the supplied coordinates">All chains</button>
@@ -1092,9 +1110,9 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
             disabled={!primaryPdbText}
             title="Fit selected chain to viewport"
           >
-            {isAtlas ? 'Fit chain' : 'Fit'}
+            {chainControls ? 'Fit chain' : 'Fit'}
           </button>
-          {isAtlas && (
+          {chainControls && (
             <button type="button" onClick={handleFitAll} disabled={!primaryPdbText}
               title="Fit all protein chains in the supplied coordinates">Fit all</button>
           )}
@@ -1363,7 +1381,7 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
             <div className="structure-empty" role="status">No coordinates for chain {primaryBinding.chain}</div>
           ) : (
             <div key="molecule-canvas" ref={primaryDivRef} id="molecule" className="mol-canvas"
-              role="img" aria-label={isAtlas
+              role="img" aria-label={chainControls
                 ? `${primaryBinding.label}, ${showAssembly ? 'all protein chains' : 'selected chain'}; selected PDB chain ${primaryBinding.chain}`
                 : `${primaryBinding.label}, chain ${primaryBinding.chain}`} />
           )}
