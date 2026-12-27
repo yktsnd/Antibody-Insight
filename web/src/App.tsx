@@ -1,3 +1,4 @@
+import {Recovery} from './Recovery';
 import { encodeView, decodeView, viewLimit } from './domain/sharedView';
 import { observationPng, type PanelCapture } from './domain/observationCard';
 import {inspectionProject,initialInspection} from './domain/inspectionProject';
@@ -983,6 +984,7 @@ function Workbench({pair,open,back}:{pair?:ProjectDataset;open?:(p:ProjectDatase
       seen.add(key);
     }
     const warnings=[
+      parsedResult.ignored?.length?'Columns not imported: '+parsedResult.ignored.join(', '):'',
       parsedResult.skippedRows?'Excluded CSV records (header = 1): '+parsedResult.rejected?.join(', '):'',
       repeats?repeats+' possible duplicate(s). Continue only for independent readings.':'',
       !/^(?:[^\r\n]*[,\t])?\"?(kind|type)\"?(?:[,\t]|$)/i.test(text.split(/\r?\n/)[0])?'No kind column. Confirm these are experimental (EXP).':''
@@ -990,7 +992,7 @@ function Workbench({pair,open,back}:{pair?:ProjectDataset;open?:(p:ProjectDatase
     if(warnings.length&&!window.confirm([...warnings,'Append '+parsed.length+' readings to '+project.title+'?'].join('\n')))return false;
     const ts = Date.now();
     const obs: MeasurementObservation[] = parsed.map((r, i) => ({
-      id: `csv-${ts}-${i}`,
+      id: `import-v2-${ts}-${i}`,
       ...r,
     }));
     const newMetrics = Array.from(new Set(obs.map((o) => o.metric)));
@@ -1235,6 +1237,7 @@ function Workbench({pair,open,back}:{pair?:ProjectDataset;open?:(p:ProjectDatase
       {isDraggingFile && <div className="wv-drop-overlay">Drop FASTA / GB / PDB / CSV / JSON</div>}
       {/* Header Chrome Matching WebView */}
       <header className="wv-header">
+        {!readOnly&&<Recovery key={'review-'+projectGeneration} project={project} ready={storage==='saved'} onCopy={copy=>void openSeparate(()=>addProject('local-new',copy))}/>}
         <a href="?" className="brand" title="All structure examples"><img className="brand-mark" src={import.meta.env.BASE_URL+"antibody-insight.svg"} width="23" height="23" alt="" />Antibody Insight</a>
         {back?<button onClick={back}>Back</button>:<a href={pair?.defaultCompareComponentId ? atlasURL : '?'} className="examples-link">{pair?.defaultCompareComponentId?'Back':'Examples'}</a>}
         {pair&&open&&<PdbPanel scheme={scheme} visible={visibleModels} key={activeComponent.id} project={project} active={activeComponent} position={position} open={p=>open({...p,inspection:{scheme,distribution:distribution.current,overlay:p.defaultCompareComponentId?

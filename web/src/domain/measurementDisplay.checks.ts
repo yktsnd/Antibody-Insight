@@ -160,3 +160,20 @@ test('Reject competing headers before any row is assigned',()=>{
     assert.equal(result.rows.length,0);
   }
 });
+
+import {reconcile,repairedCopy} from './recovery';
+test('Legacy recovery requires unique evidence, retains original',()=>{
+ const p=structuredClone(project);
+ const [a,b]=p.candidates;
+ p.measurements=[{candidateId:a.id,id:'csv-1-0',metric:'Plate7',unit:'nM',kind:'EXP',value:123}];
+ p.components.push({candidateId:a.id,kind:'AA',sequence:'MA',id:'lib-cmp-a',label:'Library: test'});
+ const raw='id,candidate,assay,metric,value,unit,kind\n'+[a.id,b.id,'Plate7','KD',123,'nM','EXP'].join(',');
+ const baseline=JSON.stringify(p);
+ assert.equal(reconcile(p,raw).matches[0].proposed?.candidateId,b.id);
+ assert.equal(reconcile(p,raw+'\n'+raw.split('\n')[1]).matches[0].proposed,undefined);
+ assert.throws(()=>repairedCopy(p,'',new Set(['csv-1-0'])));
+ const copy=repairedCopy(p,raw,new Set(['csv-1-0','lib-cmp-a']));
+ assert.equal(copy.measurements[0].metric,'KD');
+ assert.equal(copy.components.length,p.components.length-1);
+ assert.equal(JSON.stringify(p),baseline);
+});

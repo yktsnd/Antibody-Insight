@@ -1075,12 +1075,15 @@ export interface MeasurementDelimitedParseResult {
   rows: ParsedMeasurementRow[];
   skippedRows: number;
   rejected?: number[];
+  recordNumbers?: number[];
+  ignored?: string[];
   error?: string;
 }
 
 export function parseMeasurementDelimitedTextDetailed(
   text: string,
-  candidates: Array<{ id: string; label: string }>
+  candidates: Array<{ id: string; label: string }>,
+  recovery?: 'previous'|'canonical'
 ): MeasurementDelimitedParseResult {
   const firstLine = text.split(/\r?\n/, 1)[0] ?? '';
   const delimiter = firstLine.includes('\t') ? '\t' : ',';
@@ -1124,9 +1127,14 @@ export function parseMeasurementDelimitedTextDetailed(
     const hits=headers.flatMap((h,i)=>aliases.includes(h)?[i]:[]);
     return hits.length>1 ? -2 : hits[0]??-1;
   };
-  const idxCand=unique('candidate','candidate_id','candidate id','antibody','name','id');
-  const idxMetric=unique('metric','metric name','assay','property');
-  const idxValue=unique('value','val','result','score');
+  const previous=recovery==='previous';
+  const canonical=recovery==='canonical';
+  const idxCand=previous?headers.findIndex(h=>h.includes('cand')||['antibody','name','id'].includes(h)):
+    canonical&&headers.includes('candidate')?headers.indexOf('candidate'):unique('candidate','candidate_id','candidate id','antibody','name','id');
+  const idxMetric=previous?headers.findIndex(h=>h.includes('metric')||h.includes('assay')||h.includes('property')):
+    canonical&&headers.includes('metric')?headers.indexOf('metric'):unique('metric','metric name','assay','property');
+  const idxValue=previous?headers.findIndex(h=>['value','val','result','score'].includes(h)):
+    canonical&&headers.includes('value')?headers.indexOf('value'):unique('value','val','result','score');
   const idxUnit=unique('unit','units');
   const idxKind=unique('kind','type');
   if([idxCand,idxMetric,idxValue,idxUnit,idxKind].includes(-2)||new Set(headers).size!==headers.length)
@@ -1150,7 +1158,9 @@ export function parseMeasurementDelimitedTextDetailed(
   }
 
   const out: ParsedMeasurementRow[] = [];
-  const rejected:number[]=[];
+  const rejected:number[]=[],recordNumbers:number[]=[];
+  const used=new Set([idxCand,idxMetric,idxValue,idxUnit,idxKind,idxSample,idxCond,idxSrc,idxReplicateSet,idxStatistic,idxN,idxSd,idxSem]);
+  const ignored=headers.filter((_,i)=>!used.has(i));
 
   const parseOptionalNumber = (raw: string | undefined, integer = false): number | undefined | null => {
     if (raw === undefined || raw === '') return undefined;
@@ -1204,6 +1214,7 @@ export function parseMeasurementDelimitedTextDetailed(
       continue;
     }
 
+    recordNumbers.push(i+1);
     out.push({
       candidateId: matched.id,
       metric: rawMetric,
@@ -1220,7 +1231,7 @@ export function parseMeasurementDelimitedTextDetailed(
       sem,
     });
   }
-  return { rows: out, skippedRows:rejected.length, rejected };
+  return { rows: out, skippedRows:rejected.length, rejected, recordNumbers, ignored };
 }
 
 export function parseMeasurementDelimitedText(

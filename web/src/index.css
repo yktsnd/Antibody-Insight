@@ -2002,3 +2002,9 @@ body.pane-window.wv-shell { margin: 0; height: 100dvh; padding: 6px; }
   }
   #sequences #numberingPanel .region-tab{flex:1 0 auto;padding-inline:3px;font-size:11px}
 }
+
+dialog.recovery{margin:auto;max-height:85dvh;width:min(94vw,740px);overflow:auto;padding:18px;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:8px;white-space:normal;overflow-wrap:anywhere}
+dialog.recovery label,dialog.recovery p,dialog.recovery h3{display:block;padding:8px 0}
+dialog.recovery label{border-bottom:1px solid var(--line)}
+dialog.recovery input{margin-right:8px}
+dialog.recovery::backdrop{background:#1236}
