@@ -1,4 +1,5 @@
-import {calculateProteinProperties} from './sequenceTools';
+import {gcReading} from './gcDisplay';
+import {calculateProteinProperties,getCodingSequence} from './sequenceTools';
 import {resolveCandidateComponent} from './candidateSelection';
 import {compatibleChain} from './atlasScene';
 import type {ProjectDataset,SequenceComponent,MeasurementObservation} from './webviewTypes';
@@ -31,4 +32,22 @@ export function chainTable(p:ProjectDataset,active:SequenceComponent,visible:str
     return {...candidate,label:observed?sample:candidate.label+' · '+source.chain};
   });
   return {selected,project:{...p,candidates,measurements,defaultMetric:'Chain length'}};
+}
+
+// Whole DNA and verified CDS are different scopes. Never match an ambiguous
+// component or attach a cursor window to an unaligned candidate.
+export function dnaTable(p:ProjectDataset,active:SequenceComponent):ProjectDataset{
+  const measurements:MeasurementObservation[]=[];
+  for(const candidate of p.candidates){
+    const c=resolveCandidateComponent(p.components,active,candidate.id);
+    if(c?.kind!=='DNA')continue;
+    const add=(metric:string,unit:string,value:number|null,conditions:string)=>{
+      if(value!=null)measurements.push({id:c.id+'-'+metric,candidateId:c.candidateId,metric,value,
+        unit,kind:'CALC',conditions,source:'Sequence properties'});
+    };
+    add('DNA length','nt',c.sequence.length,'Full DNA');
+    add('Full GC','%',gcReading(c.sequence).percent,'Full DNA · ACGT only');
+    add('CDS GC','%',gcReading(getCodingSequence(c)).percent,'Verified CDS · ACGT only');
+  }
+  return {...p,measurements,defaultMetric:'Full GC'};
 }

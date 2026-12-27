@@ -49,7 +49,7 @@ try {
           }finally{await context.close();}
         };
         await check('REF expands only its own record',async()=>{
-          const refs=page.locator('button.provenance.REF');
+          const refs=page.locator('td[data-metric*="IC50"] button.provenance.REF');
           await refs.first().waitFor();
           assert.equal(await refs.count(),2);
           const ref=refs.first();

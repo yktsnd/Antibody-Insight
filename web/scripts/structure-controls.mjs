@@ -1,0 +1,66 @@
+import {preview} from 'vite';
+import {createRequire} from 'node:module';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+
+const {chromium}=createRequire(import.meta.url)('playwright-core');
+const dir=process.argv[2] ?? 'build/qa5-public';
+const temp=fs.mkdtempSync(path.join(os.tmpdir(),'ai-structure-controls-'));
+let srv,browser;
+const errors=[];
+try {
+  srv=await preview({configFile:false,base:'/Antibody-Insight/',build:{outDir:path.resolve(dir)},preview:{host:'127.0.0.1',port:0}});
+  const base='http://127.0.0.1:'+srv.httpServer.address().port+'/Antibody-Insight/';
+  browser=await chromium.launch({channel:'msedge',headless:true,args:['--enable-unsafe-swiftshader'],env:{...process.env,TMP:temp,TEMP:temp}});
+  const page=await browser.newPage({viewport:{width:1366,height:900}});
+  page.setDefaultTimeout(35000);
+  page.on('pageerror',e=>errors.push(e.message));
+  await page.goto(base+'?pdb=1IGT&chain=B');
+  const chain=page.getByLabel('Active structure chain',{exact:true});
+  await chain.waitFor();
+  const options=await chain.locator('option').allTextContents();
+  console.log('Available chains:',options);
+  const d=chain.locator('option').filter({hasText:/^\s*Chain D\b/});
+  assert.equal(await d.count(),1,'Chain D must be available');
+  await chain.selectOption(await d.getAttribute('value'));
+  assert.match(await chain.locator('option:checked').innerText(),/Chain D\b/);
+  const reset=page.getByRole('button',{name:'Reset view',exact:true});
+  await reset.waitFor();
+  const canvas=page.locator('#structures canvas').first();
+  await canvas.waitFor();
+  await canvas.scrollIntoViewIfNeeded();
+  const box=await canvas.boundingBox();
+  assert(box);
+  await page.mouse.move(box.x+box.width/2,box.y+box.height/2);
+  await page.mouse.down();
+  await page.mouse.move(box.x+box.width/2+70,box.y+box.height/2+25,{steps:10});
+  await page.mouse.up();
+  await page.mouse.wheel(0,-300);
+  await reset.click();
+  assert.equal(await reset.isEnabled(),true);
+  assert.match(await chain.locator('option:checked').innerText(),/Chain D\b/);
+  console.log('Selected D and clicked Reset view after drag and wheel.');
+  await page.goto(base+'?example=compare');
+  const models=page.getByLabel('Displayed models',{exact:true});
+  await models.getByText(/Primary ·/).waitFor();
+  await models.getByText(/Compared ·/).waitFor();
+  await page.getByLabel('Structure coloring',{exact:true}).selectOption('hydropathy');
+  const scale=page.getByText('Shared scale for both models',{exact:true});
+  await scale.waitFor();
+  console.log('Model labels:',await models.innerText());
+  console.log('Scale:',await scale.innerText());
+  await page.getByRole('button',{name:'Split',exact:true}).click();
+  await scale.waitFor();
+  assert.equal(await page.getByRole('button',{name:'Split',exact:true}).getAttribute('aria-pressed'),'true');
+  await page.getByRole('button',{name:'Overlay',exact:true}).click();
+  await scale.waitFor();
+  assert.deepEqual(errors,[]);
+  console.log('Comparison labels and shared scale visible in split and overlay.');
+} finally {
+  await browser?.close();
+  await srv?.close();
+  fs.rmSync(temp,{recursive:true,force:true});
+}
+

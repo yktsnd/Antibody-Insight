@@ -69,7 +69,7 @@ await a.goto(url);
 await a.locator('#archive-id').fill('1IGT');await a.locator('.archive-open button').click();await review('archive',false);
 await go('pdb=1IGT&chain=B');
 const add=async()=>{await btn('+ Compare').click();await a.locator('.structure-results button').filter({hasText:'1IGY'}).click()};
-await add();await btn('Add all chains').click();await a.locator('.candidate-summary-btn').nth(1).waitFor();
+await add();await btn('Add all chains').click();await a.locator('.candidate-row').nth(1).waitFor();
 await review('added');
 await pane('Antibodies');await a.getByRole('button',{name:/Show 1IGY/}).click();
 await pane('Structures');await a.locator('#fitSummary').filter({hasText:'pairs'}).waitFor();

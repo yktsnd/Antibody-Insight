@@ -664,3 +664,14 @@ test('GC denominator and one-based inspection window retain linear and circular 
   assert.equal(gcWindow('A'.repeat(24)+'C',1,true)[9],'C');
   assert.equal(gcWindow('AC',0),'');
 });
+
+import {dnaTable} from './chainTable';
+test('Full and CDS GC are separate transient measurements and never overwrite observations',()=>{
+  const p=createSyntheticExampleProject();
+  const c={...p.components[0],kind:'DNA' as const,sequence:'ACGTNN',features:[]};
+  const original=p.measurements;
+  const view=dnaTable({...p,components:[c]},c);
+  assert.equal(view.measurements.find(m=>m.metric==='Full GC')?.value,50);
+  assert.equal(view.measurements.some(m=>m.metric==='CDS GC'),false);
+  assert.equal(p.measurements,original);
+});

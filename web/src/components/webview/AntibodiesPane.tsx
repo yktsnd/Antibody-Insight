@@ -107,8 +107,6 @@ export const AntibodiesPane: React.FC<AntibodiesPaneProps> = ({
   onOpenCandidateDetails,
   onToggleMaximize,
 }) => {
-  const [compactMetric, setCompactMetric] = useState('');
-  const phoneMetric = visibleMetrics.includes(compactMetric) ? compactMetric : visibleMetrics[0];
   const [expandedValue, setExpandedValue] = useState('');
   const [formats,setFormats]=useState<string[]>([]);
   const [filterText, setFilterText] = useState('');
@@ -204,6 +202,7 @@ export const AntibodiesPane: React.FC<AntibodiesPaneProps> = ({
       }
       const ma = summaryByCandidateMetric.get(JSON.stringify([a.id, sortCol]))?.mean ?? Number.POSITIVE_INFINITY;
       const mb = summaryByCandidateMetric.get(JSON.stringify([b.id, sortCol]))?.mean ?? Number.POSITIVE_INFINITY;
+      if(!Number.isFinite(ma)||!Number.isFinite(mb))return Number.isFinite(ma)?-1:Number.isFinite(mb)?1:0;
       return sortAsc ? ma - mb : mb - ma;
     });
 
@@ -351,12 +350,6 @@ export const AntibodiesPane: React.FC<AntibodiesPaneProps> = ({
         )}
       </div>
 
-      {visibleMetrics.length > 1 && <label className="metric-picker">
-        Metric
-        <select value={phoneMetric} onChange={e => setCompactMetric(e.target.value)}>
-          {visibleMetrics.map(metric => <option key={metric} value={metric}>{metric}</option>)}
-        </select>
-      </label>}
       <div id="candidates">
         <table key={JSON.stringify(visibleMetrics)} className="candidate-table" aria-label="Antibody candidates">
           <thead>
@@ -369,12 +362,17 @@ export const AntibodiesPane: React.FC<AntibodiesPaneProps> = ({
                 >
                   Candidate {sortCol === 'candidate' ? (sortAsc ? <ArrowUp size={12} /> : <ArrowDown size={12} />) : ''}
                 </button>
+                {!!visibleMetrics.length&&<select className="compact-sort" aria-label="Sort candidates by" value={sortCol}
+                  onChange={e=>handleSort(e.target.value)}>
+                  <option value="candidate">Name</option>
+                  {visibleMetrics.map(m=><option key={m} value={m} disabled={sortBlocks.has(m)}>{shortMetricHeader(m)}</option>)}
+                </select>}
               </th>
               {visibleMetrics.map((metric) => {
                 const glossary = getMetricGlossaryEntry(metric);
                 const reason = sortBlocks.get(metric);
                 return (
-                  <th data-compact={metric === phoneMetric} key={metric} title={reason ? `${metric}: ${reason}. Numeric sorting disabled.` : `${metric} — ${glossary.summary}`}>
+                  <th data-metric={shortMetricHeader(metric)} key={metric} title={reason ? `${metric}: ${reason}. Numeric sorting disabled.` : `${metric} — ${glossary.summary}`}>
                     <button
                       type="button"
                       className="candidate-summary-btn"
@@ -501,7 +499,7 @@ export const AntibodiesPane: React.FC<AntibodiesPaneProps> = ({
                     const summary = summaryByCandidateMetric.get(key);
                     if (summary === undefined) {
                       return (
-                        <td data-compact={metric === phoneMetric} key={metric} className="text-[var(--secondary)]">
+                        <td data-metric={shortMetricHeader(metric)} key={metric} className="text-[var(--secondary)]">
                           —
                         </td>
                       );
@@ -510,7 +508,7 @@ export const AntibodiesPane: React.FC<AntibodiesPaneProps> = ({
                     if (summary === null) {
                       const details = rows.map((row) => `${row.value} ${row.unit}; ${row.conditions ?? 'conditions unknown'}; ${row.source ?? 'source unknown'}`).join('\n');
                       return (
-                        <td data-compact={metric === phoneMetric} key={metric}>
+                        <td data-metric={shortMetricHeader(metric)} key={metric}>
                           <button type="button" className="text-[11px] text-[var(--secondary)]" title={details} onClick={onOpenRecords}>
                             {rows.length} records
                           </button>
@@ -525,7 +523,7 @@ export const AntibodiesPane: React.FC<AntibodiesPaneProps> = ({
                       summary.sd !== null && `SD ${summary.sd}`, summary.sem !== null && `SEM ${summary.sem}`,
                       obs.conditions, obs.source].filter(Boolean).join(' · ');
                     return (
-                      <td data-compact={metric === phoneMetric} key={metric} className="tabular-nums whitespace-nowrap" title={details}>
+                      <td data-metric={shortMetricHeader(metric)} key={metric} className="tabular-nums whitespace-nowrap" title={details}>
                         <button type="button" className="metric-number" aria-expanded={expandedValue===key}
                           aria-label={metric+' · '+details}
                           onClick={()=>setExpandedValue(expandedValue===key?'':key)}>

@@ -1915,7 +1915,7 @@ body.pane-window.wv-shell { margin: 0; height: 100dvh; padding: 6px; }
 .shortcut-sheet { width: min(450px, 95vw); max-height: 90dvh; overflow: auto; }
 .shortcut-sheet p { margin: 8px 0 14px; line-height: 1.5; font-size: 13px; }
 .wv-shell .compare-trigger { padding: 1px 5px; font-weight: 600; font-size: 11px; }
-.pane-nav, .metric-picker, .wv-shell .metric-compact { display: none; }
+.pane-nav { display:none; }
 
 @media screen and (max-width: 767px) {
   .wv-shell.project-shell { min-height: 0; height: 100dvh; overflow: hidden; }
@@ -1957,21 +1957,7 @@ body.pane-window.wv-shell { margin: 0; height: 100dvh; padding: 6px; }
   }
   .wv-shell .compare-trigger { min-height: 32px; min-width: 34px; }
   .candidate-table th:first-child { min-width: min(52vw, 210px); }
-  .metric-wide { display: none; }
-  .candidate-table [data-compact=false] { display: none; }
-  .metric-picker { display: flex; align-items: center; gap: 8px; margin: 5px 0; color: var(--secondary); }
-  .metric-picker select { min-width: 0; flex: 1; }
-  .wv-shell .metric-compact { display: inline; }
-  .wv-shell button.metric-compact {
-    padding: 4px 0;
-    border: 0;
-    background: transparent;
-    font: inherit;
-    font-weight: 600;
-    max-width: 32vw; overflow-wrap: anywhere; white-space: normal;
-    text-decoration: underline dotted var(--secondary);
-    text-underline-offset: 3px;
-  }
+
   .shortcut-sheet dl { grid-template-columns: 1fr; gap: 4px; }
   .shortcut-sheet dd { margin-bottom: 6px; }
 }
@@ -2018,9 +2004,6 @@ dialog.recovery summary{cursor:pointer;color:var(--accent);padding:8px 0}
 @media(max-width:600px){.chain-actions>*{min-height:32px}}
 
 @media(max-width:600px){
-  .candidate-table:has([data-compact=true]){table-layout:fixed}
-  .candidate-table:has([data-compact=true]) th:first-child{width:67%;min-width:0}
-  .candidate-table td[data-compact=true]{white-space:normal;overflow-wrap:anywhere}
   .chain-actions select{width:0;min-width:0}
   .chain-actions button{flex:none;padding-inline:5px}
   .component-btn .truncate{min-width:0}
@@ -2028,3 +2011,24 @@ dialog.recovery summary{cursor:pointer;color:var(--accent);padding:8px 0}
 
 .wv-shell button.metric-number { background:transparent; border:0; padding:3px 0; font:inherit; font-weight:600; color:inherit; text-decoration:underline dotted var(--secondary); text-underline-offset:3px; }
 .metric-context { display:block; max-width:min(24ch,36vw); white-space:normal; overflow-wrap:anywhere; color:var(--secondary); }
+
+/* Keep the candidate and its measurements together on a narrow pane. */
+#candidates { container-type:inline-size; }
+.compact-sort { display:none; }
+@container (max-width:580px) {
+  .compact-sort { display:inline-block; margin-left:10px; max-width:50%; }
+}
+@container (max-width: 580px) {
+  .candidate-table, .candidate-table thead, .candidate-table tbody { display:block; }
+  .candidate-table tr { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,115px),1fr)); }
+  .candidate-table th:first-child, .candidate-table td:first-child { grid-column:1/-1; }
+  .candidate-table th[data-metric] { display:none; }
+  .candidate-table td[data-metric] { white-space:normal; overflow-wrap:anywhere; min-width:0; }
+  .candidate-table td[data-metric]::before { display:block; content:attr(data-metric); font-size:11px; color:var(--secondary); }
+  .candidate-table .metric-context { max-width:100%; }
+}
+
+@media(max-width:767px){
+  .sample-only .wv-header:has(.add-structure) .project-pill { order:3; min-width:0; flex:1 1 calc(100% - 92px); width:auto; }
+  .sample-only .wv-header:has(.add-structure) .wv-nav { order:4; }
+}

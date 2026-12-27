@@ -5,7 +5,7 @@ import { encodeView, decodeView, viewLimit } from './domain/sharedView';
 import { observationPng, type PanelCapture } from './domain/observationCard';
 import {inspectionProject,initialInspection} from './domain/inspectionProject';
 import {atlasNumbering} from './domain/residueInspection';
-import {chainTable} from './domain/chainTable';
+import {chainTable,dnaTable} from './domain/chainTable';
 import {fitLayer,sceneColors,compatibleChain} from './domain/atlasScene';
 
 import {takeSelection} from './WindowsWorkspace';
@@ -256,7 +256,7 @@ function Workbench({pair,open,back,reset}:{reset?:()=>void;pair?:ProjectDataset;
 
   const [selectedMetric, setSelectedMetric] = useState(project.measurements[plotView?.yRow ?? -1]?.metric ?? project.defaultMetric);
   const [visibleMetrics, setVisibleMetrics] = useState<string[]>(() => {
-    return project.defaultMetric ? [project.defaultMetric] : [];
+    return [...new Set([project.defaultMetric,...project.measurements.map(m=>m.metric)].filter(Boolean))];
   });
   const [mobilePane, setMobilePane] = useState<PaneId>(openPlots?'plots':route.has('residue')&&!route.has('vs')?'structures':'antibodies');
   const [alignRequest, setAlignRequest] = useState(readOnly&&project.defaultCompareComponentId ? 1 : 0);
@@ -465,7 +465,7 @@ function Workbench({pair,open,back,reset}:{reset?:()=>void;pair?:ProjectDataset;
   },[project,pair,coordinateChain,extraIds,activeComponent,overlay,compareComponent]);
   const visibleModels=useMemo(()=>[activeComponent.id,...(overlay&&compareComponent?[compareComponent.id]:[]),...layers.map(l=>l.id)],[activeComponent,overlay,compareComponent,layers]);
   const [chainChoices,setChainChoices]=useState<Record<string,string>>({});
-  const [chainColumns,setChainColumns]=useState(['Chain length']);
+  const [chainColumns,setChainColumns]=useState(['Chain length','Chain pI','Chain mass','Chain GRAVY']);
   const [chainMetric,setChainMetric]=useState('Chain length');
   const [plotChains,setPlotChains]=useState(false);
   const coordinatesOnly=coordinateChain&&project.components.every(c=>project.structures.some(s=>s.componentId===c.id&&s.id.startsWith('atlas-')));
@@ -476,7 +476,9 @@ function Workbench({pair,open,back,reset}:{reset?:()=>void;pair?:ProjectDataset;
   const chainData=scene&&!project.measurements.length?scene.project:undefined;
   const tableColumns=chainData?chainColumns:visibleMetrics;
   const changeColumns=chainData?setChainColumns:setVisibleMetrics;
-  const chainPlot=!!models&&plotChains;
+  const dnaData=useMemo(()=>activeComponent.kind==='DNA'?dnaTable(project,activeComponent):undefined,[project,activeComponent]);
+  const propertyData=dnaData??models?.project;
+  const chainPlot=!!propertyData&&plotChains;
   function toggleRegistered(id:string){
     const next=project.components.find(c=>c.id===id);
     const other=next&&boundStructure(project.structures,next);
@@ -566,7 +568,7 @@ function Workbench({pair,open,back,reset}:{reset?:()=>void;pair?:ProjectDataset;
     const metric = next.measurements[view?.plot?.yRow ?? -1]?.metric ?? next.defaultMetric;
     setSelectedMetric(metric);
     const metrics = Array.from(new Set(next.measurements.map((m) => m.metric)));
-    const vis = metric ? [metric] : metrics.slice(0, 1);
+    const vis = metric ? [metric,...metrics.filter(m=>m!==metric)] : metrics;
     setVisibleMetrics(vis);
     setOverlay(view?.overlay);
     setShowDomains(view?.showDomains ?? true);
@@ -1436,8 +1438,6 @@ function Workbench({pair,open,back,reset}:{reset?:()=>void;pair?:ProjectDataset;
           <button aria-label="Close" onClick={()=>titleSheet.current?.close()}><X size={15}/></button>
           <h2>{project.title.replace(/ vs /g,' ↔ ')}</h2>
           <div className="save-choices">
-          <button disabled={copyBusy} onClick={()=>{saveSheet.current?.close();void editCopy()}}>Save in this browser</button>
-          <button onClick={()=>openJsonInputRef.current?.click()}>Open project JSON…</button>
             {paneOrder.map(id=><button key={id} onClick={()=>{titleSheet.current?.close();focusPane(id)}}>
               {t(id)}{id==='sequences'?' · '+activeComponent.label:id==='structures'&&atlasLocation?' · '+atlasLocation.pdb+' '+atlasLocation.chain:''}
             </button>)}
@@ -1787,8 +1787,8 @@ function Workbench({pair,open,back,reset}:{reset?:()=>void;pair?:ProjectDataset;
                     if(component)handleSelectCandidate(component.candidateId);
                     focusPane('sequences');
                   }}}
-                  chainData={models?.project} plotChains={chainPlot} onPlotChains={setPlotChains}
-                  chainMetric={chainMetric} onChainMetric={setChainMetric}
+                  chainData={propertyData} plotChains={chainPlot} onPlotChains={setPlotChains}
+                  chainMetric={propertyData?.measurements.some(row=>row.metric===chainMetric)?chainMetric:propertyData?.defaultMetric} onChainMetric={setChainMetric}
                   inspectionState={{mode,distribution}} onInspectionChange={setInspectionPlot}
                   atlas={{active:activeComponent,visible:coordinateChain?visibleModels:[activeComponent.id,...(compareComponent?[compareComponent.id]:[])],registered:!coordinateChain,locked:!!pair&&!project.measurements.length}}
                   onOpenImport={readOnly ? undefined : () => setDialog({ type:'import' })}

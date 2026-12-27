@@ -1,3 +1,4 @@
+import {metricText} from '../../domain/metricDisplay';
 import {sceneColors} from '../../domain/atlasScene';
 import {readInspectionPlot} from '../../domain/workspaceSelection';
 import { MarketReference } from '../../Market';
@@ -124,15 +125,7 @@ function contextIssueDescription(issue: ContextIssue, metric: string) {
   return issue === 'other context' ? `Records exist for ${metric} in other measurement contexts` : issueDescription(issue, metric);
 }
 
-function formatPlotValue(v: number): string {
-  if (!Number.isFinite(v)) return '—';
-  if (Number.isInteger(v)) return String(v);
-  const abs = Math.abs(v);
-  if (abs < 0.001) return v.toExponential(2);
-  if (abs >= 100) return v.toFixed(1);
-  if (abs >= 1) return v.toFixed(2);
-  return Number(v.toFixed(3)).toString();
-}
+
 
 function computeHistogramBins(values: number[], numBins = 22) {
   if (values.length === 0) return [];
@@ -190,7 +183,7 @@ export const PlotsPane: React.FC<PlotsPaneProps> = props => {
     {props.atlas && <div className="plot-mode-switch seg-group" role="group" aria-label="Plot source">
       <button type="button" disabled={props.atlas.locked} title={props.atlas.locked?'No measurement records':undefined} aria-pressed={!reference&&!props.plotChains} onClick={() => {props.onPlotChains?.(false);update({...inspection,mode:'measurements'})}}>Measurements</button>
       <button type="button" aria-pressed={reference} onClick={() => update({...inspection,mode:'reference'})}>Reference distributions</button>
-      {props.chainData&&<button type="button" aria-pressed={!reference&&props.plotChains} onClick={()=>{props.onPlotChains?.(true);update({...inspection,mode:'measurements'})}}>Chain properties</button>}
+      {props.chainData&&<button type="button" aria-pressed={!reference&&props.plotChains} onClick={()=>{props.onPlotChains?.(true);update({...inspection,mode:'measurements'})}}>{props.atlas.active.kind==='DNA'?'DNA properties':'Chain properties'}</button>}
     </div>}
     <div className={'plot-mode-body' + (reference ? ' plot-mode-hidden' : '')} inert={reference}>
       {props.chainData&&props.plotChains?<MeasurementPlots {...props} key="chain" project={props.chainData} selectedMetric={props.chainMetric??'Chain length'}
@@ -297,6 +290,8 @@ const MeasurementPlots: React.FC<PlotsPaneProps> = ({
   const activeYContext = yContextGroups.find(group => group.key === yContextKey) ?? yContextGroups[0];
   const metricObs = activeYContext?.rows ?? [];
   const candidates = activeYContext?.candidates ?? [];
+  const peerMeans=candidates.flatMap(c=>c.value?[c.value.mean]:[]);
+  const formatPlotValue=(v:number)=>metricText(selectedMetric,metricObs[0]?.unit??'',v,peerMeans);
   const xContextGroups = series.filter(group => group.metric === xAxisMode && xAxisMode !== 'candidate');
   const activeXContext = xContextGroups.find(group => group.key === xContextKey) ?? xContextGroups[0];
   const xMetricObs = activeXContext?.rows ?? [];
@@ -613,12 +608,12 @@ const MeasurementPlots: React.FC<PlotsPaneProps> = ({
             const spread = group.max > group.min;
             const score = tc ? tc.percentile : spread ? (mean - group.min) / (group.max - group.min) * 100 : 50;
             const scoreTag = tc ? `P${score}`
-              : spread ? `Project range · ${formatPlotValue(score)}%` : 'Project range · no spread';
+              : spread ? `Project range · ${metricText('Project range','%',score)}%` : 'Project range · no spread';
             const laneOffset = nC > 1 ? ((cIdx / (nC - 1)) - 0.5) * laneSpan : 0;
             const yPos = mIdx + laneOffset;
             xs.push(score);
             ys.push(yPos);
-            const rawStr = formatPlotValue(mean);
+            const rawStr = metricText(group.metric,group.rows[0].unit,mean);
             hovers.push(`${shortName} · ${shortMetricLabel(group.metric)}: ${rawStr} ${group.rows[0].unit}` +
               `<br>${valueBasis(value)} · ${scoreTag}<br>${group.label}`);
 
