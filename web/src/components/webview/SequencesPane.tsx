@@ -801,7 +801,9 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
                   ‹
                 </button>
                 <span className="px-1.5 text-[11px] font-semibold text-[var(--diff-mark)] tabular-nums">
-                  {alignment.diffColumns.size} Δ
+                  {alignment.diffColumns.has(gapFocus ?? basePositions.indexOf(position))
+                    ? ([...alignment.diffColumns].indexOf(gapFocus ?? basePositions.indexOf(position))+1)+' / '
+                    : ''}{alignment.diffColumns.size} Δ
                 </span>
                 <button
                   type="button"

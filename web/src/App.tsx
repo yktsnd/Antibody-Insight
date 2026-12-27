@@ -100,12 +100,12 @@ function loadSavedProject(): ProjectDataset {
 interface SavedPrefs {
   theme: 'light' | 'dark';
   splitWidthPct: number;
-  splitHeightPct: number;
+  splitHeightPct: number | null;
 }
 
 function loadPrefs(): SavedPrefs {
   try {
-    const raw = exampleOnly ? null : localStorage.getItem(PREFS_KEY);
+    const raw = localStorage.getItem(PREFS_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
       return {
@@ -113,14 +113,15 @@ function loadPrefs(): SavedPrefs {
         splitWidthPct:
           typeof parsed.splitWidthPct === 'number' ? parsed.splitWidthPct : 39,
         splitHeightPct:
-          typeof parsed.splitHeightPct === 'number' ? parsed.splitHeightPct : 44,
+          Number.isFinite(parsed.splitHeightPct) && (parsed.manualHeight || parsed.splitHeightPct !== 44)
+          ? Math.min(78,Math.max(20,parsed.splitHeightPct)) : null,
       };
     }
   } catch {
     // ignore storage errors
   }
   const systemDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-  return { theme: systemDark ? 'dark' : 'light', splitWidthPct: 39, splitHeightPct: 44 };
+  return { theme: systemDark ? 'dark' : 'light', splitWidthPct: 39, splitHeightPct: null };
 }
 
 const route = new URLSearchParams(location.search);
@@ -184,10 +185,17 @@ function Workbench({pair,open,back,reset}:{reset?:()=>void;pair?:ProjectDataset;
   const initialPrefs = useMemo(() => loadPrefs(), []);
   const [theme, setTheme] = useState<'light' | 'dark'>(initialPrefs.theme);
   const [splitWidthPct, setSplitWidthPct] = useState(initialPrefs.splitWidthPct);
-  const [splitHeightPct, setSplitHeightPct] = useState(initialPrefs.splitHeightPct);
+  const [manualHeight, setSplitHeightPct] = useState(initialPrefs.splitHeightPct);
   const [tab, setTab] = useState<WorkspaceTab>('project');
 
   const [project, storeProject] = useState<ProjectDataset>(() => pair ? pair : synthetic ? createSyntheticExampleProject() : readOnly ? createPublicMaturationProject() : loadSavedProject());
+  // Estimate once per project. Filtering, expanding rows or adding data should not move a divider.
+  const suggestedHeight = useRef(new Map<string,number>());
+  if (!suggestedHeight.current.has(project.id)) {
+    const n=project.candidates.length;
+    suggestedHeight.current.set(project.id,n<=1?33:n===2?38:n<=5?44:50);
+  }
+  const splitHeightPct=manualHeight??suggestedHeight.current.get(project.id)??44;
   const [structureContext, setStructureContext] = useState('');
   const setProject:React.Dispatch<React.SetStateAction<ProjectDataset>>=React.useCallback(next=>{
     storeProject(p=>populatedProject(typeof next==='function'?next(p):next));
@@ -342,14 +350,14 @@ function Workbench({pair,open,back,reset}:{reset?:()=>void;pair?:ProjectDataset;
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
     try {
-      if (!readOnly) localStorage.setItem(
+      localStorage.setItem(
         PREFS_KEY,
-        JSON.stringify({ theme, splitWidthPct, splitHeightPct })
+        JSON.stringify({ theme, splitWidthPct, splitHeightPct:manualHeight, manualHeight:manualHeight!==null })
       );
     } catch {
       // ignore
     }
-  }, [theme, splitWidthPct, splitHeightPct]);
+  }, [theme, splitWidthPct, manualHeight]);
 
   const persistedBookmarks = useRef(bookmarks);
   useEffect(() => {
@@ -810,13 +818,13 @@ function Workbench({pair,open,back,reset}:{reset?:()=>void;pair?:ProjectDataset;
   };
 
   // Drag splitters
-  const startDrag = (axis: 'col' | 'row', e: React.MouseEvent) => {
+  const startDrag = (axis: 'col' | 'row', e: React.PointerEvent) => {
     e.preventDefault();
     const container = workspaceRef.current;
     if (!container) return;
     const rect = container.getBoundingClientRect();
 
-    const onMove = (ev: MouseEvent) => {
+    const onMove = (ev: PointerEvent) => {
       if (axis === 'col') {
         const pct = ((ev.clientX - rect.left) / rect.width) * 100;
         setSplitWidthPct(Math.max(20, Math.min(75, Math.round(pct))));
@@ -826,11 +834,13 @@ function Workbench({pair,open,back,reset}:{reset?:()=>void;pair?:ProjectDataset;
       }
     };
     const onUp = () => {
-      window.removeEventListener('mousemove', onMove);
-      window.removeEventListener('mouseup', onUp);
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
     };
-    window.addEventListener('mousemove', onMove);
-    window.addEventListener('mouseup', onUp);
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
   };
 
   const handleExportFasta = () => {
@@ -1673,7 +1683,15 @@ function Workbench({pair,open,back,reset}:{reset?:()=>void;pair?:ProjectDataset;
               className="splitter splitter-col"
               style={{ gridColumn: '2', gridRow: '1 / 4' }}
               aria-label="Resize left and right columns"
-              onMouseDown={(e) => startDrag('col', e)}
+              title="Drag or use arrow keys to resize. Double-click to reset column width."
+              onPointerDown={(e) => startDrag('col', e)}
+              onDoubleClick={()=>setSplitWidthPct(39)}
+              onKeyDown={e=>{
+                if(e.key==='Home'||e.key==='Enter'){e.preventDefault();setSplitWidthPct(39)}
+                if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
+                  e.preventDefault();setSplitWidthPct(Math.max(20,Math.min(75,splitWidthPct+(e.key==='ArrowLeft'?-2:2))));
+                }
+              }}
             />
           )}
 
@@ -1730,7 +1748,15 @@ function Workbench({pair,open,back,reset}:{reset?:()=>void;pair?:ProjectDataset;
               className="splitter splitter-row"
               style={{ gridColumn: '1 / 4', gridRow: '2' }}
               aria-label="Resize top and bottom rows"
-              onMouseDown={(e) => startDrag('row', e)}
+              title="Drag or use arrow keys to resize. Double-click to reset row height."
+              onPointerDown={(e) => startDrag('row', e)}
+              onDoubleClick={()=>setSplitHeightPct(null)}
+              onKeyDown={e=>{
+                if(e.key==='Home'||e.key==='Enter'){e.preventDefault();setSplitHeightPct(null)}
+                if(e.key==='ArrowUp'||e.key==='ArrowDown'){
+                  e.preventDefault();setSplitHeightPct(Math.max(20,Math.min(78,splitHeightPct+(e.key==='ArrowUp'?-2:2))));
+                }
+              }}
             />
           )}
 
