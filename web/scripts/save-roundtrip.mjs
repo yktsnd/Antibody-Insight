@@ -1,0 +1,50 @@
+import {preview} from 'vite';
+import {createRequire} from 'node:module';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import assert from 'node:assert/strict';
+const {chromium}=createRequire(import.meta.url)('playwright-core');
+const [dir,output]=process.argv.slice(2);
+const base=dir.includes('public')?'/Antibody-Insight/':'/';
+const srv=await preview({configFile:false,base,build:{outDir:dir},preview:{host:'127.0.0.1',port:0}});
+const url='http://127.0.0.1:'+srv.httpServer.address().port+base;
+const browser=await chromium.launch({channel:'msedge',headless:true,args:['--enable-unsafe-swiftshader']});
+const errors=[],checks=[];
+try{
+  const a=await browser.newPage({viewport:{width:390,height:844},hasTouch:true});
+  a.on('pageerror',e=>errors.push(e.message));
+  a.setDefaultTimeout(15000);
+  const click=name=>a.getByRole('button',{name,exact:true}).click();
+  const ready=async()=>{
+    await a.waitForURL(/workspace=1&copy=/);
+    await a.getByText(/Saved in browser/).first().waitFor();
+    const active=await a.locator('#activeContext').innerText();
+    console.log(active);
+    assert.match(active,/M51/);
+    assert.match(active,/C098/);
+    assert.match(active,/C099/);
+  };
+  await a.goto(url+'?example=compare');
+  await click('Sequences');await click('Next difference');
+  await click('Save options');
+  const file=a.waitForEvent('download');
+  await click('Export project JSON');
+  const download=await file;
+  const buffer=fs.readFileSync(await download.path());
+  const record=JSON.parse(buffer);
+  assert.equal(record.defaultPosition,51);
+  assert.equal(record.candidates.length,2);
+  await click('Save options');await click('Save in this browser');
+  await ready();const copy=a.url();
+  await a.reload();await ready();checks.push('browser save and reload');
+  await a.goto(url+'?example=compare');
+  await click('Save options');
+  const picker=a.waitForEvent('filechooser');await click('Open project JSON…');
+  await (await picker).setFiles({name:'selection.json',mimeType:'application/json',buffer});
+  await ready();assert.notEqual(a.url(),copy);checks.push('reopened JSON in separate slot');
+  assert.deepEqual(errors,[]);
+}finally{
+  fs.writeFileSync(path.join(output,'save-'+path.basename(dir)+'.json'),JSON.stringify({checks,errors}));
+  await browser.close();await srv.close();
+}

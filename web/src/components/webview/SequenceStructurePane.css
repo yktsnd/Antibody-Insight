@@ -294,3 +294,43 @@
     max-width: calc(100% - 16px);
   }
 }
+#structures .scene-key b:not([style]) {
+  border-left-color: var(--line);
+}
+#structures .structure-scale-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 3px 8px;
+  flex: none;
+  padding: 3px 0 5px;
+  color: var(--secondary);
+  font-size: 11px;
+}
+#structures .structure-scale-bar strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+#structures .structure-scale-ramp {
+  width: 100px;
+  font-size: 10px;
+}
+#structures .structure-scale-bar small {
+  font-size: 10px;
+}
+#structures .structure-missing-swatch {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 3px;
+  border-radius: 2px;
+  background: #89939f;
+}
+#structures .structure-coordinate-readout {
+  max-width: calc(100% - 16px);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+#structures .structure-controls select[aria-label="Active structure chain"] {
+  max-width: min(220px, 100%);
+}

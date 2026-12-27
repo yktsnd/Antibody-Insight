@@ -1827,7 +1827,7 @@ function Workbench({pair,open,back,reset}:{reset?:()=>void;pair?:ProjectDataset;
           {isVisible('structures') && (
             <div className={currentPane === 'structures' ? "workspace-slot current" : "workspace-slot"} style={{ gridColumn: maximizedPane ? '1' : '3', gridRow: maximizedPane ? '1' : '3', minWidth: 0, minHeight: 0, display: 'flex' }}>
               <PaneFrame id="structures" theme={theme} onMessage={setStatusMessage} onCandidate={handleSelectCandidate}>
-                <StructuresPane focusLink={atlasLocation&&entries.some(e=>e.id===atlasLocation.pdb)?atlasURL+'&focus=1&scheme='+scheme:undefined} referencePartner={project.structures.find(s=>s.candidateId===activeComponent.candidateId&&s.componentId!==activeComponent.id&&
+                <StructuresPane onChangeChain={changeSceneChain} focusLink={atlasLocation&&entries.some(e=>e.id===atlasLocation.pdb)?atlasURL+'&focus=1&scheme='+scheme:undefined} referencePartner={project.structures.find(s=>s.candidateId===activeComponent.candidateId&&s.componentId!==activeComponent.id&&
                     s.componentId===distribution.chosen)?.chain} layers={layers} atlasComparison={coordinatePair} editableComparison={coordinatePair}
                   key={projectGeneration}
                   project={project}

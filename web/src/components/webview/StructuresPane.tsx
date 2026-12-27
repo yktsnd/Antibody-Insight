@@ -63,6 +63,7 @@ interface StructuresPaneProps {
   onOverlayChange: (view: OverlayView) => void;
   isMaximized: boolean;
   onChangePosition: (pos: number) => void;
+  onChangeChain?: (componentId: string) => void;
   onToggleOverlay: () => void;
   onOpenStructureValues: (binding: StructureBinding, sapTotal?: number) => void;
   onOpenImport?: () => void;
@@ -157,6 +158,7 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
   overlayView, onOverlayChange,
   isMaximized,
   onChangePosition,
+  onChangeChain,
   onToggleOverlay,
   onOpenStructureValues,
   onOpenImport,
@@ -198,6 +200,9 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
   const lastFeature=useRef<Feature|undefined>(undefined);
   const sceneRef = useRef<{ id: string; text: string; assembly: boolean } | null>(null);
   const cameraMode = useRef<'assembly' | 'chain' | 'residue'>('chain');
+  const initialView = useRef<ReturnType<$3Dmol.GLViewer['getView']> | null>(null);
+  const initialOverlayView = useRef<ReturnType<$3Dmol.GLViewer['getView']> | null>(null);
+  const overlayScene = useRef<string>('');
   useEffect(() => () => {
     primaryViewerRef.current?.destroy();
     overlayViewerRef.current?.destroy();
@@ -212,6 +217,15 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
 
   const primaryBinding = boundStructure(project.structures, component);
   const isAtlas = primaryBinding?.id.startsWith('atlas-') ?? false;
+  // Offer only chains explicitly bound to this candidate and coordinate source.
+  const chainChoices = primaryBinding ? project.structures.filter(binding =>
+    binding.candidateId === primaryBinding.candidateId &&
+    (binding.id === primaryBinding.id ||
+      (primaryBinding.embeddedPdb
+        ? binding.embeddedPdb === primaryBinding.embeddedPdb
+        : !!primaryBinding.pdbUrl && binding.pdbUrl === primaryBinding.pdbUrl)) &&
+    project.components.some(c => c.id === binding.componentId && c.kind === 'AA')
+  ) : [];
   const chainControls = !!primaryBinding;
   const showAssembly = chainControls && assemblyVisible;
   const selectedOnly = chainControls && !showAssembly;
@@ -826,6 +840,7 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
         : {model:0,chain:primaryBinding.chain});
       if(showAssembly&&container.clientWidth<container.clientHeight)viewer.zoom(Math.max(.45,container.clientWidth/container.clientHeight));
     }
+    if (!sameScene || !initialView.current) initialView.current = [...viewer.getView().slice(0, 4), 0, 0, 0, 1];
     viewer.render();
   }, [
     feature,surface,contactChain,referencePartner,
@@ -867,6 +882,8 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
       overlayViewerRef.current?.destroy();
       if (container) container.replaceChildren();
       overlayViewerRef.current = null;
+      initialOverlayView.current = null;
+      overlayScene.current = '';
       return;
     }
 
@@ -908,6 +925,10 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
     }
     viewer.resize();
     viewer.zoomTo(showAssembly?proteinAtoms:{ chain: compareBinding.chain });
+    if (overlayScene.current !== superposition.transformedPdb || !initialOverlayView.current) {
+      overlayScene.current = superposition.transformedPdb;
+      initialOverlayView.current = [...viewer.getView().slice(0, 4), 0, 0, 0, 1];
+    }
     viewer.render();
   }, [propertyColor,colorMode,showAssembly,atlasComparison,showOverlay, compLayout, superposition, compareBinding, theme, otherKey, project.candidates, palette]);
 
@@ -924,6 +945,18 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
     ro.observe(el);
     return () => ro.disconnect();
   }, [primaryPdbText, primaryBinding?.id]);
+
+  const handleResetView = () => {
+    const viewer = primaryViewerRef.current;
+    if (!viewer || !initialView.current) return;
+    cameraMode.current = showAssembly ? 'assembly' : 'chain';
+    viewer.setView(initialView.current);
+    viewer.render();
+    if (overlayViewerRef.current && initialOverlayView.current) {
+      overlayViewerRef.current.setView(initialOverlayView.current);
+      overlayViewerRef.current.render();
+    }
+  };
 
   const handleFit = () => {
     const v = primaryViewerRef.current;
@@ -1057,13 +1090,21 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
       </div>
 
       {primaryBinding&&<div className="scene-key" aria-label="Displayed models">
-          {primaryBinding&&<b style={{borderColor:isAtlas?sceneColors[0]:candidateColor(primaryBinding.candidateId)}}>{primaryBinding.label} · {primaryBinding.chain}</b>}
+          {primaryBinding&&<b style={colorMode==='default'?{borderColor:isAtlas?sceneColors[0]:candidateColor(primaryBinding.candidateId)}:undefined}>Primary · {primaryBinding.label} · {primaryBinding.chain}</b>}
           {referencePartner&&<b style={{borderColor:'#a658b2'}}>Plot partner · {referencePartner}{!showAssembly?' · hidden':colorMode!=='default'?' · property colors':''}</b>}
-          {showOverlay&&compareBinding&&<b style={{borderColor:atlasComparison?sceneColors[1]:candidateColor(compareBinding.candidateId)}}>{compareBinding.label} · {compareBinding.chain}{superposition?.rmsd!=null?' · '+superposition.rmsd.toFixed(2)+' Å':''}{!superposition?' (no fit)':compLayout==='parallel'?' (split)':''}</b>}
+          {showOverlay&&compareBinding&&<b style={colorMode==='default'?{borderColor:atlasComparison?sceneColors[1]:candidateColor(compareBinding.candidateId)}:undefined}>Compared · {compareBinding.label} · {compareBinding.chain}{superposition?.rmsd!=null?' · '+superposition.rmsd.toFixed(2)+' Å':''}{!superposition?' (no fit)':compLayout==='parallel'?' (split)':''}</b>}
           {layers.map(l=><b key={l.id} style={{borderColor:l.color}} title={l.count+' pairs · RMSD '+l.rmsd+' Å'+(l.unique?'':' · One of multiple alignments')}>{l.label} · {l.chain} · {l.rmsd.toFixed(2)} Å{l.unique?'':' · ambiguous fit'}</b>)}
         </div>}
       {/* Single Compact Structure Controls Strip */}
       <div className="strip !mb-1 structure-controls">
+        {onChangeChain && chainChoices.length > 1 && (
+          <select aria-label="Active structure chain" value={primaryBinding?.componentId ?? ''}
+            onChange={e => onChangeChain(e.target.value)} title="Change the active bound chain">
+            {chainChoices.map(binding => <option key={binding.componentId} value={binding.componentId}>
+              Chain {binding.chain} · {project.components.find(c => c.id === binding.componentId)?.label ?? binding.label}
+            </option>)}
+          </select>
+        )}
         {chainControls && (
           <div className="seg-group structure-chain-toggle" role="group" aria-label="Visible protein chains">
             <button type="button" aria-pressed={showAssembly} onClick={() => setAssemblyVisible(true)}
@@ -1114,6 +1155,8 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
             <button type="button" onClick={handleFitAll} disabled={!primaryPdbText}
               title="Fit all protein chains in the supplied coordinates">Fit all</button>
           )}
+          <button type="button" onClick={handleResetView} disabled={!primaryPdbText}
+            title="Restore the initial orientation and zoom">Reset view</button>
           <button
             type="button"
             onClick={handleFocusResidue}
@@ -1281,6 +1324,17 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
           </div>
         </details>
       </div>}
+      {primaryPdbText && colorScale && (
+        <div className="structure-scale-bar" role="group" aria-label="Structure color scale">
+          <strong>{colorScale.label}</strong>
+          <div className="structure-scale-ramp">
+            <div className="structure-color-gradient" style={colorMode==='sap'?{background:'linear-gradient(90deg,#1458c4,#91cdb8,#df410b)'}:undefined} />
+            <div className="structure-color-limits"><span>{colorScale.min}</span><span>{colorScale.max}</span></div>
+          </div>
+          <small><i className="structure-missing-swatch" /> No value</small>
+          {colorMode==='bfactor'&&<small>Deposited field · meaning and units depend on source</small>}
+        </div>
+      )}
       {/* 3Dmol Viewer Canvas Container */}
       <div id="structureViewport">
         <div className="mol-box">
@@ -1315,7 +1369,7 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
 
           {/* Floating Active Coordinate Readout */}
           {primaryBinding && primaryPdbText && (
-            <div id="structureContext" role="status" aria-live="polite" className={`mol-coord-pill ${colorScale ? 'with-color-scale' : ''}`}>
+            <div id="structureContext" role="status" aria-live="polite" className="mol-coord-pill structure-coordinate-readout">
               {mappedRange && <span>{mappedRange.label} · </span>}
               {activeResiKey ? (
                 <>
@@ -1345,13 +1399,7 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
             </div>
           )}
 
-          {primaryPdbText && colorScale && (
-            <div className="structure-color-scale" aria-label={`${colorScale.label}, ${colorScale.min} to ${colorScale.max}. Gray indicates unavailable values.`}>
-              <div>{colorScale.label}</div>
-              <div className="structure-color-gradient" style={colorMode==='sap'?{background:'linear-gradient(90deg,#1458c4,#91cdb8,#df410b)'}:undefined} />
-              <div className="structure-color-limits"><span>{colorScale.min}</span><span>{colorScale.max}</span></div>
-            </div>
-          )}
+
 
           {!primaryBinding ? (
             <div key="unbound-empty" className="structure-empty">
