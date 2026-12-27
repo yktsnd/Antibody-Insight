@@ -1,4 +1,5 @@
 import {metricText} from '../../domain/metricDisplay';
+import {visibleCandidateCsv} from '../../domain/visibleCandidateCsv';
 import {sourceNames} from '../../domain/comparisonRows';
 import {areComponentsComparable} from '../../domain/sequenceTools';
 import {compatibleChain,sceneColors} from '../../domain/atlasScene';
@@ -251,6 +252,16 @@ export const AntibodiesPane: React.FC<AntibodiesPaneProps> = ({
     window.setTimeout(() => URL.revokeObjectURL(link.href), 1000);
   }
 
+  function exportVisibleCsv() {
+    const content = visibleCandidateCsv(filteredCandidates, visibleMetrics, project.measurements);
+    const link = document.createElement('a');
+    const url = URL.createObjectURL(new Blob([content], {type: 'text/csv;charset=utf-8'}));
+    link.href = url;
+    link.download = project.id + '-visible-candidates.csv';
+    link.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
   return (
     <section id="antibodies" className="pane-section" aria-labelledby="antibodiesTitle">
       <div className="pane-heading">
@@ -269,6 +280,10 @@ export const AntibodiesPane: React.FC<AntibodiesPaneProps> = ({
           title="Choose visible table columns"
         >
           {t('columns')}
+        </button>}
+        {!showValues && <button type="button" className="btn-ghost" onClick={exportVisibleCsv}
+          title="Export filtered candidates and visible columns as CSV" aria-label="Export visible candidates as CSV">
+          CSV
         </button>}
         <PaneActions id="antibodies" isMaximized={isMaximized} onToggleMaximize={onToggleMaximize}
           onExport={exportTable} exportLabel={t('exportTable')} />
