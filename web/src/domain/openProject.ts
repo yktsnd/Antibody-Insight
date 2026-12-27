@@ -1,4 +1,3 @@
-import { PUBLIC_DEMO } from './demoMode';
 import { addProject } from './localProjectStore';
 import { decodeView, viewLimit } from './sharedView';
 import { isProjectDataset, normalizeStructureOrigins } from './webviewData';
@@ -14,7 +13,6 @@ export async function loadReference(signal?:AbortSignal) {
 // Resolve every input before writing anything. Never turn a mismatched pair into
 // a successful project-only open, or import mixed drops into the previous project.
 export async function openProjectFiles(files:File[]) {
-  if (PUBLIC_DEMO) throw Error('Read-only preview.');
   const projects = files.filter(f=>/\.(json|aip)$/i.test(f.name));
   const views = files.filter(f=>/\.aiview$/i.test(f.name));
   if (views.length === 1 && files.length === 1)

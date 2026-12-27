@@ -1,5 +1,5 @@
 import type { ProjectDataset } from './webviewTypes';
-import { demoStorageKey, isProjectSlot, projectSlot, PUBLIC_DEMO } from './demoMode';
+import { demoStorageKey, isProjectSlot, projectSlot } from './demoMode';
 
 const DATABASE_NAME = demoStorageKey('antibody-insight-local');
 const DATABASE_VERSION = 1;
@@ -9,7 +9,6 @@ const PROJECT_KEY = projectSlot ?? 'current-project';
 export interface ProjectCopy {key:string; title:string}
 
 export async function listCopies(): Promise<ProjectCopy[]> {
-  if (PUBLIC_DEMO) return [];
   const db = await openDatabase();
   return new Promise((resolve,reject) => {
     const tx = db.transaction(STORE_NAME);
@@ -36,7 +35,6 @@ export function createCopy(pdbId: string, project: ProjectDataset) {
 
 // Storage slots identify local copies. Imported dataset IDs must survive a round trip.
 export async function addProject(prefix:string, project:ProjectDataset, selection?:string): Promise<string> {
-  if (PUBLIC_DEMO) throw Error('Read-only demo');
   const nonce = Array.from(crypto.getRandomValues(new Uint8Array(8)), n => n.toString(16).padStart(2,'0')).join('');
   const key = prefix + '-' + Date.now() + '-' + nonce;
   if (!isProjectSlot(key)) throw Error('Invalid copy identifier');

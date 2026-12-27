@@ -2,7 +2,7 @@
 export const PUBLIC_DEMO = import.meta.env?.VITE_PUBLIC_DEMO === 'true';
 
 const query = new URLSearchParams(typeof location === 'undefined' ? '' : location.search);
-export const projectSlot = !PUBLIC_DEMO && query.has('workspace') && !query.has('example')
+export const projectSlot = query.has('workspace') && !query.has('example')
   ? query.get('copy') : null;
 
 export function isProjectSlot(key: unknown): key is string {

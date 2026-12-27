@@ -29,7 +29,7 @@ await a.waitForTimeout(1200);
 await a.screenshot({path:output+'/public-'+dir.split('/').pop()+'.png'});
 const box=await a.getByRole('group',{name:'Antibody regions'}).boundingBox();
 console.log(box);assert(box.width>250&&box.x+box.width<=390);
-assert.equal(await a.getByRole('button',{name:'Edit copy'}).count(),0);
+assert.equal(await a.getByRole('button',{name:'Edit copy'}).count(),1);
 const hits=await a.locator('#numberingPanel .region-tab').evaluateAll(els=>els.map(el=>{
  const r=el.getBoundingClientRect();
  return el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));

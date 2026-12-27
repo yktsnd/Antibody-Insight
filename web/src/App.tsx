@@ -13,7 +13,7 @@ import {openCoordinates} from './domain/localCoordinates';
 import { entries } from './domain/atlas';
 import { StructureAtlas } from './StructureAtlas';
 import { AtlasComparison, DifferenceMap, PdbPanel } from './AtlasComparison';
-import { demoStorageKey, PUBLIC_DEMO } from './domain/demoMode';
+import { demoStorageKey } from './domain/demoMode';
 import { CircleHelp, ListTree, AlignLeft, ChartColumn, Box, ChevronDown, Moon, Sun, Upload, Menu, FilePlus2, FolderOpen, PanelsTopLeft, FileJson, FileText, FileSpreadsheet, Keyboard, X, BookMarked, NotebookPen, PanelsLeftBottom } from 'lucide-react';
 import { PaneFrame } from './components/webview/PaneActions';
 import { t, paneOrder } from './workspaceText';
@@ -127,7 +127,7 @@ const route = new URLSearchParams(location.search);
 const openPlots = route.get('plot') === 'tap2';
 const synthetic = route.get('example') === 'synthetic';
 const atlasExample = route.get('example') === 'atlas' || (route.has('pdb') && !route.has('focus'));
-const exampleOnly = atlasExample || PUBLIC_DEMO || synthetic || route.get('example') === 'compare';
+const exampleOnly = atlasExample || synthetic || route.get('example') === 'compare';
 
 export function App() {
   const [preview,setPreview]=useState<ProjectDataset>();
@@ -165,9 +165,9 @@ export function App() {
     back={()=>{setPreview(history.at(-1));setHistory(h=>h.slice(0,-1))}}/>;
   if(notice)return <main className="pdb-error" role="alert">{notice} <button onClick={()=>setNotice('')}>Back</button></main>;
   if (atlasExample) return <AtlasComparison route={route} render={pair=><Workbench pair={pair} open={(p,previous)=>{setHistory([previous]);setPreview(p)}}/>}/>;
-  if (!PUBLIC_DEMO && route.has('copy') && !isProjectSlot(projectSlot))
+  if (route.has('copy') && !isProjectSlot(projectSlot))
     return <main role="alert">Invalid project link. <a href="?">All examples</a></main>;
-  if (synthetic || route.get('example') === 'compare' || (!PUBLIC_DEMO && route.has('workspace'))) return <Workbench />;
+  if (synthetic || route.get('example') === 'compare' || (route.has('workspace'))) return <Workbench />;
   return <StructureAtlas id={route.get('pdb') ?? ''} onPreview={previewFile} />;
 }
 
@@ -912,7 +912,7 @@ function Workbench({pair,open,back,reset}:{reset?:()=>void;pair?:ProjectDataset;
     return result;
   }
   async function editCopy(){
-    if(PUBLIC_DEMO||copyBusy)return;
+    if(copyBusy)return;
     setCopyBusy(true);
     try{
       const key=await addProject('local-file',currentInspection());
@@ -1351,7 +1351,7 @@ function Workbench({pair,open,back,reset}:{reset?:()=>void;pair?:ProjectDataset;
             active={activeComponent} position={position} open={appendCoordinates}/>}
         {tab==='project'&&inspectedRefSnapshot&&currentPane==='structures'&&
           <button onClick={()=>{handleInspectAlignedReference(null);focusPane('sequences')}}>↩ Sequence</button>}
-        {readOnly&&!PUBLIC_DEMO&&<button className="edit-copy" disabled={copyBusy} onClick={()=>void editCopy()}>Edit copy</button>}
+        {readOnly&&<button className="edit-copy" disabled={copyBusy} onClick={()=>void editCopy()}>Edit copy</button>}
         {readOnly&&<button aria-label="Save options" onClick={()=>saveSheet.current?.showModal()}>Save</button>}
         {readOnly&&<button onClick={()=>reset?reset():location.reload()}>Reset</button>}
         <dialog ref={saveSheet} className="shortcut-sheet inspection-save" aria-label="Save options">

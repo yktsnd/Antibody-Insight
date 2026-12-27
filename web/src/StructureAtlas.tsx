@@ -8,7 +8,6 @@ import { ArrowLeft, ArrowRight, ExternalLink, Link2, Moon, RotateCcw, Sun } from
 import { type AtlasEntry, atlasColor, atlasProject, entries, topics } from './domain/atlas';
 import { PaneFrame } from './components/webview/PaneActions';
 import { StructuresPane } from './components/webview/StructuresPane';
-import { PUBLIC_DEMO } from './domain/demoMode';
 import { openProjectFiles, projectFiles, projectOpenError } from './domain/openProject';
 import { createCopy, listCopies, type ProjectCopy } from './domain/localProjectStore';
 import { isProjectDataset } from './domain/webviewData';
@@ -24,7 +23,7 @@ function Directory({onPreview}:{onPreview:(f:File)=>void}) {
   const [opening,setOpening] = useState(false);
   const [error,setError] = useState('');
   const open = async (files:File[]) => {
-    if (!files.length || opening || PUBLIC_DEMO) return;
+    if (!files.length || opening) return;
     if(files.length===1 && /\.pdb$/i.test(files[0].name)){onPreview(files[0]);return}
     setOpening(true);
     setError('');
@@ -37,7 +36,7 @@ function Directory({onPreview}:{onPreview:(f:File)=>void}) {
     }
   };
   useEffect(()=>{
-    if (!PUBLIC_DEMO) void listCopies().then(setCopies).catch(()=>setCopies([]));
+    void listCopies().then(setCopies).catch(()=>setCopies([]));
   },[]);
   const [query, setQuery] = useState('');
   const [archive,setArchive]=useState('');
@@ -48,7 +47,7 @@ function Directory({onPreview}:{onPreview:(f:File)=>void}) {
     onDragOver={event => { if (event.dataTransfer.types.includes('Files')) event.preventDefault(); }}
     onDrop={event => {
       event.preventDefault();
-      if (!PUBLIC_DEMO) void open(Array.from(event.dataTransfer.files));
+      void open(Array.from(event.dataTransfer.files));
     }}>
     <div className="atlas-intro">
       <div><small>STRUCTURE EXAMPLES</small><h1>What would you like to see?</h1></div>
@@ -69,7 +68,7 @@ function Directory({onPreview}:{onPreview:(f:File)=>void}) {
       }}/></label>
       <small>{invalid?'Enter a 4-character or extended PDB ID.':'Protein chains · Only the ID goes to RCSB / PDBe'}</small>
     </form>
-    {!PUBLIC_DEMO && <div className="atlas-projects">
+    <div className="atlas-projects">
       <input type="file" accept={projectFiles} multiple hidden ref={projectInput}
         aria-label="Web project and optional view" onChange={event=>{
           const files = Array.from(event.target.files ?? []);
@@ -81,7 +80,7 @@ function Directory({onPreview}:{onPreview:(f:File)=>void}) {
       </button>
       <small>Select JSON with or without .aiview · Opens a local copy</small>
       {error && <div role="alert">{error}</div>}
-    </div>}
+    </div>
     {copies.length > 0 && <details className="atlas-copies">
       <summary>Local projects ({copies.length})</summary>
       {copies.map(({key,title}) => <div key={key}><a href={'?workspace=1&copy='+key}>
@@ -169,7 +168,7 @@ function Explorer({entry, theme}:{entry:AtlasEntry; theme:'light'|'dark'}) {
   const change=(next:number)=>{setPosition(next);setFeedback('')};
   const local=['127.0.0.1','localhost','[::1]'].includes(location.hostname);
   const startProject = async () => {
-    if (creating || PUBLIC_DEMO) return;
+    if (creating) return;
     setCreating(true);
     try {
       const starter = {
@@ -222,9 +221,9 @@ function Explorer({entry, theme}:{entry:AtlasEntry; theme:'light'|'dark'}) {
           <a href={compareUrl}>Align sequences &amp; overlay 3D →</a>
         </> : <small>No matching target. Choose a heavy or light chain to compare.</small>}
       </div>
-      {!PUBLIC_DEMO && <button className="atlas-start" disabled={creating} onClick={startProject}>
+      <button className="atlas-start" disabled={creating} onClick={startProject}>
         {creating?'Creating…':'Open as new project'}
-      </button>}
+      </button>
       <div className="atlas-siblings"><small>{topics[entry.topic][0]}</small><div>
         {entries.filter(e=>e.topic===entry.topic).map(e=><a href={'?pdb='+e.id} title={e.title} key={e.id} aria-current={entry===e?'page':undefined}>{e.id}</a>)}
       </div></div>
@@ -273,7 +272,7 @@ export function StructureAtlas({id,onPreview}:{id:string;onPreview:(f:File)=>voi
     <header className="wv-header"><a className="brand" href="?"><img className="brand-mark" src={import.meta.env.BASE_URL+"antibody-insight.svg"} width="23" height="23" alt="" />Antibody Insight</a>
       {(id || location.search.includes('tap=cohort') || location.search.includes('market=')) && <a href="?">Examples</a>}
       <DesktopProjects/>
-      {PUBLIC_DEMO ? <a href="https://github.com/yktsnd/Antibody-Insight" rel="noreferrer">Get the app ↗</a> : <a href="?workspace=1">My workspace</a>}
+      <a href="?workspace=1">My workspace</a>
       <button aria-label="Toggle theme" onClick={()=>setTheme(theme==='light'?'dark':'light')}>{theme==='light'?<Moon size={15}/>:<Sun size={15}/>}</button>
     </header>
     {id&&!entry&&<p role="alert">No such bundled entry. Choose a structure below.</p>}
