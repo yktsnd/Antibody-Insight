@@ -1537,7 +1537,7 @@ const MeasurementPlots: React.FC<PlotsPaneProps> = ({
         selected.length ? ' · '+selected.length+' records' : ' · No record';
       const other=project.candidates.length===2?g.rows.filter(r=>r.candidateId!==selectedCandidateId):[];
       const comparison=other.length===1?' · '+project.candidates.find(c=>c.id===other[0].candidateId)?.label+' · '+other[0].value+' '+other[0].unit:'';
-      return axis + g.metric + ' · ' + g.label + ' · Active' + value + comparison;
+      return axis + g.metric + ' · ' + g.label + ' · Active '+(project.candidates.find(c=>c.id===selectedCandidateId)?.label??'') + value + comparison;
     });
     if (selectedTapVerdict && !profile && activeYContext) {
       sources.push('Active · P'+selectedTapVerdict.tapClass.percentile+' · n='+activeYContext.sorted.length);
@@ -1577,11 +1577,18 @@ const MeasurementPlots: React.FC<PlotsPaneProps> = ({
       const a = document.createElement('a');
       const lines=plotCaption().match(/.{1,100}(?:\s|$)|.{1,100}/gu)??[];
       const height=552+18*lines.length;
+      const paper=theme==='dark'?'#171f28':'#ffffff';
       if(format==='svg'){
         const xml=new DOMParser().parseFromString(decodeURIComponent(uri.slice(uri.indexOf(',')+1)),'image/svg+xml');
         const svg=xml.documentElement;
         if(svg.localName!=='svg')throw Error('Invalid SVG');
         svg.setAttribute('height',String(height));svg.setAttribute('viewBox','0 0 960 '+height);
+        const bg=xml.createElementNS('http://www.w3.org/2000/svg','rect');
+        bg.setAttribute('width','960');bg.setAttribute('height','540');bg.setAttribute('fill',paper);
+        svg.prepend(bg);
+        const footer=bg.cloneNode() as SVGRectElement;
+        footer.setAttribute('y','540');footer.setAttribute('height',String(height-540));footer.setAttribute('fill','white');
+        svg.append(footer);
         lines.forEach((line,i)=>{
           const text=xml.createElementNS('http://www.w3.org/2000/svg','text');
           text.setAttribute('x','10');text.setAttribute('y',String(555+i*18));
@@ -1597,7 +1604,7 @@ const MeasurementPlots: React.FC<PlotsPaneProps> = ({
         const img=new Image();img.src=uri;await img.decode();
         const canvas=document.createElement('canvas');canvas.width=960;canvas.height=height;
         const ctx=canvas.getContext('2d')!;
-        ctx.drawImage(img,0,0);ctx.fillStyle='white';ctx.fillRect(0,540,960,height-540);
+        ctx.fillStyle=paper;ctx.fillRect(0,0,960,540);ctx.drawImage(img,0,0);ctx.fillStyle='white';ctx.fillRect(0,540,960,height-540);
         ctx.font='13px sans-serif';ctx.fillStyle='#354b5e';
         lines.forEach((line,i)=>ctx.fillText(line,10,555+i*18,930));
         a.href=canvas.toDataURL();

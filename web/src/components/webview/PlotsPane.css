@@ -186,3 +186,13 @@
 .reference-plots .market-mark[aria-pressed="true"] {
   outline: 1px solid currentColor;
 }
+
+@media (max-width: 600px) {
+  .plot-mode-switch button,
+  .reference-plots .seg-group button,
+  .reference-plots .pane-heading button,
+  .reference-plots .market-mark,
+  .reference-plots select { min-height: 34px; }
+  .reference-plots .tap-five button { min-height: 42px; }
+  .reference-plots .market-plot svg { max-height: 220px; }
+}

@@ -114,7 +114,7 @@ try {
     };
     await page.getByTitle('Compare candidate values and sources').click();
     await page.getByRole('button',{name:'Plot Total CDR Length',exact:true}).click();
-    await page.getByRole('button',{name:'Measurements',exact:true}).click();
+    assert.equal(await page.getByRole('button',{name:'Measurements',exact:true}).getAttribute('aria-pressed'),'true');
     await page.locator('#tempCompareValue').waitFor();
     await page.locator('button[title^="Superpose "]').click();
     await ready('I');
@@ -640,7 +640,7 @@ try {
     await table.locator('.metric-source').click();
     await table.locator('.comparison-detail').filter({hasText:referenceId}).waitFor();
     await table.getByRole('button',{name:'Plot Total CDR Length'}).click();
-    await page.getByRole('button',{name:'Measurements',exact:true}).click();
+    assert.equal(await page.getByRole('button',{name:'Measurements',exact:true}).getAttribute('aria-pressed'),'true');
     await temp.fill('51');
     await menu(/^Bookmarks/);
     await page.getByLabel('Bookmark name').fill('Original cohort');

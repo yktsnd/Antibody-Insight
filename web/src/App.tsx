@@ -419,7 +419,7 @@ function Workbench({pair,open,back}:{pair?:ProjectDataset;open?:(p:ProjectDatase
   const currentDistribution=inspectionPlot?.distribution??defaultDistribution;
   const validChoice=!currentDistribution.chosen||(currentDistribution.owner??project.defaultComponentId)===activeComponent.id;
   const distribution=validChoice?currentDistribution:{...currentDistribution,chosen:''};
-  const mode=inspectionPlot?.mode??(pair||tapExample||(!project.measurements.length&&coordinateChain)?'reference':'measurements');
+  const mode=inspectionPlot?.mode??(readOnly||(!project.measurements.length&&coordinateChain)?'reference':'measurements');
   useEffect(()=>{
     if(!validChoice)setInspectionPlot({mode,distribution});
   },[validChoice,activeComponent.id]);
@@ -1534,7 +1534,8 @@ function Workbench({pair,open,back}:{pair?:ProjectDataset;open?:(p:ProjectDatase
                   referenceWarning={referenceWarning}
                   plotIndex={plotView?.yRow}
                   onPlotRow={(index,reference) => {
-                    setInspectionPlot({mode:reference?'reference':'measurements',distribution:reference?{...distribution,us:false,field:project.measurements[index].metric}:distribution});
+                    // A table row may contain a submitted value even when no VH/VL is available.
+                    setInspectionPlot({mode:'measurements',distribution});
                     setSelectedMetric(project.measurements[index].metric);
                     setPlotView({xRow:-1, yRow:index, plotStyle:reference?'dist':'bar',
                       measureMode:'SD', profileScope:'tap', logX:false, logY:false, showTapOverlay:reference});
