@@ -1,3 +1,5 @@
+import {originalModel} from './domain/localCoordinates';
+import {TapModel,tapInput} from './TapModel';
 import {getCompleteVariableDomainSequence} from './domain/sequenceTools';
 import {sceneColors} from './domain/atlasScene';
 import {percentileRank,quantile} from './domain/webviewData';
@@ -92,6 +94,11 @@ export function ReferencePlots({registered=false,palette=sceneColors,tap,project
     return registered?{componentId:c.id,chain:c.chainRole??c.label,label:project.candidates.find(v=>v.id===c.candidateId)?.label,sourceNote:'Registered sequence',embeddedPdb:undefined}:project.structures.find(s=>s.componentId===c.id);
   }
   const source=binding(active);
+  const [,refresh]=useState(0);
+  const input=!registered&&!us?tapInput(project,active.id):undefined;
+  const model=input?.result;
+  const modelNote=model?'TAP '+model.version+' · ABodyBuilder2 · '+model.model_version+' · '+model.pdb_sha256.slice(0,12)+' · 2024 reference, calculation versions may differ':'';
+  const shownMetrics=model?.metrics??own;
   const distances=useMemo(()=>{
     const values=new Map<string,string>();
     if(!source?.embeddedPdb||!primary||options.length<2)return values;
@@ -116,9 +123,10 @@ export function ReferencePlots({registered=false,palette=sceneColors,tap,project
     return [{...result,source:s,color:registered?palette[project.candidates.findIndex(v=>v.id===c.candidateId)%palette.length]:sceneColors[i%sceneColors.length]}];
   }),[visible,project,active.id,primary,partner,own,registered,palette]);
   const points=models.map(({primary,partner,metrics,source,color})=>{
-    const calc=metrics.find(m=>m.metric===metric?.metric&&m.unit===metric.unit&&
+    const local=model&&source.componentId===active.id?model.metrics.find(m=>m.metric===metric?.metric&&m.unit===metric.unit):undefined;
+    const calc=local??metrics.find(m=>m.metric===metric?.metric&&m.unit===metric.unit&&
       (!us||(metric.conditions===m.conditions&&'source' in metric&&metric.source===m.source)));
-    const chain=metric?.metric==='Total CDR Length'?source.chain+(partner?'+'+partner.chain:''):
+    const chain=local?'H+L':metric?.metric==='Total CDR Length'?source.chain+(partner?'+'+partner.chain:''):
       metric?.metric.startsWith('V'+primary?.role+' ')?source.chain:partner?.chain??source.chain;
     return {id:source.label+' · '+chain,value:calc?.value,color,componentId:source.componentId};
   });
@@ -142,7 +150,7 @@ export function ReferencePlots({registered=false,palette=sceneColors,tap,project
     if(!svg||!metric)return;
     const ns='http://www.w3.org/2000/svg';
     const out=document.createElementNS(ns,'svg');
-    const provenance=[annotation,rank!=null?'Rank: fraction at or below value, ties included':undefined,options.length>1&&partner?'User-selected pair · unverified':undefined,primary?.observed?'Sequence values from deposited PDB polymer':undefined,metric.source,metric.conditions,!us?tap?.dataset.version:undefined].filter(Boolean).join(' · ');
+    const provenance=[annotation,modelNote,rank!=null?'Rank: fraction at or below value, ties included':undefined,options.length>1&&partner?'User-selected pair · unverified':undefined,primary?.observed?'Sequence values from deposited PDB polymer':undefined,metric.source,metric.conditions,!us?tap?.dataset.version:undefined].filter(Boolean).join(' · ');
     const lines=provenance.match(/.{1,70}(?:\s|$)|.{1,70}/g)??[];
     const height=200+(marks.length+lines.length)*16;
     out.setAttribute('xmlns',ns);out.setAttribute('viewBox','0 0 460 '+height);
@@ -175,7 +183,7 @@ export function ReferencePlots({registered=false,palette=sceneColors,tap,project
   }
   useImperativeHandle(captureRef,()=>async()=>{
     const caption=metric
-      ? [metric.metric,metric.unit,options.length>1&&partner?'User-selected pair · unverified':undefined,primary?.observed?'PDB polymer sequence':undefined,metric.source,metric.conditions,'n='+metric.members.length,
+      ? [metric.metric,metric.unit,modelNote,options.length>1&&partner?'User-selected pair · unverified':undefined,primary?.observed?'PDB polymer sequence':undefined,metric.source,metric.conditions,'n='+metric.members.length,
           ...points.map(p=>p.id+' · '+(p.value==null?'Unavailable':String(p.value))),
           highlight ? 'Reference marker · '+highlight+' · '+(mark?.value??'Unavailable') : undefined,
           annotation,
@@ -206,12 +214,16 @@ export function ReferencePlots({registered=false,palette=sceneColors,tap,project
         <option value="">Pair with…</option>{options.map(d=><option key={d.id} value={d.id}>{d.chain} · V{d.role} {distances.get(d.id)}</option>)}
       </select>}
     </div>
+    {!us&&!input&&originalModel.has(project)&&project.structures.length===2&&
+      ['H','L'].every(chain=>project.structures.some(s=>s.chain===chain))&&
+      <small><a href="https://github.com/yktsnd/Antibody-Insight/blob/main/docs/tap2-local.md" target="_blank" rel="noreferrer">Calculate TAP-2 for an ABodyBuilder2 model in Local Web ↗</a></small>}
+    {input&&<TapModel key={active.candidateId} input={input} onChange={()=>refresh(n=>n+1)}/>}
     {!us&&metrics&&<div className="tap-five" role="group" aria-label="TAP-2 metrics">
-      <span>{source?.label} · {!primary?'Unavailable':!partner?'Single domain':primary.observed?'PDB sequence':'Calculated'}</span>
-      {metrics.map(m=><button key={m.metric} aria-pressed={metric.metric===m.metric} title={m.metric+(m.metric==='Total CDR Length'?' · calculated for complete VH + VL':' · published references only')}
+      <span>{source?.label} · {model?'TAP '+model.version:!primary?'Unavailable':!partner?'Single domain':primary.observed?'PDB sequence':'Calculated'}</span>
+      {metrics.map(m=><button key={m.metric} aria-pressed={metric.metric===m.metric} title={m.metric+(model?' · calculated for this model':m.metric==='Total CDR Length'?' · calculated for complete VH + VL':' · published references only')}
         onClick={()=>update({field:m.metric})}>
         <b>{m.metric==='Total CDR Length'?'CDR aa':m.metric.replace('CDR-vicinity ','')}</b>
-        <strong>{own.find(v=>v.metric===m.metric&&v.unit===m.unit)?.value??'—'}</strong>
+        <strong>{shownMetrics.find(v=>v.metric===m.metric&&v.unit===m.unit)?.value??'—'}</strong>
       </button>)}
       {highlight&&<><span>Ref · {highlight}</span>{metrics.map(m=>
         <button key={m.metric} title={'TAP-2 reference · '+highlight+' · '+m.metric}
@@ -226,8 +238,9 @@ export function ReferencePlots({registered=false,palette=sceneColors,tap,project
     <details className="reference-method"><summary>Rank and interval method</summary>
       <small>Rank is the percentage of reference values at or below the target, including ties. It is rounded to the nearest integer and limited to P1–P99. The interval compares the target with the interpolated P5 and P95 cutoffs before display rounding. Ties can put a target within the interval even when its rank exceeds P95.</small>
     </details>
-    {calc&&<small>Calculated · {us?'US reference':'TAP-2'}</small>}
-    {!us&&<small>CDR length · VH + VL · Other four metrics · published reference only</small>}
+    {model&&calc&&<small>TAP {model.version} · 2024 reference · versions may differ</small>}
+    {!model&&calc&&<small>Calculated · {us?'US reference':'TAP-2'}</small>}
+    {!us&&!model&&<small>CDR length · VH + VL · {input?'Run the model for all five metrics':'Other four metrics · published reference only'}</small>}
     {options.length>1&&<small>{registered?'Verify pair':'Verify partner in 3D'} · {primary?.chain} + {partner?.chain??'?'} {!!distances.size&&' · min Cα distance '+(distances.get(chosen)??'')} · pairing unverified</small>}
     {!registered&&observed.valid&&<details className="chain-properties" open={!calc}><summary>{source?.label} · {source?.chain} · observed chain ({active.sequence.length} aa)</summary>
       <small>{source?.sourceNote} · {primary?.observed?'Numbering from verified polymer correspondence · '+primary.seq.length+' aa':'Observed sequence only · no verified polymer projection'}</small>

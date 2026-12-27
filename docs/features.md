@@ -86,7 +86,7 @@ Open **Antibodies** to filter candidates, choose **Columns**, inspect **Values**
 ## What the data supports
 
 - **Mapping** · Up to six structures can be visible. Check the reference chain, fit count and any ambiguity warning. Missing coordinates stay missing. A contact indicates proximity. A motif flag alone cannot confirm a modification.
-- **References** · Web calculates total CDR length for compatible VH/VL pairs. The other four TAP-2 metrics use published values. SAP is separate from PSH. US properties describe sequence-derived values for compatible variable domains.
+- **References** · Web calculates total CDR length for compatible VH/VL pairs. The standard viewer uses published values for the other four metrics. [TAP-2 Local Web](tap2-local.md) calculates all five for an existing ABodyBuilder2 model. SAP is separate from PSH. US properties describe sequence-derived values for compatible variable domains.
 - **DNA** · Check annotations and translation before tracing a codon. The app cannot establish the original design software, signal peptide origin or marketed identity from an arbitrary sequence. Profile-dependent CAI and tAI require local reference data omitted from the Windows ZIP.
 - **Sharing** · Pair Web JSON with .aiview or desktop .ais with .aisnap. The matching project is required. Review notes and sequences before sharing. A dropped PDB preview disappears on reload.
 

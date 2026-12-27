@@ -1,6 +1,9 @@
 import {atlasProject} from './atlas';
 import {AA3_TO_1,parsePdbText} from './structuralAlignment';
 
+// A session-only reference preserves the original file for validated model calculations.
+export const originalModel=new WeakMap<object,File>();
+
 // Require the full SEQRES record to match observed + explicitly missing
 // residues in author order. A numbering gap alone never supplies a residue.
 export function localPolymer(lines:string[],chain:string,ca:{resiKey:string;aa1:string}[]){
@@ -62,5 +65,6 @@ export async function openCoordinates(file:File){
   for(const s of result.project.structures){
     s.origin='Unknown';s.sourceNote=entry.note;s.label=file.name;s.pdbUrl='';
   }
+  if(typeof File!=='undefined' && file instanceof File)originalModel.set(result.project,file);
   return {entry,...result};
 }
