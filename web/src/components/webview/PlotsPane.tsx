@@ -1538,7 +1538,9 @@ const MeasurementPlots: React.FC<PlotsPaneProps> = ({
         ? ' · ' + (row.statistic || 'Summary') + (row.n == null ? '' : ' n=' + row.n) : '';
       const value = row ? ' · ' + row.value + ' ' + row.unit + summary :
         selected.length ? ' · '+selected.length+' records' : ' · No record';
-      return axis + g.metric + ' · ' + g.label + ' · Active' + value;
+      const other=project.candidates.length===2?g.rows.filter(r=>r.candidateId!==selectedCandidateId):[];
+      const comparison=other.length===1?' · '+project.candidates.find(c=>c.id===other[0].candidateId)?.label+' · '+other[0].value+' '+other[0].unit:'';
+      return axis + g.metric + ' · ' + g.label + ' · Active' + value + comparison;
     });
     if (selectedTapVerdict && !profile && activeYContext) {
       sources.push('Active · P'+selectedTapVerdict.tapClass.percentile+' · n='+activeYContext.sorted.length);
@@ -1625,7 +1627,7 @@ const MeasurementPlots: React.FC<PlotsPaneProps> = ({
         >
           {tapReference ? "Ref (664)" : "Ref"}
         </button>
-        <MarketReference rows={metricObs} project={project} selected={selectedCandidateId}/>
+        <MarketReference palette={getCandidatePalette(theme)} rows={metricObs} project={project} selected={selectedCandidateId}/>
         <button
           type="button"
           className="btn-ghost"

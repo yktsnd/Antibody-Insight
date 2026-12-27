@@ -110,6 +110,6 @@ export async function observationPng(data: Observation): Promise<string> {
     ctx!.drawImage(image,x+(panelWidth-w)/2,top+50+(imageHeight-h)/2,w,h);
     captions[index].forEach((line,i)=>text(line,x,top+imageHeight+80+i*24,17,muted));
   });
-  text('Local Web workspace    /    '+new Date().toISOString().slice(0,16).replace('T',' ')+' UTC',28,canvas.height-23,16,muted);
+  text('Antibody Insight Web    /    '+new Date().toISOString().slice(0,16).replace('T',' ')+' UTC',28,canvas.height-23,16,muted);
   return canvas.toDataURL('image/png');
 }

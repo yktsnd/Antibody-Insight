@@ -1259,7 +1259,7 @@ function Workbench({pair,open,back}:{pair?:ProjectDataset;open?:(p:ProjectDatase
           <button onClick={()=>{handleExportFasta();saveSheet.current?.close()}}>All sequences · FASTA</button>
           {!!project.measurements.length&&<button onClick={()=>{handleExportCsv();saveSheet.current?.close()}}>Results · CSV</button>}
           </div>
-          <p>JSON includes sequences and coordinates. Open in local Web.</p>
+          <p>JSON reopens in local Web with sequences and coordinates. PNG is a snapshot. {back?'Local files are not in the URL.':''}</p>
           {copyError&&<p role="alert">{copyError}</p>}
         </dialog>
 
@@ -1355,6 +1355,12 @@ function Workbench({pair,open,back}:{pair?:ProjectDataset;open?:(p:ProjectDatase
             </button>
             {menuOpen && (
               <div className="wv-menu" role="menu">
+                {tab==='project'&&<button type="button" role="menuitem" onClick={()=>{setMenuOpen(false);saveSheet.current?.showModal()}}>Save options…</button>}
+                {tab==='project'&&<button type="button" role="menuitem" onClick={()=>{
+                  setMenuOpen(false);
+                  const title=window.prompt('Project name',project.title)?.trim();
+                  if(title)setProject(p=>({...p,title}));
+                }}>Rename project…</button>}
                 {tab === 'project' && <button type="button" role="menuitem" onClick={openCard}>
                   <PanelsTopLeft size={14}/><span>Observation card…</span>
                 </button>}

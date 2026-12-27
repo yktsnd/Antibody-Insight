@@ -963,7 +963,15 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
     const origin = structureContext || primaryBinding.label + ' · ' +
       structureOriginLabel(primaryBinding) + ' · Chain ' + primaryBinding.chain + ' · No mapped residue';
     const overlay = showOverlay && compLayout === 'overlay' && superposition && compareBinding;
-    const png = viewer.pngURI();
+    const original=viewer.getView();
+    let png:string;
+    try{
+      if(activeResiKey){
+        viewer.zoomTo({model:0,chain:primaryBinding.chain});
+        viewer.render();
+      }
+      png=viewer.pngURI();
+    }finally{viewer.setView(original);viewer.render()}
     const hashes = await Promise.all([primaryBinding,showOverlay && superposition && compareBinding]
       .map(async binding => binding && (await coordinateSource(binding)).digest));
     const fingerprints = hashes[0] && 'PDB SHA-256 · '+hashes[0].slice(0,12)+
@@ -1033,7 +1041,7 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
       {isAtlas&&<div className="scene-key" aria-label="Displayed models">
           {primaryBinding&&<b style={{borderColor:sceneColors[0]}}>{primaryBinding.label} · {primaryBinding.chain}</b>}
           {showOverlay&&compareBinding&&<b style={{borderColor:sceneColors[1]}}>{compareBinding.label} · {compareBinding.chain}{superposition?.rmsd!=null?' · '+superposition.rmsd.toFixed(2)+' Å':''}{!superposition?' (no fit)':compLayout==='parallel'?' (split)':''}</b>}
-          {layers.map(l=><b key={l.id} style={{borderColor:l.color}} title={l.count+' pairs · RMSD '+l.rmsd+' Å'+(l.unique?'':' · One of multiple alignments')}>{l.label} · {l.chain} · {l.rmsd.toFixed(2)} Å{l.unique?'':' *'}</b>)}
+          {layers.map(l=><b key={l.id} style={{borderColor:l.color}} title={l.count+' pairs · RMSD '+l.rmsd+' Å'+(l.unique?'':' · One of multiple alignments')}>{l.label} · {l.chain} · {l.rmsd.toFixed(2)} Å{l.unique?'':' · ambiguous fit'}</b>)}
         </div>}
       {/* Single Compact Structure Controls Strip */}
       <div className="strip !mb-1 structure-controls">
@@ -1125,7 +1133,7 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
               disabled={!primaryPdbText}
               title="Highlight all sequence differences vs compared chain on the 3D fold"
             >
-              Differences {mappedDiffPositions.size}{!alignment?.tracks[1]?.unique?' *':''}
+              Differences {mappedDiffPositions.size} mapped / {diffPositions.size} substitutions{!alignment?.tracks[1]?.unique?' *':''}
             </button>
           )}
         </div>
@@ -1157,7 +1165,7 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
         {activeScore?.error || (unavailable>0?unavailable+' chains unavailable':'')}
       </small>}
       {primaryPdbText && !analysisMapping && <small role="status">
-        Analysis unavailable · No unique, single-model sequence mapping
+        SAP, contacts and 3D differences unavailable · mapping ambiguous or multiple models · overlay uses aligned pairs
       </small>}
 
       {/* Compact Overlay Strip */}
