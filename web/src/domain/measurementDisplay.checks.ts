@@ -186,3 +186,50 @@ test('Desktop timestamps and uncertainty survive CSV review',()=>{
  assert.match(measurementCsv({...project,measurements:[{...r,id:'1'}]}),/2026-01-01/);
  assert.equal(parseMeasurementDelimitedTextDetailed(csv.replace('SD','unknown'),project.candidates).rows.length,0);
 });
+
+test('CSV rejects uncertain quote boundaries before importing any records',()=>{
+  const id=project.candidates[0].id;
+  const header='candidate,metric,value,unit,kind';
+  for(const bad of [id+',Signal,1,nM,EXP"x',id+',Signal,1,nM,"EXP"x',id+',Signal,1,nM,"EXP']){
+    const result=parseMeasurementDelimitedTextDetailed(header+'\n'+id+',Signal,0,nM,EXP\n'+bad,project.candidates);
+    assert.equal(result.rows.length,0);
+    assert.match(result.error??'',/CSV record 3, column 5/);
+  }
+  const quoted='\uFEFF"candidate",metric,value,unit,kind,source\r\n'+id+',Signal,0e-500,nM,EXP,"line 1\nline ""2"""';
+  const result=parseMeasurementDelimitedTextDetailed(quoted,project.candidates);
+  assert.equal(result.error,undefined);
+  assert.equal(result.rows[0].value,0);
+  assert.equal(result.rows[0].source,'line 1\nline "2"');
+});
+
+test('CSV rejects underflow and unsafe counts with record and column details',()=>{
+  const id=project.candidates[0].id;
+  const header='candidate,metric,value,unit,kind,sd,sem,n,error_type,error';
+  const rows=[
+    [id,'Signal','1e-500','nM','EXP','','','','',''],
+    [id,'Signal','1','nM','EXP','1e-500','','','',''],
+    [id,'Signal','1','nM','EXP','','1e-500','','',''],
+    [id,'Signal','1','nM','EXP','','','','SD','1e-500'],
+    [id,'Signal','1','nM','EXP','','','9007199254740992','',''],
+    [id,'Signal','0e-500','nM','EXP','0e-500','0e-500','2','',''],
+  ];
+  const result=parseMeasurementDelimitedTextDetailed(header+'\n'+rows.map(r=>r.join(',')).join('\n'),project.candidates);
+  assert.equal(result.rows.length,1);
+  assert.deepEqual(result.issues?.map(i=>[i.record,i.column]),[
+    [2,'value'],[3,'sd'],[4,'sem'],[5,'error'],[6,'n']
+  ]);
+  assert.equal(result.rows[0].value,0);
+  assert.equal(result.rows[0].sd,0);
+  assert.equal(result.rows[0].sem,0);
+});
+
+test('CSV keeps lot separate from sample and reports logical record numbers',()=>{
+  const id=project.candidates[0].id;
+  const result=parseMeasurementDelimitedTextDetailed(
+    'candidate,metric,value,unit,kind,lot\n'+id+',Signal,0,nM,EXP,L1\n\n'+id+',Signal,missing,nM,EXP,L2',
+    project.candidates
+  );
+  assert.equal(result.rows[0].sample,undefined);
+  assert.deepEqual(result.ignored,['lot']);
+  assert.deepEqual(result.issues?.map(i=>[i.record,i.column]),[[4,'value']]);
+});

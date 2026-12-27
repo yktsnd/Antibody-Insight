@@ -50,3 +50,7 @@ Keep the detailed record in [Japanese](docs/ja/DEVELOPMENT.md). Summarize change
 ## 2026-12-27 · Follow-up review
 
 The local editor can reconcile earlier CSV mappings in a reviewed copy. Reference plots now share controls between registered sequences and coordinate inspections. The comparison viewer offers whole structures and selected chains. See the [Japanese development record](docs/ja/DEVELOPMENT.md) for the verification scope and remaining limits.
+
+## 2026-12-27 · External records and plot context
+
+A measurement in another context now has a separate count from a missing record. Plots keep source URLs intact. The CSV importer rejects malformed quotes, reports record and field information, and preserves valid zeros. A reference chart explains the difference between an inclusive rank and an interval cutoff. See [verification cases](docs/ja/record-review-20261227.md).

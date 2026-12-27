@@ -7,7 +7,7 @@
 <p align="center"><a href="../../README.md">English</a> · <a href="../ja/README.md">日本語</a> · <b>简体中文</b> · <a href="../zh-TW/README.md">繁體中文</a> · <a href="../pt-BR/README.md">Português (BR)</a> · <a href="../es/README.md">Español</a></p>
 
 <p align="center"><strong>探索抗体，从序列到结构。</strong></p>
-<p align="center"><a href="https://yktsnd.github.io/Antibody-Insight/"><strong>▶ 在线体验</strong></a> · <a href="https://yktsnd.github.io/Antibody-Insight/?example=compare&amp;plot=tap2">TAP-2 比较</a> · <a href="https://github.com/yktsnd/Antibody-Insight/releases/download/v2026.12.27.2/AntibodyInsight-Windows-x64.zip"><strong>下载 Windows 版 ↓</strong></a></p>
+<p align="center"><a href="https://yktsnd.github.io/Antibody-Insight/"><strong>▶ 在线体验</strong></a> · <a href="https://yktsnd.github.io/Antibody-Insight/?example=compare&amp;plot=tap2">TAP-2 比较</a> · <a href="https://github.com/yktsnd/Antibody-Insight/releases/download/v2026.12.27.3/AntibodyInsight-Windows-x64.zip"><strong>下载 Windows 版 ↓</strong></a></p>
 <p align="center">
   <a href="https://github.com/yktsnd/Antibody-Insight/actions/workflows/web.yml"><img alt="Web UI CI" src="https://github.com/yktsnd/Antibody-Insight/actions/workflows/web.yml/badge.svg?branch=main"></a>
   <a href="#web"><img alt="Web • Node 24" src="https://img.shields.io/badge/Web-Node_24-007968"></a>
@@ -73,7 +73,7 @@ npm run dev -- --host 127.0.0.1 --strictPort
 
 Windows 版使用与本地网页版相同的界面。通过 **Desktop projects · .ais** 打开 Excel、SnapGene 或已有项目。选择 **Menu → Explore selected structure** 查看对应残基。
 
-[下载 Windows 版 (x64 ZIP)](https://github.com/yktsnd/Antibody-Insight/releases/download/v2026.12.27.2/AntibodyInsight-Windows-x64.zip) · [Releases / SHA-256](https://github.com/yktsnd/Antibody-Insight/releases/tag/v2026.12.27.2)
+[下载 Windows 版 (x64 ZIP)](https://github.com/yktsnd/Antibody-Insight/releases/download/v2026.12.27.3/AntibodyInsight-Windows-x64.zip) · [Releases / SHA-256](https://github.com/yktsnd/Antibody-Insight/releases/tag/v2026.12.27.3)
 
 完整解压 ZIP 后，运行文件夹内的 `AntibodyInsight.exe`。此预览版未签名，需要 Microsoft Edge WebView2。使用 ZIP 版无需安装 Python。
 
@@ -98,7 +98,7 @@ Windows 版使用 `.ais` 保存项目、`.aisnap` 保存视图。Web 版使用 J
 
 验证研究人员之间能否接续观察，改进缺失坐标的显示，简化从已注释 DNA 到残基的操作。 [→ 开发计划](../roadmap.md)
 
-**[免费 · 开发中](https://github.com/yktsnd/Antibody-Insight/releases/tag/v2026.12.27.2)**
+**[免费 · 开发中](https://github.com/yktsnd/Antibody-Insight/releases/tag/v2026.12.27.3)**
 
 哪些地方不够顺手？还希望增加什么功能？欢迎[提交 Issue](https://github.com/yktsnd/Antibody-Insight/issues/new) 或[发邮件](mailto:yukiti.snd@gmail.com)告诉我。也非常欢迎[提交 PR](https://github.com/yktsnd/Antibody-Insight/pulls)，哪怕只是修正一处文字或改进翻译。请勿附上保密的研究数据。
 

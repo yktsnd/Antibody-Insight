@@ -111,3 +111,11 @@ When several partner chains are available, the selector shows the minimum observ
 Back up the original JSON. For earlier imports, choose **Menu → Check against original CSV** and paste the original file contents. To omit temporary Library comparisons, choose **Menu → Exclude temporary sequences**. Each action appears only for projects with relevant data. Select the changes and choose **Save changes as a copy**. The tool matches the old import against the original rows and offers corrections only where the match is unique. Check the source independently, including any duplicate readings. Missing originals, ambiguous rows and linked parts require manual review. An old import ID alone does not establish a problem. The new copy has its own local storage slot. Export its JSON separately.
 
 **Measured** imports as EXP. Include event_time and either sd/sem or error_type and error for the same uncertainty. Check any warnings before appending records. PNG and SVG measurement exports include measurement context. Check captions for sensitive information before sharing.
+
+## Interpreting records and plots
+
+Use `sample` for a sample or lot identifier and `source` for the document or URL. The importer does not infer their meaning from an extra column called `lot`. Check excluded record numbers and duplicate warnings before appending. Quoted fields must end at a delimiter or the end of the record. Unreadable quoting stops the import.
+
+**Other contexts** means a record exists for that candidate and metric under different metadata. Open the axis context selector to inspect it. **Missing** means there is no record for that candidate and metric. Check each axis separately for a paired plot.
+
+A percentile rank counts ties at or below the value. Several reference records can equal the P95 cutoff, so a value at the cutoff can rank above P95. **Reference only** describes a distribution without a calculated value for the selected target.
