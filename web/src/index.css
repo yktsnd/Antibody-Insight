@@ -2008,3 +2008,6 @@ dialog.recovery label,dialog.recovery p,dialog.recovery h3{display:block;padding
 dialog.recovery label{border-bottom:1px solid var(--line)}
 dialog.recovery input{margin-right:8px}
 dialog.recovery::backdrop{background:#1236}
+
+dialog.recovery h2{font-size:16px;font-weight:600}
+dialog.recovery summary{cursor:pointer;color:var(--accent);padding:8px 0}

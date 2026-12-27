@@ -1,5 +1,6 @@
 import {populatedProject} from './domain/webviewData';
-import {Recovery} from './Recovery';
+import {Recovery, recoveryLabels, type RecoveryMode} from './Recovery';
+import {legacyRows,previews} from './domain/recovery';
 import { encodeView, decodeView, viewLimit } from './domain/sharedView';
 import { observationPng, type PanelCapture } from './domain/observationCard';
 import {inspectionProject,initialInspection} from './domain/inspectionProject';
@@ -265,6 +266,7 @@ function Workbench({pair,open,back}:{pair?:ProjectDataset;open?:(p:ProjectDatase
   const [card, setCard] = useState('');
   const [cardError, setCardError] = useState('');
   const cardRequest = useRef(0);
+  const [recovery,setRecovery]=useState<RecoveryMode>();
   const [menuOpen, setMenuOpen] = useState(false);
   const [isDraggingFile, setIsDraggingFile] = useState(false);
   const [statusMessage, setStatusMessage] = useState('Ready');
@@ -1250,7 +1252,7 @@ function Workbench({pair,open,back}:{pair?:ProjectDataset;open?:(p:ProjectDatase
       {isDraggingFile && <div className="wv-drop-overlay">Drop FASTA / GB / PDB / CSV / JSON</div>}
       {/* Header Chrome Matching WebView */}
       <header className="wv-header">
-        {!readOnly&&<Recovery key={'review-'+projectGeneration} project={project} ready={storage==='saved'} onCopy={copy=>void openSeparate(()=>addProject('local-new',copy))}/>}
+        {!readOnly&&recovery&&<Recovery mode={recovery} onClose={()=>setRecovery(undefined)} key={'review-'+projectGeneration} project={project} ready={storage==='saved'} onCopy={copy=>void openSeparate(()=>addProject('local-new',copy))}/>}
         <a href="?" className="brand" title="All structure examples"><img className="brand-mark" src={import.meta.env.BASE_URL+"antibody-insight.svg"} width="23" height="23" alt="" />Antibody Insight</a>
         {back?<button onClick={back}>Back</button>:<a href={pair?.defaultCompareComponentId ? atlasURL : '?'} className="examples-link">{pair?.defaultCompareComponentId?'Back':'Examples'}</a>}
         {pair&&open&&<PdbPanel scheme={scheme} visible={visibleModels} key={activeComponent.id} project={project} active={activeComponent} position={position} open={p=>open({...p,inspection:{scheme,distribution:distribution,overlay:p.defaultCompareComponentId?
@@ -1411,6 +1413,11 @@ function Workbench({pair,open,back}:{pair?:ProjectDataset;open?:(p:ProjectDatase
                 >
                   <PanelsTopLeft size={14} /><span>Switch example…</span>
                 </button>
+                {tab==='project'&&(['csv','sequences'] as const).map(mode=>{
+                  const available=mode==='csv'?legacyRows(project):previews(project);
+                  return available.length>0&&<button type="button" role="menuitem" key={mode}
+                    onClick={()=>{setMenuOpen(false);setRecovery(mode)}}>{recoveryLabels[mode]}…</button>;
+                })}
                 <div className="wv-menu-divider" />
                 <button
                   type="button"

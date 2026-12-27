@@ -94,16 +94,22 @@ await check('recovery',async()=>{
  p.components.push({candidateId:x.id,kind:'AA',sequence:'MA',id:'lib-cmp-a',label:'Library: test'});
  await go('');
  await a.locator('input[accept*="json"]').first().setInputFiles({name:'review.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(p))});
- await click('Review legacy data (2)');
- assert.equal(await a.locator('dialog.recovery input:disabled').count(),1);
- await a.getByLabel('Original CSV').fill('id,candidate,assay,metric,value,unit,kind,event_time,error_type,error\n'+[x.id,y.id,'Plate7','KD',123,'nM','EXP','2026-12-01','SD','3'].join(','));
+ await text('Menu').waitFor();await wait(1200);
+ assert.equal(await a.getByText('Check against original CSV…').count(),0);
+ await click('Menu');await shot('menu');await click('Exclude temporary sequences…');
+ assert.equal(await a.locator('dialog.recovery textarea:visible').count(),0);
+ await click('Close');await click('Menu');await click('Check against original CSV…');
+ assert.equal(await a.locator('dialog.recovery input:visible').count(),0);
+ await shot('paste');
+ await click('Exclude temporary sequences');
+ await a.getByLabel('Original CSV',{exact:true}).fill('id,candidate,assay,metric,value,unit,kind,event_time,error_type,error\n'+[x.id,y.id,'Plate7','KD',123,'nM','EXP','2026-12-01','SD','3'].join(','));
  for(const el of await a.locator('dialog.recovery input').all())await el.check();
  await shot('review');
- await click('Create reviewed copy (2)');await wait(1800);await shot('reviewed');
+ await click('Save changes as a copy (2)');await wait(1800);await shot('reviewed');
  const download=async()=>{await click('Menu');await click('Save options…');const [d]=await Promise.all([a.waitForEvent('download'),click('Export project JSON')]);return JSON.parse(fs.readFileSync(await d.path(),'utf8'))};
  await a.reload();await wait(1400);
- const copy=await download();assert.equal(copy.measurements[0].candidateId,y.id);assert.equal(copy.measurements[0].sd,3);assert.equal(copy.components.length,p.components.length-1);
- await a.goBack();await wait(1500);await text('Review legacy data (2)').waitFor();
+ const copy=await download();assert.equal(copy.measurements[0].candidateId,y.id);assert.equal(copy.measurements[0].sd,3);assert.equal(copy.components.length,p.components.length-1);await click('Menu');assert.equal(await text('Check against original CSV…').count(),0);assert.equal(await text('Exclude temporary sequences…').count(),0);await a.keyboard.press('Escape');
+ await a.goBack();await wait(1500);await click('Menu');await text('Check against original CSV…').waitFor();await a.keyboard.press('Escape');
 });
 await check('clearPartner',async()=>{
  await load('1MLC.pdb');await a.getByLabel('Partner chain',{exact:true}).selectOption({index:1});
