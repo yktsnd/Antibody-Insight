@@ -1076,6 +1076,7 @@ export interface MeasurementDelimitedParseResult {
   rows: ParsedMeasurementRow[];
   skippedRows: number;
   rejected?: number[];
+  issues?: Array<{ record: number; column: string; reason: string }>;
   recordNumbers?: number[];
   ignored?: string[];
   error?: string;
@@ -1086,12 +1087,20 @@ export function parseMeasurementDelimitedTextDetailed(
   candidates: Array<{ id: string; label: string }>,
   recovery?: 'previous'|'canonical'
 ): MeasurementDelimitedParseResult {
+  text = text.replace(/^\uFEFF/, '');
   const firstLine = text.split(/\r?\n/, 1)[0] ?? '';
   const delimiter = firstLine.includes('\t') ? '\t' : ',';
   const table: string[][] = [];
+  const tableNumbers: number[] = [];
+  let recordNumber = 1;
   let row: string[] = [];
   let cell = '';
   let quoted = false;
+  let closedQuote = false;
+  const syntaxError = (reason: string): MeasurementDelimitedParseResult => ({
+    rows: [], skippedRows: 0,
+    error: `CSV record ${recordNumber}, column ${row.length + 1}: ${reason}. No records imported.`,
+  });
   for (let i = 0; i < text.length; i++) {
     const ch = text[i];
     if (quoted) {
@@ -1100,27 +1109,35 @@ export function parseMeasurementDelimitedTextDetailed(
         i++;
       } else if (ch === '"') {
         quoted = false;
+        closedQuote = true;
       } else {
         cell += ch;
       }
+    } else if (closedQuote && ch !== delimiter && ch !== '\r' && ch !== '\n') {
+      return syntaxError('Unexpected character after closing quote');
     } else if (ch === '"' && cell.length === 0) {
       quoted = true;
+    } else if (ch === '"') {
+      return syntaxError('Unexpected quote in unquoted field');
     } else if (ch === delimiter) {
       row.push(cell.trim());
       cell = '';
+      closedQuote = false;
     } else if (ch === '\r' || ch === '\n') {
       row.push(cell.trim());
-      if (row.some((value) => value !== '')) table.push(row);
+      if (row.some((value) => value !== '')) { table.push(row); tableNumbers.push(recordNumber); }
+      recordNumber++;
       row = [];
       cell = '';
+      closedQuote = false;
       if (ch === '\r' && text[i + 1] === '\n') i++;
     } else {
       cell += ch;
     }
   }
-  if (quoted) return { rows: [], skippedRows: 0, error: 'Unclosed quoted field' };
+  if (quoted) return syntaxError('Unclosed quoted field');
   row.push(cell.trim());
-  if (row.some((value) => value !== '')) table.push(row);
+  if (row.some((value) => value !== '')) { table.push(row); tableNumbers.push(recordNumber); }
   if (table.length < 2) return { rows: [], skippedRows: 0, error: 'No measurement rows' };
 
   const headers = table[0].map((h) => h.replace(/^\uFEFF/, '').toLowerCase());
@@ -1162,34 +1179,41 @@ export function parseMeasurementDelimitedTextDetailed(
   }
 
   const out: ParsedMeasurementRow[] = [];
-  const rejected:number[]=[],recordNumbers:number[]=[];
+  const rejected:number[]=[],recordNumbers:number[]=[],issues:NonNullable<MeasurementDelimitedParseResult['issues']>=[];
+  const reject = (record: number, column: number, reason: string) => {
+    rejected.push(record);
+    issues.push({record, column: column < 0 ? 'record' : headers[column], reason});
+  };
   const used=new Set([idxCand,idxMetric,idxValue,idxUnit,idxKind,idxTime,idxError,idxErrorType,idxSample,idxCond,idxSrc,idxReplicateSet,idxStatistic,idxN,idxSd,idxSem]);
   const ignored=headers.filter((_,i)=>!used.has(i));
 
+  const underflows = (raw: string, value: number) =>
+    value === 0 && /[1-9]/.test(raw.split(/[eE]/, 1)[0]);
   const parseOptionalNumber = (raw: string | undefined, integer = false): number | undefined | null => {
     if (raw === undefined || raw === '') return undefined;
     if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(raw)) return null;
     const value = Number(raw);
-    if (!Number.isFinite(value) || (integer && (!Number.isInteger(value) || value < 1)) || (!integer && value < 0)) return null;
+    if (!Number.isFinite(value) || underflows(raw,value) || (integer && (!Number.isSafeInteger(value) || value < 1)) || (!integer && value < 0)) return null;
     return value;
   };
 
   for (let i = 1; i < table.length; i++) {
     const cols = table[i];
     if (cols.length !== headers.length) {
-      rejected.push(i+1);
+      reject(tableNumbers[i],-1,'Column count does not match the header');
       continue;
     }
     const rawCand = cols[idxCand] ?? '';
     const rawMetric = cols[idxMetric] ?? '';
     const rawValue = cols[idxValue] ?? '';
     if (!rawCand || !rawMetric || !/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(rawValue)) {
-      rejected.push(i+1);
+      reject(tableNumbers[i],!rawCand?idxCand:!rawMetric?idxMetric:idxValue,
+        !rawCand||!rawMetric?'Required field is empty':'Expected a finite number');
       continue;
     }
     const numVal = Number(rawValue);
-    if (!Number.isFinite(numVal)) {
-      rejected.push(i+1);
+    if (!Number.isFinite(numVal) || underflows(rawValue,numVal)) {
+      reject(tableNumbers[i],idxValue,underflows(rawValue,numVal)?'Nonzero number rounds to zero':'Expected a finite number');
       continue;
     }
 
@@ -1200,7 +1224,7 @@ export function parseMeasurementDelimitedTextDetailed(
     );
     const matches = idMatches.length > 0 ? idMatches : labelMatches;
     if (matches.length !== 1) {
-      rejected.push(i+1);
+      reject(tableNumbers[i],idxCand,matches.length?'Ambiguous candidate':'Unknown candidate');
       continue;
     }
     const matched = matches[0];
@@ -1208,23 +1232,24 @@ export function parseMeasurementDelimitedTextDetailed(
     const label = (idxKind >= 0 ? cols[idxKind] : 'EXP').toUpperCase();
     const rawKind = label==='MEASURED'?'EXP':label;
     if (!['EXP', 'REF', 'CALC', 'EXT'].includes(rawKind)) {
-      rejected.push(i+1);
+      reject(tableNumbers[i],idxKind,'Unknown measurement kind');
       continue;
     }
     const n = parseOptionalNumber(idxN >= 0 ? cols[idxN] : undefined, true);
     const type=cols[idxErrorType]?.toUpperCase()??'';
     const error=cols[idxError]??'';
     if((error||type)&&(!error||!['SD','SEM'].includes(type)||cols[type==='SD'?idxSd:idxSem])){
-      rejected.push(i+1);continue;
+      reject(tableNumbers[i],type?idxErrorType:idxError,'Invalid or conflicting error type and value');continue;
     }
     const sd=parseOptionalNumber(type==='SD'?error:cols[idxSd]);
     const sem=parseOptionalNumber(type==='SEM'?error:cols[idxSem]);
     if (n === null || sd === null || sem === null) {
-      rejected.push(i+1);
+      const column=n===null?idxN:sd===null?(type==='SD'?idxError:idxSd):(type==='SEM'?idxError:idxSem);
+      reject(tableNumbers[i],column,'Invalid number or nonzero number rounds to zero');
       continue;
     }
 
-    recordNumbers.push(i+1);
+    recordNumbers.push(tableNumbers[i]);
     out.push({
       candidateId: matched.id,
       eventTime:cols[idxTime]||undefined,
@@ -1242,7 +1267,7 @@ export function parseMeasurementDelimitedTextDetailed(
       sem,
     });
   }
-  return { rows: out, skippedRows:rejected.length, rejected, recordNumbers, ignored };
+  return { rows: out, skippedRows:rejected.length, rejected, recordNumbers, ignored, issues };
 }
 
 export function parseMeasurementDelimitedText(

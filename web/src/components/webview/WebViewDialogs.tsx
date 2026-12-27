@@ -483,6 +483,10 @@ export const WebViewDialogs: React.FC<WebViewDialogsProps> = ({
                   }
                 }}
               />
+              {importKind === 'csv' && <p className="text-[var(--secondary)]">
+                Copy the sample or lot identifier into the sample column and the document reference into source.
+                Candidate, metric and value are required.
+              </p>}
 
               <div className="strip justify-between items-center">
                 <span className="text-[11px] text-[var(--secondary)]">
@@ -602,6 +606,7 @@ export const WebViewDialogs: React.FC<WebViewDialogsProps> = ({
                     <th className="p-1.5 text-left">Metric</th>
                     <th className="p-1.5 text-right">Value</th>
                     <th className="p-1.5 text-left">Record</th>
+                    <th className="p-1.5 text-left">Sample / lot</th>
                     <th className="p-1.5 text-left">Kind</th>
                     <th className="p-1.5 text-left">Conditions</th>
                     <th className="p-1.5 text-left">Source</th>
@@ -638,15 +643,16 @@ export const WebViewDialogs: React.FC<WebViewDialogsProps> = ({
                               m.statistic || 'Reported', `n=${m.n ?? 'unknown'}`,
                               m.sd !== undefined && `SD ${m.sd}`, m.sem !== undefined && `SEM ${m.sem}`,
                             ].filter(Boolean).join(' · ')}
-                            <div className="text-[var(--secondary)]">{[m.sample, m.eventTime, m.replicateSet].filter(Boolean).join(' · ')}</div>
+                            <div className="text-[var(--secondary)]">{[m.eventTime, m.replicateSet].filter(Boolean).join(' · ')}</div>
                           </td>
+                          <td className="p-1.5 [overflow-wrap:anywhere]">{m.sample?.trim() || '—'}</td>
                           <td className="p-1.5">
                             <span className={`provenance ${m.kind}`}>{m.kind}</span>
                           </td>
                           <td className="p-1.5 text-[var(--secondary)]">
                             {m.conditions?.trim() || '—'}
                           </td>
-                          <td className="p-1.5 text-[var(--secondary)]">
+                          <td className="p-1.5 text-[var(--secondary)] [overflow-wrap:anywhere]">
                             {m.source?.trim() || '—'}
                           </td>
                           <td className="p-1 text-right">

@@ -1033,25 +1033,50 @@ function Workbench({pair,open,back,reset}:{reset?:()=>void;pair?:ProjectDataset;
   const importMeasurementsPayload = (text: string) => {
     const parsedResult = parseMeasurementDelimitedTextDetailed(text, project.candidates);
     const parsed = parsedResult.rows;
+    const issueDetails=parsedResult.issues?.map(issue=>
+      `Record ${issue.record}, ${issue.column}: ${issue.reason}`).join('\n');
     if (!parsed.length) {
-      window.alert(parsedResult.error ?? 'No matching rows. Check candidate IDs, numeric values, SD/SEM and kind (Measured, EXP, REF, CALC or EXT).');
+      window.alert(parsedResult.error ?? [
+        'No matching rows. Check candidate IDs, numeric values, SD/SEM and kind (Measured, EXP, REF, CALC or EXT).',
+        issueDetails
+      ].filter(Boolean).join('\n'));
       return false;
     }
     const fingerprint=(row:typeof parsed[number])=>JSON.stringify(Object.entries(row)
       .filter(([k,v])=>k!=='id'&&v!=null&&v!=='').sort(([a],[b])=>a.localeCompare(b)));
-    const seen=new Set(project.measurements.map(fingerprint));
-    let repeats=0;
-    for(const row of parsed){
+    const seen=new Map<string,{existing:number;prior:number;examples:number[]}>();
+    for(const row of project.measurements){
       const key=fingerprint(row);
-      if(seen.has(key))repeats++;
-      seen.add(key);
+      const group=seen.get(key)??{existing:0,prior:0,examples:[]};
+      group.existing++;seen.set(key,group);
+    }
+    const duplicates:string[]=[];
+    let duplicateCount=0;
+    for(const [index,row] of parsed.entries()){
+      const key=fingerprint(row);
+      const group=seen.get(key)??{existing:0,prior:0,examples:[]};
+      const record=parsedResult.recordNumbers?.[index]??index+2;
+      if(group.existing||group.prior){
+        duplicateCount++;
+        if(duplicates.length<10){
+        const candidate=project.candidates.find(c=>c.id===row.candidateId)?.label??row.candidateId;
+        duplicates.push(`Record ${record} · ${candidate} · ${row.metric}: ${group.existing} existing`+
+          (group.prior?`, ${group.prior} prior CSV record(s) (${group.examples.join(', ')}${group.prior>group.examples.length?', …':''})`:''));
+        }
+      }
+      group.prior++;
+      if(group.examples.length<3)group.examples.push(record);
+      seen.set(key,group);
     }
     const warnings=[
       parsed.some(r=>r.sd!=null&&r.sem!=null&&r.n!=null&&Math.abs(r.sd/Math.sqrt(r.n)-r.sem)>1e-6)?
         'SD and SEM differ from the usual SD / √n relation. Check the uncertainty method. Both values will be preserved.':'',
       parsedResult.ignored?.length?'Columns not imported: '+parsedResult.ignored.join(', '):'',
       parsedResult.skippedRows?'Excluded CSV records (header = 1): '+parsedResult.rejected?.join(', '):'',
-      repeats?repeats+' possible duplicate(s). Continue only for independent readings.':'',
+      issueDetails??'',
+      duplicateCount?duplicateCount+' possible duplicate(s). Continue only for independent readings.':'',
+      ...duplicates,
+      duplicateCount>duplicates.length?`Showing ${duplicates.length} duplicate examples.`:'',
       !/^(?:[^\r\n]*[,\t])?\"?(kind|type)\"?(?:[,\t]|$)/i.test(text.split(/\r?\n/)[0])?'No kind column. Confirm these are experimental (EXP).':''
     ].filter(Boolean);
     if(warnings.length&&!window.confirm([...warnings,'Append '+parsed.length+' readings to '+project.title+'?'].join('\n')))return false;
