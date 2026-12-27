@@ -371,3 +371,13 @@ test('archive numbering projects across unresolved residues only with verified p
   const invalid=readArchiveCif('1ABC',data.replace('X 97 1 ATOM','X 95 1 ATOM')).project;
   assert.deepEqual(coordinateDomains(invalid,invalid.id),[]);
 });
+
+import {localPolymer} from './localCoordinates';
+test('Local polymer projection requires complete and consistent deposited records',()=>{
+  const lines=['SEQRES   1 H    3  GLU VAL GLN','REMARK 465     GLU H     1'];
+  const ca=[{resiKey:'2',aa1:'V'},{resiKey:'3',aa1:'Q'}];
+  assert.equal(localPolymer(lines,'H',ca),'REMARK 953 H EVQ 2=2,3=3');
+  assert.equal(localPolymer(lines.slice(0,1),'H',ca),undefined);
+  assert.equal(localPolymer([...lines,lines[1]],'H',ca),undefined);
+  assert.equal(localPolymer(lines,'H',ca.slice().reverse()),undefined);
+});

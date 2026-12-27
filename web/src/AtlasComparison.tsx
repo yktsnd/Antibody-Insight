@@ -12,12 +12,14 @@ import type {ProjectDataset, SequenceComponent} from './domain/webviewTypes';
 
 export function AtlasComparison({route,render}:{route:URLSearchParams;render:(pair:ProjectDataset)=>ReactNode}) {
   const [pair,setPair]=useState<ProjectDataset>();
+  const [available,setAvailable]=useState<string[]>([]);
   const [failed,setFailed]=useState('');
   const code=pdbCode(route.get('pdb')??'');
   useEffect(()=>{
     const stop=new AbortController();
     async function load(){
       const left=await getStructure(code,stop.signal);
+      if(!stop.signal.aborted)setAvailable(left.parsed.chains);
       const chain=route.get('chain')??left.project.structures[0].chain;
       const residues=left.parsed.residuesByChain[chain];
       if(!Array.isArray(residues))throw Error('Unknown author chain.');
@@ -52,6 +54,7 @@ export function AtlasComparison({route,render}:{route:URLSearchParams;render:(pa
     return ()=>stop.abort();
   },[route,code]);
   if(failed)return <main className="pdb-error" role="alert"><h2>{code||'PDB'} · Cannot open structure</h2><p>{failed}</p>
+    {available.length>0&&<p>Open chain {available.map(c=><a key={c} href={'?pdb='+encodeURIComponent(code)+'&chain='+encodeURIComponent(c)}> {c} </a>)}</p>}
     <a href="?">Back to examples</a> · <button onClick={()=>location.reload()}>Retry</button>
     {code&& <a href={'https://www.rcsb.org/structure/'+code} target="_blank" rel="noreferrer"> RCSB PDB ↗</a>}</main>;
   return pair ? render(pair) : <main className="pdb-error" role="status">Opening {code}… <a href="?">Cancel</a></main>;

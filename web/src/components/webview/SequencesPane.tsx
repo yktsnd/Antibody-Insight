@@ -922,7 +922,7 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
       </div>
 
       {/* Slim Region & Feature Strip for AA */}
-      {isAtlas&&!domainBands.length&&<small className="unassigned-domain">IMGT / Kabat · no complete variable domain</small>}
+      {isAtlas&&!domainBands.length&&<small className="unassigned-domain">IMGT / Kabat · no verified complete domain · check SEQRES and missing sites</small>}
       {(!isAtlas||domainBands.length>0) && component.kind === 'AA' &&
           (component.kind === 'AA' ||
           (showDomains && (domainBands.length > 0 || componentFeatures.length > 0)) ||
