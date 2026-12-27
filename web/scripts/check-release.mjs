@@ -13,10 +13,16 @@ const errors=[],checks=[];
 let browser;
 try{
 browser=await chromium.launch({channel:'msedge',headless:true,args:['--enable-unsafe-swiftshader']});
-const a=await browser.newPage({viewport:{width:390,height:844}});
+const a=await browser.newPage({colorScheme:'dark',hasTouch:true,viewport:{width:390,height:844}});
 a.setDefaultTimeout(15000);
 a.on('pageerror',e=>errors.push(e.message));
 await a.goto(url+'?example=compare&plot=tap2');
+const plot=a.locator('.reference-plots');
+await plot.getByText(/P35 · Within/).waitFor();
+assert.equal(await plot.locator('.market-mark').count(),2);
+const shot=async name=>a.screenshot({path:output+'/'+(live?'live-':'release-')+name+'.png'});
+await shot('compare');
+assert.equal(await a.evaluate(()=>document.documentElement.scrollWidth<=390),true);
 await a.getByRole('button',{name:'Sequences',exact:true}).click();
 await a.waitForTimeout(1200);
 await a.screenshot({path:output+'/public-'+dir.split('/').pop()+'.png'});
@@ -29,6 +35,23 @@ const hits=await a.locator('#numberingPanel .region-tab').evaluateAll(els=>els.m
 }));
 console.log(hits);assert.equal(hits.filter(Boolean).length,7);
 checks.push('public comparison, mobile region navigation');
+await a.setViewportSize({width:1366,height:768});
+await a.locator('button[title^="Superpose "]').click();
+const fit=a.locator('#fitSummary').filter({hasText:'211 pairs'});
+await fit.waitFor();
+for(const name of ['Selected chain','All chains','Fit all','Split']){
+ await a.getByRole('button',{name,exact:true}).first().click();
+ await fit.waitFor();
+}
+await a.waitForTimeout(900);await shot('whole');
+checks.push('whole and individual chains, split, 211 pairs');
+await a.setViewportSize({width:390,height:844});
+await a.goto(url+'?pdb=1IGT&chain=B');
+await a.getByRole('button',{name:'Plots',exact:true}).click();
+await a.getByLabel('Partner chain',{exact:true}).selectOption({index:1});
+await plot.getByText(/P24 · Within/).waitFor();await shot('igt');
+assert.equal(await a.evaluate(()=>document.documentElement.scrollWidth<=390),true);
+checks.push('shared mobile distribution, P35 and P24');
 await a.setViewportSize({width:1366,height:768});
 await a.goto(url+'?pdb=1N8Z&chain=B');
 await a.getByRole('button',{name:'US properties',exact:true}).click();

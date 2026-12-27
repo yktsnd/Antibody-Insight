@@ -32,7 +32,7 @@ import { canUseLogScale, issueDescription, shouldSuggestLogY, valueIssue, type P
 
 interface PlotsPaneProps {
   captureRef?: React.Ref<PanelCapture>;
-  atlas?: { active: SequenceComponent; visible: string[] };
+  atlas?: { active: SequenceComponent; visible: string[]; registered?:boolean; locked?:boolean };
   inspectionState?: InspectionPlotState;
   onInspectionChange?: (state: InspectionPlotState) => void;
   onPickComponent?: (id: string) => void;
@@ -160,15 +160,15 @@ export const PlotsPane: React.FC<PlotsPaneProps> = props => {
   });
   return <div className="plot-mode-container">
     {props.atlas && <div className="plot-mode-switch seg-group" role="group" aria-label="Plot source">
-      <button type="button" aria-pressed={!reference} onClick={() => update({...inspection,mode:'measurements'})}>Measurements</button>
+      <button type="button" disabled={props.atlas.locked} title={props.atlas.locked?'No measurement records':undefined} aria-pressed={!reference} onClick={() => update({...inspection,mode:'measurements'})}>Measurements</button>
       <button type="button" aria-pressed={reference} onClick={() => update({...inspection,mode:'reference'})}>Reference distributions</button>
     </div>}
     <div className={'plot-mode-body' + (reference ? ' plot-mode-hidden' : '')} inert={reference}>
-      <MeasurementPlots {...props} captureRef={measurementCapture}/>
+      {!props.atlas?.locked&&<MeasurementPlots {...props} captureRef={measurementCapture}/>}
     </div>
     {props.atlas && <div className={'plot-mode-body' + (!reference ? ' plot-mode-hidden' : '')} inert={!reference}>
-      <ReferencePlots project={props.project} active={props.atlas.active} visible={props.atlas.visible}
-        tap={props.tapReference} captureRef={referenceCapture} embedded distribution={inspection.distribution}
+      <ReferencePlots registered={props.atlas.registered} palette={getCandidatePalette(props.theme)} project={props.project} active={props.atlas.active} visible={props.atlas.visible}
+        tap={props.tapReference} captureRef={referenceCapture} embedded={!props.atlas.locked} distribution={inspection.distribution}
         onDistribution={distribution=>update({...inspection,distribution})} onPickComponent={props.onPickComponent}
         isMaximized={props.isMaximized} onToggleMaximize={props.onToggleMaximize}/>
     </div>}
@@ -1524,10 +1524,7 @@ const MeasurementPlots: React.FC<PlotsPaneProps> = ({
     onSelectCandidate,
   ]);
 
-  React.useImperativeHandle(captureRef, () => async () => {
-    if (!project.measurements.length) return {caption:'No measurement records'};
-    const el = plotRef.current;
-    if (!el) throw Error('Plot is not ready');
+  function plotCaption(){
     const profile = plotStyle === 'profile' && xAxisMode === 'candidate';
     const groups = profile ? profileSeries : [activeYContext, activeXContext].filter(Boolean);
     const sources = groups.map((g,i) => {
@@ -1540,7 +1537,7 @@ const MeasurementPlots: React.FC<PlotsPaneProps> = ({
         selected.length ? ' · '+selected.length+' records' : ' · No record';
       const other=project.candidates.length===2?g.rows.filter(r=>r.candidateId!==selectedCandidateId):[];
       const comparison=other.length===1?' · '+project.candidates.find(c=>c.id===other[0].candidateId)?.label+' · '+other[0].value+' '+other[0].unit:'';
-      return axis + g.metric + ' · ' + g.label + ' · Active' + value + comparison;
+      return axis + g.metric + ' · ' + g.label + ' · Active '+(project.candidates.find(c=>c.id===selectedCandidateId)?.label??'') + value + comparison;
     });
     if (selectedTapVerdict && !profile && activeYContext) {
       sources.push('Active · P'+selectedTapVerdict.tapClass.percentile+' · n='+activeYContext.sorted.length);
@@ -1550,8 +1547,22 @@ const MeasurementPlots: React.FC<PlotsPaneProps> = ({
       sources.push([tapReference.dataset.title,tapReference.dataset.version,referenceDigest].filter(Boolean).join(' · '));
     if (tempCompareRaw.trim() && Number.isFinite(Number(tempCompareRaw)) && showTapOverlay &&
         ySortedTap.length && plotStyle === 'dist' && xAxisMode === 'candidate') sources.push('Temporary comparison · ' + tempCompareRaw);
+    if(summaryMode)sources.push('Error bars where available · '+measureMode);
+    for(const g of groups){
+      for(const r of g.rows){
+        if(!r.eventTime&&r.sd==null&&r.sem==null&&r.n==null)continue;
+        sources.push([g.metric,project.candidates.find(c=>c.id===r.candidateId)?.label,r.source,r.eventTime,r.statistic,
+          r.n!=null?'n='+r.n:'',r.sd!=null?'SD '+r.sd:'',r.sem!=null?'SEM '+r.sem:''].filter(Boolean).join(' / '));
+      }
+    }
+    return [counts.caption,...sources].join('  /  ');
+  }
+  React.useImperativeHandle(captureRef, () => async () => {
+    if (!project.measurements.length) return {caption:'No measurement records'};
+    const el = plotRef.current;
+    if (!el) throw Error('Plot is not ready');
     const png = await Plotly.toImage(el, {format:'png', width:660, height:375});
-    return {png, caption:[counts.caption,...sources].join('  /  ')};
+    return {png, caption:plotCaption()};
   });
 
   const handleExport = async (format: 'svg' | 'png') => {
@@ -1564,7 +1575,40 @@ const MeasurementPlots: React.FC<PlotsPaneProps> = ({
         height: 540,
       });
       const a = document.createElement('a');
-      a.href = uri;
+      const lines=plotCaption().match(/.{1,100}(?:\s|$)|.{1,100}/gu)??[];
+      const height=552+18*lines.length;
+      const paper=theme==='dark'?'#171f28':'#ffffff';
+      if(format==='svg'){
+        const xml=new DOMParser().parseFromString(decodeURIComponent(uri.slice(uri.indexOf(',')+1)),'image/svg+xml');
+        const svg=xml.documentElement;
+        if(svg.localName!=='svg')throw Error('Invalid SVG');
+        svg.setAttribute('height',String(height));svg.setAttribute('viewBox','0 0 960 '+height);
+        const bg=xml.createElementNS('http://www.w3.org/2000/svg','rect');
+        bg.setAttribute('width','960');bg.setAttribute('height','540');bg.setAttribute('fill',paper);
+        svg.prepend(bg);
+        const footer=bg.cloneNode() as SVGRectElement;
+        footer.setAttribute('y','540');footer.setAttribute('height',String(height-540));footer.setAttribute('fill','white');
+        svg.append(footer);
+        lines.forEach((line,i)=>{
+          const text=xml.createElementNS('http://www.w3.org/2000/svg','text');
+          text.setAttribute('x','10');text.setAttribute('y',String(555+i*18));
+          text.setAttribute('font-size','13');text.setAttribute('fill','#486378');
+          text.setAttribute('textLength',String(Math.min(930,line.length*7)));
+          text.setAttribute('lengthAdjust','spacingAndGlyphs');
+          text.textContent=line;svg.append(text);
+        });
+        a.href=URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(svg)],{type:'image/svg+xml'}));
+        setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+      }else{
+        if(height>16000)throw Error('Use SVG for long captions');
+        const img=new Image();img.src=uri;await img.decode();
+        const canvas=document.createElement('canvas');canvas.width=960;canvas.height=height;
+        const ctx=canvas.getContext('2d')!;
+        ctx.fillStyle=paper;ctx.fillRect(0,0,960,540);ctx.drawImage(img,0,0);ctx.fillStyle='white';ctx.fillRect(0,540,960,height-540);
+        ctx.font='13px sans-serif';ctx.fillStyle='#354b5e';
+        lines.forEach((line,i)=>ctx.fillText(line,10,555+i*18,930));
+        a.href=canvas.toDataURL();
+      }
       a.download = `${selectedMetric.replace(/\W+/g, '-').toLowerCase()}.${format}`;
       a.click();
     } catch {

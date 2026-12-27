@@ -160,3 +160,29 @@ test('Reject competing headers before any row is assigned',()=>{
     assert.equal(result.rows.length,0);
   }
 });
+
+import {reconcile,repairedCopy} from './recovery';
+test('Legacy recovery requires unique evidence, retains original',()=>{
+ const p=structuredClone(project);
+ const [a,b]=p.candidates;
+ p.measurements=[{candidateId:a.id,id:'csv-1-0',metric:'Plate7',unit:'nM',kind:'EXP',value:123}];
+ p.components.push({candidateId:a.id,kind:'AA',sequence:'MA',id:'lib-cmp-a',label:'Library: test'});
+ const raw='id,candidate,assay,metric,value,unit,kind\n'+[a.id,b.id,'Plate7','KD',123,'nM','EXP'].join(',');
+ const baseline=JSON.stringify(p);
+ assert.equal(reconcile(p,raw).matches[0].proposed?.candidateId,b.id);
+ assert.equal(reconcile(p,raw+'\n'+raw.split('\n')[1]).matches[0].proposed,undefined);
+ assert.throws(()=>repairedCopy(p,'',new Set(['csv-1-0'])));
+ const copy=repairedCopy(p,raw,new Set(['csv-1-0','lib-cmp-a']));
+ assert.equal(copy.measurements[0].metric,'KD');
+ assert.equal(copy.components.length,p.components.length-1);
+ assert.equal(JSON.stringify(p),baseline);
+});
+
+test('Desktop timestamps and uncertainty survive CSV review',()=>{
+ const id=project.candidates[0].id;
+ const csv='candidate,metric,value,unit,kind,event_time,error_type,error,n,statistic\n'+id+',Signal,2,AU,Measured,2026-01-01,SD,1.2,3,mean';
+ const r=parseMeasurementDelimitedTextDetailed(csv,project.candidates).rows[0];
+ assert.equal(r.sd,1.2);assert.equal(r.kind,'EXP');assert.equal(r.eventTime,'2026-01-01');
+ assert.match(measurementCsv({...project,measurements:[{...r,id:'1'}]}),/2026-01-01/);
+ assert.equal(parseMeasurementDelimitedTextDetailed(csv.replace('SD','unknown'),project.candidates).rows.length,0);
+});

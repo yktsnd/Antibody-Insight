@@ -74,7 +74,7 @@ export function readInspectionPlot(value:InspectionPlotState|undefined):Inspecti
   if(!value || (value.mode!=='measurements' && value.mode!=='reference'))return;
   const d=value.distribution;
   if(!d || typeof d.us!=='boolean' || ![d.chosen,d.field,d.highlight].every(v=>typeof v==='string'&&v.length<=512))return;
-  return {mode:value.mode,distribution:{us:d.us,field:d.field,highlight:d.highlight,chosen:d.chosen}};
+  return {mode:value.mode,distribution:{us:d.us,field:d.field,highlight:d.highlight,chosen:d.chosen,...(typeof d.owner==="string"?{owner:d.owner}:{})}};
 }
 
 export interface WorkspaceSelection {

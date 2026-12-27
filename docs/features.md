@@ -38,8 +38,8 @@
 |---|---|---|
 | Link a plot to a candidate | Web | [TAP-2](https://yktsnd.github.io/Antibody-Insight/?example=compare&plot=tap2) → Plots → ◆ → Sequences |
 | Check units, conditions and sources | Web | C098 / C099 → Antibodies → Values → metric |
-| Five reference distributions | Web | 1N8Z → Plots → TAP-2 → CDR aa / PSH / PPC / PNC / SFvCSP |
-| 15 US reference properties | Web | Plots → US properties · [catalog](https://yktsnd.github.io/Antibody-Insight/?market=properties) |
+| Five reference distributions | Web | 1N8Z → Plots → Reference distributions → TAP-2 → CDR aa / PSH / PPC / PNC / SFvCSP |
+| 15 US reference properties | Web | Plots → Reference distributions → US properties · [catalog](https://yktsnd.github.io/Antibody-Insight/?market=properties) |
 | Readings, replicates and summaries | Windows | Import → [CSV](../examples/measurement-series.csv) → Plots → Records |
 | Distribution or two axes | Windows | Plots → Bar / Box / Dist / Profile · X / Y |
 | Multivariate view | Windows | Plots → PCA feature space |
@@ -95,3 +95,15 @@ Open a local PDB from Examples. The sequence pane counts observed residues. PDB 
 Use Save → Export project JSON for an editable copy in local Web. The URL does not include local coordinates. In local Web, start a separate project with Menu → New project or append to the named project. Library parts are shared in this browser. Compare previews an alignment without adding the part. Only Add inserts it into the target candidate.
 
 CSV uses candidate, metric, value, unit and kind. Include conditions and source when known. Keep only one column per field. Review skipped records and possible duplicate readings before adding them. When reopening an older project, check for unintended components prefixed “Library:” and previously misassigned CSV rows against the original records. This update does not rewrite historical projects.
+
+## Reviewing a comparison
+
+Choose **Plots → Reference distributions** to compare a registered pair or a coordinate selection with the same reference cohort. The second selector highlights a reference antibody. Under **Measurements**, the second selector controls the horizontal axis. Measurements require project records and support temporary comparisons. The reference charts show P5, the median and P95. A rank is a percentile within that cohort.
+
+When several partner chains are available, the selector shows the minimum observed Cα distance between chains when available. It does not establish a biological pairing. Changing the active chain clears the manual choice. In Structures, use **All chains** and **Fit all** to inspect the supplied coordinates. In a registered comparison, the default cartoon colors include the specified partner chains. The fit and residue selection still refer to the selected chains.
+
+### Reviewing an older local project
+
+Back up the original JSON. **Review legacy data** appears for earlier CSV imports or temporary Library comparisons. Paste the original CSV, check each proposed change and choose **Create reviewed copy**. The tool matches the old import against the original rows and offers corrections only where the match is unique. Check the source independently, including any duplicate readings. Missing originals, ambiguous rows and linked parts require manual review. An old import ID alone does not establish a problem. The new copy has its own local storage slot. Export its JSON separately.
+
+**Measured** imports as EXP. Include event_time and either sd/sem or error_type and error for the same uncertainty. Check any warnings before appending records. PNG and SVG measurement exports include measurement context. Check captions for sensitive information before sharing.

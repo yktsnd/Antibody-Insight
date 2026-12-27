@@ -18,6 +18,19 @@ import type {
 } from './webviewTypes';
 
 /** Older local imports were automatically marked experimental without a declaration. */
+export function populatedProject(p:ProjectDataset):ProjectDataset{
+  const blank=p.components.find(c=>c.id==='cand-1-sequence'&&c.candidateId==='cand-1'&&c.label==='Sequence'&&!c.sequence);
+  const first=p.components.find(c=>c.sequence);
+  if(!blank||!first||p.structures.some(s=>s.componentId===blank.id)||
+    p.components.some(c=>c.linkedCodingComponentId===blank.id||c.linkedProteinComponentId===blank.id))return p;
+  const components=p.components.filter(c=>c!==blank);
+  const reset=p.defaultComponentId===blank.id;
+  return {...p,components,candidates:p.candidates.filter(c=>c.id!==blank.candidateId||c.label!=='Candidate 1'||
+    Object.keys(c).some(k=>!['id','label'].includes(k))||components.some(v=>v.candidateId===c.id)||p.measurements.some(m=>m.candidateId===c.id)),
+    defaultComponentId:reset?first.id:p.defaultComponentId,defaultPosition:reset?1:p.defaultPosition,
+    defaultCompareComponentId:reset||p.defaultCompareComponentId===blank.id?undefined:p.defaultCompareComponentId};
+}
+
 export function normalizeStructureOrigins(project: ProjectDataset): ProjectDataset {
   let changed = false;
   const structures = project.structures.map((binding) => {
@@ -159,7 +172,8 @@ export function measurementSeries(candidates: ProjectDataset['candidates'], rows
 }
 
 export function measurementCsv(project: ProjectDataset): string {
-  const header = 'candidate,metric,value,unit,kind,sample,conditions,source,replicate_set,statistic,n,sd,sem';
+  const timed=project.measurements.some(m=>m.eventTime);
+  const header = 'candidate,metric,value,unit,kind,sample,conditions,source,replicate_set,statistic,n,sd,sem'+(timed?',event_time':'');
   // CSV import matches IDs before labels, including shortened labels. Keep
   // readable names only when they round-trip to the same unique candidate.
   const owners = new Map<string, string | null>();
@@ -175,7 +189,7 @@ export function measurementCsv(project: ProjectDataset): string {
   const rows = project.measurements.map((m) => [
     esc(labels.get(m.candidateId) ?? m.candidateId), esc(m.metric), m.value, esc(m.unit),
     esc(m.kind), esc(m.sample), esc(m.conditions), esc(m.source), esc(m.replicateSet),
-    esc(m.statistic), m.n, m.sd, m.sem,
+    esc(m.statistic), m.n, m.sd, m.sem,...(timed?[esc(m.eventTime)]:[]),
   ].join(','));
   return [header, ...rows].join('\n');
 }
@@ -403,7 +417,7 @@ export function isProjectDataset(value: unknown): value is ProjectDataset {
       typeof measurement.metric !== 'string' || !measurement.metric ||
       typeof measurement.unit !== 'string' || !Number.isFinite(measurement.value) ||
       !['EXP', 'REF', 'CALC', 'EXT'].includes(measurement.kind) ||
-      (['sample', 'conditions', 'source', 'replicateSet', 'statistic'] as const)
+      (['sample', 'conditions', 'source', 'replicateSet', 'statistic','eventTime'] as const)
         .some((key) => measurement[key] !== undefined && typeof measurement[key] !== 'string') ||
       (measurement.n !== undefined && (!Number.isFinite(measurement.n) || measurement.n <= 0)) ||
       (measurement.sd !== undefined && (!Number.isFinite(measurement.sd) || measurement.sd < 0)) ||
@@ -1020,7 +1034,7 @@ export function inferFastaChainMetadata(
   sequence: string,
   kind: SequenceKind
 ): { candidateName: string; chainLabel: string; chainRole?: 'H' | 'L' } {
-  const trimmed = header.trim() || 'Imported';
+  const trimmed = header.trim().replace(/\s+\[(AA|DNA)\]$/i,'') || 'Imported';
   let candidateName = trimmed;
   let chainHint = '';
 

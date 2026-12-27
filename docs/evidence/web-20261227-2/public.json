@@ -1,0 +1,10 @@
+{
+  "checks": [
+    "public comparison, mobile region navigation",
+    "whole and individual chains, split, 211 pairs",
+    "shared mobile distribution, P35 and P24",
+    "US extinction unit and candidate",
+    "catalog back"
+  ],
+  "errors": []
+}
