@@ -281,6 +281,7 @@ export const WebViewDialogs: React.FC<WebViewDialogsProps> = ({
         {/* IMPORT */}
         {dialog.type === 'import' && (
           <div className="space-y-3 text-[12px]">
+            <p>Append to <strong>{project.title}</strong> · For a separate dataset use Menu → New project.</p>
             <div className="strip" role="group" aria-label="Import format">
                 <button
                   type="button"

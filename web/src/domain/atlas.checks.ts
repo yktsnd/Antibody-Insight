@@ -151,6 +151,7 @@ test('market snapshot keeps distinct coverage units and exact calculation contra
   assert.ok(d.links.rituximab.pdbs.includes('2OSL'));
   assert.equal(d.metrics.length,15);
   for(const metric of d.metrics){
+    if(metric.metric.includes('Extinction'))assert.equal(metric.unit,'M⁻¹ cm⁻¹');
     const n=metric.metric==='Total CDR Length'?109:110;
     assert.equal(new Set(metric.members.map(m=>m.id)).size,n);
     assert.equal(marketBins(metric,[]).bins.reduce((a,b)=>a+b),n);
