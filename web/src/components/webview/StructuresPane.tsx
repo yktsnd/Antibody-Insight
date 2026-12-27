@@ -1093,7 +1093,7 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
           {primaryBinding&&<b style={colorMode==='default'?{borderColor:isAtlas?sceneColors[0]:candidateColor(primaryBinding.candidateId)}:undefined}>Primary · {primaryBinding.label} · {primaryBinding.chain}</b>}
           {referencePartner&&<b style={{borderColor:'#a658b2'}}>Plot partner · {referencePartner}{!showAssembly?' · hidden':colorMode!=='default'?' · property colors':''}</b>}
           {showOverlay&&compareBinding&&<b style={colorMode==='default'?{borderColor:atlasComparison?sceneColors[1]:candidateColor(compareBinding.candidateId)}:undefined}>Compared · {compareBinding.label} · {compareBinding.chain}{superposition?.rmsd!=null?' · '+superposition.rmsd.toFixed(2)+' Å':''}{!superposition?' (no fit)':compLayout==='parallel'?' (split)':''}</b>}
-          {layers.map(l=><b key={l.id} style={{borderColor:l.color}} title={l.count+' pairs · RMSD '+l.rmsd+' Å'+(l.unique?'':' · One of multiple alignments')}>{l.label} · {l.chain} · {l.rmsd.toFixed(2)} Å{l.unique?'':' · ambiguous fit'}</b>)}
+          {layers.map(l=><b key={l.id} style={colorMode==='default'?{borderColor:l.color}:undefined} title={l.count+' pairs · RMSD '+l.rmsd+' Å'+(l.unique?'':' · One of multiple alignments')}>{l.label} · {l.chain} · {l.rmsd.toFixed(2)} Å{l.unique?'':' · ambiguous fit'}</b>)}
         </div>}
       {/* Single Compact Structure Controls Strip */}
       <div className="strip !mb-1 structure-controls">
@@ -1333,6 +1333,7 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
           </div>
           <small><i className="structure-missing-swatch" /> No value</small>
           {colorMode==='bfactor'&&<small>Deposited field · meaning and units depend on source</small>}
+          {showOverlay&&compareBinding&&<small>Shared scale for both models</small>}
         </div>
       )}
       {/* 3Dmol Viewer Canvas Container */}
