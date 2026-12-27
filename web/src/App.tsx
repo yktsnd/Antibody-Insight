@@ -1351,9 +1351,7 @@ function Workbench({pair,open,back,reset}:{reset?:()=>void;pair?:ProjectDataset;
           <dialog ref={candidatePicker} className="shortcut-sheet inspection-save" aria-label="Compare candidates">
             <button aria-label="Close" onClick={()=>candidatePicker.current?.close()}><X size={15}/></button>
             <h2>Compare with {project.candidates.find(c=>c.id===activeComponent.candidateId)?.label}</h2>
-            <div className="save-choices">
-          <button disabled={copyBusy} onClick={()=>{saveSheet.current?.close();void editCopy()}}>Save in this browser</button>
-          <button onClick={()=>openJsonInputRef.current?.click()}>Open project JSON…</button>{project.candidates.filter(c=>c.id!==activeComponent.candidateId).map(c=>
+            <div className="save-choices">{project.candidates.filter(c=>c.id!==activeComponent.candidateId).map(c=>
               <button key={c.id} onClick={()=>{candidatePicker.current?.close();requestComparison(c.id)}}>{c.label}</button>)}</div>
           </dialog>
         </>}
