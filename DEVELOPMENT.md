@@ -46,3 +46,7 @@ npx tsx --test src/domain/webviewEngine.test.ts
 ```
 
 Keep the detailed record in [Japanese](docs/ja/DEVELOPMENT.md). Summarize changes to user-facing behavior and verification scope here.
+
+## 2026-12-27 · Follow-up review
+
+The local editor can reconcile earlier CSV mappings in a reviewed copy. Reference plots now share controls between registered sequences and coordinate inspections. The comparison viewer offers whole structures and selected chains. See the [Japanese development record](docs/ja/DEVELOPMENT.md) for the verification scope and remaining limits.

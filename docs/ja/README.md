@@ -7,7 +7,7 @@
 <p align="center"><a href="../../README.md">English</a> · <b>日本語</b> · <a href="../zh-CN/README.md">简体中文</a> · <a href="../zh-TW/README.md">繁體中文</a> · <a href="../pt-BR/README.md">Português (BR)</a> · <a href="../es/README.md">Español</a></p>
 
 <p align="center"><strong>抗体を、配列から立体構造まで。</strong></p>
-<p align="center"><a href="https://yktsnd.github.io/Antibody-Insight/"><strong>▶ Web版を試す</strong></a> · <a href="https://yktsnd.github.io/Antibody-Insight/?example=compare&amp;plot=tap2">TAP-2比較</a> · <a href="https://github.com/yktsnd/Antibody-Insight/releases/download/v2026.12.27/AntibodyInsight-Windows-x64.zip"><strong>Windows版 ↓</strong></a></p>
+<p align="center"><a href="https://yktsnd.github.io/Antibody-Insight/"><strong>▶ Web版を試す</strong></a> · <a href="https://yktsnd.github.io/Antibody-Insight/?example=compare&amp;plot=tap2">TAP-2比較</a> · <a href="https://github.com/yktsnd/Antibody-Insight/releases/download/v2026.12.27.1/AntibodyInsight-Windows-x64.zip"><strong>Windows版 ↓</strong></a></p>
 <p align="center">
   <a href="https://github.com/yktsnd/Antibody-Insight/actions/workflows/web.yml"><img alt="Web UI CI" src="https://github.com/yktsnd/Antibody-Insight/actions/workflows/web.yml/badge.svg?branch=main"></a>
   <a href="#web"><img alt="Web • Node 24" src="https://img.shields.io/badge/Web-Node_24-007968"></a>
@@ -73,7 +73,7 @@ npm run dev -- --host 127.0.0.1 --strictPort
 
 Windows版もローカルWeb版と同じ4ペインで起動します。Excel・SnapGene・既存案件は **Desktop projects · .ais** から。案件の **Menu → Explore selected structure** で、選択中の構造と対応する残基を新画面で確認できます。
 
-[Windows版 (x64 ZIP)](https://github.com/yktsnd/Antibody-Insight/releases/download/v2026.12.27/AntibodyInsight-Windows-x64.zip) · [Releases / SHA-256](https://github.com/yktsnd/Antibody-Insight/releases/tag/v2026.12.27)
+[Windows版 (x64 ZIP)](https://github.com/yktsnd/Antibody-Insight/releases/download/v2026.12.27.1/AntibodyInsight-Windows-x64.zip) · [Releases / SHA-256](https://github.com/yktsnd/Antibody-Insight/releases/tag/v2026.12.27.1)
 
 ZIP全体を展開し、フォルダー内の `AntibodyInsight.exe` を起動します。未署名のプレビュー版です。Microsoft Edge WebView2が必要です。ZIP版にPythonは不要です。
 
@@ -98,7 +98,7 @@ Windows版の案件は `.ais`、表示は `.aisnap` です。Web版はJSONと `.
 
 研究者同士で観察を引き継げるかを検証し、座標の欠測表示と、注釈付きDNAから残基までの移動を改善します。 [→ 開発予定](../roadmap.md)
 
-**[無料・開発中](https://github.com/yktsnd/Antibody-Insight/releases/tag/v2026.12.27)**
+**[無料・開発中](https://github.com/yktsnd/Antibody-Insight/releases/tag/v2026.12.27.1)**
 
 「ここが使いにくい」「こんな機能がほしい」など、改善のご提案を大募集中です。[Issue](https://github.com/yktsnd/Antibody-Insight/issues/new) または [メール](mailto:yukiti.snd@gmail.com) でお気軽にお知らせください。小さな修正や翻訳も含め、[プルリクエスト（PR）](https://github.com/yktsnd/Antibody-Insight/pulls) も大歓迎です！ 機密の研究データは含めないでください。
 

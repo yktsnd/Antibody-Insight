@@ -1,0 +1,29 @@
+{
+  "saved": {
+    "position": 30,
+    "first_column": 49,
+    "metric": "Example recovery",
+    "value": 12.5,
+    "unit": "%"
+  },
+  "first_session": {
+    "pass": true,
+    "webview": "159.0.4402.78",
+    "errors": [],
+    "observations": {}
+  },
+  "restored": {
+    "component": "Example B / Peptide",
+    "first_column": 49,
+    "position": 30,
+    "bookmark_first_column": 25,
+    "position_highlighted": true,
+    "ambiguous_candidate_requires_choice": true
+  },
+  "second_session": {
+    "pass": true,
+    "webview": "159.0.4402.78",
+    "errors": [],
+    "observations": {}
+  }
+}

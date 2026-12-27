@@ -1,0 +1,10 @@
+{
+  "checks": [
+    "timedExports",
+    "intake",
+    "consistent",
+    "recovery",
+    "clearPartner"
+  ],
+  "errors": []
+}
