@@ -36,7 +36,8 @@ try{
     await run.click();
     await a.locator('.tap-five span').filter({hasText:'TAP 2.0.1'}).first().waitFor();
     const cells=a.locator('.tap-five button strong');
-    assert.deepEqual((await cells.allTextContents()).map(Number),expected);
+    assert.deepEqual(await cells.evaluateAll(nodes=>nodes.map(n=>Number(n.dataset.value))),expected);
+    assert.ok((await cells.allTextContents()).every(t=>t.trim()!==''&&Number.isFinite(Number(t))));
     await a.locator('.tap-five button').nth(1).click();
     await a.locator('.reference-interpretation').filter({hasText:'Rank'}).waitFor();
     if(out)await a.screenshot({path:path.join(out,id+'.png')});

@@ -636,3 +636,17 @@ test('Review all FASTA headers and respect explicit protein labels',()=>{
   assert.deepEqual(invalidFastaRecords(text),['Beta protein · invalid characters']);
   assert.equal(parseFastaText(text)[0].kind,'AA');
 });
+
+import {metricText} from './metricDisplay';
+test('Scientific display retains signs, tiny signals, close comparisons and missingness',()=>{
+  assert.equal(metricText('Chain pI','pI',6.78912),'6.79');
+  assert.equal(metricText('GC','%',67.182),'67.2');
+  assert.equal(metricText('Chain mass','Da',49241.263),'49241');
+  assert.equal(metricText('Chain GRAVY','KD',-.38181),'-0.382');
+  assert.equal(metricText('x','%',0),'0');
+  assert.equal(metricText('x','%',undefined),'—');
+  assert.equal(metricText('x','%',NaN),'—');
+  assert.equal(metricText('x','%',-0.000001),'-1e-6');
+  const peers=[7.001,7.002,7.001];
+  assert.deepEqual(peers.map(n=>metricText('pI','pI',n,peers)),['7.001','7.002','7.001']);
+});

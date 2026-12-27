@@ -329,3 +329,7 @@
   .sample-only .wv-header .wv-nav{order:3;margin-left:auto}
 }
 #structures .examples-link{color:var(--accent);white-space:nowrap}
+
+.tap-five.property-grid {grid-template-columns:repeat(auto-fit,minmax(min(100%,86px),1fr))}
+.tap-five.property-grid button {justify-content:stretch}
+.tap-five.property-grid b {overflow:hidden;text-overflow:ellipsis}

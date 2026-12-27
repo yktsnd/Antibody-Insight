@@ -1,3 +1,4 @@
+import {metricText} from './domain/metricDisplay';
 import {quantile} from './domain/webviewData';
 import {FormatFilter} from './FormatFilter';
 import {matchesFormats,productFormat} from './domain/formats';
@@ -21,11 +22,13 @@ export function MarketPlot({metric,marks,onSelectMark}:{metric:MarketMetric;mark
   const peak=Math.max(1,...bins);
   const sorted=metric.members.map(m=>m.value).sort((a,b)=>a-b);
   const cuts=[.05,.5,.95].map(p=>quantile(sorted,p));
+  const peers=marks.flatMap(m=>m.value==null?[]:[m.value]);
+  const show=(n:number,others:number[])=>metricText(metric.metric,metric.unit,n,others);
   const x=cuts.map(n=>ratio(n)*448);
   return <section className="market-plot">
     <header><strong>{metric.metric}</strong> <span>{metric.unit} · n={metric.members.length}</span></header>
     <div>{marks.map((item,i)=>{
-      const label=<>{item.id} · {item.value==null?'—':Number(item.value.toFixed(4))}</>;
+      const label=<>{item.id} · {item.value==null?'—':show(item.value,peers)}</>;
       const style=item.color?{color:item.color}:item.temporary?{color:"var(--secondary)"}:undefined;
       return item.selectable&&onSelectMark
         ? <button key={i} type="button" className="market-mark" style={style} aria-pressed={item.selected}
@@ -35,7 +38,7 @@ export function MarketPlot({metric,marks,onSelectMark}:{metric:MarketMetric;mark
     <svg viewBox="-6 -43 460 160" role="img" aria-label={metric.metric+' · '+metric.members.length+' reference antibodies'}>
       <rect x={x[0]} width={x[2]-x[0]} y="0" height="92" fill="#139e88" opacity=".14"/>
       {cuts.map((n,i)=><g key={i} fill="currentColor">
-        <text x={i*154+2} y="-24" fontSize="14">{['P5','Median','P95'][i]} {Number(n.toFixed(3))}</text>
+        <text x={i*154+2} y="-24" fontSize="14">{['P5','Median','P95'][i]} {show(n,cuts)}</text>
         <path d={'M'+x[i]+' 0V92'} stroke="#169e89" strokeDasharray="4 3"/>
       </g>)}
       <text y="110" fontSize="13" fill="currentColor">Count · peak {peak}</text>
@@ -52,7 +55,7 @@ export function MarketPlot({metric,marks,onSelectMark}:{metric:MarketMetric;mark
         strokeDasharray={m.temporary?"4 3":undefined} stroke={m.color?m.color:m.temporary?"#78828c":i?'#e07623':'#168ac3'} strokeWidth={2.5}>
         {!marks.slice(0,i).some(prev=>prev.value===m.value)&&<path d="M0 8V92"/>}<circle cy={8+i*78/Math.max(1,marks.length-1)} r="6" fill={m.color?m.color:m.temporary?'#78828c':i?'#e07623':'#168ac3'}/></g>)}
     </svg>
-    <footer><span>{Number(lo.toFixed(3))}</span><span>{Number(hi.toFixed(3))}</span></footer>
+    <footer><span>{show(lo,[hi])}</span><span>{show(hi,[lo])}</span></footer>
     <details><summary>Method</summary>{metric.conditions} · {metric.source}. {metric.source.includes('TAP-2')?'Published reference Fvs.':'One entry per matched name. Missing domains excluded.'}</details>
   </section>;
 }

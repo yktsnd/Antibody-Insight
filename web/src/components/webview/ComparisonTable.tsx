@@ -1,3 +1,4 @@
+import {metricText} from '../../domain/metricDisplay';
 import { useState } from 'react';
 import { ChevronDown, ChevronRight, ChartColumn } from 'lucide-react';
 import { comparisonRows, sourceNames } from '../../domain/comparisonRows';
@@ -10,11 +11,6 @@ interface Props {
   plotIndex?: number;
   onPlot: (index: number, reference: boolean) => void;
   onRecords: () => void;
-}
-
-function concise(value: number) {
-  const shown = Number(value.toPrecision(5));
-  return (shown === value ? '' : '≈') + shown;
 }
 
 export function ComparisonTable({data, color, plotIndex, onPlot, onRecords}: Props) {
@@ -32,6 +28,7 @@ export function ComparisonTable({data, color, plotIndex, onPlot, onRecords}: Pro
         <th scope="col" aria-label="Plot"/>
       </tr></thead>
       {data.rows.map(({key,obs,cells,index,reference,repeated}) => {
+        const peers = cells.flatMap(c=>c.value?[c.value.mean]:[]);
         const expanded = details === key;
         const Arrow = expanded ? ChevronDown : ChevronRight;
         const gravy = obs.metric === 'VH Hydropathy (GRAVY)' && obs.unit === 'KD';
@@ -49,7 +46,8 @@ export function ComparisonTable({data, color, plotIndex, onPlot, onRecords}: Pro
               {repeated && <small>{[obs.conditions,obs.source].filter(Boolean).join(' · ') || 'No context recorded'}</small>}
             </th>
             {cells.map(({candidate,count,value,rank,samples})=><td key={candidate.id}>
-              {value ? <><strong title={String(value.mean)}>{concise(value.mean)}</strong> <span>{gravy ? '' : obs.unit}</span>
+              {value ? <><button type="button" className="metric-number" title={String(value.mean)} aria-expanded={expanded}
+                  onClick={()=>setDetails(expanded?undefined:key)}>{metricText(obs.metric,obs.unit,value.mean,peers)}</button> <span>{gravy ? '' : obs.unit}</span>
                 {samples && <small>{samples}</small>}
                 {value.basis !== 'Individual' && <small>{value.basis}{value.n != null && ' · n='+value.n}</small>}
                 {rank && <small>P{rank.percentile}</small>}</> :

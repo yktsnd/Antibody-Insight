@@ -1,3 +1,5 @@
+import {metricText} from '../../domain/metricDisplay';
+import {sourceNames} from '../../domain/comparisonRows';
 import {areComponentsComparable} from '../../domain/sequenceTools';
 import {compatibleChain,sceneColors} from '../../domain/atlasScene';
 import {Eye,EyeOff} from 'lucide-react';
@@ -143,6 +145,18 @@ export const AntibodiesPane: React.FC<AntibodiesPaneProps> = ({
     return new Map(Array.from(measurementGroups, ([key, rows]) =>
       [key, displayedMeasurement(rows)] as const));
   }, [measurementGroups]);
+
+  const peerValues = useMemo(()=>{
+    const values=new Map<string,number[]>();
+    for(const [key,rows] of measurementGroups){
+      const summary=summaryByCandidateMetric.get(key);
+      if(!summary)continue;
+      const context=JSON.stringify([rows[0].metric,rows[0].unit]);
+      if(!values.has(context))values.set(context,[]);
+      values.get(context)!.push(summary.mean);
+    }
+    return values;
+  },[measurementGroups,summaryByCandidateMetric]);
 
   const tapValues = useMemo(() => new Map(tapReference?.distributions.map(d =>
     [d, sortedDistributionValues(d)] as const)), [tapReference]);
@@ -497,16 +511,11 @@ export const AntibodiesPane: React.FC<AntibodiesPaneProps> = ({
                       obs.conditions, obs.source].filter(Boolean).join(' · ');
                     return (
                       <td data-compact={metric === phoneMetric} key={metric} className="tabular-nums whitespace-nowrap" title={details}>
-                        <span className="font-semibold metric-wide">
-                          {summary.mean.toLocaleString(undefined, { maximumSignificantDigits: 5 })}
-                        </span>
-                        {Number(summary.mean.toPrecision(3)) !== summary.mean && !Number.isInteger(summary.mean) ? (
-                          <button type="button" className="metric-compact" aria-label={details}
-                            aria-expanded={expandedValue === key}
-                            onClick={() => setExpandedValue(expandedValue === key ? '' : key)}>
-                            {expandedValue === key ? summary.mean : '≈' + summary.mean.toLocaleString(undefined, { maximumSignificantDigits: 3 })}
-                          </button>
-                        ) : <span className="metric-compact font-semibold">{summary.mean.toLocaleString(undefined, { maximumSignificantDigits: 15 })}</span>}{' '}
+                        <button type="button" className="metric-number" aria-expanded={expandedValue===key}
+                          aria-label={metric+' · '+details}
+                          onClick={()=>setExpandedValue(expandedValue===key?'':key)}>
+                          {metricText(metric,obs.unit,summary.mean,peerValues.get(JSON.stringify([metric,obs.unit])))}
+                        </button>{' '}
                         {obs.unit && (
                           <span className="text-[11px] text-[var(--secondary)]">{obs.unit}</span>
                         )}
@@ -520,7 +529,9 @@ export const AntibodiesPane: React.FC<AntibodiesPaneProps> = ({
                             {isOutlier ? '!' : ''}P{verdict.percentile}
                           </span>
                         )}
-                        <span className={`provenance ${obs.kind}`}>{obs.kind}</span>
+                        <button type="button" className={`provenance ${obs.kind}`} title={sourceNames[obs.kind]}
+                          aria-expanded={expandedValue===key} onClick={()=>setExpandedValue(expandedValue===key?'':key)}>{obs.kind}</button>
+                        {expandedValue===key&&<small className="metric-context">{sourceNames[obs.kind]} · {details}</small>}
                       </td>
                     );
                   })}

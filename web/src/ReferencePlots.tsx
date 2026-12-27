@@ -1,3 +1,4 @@
+import {metricText} from './domain/metricDisplay';
 import {originalModel} from './domain/localCoordinates';
 import {TapModel,tapInput} from './TapModel';
 import {getCompleteVariableDomainSequence} from './domain/sequenceTools';
@@ -141,7 +142,7 @@ export function ReferencePlots({registered=false,palette=sceneColors,tap,project
   const interval=!calc||point==null||!sorted.length?'':point<quantile(sorted,.05)?'Below P5':point>quantile(sorted,.95)?'Above P95':'Within P5–P95';
   const unavailableReason=!us&&metric?.metric!=='Total CDR Length'?'TAP structural model required':
     !primary?'No complete variable domain':!partner?(options.length?'Choose the partner chain':'Partner domain unavailable'):'No value for this metric';
-  const cutoff95=sorted.length?Number(quantile(sorted,.95).toFixed(3)):undefined;
+  const cutoff95=sorted.length?metricText(metric!.metric,metric!.unit,quantile(sorted,.95),point==null?[]:[point]):undefined;
   const annotation=calc?`${interval}${cutoff95===undefined?'':` · P95 cutoff ${cutoff95} ${metric?.unit??''}`}${rank===undefined?'':` · Rank P${rank}`}`:
     `Reference only · ${unavailableReason}`;
   const [exportError,setExportError]=useState(false);
@@ -177,7 +178,8 @@ export function ReferencePlots({registered=false,palette=sceneColors,tap,project
         ctx.fillStyle='white';ctx.fillRect(0,0,920,height*2);ctx.drawImage(img,0,0);
         link.href=canvas.toDataURL();
       }
-      link.download='Reference plot.'+format;link.click();
+      link.download=[us?'US':'TAP-2',metric.metric,source?.label,source?.chain,highlight].filter(Boolean).join('_')
+        .replace(/[^a-zA-Z0-9._-]+/g,'-').slice(0,150)+'.'+format;link.click();
     }catch{setExportError(true)}
     finally{window.setTimeout(()=>URL.revokeObjectURL(url),1000)}
   }
@@ -218,20 +220,28 @@ export function ReferencePlots({registered=false,palette=sceneColors,tap,project
       ['H','L'].every(chain=>project.structures.some(s=>s.chain===chain))&&
       <small><a href="https://github.com/yktsnd/Antibody-Insight/blob/main/docs/tap2-local.md" target="_blank" rel="noreferrer">Calculate TAP-2 for an ABodyBuilder2 model in Local Web ↗</a></small>}
     {input&&<TapModel key={active.candidateId} input={input} onChange={()=>refresh(n=>n+1)}/>}
-    {!us&&metrics&&<div className="tap-five" role="group" aria-label="TAP-2 metrics">
+    {options.length>1&&<small>{partner?'User-selected pair · unverified':'Choose the partner chain'}</small>}
+    {metrics&&<div className={us?'tap-five property-grid':'tap-five'} role="group" aria-label={us?'US properties':'TAP-2 metrics'}>
       <span>{source?.label} · {model?'TAP '+model.version:!primary?'Unavailable':!partner?'Single domain':primary.observed?'PDB sequence':'Calculated'}</span>
-      {metrics.map(m=><button key={m.metric} aria-pressed={metric.metric===m.metric} title={m.metric+(model?' · calculated for this model':m.metric==='Total CDR Length'?' · calculated for complete VH + VL':' · published references only')}
-        onClick={()=>update({field:m.metric})}>
-        <b>{m.metric==='Total CDR Length'?'CDR aa':m.metric.replace('CDR-vicinity ','')}</b>
-        <strong>{shownMetrics.find(v=>v.metric===m.metric&&v.unit===m.unit)?.value??'—'}</strong>
-      </button>)}
+      {metrics.map(m=>{
+        const result=shownMetrics.find(v=>v.metric===m.metric&&v.unit===m.unit&&
+          (!us||('conditions' in v&&v.conditions===m.conditions&&'source' in v&&v.source===m.source)));
+        const ref=m.members.find(v=>v.id===highlight)?.value;
+        const short=m.metric==='Total CDR Length'?'CDR aa':m.metric.replace('CDR-vicinity ','').replace('Hydropathy (GRAVY)','GRAVY');
+        return <button key={m.metric} aria-pressed={metric.metric===m.metric}
+          title={m.metric+' · '+(result?result.value+' '+m.unit:!us&&m.metric!=='Total CDR Length'?'TAP structural model required':'Unavailable')}
+          onClick={()=>update({field:m.metric})}>
+          <b>{short}</b>
+          <strong data-value={result?.value}>{metricText(m.metric,m.unit,result?.value,ref==null?[]:[ref])}</strong>
+        </button>;
+      })}
       {highlight&&<><span>Ref · {highlight}</span>{metrics.map(m=>
-        <button key={m.metric} title={'TAP-2 reference · '+highlight+' · '+m.metric}
-          onClick={()=>update({field:m.metric})}>{m.members.find(v=>v.id===highlight)?.value??'—'}</button>)}</>}
+        <button key={m.metric} title={highlight+' · '+m.metric}
+          onClick={()=>update({field:m.metric})}>{metricText(m.metric,m.unit,m.members.find(v=>v.id===highlight)?.value,shownMetrics.filter(v=>v.metric===m.metric).map(v=>v.value))}</button>)}</>}
     </div>}
     <div ref={plotRoot}>
       <div className="reference-interpretation" role="status">{annotation}
-        {rank!==undefined&&<small>Rank counts values ≤ this value, including ties.</small>}
+
       </div>
       <MarketPlot metric={metric} marks={marks}
       onSelectMark={onPickComponent?i=>{const id=marks[i]?.componentId;if(id)onPickComponent(id)}:undefined}/></div>
