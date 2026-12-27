@@ -1,0 +1,14 @@
+{
+  "checks": [
+    "seven",
+    "metrics",
+    "partner",
+    "library",
+    "csv",
+    "controls",
+    "library-digest",
+    "fasta-protein",
+    "mobile"
+  ],
+  "errors": []
+}

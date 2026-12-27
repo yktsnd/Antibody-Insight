@@ -87,3 +87,11 @@
 - **Sharing** · Pair Web JSON with .aiview or desktop .ais with .aisnap. The matching project is required. Review notes and sequences before sharing. A dropped PDB preview disappears on reload.
 
 [File limits and sources](structure-examples.md) · [Sharing and recovery](workbench.md) · [Reference data](../examples/references/README.md)
+
+## Comparing your own files
+
+Open a local PDB from Examples. The sequence pane counts observed residues. PDB labels use author coordinates. A complete matching SEQRES record with explicitly documented missing residues can supply numbering and reference calculations. Check the observed chain details in Plots. For multiple possible partners, choose a chain and verify the partner in Structures with All chains and Default colors.
+
+Use Save → Export project JSON for an editable copy in local Web. The URL does not include local coordinates. In local Web, start a separate project with Menu → New project or append to the named project. Library parts are shared in this browser. Compare previews an alignment without adding the part. Only Add inserts it into the target candidate.
+
+CSV uses candidate, metric, value, unit and kind. Include conditions and source when known. Keep only one column per field. Review skipped records and possible duplicate readings before adding them. When reopening an older project, check for unintended components prefixed “Library:” and previously misassigned CSV rows against the original records. This update does not rewrite historical projects.

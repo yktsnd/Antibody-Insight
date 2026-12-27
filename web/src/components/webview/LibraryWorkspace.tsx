@@ -29,7 +29,7 @@ export const LibraryWorkspace: React.FC<LibraryWorkspaceProps> = ({
     const base=project.components.find(c=>c.id===id);
     if(!base||base.kind!==part.kind)return;
     const ref={...base,id:'preview-'+part.id,candidateId:'Library',sequence:part.sequence,label:part.name};
-    const fit=alignSequences(base,[ref],'imgt');
+    const fit=alignSequences({...base,id:'preview-base'},[ref],'imgt',true);
     const lines=fit.tracks.map(t=>t.positions.map(n=>n?t.component.sequence[n-1]:'-').join(''));
     const blocks:string[]=[];
     if(lines.length===2)for(let i=0;i<lines[0].length;i+=60){

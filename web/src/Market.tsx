@@ -69,7 +69,7 @@ export function MarketReference({rows,project,selected,palette}:{palette:string[
   }).sort((a,b)=>Number(b.active)-Number(a.active)).slice(0,2);
   if(!marks.length)return null;
   return <>
-    <button className="btn-ghost" title="Compare with US antibody reference values" onClick={()=>ref.current?.showModal()}>US ref</button>
+    <button className="btn-ghost" title="Compare with US antibody reference values" onClick={()=>ref.current?.showModal()}>US properties</button>
     <dialog ref={ref} className="market-modal">
       <button onClick={()=>ref.current?.close()}>Close</button><h2>US antibody reference</h2>
       <MarketPlot metric={metric} marks={marks}/>

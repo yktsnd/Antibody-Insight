@@ -44,6 +44,7 @@ import {chemistry,type Feature} from '../../domain/chemistry';
 import {ChemistryPicker,type ChemistryView} from '../../ChemistryPicker';
 
 interface StructuresPaneProps {
+  referencePartner?:string;
   chemistryView:ChemistryView;
   onFeatures:(features:Feature[])=>void;
   layers?:AtlasLayer[];
@@ -148,7 +149,7 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
   captureRef,
   project,
   component,
-  compareComponent, editableComparison=false, atlasComparison=false,layers=emptyLayers,
+  referencePartner, compareComponent, editableComparison=false, atlasComparison=false,layers=emptyLayers,
   position, rangeAnchor,
   scheme,
   theme,
@@ -625,7 +626,7 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
       if (showAssembly && parsedPrimary) {
         parsedPrimary.chains.filter(chain => chain !== primaryBinding.chain).forEach(chain => {
           viewer!.setStyle({ chain, predicate: proteinAtoms.predicate }, {
-            ...modelStyle(0,(showOverlay||layers.length)?'#8fc5c1':atlasColor(project,chain),0.65),
+            ...modelStyle(0,referencePartner?(chain===referencePartner?'#a658b2':'#a2b1bb'):(showOverlay||layers.length)?'#8fc5c1':atlasColor(project,chain),referencePartner===chain?1:0.65),
           });
         });
       }
@@ -817,7 +818,7 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
     }
     viewer.render();
   }, [
-    feature,surface,contactChain,
+    feature,surface,contactChain,referencePartner,
     primaryPdbText,
     primaryBinding,
     representation,
@@ -968,6 +969,7 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
     try{
       if(activeResiKey){
         viewer.zoomTo({model:0,chain:primaryBinding.chain});
+        viewer.zoom(0.71);
         viewer.render();
       }
       png=viewer.pngURI();
@@ -1040,6 +1042,7 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
 
       {isAtlas&&<div className="scene-key" aria-label="Displayed models">
           {primaryBinding&&<b style={{borderColor:sceneColors[0]}}>{primaryBinding.label} · {primaryBinding.chain}</b>}
+          {referencePartner&&<b style={{borderColor:'#a658b2'}}>Plot partner · {referencePartner}{!showAssembly?' · hidden':colorMode!=='default'?' · property colors':''}</b>}
           {showOverlay&&compareBinding&&<b style={{borderColor:sceneColors[1]}}>{compareBinding.label} · {compareBinding.chain}{superposition?.rmsd!=null?' · '+superposition.rmsd.toFixed(2)+' Å':''}{!superposition?' (no fit)':compLayout==='parallel'?' (split)':''}</b>}
           {layers.map(l=><b key={l.id} style={{borderColor:l.color}} title={l.count+' pairs · RMSD '+l.rmsd+' Å'+(l.unique?'':' · One of multiple alignments')}>{l.label} · {l.chain} · {l.rmsd.toFixed(2)} Å{l.unique?'':' · ambiguous fit'}</b>)}
         </div>}

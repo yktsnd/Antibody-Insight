@@ -3310,3 +3310,17 @@ Q1–43 の受領・観察・比較・出力と R/AC/V の公開版対応を doc
 2. SQ-01/02。PDBファイルとIDから鎖・番号・出典を照合。7N3H H:27、1DQJ、改番、1MLCの複数相手。不確実な投影は保留。
 3. UI-01 PR-02。各入口から比較、検索、保存へ往復。狭幅、タブ反復、長名、エラーを含める。
 4. DA-02 RF-01。US全15項目、TAP-2の計算と参照、ペア名、単位、出力を照合。QA-01 はWebと配布物別に記録。
+
+### Web 回帰の再現
+Node 24、Edge、playwright-core。web で node scripts/replay-workspace.mjs を実行し、REPLAY_BUILD で通常ビルド先を指定する。編集版の追加検証は node scripts/review-regression.mjs <通常ビルド先> <検証入力ディレクトリ> <空の証拠ディレクトリ>。公開用は node scripts/check-release.mjs <公開ビルド先またはlive> <証拠ディレクトリ>。実データは検証に使わない。
+
+- RCSB の 1DQJ.pdb、7N3H.pdb、1MLC.pdb を用意。1DQJ の ATOM のみ A→Y、B→X、両鎖の残基番号+500、座標と挿入記号は不変で他鎖を除外し ReviewerXY.pdb とする。1DQJ.pdb を開き B と ReviewerXY.pdb の X を重ね D27 を選択、JSON 出力を xy.json とする。B:27 と X:527 が対応し210組のRMSDは0.000 Å。
+- collision.csv は見出し id,candidate,assay,metric,value,unit と行 C098,C099,Plate7,KD,123,nM。mixed.fasta は Alpha protein、Beta protein、Gamma protein の順に ACGTACGTACGT、MPEP-TIDE、MQELVK。partial.csv は見出し candidate,metric,value,unit,kind,condition,source と、1DQJ.pdb,Test,0,nM,EXP,A,plate1 および ReviewerXY.pdb,Test,21,nM,EXP,A,plate1 と、先頭行の値欄を空にした行。全て合成の試験値。
+- 旧プロジェクト内の帰属は推測で変更しない。旧取込の列名衝突と比較で追加済みの Library: は原本と照合する。座標由来のローカルファイルは EXPDTA を説明として示し、未確認の出所を自動確定しない。
+
+### 2026-12-27 実測
+Web 型検査、Node 71試験、Python 420試験に合格。Edge の既存再走36項目、追加再走9経路、公開用ビルド3経路、Windows 公開用EXEの選択と再起動を確認。結果は docs/evidence/web-20261227。既存再走は同じタイトルが非表示ダイアログにもあるため対象を #projectTitle に限定。公開用390pxではFR/CDR全7箇所の中央が操作できることも照合した。Windows 公開用ZIPを展開せず全エントリのCRCと同梱Web 42ファイルのバイト一致、参照ファイル除外を確認した。
+
+- ID-01/02、DA-01。競合列で中止、欠測と再送を確認、蛋白質ラベル維持、不正ヘッダ個別表示。Libraryの比較は独立した整列プレビュー。10往復と再読込後にFASTA不変。合成8残基のSHA-256先頭12桁を照合。
+- SQ-01/02、RF-01。7N3Hは観測I26、H:27、IMGT 28、46 aa、P35。1DQJのUS 15指標に候補値。吸光係数4件は36900、37025、16960、17085。総CDRはB+A。1MLCの明示的なA+Dは43 aa。選択相手の表示は実際の分子ペアを保証しない。
+- UI-01、DA-02、PR-02。測定追加時は測定表示へ切替。参照の由来、計算の範囲、共有ファイル種別、比較カード、鎖の再選択、検索11件の復元を確認。ユーザーの過去の案件、スマホ実機、全メーカーのブラウザ、研究者受入は未確認。全要求合格を意味しない。

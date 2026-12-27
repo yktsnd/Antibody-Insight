@@ -170,6 +170,7 @@ export function App() {
 function Workbench({pair,open,back}:{pair?:ProjectDataset;open?:(p:ProjectDataset,previous:ProjectDataset)=>void;back?:()=>void}) {
   // A private file opened on the local home page must never autosave over a workspace.
   const readOnly = exampleOnly || !!pair;
+  const [partnerId,setPartnerId]=useState(pair?.inspection?.distribution?.chosen??'');
   const distribution=useRef<NonNullable<ProjectDataset['inspection']>['distribution']>(pair?.inspection?.distribution);
   const [inspectionPlot,setInspectionPlot]=useState<InspectionPlotState>();
   const differences=useRef<HTMLDetailsElement>(null);
@@ -1621,7 +1622,7 @@ function Workbench({pair,open,back}:{pair?:ProjectDataset;open?:(p:ProjectDatase
             <div className={currentPane === 'plots' ? "workspace-slot current" : "workspace-slot"} style={{ gridColumn: maximizedPane ? '1' : '1', gridRow: maximizedPane ? '1' : '3', minWidth: 0, minHeight: 0, display: 'flex' }}>
               <PaneFrame id="plots" theme={theme} onMessage={setStatusMessage} onCandidate={handleSelectCandidate}>
                 {pair ? <ReferencePlots onPickComponent={pickMarker} isMaximized={maximizedPane==='plots'}
-                  onToggleMaximize={()=>setMaximizedPane(p=>p==='plots'?null:'plots')} onDistribution={value=>{distribution.current=value}} captureRef={capturePlot} visible={visibleModels} tap={tapReference} project={project} active={activeComponent}/> : <PlotsPane
+                  onToggleMaximize={()=>setMaximizedPane(p=>p==='plots'?null:'plots')} onDistribution={value=>{distribution.current=value;setPartnerId(value.chosen)}} captureRef={capturePlot} visible={visibleModels} tap={tapReference} project={project} active={activeComponent}/> : <PlotsPane
                   onPickComponent={pickMarker} inspectionState={inspectionPlot} onInspectionChange={setInspectionPlot}
                   atlas={coordinateChain?{active:activeComponent,visible:visibleModels}:undefined}
                   onOpenImport={readOnly ? undefined : () => setDialog({ type:'import' })}
@@ -1660,7 +1661,8 @@ function Workbench({pair,open,back}:{pair?:ProjectDataset;open?:(p:ProjectDatase
           {isVisible('structures') && (
             <div className={currentPane === 'structures' ? "workspace-slot current" : "workspace-slot"} style={{ gridColumn: maximizedPane ? '1' : '3', gridRow: maximizedPane ? '1' : '3', minWidth: 0, minHeight: 0, display: 'flex' }}>
               <PaneFrame id="structures" theme={theme} onMessage={setStatusMessage} onCandidate={handleSelectCandidate}>
-                <StructuresPane layers={layers} atlasComparison={coordinatePair} editableComparison={!pair&&coordinatePair}
+                <StructuresPane referencePartner={project.structures.find(s=>s.candidateId===activeComponent.candidateId&&s.componentId!==activeComponent.id&&
+                    s.componentId===(pair?partnerId:(inspectionPlot?.distribution??project.inspection?.distribution)?.chosen))?.chain} layers={layers} atlasComparison={coordinatePair} editableComparison={!pair&&coordinatePair}
                   key={projectGeneration}
                   project={project}
                   component={activeComponent}

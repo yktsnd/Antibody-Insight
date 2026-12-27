@@ -1590,7 +1590,7 @@ const MeasurementPlots: React.FC<PlotsPaneProps> = ({
     return <section id="plots" className="pane-section" aria-labelledby="plotsTitle">
       <div className="pane-heading">
         <h1 id="plotsTitle">Plots</h1>
-        <button type="button" className="btn-ghost" onClick={onOpenReference}>Ref (664)</button>
+        <button type="button" className="btn-ghost" onClick={onOpenReference}>TAP-2 reference</button>
         <PaneActions id="plots" isMaximized={isMaximized} onToggleMaximize={onToggleMaximize}
           disabled onExport={() => {}} exportLabel="Save plot SVG" />
       </div>
@@ -1625,7 +1625,7 @@ const MeasurementPlots: React.FC<PlotsPaneProps> = ({
           disabled={!tapReference}
           title={referenceWarning || "Browse TAP-2 clinical antibody benchmark distributions"}
         >
-          {tapReference ? "Ref (664)" : "Ref"}
+          {tapReference ? "TAP-2 reference" : "Ref"}
         </button>
         <MarketReference palette={getCandidatePalette(theme)} rows={metricObs} project={project} selected={selectedCandidateId}/>
         <button

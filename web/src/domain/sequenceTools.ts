@@ -1131,14 +1131,16 @@ export function parseMeasurementDelimitedTextDetailed(
   const idxKind=unique('kind','type');
   if([idxCand,idxMetric,idxValue,idxUnit,idxKind].includes(-2)||new Set(headers).size!==headers.length)
     return {rows:[],skippedRows:table.length-1,error:'Conflicting CSV columns. Keep one candidate, metric, value, unit and kind column each. Rename or remove competing aliases (id, name, assay, score, type).'};
-  const idxSample = headers.findIndex((h) => h.includes('sample'));
-  const idxCond = headers.findIndex((h) => h.includes('cond'));
-  const idxSrc = headers.findIndex((h) => h.includes('source'));
-  const idxReplicateSet = headers.findIndex((h) => h.includes('replicate_set') || h.includes('replicate set') || h === 'replicate group');
-  const idxStatistic = headers.findIndex((h) => h === 'statistic' || h === 'summary');
-  const idxN = headers.findIndex((h) => h === 'n' || h === 'count');
-  const idxSd = headers.findIndex((h) => h === 'sd' || h === 'standard deviation');
-  const idxSem = headers.findIndex((h) => h === 'sem' || h === 'standard error');
+  const idxSample=unique('sample','sample id','sample_id','sample name');
+  const idxCond=unique('condition','conditions','assay conditions');
+  const idxSrc=unique('source','source name','data source');
+  const idxReplicateSet=unique('replicate_set','replicate set','replicate group');
+  const idxStatistic=unique('statistic','summary');
+  const idxN=unique('n','count');
+  const idxSd=unique('sd','standard deviation');
+  const idxSem=unique('sem','standard error');
+  if([idxSample,idxCond,idxSrc,idxReplicateSet,idxStatistic,idxN,idxSd,idxSem].includes(-2))
+    return {rows:[],skippedRows:table.length-1,error:'Conflicting measurement metadata columns. Keep one column per field.'};
   if (idxCand < 0 || idxMetric < 0 || idxValue < 0) {
     return {
       rows: [],
