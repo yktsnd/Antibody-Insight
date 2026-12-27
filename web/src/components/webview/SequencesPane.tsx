@@ -1,3 +1,5 @@
+import {GcReadout} from './GcReadout';
+import {gcWindow} from '../../domain/gcDisplay';
 import {NumberingSwitch} from './NumberingSwitch';
 import {atlasNumbering} from '../../domain/residueInspection';
 import {sceneColors} from '../../domain/atlasScene';
@@ -442,15 +444,11 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
     [interfaceSeqPositions]
   );
 
+  const [showCaiNote,setShowCaiNote]=useState(false);
   const dnaStats = useMemo(() => {
     if (component.kind !== 'DNA') return null;
-    const sequence = component.sequence.toUpperCase();
-    const valid = /^[ACGT]+$/.test(sequence);
-    const clean = valid ? sequence : '';
-    const gcCount = clean.replace(/[^GC]/g, '').length;
-    const gcPct = valid && clean.length > 0 ? Math.round((gcCount / clean.length) * 1000) / 10 : null;
     const codingSequence = getCodingSequence(component);
-    return { gcPct, cai: codingSequence ? calculateHumanCai(codingSequence) : null };
+    return { codingSequence, cai: codingSequence ? calculateHumanCai(codingSequence) : null };
   }, [component]);
 
   const dnaCursorMap = useMemo(() => {
@@ -1043,10 +1041,12 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
           ) : null}
           {dnaStats && (
             <span className="font-mono">
-              · GC {dnaStats.gcPct === null ? '—' : `${dnaStats.gcPct}%`} ·{' '}
-              <span title="Codon Adaptation Index (requires bundled human codon reference table in desktop/Python build)">
-                CAI {dnaStats.cai ?? '—'}
-              </span>
+              <GcReadout scope="Full" sequence={component.sequence}/>{' · '}
+              {dnaStats.codingSequence&&<><GcReadout scope="CDS" sequence={dnaStats.codingSequence}/>{' · '}</>}
+              <GcReadout scope="Local" sequence={gcWindow(component.sequence,position,component.circular)}/>{' · '}
+              <button type="button" className="metric-number" aria-expanded={showCaiNote} onClick={()=>setShowCaiNote(!showCaiNote)}>
+                CAI {dnaStats.cai ?? '—'}{showCaiNote&&dnaStats.cai==null&&<small> · {dnaStats.codingSequence?'No codon reference loaded':'No verified CDS'}</small>}
+              </button>
             </span>
           )}
 
@@ -1352,6 +1352,7 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
 
         {residueRange && (
           <div className="sequence-range-readout" role="status">
+            {component.kind==='DNA'&&<><GcReadout scope="Selected" sequence={component.sequence.slice(Math.min(residueRange.anchor,residueRange.end)-1,Math.max(residueRange.anchor,residueRange.end))}/>{' · '}</>}
             Selected {component.kind === 'AA' ? 'residues' : 'bases'} {Math.min(residueRange.anchor, residueRange.end)}–{Math.max(residueRange.anchor, residueRange.end)}
             {' '}· {Math.abs(residueRange.end - residueRange.anchor) + 1} {component.kind === 'AA' ? 'aa' : 'nt'}
           </div>

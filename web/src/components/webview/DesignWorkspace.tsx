@@ -1,3 +1,4 @@
+import {GcReadout} from './GcReadout';
 import React, { useMemo, useState } from 'react';
 import {
   applyNamedVariants,
@@ -297,18 +298,13 @@ export const DesignWorkspace: React.FC<DesignWorkspaceProps> = ({
       const curRisks = detectSequenceLiabilities(currentSeq, baseComp.chainRole, 'imgt').length;
       return { kind: 'AA' as const, baseProps, curProps, baseRisks, curRisks };
     }
-    const validDna = /^[ACGT]+$/i.test(currentSeq);
-    const gcCount = validDna ? (currentSeq.toUpperCase().match(/[GC]/g) ?? []).length : 0;
-    const gcPct = validDna && currentSeq.length > 0
-      ? Math.round((gcCount / currentSeq.length) * 1000) / 10
-      : null;
     const codingSlice = getCodingSequence({ ...baseComp, sequence: currentSeq });
     const cai = codingSlice ? calculateHumanCai(codingSlice) : null;
     const trans = codingSlice ? translateDna(codingSlice) : '';
     const internalStop = codingSlice
       ? (trans.endsWith('*') ? trans.slice(0, -1) : trans).includes('*')
       : null;
-    return { kind: 'DNA' as const, gcPct, cai, internalStop };
+    return { kind: 'DNA' as const, codingSlice, cai, internalStop };
   }, [baseComp, currentSeq]);
 
   const [diffChunk, setDiffChunk] = useState<number>(() =>
@@ -746,7 +742,8 @@ export const DesignWorkspace: React.FC<DesignWorkspaceProps> = ({
           ) : (
             <>
               <span className="text-[var(--secondary)]">
-                GC <strong>{designEval.gcPct === null ? '—' : `${designEval.gcPct}%`}</strong>
+                <GcReadout scope="Full" sequence={currentSeq}/>
+                {designEval.codingSlice&&<>{' · '}<GcReadout scope="CDS" sequence={designEval.codingSlice}/></>}
               </span>
               <span className="text-[var(--secondary)]">
                 <span title="CAI is calculated in Python with the local, checksummed reference; this browser build does not bundle that dataset.">

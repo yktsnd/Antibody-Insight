@@ -650,3 +650,16 @@ test('Scientific display retains signs, tiny signals, close comparisons and miss
   const peers=[7.001,7.002,7.001];
   assert.deepEqual(peers.map(n=>metricText('pI','pI',n,peers)),['7.001','7.002','7.001']);
 });
+
+import {gcReading,gcWindow} from './gcDisplay';
+test('GC denominator and one-based inspection window retain linear and circular scope',()=>{
+  assert.deepEqual(gcReading('aGCtNN'),{gc:2,known:4,excluded:2,percent:50});
+  assert.equal(gcReading('NN').percent,null);
+  assert.equal(gcReading('AT').percent,0);
+  assert.equal(gcWindow('A'.repeat(30),1).length,11);
+  assert.equal(gcWindow('A'.repeat(30),30).length,11);
+  assert.equal(gcWindow('A'.repeat(30),11).length,21);
+  assert.equal(gcWindow('ACGT',1,true),'GTAC');
+  assert.equal(gcWindow('A'.repeat(24)+'C',1,true)[9],'C');
+  assert.equal(gcWindow('AC',0),'');
+});
