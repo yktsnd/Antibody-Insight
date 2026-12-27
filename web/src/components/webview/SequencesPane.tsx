@@ -708,7 +708,7 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
               const candLabel = trackNames.get(c.id);
               return (
                 <option key={c.id} value={c.id}>
-                  {shortTrackNames.get(c.id) ?? candLabel} · {c.label} ({c.kind})
+                  {isAtlas?c.label.slice(-1)+' · '+candidateLabel(c):shortTrackNames.get(c.id) ?? candLabel} · {c.label} ({c.kind})
                 </option>
               );
             })}
@@ -717,6 +717,7 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
           <>
             <select
               id="compareSelect"
+              title={activeCompare?candidateLabel(activeCompare)+' · '+activeCompare.label:'Choose comparison'}
               aria-label="Compare sequence"
               value={activeCompare?.id ?? ''}
               onChange={(e) => onChangeCompare(e.target.value)}
@@ -727,7 +728,7 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
                 const candLabel = trackNames.get(c.id);
                 return (
                   <option key={c.id} value={c.id}>
-                    {shortTrackNames.get(c.id) ?? candLabel} · {c.label}
+                    {isAtlas?c.label.slice(-1)+' · '+candidateLabel(c):shortTrackNames.get(c.id) ?? candLabel} · {c.label}
                   </option>
                 );
               })}
@@ -922,7 +923,7 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
       </div>
 
       {/* Slim Region & Feature Strip for AA */}
-      {isAtlas&&!domainBands.length&&<small className="unassigned-domain">IMGT / Kabat · no complete variable domain</small>}
+      {isAtlas&&!domainBands.length&&<small className="unassigned-domain">IMGT / Kabat · no verified complete domain · check SEQRES and missing sites</small>}
       {(!isAtlas||domainBands.length>0) && component.kind === 'AA' &&
           (component.kind === 'AA' ||
           (showDomains && (domainBands.length > 0 || componentFeatures.length > 0)) ||
@@ -951,6 +952,11 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
                       position >= band.startSeqPos && position <= band.endSeqPos;
                     return (
                       <button
+                        ref={el=>{if(el&&isActive&&el.parentElement){
+                          const box=el.parentElement;
+                          const left=el.getBoundingClientRect().left-box.getBoundingClientRect().left;
+                          if(left<0||left+el.offsetWidth>box.clientWidth)box.scrollLeft+=left-box.clientWidth/2+el.offsetWidth/2;
+                        }}}
                         key={band.region}
                         type="button"
                         aria-pressed={isActive}

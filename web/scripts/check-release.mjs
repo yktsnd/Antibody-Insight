@@ -1,0 +1,43 @@
+import {preview} from 'vite';
+import {createRequire} from 'node:module';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import assert from 'node:assert/strict';
+const {chromium}=createRequire(import.meta.url)('playwright-core');
+const [dir,output]=process.argv.slice(2);
+const live=dir==='live';
+const srv=live?null:await preview({configFile:false,base:'/Antibody-Insight/',build:{outDir:dir},preview:{host:'127.0.0.1',port:0}});
+const url=live?'https://yktsnd.github.io/Antibody-Insight/':'http://127.0.0.1:'+srv.httpServer.address().port+'/Antibody-Insight/';
+const errors=[],checks=[];
+let browser;
+try{
+browser=await chromium.launch({channel:'msedge',headless:true,args:['--enable-unsafe-swiftshader']});
+const a=await browser.newPage({viewport:{width:390,height:844}});
+a.setDefaultTimeout(15000);
+a.on('pageerror',e=>errors.push(e.message));
+await a.goto(url+'?example=compare&plot=tap2');
+await a.getByRole('button',{name:'Sequences',exact:true}).click();
+await a.waitForTimeout(1200);
+await a.screenshot({path:output+'/public-'+dir.split('/').pop()+'.png'});
+const box=await a.getByRole('group',{name:'Antibody regions'}).boundingBox();
+console.log(box);assert(box.width>250&&box.x+box.width<=390);
+assert.equal(await a.getByRole('button',{name:'Edit copy'}).count(),0);
+const hits=await a.locator('#numberingPanel .region-tab').evaluateAll(els=>els.map(el=>{
+ const r=el.getBoundingClientRect();
+ return el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
+}));
+console.log(hits);assert.equal(hits.filter(Boolean).length,7);
+checks.push('public comparison, mobile region navigation');
+await a.setViewportSize({width:1366,height:768});
+await a.goto(url+'?pdb=1N8Z&chain=B');
+await a.getByRole('button',{name:'US properties',exact:true}).click();
+await a.getByLabel('Reference metric',{exact:true}).selectOption({label:'VH Extinction (reduced)'});
+await a.waitForTimeout(800);
+const ref=await a.locator('.market-plot').innerText();console.log(ref);assert(ref.includes('M⁻¹ cm⁻¹')&&!ref.includes('· —'));
+checks.push('US extinction unit and candidate');
+await a.goto(url+'?market=1');await a.getByRole('searchbox',{name:'Search products'}).fill('trastuzumab');
+await a.getByText('1N8Z',{exact:true}).first().click();await a.waitForURL(/pdb=1N8Z/);await a.goBack();await a.getByText('11 of 254',{exact:true}).waitFor();
+checks.push('catalog back');
+assert.equal(errors.length,0);
+}finally{await browser?.close();await srv?.close();fs.writeFileSync(output+'/'+(live?'live':'public')+'.json',JSON.stringify({checks,errors}));}

@@ -1,3 +1,4 @@
+import {alignSequences} from '../../domain/alignment';
 import React, { useMemo, useState } from 'react';
 import type {
   LibraryPart,
@@ -11,7 +12,6 @@ interface LibraryWorkspaceProps {
   onAddPart: (part: Omit<LibraryPart, 'id' | 'sha256Short' | 'createdAt'>) => void;
   onUpdatePart: (id: string, patch: Partial<LibraryPart>) => void;
   onDeletePart: (id: string) => void;
-  onCompareInSequences: (part: LibraryPart, targetCompId: string) => void;
   onUseInProject: (part: LibraryPart, candidateId: string, label: string) => void;
 }
 
@@ -21,9 +21,25 @@ export const LibraryWorkspace: React.FC<LibraryWorkspaceProps> = ({
   onAddPart,
   onUpdatePart,
   onDeletePart,
-  onCompareInSequences,
   onUseInProject,
 }) => {
+  const preview=React.useRef<HTMLDialogElement>(null);
+  const [comparison,setComparison]=useState('');
+  function compare(part:LibraryPart,id:string){
+    const base=project.components.find(c=>c.id===id);
+    if(!base||base.kind!==part.kind)return;
+    const ref={...base,id:'preview-'+part.id,candidateId:'Library',sequence:part.sequence,label:part.name};
+    const fit=alignSequences({...base,id:'preview-base'},[ref],'imgt',true);
+    const lines=fit.tracks.map(t=>t.positions.map(n=>n?t.component.sequence[n-1]:'-').join(''));
+    const blocks:string[]=[];
+    if(lines.length===2)for(let i=0;i<lines[0].length;i+=60){
+      const [a,b]=lines.map(line=>line.slice(i,i+60));
+      blocks.push(a+'\n'+Array.from(a,(x,j)=>x===b[j]?'|':' ').join('')+'\n'+b);
+    }
+    setComparison([project.candidates.find(c=>c.id===base.candidateId)?.label+' · '+base.label,
+      'Library · '+part.name,fit.error??fit.method,...blocks].join('\n\n'));
+    preview.current?.showModal();
+  }
   const [selectedId, setSelectedId] = useState<string>(parts[0]?.id ?? '');
   const [search, setSearch] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('');
@@ -125,11 +141,15 @@ export const LibraryWorkspace: React.FC<LibraryWorkspaceProps> = ({
 
   return (
     <main id="libraryWorkspace" className="has-library">
+      <dialog ref={preview} aria-label="Sequence comparison" style={{margin:'auto',padding:18,maxWidth:'95vw',background:'var(--panel,white)',color:'inherit'}}>
+        <form method="dialog"><button autoFocus>Close</button> · Preview only · Project unchanged</form>
+        <pre style={{overflow:'auto',maxHeight:'65vh'}}>{comparison}</pre>
+      </dialog>
       {/* Left Catalog */}
       <section className="pane-section" aria-labelledby="libraryTitle">
         <div className="pane-heading">
           <h1 id="libraryTitle">
-            Library <small>{parts.length}</small>
+            Library <small>{parts.length} · Shared on this browser</small>
           </h1>
           <button
             type="button"
@@ -188,8 +208,8 @@ export const LibraryWorkspace: React.FC<LibraryWorkspaceProps> = ({
                 <span className="kind-tag">{part.kind}</span>
               </div>
               <div className="text-[11px] text-[var(--secondary)]">
-                {part.category} · {part.sequence.length} {part.kind === 'AA' ? 'aa' : 'nt'} · SHA{' '}
-                <code className="font-mono">{part.sha256Short}</code>
+                {part.category} · {part.sequence.length} {part.kind === 'AA' ? 'aa' : 'nt'} · SHA-256{' '}
+                <code className="font-mono">{crypto.subtle?part.sha256Short:'—'}</code>
               </div>
             </button>
           ))}
@@ -297,7 +317,7 @@ export const LibraryWorkspace: React.FC<LibraryWorkspaceProps> = ({
               <button
                 type="button"
                 disabled={!compareCompId}
-                onClick={() => onCompareInSequences(activePart, compareCompId)}
+                onClick={() => compare(activePart, compareCompId)}
               >
                 Compare
               </button>
@@ -360,8 +380,8 @@ export const LibraryWorkspace: React.FC<LibraryWorkspaceProps> = ({
                 <dd>{activePart.category}</dd>
               </div>
               <div>
-                <dt>SHA</dt>
-                <dd className="font-mono">{activePart.sha256Short}</dd>
+                <dt>SHA-256</dt>
+                <dd className="font-mono">{crypto.subtle?activePart.sha256Short:'—'}</dd>
               </div>
             </dl>
 

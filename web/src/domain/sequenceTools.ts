@@ -714,6 +714,16 @@ export interface FastaParsedEntry {
   kind: SequenceKind | 'ambiguous';
 }
 
+export function invalidFastaRecords(text:string):string[] {
+  return text.trim().split(/^>/m).flatMap((block,i)=>{
+    if(!i&&!block.trim())return [];
+    const lines=block.split(/\r?\n/);
+    const label=i?lines.shift()?.trim():'';
+    const seq=lines.filter(l=>!l.trim().startsWith(';')).join('').replace(/\s/g,'');
+    return /^[A-Za-z*]+$/.test(seq)?[]:[(label||'Record '+(i||1))+' · '+(seq?'invalid characters':'empty sequence')];
+  });
+}
+
 export function parseFastaText(text: string): FastaParsedEntry[] {
   const entries: FastaParsedEntry[] = [];
   let currentHeader = '';
@@ -723,8 +733,9 @@ export function parseFastaText(text: string): FastaParsedEntry[] {
     const raw = seqLines.join('').replace(/\s/g, '').toUpperCase();
     if (!raw || !/^[A-Z*]+$/.test(raw)) return;
     const dnaHeader = /\b(dna|cdna|rna|nucleotide|plasmid|construct)\b/i.test(currentHeader);
-    const isDna = (dnaHeader && /^[ACGTRYSWKMBDHVN]+$/.test(raw)) ||
-      (/^[ACGTUN]+$/.test(raw) && (raw.length >= 12 || /U/.test(raw)));
+    const proteinHeader = /\b(aa|protein|peptide)\b/i.test(currentHeader);
+    const isDna = !proteinHeader && ((dnaHeader && /^[ACGTRYSWKMBDHVN]+$/.test(raw)) ||
+      (/^[ACGTUN]+$/.test(raw) && (raw.length >= 12 || /U/.test(raw))));
     const ambiguous = !isDna && /^[ACGTN]+$/.test(raw) && !/\b(aa|protein|peptide)\b/i.test(currentHeader);
     entries.push({
       header: currentHeader || `Imported ${entries.length + 1}`,
@@ -1063,6 +1074,7 @@ export interface ParsedMeasurementRow {
 export interface MeasurementDelimitedParseResult {
   rows: ParsedMeasurementRow[];
   skippedRows: number;
+  rejected?: number[];
   error?: string;
 }
 
@@ -1108,19 +1120,27 @@ export function parseMeasurementDelimitedTextDetailed(
   if (table.length < 2) return { rows: [], skippedRows: 0, error: 'No measurement rows' };
 
   const headers = table[0].map((h) => h.replace(/^\uFEFF/, '').toLowerCase());
-  const idxCand = headers.findIndex((h) => h.includes('cand') || h === 'antibody' || h === 'name' || h === 'id');
-  const idxMetric = headers.findIndex((h) => h.includes('metric') || h.includes('assay') || h.includes('property'));
-  const idxValue = headers.findIndex((h) => h === 'value' || h === 'val' || h === 'result' || h === 'score');
-  const idxUnit = headers.findIndex((h) => h === 'unit' || h === 'units');
-  const idxKind = headers.findIndex((h) => h === 'kind' || h === 'type');
-  const idxSample = headers.findIndex((h) => h.includes('sample'));
-  const idxCond = headers.findIndex((h) => h.includes('cond'));
-  const idxSrc = headers.findIndex((h) => h.includes('source'));
-  const idxReplicateSet = headers.findIndex((h) => h.includes('replicate_set') || h.includes('replicate set') || h === 'replicate group');
-  const idxStatistic = headers.findIndex((h) => h === 'statistic' || h === 'summary');
-  const idxN = headers.findIndex((h) => h === 'n' || h === 'count');
-  const idxSd = headers.findIndex((h) => h === 'sd' || h === 'standard deviation');
-  const idxSem = headers.findIndex((h) => h === 'sem' || h === 'standard error');
+  const unique = (...aliases:string[]) => {
+    const hits=headers.flatMap((h,i)=>aliases.includes(h)?[i]:[]);
+    return hits.length>1 ? -2 : hits[0]??-1;
+  };
+  const idxCand=unique('candidate','candidate_id','candidate id','antibody','name','id');
+  const idxMetric=unique('metric','metric name','assay','property');
+  const idxValue=unique('value','val','result','score');
+  const idxUnit=unique('unit','units');
+  const idxKind=unique('kind','type');
+  if([idxCand,idxMetric,idxValue,idxUnit,idxKind].includes(-2)||new Set(headers).size!==headers.length)
+    return {rows:[],skippedRows:table.length-1,error:'Conflicting CSV columns. Keep one candidate, metric, value, unit and kind column each. Rename or remove competing aliases (id, name, assay, score, type).'};
+  const idxSample=unique('sample','sample id','sample_id','sample name');
+  const idxCond=unique('condition','conditions','assay conditions');
+  const idxSrc=unique('source','source name','data source');
+  const idxReplicateSet=unique('replicate_set','replicate set','replicate group');
+  const idxStatistic=unique('statistic','summary');
+  const idxN=unique('n','count');
+  const idxSd=unique('sd','standard deviation');
+  const idxSem=unique('sem','standard error');
+  if([idxSample,idxCond,idxSrc,idxReplicateSet,idxStatistic,idxN,idxSd,idxSem].includes(-2))
+    return {rows:[],skippedRows:table.length-1,error:'Conflicting measurement metadata columns. Keep one column per field.'};
   if (idxCand < 0 || idxMetric < 0 || idxValue < 0) {
     return {
       rows: [],
@@ -1130,7 +1150,7 @@ export function parseMeasurementDelimitedTextDetailed(
   }
 
   const out: ParsedMeasurementRow[] = [];
-  let skippedRows = 0;
+  const rejected:number[]=[];
 
   const parseOptionalNumber = (raw: string | undefined, integer = false): number | undefined | null => {
     if (raw === undefined || raw === '') return undefined;
@@ -1143,19 +1163,19 @@ export function parseMeasurementDelimitedTextDetailed(
   for (let i = 1; i < table.length; i++) {
     const cols = table[i];
     if (cols.length !== headers.length) {
-      skippedRows++;
+      rejected.push(i+1);
       continue;
     }
     const rawCand = cols[idxCand] ?? '';
     const rawMetric = cols[idxMetric] ?? '';
     const rawValue = cols[idxValue] ?? '';
     if (!rawCand || !rawMetric || !/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(rawValue)) {
-      skippedRows++;
+      rejected.push(i+1);
       continue;
     }
     const numVal = Number(rawValue);
     if (!Number.isFinite(numVal)) {
-      skippedRows++;
+      rejected.push(i+1);
       continue;
     }
 
@@ -1166,21 +1186,21 @@ export function parseMeasurementDelimitedTextDetailed(
     );
     const matches = idMatches.length > 0 ? idMatches : labelMatches;
     if (matches.length !== 1) {
-      skippedRows++;
+      rejected.push(i+1);
       continue;
     }
     const matched = matches[0];
 
     const rawKind = (idxKind >= 0 ? cols[idxKind] : 'EXP').toUpperCase();
     if (!['EXP', 'REF', 'CALC', 'EXT'].includes(rawKind)) {
-      skippedRows++;
+      rejected.push(i+1);
       continue;
     }
     const n = parseOptionalNumber(idxN >= 0 ? cols[idxN] : undefined, true);
     const sd = parseOptionalNumber(idxSd >= 0 ? cols[idxSd] : undefined);
     const sem = parseOptionalNumber(idxSem >= 0 ? cols[idxSem] : undefined);
     if (n === null || sd === null || sem === null) {
-      skippedRows++;
+      rejected.push(i+1);
       continue;
     }
 
@@ -1200,7 +1220,7 @@ export function parseMeasurementDelimitedTextDetailed(
       sem,
     });
   }
-  return { rows: out, skippedRows };
+  return { rows: out, skippedRows:rejected.length, rejected };
 }
 
 export function parseMeasurementDelimitedText(

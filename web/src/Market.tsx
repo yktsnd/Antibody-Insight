@@ -57,19 +57,19 @@ function Sources({data}:{data:Catalog}){
   </details>;
 }
 
-export function MarketReference({rows,project,selected}:{rows:MeasurementObservation[];project:ProjectDataset;selected:string}){
+export function MarketReference({rows,project,selected,palette}:{palette:string[];rows:MeasurementObservation[];project:ProjectDataset;selected:string}){
   const ref=useRef<HTMLDialogElement>(null);
   const {data,error}=useMarket();
   if(error)return <small title={error}>US ref offline</small>;
   const metric=data&&matchedMetric(data,rows);
   if(!data||!metric)return null;
-  const marks=project.candidates.flatMap(c=>{
+  const marks=project.candidates.flatMap((c,i)=>{
     const obs=rows.filter(row=>row.candidateId===c.id);
-    return obs.length===1||c.id===selected?[{id:c.label,value:obs.length===1?obs[0].value:undefined,active:c.id===selected}]:[];
+    return obs.length===1||c.id===selected?[{id:c.label,color:palette[i%palette.length],value:obs.length===1?obs[0].value:undefined,active:c.id===selected}]:[];
   }).sort((a,b)=>Number(b.active)-Number(a.active)).slice(0,2);
   if(!marks.length)return null;
   return <>
-    <button className="btn-ghost" title="Compare with US antibody reference values" onClick={()=>ref.current?.showModal()}>US ref</button>
+    <button className="btn-ghost" title="Compare with US antibody reference values" onClick={()=>ref.current?.showModal()}>US properties</button>
     <dialog ref={ref} className="market-modal">
       <button onClick={()=>ref.current?.close()}>Close</button><h2>US antibody reference</h2>
       <MarketPlot metric={metric} marks={marks}/>
@@ -81,12 +81,25 @@ export function MarketReference({rows,project,selected}:{rows:MeasurementObserva
 
 export function Market(){
   const {data,error}=useMarket();
-  const [region,setRegion]=useState<'US'|'EU'|'JP'>(()=>{const value=new URLSearchParams(location.search).get('market');return value==='JP'||value==='EU'?value:'US'});
-  const [query,setQuery]=useState('');
-  const [formats,setFormats]=useState<string[]>([]);
-  const [pdbOnly,setPdbOnly]=useState(false);
-  const [mode,setMode]=useState<'products'|'plots'>(new URLSearchParams(location.search).get('market')==='properties'?'plots':'products');
-  const [a,setA]=useState('rituximab');
+  // Keep filter text in this history entry, never in a URL.
+  const [previous]=useState(()=>history.state?.catalog);
+  const [region,setRegion]=useState<'US'|'EU'|'JP'>(()=>{if(previous?.region)return previous.region;const value=new URLSearchParams(location.search).get('market');return value==='JP'||value==='EU'?value:'US'});
+  const [query,setQuery]=useState<string>(previous?.query??'');
+  const [formats,setFormats]=useState<string[]>(previous?.formats??[]);
+  const [pdbOnly,setPdbOnly]=useState<boolean>(previous?.pdbOnly??false);
+  const [mode,setMode]=useState<'products'|'plots'>(previous?.mode??(new URLSearchParams(location.search).get('market')==='properties'?'plots':'products'));
+  const requested=new URLSearchParams(location.search).get('highlight')?.toLowerCase();
+  const [a,setA]=useState<string>(previous?.a??requested??'rituximab');
+  const restored=useRef(false);
+  useEffect(()=>{
+    if(!data)return;
+    const shell=document.querySelector('.atlas-shell');
+    if(!restored.current){shell?.scrollTo(0,previous?.top??0);restored.current=true}
+    const save=()=>history.replaceState({...history.state,catalog:{a,query,formats,pdbOnly,region,mode,top:shell?.scrollTop}},'');
+    save();
+    shell?.addEventListener('scroll',save);
+    return ()=>shell?.removeEventListener('scroll',save);
+  },[data,a,query,formats,pdbOnly,region,mode,previous]);
   if(!data)return <main className="atlas-directory" role="status">{error||'Opening product catalog…'}</main>;
   const names=[...new Set(data.metrics.flatMap(m=>m.members.map(v=>v.id)))].sort();
   const all=region==='US'?data.products:region==='EU'?data.europe:data.japan;
@@ -102,14 +115,14 @@ export function Market(){
     <div className="market-tabs">
       <button onClick={()=>setMode('products')} aria-pressed={mode==='products'}>Product catalog</button>
       <button onClick={()=>setMode('plots')} aria-pressed={mode==='plots'}>US properties · {names.length}</button>
-      <a href="?tap=cohort">TAP-2 cohort →</a>
+      <a href={mode==='plots'?'?tap=cohort&highlight='+encodeURIComponent(a):'?tap=cohort'}>TAP-2 cohort →</a>
     </div>
     <Sources data={data}/>
     {mode==='products'?<>
       <div className="market-tabs">
         {(['US','EU','JP'] as const).map((key,i)=><button key={key} aria-pressed={key===region} onClick={()=>setRegion(key)}>{key} · {[data.products,data.europe,data.japan][i].length}</button>)}
       </div>
-      <p>{region==='US'?'FDA · Licensed Rx · Nov 2026':region==='EU'?'EMA · Authorised · 23 Dec 2026':'MHLW · Listed injections · 15 Dec 2026'}</p>
+      <p>{region==='US'?'FDA · Product records · Licensed Rx · Nov 2026':region==='EU'?'EMA · Product records · Authorised · 23 Dec 2026':'MHLW · Listed presentations · 15 Dec 2026'}</p>
       <div className="market-search"><input type="search" aria-label="Search products" placeholder="Brand, ingredient, target, code or PDB" value={query} onChange={e=>setQuery(e.target.value)}/>
         <FormatFilter rows={rows.map(r=>r.tags)} value={formats} onChange={setFormats}/>
         <label><input type="checkbox" checked={pdbOnly} onChange={e=>setPdbOnly(e.target.checked)}/> With PDB links</label>
@@ -136,9 +149,9 @@ export function Market(){
           <button onClick={()=>{setA(p.names[0]);setMode('plots');document.querySelector('.atlas-shell')?.scrollTo(0,0)}}>View properties →</button>}
       </article>)}</div>
     </>:<>
-      <p>US · calculated VH/VL · — unavailable</p>
+      <p>US · {names.length} ingredient names · n counts matching domains or pairs · — unavailable</p>
       <div className="market-select"><label>Highlight <select aria-label="US reference antibody" value={a} onChange={e=>setA(e.target.value)}>
-        {names.map(n=><option key={n}>{n}</option>)}</select></label></div>
+        {!names.includes(a)&&<option value={a}>{a} · no exact name match</option>}{names.map(n=><option key={n}>{n}</option>)}</select></label></div>
       <div className="tap-grid">{data.metrics.map(metric=><MarketPlot key={metric.metric} metric={metric} marks={[a].map(id=>({id,value:metric.members.find(m=>m.id===id)?.value}))}/>)}</div>
     </>}
   </main>;

@@ -26,7 +26,7 @@ function Distribution({row,left}:{row:TapDistributionItem;left:string}) {
 
 export function TapGallery(){
   const [pkg,setPkg]=useState<TapReferencePackage|null>();
-  const [left,setLeft]=useState('Rituximab');
+  const [left,setLeft]=useState(new URLSearchParams(location.search).get('highlight')||'Rituximab');
   useEffect(()=>{
     const ctrl=new AbortController();
     loadReference(ctrl.signal).then(data=>setPkg(data?.pkg??null)).catch(()=>{if(!ctrl.signal.aborted)setPkg(null)});
@@ -34,16 +34,17 @@ export function TapGallery(){
   },[]);
   if(!pkg)return <main role="status">{pkg===null?'Reference unavailable. Reload to retry.':'Opening TAP-2…'}</main>;
   const names=[...new Set(pkg.distributions.flatMap(d=>d.members.map(m=>m.id)))].sort();
+  const match=names.find(n=>n.toLowerCase()===left.toLowerCase());
   return <main id="workspace" className="atlas-directory tap-gallery">
     <h1>TAP-2 · {names.length} clinical-stage Fvs</h1>
-    <a href="?market=1">Product catalog &amp; US sequence properties →</a>
+    <a href={'?market=properties&highlight='+encodeURIComponent(match??left)}>Product catalog &amp; US sequence properties →</a>
     <p>Phase II+ · Published reference values</p>
     <div><label>Highlight
-      <select aria-label="TAP-2 antibody" value={left} onChange={e=>setLeft(e.target.value)}>
-        {names.map(n=><option key={n}>{n}</option>)}
+      <select aria-label="TAP-2 antibody" value={match??left} onChange={e=>setLeft(e.target.value)}>
+        {!match&&<option value={left}>{left} · no exact name match</option>}{names.map(n=><option key={n}>{n}</option>)}
       </select></label></div>
-    <div className="tap-grid">{pkg.distributions.map(row=><Distribution key={row.id} row={row} left={left}/>)}</div>
+    <div className="tap-grid">{pkg.distributions.map(row=><Distribution key={row.id} row={row} left={match??left}/>)}</div>
     <p><a href={'https://doi.org/'+pkg.dataset.doi} target="_blank" rel="noreferrer">Raybould et al. · TAP-2 source ↗</a> · {pkg.dataset.version}</p>
-    <a href="?example=compare&plot=tap2">C098 vs C099 · Total CDR length only →</a>
+    <a href="?example=compare&plot=tap2">Open separate example · C098 vs C099 · Total CDR length only →</a>
   </main>;
 }

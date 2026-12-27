@@ -13541,7 +13541,7 @@
   },
   {
    "metric": "VH Extinction (reduced)",
-   "unit": "M竅ｻﾂｹ cm竅ｻﾂｹ",
+   "unit": "M⁻¹ cm⁻¹",
    "conditions": "Reduced cysteines; Immunum-numbered VH variable domain",
    "source": "Antibody Insight; Immunum 2.1.0; sequence",
    "members": [
@@ -13989,7 +13989,7 @@
   },
   {
    "metric": "VH Extinction (cystine)",
-   "unit": "M竅ｻﾂｹ cm竅ｻﾂｹ",
+   "unit": "M⁻¹ cm⁻¹",
    "conditions": "Paired cysteines; Immunum-numbered VH variable domain",
    "source": "Antibody Insight; Immunum 2.1.0; sequence",
    "members": [
@@ -15333,7 +15333,7 @@
   },
   {
    "metric": "VL Extinction (reduced)",
-   "unit": "M竅ｻﾂｹ cm竅ｻﾂｹ",
+   "unit": "M⁻¹ cm⁻¹",
    "conditions": "Reduced cysteines; Immunum-numbered VL variable domain",
    "source": "Antibody Insight; Immunum 2.1.0; sequence",
    "members": [
@@ -15781,7 +15781,7 @@
   },
   {
    "metric": "VL Extinction (cystine)",
-   "unit": "M竅ｻﾂｹ cm竅ｻﾂｹ",
+   "unit": "M⁻¹ cm⁻¹",
    "conditions": "Paired cysteines; Immunum-numbered VL variable domain",
    "source": "Antibody Insight; Immunum 2.1.0; sequence",
    "members": [

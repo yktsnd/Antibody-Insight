@@ -34,7 +34,7 @@ import {
   formatFasta,
   mapPositionOnComponentSwitch,
   numberAntibodySequence,
-  parseFastaText,
+  parseFastaText, invalidFastaRecords,
   parseGenBankText,
   parseMeasurementDelimitedTextDetailed,
 } from './domain/sequenceTools';
@@ -170,6 +170,7 @@ export function App() {
 function Workbench({pair,open,back}:{pair?:ProjectDataset;open?:(p:ProjectDataset,previous:ProjectDataset)=>void;back?:()=>void}) {
   // A private file opened on the local home page must never autosave over a workspace.
   const readOnly = exampleOnly || !!pair;
+  const [partnerId,setPartnerId]=useState(pair?.inspection?.distribution?.chosen??'');
   const distribution=useRef<NonNullable<ProjectDataset['inspection']>['distribution']>(pair?.inspection?.distribution);
   const [inspectionPlot,setInspectionPlot]=useState<InspectionPlotState>();
   const differences=useRef<HTMLDetailsElement>(null);
@@ -293,6 +294,19 @@ function Workbench({pair,open,back}:{pair?:ProjectDataset;open?:(p:ProjectDatase
       return createInitialLibraryParts();
     }
   });
+
+  useEffect(()=>{
+    if(readOnly||!crypto.subtle)return;
+    let live=true;
+    void Promise.all(libraryParts.map(async part=>{
+      const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(part.sequence));
+      const sha256Short=Array.from(new Uint8Array(bytes).slice(0,6),n=>n.toString(16).padStart(2,'0')).join('');
+      return {...part,sha256Short};
+    })).then(parts=>{
+      if(live&&parts.some((p,i)=>p.sha256Short!==libraryParts[i].sha256Short))setLibraryParts(parts);
+    }).catch(()=>{if(live)setStatusMessage('Library checksums unavailable')});
+    return ()=>{live=false};
+  },[libraryParts,readOnly]);
 
   const workspaceRef = useRef<HTMLElement | null>(null);
   const openJsonInputRef = useRef<HTMLInputElement | null>(null);
@@ -955,10 +969,25 @@ function Workbench({pair,open,back}:{pair?:ProjectDataset;open?:(p:ProjectDatase
   const importMeasurementsPayload = (text: string) => {
     const parsedResult = parseMeasurementDelimitedTextDetailed(text, project.candidates);
     const parsed = parsedResult.rows;
-    if (parsed.length === 0) {
-      setStatusMessage(parsedResult.error ?? 'No matching rows');
-      return;
+    if (!parsed.length) {
+      window.alert(parsedResult.error ?? 'No matching rows. Check candidate IDs, units and numeric values.');
+      return false;
     }
+    const fingerprint=(row:typeof parsed[number])=>JSON.stringify(Object.entries(row)
+      .filter(([k,v])=>k!=='id'&&v!=null&&v!=='').sort(([a],[b])=>a.localeCompare(b)));
+    const seen=new Set(project.measurements.map(fingerprint));
+    let repeats=0;
+    for(const row of parsed){
+      const key=fingerprint(row);
+      if(seen.has(key))repeats++;
+      seen.add(key);
+    }
+    const warnings=[
+      parsedResult.skippedRows?'Excluded CSV records (header = 1): '+parsedResult.rejected?.join(', '):'',
+      repeats?repeats+' possible duplicate(s). Continue only for independent readings.':'',
+      !/^(?:[^\r\n]*[,\t])?\"?(kind|type)\"?(?:[,\t]|$)/i.test(text.split(/\r?\n/)[0])?'No kind column. Confirm these are experimental (EXP).':''
+    ].filter(Boolean);
+    if(warnings.length&&!window.confirm([...warnings,'Append '+parsed.length+' readings to '+project.title+'?'].join('\n')))return false;
     const ts = Date.now();
     const obs: MeasurementObservation[] = parsed.map((r, i) => ({
       id: `csv-${ts}-${i}`,
@@ -976,13 +1005,17 @@ function Workbench({pair,open,back}:{pair?:ProjectDataset;open?:(p:ProjectDatase
       }
       return next;
     });
-    if (newMetrics[0]) setSelectedMetric(newMetrics[0]);
+    setSelectedMetric(newMetrics[0]);
+    setInspectionPlot(state=>({distribution:state?.distribution??project.inspection?.distribution??{us:false,field:'',highlight:'',chosen:''},mode:'measurements'}));
+    setPlotView({xRow:-1,yRow:project.measurements.length,plotStyle:'bar',measureMode:'SD',profileScope:'tap',logX:false,logY:false,showTapOverlay:false});
+    setPlotGeneration(n=>n+1);
     setTab('project');
     setStatusMessage(
       parsedResult.skippedRows > 0
         ? `Imported ${obs.length} measurements; skipped ${parsedResult.skippedRows} invalid or unmatched rows`
         : `Imported ${obs.length} measurements`
     );
+    return true;
   };
 
   const handleWorkspaceDrop = async (e: React.DragEvent<HTMLDivElement>) => {
@@ -1024,6 +1057,8 @@ function Workbench({pair,open,back}:{pair?:ProjectDataset;open?:(p:ProjectDatase
         });
         setStatusMessage(`Review PDB origin and chain for ${file.name}`);
       } else if (lower.endsWith('.fasta') || lower.endsWith('.fa') || lower.endsWith('.txt')) {
+        const invalid=invalidFastaRecords(text);
+        if(invalid.length){setStatusMessage(file.name+' not imported: '+invalid.join('; '));continue}
         const entries = parseFastaText(text);
         if (entries.length === 0) continue;
         if (entries.some((entry) => entry.kind === 'ambiguous')) {
@@ -1225,7 +1260,7 @@ function Workbench({pair,open,back}:{pair?:ProjectDataset;open?:(p:ProjectDatase
           <button onClick={()=>{handleExportFasta();saveSheet.current?.close()}}>All sequences · FASTA</button>
           {!!project.measurements.length&&<button onClick={()=>{handleExportCsv();saveSheet.current?.close()}}>Results · CSV</button>}
           </div>
-          <p>JSON includes sequences and coordinates. Open in local Web.</p>
+          <p>JSON reopens in local Web with sequences and coordinates. PNG is a snapshot. {back?'Local files are not in the URL.':''}</p>
           {copyError&&<p role="alert">{copyError}</p>}
         </dialog>
 
@@ -1321,6 +1356,12 @@ function Workbench({pair,open,back}:{pair?:ProjectDataset;open?:(p:ProjectDatase
             </button>
             {menuOpen && (
               <div className="wv-menu" role="menu">
+                {tab==='project'&&<button type="button" role="menuitem" onClick={()=>{setMenuOpen(false);saveSheet.current?.showModal()}}>Save options…</button>}
+                {tab==='project'&&<button type="button" role="menuitem" onClick={()=>{
+                  setMenuOpen(false);
+                  const title=window.prompt('Project name',project.title)?.trim();
+                  if(title)setProject(p=>({...p,title}));
+                }}>Rename project…</button>}
                 {tab === 'project' && <button type="button" role="menuitem" onClick={openCard}>
                   <PanelsTopLeft size={14}/><span>Observation card…</span>
                 </button>}
@@ -1581,7 +1622,7 @@ function Workbench({pair,open,back}:{pair?:ProjectDataset;open?:(p:ProjectDatase
             <div className={currentPane === 'plots' ? "workspace-slot current" : "workspace-slot"} style={{ gridColumn: maximizedPane ? '1' : '1', gridRow: maximizedPane ? '1' : '3', minWidth: 0, minHeight: 0, display: 'flex' }}>
               <PaneFrame id="plots" theme={theme} onMessage={setStatusMessage} onCandidate={handleSelectCandidate}>
                 {pair ? <ReferencePlots onPickComponent={pickMarker} isMaximized={maximizedPane==='plots'}
-                  onToggleMaximize={()=>setMaximizedPane(p=>p==='plots'?null:'plots')} onDistribution={value=>{distribution.current=value}} captureRef={capturePlot} visible={visibleModels} tap={tapReference} project={project} active={activeComponent}/> : <PlotsPane
+                  onToggleMaximize={()=>setMaximizedPane(p=>p==='plots'?null:'plots')} onDistribution={value=>{distribution.current=value;setPartnerId(value.chosen)}} captureRef={capturePlot} visible={visibleModels} tap={tapReference} project={project} active={activeComponent}/> : <PlotsPane
                   onPickComponent={pickMarker} inspectionState={inspectionPlot} onInspectionChange={setInspectionPlot}
                   atlas={coordinateChain?{active:activeComponent,visible:visibleModels}:undefined}
                   onOpenImport={readOnly ? undefined : () => setDialog({ type:'import' })}
@@ -1620,7 +1661,8 @@ function Workbench({pair,open,back}:{pair?:ProjectDataset;open?:(p:ProjectDatase
           {isVisible('structures') && (
             <div className={currentPane === 'structures' ? "workspace-slot current" : "workspace-slot"} style={{ gridColumn: maximizedPane ? '1' : '3', gridRow: maximizedPane ? '1' : '3', minWidth: 0, minHeight: 0, display: 'flex' }}>
               <PaneFrame id="structures" theme={theme} onMessage={setStatusMessage} onCandidate={handleSelectCandidate}>
-                <StructuresPane layers={layers} atlasComparison={coordinatePair} editableComparison={!pair&&coordinatePair}
+                <StructuresPane referencePartner={project.structures.find(s=>s.candidateId===activeComponent.candidateId&&s.componentId!==activeComponent.id&&
+                    s.componentId===(pair?partnerId:(inspectionPlot?.distribution??project.inspection?.distribution)?.chosen))?.chain} layers={layers} atlasComparison={coordinatePair} editableComparison={!pair&&coordinatePair}
                   key={projectGeneration}
                   project={project}
                   component={activeComponent}
@@ -1656,15 +1698,11 @@ function Workbench({pair,open,back}:{pair?:ProjectDataset;open?:(p:ProjectDatase
       {/* Library Workspace Tab */}
       {tab === 'library' && (
         <LibraryWorkspace
-          key={projectGeneration}
+          key={'LibraryWorkspace-'+projectGeneration}
           project={project}
           parts={libraryParts}
           onAddPart={(part) => {
-            const hash = Math.abs(
-              part.sequence.split('').reduce((a, c) => ((a << 5) - a + c.charCodeAt(0)) | 0, 0)
-            )
-              .toString(16)
-              .padStart(8, '0');
+            const hash = '';
             setLibraryParts((prev) => [
               {
                 ...part,
@@ -1685,31 +1723,6 @@ function Workbench({pair,open,back}:{pair?:ProjectDataset;open?:(p:ProjectDatase
           onDeletePart={(id) => {
             setLibraryParts((prev) => prev.filter((p) => p.id !== id));
             setStatusMessage('Deleted Library part');
-          }}
-          onCompareInSequences={(part, targetCompId) => {
-            const tempId = `lib-cmp-${part.id}`;
-            setProject((prev) => {
-              const targetComp = prev.components.find((c) => c.id === targetCompId);
-              const withoutTemp = prev.components.filter((c) => c.id !== tempId);
-              return {
-                ...prev,
-                components: [
-                  ...withoutTemp,
-                  {
-                    id: tempId,
-                    candidateId: prev.candidates[0]?.id ?? 'c099',
-                    label: `Library: ${part.name}`,
-                    kind: part.kind,
-                    chainRole: targetComp?.chainRole,
-                    sequence: part.sequence,
-                  },
-                ],
-              };
-            });
-            setSelectedComponentId(targetCompId);
-            setCompareComponentId(tempId);
-            setTab('project');
-            setStatusMessage(`Comparing Library part "${part.name}" in Sequences`);
           }}
           onUseInProject={(part, candidateId, label) => {
             const newId = `comp-${Date.now()}`;
@@ -1736,7 +1749,7 @@ function Workbench({pair,open,back}:{pair?:ProjectDataset;open?:(p:ProjectDatase
       {/* Design EXT Tab */}
       {tab === 'design' && (
         <DesignWorkspace
-          key={projectGeneration}
+          key={'DesignWorkspace-'+projectGeneration}
           project={project}
           parts={libraryParts}
           initialBaseComponentId={activeComponent.id}
@@ -1907,7 +1920,7 @@ function Workbench({pair,open,back}:{pair?:ProjectDataset;open?:(p:ProjectDatase
 
       {/* Modal Dialogs */}
       <WebViewDialogs
-        key={projectGeneration}
+        key={'WebViewDialogs-'+projectGeneration}
         dialog={dialog}
         activeCandidateId={activeComponent.candidateId}
         project={project}
@@ -2091,9 +2104,7 @@ function Workbench({pair,open,back}:{pair?:ProjectDataset;open?:(p:ProjectDatase
         onImportGenBank={(candidateId, text) => {
           importGenBankPayload(candidateId, text);
         }}
-        onImportMeasurements={(text) => {
-          importMeasurementsPayload(text);
-        }}
+        onImportMeasurements={importMeasurementsPayload}
         onImportPdb={(componentId, label, chain, pdbText, origin: PdbImportOrigin) => {
           const comp = project.components.find((c) => c.id === componentId);
           if (!comp) return;

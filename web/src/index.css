@@ -1994,3 +1994,11 @@ body.pane-window.wv-shell { margin: 0; height: 100dvh; padding: 6px; }
 .chemistry-picker details{max-width:100%;overflow-wrap:anywhere;max-height:64px;overflow:auto}
 .chemistry-picker summary{cursor:pointer;color:var(--secondary)}
 .aln-res.chem-site{box-shadow:inset 0 -3px #df951d}
+
+@media(max-width:700px){
+  #sequences #numberingPanel{flex:none;flex-wrap:wrap;gap:3px;max-width:100%;overflow:visible}
+  #sequences #numberingPanel [aria-label="Antibody regions"]{
+    display:flex;order:5;flex:0 0 100%;min-width:0;overflow-x:auto;scrollbar-width:thin
+  }
+  #sequences #numberingPanel .region-tab{flex:1 0 auto;padding-inline:3px;font-size:11px}
+}

@@ -27,6 +27,28 @@ async function decode(panel: PanelImage) {
   return image;
 }
 
+// Trim only uniform outer margins. Preserve every foreground pixel and the aspect ratio.
+function contentBounds(image:HTMLImageElement){
+  const {width,height}=image;
+  const full={x:0,y:0,width,height};
+  if(width*height>8000000)return full;
+  const canvas=document.createElement('canvas');
+  canvas.width=width;canvas.height=height;
+  const ctx=canvas.getContext('2d');
+  if(!ctx)return full;
+  ctx.drawImage(image,0,0);
+  const pixels=ctx.getImageData(0,0,width,height).data;
+  let left=width,right=0,top=height,bottom=0;
+  for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+    const i=4*(y*width+x);
+    if(pixels[i]===pixels[0]&&pixels[i+1]===pixels[1]&&pixels[i+2]===pixels[2]&&pixels[i+3]===pixels[3])continue;
+    left=Math.min(left,x);right=Math.max(right,x);top=Math.min(top,y);bottom=Math.max(bottom,y);
+  }
+  if(left>=right||top>=bottom)return full;
+  const x=Math.max(0,left-12),y=Math.max(0,top-12);
+  return {x,y,width:Math.min(width,right+13)-x,height:Math.min(height,bottom+13)-y};
+}
+
 export async function observationPng(data: Observation): Promise<string> {
   const [plot, structure] = await Promise.all([decode(data.plot), decode(data.structure)]);
   const canvas = document.createElement('canvas');
@@ -105,11 +127,12 @@ export async function observationPng(data: Observation): Promise<string> {
     }
     const x = single ? 44 : 44+708*index;
     text(index ? 'STRUCTURES' : 'PLOTS',x,top+34,16,teal,true);
-    const scale = Math.min(panelWidth/image.width,imageHeight/image.height);
-    const w = image.width*scale, h = image.height*scale;
-    ctx!.drawImage(image,x+(panelWidth-w)/2,top+50+(imageHeight-h)/2,w,h);
+    const box=index?contentBounds(image):{x:0,y:0,width:image.width,height:image.height};
+    const scale=Math.min(panelWidth/box.width,imageHeight/box.height);
+    const w=box.width*scale,h=box.height*scale;
+    ctx!.drawImage(image,box.x,box.y,box.width,box.height,x+(panelWidth-w)/2,top+50+(imageHeight-h)/2,w,h);
     captions[index].forEach((line,i)=>text(line,x,top+imageHeight+80+i*24,17,muted));
   });
-  text('Local Web workspace    /    '+new Date().toISOString().slice(0,16).replace('T',' ')+' UTC',28,canvas.height-23,16,muted);
+  text('Antibody Insight Web    /    '+new Date().toISOString().slice(0,16).replace('T',' ')+' UTC',28,canvas.height-23,16,muted);
   return canvas.toDataURL('image/png');
 }

@@ -1538,7 +1538,9 @@ const MeasurementPlots: React.FC<PlotsPaneProps> = ({
         ? ' · ' + (row.statistic || 'Summary') + (row.n == null ? '' : ' n=' + row.n) : '';
       const value = row ? ' · ' + row.value + ' ' + row.unit + summary :
         selected.length ? ' · '+selected.length+' records' : ' · No record';
-      return axis + g.metric + ' · ' + g.label + ' · Active' + value;
+      const other=project.candidates.length===2?g.rows.filter(r=>r.candidateId!==selectedCandidateId):[];
+      const comparison=other.length===1?' · '+project.candidates.find(c=>c.id===other[0].candidateId)?.label+' · '+other[0].value+' '+other[0].unit:'';
+      return axis + g.metric + ' · ' + g.label + ' · Active' + value + comparison;
     });
     if (selectedTapVerdict && !profile && activeYContext) {
       sources.push('Active · P'+selectedTapVerdict.tapClass.percentile+' · n='+activeYContext.sorted.length);
@@ -1588,7 +1590,7 @@ const MeasurementPlots: React.FC<PlotsPaneProps> = ({
     return <section id="plots" className="pane-section" aria-labelledby="plotsTitle">
       <div className="pane-heading">
         <h1 id="plotsTitle">Plots</h1>
-        <button type="button" className="btn-ghost" onClick={onOpenReference}>Ref (664)</button>
+        <button type="button" className="btn-ghost" onClick={onOpenReference}>TAP-2 reference</button>
         <PaneActions id="plots" isMaximized={isMaximized} onToggleMaximize={onToggleMaximize}
           disabled onExport={() => {}} exportLabel="Save plot SVG" />
       </div>
@@ -1623,9 +1625,9 @@ const MeasurementPlots: React.FC<PlotsPaneProps> = ({
           disabled={!tapReference}
           title={referenceWarning || "Browse TAP-2 clinical antibody benchmark distributions"}
         >
-          {tapReference ? "Ref (664)" : "Ref"}
+          {tapReference ? "TAP-2 reference" : "Ref"}
         </button>
-        <MarketReference rows={metricObs} project={project} selected={selectedCandidateId}/>
+        <MarketReference palette={getCandidatePalette(theme)} rows={metricObs} project={project} selected={selectedCandidateId}/>
         <button
           type="button"
           className="btn-ghost"

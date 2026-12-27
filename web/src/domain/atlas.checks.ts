@@ -151,6 +151,7 @@ test('market snapshot keeps distinct coverage units and exact calculation contra
   assert.ok(d.links.rituximab.pdbs.includes('2OSL'));
   assert.equal(d.metrics.length,15);
   for(const metric of d.metrics){
+    if(metric.metric.includes('Extinction'))assert.equal(metric.unit,'M⁻¹ cm⁻¹');
     const n=metric.metric==='Total CDR Length'?109:110;
     assert.equal(new Set(metric.members.map(m=>m.id)).size,n);
     assert.equal(marketBins(metric,[]).bins.reduce((a,b)=>a+b),n);
@@ -370,4 +371,14 @@ test('archive numbering projects across unresolved residues only with verified p
   assert.equal(atlasNumbering(p,p.components[0],'kabat')[94].schemePos,'93');
   const invalid=readArchiveCif('1ABC',data.replace('X 97 1 ATOM','X 95 1 ATOM')).project;
   assert.deepEqual(coordinateDomains(invalid,invalid.id),[]);
+});
+
+import {localPolymer} from './localCoordinates';
+test('Local polymer projection requires complete and consistent deposited records',()=>{
+  const lines=['SEQRES   1 H    3  GLU VAL GLN','REMARK 465     GLU H     1'];
+  const ca=[{resiKey:'2',aa1:'V'},{resiKey:'3',aa1:'Q'}];
+  assert.equal(localPolymer(lines,'H',ca),'REMARK 953 H EVQ 2=2,3=3');
+  assert.equal(localPolymer(lines.slice(0,1),'H',ca),undefined);
+  assert.equal(localPolymer([...lines,lines[1]],'H',ca),undefined);
+  assert.equal(localPolymer(lines,'H',ca.slice().reverse()),undefined);
 });

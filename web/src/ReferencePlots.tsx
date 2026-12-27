@@ -77,7 +77,7 @@ export function ReferencePlots({tap,project,active,visible,captureRef,embedded=f
   const points=models.map(({primary,partner,metrics,source,color})=>{
     const calc=metrics.find(m=>m.metric===metric?.metric&&m.unit===metric.unit&&
       (!us||(metric.conditions===m.conditions&&'source' in metric&&metric.source===m.source)));
-    const chain=!us?source.chain+(partner?'+'+partner.chain:''):
+    const chain=metric?.metric==='Total CDR Length'?source.chain+(partner?'+'+partner.chain:''):
       metric?.metric.startsWith('V'+primary?.role+' ')?source.chain:partner?.chain??source.chain;
     return {id:source.label+' · '+chain,value:calc?.value,color};
   });
@@ -129,7 +129,7 @@ export function ReferencePlots({tap,project,active,visible,captureRef,embedded=f
     <div className="pane-heading"><h1>Plots</h1>
       <div className="seg-group">{['TAP-2','US properties'].map((label,i)=>
         <button key={label} aria-pressed={us===!!i} onClick={()=>update({us:!!i,field:'',highlight:''})}>{label}</button>)}</div>
-      <a href={us?'?market=properties':'?tap=cohort'} target="_blank" rel="noreferrer">All ↗</a>
+      <a href={(us?'?market=properties':'?tap=cohort')+(highlight?'&highlight='+encodeURIComponent(highlight):'')} target="_blank" rel="noreferrer">All ↗</a>
       {onToggleMaximize&&<PaneActions id="plots" isMaximized={isMaximized} onToggleMaximize={onToggleMaximize}
         onExport={exportSvg} exportLabel="Save reference plot SVG" disabled={!metric}/>}
     </div>
@@ -146,7 +146,7 @@ export function ReferencePlots({tap,project,active,visible,captureRef,embedded=f
     </div>
     {!us&&metrics&&<div className="tap-five" role="group" aria-label="TAP-2 metrics">
       <span>{source?.label} · {primary?.observed?'PDB sequence':'Calculated'}</span>
-      {metrics.map(m=><button key={m.metric} aria-pressed={metric.metric===m.metric} title={m.metric}
+      {metrics.map(m=><button key={m.metric} aria-pressed={metric.metric===m.metric} title={m.metric+(m.metric==='Total CDR Length'?' · calculated for complete VH + VL':' · published references only')}
         onClick={()=>update({field:m.metric})}>
         <b>{m.metric==='Total CDR Length'?'CDR aa':m.metric.replace('CDR-vicinity ','')}</b>
         <strong>{own.find(v=>v.metric===m.metric&&v.unit===m.unit)?.value??'—'}</strong>
@@ -158,9 +158,12 @@ export function ReferencePlots({tap,project,active,visible,captureRef,embedded=f
     <div ref={plotRoot}><MarketPlot metric={metric} marks={marks}
       onSelectMark={onPickComponent?i=>{if(models[i])onPickComponent(models[i].source.componentId)}:undefined}/></div>
     {rank!==undefined&&<small title="Fraction at or below this value, rounded and limited to P1–P99">{source?.label} · P{rank}</small>}
-    <small>{calc?'Calculated · '+(us?'US reference':'TAP-2') :!us&&metric.metric!=='Total CDR Length'?'Reference only · requires TAP structural model':!primary?'No complete variable domain':!partner?'Select a complete partner chain':'Unavailable'}</small>
-    {observed.valid&&<details className="chain-properties" open={!calc}><summary>{source?.label} · {source?.chain} · observed chain</summary>
-      <span>{active.sequence.length} aa · pI {observed.theoreticalPi?.toFixed(2)??'—'} · {observed.molecularWeightDa.toFixed(0)} Da · GRAVY {observed.gravy.toFixed(2)}</span>
+    <small>{calc?'Calculated · '+(us?'US reference':'TAP-2') :!us&&metric.metric!=='Total CDR Length'?'Reference only · requires TAP structural model':!primary?'No complete variable domain':!partner?'Choose the partner chain from this complex':'Unavailable'}</small>
+    {!us&&<small>CDR length · VH + VL · Other four metrics · published reference only</small>}
+    {options.length>1&&<small>Verify partner in 3D · {primary?.chain} + {partner?.chain??'?'}</small>}
+    {observed.valid&&<details className="chain-properties" open={!calc}><summary>{source?.label} · {source?.chain} · observed chain ({active.sequence.length} aa)</summary>
+      <small>{source?.sourceNote} · {primary?.observed?'Numbering from verified polymer correspondence · '+primary.seq.length+' aa':'Observed sequence only · no verified polymer projection'}</small>
+      <span>{active.sequence.length} aa · whole observed chain pI {observed.theoreticalPi?.toFixed(2)??'—'} · {observed.molecularWeightDa.toFixed(0)} Da · GRAVY {observed.gravy.toFixed(2)}</span>
     </details>}
     </>:<p>{us?error||'Loading…':'TAP-2 unavailable or loading'}</p>}
   </section>

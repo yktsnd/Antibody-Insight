@@ -292,7 +292,7 @@ try {
   const context = page => page.getByLabel('Y-axis measurement context');
   let selected;
   await withBrowser(async (page,menu) => {
-    await page.getByText('Legacy test',{exact:true}).waitFor();
+    await page.locator('#projectTitle').getByText('Legacy test',{exact:true}).waitFor();
     assert.equal(await context(page).locator('option').count(),4);
     const labels = await context(page).locator('option').allTextContents();
     assert.equal(new Set(labels).size,4);
@@ -324,7 +324,7 @@ try {
     checks.push('legacy project preserves conditions, sources and zero');
   },legacy);
   await withBrowser(async (page,menu) => {
-    await page.getByText('Legacy test',{exact:true}).waitFor();
+    await page.locator('#projectTitle').getByText('Legacy test',{exact:true}).waitFor();
     assert.equal(await context(page).inputValue(),selected);
     await checkCard(page,menu,'records');
     checks.push('measurement context restored after restart');
@@ -345,14 +345,14 @@ try {
     await menu('New project');
     await page.waitForURL(/copy=local-new-/);
     blankUrl = page.url();
-    await page.getByText('Untitled antibody project',{exact:true}).waitFor();
+    await page.locator('#projectTitle').getByText('Untitled antibody project',{exact:true}).waitFor();
     await menu('Project note');
     await page.getByLabel('Project note',{exact:true}).fill(note);
     await page.getByRole('button',{name:'Save note'}).click();
     await saved();
     checks.push('new project saved');
     await page.goto(origin+'/?example=synthetic');
-    await page.getByText('Example A / B · Plasmid',{exact:true}).waitFor();
+    await page.locator('#projectTitle').getByText('Example A / B · Plasmid',{exact:true}).waitFor();
     await Promise.all([page.waitForEvent('load'),page.getByRole('button',{name:'Reset',exact:true}).click()]);
     await page.getByText('Example · Unsaved',{exact:true}).waitFor();
     assert.equal(await page.locator('#projectTitle .storage-dot').count(),0);
@@ -361,11 +361,11 @@ try {
     checks.push('read-only example reset');
   });
   await withBrowser(async (page,menu,saved) => {
-    await page.getByText('Legacy test',{exact:true}).waitFor();
+    await page.locator('#projectTitle').getByText('Legacy test',{exact:true}).waitFor();
     assert.equal(await context(page).inputValue(),selected);
     await page.goto(blankUrl);
     await saved();
-    await page.getByText('Untitled antibody project',{exact:true}).waitFor();
+    await page.locator('#projectTitle').getByText('Untitled antibody project',{exact:true}).waitFor();
     await menu('Project note');
     assert.equal(await page.getByLabel('Project note',{exact:true}).inputValue(),note);
     checks.push('local note restored after browser restart');
@@ -453,7 +453,7 @@ try {
     checks.push('range follows 1N8Z after reload, single selection and bookmark restore');
     await checkCard(page,menu,'structure');
     if(process.env.STARTER_EVIDENCE) await page.screenshot({path:process.env.STARTER_EVIDENCE});
-    await page.getByRole('button',{name:'Import data',exact:true}).click();
+    await page.getByRole('button',{name:'Import',exact:true}).click();
     await page.getByLabel('Paste data to import').fill('>TrialSample\nMPEPTIDE');
     await page.locator('select').filter({has:page.locator('option[value="__auto__"]')}).selectOption('__auto__');
     await page.getByRole('button',{name:'Import',exact:true}).last().click();
@@ -605,7 +605,7 @@ try {
     await page.locator('#fitSummary').filter({hasText:'50 pairs'}).waitFor();
     await page.goto(origin+'/?workspace');
     await saved();
-    await page.getByText('Legacy test',{exact:true}).waitFor();
+    await page.locator('#projectTitle').getByText('Legacy test',{exact:true}).waitFor();
     await menu('Project note');
     assert.equal(await page.getByLabel('Project note',{exact:true}).inputValue(),legacy.note);
     checks.push('Joint JSON and Web view open from home, invalid pairs rejected, separate copies retain edits and original note');
