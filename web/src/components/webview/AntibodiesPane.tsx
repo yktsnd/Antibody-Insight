@@ -1,3 +1,6 @@
+import {areComponentsComparable} from '../../domain/sequenceTools';
+import {compatibleChain,sceneColors} from '../../domain/atlasScene';
+import {Eye,EyeOff} from 'lucide-react';
 import {FormatFilter} from '../../FormatFilter';
 import {formatTags,matchesFormats} from '../../domain/formats';
 import { ComparisonTable } from './ComparisonTable';
@@ -58,6 +61,8 @@ function shortComponentLabel(label: string): string {
 }
 
 interface AntibodiesPaneProps {
+  scene?: {observed:boolean;active:SequenceComponent;visible:string[];selected:Map<string,string>;error:string;
+    change:(id:string)=>void;toggle:(id:string)=>void;solo:(id:string)=>void};
   showValues: boolean;
   setShowValues: (visible:boolean) => void;
   referenceDigest?: string;
@@ -86,7 +91,7 @@ export const AntibodiesPane: React.FC<AntibodiesPaneProps> = ({
   project,
   selectedComponentId,
   selectedCandidateId,
-  compareCandidateId, showValues, setShowValues, referenceDigest, referenceWarning, plotIndex, onPlotRow,
+  scene,compareCandidateId, showValues, setShowValues, referenceDigest, referenceWarning, plotIndex, onPlotRow,
   visibleMetrics,
   onPreset,
   theme = 'light',
@@ -147,10 +152,11 @@ export const AntibodiesPane: React.FC<AntibodiesPaneProps> = ({
   const colorIndexById = useMemo(() => {
     const map = new Map<string, string>();
     project.candidates.forEach((c, idx) => {
-      map.set(c.id, palette[idx % palette.length]);
+      const layer=scene?.observed?scene.visible.findIndex(id=>project.components.some(x=>x.candidateId===c.id&&x.id===id)):-1;
+      map.set(c.id, layer>=0?sceneColors[layer]:scene?.observed?'#8292a1':palette[idx % palette.length]);
     });
     return map;
-  }, [project.candidates, palette]);
+  }, [project.candidates,project.components, palette,scene]);
 
   const componentsByCandidate = useMemo(() => {
     const map = new Map<string, SequenceComponent[]>();
@@ -254,6 +260,7 @@ export const AntibodiesPane: React.FC<AntibodiesPaneProps> = ({
           onExport={exportTable} exportLabel={t('exportTable')} />
       </div>
 
+      {scene?.error&&<small role="status">{scene.error}</small>}
       {comparison ? <ComparisonTable data={comparison} color={id=>colorIndexById.get(id) ?? palette[0]}
         plotIndex={plotIndex} onPlot={onPlotRow} onRecords={onOpenRecords} /> : <>
       <div className="candidate-filter-row">
@@ -360,6 +367,9 @@ export const AntibodiesPane: React.FC<AntibodiesPaneProps> = ({
                 expandedIds[cand.id] ??
                 (project.candidates.length <= 3 || isCandSelected);
               const comps = componentsByCandidate.get(cand.id) ?? [];
+              const current=comps.find(c=>c.id===scene?.selected.get(cand.id));
+              const compatible=(c:SequenceComponent)=>scene?.observed?compatibleChain(scene.active,c):!!scene&&areComponentsComparable(scene.active,c);
+              const shown=current&&scene?.visible.includes(current.id);
               const swatch = colorIndexById.get(cand.id) ?? CANDIDATE_PALETTE[0];
 
               return (
@@ -420,6 +430,16 @@ export const AntibodiesPane: React.FC<AntibodiesPaneProps> = ({
                       </button>
                     </div>
 
+                    {scene&&current&&project.candidates.length>1&&<div className="chain-actions">
+                      <button type="button" disabled={isCandSelected||!compatible(current)}
+                        aria-pressed={!!shown} aria-label={(shown?'Hide ':'Show ')+cand.label}
+                        onClick={()=>scene.toggle(current.id)}>{shown?<Eye size={14}/>:<EyeOff size={14}/>}{isCandSelected?'Selected':shown?'Hide':'Show'}</button>
+                      <select aria-label={'Chain for '+cand.label} value={current.id} onChange={e=>scene.change(e.target.value)}>
+                        {comps.filter(c=>c.kind==='AA'&&project.structures.some(b=>b.componentId===c.id)).map(c=><option key={c.id} value={c.id} disabled={!!shown&&!isCandSelected&&!compatible(c)}>
+                          {scene.observed?project.structures.find(b=>b.componentId===c.id)?.chain+' · '+c.label.replace(/ · .$/,''):shortComponentLabel(c.label)}</option>)}
+                      </select>
+                      <button type="button" aria-label={'Solo '+cand.label} onClick={()=>scene.solo(current.id)}>Solo</button>
+                    </div>}
                     {expanded && (
                       <div className="component-list">
                         {comps.map((comp) => {
@@ -435,7 +455,7 @@ export const AntibodiesPane: React.FC<AntibodiesPaneProps> = ({
                             >
                               <span className="kind-tag">{comp.kind}</span>
                               <span className="flex-1 min-w-0 truncate">
-                                {shortComponentLabel(comp.label)}
+                                {scene?.observed?project.structures.find(s=>s.componentId===comp.id)?.chain+' · '+comp.label.replace(/ · .$/,''):shortComponentLabel(comp.label)}
                               </span>
                               <span className="text-[11px] text-[var(--secondary)] tabular-nums">
                                 {comp.sequence.length}

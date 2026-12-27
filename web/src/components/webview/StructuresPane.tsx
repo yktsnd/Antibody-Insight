@@ -44,6 +44,7 @@ import {chemistry,type Feature} from '../../domain/chemistry';
 import {ChemistryPicker,type ChemistryView} from '../../ChemistryPicker';
 
 interface StructuresPaneProps {
+  focusLink?:string;
   referencePartner?:string;
   chemistryView:ChemistryView;
   onFeatures:(features:Feature[])=>void;
@@ -149,7 +150,7 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
   captureRef,
   project,
   component,
-  referencePartner, compareComponent, editableComparison=false, atlasComparison=false,layers=emptyLayers,
+  focusLink,referencePartner, compareComponent, editableComparison=false, atlasComparison=false,layers=emptyLayers,
   position, rangeAnchor,
   scheme,
   theme,
@@ -171,8 +172,8 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
     if (overlayView) onOverlayChange({...overlayView,...patch});
   };
 
-  const [showMutations, setShowMutations] = useState(!atlasComparison);
-  useEffect(()=>{setShowMutations(!atlasComparison)},[atlasComparison,component.id,compareComponent?.id]);
+  const [showMutations, setShowMutations] = useState(false);
+  useEffect(()=>{setShowMutations(false)},[atlasComparison,component.id,compareComponent?.id]);
   const [assemblyVisible, setAssemblyVisible] = useState(true);
   const [contacts, setContacts] = useState<InterfaceContact[] | null>(null);
   const [surface,setSurface]=useState(false);
@@ -211,7 +212,7 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
 
   const primaryBinding = boundStructure(project.structures, component);
   const isAtlas = primaryBinding?.id.startsWith('atlas-') ?? false;
-  const chainControls = isAtlas || !!(showOverlay && compareComponent);
+  const chainControls = !!primaryBinding;
   const showAssembly = chainControls && assemblyVisible;
   const selectedOnly = chainControls && !showAssembly;
   useEffect(() => {
@@ -233,8 +234,8 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
     setContacts(null);
     setSelectedPartner('');
     setSelectedContact('');
-    if(!isAtlas)setColorMode('default');
-    setAssemblyVisible(!atlasComparison||(!showOverlay&&!layers.length));
+    setColorMode('default');
+    setAssemblyVisible(true);
   }, [primaryBinding?.id]);
 
   // Fetch PDB files
@@ -1036,15 +1037,12 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
       <div className="pane-heading">
         <h1 id="structuresTitle">
           Structures{' '}
-          {!isAtlas&&<small id="structureIdentity">
-            {primaryBinding
-              ? `${primaryBinding.label} · ${primaryBinding.chain}${
-                  primaryBinding.resolution ? ` · ${primaryBinding.resolution}` : ''
-                }`
-              : 'Unbound'}
+          {!primaryBinding&&<small id="structureIdentity">
+            Unbound
           </small>}
         </h1>
-        {primaryBinding && !isAtlas && (
+        {focusLink&&<a className="examples-link" href={focusLink} target={project.candidates.length>1?'_blank':undefined} rel="noreferrer">Focus view</a>}
+        {primaryBinding && (
           <button
             type="button"
             className="btn-ghost"
@@ -1058,10 +1056,10 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
           onExport={handleSavePng} exportLabel="Save structure PNG" disabled={!primaryPdbText} />
       </div>
 
-      {isAtlas&&<div className="scene-key" aria-label="Displayed models">
-          {primaryBinding&&<b style={{borderColor:sceneColors[0]}}>{primaryBinding.label} · {primaryBinding.chain}</b>}
+      {primaryBinding&&<div className="scene-key" aria-label="Displayed models">
+          {primaryBinding&&<b style={{borderColor:isAtlas?sceneColors[0]:candidateColor(primaryBinding.candidateId)}}>{primaryBinding.label} · {primaryBinding.chain}</b>}
           {referencePartner&&<b style={{borderColor:'#a658b2'}}>Plot partner · {referencePartner}{!showAssembly?' · hidden':colorMode!=='default'?' · property colors':''}</b>}
-          {showOverlay&&compareBinding&&<b style={{borderColor:sceneColors[1]}}>{compareBinding.label} · {compareBinding.chain}{superposition?.rmsd!=null?' · '+superposition.rmsd.toFixed(2)+' Å':''}{!superposition?' (no fit)':compLayout==='parallel'?' (split)':''}</b>}
+          {showOverlay&&compareBinding&&<b style={{borderColor:atlasComparison?sceneColors[1]:candidateColor(compareBinding.candidateId)}}>{compareBinding.label} · {compareBinding.chain}{superposition?.rmsd!=null?' · '+superposition.rmsd.toFixed(2)+' Å':''}{!superposition?' (no fit)':compLayout==='parallel'?' (split)':''}</b>}
           {layers.map(l=><b key={l.id} style={{borderColor:l.color}} title={l.count+' pairs · RMSD '+l.rmsd+' Å'+(l.unique?'':' · One of multiple alignments')}>{l.label} · {l.chain} · {l.rmsd.toFixed(2)} Å{l.unique?'':' · ambiguous fit'}</b>)}
         </div>}
       {/* Single Compact Structure Controls Strip */}
@@ -1097,7 +1095,7 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
             setColorMode(next);
           }}
         >
-          <option value="default">{isAtlas?'Default':'Candidate'}</option>
+          <option value="default">Default</option>
           <option value="hydropathy">Hydropathy (KD)</option>
           <option value="bfactor" disabled={!atomBFactors.size}>B field</option>
           <option value="sap" disabled={!analysisMapping}>SAP</option>
@@ -1166,14 +1164,14 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
         </select>}
 
 
-        {compareBinding && (!atlasComparison||editableComparison) && (
+        {compareBinding && (
           <button
             type="button"
             aria-pressed={showOverlay}
             onClick={onToggleOverlay}
             title={`Superpose ${compareBinding.label} onto ${primaryBinding?.label ?? 'primary'}`}
           >
-            {editableComparison?(showOverlay?'Hide overlays':'Show overlays'):'Overlay'}
+            {showOverlay?'Hide overlay':'Overlay'}
           </button>
         )}
       </div>
@@ -1286,12 +1284,11 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
       {/* 3Dmol Viewer Canvas Container */}
       <div id="structureViewport">
         <div className="mol-box">
-          {primaryBinding && primaryPdbText && !isAtlas && (
+          {primaryBinding && primaryPdbText && (
             <div className="mol-label-overlay">
               <span className="swatch" style={{ background: isAtlas ? sceneColors[0] : candidateColor(primaryBinding.candidateId) }} />{' '}
               {primaryBinding.label} · {primaryBinding.chain}
               {primaryBinding.resolution ? ` · ${primaryBinding.resolution}` : ''}
-              {isAtlas && showAssembly ? ` · ${parsedPrimary?.chains.length ?? 0} protein chains` : ''}
               <span
                 className="inline-block ml-1 px-1 rounded text-[9px] font-bold tracking-wide"
                 title={structureOriginLabel(primaryBinding)}
@@ -1307,7 +1304,7 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
           )}
 
           {/* Floating RMSD chip (top-right) when overlay is active */}
-          {!isAtlas && showOverlay && superposition && superposition.rmsd !== null && (
+          {showOverlay && superposition && superposition.rmsd !== null && (
             <div
               className="mol-coord-pill"
               style={{ left: 'auto', right: 8, bottom: 'auto', top: 8 }}
@@ -1381,9 +1378,7 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
             <div className="structure-empty" role="status">No coordinates for chain {primaryBinding.chain}</div>
           ) : (
             <div key="molecule-canvas" ref={primaryDivRef} id="molecule" className="mol-canvas"
-              role="img" aria-label={chainControls
-                ? `${primaryBinding.label}, ${showAssembly ? 'all protein chains' : 'selected chain'}; selected PDB chain ${primaryBinding.chain}`
-                : `${primaryBinding.label}, chain ${primaryBinding.chain}`} />
+              role="img" aria-label={`${primaryBinding.label}, ${showAssembly ? 'all protein chains' : 'selected chain'}; selected PDB chain ${primaryBinding.chain}`} />
           )}
         </div>
 

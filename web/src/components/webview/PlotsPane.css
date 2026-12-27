@@ -196,3 +196,5 @@
   .reference-plots .tap-five button { min-height: 42px; }
   .reference-plots .market-plot svg { max-height: 220px; }
 }
+
+.plot-mode-switch{flex-wrap:wrap;max-width:100%}

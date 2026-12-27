@@ -112,6 +112,7 @@ function getAaColorClass(aa: string, mode: AaColorMode, isCdr: boolean): string 
 
 import {ChemistryPicker,type ChemistryView} from '../../ChemistryPicker';
 interface SequencesPaneProps {
+  differences?:React.ReactNode;
   chemistryView?:ChemistryView;
   project: ProjectDataset;
   component: SequenceComponent;
@@ -142,7 +143,7 @@ interface SequencesPaneProps {
 export const SequencesPane: React.FC<SequencesPaneProps> = ({
   project,
   component,
-  compareComponent,layerIds,
+  compareComponent,layerIds,differences,
   position,
   scheme,
   theme = 'light',
@@ -175,7 +176,7 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
   const [stackMode, setStackMode] = useState(false);
   const [propPh, setPropPh] = useState(7.4);
   const [primerSeq, setPrimerSeq] = useState('GAATTCGCCACCATGGACTGG');
-  const [wrap,setWrap]=useState(false);
+  const [wrap,setWrap]=useState(true);
   const [zoomChunk, setZoomChunk] = useState<number>(() =>
     typeof window !== 'undefined' && window.innerWidth <= 640 ? 20 : 30
   );
@@ -576,7 +577,7 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
   };
 
 
-  const continuous=isAtlas&&!wrap;
+  const continuous=!wrap;
   const rowSize=continuous?Math.max(1,basePositions.length):zoomChunk;
   const sequenceRows = useMemo(() => {
     const seq = component.sequence.toUpperCase();
@@ -652,6 +653,7 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
             {queryTrackName} · {component.label} ({component.sequence.length})
           </small>
         </h1>
+        {differences}
         {!isAtlas && onOpenInDesign && <button
           type="button"
           className="btn-ghost"
@@ -662,7 +664,7 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
         <button type="button" className="btn-ghost" title="Export the active sequence only" onClick={handleSaveSvg}>
           SVG
         </button>
-        {isAtlas&&<button onClick={()=>setWrap(!wrap)} aria-pressed={wrap}>Wrap</button>}
+        <button onClick={()=>setWrap(!wrap)} aria-pressed={wrap}>Wrap</button>
         <PaneActions id="sequences" isMaximized={isMaximized} onToggleMaximize={onToggleMaximize}
           onExport={handleSaveFasta} exportLabel="Save active sequence FASTA" disabled={!component.sequence} />
       </div>
@@ -848,7 +850,7 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
         )}
 
         <div className="seg-group sequence-view-tools">
-          {!isAtlas && ((component.kind === 'AA' && (component.sequence.length >= 70 || componentFeatures.length > 0)) ||
+          {(!isAtlas||domainBands.length>0) && ((component.kind === 'AA' && (component.sequence.length >= 70 || componentFeatures.length > 0)) ||
             (component.kind === 'DNA' && (componentFeatures.length > 0 || restrictionHits.length > 0))) && (
             <button
               type="button"
@@ -943,7 +945,7 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
               <option value="hydropathy">Water-repelling</option>
               <option value="charge">Charge</option>
             </select>
-            {(isAtlas||showDomains) && domainBands.length > 0 && (
+            {showDomains && domainBands.length > 0 && (
               <>
                 <NumberingSwitch scheme={scheme} change={onChangeScheme}/>
                 <div className="seg-group" role="group" aria-label="Antibody regions">

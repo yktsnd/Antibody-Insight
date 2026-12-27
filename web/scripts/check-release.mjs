@@ -36,7 +36,10 @@ const hits=await a.locator('#numberingPanel .region-tab').evaluateAll(els=>els.m
 console.log(hits);assert.equal(hits.filter(Boolean).length,7);
 checks.push('public comparison, mobile region navigation');
 await a.setViewportSize({width:1366,height:768});
-await a.locator('button[title^="Superpose "]').click();
+const overlay=a.locator('button[title^="Superpose "]');
+assert.equal(await overlay.getAttribute('aria-pressed'),'true');
+await overlay.click();assert.equal(await overlay.getAttribute('aria-pressed'),'false');
+await overlay.click();
 const fit=a.locator('#fitSummary').filter({hasText:'211 pairs'});
 await fit.waitFor();
 for(const name of ['Selected chain','All chains','Fit all','Split']){

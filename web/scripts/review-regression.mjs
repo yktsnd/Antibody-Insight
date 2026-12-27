@@ -34,7 +34,7 @@ await check('seven',async()=>{
  const t=await body();assert(t.includes('IMGT 28')&&t.includes('H:27')&&t.includes('H+L · 46')&&t.includes('P35'),t.slice(-600));
 });
 await check('metrics',async()=>{
- await load('1DQJ.pdb');await a.locator('select:visible').first().selectOption({index:1});await click('US properties');
+ await load('1DQJ.pdb');await a.getByLabel('Active sequence',{exact:true}).selectOption({index:1});await click('US properties');
  const select=a.getByLabel('Reference metric',{exact:true});
  const result=[];
  for(let i=0;i<15;i++){

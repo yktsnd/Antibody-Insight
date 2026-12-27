@@ -204,7 +204,7 @@ export function PdbPanel({project,active,position,open,visible,scheme,editable=f
 export function DifferenceMap({active,other,position,select,close}:{close:()=>void;
   active:SequenceComponent;other?:SequenceComponent;position:number;select:(n:number)=>void
 }){
-  const alignment=useMemo(()=>alignSequences(active,other?[other]:[],'imgt',true),[active,other]);
+  const alignment=useMemo(()=>alignSequences(active,other?[other]:[],'imgt',active.id.startsWith('atlas-')),[active,other]);
   const track=alignment.tracks[1];
   const rows=[...alignment.diffColumns];
   const [page,setPage]=useState(0);
@@ -215,7 +215,7 @@ export function DifferenceMap({active,other,position,select,close}:{close:()=>vo
     <button className="diff-close" aria-label="Close differences" onClick={close}>×</button>
     <h3>Differences · {rows.length}</h3>
     {!track || !other ? <p>{alignment.error || 'Choose a matching chain in Sequences.'}</p> : <>
-      <p>{active.label} ↔ {other.label} · Observed positions</p>
+      <p>{active.label} ↔ {other.label} · Sequence positions</p>
       {!track.unique && <p role="status">One of multiple alignments.</p>}
       <div className="diff-cells">{rows.slice(first,first+size).map(i=>{
         const a=alignment.tracks[0].positions[i], b=track.positions[i];
