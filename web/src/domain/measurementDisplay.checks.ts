@@ -177,3 +177,12 @@ test('Legacy recovery requires unique evidence, retains original',()=>{
  assert.equal(copy.components.length,p.components.length-1);
  assert.equal(JSON.stringify(p),baseline);
 });
+
+test('Desktop timestamps and uncertainty survive CSV review',()=>{
+ const id=project.candidates[0].id;
+ const csv='candidate,metric,value,unit,kind,event_time,error_type,error,n,statistic\n'+id+',Signal,2,AU,Measured,2026-01-01,SD,1.2,3,mean';
+ const r=parseMeasurementDelimitedTextDetailed(csv,project.candidates).rows[0];
+ assert.equal(r.sd,1.2);assert.equal(r.kind,'EXP');assert.equal(r.eventTime,'2026-01-01');
+ assert.match(measurementCsv({...project,measurements:[{...r,id:'1'}]}),/2026-01-01/);
+ assert.equal(parseMeasurementDelimitedTextDetailed(csv.replace('SD','unknown'),project.candidates).rows.length,0);
+});

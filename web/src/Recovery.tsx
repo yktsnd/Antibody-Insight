@@ -32,7 +32,7 @@ export function Recovery({project:p,onCopy,ready}:{project:ProjectDataset;onCopy
         {matches.map(({row,proposed,reason})=><label key={row.id}>
           <input type="checkbox" disabled={!proposed} checked={ids.has(row.id)} onChange={()=>toggle(row.id)}/>
           {name(row.candidateId)} · {row.metric} · {row.value} {row.unit} · {row.kind} · {row.conditions} {row.source}
-          {proposed&&<strong> → {name(proposed.candidateId)} · {proposed.metric} · {proposed.value} {proposed.unit}</strong>}
+          {proposed&&<strong> → {name(proposed.candidateId)} · {proposed.metric} · {proposed.value} {proposed.unit} {proposed.eventTime} {proposed.sd!=null&&' SD '+proposed.sd} {proposed.sem!=null&&' SEM '+proposed.sem}</strong>}
           <small> {reason} · {row.id}</small></label>)}
       </>}
       {error&&<p role="alert">{error}</p>}

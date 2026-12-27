@@ -1064,6 +1064,7 @@ export interface ParsedMeasurementRow {
   sample?: string;
   conditions?: string;
   source?: string;
+  eventTime?: string;
   replicateSet?: string;
   statistic?: string;
   n?: number;
@@ -1139,6 +1140,9 @@ export function parseMeasurementDelimitedTextDetailed(
   const idxKind=unique('kind','type');
   if([idxCand,idxMetric,idxValue,idxUnit,idxKind].includes(-2)||new Set(headers).size!==headers.length)
     return {rows:[],skippedRows:table.length-1,error:'Conflicting CSV columns. Keep one candidate, metric, value, unit and kind column each. Rename or remove competing aliases (id, name, assay, score, type).'};
+  const idxTime=previous?-1:unique('event_time','event time');
+  const idxError=previous?-1:unique('error');
+  const idxErrorType=previous?-1:unique('error_type','error type');
   const idxSample=unique('sample','sample id','sample_id','sample name');
   const idxCond=unique('condition','conditions','assay conditions');
   const idxSrc=unique('source','source name','data source');
@@ -1147,7 +1151,7 @@ export function parseMeasurementDelimitedTextDetailed(
   const idxN=unique('n','count');
   const idxSd=unique('sd','standard deviation');
   const idxSem=unique('sem','standard error');
-  if([idxSample,idxCond,idxSrc,idxReplicateSet,idxStatistic,idxN,idxSd,idxSem].includes(-2))
+  if([idxTime,idxError,idxErrorType,idxSample,idxCond,idxSrc,idxReplicateSet,idxStatistic,idxN,idxSd,idxSem].includes(-2))
     return {rows:[],skippedRows:table.length-1,error:'Conflicting measurement metadata columns. Keep one column per field.'};
   if (idxCand < 0 || idxMetric < 0 || idxValue < 0) {
     return {
@@ -1159,7 +1163,7 @@ export function parseMeasurementDelimitedTextDetailed(
 
   const out: ParsedMeasurementRow[] = [];
   const rejected:number[]=[],recordNumbers:number[]=[];
-  const used=new Set([idxCand,idxMetric,idxValue,idxUnit,idxKind,idxSample,idxCond,idxSrc,idxReplicateSet,idxStatistic,idxN,idxSd,idxSem]);
+  const used=new Set([idxCand,idxMetric,idxValue,idxUnit,idxKind,idxTime,idxError,idxErrorType,idxSample,idxCond,idxSrc,idxReplicateSet,idxStatistic,idxN,idxSd,idxSem]);
   const ignored=headers.filter((_,i)=>!used.has(i));
 
   const parseOptionalNumber = (raw: string | undefined, integer = false): number | undefined | null => {
@@ -1201,14 +1205,20 @@ export function parseMeasurementDelimitedTextDetailed(
     }
     const matched = matches[0];
 
-    const rawKind = (idxKind >= 0 ? cols[idxKind] : 'EXP').toUpperCase();
+    const label = (idxKind >= 0 ? cols[idxKind] : 'EXP').toUpperCase();
+    const rawKind = label==='MEASURED'?'EXP':label;
     if (!['EXP', 'REF', 'CALC', 'EXT'].includes(rawKind)) {
       rejected.push(i+1);
       continue;
     }
     const n = parseOptionalNumber(idxN >= 0 ? cols[idxN] : undefined, true);
-    const sd = parseOptionalNumber(idxSd >= 0 ? cols[idxSd] : undefined);
-    const sem = parseOptionalNumber(idxSem >= 0 ? cols[idxSem] : undefined);
+    const type=cols[idxErrorType]?.toUpperCase()??'';
+    const error=cols[idxError]??'';
+    if((error||type)&&(!error||!['SD','SEM'].includes(type)||cols[type==='SD'?idxSd:idxSem])){
+      rejected.push(i+1);continue;
+    }
+    const sd=parseOptionalNumber(type==='SD'?error:cols[idxSd]);
+    const sem=parseOptionalNumber(type==='SEM'?error:cols[idxSem]);
     if (n === null || sd === null || sem === null) {
       rejected.push(i+1);
       continue;
@@ -1217,6 +1227,7 @@ export function parseMeasurementDelimitedTextDetailed(
     recordNumbers.push(i+1);
     out.push({
       candidateId: matched.id,
+      eventTime:cols[idxTime]||undefined,
       metric: rawMetric,
       value: numVal,
       unit: idxUnit >= 0 ? cols[idxUnit] ?? '' : '',

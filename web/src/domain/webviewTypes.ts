@@ -49,6 +49,7 @@ export interface MeasurementObservation {
   sample?: string;
   conditions?: string;
   source?: string;
+  eventTime?: string;
   replicateSet?: string;
   statistic?: string;
   n?: number;

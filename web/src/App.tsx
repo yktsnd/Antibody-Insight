@@ -1,3 +1,4 @@
+import {populatedProject} from './domain/webviewData';
 import {Recovery} from './Recovery';
 import { encodeView, decodeView, viewLimit } from './domain/sharedView';
 import { observationPng, type PanelCapture } from './domain/observationCard';
@@ -87,7 +88,7 @@ function loadSavedProject(): ProjectDataset {
     const raw = exampleOnly ? null : localStorage.getItem(PROJECT_STORAGE_KEY);
     if (raw) {
       const parsed: unknown = JSON.parse(raw);
-      if (isProjectDataset(parsed)) return normalizeStructureOrigins(parsed);
+      if (isProjectDataset(parsed)) return populatedProject(normalizeStructureOrigins(parsed));
     }
   } catch {
     // ignore storage errors
@@ -185,8 +186,11 @@ function Workbench({pair,open,back}:{pair?:ProjectDataset;open?:(p:ProjectDatase
   const [splitHeightPct, setSplitHeightPct] = useState(initialPrefs.splitHeightPct);
   const [tab, setTab] = useState<WorkspaceTab>('project');
 
-  const [project, setProject] = useState<ProjectDataset>(() => pair ? pair : synthetic ? createSyntheticExampleProject() : readOnly ? createPublicMaturationProject() : loadSavedProject());
+  const [project, storeProject] = useState<ProjectDataset>(() => pair ? pair : synthetic ? createSyntheticExampleProject() : readOnly ? createPublicMaturationProject() : loadSavedProject());
   const [structureContext, setStructureContext] = useState('');
+  const setProject:React.Dispatch<React.SetStateAction<ProjectDataset>>=React.useCallback(next=>{
+    storeProject(p=>populatedProject(typeof next==='function'?next(p):next));
+  },[]);
   const [storage, setStorage] = useState<'saving' | 'saved' | 'failed'>('saving');
   const shortcuts = useRef<HTMLDialogElement>(null);
   const [missingCopy, setMissingCopy] = useState(false);
@@ -481,7 +485,7 @@ function Workbench({pair,open,back}:{pair?:ProjectDataset;open?:(p:ProjectDatase
   }, [activeComponent, position, scheme, project]);
 
   const loadProjectDataset = (next: ProjectDataset, view?: WorkspaceSelection) => {
-    next = normalizeStructureOrigins(next);
+    next = populatedProject(normalizeStructureOrigins(next));
     datasetOpened.current = true;
     setProject(next);
     applyProjectView(next,view);
@@ -770,7 +774,8 @@ function Workbench({pair,open,back}:{pair?:ProjectDataset;open?:(p:ProjectDatase
   };
 
   const handleExportFasta = () => {
-    const fasta = project.components
+    if(!project.components.some(c=>c.sequence)){setStatusMessage('No sequences to export');return}
+    const fasta = project.components.filter(c=>c.sequence)
       .map((c) => {
         const cand = project.candidates.find((x) => x.id === c.candidateId);
         return formatFasta(`${cand?.label ?? c.candidateId} | ${c.label}`, c.sequence, c.kind);
@@ -971,7 +976,7 @@ function Workbench({pair,open,back}:{pair?:ProjectDataset;open?:(p:ProjectDatase
     const parsedResult = parseMeasurementDelimitedTextDetailed(text, project.candidates);
     const parsed = parsedResult.rows;
     if (!parsed.length) {
-      window.alert(parsedResult.error ?? 'No matching rows. Check candidate IDs, units and numeric values.');
+      window.alert(parsedResult.error ?? 'No matching rows. Check candidate IDs, numeric values, SD/SEM and kind (Measured, EXP, REF, CALC or EXT).');
       return false;
     }
     const fingerprint=(row:typeof parsed[number])=>JSON.stringify(Object.entries(row)
@@ -984,6 +989,8 @@ function Workbench({pair,open,back}:{pair?:ProjectDataset;open?:(p:ProjectDatase
       seen.add(key);
     }
     const warnings=[
+      parsed.some(r=>r.sd!=null&&r.sem!=null&&r.n!=null&&Math.abs(r.sd/Math.sqrt(r.n)-r.sem)>1e-6)?
+        'SD and SEM differ from the usual SD / √n relation. Check the uncertainty method. Both values will be preserved.':'',
       parsedResult.ignored?.length?'Columns not imported: '+parsedResult.ignored.join(', '):'',
       parsedResult.skippedRows?'Excluded CSV records (header = 1): '+parsedResult.rejected?.join(', '):'',
       repeats?repeats+' possible duplicate(s). Continue only for independent readings.':'',

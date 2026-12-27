@@ -77,7 +77,7 @@ export const LibraryWorkspace: React.FC<LibraryWorkspaceProps> = ({
   }, [parts, search, categoryFilter]);
 
   const activePart = useMemo(
-    () => parts.find((p) => p.id === selectedId) ?? filteredParts[0] ?? null,
+    () => filteredParts.find((p) => p.id === selectedId) ?? filteredParts[0] ?? null,
     [parts, selectedId, filteredParts]
   );
 
@@ -98,7 +98,7 @@ export const LibraryWorkspace: React.FC<LibraryWorkspaceProps> = ({
 
   const compatibleCompareComponents = useMemo(() => {
     if (!activePart) return [];
-    return project.components.filter((c) => c.kind === activePart.kind);
+    return project.components.filter((c) => c.sequence.length>0 && c.kind === activePart.kind);
   }, [project.components, activePart]);
 
   React.useEffect(() => {

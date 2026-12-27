@@ -638,7 +638,7 @@ export const WebViewDialogs: React.FC<WebViewDialogsProps> = ({
                               m.statistic || 'Reported', `n=${m.n ?? 'unknown'}`,
                               m.sd !== undefined && `SD ${m.sd}`, m.sem !== undefined && `SEM ${m.sem}`,
                             ].filter(Boolean).join(' · ')}
-                            <div className="text-[var(--secondary)]">{[m.sample, m.replicateSet].filter(Boolean).join(' · ')}</div>
+                            <div className="text-[var(--secondary)]">{[m.sample, m.eventTime, m.replicateSet].filter(Boolean).join(' · ')}</div>
                           </td>
                           <td className="p-1.5">
                             <span className={`provenance ${m.kind}`}>{m.kind}</span>
