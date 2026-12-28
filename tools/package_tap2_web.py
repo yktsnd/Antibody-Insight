@@ -1,4 +1,4 @@
-"""Package the optional model runner with a tested, built local site, without dependencies."""
+"""Package the shared browser workspace and loopback launcher."""
 from pathlib import Path
 import argparse
 import zipfile
@@ -13,13 +13,13 @@ def main():
     site = args.site.resolve()
     if site not in {root / "build/tap-web", root / "web/dist"}:
         parser.error("Supply build/tap-web or web/dist")
-    if not (site / "index.html").is_file() or not any(
-        b"tap-model-token" in path.read_bytes() for path in (site / "assets").glob("index-*.js")
+    if not (site / "index.html").is_file() or b'src="/assets/' not in (site / "index.html").read_bytes() or not any(
+        b"Calculate TAP-2 from this model" in path.read_bytes() for path in (site / "assets").glob("index-*.js")
     ):
         parser.error("Build Local Web with the model controls first.")
     items = {name: root / name for name in (
         "LICENSE", "THIRD_PARTY.md", "Start-TAP2.cmd", "docs/tap2-local.md",
-        "tools/tap2_model.py", "tools/tap2_web.py", "web/THIRD_PARTY.md",
+        "tools/tap2_web.py", "web/THIRD_PARTY.md",
     )}
     items["web/Immunum-LICENSE.txt"] = root / "web/src/vendor/immunum/LICENSE"
     for path in site.rglob("*"):
