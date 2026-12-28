@@ -8,7 +8,7 @@
 
 <p align="center"><strong>Explore antibodies. From sequence to structure.</strong></p>
 <p align="center"><a href="https://yktsnd.github.io/Antibody-Insight/"><strong>▶ Try the Web demo</strong></a> · <a href="https://yktsnd.github.io/Antibody-Insight/?example=compare&amp;plot=tap2">TAP-2 comparison</a> · <a href="https://github.com/yktsnd/Antibody-Insight/releases/download/v2026.12.27.4/AntibodyInsight-Windows-x64.zip"><strong>Windows x64 ↓</strong></a></p>
-<p align="center"><a href="docs/tap2-local.md">Calculate TAP-2 locally · setup</a> · <a href="https://github.com/yktsnd/Antibody-Insight/releases/download/v2026.12.27.4/AntibodyInsight-TAP2-Local-Web.zip">TAP-2 Local Web ZIP ↓</a></p>
+<p align="center"><a href="docs/tap2-local.md">Calculate TAP-2 on this device</a></p>
 <p align="center">
   <a href="https://github.com/yktsnd/Antibody-Insight/actions/workflows/web.yml"><img alt="Web UI CI" src="https://github.com/yktsnd/Antibody-Insight/actions/workflows/web.yml/badge.svg?branch=main"></a>
   <a href="#web"><img alt="Web • Node 24" src="https://img.shields.io/badge/Web-Node_24-007968"></a>
@@ -45,7 +45,7 @@ C098 and C099 land on **46 amino acids** in the TAP-2 distribution. Click either
 
 ![Web workspace with C099 I27 aligned to C098 F27, a TAP-2 distribution and a 3D overlay](docs/assets/comparison.png)
 
-TAP-2 compares 664 clinical-stage Fvs. Web calculates total CDR length for compatible VH/VL pairs. PSH, PPC, PNC and SFvCSP are published references. A percentile cannot establish efficacy.
+TAP-2 compares 664 clinical-stage Fvs. Web calculates total CDR length for compatible VH/VL pairs. For a compatible existing ABodyBuilder2 model, all three workspaces also calculate PSH, PPC, PNC and SFvCSP locally. A percentile cannot establish efficacy.
 
 </details>
 
@@ -53,7 +53,7 @@ TAP-2 compares 664 clinical-stage Fvs. Web calculates total CDR length for compa
 
 [US, EU & Japan products](https://yktsnd.github.io/Antibody-Insight/?market=1) · [15 US reference distributions](https://yktsnd.github.io/Antibody-Insight/?market=properties) · [PDB 1MLC](https://yktsnd.github.io/Antibody-Insight/?pdb=1MLC)
 
-Open a public PDB ID or drop a single .pdb for a temporary preview. For private projects, use local Web or Windows. For entries outside the ten examples, the browser requests the public ID from RCSB or PDBe.
+Open a public PDB ID or drop a single .pdb for a temporary preview. Choose **Edit copy** to keep a project in this browser. Back it up as JSON. For entries outside the ten examples, the browser requests the public ID from RCSB or PDBe.
 
 <details>
 <summary>Run locally · Node.js 24</summary>
@@ -72,7 +72,7 @@ Open the [TAP-2 example](http://127.0.0.1:3000/?example=compare&plot=tap2) or [M
 
 ## Windows
 
-Windows now opens the same four panes as local Web. Choose **Desktop projects · .ais** for Excel, SnapGene and existing projects. In a desktop project, use **Menu → Explore selected structure** to inspect a mapped residue in the new workspace.
+Windows now opens the same four panes as local Web. Use **Import** for single-sheet Excel templates and SnapGene DNA records. Choose **Desktop projects · .ais** for native projects. In a desktop project, use **Menu → Explore selected structure** to inspect a mapped residue in the new workspace.
 
 [Windows x64 (ZIP)](https://github.com/yktsnd/Antibody-Insight/releases/download/v2026.12.27.4/AntibodyInsight-Windows-x64.zip) · [Releases / SHA-256](https://github.com/yktsnd/Antibody-Insight/releases/tag/v2026.12.27.4)
 

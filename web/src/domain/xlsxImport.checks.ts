@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { deflateRawSync } from 'node:zlib';
-import { xlsxToCsv } from './xlsxImport';
+import { xlsxToCsv as nativeRead } from './xlsxImport';
+const edge=(globalThis as typeof globalThis & {readInEdge?:typeof nativeRead}).readInEdge;
+const xlsxToCsv=edge??nativeRead;
+
 
 // Synthetic OOXML packages cover ZIP integrity and explicit worksheet values.
 function crc32(bytes: Buffer): number {
@@ -51,7 +54,7 @@ test('rejects invalid and duplicate ZIP entries before parsing XML', async () =>
   await assert.rejects(xlsxToCsv(archive([['../escape', 'a']])), /Invalid/);
 });
 
-const browserXml = { skip: typeof DOMParser === 'undefined' ? 'Browser DOMParser required' : false };
+const browserXml = { skip: !edge && typeof DOMParser === 'undefined' ? 'Browser DOMParser required' : false };
 test('reads shared and inline strings, quoted text and numeric zero', browserXml, async () => {
   for (const compressed of [true, false]) {
     assert.equal(await xlsxToCsv(archive(packageParts(rows), compressed)), '"candidate","value"\r\n"A, ""B""","0"');

@@ -8,7 +8,7 @@
 
 <p align="center"><strong>抗体を、配列から立体構造まで。</strong></p>
 <p align="center"><a href="https://yktsnd.github.io/Antibody-Insight/"><strong>▶ Web版を試す</strong></a> · <a href="https://yktsnd.github.io/Antibody-Insight/?example=compare&amp;plot=tap2">TAP-2比較</a> · <a href="https://github.com/yktsnd/Antibody-Insight/releases/download/v2026.12.27.4/AntibodyInsight-Windows-x64.zip"><strong>Windows版 ↓</strong></a></p>
-<p align="center"><a href="../tap2-local.md">既存モデルのTAP-2計算・セットアップ</a> · <a href="https://github.com/yktsnd/Antibody-Insight/releases/download/v2026.12.27.4/AntibodyInsight-TAP2-Local-Web.zip">TAP-2 Local Web ZIP ↓</a></p>
+<p align="center"><a href="../tap2-local.md">端末内でTAP-2を計算</a></p>
 <p align="center">
   <a href="https://github.com/yktsnd/Antibody-Insight/actions/workflows/web.yml"><img alt="Web UI CI" src="https://github.com/yktsnd/Antibody-Insight/actions/workflows/web.yml/badge.svg?branch=main"></a>
   <a href="#web"><img alt="Web • Node 24" src="https://img.shields.io/badge/Web-Node_24-007968"></a>
@@ -45,7 +45,7 @@ TAP-2の分布で、C098とC099はどちらも**総CDR長46残基**に重なり�
 
 ![同じ画面でTAP-2の分布、重鎖27番のFとI、構造の重ね合わせを確認](../assets/comparison.png)
 
-TAP-2の参照集団は臨床開発段階の664件のFvです。Web版では対応するVH/VLペアから総CDR長を計算します。PSH・PPC・PNC・SFvCSPは既報の参照値です。順位から薬効は判断できません。
+TAP-2の参照集団は臨床開発段階の664件のFvです。Web版では対応するVH/VLペアから総CDR長を計算します。対応する既存のABodyBuilder2モデルを開くと、3版ともPSH・PPC・PNC・SFvCSPも端末内で計算できます。順位から薬効は判断できません。
 
 </details>
 
@@ -53,7 +53,7 @@ TAP-2の参照集団は臨床開発段階の664件のFvです。Web版では対�
 
 [米国・EU・日本の抗体医薬品](https://yktsnd.github.io/Antibody-Insight/?market=1) · [米国の参照分布15指標](https://yktsnd.github.io/Antibody-Insight/?market=properties) · [PDB 1MLC](https://yktsnd.github.io/Antibody-Insight/?pdb=1MLC)
 
-公開PDB IDを入力するか、手元の .pdb を1件ドロップして一時表示できます。非公開の案件にはローカルWeb版かWindows版をお使いください。 同梱10例以外の構造を開くと、ブラウザーが公開PDB IDをRCSBまたはPDBeに送ります。
+公開PDB IDを入力するか、手元の .pdb を1件ドロップして一時表示できます。**Edit copy** でこのブラウザーに保存できます。バックアップにはJSONを使います。 同梱10例以外の構造を開くと、ブラウザーが公開PDB IDをRCSBまたはPDBeに送ります。
 
 <details>
 <summary>ローカルで起動 · Node.js 24</summary>
@@ -72,7 +72,7 @@ npm run dev -- --host 127.0.0.1 --strictPort
 
 ## Windows
 
-Windows版もローカルWeb版と同じ4ペインで起動します。Excel・SnapGene・既存案件は **Desktop projects · .ais** から。案件の **Menu → Explore selected structure** で、選択中の構造と対応する残基を新画面で確認できます。
+Windows版もローカルWeb版と同じ4ペインで起動します。単一シートのExcelテンプレートとSnapGeneのDNAファイルは **Import** から、既存の .ais 案件は **Desktop projects · .ais** から開きます。案件の **Menu → Explore selected structure** で、選択中の構造と対応する残基を新画面で確認できます。
 
 [Windows版 (x64 ZIP)](https://github.com/yktsnd/Antibody-Insight/releases/download/v2026.12.27.4/AntibodyInsight-Windows-x64.zip) · [Releases / SHA-256](https://github.com/yktsnd/Antibody-Insight/releases/tag/v2026.12.27.4)
 

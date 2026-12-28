@@ -2,7 +2,7 @@
 
 [Home](../README.md) · [日本語](ja/features.md) · [Web examples](structure-examples.md) · [Windows guide](desktop-guide.md) · [Roadmap](roadmap.md)
 
-**Web** and **Local Web** controls are also built into Windows. Local Web adds editing. For **Windows** rows, choose **Desktop projects · .ais**. To bring a mapped site back, use **Menu → Explore selected structure**. Each row shows one route. On a phone, switch panes with the bottom tabs. Controls depend on the selected data.
+**Web** and **Local Web** controls are also built into Windows. Examples open as read-only originals. Use Edit copy to work in this browser. For **Windows** rows, choose **Desktop projects · .ais**. To bring a mapped site back, use **Menu → Explore selected structure**. Each row shows one route. On a phone, switch panes with the bottom tabs. Controls depend on the selected data.
 
 ## Explore an example
 
@@ -52,9 +52,9 @@ Open **Antibodies** to filter candidates, choose **Columns**, inspect **Values**
 
 | Task | Edition | Route |
 |---|---|---|
-| Edit a copy of an example | Local Web | Edit copy → Import |
-| Recover an exported project | Local Web | Open project → JSON |
-| Sequences and measurements | Local Web | My workspace → Import → FASTA / GenBank / CSV |
+| Edit a copy of an example | Web | Edit copy → Import |
+| Recover an exported project | Web | Open project → JSON |
+| Sequences and measurements | Web | My workspace → Import → FASTA / GenBank / .dna / CSV / XLSX |
 | SnapGene, Excel, FASTA or GenBank | Windows | Import → Choose file → Save reviewed records |
 | PDB and mmCIF files | Windows | Import → Choose file → .pdb / .cif |
 | Components and recorded ADC details | Windows | Antibodies → candidate → ⓘ |
@@ -78,7 +78,7 @@ Open **Antibodies** to filter candidates, choose **Columns**, inspect **Values**
 |---|---|---|
 | Image with sources | Web | Save → Observation card |
 | Sequences, results or full data | Web | Save → FASTA / CSV / Export project JSON |
-| Restore a Web view | Local Web | Menu → Bookmarks & sharing → Save Web view / Open Web view |
+| Restore a Web view | Web | Menu → Bookmarks & sharing → Save Web view / Open Web view |
 | Bookmark or annotate a project | Windows | Menu → Bookmarks / Project note |
 | Share a desktop view | Windows | Share view → .aisnap → Restore view |
 | Export data or an image | Windows | Menu → Export FASTA / Results CSV / Observation card |
@@ -86,7 +86,7 @@ Open **Antibodies** to filter candidates, choose **Columns**, inspect **Values**
 ## What the data supports
 
 - **Mapping** · Up to six structures can be visible. Check the reference chain, fit count and any ambiguity warning. Missing coordinates stay missing. A contact indicates proximity. A motif flag alone cannot confirm a modification.
-- **References** · Web calculates total CDR length for compatible VH/VL pairs. The standard viewer uses published values for the other four metrics. [TAP-2 Local Web](tap2-local.md) calculates all five for an existing ABodyBuilder2 model. SAP is separate from PSH. US properties describe sequence-derived values for compatible variable domains.
+- **References** · Web calculates total CDR length for compatible VH/VL pairs. All three workspaces [calculate all five](tap2-local.md) for an existing compatible ABodyBuilder2 model. SAP is separate from PSH. US properties describe sequence-derived values for compatible variable domains.
 - **DNA** · Check annotations and translation before tracing a codon. The app cannot establish the original design software, signal peptide origin or marketed identity from an arbitrary sequence. Profile-dependent CAI and tAI require local reference data omitted from the Windows ZIP.
 - **Sharing** · Pair Web JSON with .aiview or desktop .ais with .aisnap. The matching project is required. Review notes and sequences before sharing. A dropped PDB preview disappears on reload.
 

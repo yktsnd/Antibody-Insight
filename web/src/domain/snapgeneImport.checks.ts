@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { snapgeneToGenbank } from './snapgeneImport';
+import { snapgeneToGenbank as nativeRead } from './snapgeneImport';
+const edge=(globalThis as typeof globalThis & {readInEdge?:typeof nativeRead}).readInEdge;
+const snapgeneToGenbank=edge??nativeRead;
+
 
 // Normal and boundary cases for local read-only import. XML cases run in a browser
 // with DOMParser. The fixture contains only synthetic, nonfunctional sequence.
@@ -33,7 +36,7 @@ test('rejects invalid cookies, truncated packets, duplicate DNA and invalid base
   await assert.rejects(snapgeneToGenbank(file(cookie, dna(), packet(10, encode('<!DOCTYPE Features><Features/>')))), /XML declaration/);
 });
 
-test('retains joined, reverse, origin-spanning features and source qualifiers', { skip: typeof DOMParser === 'undefined' }, async () => {
+test('retains joined, reverse, origin-spanning features and source qualifiers', { skip: !edge && typeof DOMParser === 'undefined' }, async () => {
   const features = '<Features><Feature name="Example" type="misc_feature" directionality="2">' +
     '<Segment range="13-3"/><Segment range="6-8"/><Q name="note"><V text="A &amp; B"/></Q>' +
     '</Feature></Features>';
@@ -43,7 +46,7 @@ test('retains joined, reverse, origin-spanning features and source qualifiers', 
   assert.match(result, /\/note="A & B"/);
 });
 
-test('rejects out-of-bounds annotations instead of clipping them', { skip: typeof DOMParser === 'undefined' }, async () => {
+test('rejects out-of-bounds annotations instead of clipping them', { skip: !edge && typeof DOMParser === 'undefined' }, async () => {
   const features = '<Features><Feature type="CDS"><Segment range="1-16"/></Feature></Features>';
   await assert.rejects(snapgeneToGenbank(file(cookie, dna(), packet(10, encode(features)))), /outside the sequence/);
 });

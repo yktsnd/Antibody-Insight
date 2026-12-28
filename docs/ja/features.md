@@ -48,9 +48,9 @@
 
 | 目的 | 版 | 操作 |
 |---|---|---|
-| 例を複製して編集 | Local Web | Edit copy → Import |
-| 書き出した案件を開く | Local Web | Open project → JSON |
-| 配列・測定表 | Local Web | My workspace → Import → FASTA / GenBank / CSV |
+| 例を複製して編集 | Web | Edit copy → Import |
+| 書き出した案件を開く | Web | Open project → JSON |
+| 配列・測定表 | Web | My workspace → Import → FASTA / GenBank / .dna / CSV / XLSX |
 | SnapGene・Excel・FASTA・GenBank | Windows | Import → Choose file → Save reviewed records |
 | PDB・mmCIFファイル | Windows | Import → Choose file → .pdb / .cif |
 | 構成要素・記録済みADC情報 | Windows | Antibodies → candidate → ⓘ |
@@ -74,7 +74,7 @@
 |---|---|---|
 | 出典付きの観察画像 | Web | Save → Observation card |
 | 配列・結果・案件全体 | Web | Save → FASTA / CSV / Export project JSON |
-| Webの表示を復元 | Local Web | Menu → Bookmarks & sharing → Save Web view / Open Web view |
+| Webの表示を復元 | Web | Menu → Bookmarks & sharing → Save Web view / Open Web view |
 | 観察を保存・メモ | Windows | Menu → Bookmarks / Project note |
 | デスクトップの表示を共有 | Windows | Share view → .aisnap → Restore view |
 | データ・画像を書き出す | Windows | Menu → Export FASTA / Results CSV / Observation card |
@@ -82,7 +82,7 @@
 ## データの読み方
 
 - **対応位置**　最大6構造を表示できます。基準鎖、対応数、曖昧さの警告を確認してください。欠測座標は補いません。接触は近接を示し、配列パターンだけでは修飾を確定できません。
-- **参照値**　Webで対応するVH/VLから計算できるTAP-2指標は総CDR長です。残る4指標は既報値です。SAPとPSHは別の指標です。米国の参照分布は対応する可変領域の配列由来の値です。
+- **参照値**　Webで対応するVH/VLから計算できるTAP-2指標は総CDR長です。対応する既存のABodyBuilder2モデルを開くと全5指標を端末内で計算できます。SAPとPSHは別の指標です。米国の参照分布は対応する可変領域の配列由来の値です。
 - **DNA**　注釈と翻訳の一致を確認してから元コドンへ戻ります。配列だけから設計ソフト、シグナルペプチドの由来、上市品との同一性は確定できません。CAI・tAI用の参照データはWindows配布版に含まれません。
 - **共有**　WebはJSONと .aiview、Windowsは .ais と .aisnap が対応します。復元には一致する案件が必要です。共有前にメモや配列を確認してください。ドロップしたPDBの一時表示は再読み込みで消えます。
 
