@@ -17,7 +17,7 @@ import {PaneActions} from './components/webview/PaneActions';
 export type ReferenceDistributionState = NonNullable<NonNullable<ProjectDataset['inspection']>['distribution']>;
 
 // Only use chains from the selected coordinate file with matching observed sequences.
-function domainsFor(project:ProjectDataset,componentId:string,registered=false,allowMissingFirst=false):ReturnType<typeof coordinateDomains>{
+export function domainsFor(project:ProjectDataset,componentId:string,registered=false,allowMissingFirst=false):ReturnType<typeof coordinateDomains>{
   if(registered){
     const id=project.components.find(c=>c.id===componentId)?.candidateId;
     return project.components.flatMap(c=>{
@@ -206,7 +206,7 @@ export function ReferencePlots({registered=false,palette=sceneColors,tap,project
   });
   return <section className="pane-section reference-plots" id={embedded?undefined:'plots'}>
     <div className="pane-heading"><h1>Plots</h1>
-      <div className="seg-group">{['TAP-2','US properties'].map((label,i)=>
+      <div className="seg-group">{['Fv','US properties'].map((label,i)=>
         <button key={label} aria-pressed={us===!!i} onClick={()=>update({us:!!i,field:'',highlight:''})}>{label}</button>)}</div>
       <a href={(us?'?market=properties':'?tap=cohort')+(highlight?'&highlight='+encodeURIComponent(highlight):'')} target="_blank" rel="noreferrer">All ↗</a>
       <button type="button" title="Save reference PNG" disabled={!metric} onClick={()=>void exportChart('png')}>PNG</button>

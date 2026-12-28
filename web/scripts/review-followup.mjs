@@ -74,7 +74,7 @@ await check('consistent',async()=>{
  for(const [query,name] of [['?example=compare&plot=tap2','comparison'],['?pdb=1IGT&chain=B','igt'],['?example=synthetic','synthetic']]){
   await go(query);
   await a.getByRole('button',{name:'Plots',exact:true}).click();
-  await click('Reference distributions');
+  await click('TAP-2');
   if(name==='igt')await a.getByLabel('Partner chain',{exact:true}).selectOption({index:1});
   await a.locator('.reference-plots .market-plot').waitFor();await wait(500);await shot(name);
   const t=await a.locator('.reference-plots').innerText();

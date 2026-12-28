@@ -198,3 +198,23 @@
 }
 
 .plot-mode-switch{flex-wrap:wrap;max-width:100%}
+.plot-mode-switch{display:flex;gap:4px 10px;align-items:center;width:100%;min-width:0}
+.plot-source button,.plot-controls button{padding:5px 8px;font-size:12px}
+.plot-source,.plot-controls{min-width:0;max-width:100%}
+.plot-controls,.profile-key{display:flex;gap:5px;align-items:center;flex-wrap:wrap}
+.plot-controls select,.pos-profile select{max-width:142px;padding:5px;font-size:12px}
+.pos-profile{display:flex;flex-direction:column;min-height:0;overflow:auto}
+.pos-profile .pane-heading{gap:5px;flex-wrap:wrap}
+.profile-key{padding:4px 9px;font-size:11px;justify-content:space-between}
+.profile-graph{min-height:118px;flex:1 1 auto;overflow:hidden}
+.codon-counts{font-size:12px;cursor:pointer}
+.codon-counts[open]{width:100%;max-height:135px;overflow:auto}
+.codon-counts table{width:100%;text-align:right;font-variant-numeric:tabular-nums}
+@media(max-width:580px){.plot-source{width:100%;justify-content:space-evenly}.plot-controls select{max-width:126px}}
+.codon-counts input{max-width:70px;background:transparent;border:1px solid var(--line);padding:3px;margin:3px}
+.codon-counts[open]{flex-basis:100%;padding:4px;cursor:auto}
+.codon-counts summary{cursor:pointer}
+.dna-quick{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:4px 8px}
+.dna-quick button{font-size:11px;border:1px solid var(--line);border-radius:5px;padding:3px;min-width:0}
+.dna-quick b{display:block;font-size:12px}
+.dna-quick button[aria-pressed=true]{border-color:var(--accent,#16b6a4);background:#16b6a417}

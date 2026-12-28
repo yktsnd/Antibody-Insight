@@ -10,7 +10,7 @@ import { encodeView, decodeView, viewLimit } from './domain/sharedView';
 import { observationPng, type PanelCapture } from './domain/observationCard';
 import {inspectionProject,initialInspection} from './domain/inspectionProject';
 import {atlasNumbering} from './domain/residueInspection';
-import {chainTable,dnaTable} from './domain/chainTable';
+import {chainTable,dnaTable,proteinTable} from './domain/chainTable';
 import {fitLayer,sceneColors,compatibleChain} from './domain/atlasScene';
 
 import {takeSelection} from './WindowsWorkspace';
@@ -440,7 +440,7 @@ function Workbench({pair,open,back,reset}:{reset?:()=>void;pair?:ProjectDataset;
   const distribution=validChoice?currentDistribution:{...currentDistribution,chosen:''};
   const mode=inspectionPlot?.mode??(readOnly||(!project.measurements.length&&coordinateChain)?'reference':'measurements');
   useEffect(()=>{
-    if(!validChoice)setInspectionPlot({mode,distribution});
+    if(!validChoice)setInspectionPlot(prev=>({...prev,mode,distribution}));
   },[validChoice,activeComponent.id]);
   const moving = compareComponent && boundStructure(project.structures,compareComponent)?.id;
   const coordinatePair=coordinateChain && !!moving?.startsWith('atlas-');
@@ -452,7 +452,7 @@ function Workbench({pair,open,back,reset}:{reset?:()=>void;pair?:ProjectDataset;
         return;
       }
       setOverlay(undefined);
-      setStatusMessage('Overlay cleared. Check the structure pair and fit range.');
+      setStatusMessage(activeComponent.kind==='DNA'?'':'Overlay cleared. Check the structure pair and fit range.');
     }
   },[requestedOverlay,overlay,readOnly,project.candidates.length,fixed,moving]);
 
@@ -482,8 +482,9 @@ function Workbench({pair,open,back,reset}:{reset?:()=>void;pair?:ProjectDataset;
   const chainData=scene&&!project.measurements.length?scene.project:undefined;
   const tableColumns=chainData?chainColumns:visibleMetrics;
   const changeColumns=chainData?setChainColumns:setVisibleMetrics;
-  const dnaData=useMemo(()=>activeComponent.kind==='DNA'?dnaTable(project,activeComponent):undefined,[project,activeComponent]);
-  const propertyData=dnaData??models?.project;
+  const species=inspectionPlot?.prefs?.species??'Human';
+  const propertyData=useMemo(()=>activeComponent.kind==='DNA'?dnaTable(project,activeComponent,species):
+    (models?.project??proteinTable(project,activeComponent)),[project,activeComponent,models,species]);
   const chainPlot=!!propertyData&&plotChains;
   function toggleRegistered(id:string){
     const next=project.components.find(c=>c.id===id);
@@ -1149,7 +1150,7 @@ function Workbench({pair,open,back,reset}:{reset?:()=>void;pair?:ProjectDataset;
       return next;
     });
     setPlotChains(false);setSelectedMetric(newMetrics[0]);
-    setInspectionPlot(state=>({distribution:state?.distribution??project.inspection?.distribution??{us:false,field:'',highlight:'',chosen:''},mode:'measurements'}));
+    setInspectionPlot(state=>({prefs:{...state?.prefs,source:'assay'},distribution:state?.distribution??project.inspection?.distribution??{us:false,field:'',highlight:'',chosen:''},mode:'measurements'}));
     setPlotView({xRow:-1,yRow:project.measurements.length,plotStyle:'bar',measureMode:'SD',profileScope:'tap',logX:false,logY:false,showTapOverlay:false});
     setPlotGeneration(n=>n+1);
     setTab('project');
@@ -1170,7 +1171,7 @@ function Workbench({pair,open,back,reset}:{reset?:()=>void;pair?:ProjectDataset;
     if(measurements.length){
       setVisibleMetrics(prev=>[...new Set([...prev,...measurements.map(m=>m.metric)])]);
       setSelectedMetric(measurements[0].metric);setPlotView(undefined);setPlotChains(false);
-      setInspectionPlot({mode:'measurements',distribution});setPlotGeneration(n=>n+1);
+      setInspectionPlot(prev=>({mode:'measurements',distribution,prefs:{...prev?.prefs,source:'assay'}}));setPlotGeneration(n=>n+1);
     }
     setStatusMessage('Review saved · '+batch.components.length+' sequences · '+measurements.length+' measurements');
   }
@@ -1693,7 +1694,7 @@ function Workbench({pair,open,back,reset}:{reset?:()=>void;pair?:ProjectDataset;
         </nav>
       </header>
 
-      {tab === 'project' && !readOnly && !chainPlot && mode!=='reference' && showHint && project.candidates.length > 1 && (
+      {tab === 'project' && !readOnly && !chainPlot && mode!=='reference' && activeComponent.kind==='AA' && showHint && project.candidates.length > 1 && (
         <aside className="compare-hint">
           {compareComponent ? <span>Select a highlighted difference to find it in 3D.</span> : <span>Choose a chain, then tap <b>Compare</b> on another candidate to compare. <span className="wide-hint">Shift+click also works.</span></span>}
           <button type="button" aria-label="Dismiss comparison tip" onClick={dismissHint}><X size={14} /></button>
@@ -1734,11 +1735,11 @@ function Workbench({pair,open,back,reset}:{reset?:()=>void;pair?:ProjectDataset;
                   onPlotRow={(index,reference) => {
                     if(chainData){
                       setChainMetric(chainData.measurements[index].metric);setPlotChains(true);
-                      setInspectionPlot({mode:'measurements',distribution});setPlotGeneration(n=>n+1);focusPane('plots');return;
+                      setInspectionPlot(prev=>({mode:'measurements',distribution,prefs:{...prev?.prefs,source:'sequence',aaMetric:chainData.measurements[index].metric,aaProfile:false}}));setPlotGeneration(n=>n+1);focusPane('plots');return;
                     }
                     setPlotChains(false);
                     // A table row may contain a submitted value even when no VH/VL is available.
-                    setInspectionPlot({mode:'measurements',distribution});
+                    setInspectionPlot(prev=>({mode:'measurements',distribution,prefs:{...prev?.prefs,source:'assay'}}));
                     setSelectedMetric(project.measurements[index].metric);
                     setPlotView({xRow:-1, yRow:index, plotStyle:reference?'dist':'bar',
                       measureMode:'SD', profileScope:'tap', logX:false, logY:false, showTapOverlay:reference});
@@ -1793,7 +1794,7 @@ function Workbench({pair,open,back,reset}:{reset?:()=>void;pair?:ProjectDataset;
           {isVisible('sequences') && (
             <div className={currentPane === 'sequences' ? "workspace-slot current" : "workspace-slot"} style={{ gridColumn: maximizedPane ? '1' : '3', gridRow: maximizedPane ? '1' : '1', minWidth: 0, minHeight: 0, display: 'flex' }}>
               <PaneFrame id="sequences" theme={theme} onMessage={setStatusMessage} onCandidate={handleSelectCandidate}>
-                <SequencesPane differences={tab==='project'&&activeComponent.kind==='AA'&&compareComponent&&<details ref={differences} className="sequence-changes"><summary>Differences</summary>
+                <SequencesPane gcWidth={inspectionPlot?.prefs?.gcWidth??25} species={species} differences={tab==='project'&&activeComponent.kind==='AA'&&compareComponent&&<details ref={differences} className="sequence-changes"><summary>Differences</summary>
           <DifferenceMap key={activeComponent.id+compareComponent.id} close={()=>{if(differences.current)differences.current.open=false}} active={activeComponent} other={compareComponent} position={position} select={pos=>{if(differences.current)differences.current.open=false;setPosition(pos);focusPane('structures')}}/></details>} layerIds={coordinateChain?extraIds:undefined}
                   key={projectGeneration}
                   project={project}
@@ -1866,7 +1867,7 @@ function Workbench({pair,open,back,reset}:{reset?:()=>void;pair?:ProjectDataset;
                   }}}
                   chainData={propertyData} plotChains={chainPlot} onPlotChains={setPlotChains}
                   chainMetric={propertyData?.measurements.some(row=>row.metric===chainMetric)?chainMetric:propertyData?.defaultMetric} onChainMetric={setChainMetric}
-                  inspectionState={{mode,distribution}} onInspectionChange={setInspectionPlot}
+                  position={position} move={setPosition} other={compareComponent} inspectionState={{mode,distribution,prefs:inspectionPlot?.prefs}} onInspectionChange={setInspectionPlot}
                   atlas={{active:activeComponent,visible:coordinateChain?visibleModels:[activeComponent.id,...(compareComponent?[compareComponent.id]:[])],registered:!coordinateChain,locked:!!pair&&!project.measurements.length}}
                   onOpenImport={readOnly ? undefined : () => setDialog({ type:'import' })}
                   key={projectGeneration+'-'+plotGeneration}
@@ -2218,7 +2219,7 @@ function Workbench({pair,open,back,reset}:{reset?:()=>void;pair?:ProjectDataset;
             prev.includes(obs.metric) ? prev : [...prev, obs.metric]
           );
           setPlotChains(false);setSelectedMetric(obs.metric);
-          setInspectionPlot({mode:'measurements',distribution});
+          setInspectionPlot(prev=>({mode:'measurements',distribution,prefs:{...prev?.prefs,source:'assay'}}));
           // The newly added reading may share its name with another source.
           setPlotView({ xRow:-1, yRow:project.measurements.length, plotStyle:'bar',
             measureMode:'SD', profileScope:'tap', logX:false, logY:false, showTapOverlay:false });

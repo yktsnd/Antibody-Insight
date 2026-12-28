@@ -73,16 +73,17 @@ try {
           await act(full); await act(local);
           const f=await full.innerText(), l=await local.innerText();
           assert.match(f,/66\.9%.*527\/788 ACGT/);
-          assert.match(l,/66\.7%.*14\/21 ACGT/);
+          assert.match(await page.locator('#activeContext').innerText(),/G1\b/);
+          assert.match(l,/68\.0%.*17\/25 nt/);
           assert.equal((100*527/788).toFixed(1),'66.9');
-          assert.equal((100*14/21).toFixed(1),'66.7');
+          assert.equal('GCTTGCGGCCGCGAATTCGCCACCA'.match(/[GC]/g).length,17);
           await pane('Plots');
-          await act(page.getByRole('button',{name:'DNA properties',exact:true}));
+          await act(page.getByRole('button',{name:'Summary',exact:true}));
           const metric=page.getByLabel('Y-axis metric',{exact:true}).filter({visible:true});
           await metric.waitFor();
           assert.equal(await metric.inputValue(),'Full GC');
           const scopes=await metric.locator('option').evaluateAll(opts=>opts.map(o=>o.value));
-          assert.deepEqual(scopes.sort(),['CDS GC','DNA length','Full GC']);
+          for(const field of ['DNA length','Full GC','CDS GC','CAI','GC1','GC2','GC3','dsDNA mass'])assert(scopes.includes(field));
           await metric.selectOption('CDS GC');
           assert.equal(await metric.inputValue(),'CDS GC');
           return {full:f,local:l,scopes};
@@ -99,7 +100,7 @@ try {
         });
         await check('US properties grid and touch targets',async()=>{
           await pane('Plots');
-          const modes=page.getByRole('button',{name:'Reference distributions',exact:true});
+          const modes=page.getByRole('button',{name:'TAP-2',exact:true});
           if(await modes.isVisible() && await modes.getAttribute('aria-pressed')!=='true')await act(modes);
           await act(page.getByRole('button',{name:'US properties',exact:true}));
           const grid=page.getByRole('group',{name:'US properties',exact:true});

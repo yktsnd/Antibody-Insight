@@ -29,13 +29,21 @@ import type {
   SequenceComponent,
   TapReferencePackage,
 } from '../../domain/webviewTypes';
-import { ReferencePlots } from '../../ReferencePlots';
+import {PositionPlot,CodonCounts} from './PositionPlot';
+import {hosts,type Host} from '../../domain/codonReadout';
+import type {PlotSource,PlotPrefs} from '../../domain/workspaceSelection';
+import {coordinateValues} from '../../domain/atlasValues';
+import {mappedCodon} from '../../domain/sequenceTools';
+import {useCoordinateTap} from '../../CoordinateTap';
+import { domainsFor,ReferencePlots } from '../../ReferencePlots';
 
 import type { PlotView } from '../../domain/workspaceSelection';
 import { canUseLogScale, issueDescription, shouldSuggestLogY, valueIssue, type PlotIssue } from '../../domain/plotValueState';
 
 interface PlotsPaneProps {
+  position?:number;move?:(pos:number)=>void;other?:SequenceComponent;
   chainData?: ProjectDataset;
+  summaryX?:string;onSummaryX?:(name:string)=>void;
   chainMetric?: string;
   onChainMetric?: (name:string)=>void;
   plotChains?: boolean;
@@ -174,36 +182,133 @@ export const PlotsPane: React.FC<PlotsPaneProps> = props => {
     if(!props.inspectionState)setLocal(next);
     props.onInspectionChange?.(next);
   }
-  const measurementCapture = useRef<PanelCapture>(null);
-  const referenceCapture = useRef<PanelCapture>(null);
-  const reference = !!props.atlas && inspection.mode === 'reference';
-  React.useImperativeHandle(props.captureRef, () => async () => {
-    const capture = reference ? referenceCapture.current : measurementCapture.current;
-    return capture ? capture() : { caption: 'Plot unavailable' };
+  const a=props.atlas;
+  const palette=getCandidatePalette(props.theme);
+  const colors=[a?.active,props.other].map(c=>{
+    if(!c)return '#8292a1';
+    if(a&&!a.registered)return sceneColors[a.visible.indexOf(c.id)]??'#8292a1';
+    return palette[props.project.candidates.findIndex(k=>k.id===c.candidateId)%palette.length];
   });
+  const p=inspection.prefs??{},dna=a?.active.kind==='DNA';
+  const previousKind=useRef(a?.active.kind);
+  useEffect(()=>{
+    const changed=previousKind.current!==a?.active.kind;
+    previousKind.current=a?.active.kind;
+    if(changed&&(!p.source||p.source==='structure'||(p.source==='tap'&&!protein)))select('sequence');
+  },[a?.active.kind]);
+  const species=p.species??'Human';
+  const linked=(c:SequenceComponent)=>c.kind==='AA'?c:props.project.components.find(t=>t.id===c.linkedProteinComponentId&&mappedCodon(c,t,1));
+  const protein=a&&linked(a.active);
+  const counterpart=props.other&&linked(props.other);
+  const canStructure=!!protein&&props.project.structures.some(s=>s.componentId===protein.id);
+  let source:PlotSource=p.source??(props.plotChains?'sequence':inspection.mode==='reference'&&!dna?'tap':
+    dna||!props.project.measurements.length?'sequence':'assay');
+  if(!a)source='assay';
+  if((source==='tap'&&!protein)||(source==='structure'&&(!canStructure||dna)))source='sequence';
+  const reference=source==='tap';
+  const sequence=source==='sequence',structure=source==='structure';
+  const profile=structure||(sequence&&(dna?!p.dnaSummary:!!p.aaProfile));
+  const current=sequence||structure?'measurements':inspection.mode;
+  function patch(change:PlotPrefs){
+    update({...inspection,mode:current,prefs:{...p,source,...change}});
+  }
+  function select(next:PlotSource){
+    props.onPlotChains?.(next==='sequence');
+    update({mode:next==='tap'?'reference':'measurements',distribution:next==='tap'?{...inspection.distribution,us:false,field:inspection.distribution.us?'':inspection.distribution.field}:inspection.distribution,prefs:{...p,source:next}});
+  }
+  const capture=useRef<PanelCapture>(null);
+  const measurementCapture=useRef<PanelCapture>(null);
+  const referenceCapture=useRef<PanelCapture>(null);
+  React.useImperativeHandle(props.captureRef,()=>async()=>{
+    const chosen=reference?referenceCapture.current:source==='assay'?measurementCapture.current:capture.current;
+    return chosen?chosen():{caption:'Plot unavailable'};
+  });
+  const field=structure?p.structureField??'Static SAP':dna?p.dnaField??'GC%':p.aaField??'Hydropathy';
+  const widthKey=field==='%MinMax'?'codonWidth':dna?'gcWidth':'aaWidth';
+  const width=p[widthKey]??(field==='%MinMax'?18:dna?25:9);
+  const summary=sequence&&!profile;
+  const pairInputs=useMemo(()=>{
+    if(!summary||dna||!a)return [];
+    const selected=new Set([a.active.id,...a.visible]);
+    const seen=new Set<string>();
+    return [...selected].flatMap(id=>{
+      const c=props.project.components.find(t=>t.id===id);
+      if(!c||seen.has(c.candidateId))return [];
+      seen.add(c.candidateId);
+      const {primary,partner}=coordinateValues(domainsFor(props.project,id,a.registered,true),c,
+        id===a.active.id?inspection.distribution.chosen:'');
+      return [{primary,partner,candidateId:c.candidateId}];
+    });
+  },[summary,dna,a?.active.id,a?.visible.join('|'),a?.registered,props.project,inspection.distribution.chosen]);
+  const scores=useCoordinateTap(props.project,pairInputs,!pairInputs.length);
+  const combined=useMemo(()=>{
+    if(!props.chainData||!summary)return;
+    const measurements=[...props.chainData.measurements];
+    scores.forEach((entry,i)=>{
+      const r=entry?.result;
+      if(!r)return;
+      for(const m of r.metrics){
+        const candidateId=pairInputs[i].candidateId;
+        measurements.push({...m,id:'coord-'+candidateId+'-'+m.metric,candidateId,kind:'CALC',
+          metric:'Fv · '+m.metric,conditions:r.missing.length?'Partial Fv':'Input Fv',source:'TAP 2.0.1 · input coordinates',sample:r.source+' · '+r.pair});
+      }
+    });
+    // Preserve assay context and replicate grouping, and keep generated rows out of saved measurements.
+    const names=new Set(measurements.map(m=>m.metric));
+    for(const m of props.project.measurements){
+      if(m.kind==='CALC'||(dna&&/^(CDR-vicinity |Total CDR Length|SFvCSP|Chain |VH |VL )/.test(m.metric)))continue;
+      measurements.push(names.has(m.metric)?{...m,metric:'Assay · '+m.metric}:m);
+    }
+    return {...props.chainData,measurements};
+  },[props.chainData,props.project,summary,scores,pairInputs,dna]);
+  const wanted=dna?p.dnaMetric:p.aaMetric;
+  const y=combined?.measurements.some(m=>m.metric===wanted)?wanted!:combined?.defaultMetric??'';
   return <div className="plot-mode-container">
-    {props.atlas && <div className="plot-mode-switch seg-group" role="group" aria-label="Plot source">
-      <button type="button" disabled={props.atlas.locked} title={props.atlas.locked?'No measurement records':undefined} aria-pressed={!reference&&!props.plotChains} onClick={() => {props.onPlotChains?.(false);update({...inspection,mode:'measurements'})}}>Measurements</button>
-      <button type="button" aria-pressed={reference} onClick={() => update({...inspection,mode:'reference'})}>Reference distributions</button>
-      {props.chainData&&<button type="button" aria-pressed={!reference&&props.plotChains} onClick={()=>{props.onPlotChains?.(true);update({...inspection,mode:'measurements'})}}>{props.atlas.active.kind==='DNA'?'DNA properties':'Chain properties'}</button>}
+    {a&&<div className="plot-mode-switch">
+      <div className="seg-group plot-source" role="group" aria-label="Plot source">
+        <button aria-pressed={sequence} onClick={()=>select('sequence')}>Sequence</button>
+        <button disabled={!canStructure||dna} aria-pressed={structure} onClick={()=>select('structure')}>Structure</button>
+        <button disabled={a.locked} aria-pressed={source==='assay'} onClick={()=>select('assay')}>Assay</button>
+        <button disabled={!protein} aria-pressed={reference} onClick={()=>select('tap')}>TAP-2</button>
+      </div>
+      {sequence&&<div className="plot-controls">
+        <div className="seg-group">
+          <button aria-pressed={summary} onClick={()=>patch(dna?{dnaSummary:true}:{aaProfile:false})}>Summary</button>
+          <button aria-pressed={profile} onClick={()=>patch(dna?{dnaSummary:false}:{aaProfile:true})}>Profile</button>
+        </div>
+        {dna&&<select aria-label="Codon reference" value={species} onChange={e=>patch({species:e.target.value as Host})}>
+          {hosts.map(h=><option key={h}>{h}</option>)}</select>}
+        {dna&&summary&&<CodonCounts key={a.active.id} component={a.active} host={species}/>}
+      </div>}
     </div>}
-    <div className={'plot-mode-body' + (reference ? ' plot-mode-hidden' : '')} inert={reference}>
-      {props.chainData&&props.plotChains?<MeasurementPlots {...props} key="chain" project={props.chainData} selectedMetric={props.chainMetric??'Chain length'}
-        onChangeMetric={props.onChainMetric??props.onChangeMetric} initialView={undefined} onViewChange={()=>{}} captureRef={measurementCapture}/>
-        :!props.atlas?.locked&&<MeasurementPlots {...props} captureRef={measurementCapture}/>}
-    </div>
-    {props.atlas && <div className={'plot-mode-body' + (!reference ? ' plot-mode-hidden' : '')} inert={!reference}>
-      <ReferencePlots registered={props.atlas.registered} palette={getCandidatePalette(props.theme)} project={props.project} active={props.atlas.active} visible={props.atlas.visible}
-        tap={props.tapReference} captureRef={referenceCapture} embedded={!props.atlas.locked||props.plotChains} distribution={inspection.distribution}
-        onDistribution={distribution=>update({...inspection,distribution})} onPickComponent={props.onPickComponent}
+    {source==='assay'&&<div className="plot-mode-body">
+      <MeasurementPlots {...props} plotChains={false} captureRef={measurementCapture}/>
+    </div>}
+    {profile&&a&&<div className="plot-mode-body">
+      <PositionPlot colors={colors} project={props.project} active={a.active} other={props.other} structural={structure}
+        metric={field} width={width} host={species} position={props.position??1} move={pos=>props.move?.(pos)}
+        setMetric={v=>patch(structure?{structureField:v}:dna?{dnaField:v}:{aaField:v})}
+        setWidth={v=>patch({[widthKey]:v})} captureRef={capture} maximize={props.onToggleMaximize} maximized={props.isMaximized}/>
+    </div>}
+    {summary&&combined&&<div className="plot-mode-body">
+      <MeasurementPlots {...props} key={dna?'dna':'aa'} plotChains project={combined} selectedMetric={y}
+        summaryX={dna?p.dnaX:p.aaX} onSummaryX={v=>patch(dna?{dnaX:v}:{aaX:v})}
+        onChangeMetric={v=>patch(dna?{dnaMetric:v}:{aaMetric:v})} initialView={undefined} onViewChange={()=>{}} captureRef={capture}/>
+    </div>}
+    {reference&&a&&protein&&<div className="plot-mode-body">
+      <ReferencePlots registered={a.registered} palette={getCandidatePalette(props.theme)} project={props.project} active={protein}
+        visible={dna?[protein.id,...(counterpart?[counterpart.id]:[])]:a.visible}
+        tap={props.tapReference} captureRef={referenceCapture} embedded={false} distribution={inspection.distribution}
+        onDistribution={distribution=>update({...inspection,distribution,prefs:{...p,source:'tap'}})} onPickComponent={props.onPickComponent}
         isMaximized={props.isMaximized} onToggleMaximize={props.onToggleMaximize}/>
     </div>}
   </div>;
 };
 
+
 const MeasurementPlots: React.FC<PlotsPaneProps> = ({
   captureRef,
-  plotChains,atlas,
+  plotChains,atlas,summaryX,onSummaryX,
   project,
   selectedCandidateId,
   selectedMetric,
@@ -224,7 +329,7 @@ const MeasurementPlots: React.FC<PlotsPaneProps> = ({
   const [exportError, setExportError] = useState('');
   const initialX = project.measurements[initialView?.xRow ?? -1];
   const initialY = project.measurements[initialView?.yRow ?? -1];
-  const [xAxisMode, setXAxisMode] = useState(initialX?.metric ?? 'candidate');
+  const [xAxisMode, setXAxisMode] = useState(summaryX??initialX?.metric??'candidate');
   const [selectedAxis, setSelectedAxis] = useState<MeasurementAxis | undefined>(initialView?.measurementAxis);
   const [traceOpen, setTraceOpen] = useState(false);
   const [xTraceOpen, setXTraceOpen] = useState(false);
@@ -307,6 +412,9 @@ const MeasurementPlots: React.FC<PlotsPaneProps> = ({
   const peerMeans=candidates.flatMap(c=>c.value?[c.value.mean]:[]);
   const formatPlotValue=(v:number)=>metricText(selectedMetric,metricObs[0]?.unit??'',v,peerMeans);
   const xContextGroups = series.filter(group => group.metric === xAxisMode && xAxisMode !== 'candidate');
+  useEffect(()=>{
+    if(xAxisMode!=='candidate'&&!availableMetrics.includes(xAxisMode))setXAxisMode('candidate');
+  },[xAxisMode,availableMetrics]);
   const activeXContext = xContextGroups.find(group => group.key === xContextKey) ?? xContextGroups[0];
   const xMetricObs = activeXContext?.rows ?? [];
   const matchingTapDistY = activeYContext?.tap;
@@ -323,7 +431,10 @@ const MeasurementPlots: React.FC<PlotsPaneProps> = ({
   const yRecord = axisSelection ? axisGroup?.rows[0] : metricObs[0];
   const yRow = yRecord ? project.measurements.indexOf(yRecord) : -1;
   useEffect(() => {
-    if(plotChains)return;
+    if(plotChains){
+      if((summaryX??'candidate')!==xAxisMode)onSummaryX?.(xAxisMode);
+      return;
+    }
     onViewChange({ xRow, yRow, plotStyle, measureMode, profileScope, logX, logY, showTapOverlay,
       ...(axisSelection ? { measurementAxis: axisSelection } : {}) });
   }, [onViewChange, xRow, yRow, plotStyle, measureMode, profileScope, logX, logY, showTapOverlay, axisSelection]);
@@ -1562,7 +1673,19 @@ const MeasurementPlots: React.FC<PlotsPaneProps> = ({
       xaxis: customXAxis,
       yaxis: customYAxis,
       shapes,
-      annotations,
+      // Plotly uses log10 coordinates only for annotations on logarithmic axes.
+      annotations:annotations.flatMap(note=>{
+        const n={...note};
+        if(xaxisType==='log'&&n.xref!=='paper'&&typeof n.x==='number'){
+          if(n.x<=0)return [];
+          n.x=Math.log10(n.x);
+        }
+        if(yaxisType==='log'&&n.yref!=='paper'&&typeof n.y==='number'){
+          if(n.y<=0)return [];
+          n.y=Math.log10(n.y);
+        }
+        return [n];
+      }),
     };
 
     const config: Partial<Plotly.Config> = {
@@ -1791,7 +1914,7 @@ const MeasurementPlots: React.FC<PlotsPaneProps> = ({
           Plots <small title={[counts.caption, activeYContext?.label].filter(Boolean).join(' · ')}>{axisSelection
             ? `${traceEntries.filter(e=>e.included).length} readings` : counts.caption}</small>
         </h1>
-        {plotChains?<small>{project.measurements[0]?.conditions} · calculated</small>:<button
+        {plotChains?<small>{metricObs[0]?.conditions}</small>:<button
           type="button"
           className="btn-ghost"
           onClick={onOpenRecords}
@@ -1799,7 +1922,7 @@ const MeasurementPlots: React.FC<PlotsPaneProps> = ({
         >
           Data
         </button>}
-        <button
+        {!plotChains&&<button
           type="button"
           className="btn-ghost"
           onClick={onOpenReference}
@@ -1807,7 +1930,7 @@ const MeasurementPlots: React.FC<PlotsPaneProps> = ({
           title={referenceWarning || "Browse TAP-2 clinical antibody benchmark distributions"}
         >
           {tapReference ? "TAP-2 reference" : "Ref"}
-        </button>
+        </button>}
         <MarketReference palette={getCandidatePalette(theme)} rows={axisSelection ? axisGroup?.rows ?? [] : metricObs} project={project} selected={selectedCandidateId}/>
         <button
           type="button"
@@ -1821,6 +1944,17 @@ const MeasurementPlots: React.FC<PlotsPaneProps> = ({
           onExport={() => void handleExport('svg')} exportLabel="Save plot SVG" />
       </div>
 
+      {plotChains&&atlas?.active.kind==='DNA'&&<div className="dna-quick">
+        {['Full GC','CDS GC','GC3','CAI'].map(metric=>{
+          const records=project.measurements.filter(m=>m.metric===metric&&m.kind==='CALC');
+          const row=records.find(m=>m.candidateId===selectedCandidateId);
+          return <button key={metric} aria-pressed={selectedMetric===metric} disabled={!records.length}
+            title={row?row.conditions+' · '+row.source:'Verified CDS required'} onClick={()=>{
+              onChangeMetric(metric);setSelectedAxis(undefined);setYContextKey('');
+              if(xAxisMode===metric)setXAxisMode('candidate');
+            }}>{metric}<b>{row?metricText(metric,row.unit,row.value,records.map(r=>r.value))+(row.unit==='%'?'%':''):'—'}</b></button>;
+        })}
+      </div>}
       {referenceWarning && <div role="status" className="text-[11px] px-2 py-1" id="referenceWarning">
         {referenceWarning}
         {replacement && <button type="button" className="ml-2" onClick={onReplaceReference}>
@@ -1962,7 +2096,7 @@ const MeasurementPlots: React.FC<PlotsPaneProps> = ({
                     ? 'Box'
                     : style === 'dist'
                     ? 'Dist'
-                    : 'Profile'}
+                    : plotChains?'Multi':'Profile'}
                 </button>
               ))}
             </div>
@@ -2054,16 +2188,7 @@ const MeasurementPlots: React.FC<PlotsPaneProps> = ({
             >
               TAP-2 → {compactMetricLabel(profileTapMetrics[0])}
             </button>
-          ) : (
-            <button
-              type="button"
-              id="tapOverlayBtn"
-              disabled
-              title="No TAP-2 clinical antibody metrics in this project"
-            >
-              No TAP-2
-            </button>
-          )
+          ) : null
         )}
 
         {!axisSelection && showTapOverlay && ySortedTap.length > 0 && tapReference && matchingTapDistY && activeYContext && xAxisMode === 'candidate' && plotStyle === 'dist' && (

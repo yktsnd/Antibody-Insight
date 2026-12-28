@@ -1,3 +1,4 @@
+import {cai,type Host} from '../../domain/codonReadout';
 import {GcReadout} from './GcReadout';
 import {gcWindow} from '../../domain/gcDisplay';
 import {NumberingSwitch} from './NumberingSwitch';
@@ -15,7 +16,7 @@ import {
   areComponentsComparable,
   buildDomainBands,
   buildSequenceSvg,
-  calculateHumanCai,
+
   calculatePrimerTm,
   calculateProteinProperties,
   computeRegionIdentities,
@@ -121,6 +122,7 @@ function getAaColorClass(aa: string, mode: AaColorMode, isCdr: boolean): string 
 
 import {ChemistryPicker,type ChemistryView} from '../../ChemistryPicker';
 interface SequencesPaneProps {
+  species?:Host; gcWidth?:number;
   differences?:React.ReactNode;
   chemistryView?:ChemistryView;
   project: ProjectDataset;
@@ -150,6 +152,7 @@ interface SequencesPaneProps {
 }
 
 export const SequencesPane: React.FC<SequencesPaneProps> = ({
+  species="Human",gcWidth=25,
   project,
   component,
   compareComponent,layerIds,differences,
@@ -462,8 +465,8 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
   const dnaStats = useMemo(() => {
     if (component.kind !== 'DNA') return null;
     const codingSequence = getCodingSequence(component);
-    return { codingSequence, cai: codingSequence ? calculateHumanCai(codingSequence) : null };
-  }, [component]);
+    return { codingSequence, cai: codingSequence ? cai(codingSequence,species) : null };
+  }, [component,species]);
 
   const dnaCursorMap = useMemo(() => {
     if (component.kind !== 'DNA') return null;
@@ -1067,9 +1070,9 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
             <span className="font-mono">
               <GcReadout scope="Full" sequence={component.sequence}/>{' · '}
               {dnaStats.codingSequence&&<><GcReadout scope="CDS" sequence={dnaStats.codingSequence}/>{' · '}</>}
-              <GcReadout scope="Local" sequence={gcWindow(component.sequence,position,component.circular)}/>{' · '}
+              <GcReadout scope="Local" fractional sequence={gcWindow(component.sequence,position,component.circular,gcWidth)}/>{' · '}
               <button type="button" className="metric-number" aria-expanded={showCaiNote} onClick={()=>setShowCaiNote(!showCaiNote)}>
-                CAI {dnaStats.cai ?? '—'}{showCaiNote&&dnaStats.cai==null&&<small> · {dnaStats.codingSequence?'No codon reference loaded':'No verified CDS'}</small>}
+                CAI {dnaStats.cai?.toFixed(3) ?? '—'}{showCaiNote&&<small> · {species} · Kazusa {dnaStats.cai==null?(dnaStats.codingSequence?' · No usable CDS':' · No verified CDS'):''}</small>}
               </button>
             </span>
           )}

@@ -58,6 +58,23 @@ def verify(executable, fixtures, output):
                 page.get_by_text("No VH–VL contact", exact=False).first.wait_for()
                 assert cells.nth(1).inner_text() == "—"
                 checks.append("1IGT B+A five scores, B+C clears structure values")
+                page.goto(origin+"?example=compare")
+                page.locator('.component-btn').filter(has_text="pTT5 HC construct").last.click()
+                field = page.get_by_label("Profile metric", exact=True)
+                field.wait_for()
+                assert field.input_value() == "GC%"
+                assert page.get_by_label("Window", exact=True).input_value() == "25"
+                field.select_option("%MinMax")
+                width = page.get_by_label("Window", exact=True)
+                assert width.input_value() == "18"
+                page.get_by_label("Codon reference").select_option("Chinese hamster")
+                page.locator(".profile-graph .main-svg").first.wait_for()
+                page.locator(".plot-controls").get_by_role("button", name="Summary", exact=True).click()
+                page.locator(".dna-quick button").filter(has_text="CAI").click()
+                assert page.get_by_label("Y-axis metric", exact=True).input_value() == "CAI"
+                page.get_by_role("group", name="Plot source").get_by_text("TAP-2", exact=True).click()
+                page.get_by_text("Coordinate results", exact=False).first.wait_for()
+                checks.append("DNA GC, hamster %MinMax and CAI, linked protein TAP-2")
                 for name, expected in FIXTURES.items():
                     page.goto(origin)
                     page.locator('input[accept*="pdb"]').first.set_input_files(fixtures / (name+".pdb"))
@@ -98,6 +115,19 @@ def verify(executable, fixtures, output):
                 checks.append("Review queue by state and reason")
                 page.locator("#activeContext").filter(has_text="M51").wait_for()
                 checks.append("Decision retained after reload and selection restored")
+                page.locator('.component-btn').filter(has_text="pTT5 HC construct").last.click()
+                page.get_by_role("group", name="Plot source").get_by_text("Sequence", exact=True).click()
+                field.select_option("%MinMax")
+                width.select_option("17")
+                width.select_option("18")
+                page.get_by_label("Codon reference").select_option("Chinese hamster")
+                page.wait_for_timeout(1400)
+                page.reload()
+                field.wait_for()
+                assert field.input_value() == "%MinMax"
+                assert width.input_value() == "18"
+                assert page.get_by_label("Codon reference").input_value() == "Chinese hamster"
+                checks.append("18 codons and reference restored after reload")
                 assert not errors, errors
                 output.write_text(json.dumps(dict(checks=checks,errors=errors)), encoding="utf-8")
                 browser.close()

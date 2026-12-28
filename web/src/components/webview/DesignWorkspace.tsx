@@ -1,9 +1,10 @@
+import {cai as readCai} from '../../domain/codonReadout';
 import {GcReadout} from './GcReadout';
 import React, { useMemo, useState } from 'react';
 import {
   applyNamedVariants,
   backTranslateToDna,
-  calculateHumanCai,
+
   calculateProteinProperties,
   computeDiffPositions,
   detectSequenceLiabilities,
@@ -299,13 +300,13 @@ export const DesignWorkspace: React.FC<DesignWorkspaceProps> = ({
       return { kind: 'AA' as const, baseProps, curProps, baseRisks, curRisks };
     }
     const codingSlice = getCodingSequence({ ...baseComp, sequence: currentSeq });
-    const cai = codingSlice ? calculateHumanCai(codingSlice) : null;
+    const cai = codingSlice ? readCai(codingSlice,codonHost==="human"?"Human":"Mouse") : null;
     const trans = codingSlice ? translateDna(codingSlice) : '';
     const internalStop = codingSlice
       ? (trans.endsWith('*') ? trans.slice(0, -1) : trans).includes('*')
       : null;
     return { kind: 'DNA' as const, codingSlice, cai, internalStop };
-  }, [baseComp, currentSeq]);
+  }, [baseComp, currentSeq,codonHost]);
 
   const [diffChunk, setDiffChunk] = useState<number>(() =>
     typeof window !== 'undefined' && window.innerWidth <= 640 ? 20 : 30
@@ -746,8 +747,8 @@ export const DesignWorkspace: React.FC<DesignWorkspaceProps> = ({
                 {designEval.codingSlice&&<>{' · '}<GcReadout scope="CDS" sequence={designEval.codingSlice}/></>}
               </span>
               <span className="text-[var(--secondary)]">
-                <span title="CAI is calculated in Python with the local, checksummed reference; this browser build does not bundle that dataset.">
-                  CAI <strong>{designEval.cai ?? '—'}</strong>
+                <span title="Kazusa · selected species · CDS">
+                  CAI ({codonHost}) <strong>{designEval.cai?.toFixed(3) ?? '—'}</strong>
                 </span>
               </span>
               <span

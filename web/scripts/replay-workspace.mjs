@@ -114,7 +114,7 @@ try {
     };
     await page.getByTitle('Compare candidate values and sources').click();
     await page.getByRole('button',{name:'Plot Total CDR Length',exact:true}).click();
-    assert.equal(await page.getByRole('button',{name:'Measurements',exact:true}).getAttribute('aria-pressed'),'true');
+    assert.equal(await page.getByRole('button',{name:'Assay',exact:true}).getAttribute('aria-pressed'),'true');
     await page.locator('#tempCompareValue').waitFor();
     await page.locator('button[title^="Superpose "]').click();
     await ready('I');
@@ -386,8 +386,8 @@ try {
     await selection.waitFor();
     await page.getByLabel('Reference metric',{exact:true}).waitFor();
     assert.equal(await button('US properties').getAttribute('aria-pressed'),'true');
-    await button('Measurements').click();
-    await button('Reference distributions').click();
+    await button('Assay').click();
+    await button('TAP-2').click();
     assert.equal(await button('US properties').getAttribute('aria-pressed'),'true');
     await page.reload();
     await saved();
@@ -452,7 +452,7 @@ try {
     await page.getByRole('button',{name:'Open',exact:true}).click();
     await checkRange();
     checks.push('range follows 1N8Z after reload, single selection and bookmark restore');
-    await page.getByRole('button',{name:'Measurements',exact:true}).click();
+    await page.getByRole('button',{name:'Assay',exact:true}).click();
     await checkCard(page,menu,'structure');
     if(process.env.STARTER_EVIDENCE) await page.screenshot({path:process.env.STARTER_EVIDENCE});
     await page.getByRole('button',{name:'Import',exact:true}).click();
@@ -640,7 +640,7 @@ try {
     await table.locator('.metric-source').click();
     await table.locator('.comparison-detail').filter({hasText:referenceId}).waitFor();
     await table.getByRole('button',{name:'Plot Total CDR Length'}).click();
-    assert.equal(await page.getByRole('button',{name:'Measurements',exact:true}).getAttribute('aria-pressed'),'true');
+    assert.equal(await page.getByRole('button',{name:'Assay',exact:true}).getAttribute('aria-pressed'),'true');
     await temp.fill('51');
     await menu(/^Bookmarks/);
     await page.getByLabel('Bookmark name').fill('Original cohort');
