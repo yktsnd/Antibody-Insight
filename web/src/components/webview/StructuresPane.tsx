@@ -208,7 +208,7 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
   const cameraMode = useRef<'assembly' | 'chain' | 'residue'>('chain');
   const initialView = useRef<ReturnType<$3Dmol.GLViewer['getView']> | null>(null);
   const initialOverlayView = useRef<ReturnType<$3Dmol.GLViewer['getView']> | null>(null);
-  const overlayScene = useRef<string>('');
+  const overlayScene = useRef<{pdb:string; binding:string; assembly:boolean} | null>(null);
   useEffect(() => () => {
     primaryViewerRef.current?.destroy();
     overlayViewerRef.current?.destroy();
@@ -580,7 +580,14 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
   const compareAa = comparePos ? compareComponent?.sequence[comparePos - 1]?.toUpperCase() : undefined;
   const otherKey = comparePos ? compareMapping?.seqPosToResiKey.get(comparePos) : undefined;
   const otherResidue = compareMapping?.residues.find(r => r.resiKey === otherKey);
-  const otherPosition = comparisonReadout(alignment,position,otherResidue);
+  // A fit row may have only one side. Never borrow the previous sequence cursor.
+  const fixedKey = focusedFitRow ? focusedFitRow.fixed?.resiKey : activeResiKey;
+  const movingKey = focusedFitRow ? focusedFitRow.moving?.resiKey : otherKey;
+  const focusSelection = (chain:string) => fixedKey ? residueSelection(chain, fixedKey)
+    : focusedFitRow && superposition && compareBinding && movingKey && compLayout === 'overlay'
+      ? residueSelection(compareBinding.chain, movingKey, 1) : {model:0,chain};
+  const fitLabel = (r: FitCorrespondence['fixed']) => r ? `PDB ${r.chain}:${r.resiKey} (${r.aa1})` : 'No aligned partner';
+  const otherPosition = focusedFitRow ? fitLabel(focusedFitRow.moving) : comparisonReadout(alignment,position,otherResidue);
   const activeAa = component.sequence[position - 1]?.toUpperCase();
   const isMutatedPos = Boolean(compareAa && activeAa && compareAa !== activeAa);
 
@@ -873,8 +880,8 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
       cameraMode.current='chain';
       viewer.zoomTo(featureSelection);
       viewer.zoom(0.67);
-    } else if (cameraMode.current === 'residue' && activeResiKey) {
-      viewer.zoomTo(residueSelection(primaryBinding.chain, activeResiKey));
+    } else if (cameraMode.current === 'residue') {
+      viewer.zoomTo(focusSelection(primaryBinding.chain));
     } else if (savedView) {
       viewer.setView(savedView);
     } else {
@@ -927,7 +934,7 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
       if (container) container.replaceChildren();
       overlayViewerRef.current = null;
       initialOverlayView.current = null;
-      overlayScene.current = '';
+      overlayScene.current = null;
       return;
     }
 
@@ -946,6 +953,9 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
       }
     }
 
+    const previous = overlayScene.current;
+    const saved = previous?.pdb === superposition.transformedPdb &&
+      previous.binding === compareBinding.id && previous.assembly === showAssembly ? viewer.getView() : null;
     viewer.setBackgroundColor(bgHex, 1.0);
     viewer.clear();
     viewer.addModel(superposition.transformedPdb, 'pdb');
@@ -961,7 +971,7 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
       { chain: compareBinding.chain },
       colorMode==='default'?{ cartoon: { color: atlasComparison ? '#e67d27' : candidateColor(compareBinding.candidateId) } }:{cartoon:{colorfunc:propertyColor(1)}}
     );
-    const highlightedMoving = focusedFitRow ? focusedFitRow.moving?.resiKey : otherKey;
+    const highlightedMoving = movingKey;
     if (highlightedMoving) {
       viewer.addStyle(
         residueSelection(compareBinding.chain, highlightedMoving),
@@ -969,13 +979,16 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
       );
     }
     viewer.resize();
-    viewer.zoomTo(showAssembly?proteinAtoms:{ chain: compareBinding.chain });
-    if (overlayScene.current !== superposition.transformedPdb || !initialOverlayView.current) {
-      overlayScene.current = superposition.transformedPdb;
+    if (!saved || !initialOverlayView.current) {
+      viewer.zoomTo(showAssembly ? proteinAtoms : { chain: compareBinding.chain });
+      overlayScene.current = {pdb:superposition.transformedPdb, binding:compareBinding.id, assembly:showAssembly};
       initialOverlayView.current = [...viewer.getView().slice(0, 4), 0, 0, 0, 1];
     }
+    if (cameraMode.current === 'residue') {
+      viewer.zoomTo(movingKey ? residueSelection(compareBinding.chain, movingKey) : {chain:compareBinding.chain});
+    } else if (saved) viewer.setView(saved);
     viewer.render();
-  }, [propertyColor,colorMode,showAssembly,atlasComparison,showOverlay, compLayout, superposition, compareBinding, theme, otherKey, focusedFitRow, project.candidates, palette]);
+  }, [movingKey,propertyColor,colorMode,showAssembly,atlasComparison,showOverlay, compLayout, superposition, compareBinding, theme, otherKey, focusedFitRow, project.candidates, palette]);
 
   // Handle ResizeObserver so splitters re-fit canvas cleanly
   useEffect(() => {
@@ -1007,6 +1020,10 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
     const v = primaryViewerRef.current;
     if (!v || !primaryBinding) return;
     cameraMode.current = 'chain';
+    if (compareBinding && overlayViewerRef.current) {
+      overlayViewerRef.current.zoomTo({chain:compareBinding.chain});
+      overlayViewerRef.current.render();
+    }
     v.zoomTo({ model: 0, chain: primaryBinding.chain });
     v.render();
   };
@@ -1029,9 +1046,13 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
 
   const handleFocusResidue = () => {
     const v = primaryViewerRef.current;
-    if (!v || !primaryBinding || !activeResiKey) return;
+    if (!v || !primaryBinding || (!fixedKey && !(movingKey && superposition))) return;
     cameraMode.current = 'residue';
-    v.zoomTo(residueSelection(primaryBinding.chain, activeResiKey));
+    if (compareBinding && overlayViewerRef.current) {
+      overlayViewerRef.current.zoomTo(movingKey ? residueSelection(compareBinding.chain, movingKey) : {chain:compareBinding.chain});
+      overlayViewerRef.current.render();
+    }
+    v.zoomTo(focusSelection(primaryBinding.chain));
     v.render();
   };
 
@@ -1207,7 +1228,7 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
           <button
             type="button"
             onClick={handleFocusResidue}
-            disabled={!primaryPdbText || !activeResiKey}
+            disabled={!primaryPdbText || (!fixedKey && !(focusedFitRow && movingKey && superposition))}
             title="Zoom to active residue"
           >
             Focus
@@ -1375,7 +1396,7 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
         </button>)}
       </div>}
 
-      {primaryBinding&&activeResiKey&&atoms.length>0&&<div className="atom-inspector">
+      {primaryBinding&&!focusedFitRow&&activeResiKey&&atoms.length>0&&<div className="atom-inspector">
         <details key={primaryBinding.id+':'+activeResiKey}>
           <summary>Atoms
             {selectedAtom&&<strong>{selectedAtom.name}</strong>}
@@ -1426,7 +1447,7 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
           )}
 
           {/* Floating RMSD chip (top-right) when overlay is active */}
-          {showOverlay && superposition && superposition.rmsd !== null && (
+          {showOverlay && compLayout === 'overlay' && superposition && superposition.rmsd !== null && (
             <div
               className="mol-coord-pill"
               style={{ left: 'auto', right: 8, bottom: 'auto', top: 8 }}
@@ -1439,7 +1460,7 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
           {primaryBinding && primaryPdbText && (
             <div id="structureContext" role="status" aria-live="polite" className="mol-coord-pill structure-coordinate-readout">
               {mappedRange && <span>{mappedRange.label} · </span>}
-              {activeResiKey ? (
+              {focusedFitRow ? <strong>Fit · {fitLabel(focusedFitRow.fixed)}{focusedFitRow.status !== 'no aligned partner' && ' · '+focusedFitRow.status}</strong> : activeResiKey ? (
                 <>
                   <strong>
                     PDB {primaryBinding.chain}:{activeResiKey}
@@ -1462,7 +1483,7 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
                   {isAtlas ? 'Coordinate mapping unavailable' : `Seq ${activeAa}${position} · No mapped coordinates`}
                 </span>
               )}
-              {showOverlay && superposition && compareBinding &&
+              {showOverlay && superposition && compareBinding && compLayout === 'overlay' &&
                 <div>Compared · {otherPosition}</div>}
             </div>
           )}
@@ -1516,7 +1537,11 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
                 {originBadge(compareBinding)}
               </span>
             </div>
-            <div ref={overlayDivRef} id="overlayMolecule" className="mol-canvas" />
+            <div role="status" className="mol-coord-pill structure-coordinate-readout">
+              <strong>{otherPosition}</strong>
+            </div>
+            <div ref={overlayDivRef} id="overlayMolecule" className="mol-canvas"
+              role="img" aria-label={`${compareBinding.label}, selected PDB chain ${compareBinding.chain}`} />
           </div>
         )}
       </div>
