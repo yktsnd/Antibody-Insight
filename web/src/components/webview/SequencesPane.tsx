@@ -9,6 +9,7 @@ import { getCandidatePalette } from './AntibodiesPane';
 import { PaneActions } from './PaneActions';
 import './SequenceStructurePane.css';
 import { alignSequences, mappedPosition } from '../../domain/alignment';
+import { SequenceComparisonEvidence } from './ComparisonEvidence';
 import {
   aaPosToDnaPos,
   areComponentsComparable,
@@ -47,6 +48,12 @@ function observedRegionIdentities(left: NumberedResidue[], right: NumberedResidu
   const valid = (r: NumberedResidue) => r.region !== 'Unassigned' && !!r.chain && r.domainIndex !== undefined && !!r.schemePos;
   const a = new Map(left.filter(valid).map(r => [key(r), r]));
   const b = new Map(right.filter(valid).map(r => [key(r), r]));
+  const domains = (rows: NumberedResidue[]) => new Set(rows.filter(valid).map(r => `${r.chain}:${r.domainIndex}`));
+  const leftDomains = domains(left), rightDomains = domains(right);
+  const shared = new Set([...leftDomains].filter(d => rightDomains.has(d)));
+  if (!shared.size) return [];
+  for (const [k, r] of a) if (!shared.has(`${r.chain}:${r.domainIndex}`)) a.delete(k);
+  for (const [k, r] of b) if (!shared.has(`${r.chain}:${r.domainIndex}`)) b.delete(k);
   const rows: RegionIdentityRow[] = [];
   for (const region of ['FR1', 'CDR1', 'FR2', 'CDR2', 'FR3', 'CDR3', 'FR4']) {
     const keys = new Set([...a, ...b].filter(([, r]) => r.region === region).map(([k]) => k));
@@ -172,6 +179,7 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
   );
   const [searchText, setSearchText] = useState('');
   const [showIdentityTable, setShowIdentityTable] = useState(false);
+  const [showComparisonEvidence, setShowComparisonEvidence] = useState(false);
   const [showProperties, setShowProperties] = useState(false);
   const [showRisks, setShowRisks] = useState(false);
   const [showMap, setShowMap] = useState(false);
@@ -345,6 +353,12 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
     },
     [component, activeCompare, scheme, isAtlas, atlasComponentIds, project, numbered]
   );
+
+  const compareNumbering = useMemo(() => {
+    if (!activeCompare || activeCompare.kind !== 'AA') return [];
+    return atlasComponentIds.has(activeCompare.id) ? atlasNumbering(project, activeCompare, scheme)
+      : numberAntibodySequence(activeCompare.sequence, activeCompare.chainRole, scheme);
+  }, [activeCompare, atlasComponentIds, project, scheme]);
 
   // Unified search: numeric position jump (#27, 27, I27) vs sequence motif
   const trimmedSearch = searchText.trim();
@@ -779,6 +793,11 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
             {alignment.error && <small role="status">{alignment.error}</small>}
             {uncertain && <small className="sequence-uncertain" role="status">Ambiguous alignment</small>}
             {gapFocus !== null && <small role="status">Base gap</small>}
+            {activeCompare && <button type="button" aria-label="Sequence comparison evidence"
+              aria-expanded={showComparisonEvidence} onClick={() => setShowComparisonEvidence(v => !v)}>
+              {component.sequence.toUpperCase() === activeCompare.sequence.toUpperCase()
+                ? 'Full record equal' : 'Full record differs'}
+            </button>}
             {alignment.method && (
               <details className="sequence-alignment-info">
                 <summary title="Alignment method and uncertainty" aria-label="Alignment method">ⓘ</summary>
@@ -923,6 +942,11 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
           </div>
         </details>
       </div>
+
+      {effectiveViewMode === 'align' && activeCompare && showComparisonEvidence &&
+        <SequenceComparisonEvidence alignment={alignment} position={position}
+          gapColumn={gapFocus} leftNumbering={numbered} rightNumbering={compareNumbering} scheme={scheme}
+          regionalAvailable={regionRows.length > 0} observed={isAtlas || atlasComponentIds.has(activeCompare.id)} />}
 
       {/* Slim Region & Feature Strip for AA */}
       {isAtlas&&!domainBands.length&&<small className="unassigned-domain">IMGT / Kabat · no verified complete domain · check SEQRES and missing sites</small>}

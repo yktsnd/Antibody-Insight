@@ -49,6 +49,10 @@ export interface MeasurementObservation {
   sample?: string;
   conditions?: string;
   source?: string;
+  axisName?: string;
+  axisValue?: number;
+  axisUnit?: string;
+  sourceRow?: number;
   eventTime?: string;
   replicateSet?: string;
   statistic?: string;
@@ -92,6 +96,8 @@ export interface CandidateRecord {
 }
 
 export interface ProjectDataset {
+  receipts?: string[];
+  decisions?: import('./decisions').Decision[];
   sceneLayers?: string[];
   inspection?: {scheme:NumberingScheme;distribution?: {us:boolean;field:string;highlight:string;chosen:string;owner?:string};rangeAnchor?:number;overlay?:import('./workspaceSelection').OverlayView};
   id: string;

@@ -7,6 +7,8 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Plotly from 'plotly.js-basic-dist-min';
 import { getCandidatePalette } from './AntibodiesPane';
 import { candidateType, PaneActions } from './PaneActions';
+import { MeasurementSourceRows } from './MeasurementSourceRows';
+import { availableAxes, axisContextKey, axisContexts, axisKey, measurementPlotTrace, type MeasurementAxis } from '../../domain/measurementPlotTrace';
 import './PlotsPane.css';
 import {
   classifyTapValue,
@@ -223,6 +225,10 @@ const MeasurementPlots: React.FC<PlotsPaneProps> = ({
   const initialX = project.measurements[initialView?.xRow ?? -1];
   const initialY = project.measurements[initialView?.yRow ?? -1];
   const [xAxisMode, setXAxisMode] = useState(initialX?.metric ?? 'candidate');
+  const [selectedAxis, setSelectedAxis] = useState<MeasurementAxis | undefined>(initialView?.measurementAxis);
+  const [traceOpen, setTraceOpen] = useState(false);
+  const [xTraceOpen, setXTraceOpen] = useState(false);
+  const [traceRow, setTraceRow] = useState<string>();
   const [measureMode, setMeasureMode] = useState<MeasureViewMode>(initialView?.measureMode ?? 'SD');
   const [plotStyle, setPlotStyle] = useState<PlotView['plotStyle']>(initialView?.plotStyle ?? 'bar');
   const [profileScope, setProfileScope] = useState<'tap' | 'all'>(initialView?.profileScope ?? 'tap');
@@ -235,7 +241,8 @@ const MeasurementPlots: React.FC<PlotsPaneProps> = ({
     package: NonNullable<typeof tapReference>;
     raw: string;
   } | null>(null);
-  const [yContextKey, setYContextKey] = useState(() => initialY ? measurementContextKey(initialY) : '');
+  const [yContextKey, setYContextKey] = useState(() => initialY ?
+    initialView?.measurementAxis ? axisContextKey(initialY) : measurementContextKey(initialY) : '');
   const [xContextKey, setXContextKey] = useState(() => initialX ? measurementContextKey(initialX) : '');
 
   useEffect(() => {
@@ -288,6 +295,13 @@ const MeasurementPlots: React.FC<PlotsPaneProps> = ({
   }
   const yContextGroups = series.filter(group => group.metric === selectedMetric);
   const activeYContext = yContextGroups.find(group => group.key === yContextKey) ?? yContextGroups[0];
+  const axisOptions = useMemo(() => availableAxes(project.measurements.filter(r => r.metric === selectedMetric)),
+    [project.measurements, selectedMetric]);
+  const axisSelection = selectedAxis && axisOptions.some(a => axisKey(a) === axisKey(selectedAxis)) ? selectedAxis : undefined;
+  const axisGroups = useMemo(() => axisSelection ? axisContexts(project.measurements.filter(r => r.metric === selectedMetric),axisSelection) : [],
+    [project.measurements, selectedMetric, axisSelection]);
+  const axisGroup = axisGroups.find(g => g.key === yContextKey) ?? axisGroups[0];
+  const traceContext = axisSelection ? axisGroup?.key ?? '' : activeYContext?.key ?? '';
   const metricObs = activeYContext?.rows ?? [];
   const candidates = activeYContext?.candidates ?? [];
   const peerMeans=candidates.flatMap(c=>c.value?[c.value.mean]:[]);
@@ -305,16 +319,38 @@ const MeasurementPlots: React.FC<PlotsPaneProps> = ({
     setTempCompare(null);
   }, [activeYContext?.key, matchingTapDistY, tapReference]);
 
-  const xRow = project.measurements.indexOf(xMetricObs[0]);
-  const yRow = project.measurements.indexOf(metricObs[0]);
+  const xRow = axisSelection ? -1 : project.measurements.indexOf(xMetricObs[0]);
+  const yRecord = axisSelection ? axisGroup?.rows[0] : metricObs[0];
+  const yRow = yRecord ? project.measurements.indexOf(yRecord) : -1;
   useEffect(() => {
     if(plotChains)return;
-    onViewChange({ xRow, yRow, plotStyle, measureMode, profileScope, logX, logY, showTapOverlay });
-  }, [onViewChange, xRow, yRow, plotStyle, measureMode, profileScope, logX, logY, showTapOverlay]);
+    onViewChange({ xRow, yRow, plotStyle, measureMode, profileScope, logX, logY, showTapOverlay,
+      ...(axisSelection ? { measurementAxis: axisSelection } : {}) });
+  }, [onViewChange, xRow, yRow, plotStyle, measureMode, profileScope, logX, logY, showTapOverlay, axisSelection]);
 
   const hasSummaries = candidates.some(c => c.summaryRows.length);
   const rawMode = plotStyle === 'box' || (plotStyle === 'bar' && (!hasSummaries || measureMode === 'individual'));
   const summaryMode = plotStyle === 'bar' && !rawMode && xAxisMode === 'candidate';
+  const traceContexts = useMemo(() => !axisSelection && xAxisMode === 'candidate' && plotStyle === 'profile'
+    ? profileSeries.filter(g=>g.metric===selectedMetric).map(g=>g.key) : traceContext,
+    [axisSelection,xAxisMode,plotStyle,profileSeries,selectedMetric,traceContext]);
+  const xPaired = useMemo(() => !axisSelection && xAxisMode !== 'candidate'
+    ? new Set((activeXContext?.candidates ?? []).filter(c=>!valueIssue(c,'candidate')).map(c=>c.cand.id)) : undefined,
+    [axisSelection,xAxisMode,activeXContext]);
+  const yPaired = useMemo(() => new Set(candidates.filter(c=>!valueIssue(c,'candidate')).map(c=>c.cand.id)), [candidates]);
+  const traceEntries = useMemo(() => measurementPlotTrace(project, selectedMetric, traceContexts,
+    axisSelection ? 'axis' : rawMode && xAxisMode === 'candidate' ? 'individual' : summaryMode ? 'summary' : 'candidate', xPaired),
+    [project, selectedMetric, traceContexts, axisSelection, rawMode, summaryMode, xAxisMode, xPaired]);
+  const xTraceEntries = useMemo(() => !axisSelection && xAxisMode !== 'candidate' && activeXContext
+    ? measurementPlotTrace(project,xAxisMode,activeXContext.key,'candidate',yPaired) : [],
+    [axisSelection,xAxisMode,activeXContext,project,yPaired]);
+  useEffect(() => { setTraceRow(undefined); }, [selectedMetric, traceContext]);
+  useEffect(() => {
+    setTraceRow(row => row && project.measurements.some(m=>m.id===row && m.candidateId===selectedCandidateId) ? row : undefined);
+  }, [selectedCandidateId,project.measurements]);
+  useEffect(() => {
+    if (selectedAxis && !axisSelection) setSelectedAxis(undefined);
+  }, [selectedAxis, axisSelection]);
   const entriesFor = (values: CandidateValues, metric: string) => values.map(candidate => ({candidate, metric}));
   const counts = xAxisMode !== 'candidate'
     ? measurementCounts(entriesFor(candidates, selectedMetric), 'paired', availableByMetric, activeXContext?.candidates, xAxisMode)
@@ -459,6 +495,41 @@ const MeasurementPlots: React.FC<PlotsPaneProps> = ({
     const zeroColor = isDark ? 'rgba(62, 79, 97, 0.5)' : 'rgba(203, 214, 226, 0.6)';
     const bgColor = 'transparent';
     const tooltipBg = isDark ? '#151c24' : '#ffffff';
+
+    if (axisSelection) {
+      const points = traceEntries.filter(e => e.included).map(e => e.row);
+      const esc = (s: string) => s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+      const traces: Plotly.Data[] = project.candidates.flatMap((candidate,index) => {
+        const rows = points.filter(r => r.candidateId === candidate.id);
+        if (!rows.length) return [];
+        const active = (id:string) => traceRow ? id === traceRow : candidate.id === selectedCandidateId;
+        return [{type:'scatter' as const, mode:'markers' as const, name:candidate.label,
+          x:rows.map(r => r.axisValue as number), y:rows.map(r => r.value), customdata:rows.map(r => r.id),
+          text:rows.map(r => [candidate.label, `${axisSelection.name}: ${r.axisValue} ${axisSelection.unit}`,
+            `${r.metric}: ${r.value} ${r.unit}`,r.sample,r.replicateSet && `Replicate set ${r.replicateSet}`,
+            r.conditions,r.source,r.sourceRow != null && `Row ${r.sourceRow}`].filter(Boolean).map(v => esc(String(v))).join('<br>')),
+          hovertemplate:'%{text}<extra></extra>', marker:{color:palette[index % palette.length],
+            size:rows.map(r => active(r.id) ? 15 : 11), symbol:'circle',
+            line:{color:textColor,width:rows.map(r => active(r.id) ? 2.5 : 1)}}}];
+      });
+      const layout: Partial<Plotly.Layout> = {autosize:true, margin:{l:64,r:18,t:18,b:58},
+        paper_bgcolor:bgColor, plot_bgcolor:bgColor, font:{color:textColor,size:11},
+        showlegend:true, legend:{orientation:'h'},
+        xaxis:{title:{text:`${axisSelection.name} (${axisSelection.unit})`},type:'linear',gridcolor:gridColor,zerolinecolor:zeroColor},
+        yaxis:{title:{text:`${selectedMetric}${axisGroup?.rows[0]?.unit ? ` (${axisGroup.rows[0].unit})` : ''}`},type:'linear',gridcolor:gridColor,zerolinecolor:zeroColor},
+      };
+      void Plotly.react(el, traces, layout, {responsive:true,displayModeBar:false,scrollZoom:false});
+      const plotlyEl = el as unknown as {on?:(ev:string,cb:(d:{points?:Array<{customdata?:unknown}>})=>void)=>void;
+        removeAllListeners?:(ev:string)=>void};
+      const click = (data:{points?:Array<{customdata?:unknown}>}) => {
+        const id = data.points?.[0]?.customdata;
+        const row = points.find(r => r.id === id);
+        if (row) { setTraceRow(row.id); setTraceOpen(true); onSelectCandidate(row.candidateId); }
+      };
+      plotlyEl.removeAllListeners?.('plotly_click');
+      plotlyEl.on?.('plotly_click',click);
+      return () => { plotlyEl.removeAllListeners?.('plotly_click'); };
+    }
 
     // TAP-2 semantic palette: Emerald Green (Normal 5–95%), Amber (Borderline 5% tail), Rose (Outside)
     const normFill = isDark ? 'rgba(52, 211, 153, 0.11)' : 'rgba(16, 185, 129, 0.09)';
@@ -1571,9 +1642,20 @@ const MeasurementPlots: React.FC<PlotsPaneProps> = ({
     tempCompareRaw,
     atlas?.visible,
     onSelectCandidate,
+    axisSelection,
+    axisGroup,
+    traceEntries,
+    traceRow,
   ]);
 
   function plotCaption(){
+    if (axisSelection) return [
+      `${selectedMetric} · ${axisSelection.name} (${axisSelection.unit}) · individual readings`,
+      `${traceEntries.filter(e => e.included).length} included · ${traceEntries.filter(e => !e.included).length} excluded`,
+      ...traceEntries.map(({row,reason}) => [row.sourceRow != null ? `Row ${row.sourceRow}` : row.id,
+        project.candidates.find(c => c.id === row.candidateId)?.label,row.axisValue,row.value,row.unit,
+        row.conditions,row.sample,row.replicateSet,row.source,reason].filter(v => v !== undefined && v !== '').join(' · ')),
+    ].join('  /  ');
     const profile = plotStyle === 'profile' && xAxisMode === 'candidate';
     const groups = profile ? profileSeries : [activeYContext, activeXContext].filter(Boolean);
     const sources = groups.map((g,i) => {
@@ -1706,7 +1788,8 @@ const MeasurementPlots: React.FC<PlotsPaneProps> = ({
     <section id="plots" className="pane-section" aria-labelledby="plotsTitle">
       <div className="pane-heading">
         <h1 id="plotsTitle">
-          Plots <small title={[counts.caption, activeYContext?.label].filter(Boolean).join(' · ')}>{counts.caption}</small>
+          Plots <small title={[counts.caption, activeYContext?.label].filter(Boolean).join(' · ')}>{axisSelection
+            ? `${traceEntries.filter(e=>e.included).length} readings` : counts.caption}</small>
         </h1>
         {plotChains?<small>{project.measurements[0]?.conditions} · calculated</small>:<button
           type="button"
@@ -1725,7 +1808,7 @@ const MeasurementPlots: React.FC<PlotsPaneProps> = ({
         >
           {tapReference ? "TAP-2 reference" : "Ref"}
         </button>
-        <MarketReference palette={getCandidatePalette(theme)} rows={metricObs} project={project} selected={selectedCandidateId}/>
+        <MarketReference palette={getCandidatePalette(theme)} rows={axisSelection ? axisGroup?.rows ?? [] : metricObs} project={project} selected={selectedCandidateId}/>
         <button
           type="button"
           className="btn-ghost"
@@ -1752,6 +1835,8 @@ const MeasurementPlots: React.FC<PlotsPaneProps> = ({
           onChange={(e) => {
             const next = e.target.value;
             onChangeMetric(next);
+            setSelectedAxis(undefined);
+            setYContextKey('');
             if (xAxisMode === next) setXAxisMode('candidate');
           }}
           className="min-w-[115px] max-w-[185px]"
@@ -1765,7 +1850,7 @@ const MeasurementPlots: React.FC<PlotsPaneProps> = ({
           ))}
         </select>
 
-        {yContextGroups.length > 1 && (plotStyle !== 'profile' || xAxisMode !== 'candidate') && (
+        {!axisSelection && yContextGroups.length > 1 && (plotStyle !== 'profile' || xAxisMode !== 'candidate') && (
           <select
             aria-label="Y-axis measurement context"
             value={activeYContext?.key ?? ''}
@@ -1779,7 +1864,14 @@ const MeasurementPlots: React.FC<PlotsPaneProps> = ({
           </select>
         )}
 
-        {xAxisMode !== 'candidate' && (
+        {axisSelection && axisGroups.length > 1 && <select aria-label="Y-axis measurement context"
+          value={axisGroup?.key ?? ''} onChange={e=>setYContextKey(e.target.value)}>
+          {axisGroups.map(g => <option key={g.key} value={g.key}>{[
+            g.rows[0].unit || 'Unit unknown',g.rows[0].kind,g.rows[0].conditions || 'Conditions unknown',
+            g.rows[0].source || 'Source unknown'].join(' · ')}</option>)}
+        </select>}
+
+        {!axisSelection && xAxisMode !== 'candidate' && (
           <button
             type="button"
             className="btn-ghost !px-1.5"
@@ -1791,7 +1883,7 @@ const MeasurementPlots: React.FC<PlotsPaneProps> = ({
           </button>
         )}
 
-        <select
+        {!axisSelection && <select
           id="xMetric"
           aria-label="X-axis dimension"
           value={xAxisMode}
@@ -1806,9 +1898,32 @@ const MeasurementPlots: React.FC<PlotsPaneProps> = ({
                 vs {shortMetricLabel(m)}
               </option>
             ))}
-        </select>
+        </select>}
 
-        {xAxisMode !== 'candidate' && xContextGroups.length > 1 && (
+        {axisOptions.length > 0 && <select aria-label="Measurement X axis" title="Choose a supplied numeric axis"
+          value={axisSelection ? axisKey(axisSelection) : ''} onChange={e=>{
+            const next = axisOptions.find(a=>axisKey(a)===e.target.value);
+            if (!next) {
+              const row = axisGroup?.rows[0];
+              setYContextKey(row ? measurementContextKey(row) : '');
+              setSelectedAxis(undefined);
+              return;
+            }
+            const current = axisGroup?.rows[0] ?? activeYContext?.rows[0];
+            const groups = axisContexts(project.measurements.filter(r=>r.metric===selectedMetric),next);
+            const matching = groups.find(g=>{
+              const r=g.rows[0];
+              return current && r.unit===current.unit && r.kind===current.kind &&
+                (r.conditions??'')===(current.conditions??'') && (r.source??'')===(current.source??'');
+            });
+            setYContextKey((matching ?? groups[0])?.key ?? '');
+            setSelectedAxis(next); setXAxisMode('candidate'); setLogX(false); setLogY(false);
+          }}>
+          <option value="">Measurement X axis</option>
+          {axisOptions.map(a=><option key={axisKey(a)} value={axisKey(a)}>{a.name} ({a.unit})</option>)}
+        </select>}
+
+        {!axisSelection && xAxisMode !== 'candidate' && xContextGroups.length > 1 && (
           <select
             aria-label="X-axis measurement context"
             value={activeXContext?.key ?? ''}
@@ -1822,7 +1937,7 @@ const MeasurementPlots: React.FC<PlotsPaneProps> = ({
           </select>
         )}
 
-        {xAxisMode === 'candidate' && (
+        {!axisSelection && xAxisMode === 'candidate' && (
           <>
             <div className="seg-group" role="group" aria-label="Plot type">
               {(['bar', 'box', 'dist', 'profile'] as PlotView['plotStyle'][]).map((style) => (
@@ -1890,7 +2005,7 @@ const MeasurementPlots: React.FC<PlotsPaneProps> = ({
           </>
         )}
 
-        {canLogY && plotStyle !== 'dist' && plotStyle !== 'profile' && (
+        {!axisSelection && canLogY && plotStyle !== 'dist' && plotStyle !== 'profile' && (
           <button
             type="button"
             aria-pressed={logY}
@@ -1902,7 +2017,7 @@ const MeasurementPlots: React.FC<PlotsPaneProps> = ({
           </button>
         )}
 
-        {xAxisMode !== 'candidate' && canLogX && (
+        {!axisSelection && xAxisMode !== 'candidate' && canLogX && (
           <button
             type="button"
             aria-pressed={logX}
@@ -1913,7 +2028,7 @@ const MeasurementPlots: React.FC<PlotsPaneProps> = ({
           </button>
         )}
 
-        {!(xAxisMode === 'candidate' && plotStyle === 'profile') && (
+        {!axisSelection && !(xAxisMode === 'candidate' && plotStyle === 'profile') && (
           hasAnyTapMatch ? (
             <button
               type="button"
@@ -1951,7 +2066,7 @@ const MeasurementPlots: React.FC<PlotsPaneProps> = ({
           )
         )}
 
-        {showTapOverlay && ySortedTap.length > 0 && tapReference && matchingTapDistY && activeYContext && xAxisMode === 'candidate' && plotStyle === 'dist' && (
+        {!axisSelection && showTapOverlay && ySortedTap.length > 0 && tapReference && matchingTapDistY && activeYContext && xAxisMode === 'candidate' && plotStyle === 'dist' && (
           <input
             type="number"
             id="tempCompareValue"
@@ -1966,7 +2081,7 @@ const MeasurementPlots: React.FC<PlotsPaneProps> = ({
         )}
       </div>
 
-      {selectedTapVerdict ? (
+      {!axisSelection && selectedTapVerdict ? (
         <div
           id="tapVerdictStrip"
           className="flex flex-wrap items-center gap-x-2 gap-y-1 pb-1 text-[11px]"
@@ -2014,7 +2129,7 @@ const MeasurementPlots: React.FC<PlotsPaneProps> = ({
             </button>
           </span>
         </div>
-      ) : plotStyle === 'profile' && !effectiveProfileAll && profileTapMetrics.length > 0 ? (
+      ) : !axisSelection && plotStyle === 'profile' && !effectiveProfileAll && profileTapMetrics.length > 0 ? (
         <div
           id="tapVerdictStrip"
           className="flex flex-wrap items-center gap-x-2 gap-y-1 pb-1 text-[11px]"
@@ -2050,7 +2165,8 @@ const MeasurementPlots: React.FC<PlotsPaneProps> = ({
         </button>
       </div>}
       <div className="plot-mobile-axis">
-        {xAxisMode === 'candidate' && plotStyle === 'profile'
+        {axisSelection ? `${selectedMetric} (${axisGroup?.rows[0]?.unit ?? ''}) / ${axisSelection.name} (${axisSelection.unit})` :
+          xAxisMode === 'candidate' && plotStyle === 'profile'
           ? `Profile · ${effectiveProfileAll ? (profileTapMetrics.length ? 'TAP-2 percentile / ' : '') + 'Project range (%)' : 'TAP-2 percentile'}` :
           xAxisMode === 'candidate' && plotStyle === 'dist'
             ? `${selectedMetric}${unitLabel ? ` (${unitLabel})` : ''} · Count`
@@ -2058,7 +2174,7 @@ const MeasurementPlots: React.FC<PlotsPaneProps> = ({
         {xAxisMode !== 'candidate' && `  /  X · ${xAxisMode}${xUnitLabel ? ` (${xUnitLabel})` : ''}`}
       </div>
       <div id="plotContainer" ref={plotRef} role="img" aria-label="Measurement chart" />
-      {plotIssues.length > 0 && <div className="plot-issues" aria-label="Values not plotted">
+      {!axisSelection && plotIssues.length > 0 && <div className="plot-issues" aria-label="Values not plotted">
         {plotIssues.map(issue => <button type="button" key={`${issue.id}:${issue.detail}`}
           className="plot-issue" draggable
           onDragStart={event => startCandidateDrag(event, issue.id)}
@@ -2069,6 +2185,12 @@ const MeasurementPlots: React.FC<PlotsPaneProps> = ({
           <span>{issue.label}</span><small>{issue.detail}</small>
         </button>)}
       </div>}
+      <MeasurementSourceRows label={selectedMetric} entries={traceEntries} candidates={project.candidates}
+        selectedCandidateId={selectedCandidateId} selectedRowId={traceRow} open={traceOpen} onOpen={setTraceOpen}
+        onSelect={(candidate,row)=>{setTraceRow(row);onSelectCandidate(candidate);}} />
+      <MeasurementSourceRows label={xAxisMode} entries={xTraceEntries} candidates={project.candidates}
+        selectedCandidateId={selectedCandidateId} selectedRowId={traceRow} open={xTraceOpen} onOpen={setXTraceOpen}
+        onSelect={(candidate,row)=>{setTraceRow(row);onSelectCandidate(candidate);}} />
     </section>
   );
 };

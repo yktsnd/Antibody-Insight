@@ -36,6 +36,7 @@ export async function encodeView(project: ProjectDataset, view: View) {
     format:coordinates ? pinnedFormat : format, coordinates, dataset:await workspaceIdentity(project), reference:reference?.digest ?? null,
     active, other, position, rangeAnchor, scheme, showValues, showDomains,
     plot:{xRow,yRow,plotStyle,measureMode,profileScope,logX,logY,showTapOverlay},
+    numericAxis:plot.measurementAxis ? true : undefined,
     fit:overlay && {layout:overlay.layout,first:overlay.first,last:overlay.last},
   });
 }
@@ -46,9 +47,15 @@ export async function decodeView(project: ProjectDataset, text: string, referenc
   if (![format,pinnedFormat].includes(item?.format) || item.dataset !== await workspaceIdentity(project))
     throw new Error('Open the identical Web project first.');
   if (item.reference !== (reference?.digest ?? null)) throw new Error('TAP-2 reference differs.');
-  const {active,other,position,rangeAnchor,scheme,plot,showDomains,showValues,fit} = item;
+  const {active,other,position,rangeAnchor,scheme,showDomains,showValues,fit} = item;
+  const plot={...item.plot};
   if (fit !== undefined && (!fit || typeof fit !== 'object')) throw new Error('Invalid fit');
   const chain = project.components[active], partner = project.components[other];
+  if (item.numericAxis===true) {
+    const row=project.measurements[plot.yRow];
+    if(!row?.axisName || !row.axisUnit) throw Error('Invalid axis');
+    plot.measurementAxis={name:row.axisName,unit:row.axisUnit};
+  }
   const view: View = {
     componentId:chain.id, compareId:partner?.id ?? '', position, rangeAnchor, scheme,
     plot, showDomains, showValues, reference,

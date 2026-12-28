@@ -1067,6 +1067,10 @@ export interface ParsedMeasurementRow {
   sample?: string;
   conditions?: string;
   source?: string;
+  axisName?: string;
+  axisValue?: number;
+  axisUnit?: string;
+  sourceRow?: number;
   eventTime?: string;
   replicateSet?: string;
   statistic?: string;
@@ -1166,6 +1170,7 @@ export function parseMeasurementDelimitedTextDetailed(
   const idxSample=unique('sample','sample id','sample_id','sample name');
   const idxCond=unique('condition','conditions','assay conditions');
   const idxSrc=unique('source','source name','data source');
+  const xName=unique('axis_name'), xUnit=unique('axis_unit'), xValue=unique('axis_value'), srcRow=unique('source_row');
   const idxReplicateSet=unique('replicate_set','replicate set','replicate group');
   const idxStatistic=unique('statistic','summary');
   const idxN=unique('n','count');
@@ -1187,7 +1192,7 @@ export function parseMeasurementDelimitedTextDetailed(
     rejected.push(record);
     issues.push({record, column: column < 0 ? 'record' : headers[column], reason});
   };
-  const used=new Set([idxCand,idxMetric,idxValue,idxUnit,idxKind,idxTime,idxError,idxErrorType,idxSample,idxCond,idxSrc,idxReplicateSet,idxStatistic,idxN,idxSd,idxSem]);
+  const used=new Set([xName,xUnit,xValue,srcRow,idxCand,idxMetric,idxValue,idxUnit,idxKind,idxTime,idxError,idxErrorType,idxSample,idxCond,idxSrc,idxReplicateSet,idxStatistic,idxN,idxSd,idxSem]);
   const ignored=headers.filter((_,i)=>!used.has(i));
 
   const underflows = (raw: string, value: number) =>
@@ -1252,9 +1257,20 @@ export function parseMeasurementDelimitedTextDetailed(
       continue;
     }
 
+    const axisName=cols[xName], axisUnit=cols[xUnit], rawX=cols[xValue];
+    const hasAxis=Boolean(axisName || axisUnit || rawX);
+    const axisValue=Number(rawX);
+    if (hasAxis && (!axisName || !axisUnit || !rawX || !/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(rawX)
+        || !Number.isFinite(axisValue) || underflows(rawX,axisValue))) {
+      reject(tableNumbers[i],xValue,'Provide axis_name, numeric axis_value and axis_unit together');continue;
+    }
+    const sourceRow=parseOptionalNumber(cols[srcRow],true);
+    if (sourceRow===null) {reject(tableNumbers[i],srcRow,'Invalid source row');continue;}
     recordNumbers.push(tableNumbers[i]);
     out.push({
       candidateId: matched.id,
+      ...(hasAxis ? {axisName,axisValue,axisUnit}:{}),
+      ...(sourceRow ? {sourceRow}:{}),
       eventTime:cols[idxTime]||undefined,
       metric: rawMetric,
       value: numVal,

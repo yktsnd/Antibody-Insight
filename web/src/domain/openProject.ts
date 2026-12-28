@@ -1,7 +1,7 @@
 import { addProject } from './localProjectStore';
 import { decodeView, viewLimit } from './sharedView';
 import { isProjectDataset, normalizeStructureOrigins } from './webviewData';
-import { readReference, serializeSelection, usesReference } from './workspaceSelection';
+import { readReference, restoreWorkspaceSelection, serializeSelection, usesReference } from './workspaceSelection';
 
 export const projectFiles = '.json,.aip,.aiview';
 
@@ -22,8 +22,15 @@ export async function openProjectFiles(files:File[]) {
   if (views[0]?.size > viewLimit) throw Error('Invalid Web view file.');
   const data:unknown = JSON.parse(await projects[0].text());
   if (!isProjectDataset(data)) throw Error('Invalid Web project.');
-  const project = normalizeStructureOrigins(data);
+  const {savedSelection,...records}=data as typeof data & {savedSelection?:unknown};
+  const project = normalizeStructureOrigins(records);
   let selection:string|undefined;
+  if (savedSelection!==undefined && !views.length) {
+    if(typeof savedSelection!=='string') throw Error('Invalid saved selection.');
+    const view=await restoreWorkspaceSelection(project,{getItem:()=>savedSelection});
+    if(!view)throw Error('Snapshot does not match its data or structure files. Open the original project.');
+    selection=await serializeSelection(project,view);
+  }
   if (views.length) {
     const reference = await loadReference().catch(()=>null);
     const pin = reference && usesReference(project,reference.pkg) ? reference.pin : undefined;

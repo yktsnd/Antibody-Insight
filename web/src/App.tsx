@@ -1,3 +1,6 @@
+import {receiptInput,reviewReceipt,buildReviewedBatch,receiptCsv,type ReviewedBatch} from './domain/receiptReview';
+import {DecisionPanel,saveLocalText} from './DecisionPanel';
+import {serializeSelection} from './domain/workspaceSelection';
 import {sequenceSpreadsheet} from './domain/sequenceSpreadsheet';
 import {readImportFile} from './domain/importFile';
 import {populatedProject} from './domain/webviewData';
@@ -181,6 +184,7 @@ function Workbench({pair,open,back,reset}:{reset?:()=>void;pair?:ProjectDataset;
   const differences=useRef<HTMLDetailsElement>(null);
   const candidatePicker=useRef<HTMLDialogElement>(null);
   const titleSheet=useRef<HTMLDialogElement>(null);
+  const [reviewing,setReviewing]=useState(false);
   const saveSheet = useRef<HTMLDialogElement>(null);
   const [copyError,setCopyError]=useState('');
   const [copyBusy,setCopyBusy]=useState(false);
@@ -926,17 +930,33 @@ function Workbench({pair,open,back,reset}:{reset?:()=>void;pair?:ProjectDataset;
     result.inspection!.distribution=distribution;
     return result;
   }
-  async function editCopy(){
+  useEffect(()=>{
+    if(!projectHydrated||readOnly||!projectSlot||route.get('import')!=='1')return;
+    const url=new URL(location.href);
+    url.searchParams.delete('import');
+    window.history.replaceState(null,'',url);
+    setDialog({type:'import'});
+  },[projectHydrated,readOnly]);
+  async function editCopy(withImport=false){
     if(copyBusy)return;
     setCopyBusy(true);
     try{
       const key=await addProject('local-file',currentInspection());
-      location.assign('?workspace=1&copy='+key);
+      location.assign('?workspace=1&copy='+key+(withImport?'&import=1':''));
     }catch{
       setCopyError('Could not save a separate copy. Check browser storage or export JSON.');
       saveSheet.current?.showModal();
       setCopyBusy(false);
     }
+  }
+  const currentSelection=():WorkspaceSelection=>({
+    reference:pin,showValues,showDomains,overlay,inspectionPlot:inspectionPlot??{mode,distribution},
+    componentId:activeComponent.id,compareId:compareComponent?.id??'',position,rangeAnchor,scheme,plot:plotView
+  });
+  async function saveSnapshot(){
+    const data=readOnly?currentInspection():project;
+    const savedSelection=await serializeSelection(data,currentSelection());
+    saveLocalText(data.id+'-snapshot.json',JSON.stringify({...data,savedSelection}));
   }
   const handleExportProjectJson = () => {
     const json = JSON.stringify(readOnly?currentInspection():project, null, 2);
@@ -1073,7 +1093,7 @@ function Workbench({pair,open,back,reset}:{reset?:()=>void;pair?:ProjectDataset;
       return false;
     }
     const fingerprint=(row:typeof parsed[number])=>JSON.stringify(Object.entries(row)
-      .filter(([k,v])=>k!=='id'&&v!=null&&v!=='').sort(([a],[b])=>a.localeCompare(b)));
+      .filter(([k,v])=>k!=='id'&&k!=='sourceRow'&&v!=null&&v!=='').sort(([a],[b])=>a.localeCompare(b)));
     const seen=new Map<string,{existing:number;prior:number;examples:number[]}>();
     for(const row of project.measurements){
       const key=fingerprint(row);
@@ -1112,6 +1132,7 @@ function Workbench({pair,open,back,reset}:{reset?:()=>void;pair?:ProjectDataset;
     if(warnings.length&&!window.confirm([...warnings,'Append '+parsed.length+' readings to '+project.title+'?'].join('\n')))return false;
     const ts = Date.now();
     const obs: MeasurementObservation[] = parsed.map((r, i) => ({
+      sourceRow:r.sourceRow ?? parsedResult.recordNumbers?.[i] ?? i+2,
       id: `import-v2-${ts}-${i}`,
       ...r,
     }));
@@ -1140,6 +1161,20 @@ function Workbench({pair,open,back,reset}:{reset?:()=>void;pair?:ProjectDataset;
     return true;
   };
 
+  function acceptReviewed(batch:ReviewedBatch){
+    const measurements=batch.measurements.map(r=>({...r,id:'review-'+crypto.randomUUID()}));
+    const first=batch.components[0];
+    setProject(prev=>({...prev,candidates:[...prev.candidates,...batch.candidates],
+      components:[...prev.components,...batch.components],measurements:[...prev.measurements,...measurements]}));
+    if(first){setSelectedComponentId(first.id);setCompareComponentId('');setPosition(1)}
+    if(measurements.length){
+      setVisibleMetrics(prev=>[...new Set([...prev,...measurements.map(m=>m.metric)])]);
+      setSelectedMetric(measurements[0].metric);setPlotView(undefined);setPlotChains(false);
+      setInspectionPlot({mode:'measurements',distribution});setPlotGeneration(n=>n+1);
+    }
+    setStatusMessage('Review saved · '+batch.components.length+' sequences · '+measurements.length+' measurements');
+  }
+
   const handleWorkspaceDrop = async (e: React.DragEvent<HTMLDivElement>) => {
     e.preventDefault();
     setIsDraggingFile(false);
@@ -1156,6 +1191,24 @@ function Workbench({pair,open,back,reset}:{reset?:()=>void;pair?:ProjectDataset;
       let text:string;
       try { text=await readImportFile(file); }
       catch(error){window.alert(file.name+' · '+(error instanceof Error?error.message:'Could not read file.'));continue;}
+      if(files.length===1 && /\.(csv|tsv|xlsx|fasta|fa|txt)$/.test(lower)){
+        const kind=/\.(csv|tsv|xlsx)$/.test(lower)?'csv':'fasta';
+        const label=file.name.replace(/\.[^.]+$/,'');
+        const input=receiptInput(text,kind,label);
+        const rows=reviewReceipt(input,{},project,{},'auto');
+        if(input.error || !rows.length || rows.some(r=>r.status==='Held'||r.warning||r.row.type==='ledger') ||
+            (kind==='fasta'&&invalidFastaRecords(text).length)){
+          const uncertainty=rows.find(r=>r.warning?.includes('SD and SEM'));
+          if(uncertainty&&!window.confirm(uncertainty.warning+' · Review rows?'))return;
+          setDialog({type:'import',receipt:{kind,text,name:file.name,label}});
+        }else{
+          const batch=buildReviewedBatch(rows,{},project,'auto');
+          acceptReviewed(batch);
+          const record=receiptCsv(input,rows,{file:file.name,version:'',source:'',received:''},project,{},batch);
+          setProject(prev=>({...prev,receipts:[...prev.receipts??[],record]}));
+        }
+        return;
+      }
       if (lower.endsWith('.gb') || lower.endsWith('.gbk') || lower.endsWith('.genbank') || lower.endsWith('.dna')) {
         importGenBankPayload(activeComponent.candidateId, text);
       } else if (lower.endsWith('.csv') || lower.endsWith('.tsv') || lower.endsWith('.xlsx')) {
@@ -1297,7 +1350,7 @@ function Workbench({pair,open,back,reset}:{reset?:()=>void;pair?:ProjectDataset;
     const key = event.key.toLowerCase();
     if (pane) focusPane(pane);
     else if (key === 'd') setTheme(theme === 'dark' ? 'light' : 'dark');
-    else if (key === 'i' && !readOnly) setDialog({ type: 'import' });
+    else if (key === 'i') {if(readOnly)void editCopy(true);else setDialog({ type: 'import' });}
     else if (key === 'e') event.shiftKey ? handleExportCsv() : handleExportFasta();
     else return;
     event.preventDefault();
@@ -1358,6 +1411,10 @@ function Workbench({pair,open,back,reset}:{reset?:()=>void;pair?:ProjectDataset;
       }}
       onDrop={(e) => readOnly ? e.preventDefault() : void handleWorkspaceDrop(e)}
     >
+      {reviewing&&!readOnly&&<DecisionPanel project={project} view={currentSelection()} close={()=>setReviewing(false)}
+        add={d=>setProject(prev=>({...prev,decisions:[...prev.decisions??[],d]}))}
+        restore={v=>{setReviewing(false);applyProjectView(project,v);setPlotGeneration(n=>n+1);setMobilePane('sequences')}}
+        backup={saveSnapshot}/>}
       {isDraggingFile && <div className="wv-drop-overlay">Drop FASTA / GB / .dna / PDB / CSV / XLSX / JSON</div>}
       {/* Header Chrome Matching WebView */}
       <header className="wv-header">
@@ -1380,7 +1437,8 @@ function Workbench({pair,open,back,reset}:{reset?:()=>void;pair?:ProjectDataset;
             active={activeComponent} position={position} open={appendCoordinates}/>}
         {tab==='project'&&inspectedRefSnapshot&&currentPane==='structures'&&
           <button onClick={()=>{handleInspectAlignedReference(null);focusPane('sequences')}}>↩ Sequence</button>}
-        {readOnly&&<button className="edit-copy" disabled={copyBusy} onClick={()=>void editCopy()}>Edit copy</button>}
+        {readOnly&&<button className="edit-copy" disabled={copyBusy} onClick={()=>void editCopy()} title="Edit a copy to import your files">Edit copy</button>}
+        {readOnly&&<button disabled={copyBusy} title="Import files into a local copy" onClick={()=>void editCopy(true)}>Import…</button>}
         {readOnly&&<button aria-label="Save options" onClick={()=>saveSheet.current?.showModal()}>Save</button>}
         {readOnly&&<button onClick={()=>reset?reset():location.reload()}>Reset</button>}
         <dialog ref={saveSheet} className="shortcut-sheet inspection-save" aria-label="Save options">
@@ -1390,11 +1448,13 @@ function Workbench({pair,open,back,reset}:{reset?:()=>void;pair?:ProjectDataset;
           <button disabled={copyBusy} onClick={()=>{saveSheet.current?.close();void editCopy()}}>Save in this browser</button>
           <button onClick={()=>openJsonInputRef.current?.click()}>Open project JSON…</button>
           <button onClick={()=>{saveSheet.current?.close();void openCard()}}>Observation card…</button>
+          <button onClick={()=>void saveSnapshot().then(()=>saveSheet.current?.close()).catch(()=>setCopyError('Could not save this view. Check the structure files.'))}>Save project + view</button>
+          {!readOnly&&<button onClick={()=>{saveSheet.current?.close();setReviewing(true)}}>Review decisions…</button>}
           <button onClick={()=>{handleExportProjectJson();saveSheet.current?.close()}}>Export project JSON</button>
           <button onClick={()=>{handleExportFasta();saveSheet.current?.close()}}>All sequences · FASTA</button>
           {!!project.measurements.length&&<button onClick={()=>{handleExportCsv();saveSheet.current?.close()}}>Results · CSV</button>}
           </div>
-          <p>JSON keeps the project and selection. FASTA saves sequences only. PNG saves an image.</p>
+          <p>Project + view keeps the current selection in one JSON file. Includes source records and decisions.</p>
           <details><summary>Storage &amp; privacy</summary>
             <p>Browser copies stay in this profile on this site. Clearing site data removes them. Keep a JSON backup.</p>
             <p>Opening the site loads the app and examples from this host. Files you open stay on this device. Reopening the hosted site may require internet access.</p>
@@ -1503,6 +1563,7 @@ function Workbench({pair,open,back,reset}:{reset?:()=>void;pair?:ProjectDataset;
             </button>
             {menuOpen && (
               <div className="wv-menu" role="menu">
+                {!readOnly&&tab==='project'&&<button type="button" role="menuitem" onClick={()=>{setMenuOpen(false);setReviewing(true)}}>Review decisions…</button>}
                 {tab==='project'&&<button type="button" role="menuitem" onClick={()=>{setMenuOpen(false);saveSheet.current?.showModal()}}>Save options…</button>}
                 {tab==='project'&&<button type="button" role="menuitem" onClick={()=>{
                   setMenuOpen(false);
@@ -2103,6 +2164,8 @@ function Workbench({pair,open,back,reset}:{reset?:()=>void;pair?:ProjectDataset;
       {/* Modal Dialogs */}
       <WebViewDialogs
         key={'WebViewDialogs-'+projectGeneration}
+        onReceipt={receipt=>setProject(prev=>({...prev,receipts:[...prev.receipts??[],receipt]}))}
+        onReviewedImport={acceptReviewed}
         dialog={dialog}
         activeCandidateId={activeComponent.candidateId}
         project={project}
@@ -2249,43 +2312,7 @@ function Workbench({pair,open,back,reset}:{reset?:()=>void;pair?:ProjectDataset;
         onDeleteBookmark={(id) =>
           setBookmarks((prev) => prev.filter((b) => b.id !== id))
         }
-        onImportFasta={(candidateId, label, kind, rawText) => {
-          const entries = parseFastaText(rawText);
-          if (entries.length === 0) {
-            setStatusMessage('Invalid FASTA sequence');
-            return;
-          }
-          const batch = buildFastaImportBatch(entries, {
-            targetCandidateId: candidateId,
-            fallbackLabel: label,
-            kindOverride: kind,
-          });
-          if (batch.components.length === 0) return;
-          const newMetrics = Array.from(new Set(batch.measurements.map((m) => m.metric)));
-          const firstNewComp = batch.components[0];
-          const reference = importReference(firstNewComp, [...project.components, ...batch.components]);
-          setProject((prev) => ({
-            ...prev,
-            candidates: [...prev.candidates, ...batch.candidates],
-            components: [...prev.components, ...batch.components],
-            measurements: [...prev.measurements, ...batch.measurements],
-          }));
-          if (newMetrics.length > 0) {
-            setVisibleMetrics((prev) => Array.from(new Set([...prev, ...newMetrics])));
-            setSelectedMetric((cur) => cur || newMetrics[0]);
-          }
-          setSelectedComponentId(firstNewComp.id);
-          setCompareComponentId(reference?.id ?? '');
-          setPosition(1);
-          setTab('project');
-          setStatusMessage(
-            batch.candidates.length > 0
-              ? `Imported ${batch.components.length} seq (${batch.candidates.length} candidate${batch.candidates.length > 1 ? 's' : ''})`
-              : `Imported ${batch.components.length} seq (${firstNewComp.sequence.length} ${firstNewComp.kind})`
-          );
-        }}
         onImportGenBank={importGenBankPayload}
-        onImportMeasurements={importMeasurementsPayload}
         onImportPdb={(componentId, label, chain, pdbText, origin: PdbImportOrigin) => {
           const comp = project.components.find((c) => c.id === componentId);
           if (!comp) return;

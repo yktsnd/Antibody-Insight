@@ -6,7 +6,7 @@ import type { CandidateRecord, MeasurementObservation } from './webviewTypes';
 // records cannot be summarized, emit each record on its own row. Other metrics
 // are emitted only once, so expanding a row cannot duplicate their values.
 const fields = ['Value', 'Unit', 'Kind', 'Basis', 'n', 'SD', 'SEM', 'Sample',
-  'Conditions', 'Source', 'Replicate set', 'Event time', 'Record IDs', 'Status'] as const;
+  'Conditions', 'Source', 'Replicate set', 'Event time', 'Record IDs', 'Status', 'Axis', 'X', 'X unit', 'Source rows'] as const;
 type CsvCell = string | number | null | undefined;
 
 function csvCell(value: CsvCell): string {
@@ -24,17 +24,17 @@ function distinct(rows: MeasurementObservation[], key: 'sample' | 'replicateSet'
 }
 
 function metricCells(rows: MeasurementObservation[]): CsvCell[][] {
-  if (!rows.length) return [['', '', '', '', '', '', '', '', '', '', '', '', '', 'Missing']];
+  if (!rows.length) return [fields.map(f=>f==='Status'?'Missing':'')];
   const summary = displayedMeasurement(rows);
   if (summary) {
     const first = rows[0];
     return [[summary.mean, first.unit, first.kind, summary.basis, summary.n, summary.sd, summary.sem,
       distinct(rows, 'sample'), first.conditions, first.source, distinct(rows, 'replicateSet'),
-      distinct(rows, 'eventTime'), distinct(rows, 'id'), 'Available']];
+      distinct(rows, 'eventTime'), distinct(rows, 'id'), 'Available', first.axisName,first.axisValue,first.axisUnit,rows.flatMap(r=>r.sourceRow?[r.sourceRow]:[]).join(' | ')]];
   }
   return rows.map(row => [row.value, row.unit, row.kind, row.statistic || 'Unaggregated', row.n,
     row.sd, row.sem, row.sample, row.conditions, row.source, row.replicateSet, row.eventTime,
-    row.id, 'Unaggregated record']);
+    row.id, 'Unaggregated record',row.axisName,row.axisValue,row.axisUnit,row.sourceRow]);
 }
 
 export function visibleCandidateCsv(candidates: CandidateRecord[], metrics: string[], observations: MeasurementObservation[]): string {

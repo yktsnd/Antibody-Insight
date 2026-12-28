@@ -232,7 +232,13 @@ export const AntibodiesPane: React.FC<AntibodiesPaneProps> = ({
     presets[key].every((metric, index) => visibleMetrics[index] === metric));
 
   function exportTable() {
-    const lines = [['Candidate', ...visibleMetrics]];
+    const provenance = (id:string,metric:string)=>{
+      const rows=measurementGroups.get(JSON.stringify([id,metric]))??[];
+      return [Array.from(new Set(rows.map(r=>r.source).filter(Boolean))).join(' | '),
+        rows.flatMap(r=>r.sourceRow?[r.sourceRow]:[]).join(' | '),
+        rows.flatMap(r=>r.axisName?[r.axisName+' '+r.axisValue+' '+r.axisUnit]:[]).join(' | ')];
+    };
+    const lines = [['Candidate', ...visibleMetrics,...visibleMetrics.flatMap(m=>[m+' · Source',m+' · Source rows',m+' · Axis'])]];
     for (const candidate of filteredCandidates) {
       lines.push([candidate.label, ...visibleMetrics.map(metric => {
         const key = JSON.stringify([candidate.id, metric]);
@@ -240,7 +246,7 @@ export const AntibodiesPane: React.FC<AntibodiesPaneProps> = ({
         const rows = measurementGroups.get(key) ?? [];
         if (!summary) return rows.length ? rows.length + ' records' : '—';
         return [summary.mean, rows[0]?.unit, summary.basis, rows[0]?.conditions].filter(v => v || v === 0).join(' ');
-      })]);
+      }),...visibleMetrics.flatMap(m=>provenance(candidate.id,m))]);
     }
     const safeCell = (cell: string) => cell.replace(/[\t\r\n]+/g, ' ').replace(/^(\s*[=+@-])/, "'$1");
     const content = comparison ? comparisonTsv(comparison) : lines.map(row => row.map(safeCell).join('\t')).join('\r\n');
@@ -521,7 +527,7 @@ export const AntibodiesPane: React.FC<AntibodiesPaneProps> = ({
                     const isOutlier = verdict && verdict.zone !== 'normal';
                     const details = [`${summary.mean} ${obs.unit}`, summary.basis, summary.basis !== 'Individual' && `n=${summary.n ?? 'unknown'}`,
                       summary.sd !== null && `SD ${summary.sd}`, summary.sem !== null && `SEM ${summary.sem}`,
-                      obs.conditions, obs.source].filter(Boolean).join(' · ');
+                      obs.conditions, obs.source,obs.axisName && [obs.axisName,obs.axisValue,obs.axisUnit].join(' ')].filter(Boolean).join(' · ');
                     return (
                       <td data-metric={shortMetricHeader(metric)} key={metric} className="tabular-nums whitespace-nowrap" title={details}>
                         <button type="button" className="metric-number" aria-expanded={expandedValue===key}

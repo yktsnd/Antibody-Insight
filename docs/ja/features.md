@@ -4,6 +4,15 @@
 
 **Web** と **Local Web** の操作はWindows版の起動画面でも使えます。**Windows** の項目は **Desktop projects · .ais** から開きます。選択位置は **Menu → Explore selected structure** で新画面へ渡せます。各行は代表的な操作例です。スマホは下部タブで切り替えます。表示項目はデータによって変わります。
 
+## 比較の根拠を確認する
+
+- 例の **Import…** は編集用コピーを作る。**Review rows** で候補、出典、版を照合し、不明な行は保留にする。**Download review CSV** は表の出力、**Save receipt** は受領記録だけの保存、**Import accepted records** は確認済みデータの追加に使う。
+- **Plots → Measurements** で既存の測定点を横軸に沿って見るには、測定表に axis_name、axis_value、axis_unit を追加する。固定条件は conditions に残し、**Measurement X axis** から軸を選ぶ。除外理由は元行の一覧で確認する。要約値から個別点の復元や曲線の当てはめは行わない。
+- **Sequences** では全文と番号付き領域の一致を区別する。**Structures → Fit rows** では採用・除外された位置を確認する。ギャップの理由は元資料で確かめる。
+- **Menu → Review decisions** に選択位置と判断理由を残す。**Save project + view** で保存したJSONを **Open project…** で開く。改訂した案件では **Check decisions from an earlier project** で以前の所見を読み込み、見直し箇所を確認する。元の値を確認するため、以前のJSONも保管する。
+
+JSONには配列、受領表の保留行、所見を含む場合がある。共有前に中身を確認する。
+
 ## 公開例を調べる
 
 | 目的 | 版 | 操作 |

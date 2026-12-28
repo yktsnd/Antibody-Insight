@@ -48,8 +48,15 @@ export interface SuperpositionResult {
   rmsd: number | null;
   pairedCount: number;
   alternatePairCount: number;
+  correspondence: FitCorrespondence[];
   rotation: number[][];
   translation: [number, number, number];
+}
+
+export interface FitCorrespondence {
+  fixed?: PdbChainResidue;
+  moving?: PdbChainResidue;
+  status: 'included' | 'outside range' | 'no aligned partner' | 'invalid aligned partner';
 }
 
 export interface InterfaceContact {
@@ -60,6 +67,8 @@ export interface InterfaceContact {
   partnerResiKey: string;
   partnerAa1: string;
   minDistanceA: number;
+  sourceAtom: PdbAtom;
+  partnerAtom: PdbAtom;
 }
 
 export const AA3_TO_1: Record<string, string> = {
@@ -297,32 +306,39 @@ export function superposePdbStructures(
 
   const movingByKey = new Map(movingRes.map((r) => [r.resiKey, r]));
   const pairs: Array<{ f: [number, number, number]; m: [number, number, number] }> = [];
-
+  const correspondence: FitCorrespondence[] = [];
+  const usedMoving = new Set<string>();
   const aligned = fitRange?.observedPairs ? null : mapSequenceToPdb(
-    fixedRes.map((residue) => residue.aa1).join(''),
-    movingRes
+    fixedRes.map((residue) => residue.aa1).join(''), movingRes
   );
   let alternatePairCount = 0;
   for (let index = 0; index < fixedRes.length; index++) {
     const fr = fixedRes[index];
-    if (fitRange?.first !== undefined && fr.resi < fitRange.first) continue;
-    if (fitRange?.last !== undefined && fr.resi > fitRange.last) continue;
     const movingKey = aligned?.seqPosToResiKey.get(index + 1);
     const observed = fitRange?.observedPairs?.get(index + 1);
-    const mr = observed ? movingRes[observed - 1] : movingKey ? movingByKey.get(movingKey) : undefined;
-    if (!mr) continue;
+    const mr = observed !== undefined ? movingRes[observed - 1] : movingKey ? movingByKey.get(movingKey) : undefined;
+    if (mr) usedMoving.add(mr.resiKey);
+    const outside = (fitRange?.first !== undefined && fr.resi < fitRange.first) ||
+      (fitRange?.last !== undefined && fr.resi > fitRange.last);
+    const status = outside ? 'outside range' : !mr
+      ? observed !== undefined ? 'invalid aligned partner' : 'no aligned partner' : 'included';
+    correspondence.push({ fixed: fr, moving: mr, status });
+    if (status !== 'included' || !mr) continue;
     if (fr.ca.altLoc || mr.ca.altLoc) alternatePairCount++;
     pairs.push({
       f: [fr.ca.x, fr.ca.y, fr.ca.z],
       m: [mr.ca.x, mr.ca.y, mr.ca.z],
     });
   }
+  for (const mr of movingRes) {
+    if (!usedMoving.has(mr.resiKey)) correspondence.push({ moving: mr, status: 'no aligned partner' });
+  }
 
   if (pairs.length < 3) {
     return {
       transformedPdb: movingPdbText,
       rmsd: null,
-      pairedCount: pairs.length, alternatePairCount,
+      pairedCount: pairs.length, alternatePairCount, correspondence,
       rotation: [
         [1, 0, 0],
         [0, 1, 0],
@@ -444,7 +460,7 @@ export function superposePdbStructures(
   return {
     transformedPdb: transformedLines.join('\n'),
     rmsd,
-    pairedCount: n, alternatePairCount,
+    pairedCount: n, alternatePairCount, correspondence,
     rotation: R,
     translation: [cf[0] - cm[0], cf[1] - cm[1], cf[2] - cm[2]],
   };
@@ -726,6 +742,7 @@ export function findInterfaceContacts(
   }
 
   const byResi = new Map<string, InterfaceContact>();
+  const distances = new Map<string, number>();
   for (const a of atomsA) {
     const seqPos = mapping.resiKeyToSeqPos.get(a.resiKey);
     if (!seqPos) continue;
@@ -734,7 +751,8 @@ export function findInterfaceContacts(
       const d = Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
       if (d <= cutoffA) {
         const prev = byResi.get(a.resiKey);
-        if (!prev || d < prev.minDistanceA) {
+        if (!prev || d < (distances.get(a.resiKey) ?? Infinity)) {
+          distances.set(a.resiKey, d);
           byResi.set(a.resiKey, {
             seqPos,
             resiKey: a.resiKey,
@@ -743,6 +761,7 @@ export function findInterfaceContacts(
             partnerResiKey: b.resiKey,
             partnerAa1: b.aa1,
             minDistanceA: Math.round(d * 100) / 100,
+            sourceAtom: a, partnerAtom: b,
           });
         }
       }

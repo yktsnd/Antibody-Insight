@@ -1,3 +1,7 @@
+import './measurementPlotTrace.checks';
+import './comparisonEvidence.test';
+import './receiptReview.test';
+import './decisions.checks';
 import './sequenceSpreadsheet.checks';
 import './xlsxImport.checks';
 import './snapgeneImport.checks';

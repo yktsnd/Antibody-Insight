@@ -57,6 +57,7 @@ export function measurementContextKey(observation: MeasurementObservation): stri
     observation.kind,
     observation.conditions?.trim() ?? '',
     observation.source?.trim() ?? '',
+    ...(observation.axisName ? [observation.axisName,observation.axisUnit,observation.axisValue] : []),
   ]);
 }
 
@@ -172,8 +173,10 @@ export function measurementSeries(candidates: ProjectDataset['candidates'], rows
 }
 
 export function measurementCsv(project: ProjectDataset): string {
+  const axes=project.measurements.some(m=>m.axisName);
+  const numbered=project.measurements.some(m=>m.sourceRow);
   const timed=project.measurements.some(m=>m.eventTime);
-  const header = 'candidate,metric,value,unit,kind,sample,conditions,source,replicate_set,statistic,n,sd,sem'+(timed?',event_time':'');
+  const header = 'candidate,metric,value,unit,kind,sample,conditions,source,replicate_set,statistic,n,sd,sem'+(timed?',event_time':'')+(axes?',axis_name,axis_value,axis_unit':'')+(numbered?',source_row':'');
   // CSV import matches IDs before labels, including shortened labels. Keep
   // readable names only when they round-trip to the same unique candidate.
   const owners = new Map<string, string | null>();
@@ -190,6 +193,7 @@ export function measurementCsv(project: ProjectDataset): string {
     esc(labels.get(m.candidateId) ?? m.candidateId), esc(m.metric), m.value, esc(m.unit),
     esc(m.kind), esc(m.sample), esc(m.conditions), esc(m.source), esc(m.replicateSet),
     esc(m.statistic), m.n, m.sd, m.sem,...(timed?[esc(m.eventTime)]:[]),
+    ...(axes?[esc(m.axisName),m.axisValue,esc(m.axisUnit)]:[]),...(numbered?[m.sourceRow]:[]),
   ].join(','));
   return [header, ...rows].join('\n');
 }
@@ -318,10 +322,12 @@ export function classifyTapValue(
   };
 }
 
+import {validHistory} from './decisions';
 export function isProjectDataset(value: unknown): value is ProjectDataset {
   if (!value || typeof value !== 'object') return false;
   const project = value as Partial<ProjectDataset>;
   if (
+    !validHistory(project) ||
     typeof project.id !== 'string' || !project.id ||
     typeof project.title !== 'string' ||
     typeof project.subtitle !== 'string' ||
@@ -414,6 +420,10 @@ export function isProjectDataset(value: unknown): value is ProjectDataset {
   for (const measurement of project.measurements) {
     if (!measurement || !candidateIds.has(measurement.candidateId) ||
       typeof measurement.id !== 'string' || !measurement.id || measurementIds.has(measurement.id) ||
+      (measurement.sourceRow !== undefined && (!Number.isSafeInteger(measurement.sourceRow) || measurement.sourceRow<1)) ||
+      ([measurement.axisName,measurement.axisUnit,measurement.axisValue].some(v=>v!==undefined) &&
+        !(typeof measurement.axisName==='string' && measurement.axisName.trim() &&
+          typeof measurement.axisUnit==='string' && measurement.axisUnit.trim() && Number.isFinite(measurement.axisValue))) ||
       typeof measurement.metric !== 'string' || !measurement.metric ||
       typeof measurement.unit !== 'string' || !Number.isFinite(measurement.value) ||
       !['EXP', 'REF', 'CALC', 'EXT'].includes(measurement.kind) ||

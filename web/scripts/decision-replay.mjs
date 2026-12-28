@@ -1,0 +1,78 @@
+import { createRequire } from 'node:module';
+import fs from 'node:fs';
+import assert from 'node:assert/strict';
+import { preview } from 'vite';
+const {chromium}=createRequire(import.meta.url)('playwright-core');
+const [dir,out]=process.argv.slice(2);
+const base=dir?.includes('public')||dir==='live'?'/Antibody-Insight/':'/';
+const srv=!dir||dir==='live'?null:await preview({configFile:false,base,build:{outDir:dir},preview:{host:'127.0.0.1',port:0}});
+const url=dir==='live'?'https://yktsnd.github.io'+base:'http://127.0.0.1:'+(srv?.httpServer.address().port??4190)+base;
+const b=await chromium.launch({channel:'msedge',args:['--enable-unsafe-swiftshader']});
+const p=await b.newPage({viewport:{width:1340,height:920}});
+const errors=[];
+p.on('pageerror',e=>errors.push(e.message));
+p.on('dialog',d=>{console.log(d.message().slice(0,125));d.accept()});
+p.setDefaultTimeout(12000);
+const click=t=>p.getByText(t,{exact:true}).filter({visible:true}).first().click();
+const menu=async t=>{await click('Menu');await click(t)};
+const review=()=>menu('Review decisions…');
+const save=async()=>{
+  const dl=p.waitForEvent('download');
+  await click('Save project + view');
+  return JSON.parse(fs.readFileSync(await (await dl).path(),'utf8'));
+};
+const open=async data=>{
+  await p.goto(url);
+  const picker=p.waitForEvent('filechooser');
+  await click('Open project…');
+  await (await picker).setFiles({name:'snapshot.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(data))});
+  await p.locator('button[aria-label="Next difference"]').first().waitFor();
+};
+try{
+  await p.goto(url);
+  await click('My workspace');
+  await p.locator('button[aria-label="Next difference"]').first().click();
+  await p.getByText(/2 \/ 7 Δ/).first().waitFor();
+  await review();
+  await p.getByLabel('Reason',{exact:true}).fill('Check source revision');
+  await click('Record decision');
+  await p.getByText('Reopen selection',{exact:true}).waitFor();
+  const data=await save();
+  assert.equal(data.decisions[0].reason,'Check source revision');
+  assert.equal(JSON.parse(data.savedSelection).position,51);
+  await open(data);
+  await p.getByText(/2 \/ 7 Δ/).first().waitFor();
+  await review();
+  await p.getByText('Reopen selection',{exact:true}).waitFor();
+  await click('Reopen selection');
+  await p.getByTitle('Import FASTA or PDB',{exact:true}).click();
+  await click('CSV / XLSX');
+  const input=['candidate,metric,value,unit,kind,axis_name,axis_value,axis_unit,source',
+    ...[0,1,2].map(i=>'C098,Signal,'+(i*8)+',AU,EXP,Index,'+i+',step,Fictional')].join('\n');
+  await p.locator('textarea:visible').last().fill(input);
+  await p.locator('button.btn-primary:visible').filter({hasText:/^Import$/}).last().click();
+  const axis=p.getByLabel('Measurement X axis',{exact:true});
+  await axis.selectOption({index:1});
+  await p.waitForTimeout(350);
+  await review();
+  await p.getByText(/Review changes.*Measurements/).first().waitFor();
+  const updated=await save();
+  assert.equal(updated.measurements.at(-1).sourceRow,4);
+  assert.equal(updated.measurements.at(-1).axisValue,2);
+  assert.equal(updated.receipts.length,1);
+  assert.equal(JSON.parse(updated.savedSelection).plot.measurementAxis.name,'Index');
+  await open(updated);
+  await axis.waitFor();
+  await p.waitForFunction(()=>document.querySelector('[aria-label="Measurement X axis"]')?.selectedIndex===1);
+  await p.setViewportSize({width:390,height:844});
+  await review();
+  await p.getByText(/Review changes.*Measurements/).first().waitFor();
+  if(out)await p.screenshot({path:out+'.png'});
+  assert.deepEqual(errors,[]);
+  const result={restored:51,rows:3,axis:'Index',recheck:true,errors};
+  console.log(result);
+  if(out)fs.writeFileSync(out+'.json',JSON.stringify(result));
+}catch(e){
+ console.log(errors,(await p.locator('body').innerText()).slice(-800));
+ throw e;
+}finally{await b.close();await srv?.close()}

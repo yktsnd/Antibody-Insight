@@ -6,6 +6,7 @@ import { workspaceKey } from './demoMode';
 import type { TapReferencePackage, MeasureViewMode, NumberingScheme, ProjectDataset } from './webviewTypes';
 
 export interface PlotView {
+  measurementAxis?: {name:string;unit:string};
   // Index of a measurement in the exact serialized dataset, not a metric
   // label: two contexts of the same metric can have different meanings.
   xRow: number;
@@ -166,6 +167,10 @@ export function validPlot(project: ProjectDataset, plot: PlotView) {
   if (!plot || typeof plot !== 'object') return false;
   const validRow = (i: number) => Number.isInteger(i) && i >= 0 && i < project.measurements.length;
   if (project.measurements.length ? !validRow(plot.yRow) : plot.yRow !== -1) return false;
+  if(plot.measurementAxis!==undefined){
+    const row=project.measurements[plot.yRow], axis=plot.measurementAxis;
+    if(!axis || plot.xRow!==-1 || !row?.axisName || axis.name!==row.axisName || axis.unit!==row.axisUnit) return false;
+  }
   if (plot.xRow !== -1 && (!validRow(plot.xRow) ||
       project.measurements[plot.xRow].metric === project.measurements[plot.yRow].metric)) return false;
   return ['bar','box','dist','profile'].includes(plot.plotStyle) &&

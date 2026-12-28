@@ -1,5 +1,7 @@
 import {readImportFile} from '../../domain/importFile';
 import React, { useMemo, useState } from 'react';
+import { ReceiptReview } from './ReceiptReview';
+import type { ReviewedBatch } from '../../domain/receiptReview';
 import { invalidFastaRecords, parseFastaText } from '../../domain/sequenceTools';
 import { parsePdbText } from '../../domain/structuralAlignment';
 import { getMetricGlossaryEntry, isIndividualMeasurement } from '../../domain/webviewData';
@@ -18,7 +20,7 @@ import type {
 
 export type ActiveDialog =
   | { type: 'example' }
-  | { type: 'import'; pdbComponentId?: string; pdbText?: string; pdbLabel?: string; pdbChain?: string }
+  | { type: 'import'; receipt?:{kind:'csv'|'fasta';name:string;text:string;label:string}; pdbComponentId?: string; pdbText?: string; pdbLabel?: string; pdbChain?: string }
   | { type: 'columns' }
   | { type: 'view' }
   | { type: 'records' }
@@ -31,6 +33,8 @@ export type ActiveDialog =
   | null;
 
 interface WebViewDialogsProps {
+  onReceipt?: (receipt: string) => void;
+  onReviewedImport?: (batch: ReviewedBatch) => void;
   dialog: ActiveDialog;
   activeCandidateId: string;
   project: ProjectDataset;
@@ -53,18 +57,13 @@ interface WebViewDialogsProps {
   onAddBookmark: (name: string) => void;
   onRestoreBookmark: (bm: BookmarkItem) => void;
   onDeleteBookmark: (id: string) => void;
-  onImportFasta: (
-    candidateId: string,
-    label: string,
-    kind: 'auto' | SequenceKind,
-    rawText: string
-  ) => void;
   onImportGenBank: (candidateId: string, text: string) => boolean;
   onImportPdb: (componentId: string, label: string, chain: string, pdbText: string, origin: PdbImportOrigin) => void;
-  onImportMeasurements: (text: string) => boolean;
 }
 
 export const WebViewDialogs: React.FC<WebViewDialogsProps> = ({
+  onReceipt,
+  onReviewedImport,
   dialog,
   activeCandidateId,
   project,
@@ -87,10 +86,8 @@ export const WebViewDialogs: React.FC<WebViewDialogsProps> = ({
   onAddBookmark,
   onRestoreBookmark,
   onDeleteBookmark,
-  onImportFasta,
   onImportGenBank,
   onImportPdb,
-  onImportMeasurements,
 }) => {
   const [noteDraft, setNoteDraft] = useState(project.note);
   const viewInput = React.useRef<HTMLInputElement>(null);
@@ -122,7 +119,7 @@ export const WebViewDialogs: React.FC<WebViewDialogsProps> = ({
 
   // Import state
   const [importKind, setImportKind] = useState<'fasta' | 'gb' | 'pdb' | 'csv'>('fasta');
-  const [importCandId, setImportCandId] = useState(project.candidates[0]?.id ?? '__auto__');
+  const [importCandId, setImportCandId] = useState('__auto__');
   const [candManuallyPicked, setCandManuallyPicked] = useState(false);
   const [importCompId, setImportCompId] = useState(project.defaultComponentId);
   const [importLabel, setImportLabel] = useState('Imported chain');
@@ -130,6 +127,7 @@ export const WebViewDialogs: React.FC<WebViewDialogsProps> = ({
   const [importChain, setImportChain] = useState('H');
   const [importOrigin, setImportOrigin] = useState<PdbImportOrigin>('Unknown');
   const [importError,setImportError]=useState('');
+  const [importFileName, setImportFileName] = useState('');
   const reading=React.useRef(0);
   React.useEffect(()=>{setImportError('');return ()=>{reading.current++}},[dialog]);
   const [importText, setImportText] = useState('');
@@ -152,12 +150,18 @@ export const WebViewDialogs: React.FC<WebViewDialogsProps> = ({
     }
     if (dialog?.type === 'import') {
       setImportOrigin('Unknown');
+      setImportFileName('');
       setCandManuallyPicked(false);
       setImportCandId((prev) =>
         prev === '__auto__' || project.candidates.some((c) => c.id === prev)
           ? prev
           : (project.candidates[0]?.id ?? '__auto__')
       );
+      if(dialog.receipt){
+        setImportKind(dialog.receipt.kind);setImportText(dialog.receipt.text);
+        setImportLabel(dialog.receipt.label);setImportFileName(dialog.receipt.name);
+        setImportMolKind('auto');setImportCandId('__auto__');return;
+      }
       const aaComps = project.components.filter((c) => c.kind === 'AA');
       if (dialog.pdbText !== undefined || (dialog.pdbComponentId && aaComps.some(c => c.id === dialog.pdbComponentId))) {
         setImportKind('pdb');
@@ -324,6 +328,7 @@ export const WebViewDialogs: React.FC<WebViewDialogsProps> = ({
                     onChange={(e) => {
                       const f = e.target.files?.[0];
                       if (!f) return;
+                      setImportFileName(f.name);
                       e.target.value='';
                       const request=++reading.current;
                       setImportError('');
@@ -353,6 +358,7 @@ export const WebViewDialogs: React.FC<WebViewDialogsProps> = ({
               </div>
 
               {importError&&<p role="alert">{importError}</p>}
+              {importKind === 'fasta' && importText.trim() && !!invalid.length && <p role="alert">{invalid.join('; ')}</p>}
               {importKind === 'fasta' && (
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                   <label className="grid gap-1 min-w-0">
@@ -486,6 +492,7 @@ export const WebViewDialogs: React.FC<WebViewDialogsProps> = ({
                 value={importText}
                 onChange={(e) => {
                   const val = e.target.value;
+                  setImportFileName('');
                   reading.current++;setImportError('');setImportText(val);
                   if (
                     importKind === 'fasta' &&
@@ -498,36 +505,30 @@ export const WebViewDialogs: React.FC<WebViewDialogsProps> = ({
               />
               {importKind === 'csv' && <p className="text-[var(--secondary)]">
                 Measurements · candidate, metric, value. Sequences · candidate, component, kind, sequence.
+                {' '}Optional numeric axis · axis_name, axis_value, axis_unit.
                 Use one worksheet. Record lot in sample and document version in source.
               </p>}
 
-              <div className="strip justify-between items-center">
-                <span className="text-[11px] text-[var(--secondary)]">
-                  {importKind === 'fasta' && importText.trim()
-                    ? invalid.length ? invalid.join("; ") : needsFastaType
-                      ? 'Ambiguous sequence. Choose AA or DNA for this file, or import mixed types separately.'
-                      : parsedFastaPreview.length > 0
-                        ? `${parsedFastaPreview.map(x=>x.header+' · '+(importMolKind==='auto'?x.kind:importMolKind)).join(', ')} — ${parsedFastaPreview.length} sequence${parsedFastaPreview.length > 1 ? 's' : ''} ready`
-                        : 'Invalid FASTA sequence characters'
-                    : ''}
-                </span>
+              {(importKind === 'fasta' || importKind === 'csv') && !importError &&
+                (importKind !== 'fasta' || (!invalid.length && parsedFastaPreview.length > 0)) &&
+                <ReceiptReview
+                  key={JSON.stringify([importKind, importText, importLabel, importMolKind, candManuallyPicked, importCandId, importFileName])}
+                  text={importText} format={importKind} fallback={importLabel} fastaKind={importMolKind}
+                  target={importKind === 'fasta' && candManuallyPicked ? importCandId : undefined}
+                  fileName={importFileName} project={project} onReviewedImport={onReviewedImport} onReceipt={onReceipt}
+                  onDone={() => { setImportText(''); onClose(); }}
+                />}
+
+              {(importKind === 'gb' || importKind === 'pdb') && <div className="strip justify-between items-center">
                 <button
                   type="button"
                   className="btn-primary"
                   disabled={
                     !importText.trim() ||
-                    (importKind === 'pdb' && (!importCompId || !pdbChains.includes(importChain))) ||
-                    (importKind === 'fasta' && (invalid.length>0 || parsedFastaPreview.length === 0 || needsFastaType))
+                    (importKind === 'pdb' && (!importCompId || !pdbChains.includes(importChain)))
                   }
                   onClick={() => {
-                    if (importKind === 'fasta') {
-                      const rawNormalized = importText.trim().includes('>')
-                        ? importText.trim()
-                        : `>${importLabel.trim() || 'Imported'}\n${importText.trim()}`;
-                      onImportFasta(importCandId, importLabel, importMolKind, rawNormalized);
-                      setImportText('');
-                      onClose();
-                    } else if (importKind === 'gb') {
+                    if (importKind === 'gb') {
                       const candTarget =
                         importCandId === '__auto__'
                           ? (project.candidates[0]?.id ?? '')
@@ -536,10 +537,6 @@ export const WebViewDialogs: React.FC<WebViewDialogsProps> = ({
                         setImportError('Could not read the GenBank record. Check LOCUS and ORIGIN.');
                         return;
                       }
-                      setImportText('');
-                      onClose();
-                    } else if (importKind === 'csv') {
-                      if(!onImportMeasurements(importText))return;
                       setImportText('');
                       onClose();
                     } else {
@@ -551,7 +548,7 @@ export const WebViewDialogs: React.FC<WebViewDialogsProps> = ({
                 >
                   Import
                 </button>
-              </div>
+              </div>}
             </div>
           )}
 

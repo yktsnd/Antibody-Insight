@@ -9,6 +9,8 @@ import * as $3Dmol from '3dmol';
 import { Network } from 'lucide-react';
 import { getCandidatePalette } from './AntibodiesPane';
 import { PaneActions } from './PaneActions';
+import { ContactComparisonEvidence, FitComparisonEvidence } from './ComparisonEvidence';
+import { contactEvidence, fitRowKey } from '../../domain/comparisonEvidence';
 import './SequenceStructurePane.css';
 import {
 
@@ -17,6 +19,7 @@ import {
   parsePdbText,
   superposePdbStructures,
   type InterfaceContact,
+  type FitCorrespondence,
   type ParsedPdbStructure,
   type SequenceToPdbMapping,
 } from '../../domain/structuralAlignment';
@@ -181,6 +184,9 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
   const [surface,setSurface]=useState(false);
   const [surfaceState,setSurfaceState]=useState<'busy'|'failed'|'ready'>('ready');
   const [selectedContact,setSelectedContact]=useState('');
+  const [contactPartnerKey, setContactPartnerKey] = useState('');
+  const fitEvidenceRef = useRef<HTMLDetailsElement>(null);
+  const [fitFocus, setFitFocus] = useState<{key: string; position: number} | null>(null);
   const [selectedPartner, setSelectedPartner] = useState('');
   const [loadError, setLoadError] = useState<string | null>(null);
 
@@ -248,6 +254,8 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
     setContacts(null);
     setSelectedPartner('');
     setSelectedContact('');
+    setContactPartnerKey('');
+    setFitFocus(null);
     setColorMode('default');
     setAssemblyVisible(true);
   }, [primaryBinding?.id]);
@@ -483,7 +491,16 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
     observedPairs,
     fitFirst,
     fitLast,
+    observedPairs,
   ]);
+  useEffect(() => { setFitFocus(null); }, [primaryPdbText, comparePdbText, primaryBinding?.id, compareBinding?.id]);
+  const focusedFitRow = fitFocus?.position === position
+    ? fit?.correspondence.find(row => fitRowKey(row) === fitFocus.key) : undefined;
+  const selectFitRow = (row: FitCorrespondence) => {
+    const seqPos = row.fixed ? primaryMapping?.resiKeyToSeqPos.get(row.fixed.resiKey) : undefined;
+    setFitFocus({key: fitRowKey(row), position: seqPos ?? position});
+    if (seqPos) onChangePosition(seqPos);
+  };
   // Fewer than three pairs returns unchanged coordinates, never an overlay.
   const superposition = fit && fit.rmsd !== null && Number.isFinite(fit.rmsd) ? fit : null;
 
@@ -556,6 +573,9 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
     () => contacts?.find((c) => c.seqPos === position),
     [contacts, position]
   );
+  useEffect(() => { setContactPartnerKey(''); }, [position, primaryBinding?.id, contacts]);
+  const displayedPartnerKey = contactPartnerKey || activeContact?.partnerResiKey;
+  const partnerContacts = contacts?.filter(c => c.partnerResiKey === displayedPartnerKey) ?? [];
   const comparePos = alignment && mappedPosition(alignment, 1, position);
   const compareAa = comparePos ? compareComponent?.sequence[comparePos - 1]?.toUpperCase() : undefined;
   const otherKey = comparePos ? compareMapping?.seqPosToResiKey.get(comparePos) : undefined;
@@ -759,7 +779,7 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
     }
 
     // The other chain can have coordinates even when the active one has none.
-    if (showOverlay && superposition && compLayout === 'overlay' && compareBinding && otherKey) {
+    if (showOverlay && superposition && compLayout === 'overlay' && compareBinding && otherKey && !focusedFitRow) {
       viewer.addStyle(
         residueSelection(compareBinding.chain, otherKey, 1),
         {
@@ -768,8 +788,24 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
         }
       );
     }
+    if (focusedFitRow?.fixed) {
+      viewer.addStyle(residueSelection(primaryBinding.chain, focusedFitRow.fixed.resiKey),
+        {stick:{radius:0.24,color:'#10b981'},sphere:{radius:0.36,color:'#10b981'}});
+    }
+    if (focusedFitRow?.moving && showOverlay && superposition && compLayout === 'overlay' && compareBinding) {
+      viewer.addStyle(residueSelection(compareBinding.chain, focusedFitRow.moving.resiKey, 1),
+        {stick:{radius:0.24,color:'#e67d27'},sphere:{radius:0.36,color:'#e67d27'}});
+    }
+    if (contacts && contactChain && displayedPartnerKey) {
+      viewer.addStyle(residueSelection(contactChain, displayedPartnerKey),
+        {stick:{radius:0.24,color:'#f59e0b'},sphere:{radius:0.35,color:'#f59e0b'}});
+      if (activeContact?.partnerResiKey === displayedPartnerKey) {
+        const a=activeContact.sourceAtom, b=activeContact.partnerAtom;
+        viewer.addLine({start:{x:a.x,y:a.y,z:a.z},end:{x:b.x,y:b.y,z:b.z},color:'#f59e0b',dashed:true});
+      }
+    }
     // Highlight active residue with crisp sticks + sphere
-    if (activeResiKey) {
+    if (activeResiKey && !focusedFitRow) {
         viewer.addStyle(
           residueSelection(primaryBinding.chain, activeResiKey),
           {
@@ -802,9 +838,17 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
         if (!atom) return;
         const seqPos = primaryMapping.resiKeyToSeqPos.get(atomResidueKey(atom));
         if (seqPos) {
+          setFitFocus(null);
           setPicked({binding:primaryBinding.id,key:atomResidueKey(atom),name:atom.atom?.trim()??''});
           onChangePositionRef.current(seqPos);
         }
+      });
+    }
+
+    if (contacts && contactChain) {
+      viewer.setClickable({model:0,chain:contactChain}, true, (atom: $3Dmol.AtomSpec) => {
+        const key = atom && atomResidueKey(atom);
+        if (key && contacts.some(c => c.partnerResiKey === key)) setContactPartnerKey(key);
       });
     }
 
@@ -854,7 +898,7 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
     compLayout,
     superposition,
     compareBinding,
-    activeResiKey,selectedAtom,
+    activeResiKey,selectedAtom,focusedFitRow,displayedPartnerKey,activeContact,
     mappedRange,
     primaryMapping,
     showMutations,
@@ -917,9 +961,10 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
       { chain: compareBinding.chain },
       colorMode==='default'?{ cartoon: { color: atlasComparison ? '#e67d27' : candidateColor(compareBinding.candidateId) } }:{cartoon:{colorfunc:propertyColor(1)}}
     );
-    if (otherKey) {
+    const highlightedMoving = focusedFitRow ? focusedFitRow.moving?.resiKey : otherKey;
+    if (highlightedMoving) {
       viewer.addStyle(
-        residueSelection(compareBinding.chain, otherKey),
+        residueSelection(compareBinding.chain, highlightedMoving),
         { stick: { radius: 0.24, colorfunc: byElement }, sphere: { radius: 0.42, colorfunc: byElement } }
       );
     }
@@ -930,7 +975,7 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
       initialOverlayView.current = [...viewer.getView().slice(0, 4), 0, 0, 0, 1];
     }
     viewer.render();
-  }, [propertyColor,colorMode,showAssembly,atlasComparison,showOverlay, compLayout, superposition, compareBinding, theme, otherKey, project.candidates, palette]);
+  }, [propertyColor,colorMode,showAssembly,atlasComparison,showOverlay, compLayout, superposition, compareBinding, theme, otherKey, focusedFitRow, project.candidates, palette]);
 
   // Handle ResizeObserver so splitters re-fit canvas cleanly
   useEffect(() => {
@@ -1031,6 +1076,8 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
     const fingerprints = hashes[0] && 'PDB SHA-256 · '+hashes[0].slice(0,12)+
       (hashes[1] ? ' · compared '+hashes[1].slice(0,12) : '');
     const caption = [...layers.map(l=>l.label+' '+l.chain+' · '+l.count+' pairs · RMSD '+l.rmsd+' Å'),'Seq '+activeAa+position+' · '+origin, mappedRange?.label, primaryBinding.sourceNote,
+      activeContact && 'Contact · '+contactEvidence(activeContact)+' · shortest observed heavy-atom distance ≤4.5 Å · '+primaryBinding.label,
+      focusedFitRow && 'Fit row · '+fitRowKey(focusedFitRow)+' · '+focusedFitRow.status,
       showOverlay && !superposition && 'Overlay unavailable · primary only',
       overlay && 'Overlay · ' + overlay.label + ' · ' + structureOriginLabel(overlay) + ' · ' + otherPosition,
       overlay && superposition && 'Fit · '+superposition.pairedCount+' pairs · RMSD '+superposition.rmsd?.toFixed(3)+' Å',
@@ -1274,6 +1321,11 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
             />
           </span>
 
+          <button type="button" onClick={() => {
+            const detail = fitEvidenceRef.current;
+            if (detail) { detail.open = true; detail.scrollIntoView({block:'nearest'}); }
+          }} disabled={!fit}>Fit rows</button>
+
           <span id="fitSummary" title="Fit range uses active structure author numbers. Alternate Cα positions use occupancy selection." className="text-[11.5px] font-semibold text-[var(--accent)] tabular-nums">
             {layers.length?null:fit
               ? fit.rmsd === null
@@ -1284,6 +1336,8 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
           </span>
         </div>
       )}
+
+
 
       {/* Interactive Interface Residue Chips */}
           {contacts && contacts.length === 0 && <small role="status">No mapped contacts within 4.5 Å</small>}
@@ -1299,7 +1353,7 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
               className={`!py-0.5 !px-1.5 text-[11px] tabular-nums ${
                 c.seqPos === position ? 'btn-primary' : ''
               }`}
-              onClick={() => onChangePosition(c.seqPos)}
+              onClick={() => { setFitFocus(null); onChangePosition(c.seqPos); }}
               title={`${c.aa1}${c.seqPos} (${c.resiKey}) ↔ ${c.partnerChain}:${c.partnerAa1}${c.partnerResiKey} (${c.minDistanceA} Å)`}
             >
               {c.aa1}{c.resiKey}
@@ -1307,6 +1361,19 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
           ))}
         </div>
       )}
+
+      {contacts && activeContact && <ContactComparisonEvidence contact={activeContact}
+        source={primaryBinding ? [primaryBinding.label, structureOriginLabel(primaryBinding), primaryBinding.sourceNote].filter(Boolean).join(' · ') : 'Unknown'}
+        partnerSelected={displayedPartnerKey === activeContact.partnerResiKey}
+        onSelectPartner={() => setContactPartnerKey(activeContact.partnerResiKey)} />}
+      {contacts && contactPartnerKey && <div className="panel-box">
+        <strong>Partner {contactChain}:{contactPartnerKey}</strong>
+        <p>Mapped residues with a contact to this partner residue</p>
+        {partnerContacts.map(c => <button key={c.resiKey} aria-pressed={position === c.seqPos}
+          onClick={() => { setContactPartnerKey(''); setFitFocus(null); onChangePosition(c.seqPos); }}>
+          {contactEvidence(c)}
+        </button>)}
+      </div>}
 
       {primaryBinding&&activeResiKey&&atoms.length>0&&<div className="atom-inspector">
         <details key={primaryBinding.id+':'+activeResiKey}>
@@ -1453,6 +1520,16 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
           </div>
         )}
       </div>
+      {showOverlay && fit && primaryBinding && compareBinding && <FitComparisonEvidence
+        evidenceRef={fitEvidenceRef} fit={fit} fixedLabel={primaryBinding.label + ' · ' + primaryBinding.chain}
+        movingLabel={compareBinding.label + ' · ' + compareBinding.chain}
+        fixedSource={[structureOriginLabel(primaryBinding), primaryBinding.sourceNote].filter(Boolean).join(' · ')}
+        movingSource={[structureOriginLabel(compareBinding), compareBinding.sourceNote].filter(Boolean).join(' · ')}
+        method={observedPairs ? 'Displayed sequence alignment' : 'Observed Cα sequence alignment (+4 match, −1 mismatch, −2 gap)'}
+        selectedKey={focusedFitRow && fitRowKey(focusedFitRow)} onSelect={selectFitRow}
+        onSetBound={(bound, number) => updateOverlay({[bound]:String(number)})}
+        onClearRange={() => updateOverlay({first:'',last:''})}
+        missingFixed={primaryMapping?.unobservedSeqPositions} missingMoving={compareMapping?.unobservedSeqPositions} />}
     </section>
   );
 };

@@ -1,0 +1,16 @@
+.decision-panel{margin:auto;width:min(96vw,620px);max-height:88dvh;overflow:auto;overflow-wrap:anywhere;background:var(--surface,#18212b);color:var(--text-main,#ebeff5);border:1px solid var(--strong-line,#647481);border-radius:12px;padding:18px;font:14px/1.55 system-ui}
+.decision-panel::backdrop{background:#0008}
+.decision-panel header,.decision-panel form{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:12px}
+.decision-panel h2{font-weight:650;font-size:18px}
+.decision-panel :is(button,select,textarea){color:inherit;background:var(--surface,#18212b);border:1px solid var(--strong-line,#647481);border-radius:6px;padding:7px}
+.decision-panel button:enabled,.decision-panel summary{cursor:pointer}
+.decision-panel button:disabled{opacity:.45}
+.decision-panel button:enabled:hover{border-color:var(--accent,#35c8ba)}
+.decision-panel article,.decision-panel section{margin-top:12px;border-top:1px solid var(--strong-line,#647481);padding:10px 0}
+.decision-panel textarea{flex:1;min-width:170px}
+.decision-panel :is(small,strong){display:block;margin:6px 0}
+.decision-panel :is(p,pre){white-space:pre-wrap;margin:6px 0}
+.decision-panel pre{overflow:auto;max-height:220px}
+.decision-panel strong{color:var(--accent,#35c8ba)}
+
+.decision-panel input{max-width:100%}

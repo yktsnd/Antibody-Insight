@@ -4,6 +4,15 @@
 
 **Web** and **Local Web** controls are also built into Windows. Examples open as read-only originals. Use Edit copy to work in this browser. For **Windows** rows, choose **Desktop projects · .ais**. To bring a mapped site back, use **Menu → Explore selected structure**. Each row shows one route. On a phone, switch panes with the bottom tabs. Controls depend on the selected data.
 
+## Trace a comparison
+
+- **Import…** in an example makes a private copy. In the workspace, **Import → CSV / XLSX** or **FASTA → Review rows** shows the supplied records. Check the candidate, specify the source and version, and leave uncertain rows on hold. **Download review CSV** exports the review. **Save receipt** retains it without creating measurements. **Import accepted records** adds the confirmed records. A ledger can contain a candidate column and administrative columns without any measurement.
+- **Plots → Measurements** keeps different contexts separate. To plot existing observations along a numeric axis, include **axis_name**, **axis_value**, and **axis_unit** on the same row as **candidate**, **metric**, **value**, **unit**, and **kind**. Keep the fixed conditions in **conditions**. Choose **Measurement X axis** explicitly. Open the source rows to see inclusion and exclusion reasons. Summary values do not become individual points. The plot does not fit a curve.
+- In **Sequences**, check the full supplied strings separately from numbered regions. In **Structures**, open **Fit rows** to inspect paired and excluded positions. A gap alone does not explain why a position lacks coordinates.
+- **Menu → Review decisions** records the selected comparison, position, status and reason. **Save project + view** downloads a single JSON. Open it with **Open project…**. To compare earlier decisions with a revised project, open the revised copy and choose **Check decisions from an earlier project**. Review change flags before reusing a decision. Keep the original snapshot for the old data. A source change can flag a decision even if the displayed value is unchanged.
+
+Project files can include source records, held rows, sequences and decisions. Review them before sharing.
+
 ## Explore an example
 
 Open **Antibodies** to filter candidates, choose **Columns**, inspect **Values** or export the table. Expand a candidate to select a chain. For multiple structures, use **Show**, **Hide** or **Solo** to control visibility. In **Structures**, **All chains** controls what you see. The selected chain pair determines the fit.

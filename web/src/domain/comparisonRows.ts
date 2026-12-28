@@ -16,6 +16,7 @@ export function comparisonRows(project: ProjectDataset, active: string, other: s
     const values = sortedDistributionValues(distribution);
     const cells = measurementSeries(columns, group.rows).map(({cand, value, records}) => ({
       candidate: cand, value, count: records.length,
+      sourceRows:records.flatMap(r=>r.sourceRow?[r.sourceRow]:[]).join(' | '),
       samples: [...new Set(records.map(r=>r.sample?.trim()).filter(Boolean))].join(', '),
       rank: value && classifyTapValue(values, value.mean),
     }));
@@ -33,14 +34,14 @@ export function comparisonRows(project: ProjectDataset, active: string, other: s
 export function comparisonTsv(data: ReturnType<typeof comparisonRows>) {
   const lines = [['Candidate ID','Candidate','Metric','Unit','Origin','Value','Basis','n','SD','SEM',
     'Sample','Conditions','Source','TAP-2 percentile','TAP-2 n','TAP-2 median','Status',
-    'Reference version','Reference DOI','Reference SHA-256','Reference warning']];
+    'Reference version','Reference DOI','Reference SHA-256','Reference warning','Axis','X','X unit','Source rows']];
   for (const {obs,cells,reference} of data.rows) {
-    for (const {candidate,value,count,rank,samples} of cells) {
+    for (const {candidate,value,count,rank,samples,sourceRows} of cells) {
       lines.push([candidate.id,candidate.label,obs.metric,obs.unit,sourceNames[obs.kind],
         value?.mean,value?.basis,value?.n,value?.sd,value?.sem,samples,obs.conditions,obs.source,rank?.percentile,
         reference?.n,reference?.median,value ? 'Available' : count ? 'Multiple or unsupported records' : 'Missing',
         reference ? data.cohort?.version : '',reference ? data.cohort?.doi : '',
-        reference ? data.cohort?.digest : '',data.warning]
+        reference ? data.cohort?.digest : '',data.warning,obs.axisName,obs.axisValue,obs.axisUnit,sourceRows]
         .map(v => v == null ? '' : typeof v === 'number' ? String(v) :
           (/^\s*[=+@-]/.test(v) ? "'" : '') + v.replace(/[\t\r\n]+/g,' ')));
     }

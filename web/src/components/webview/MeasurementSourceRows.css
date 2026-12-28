@@ -1,0 +1,9 @@
+.measurement-source-rows { flex: 0 0 auto; font-size: 11px; color: var(--ink); }
+.measurement-source-rows summary { cursor: pointer; padding: 3px 0; }
+.measurement-source-scroll { overflow: auto; max-height: 175px; }
+.measurement-source-rows table { border-collapse: collapse; width: 100%; text-align: left; }
+.measurement-source-rows th, .measurement-source-rows td { padding: 4px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.measurement-source-rows th { position: sticky; top: 0; background: var(--surface); }
+.measurement-source-rows td small { display: block; color: var(--secondary); }
+.measurement-source-rows tr[data-active="true"] { outline: 1px solid var(--accent); outline-offset: -1px; }
+.measurement-source-rows td button { text-align: left; }
