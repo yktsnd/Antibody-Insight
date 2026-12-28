@@ -16,7 +16,7 @@ export type ReviewedBatch = {
 };
 export type ReceiptDecision = {
   row: ReceiptRow; choice: ReceiptChoice; candidate?: CandidateRecord; status: 'Accepted' | 'Held';
-  reason: string; warning?: string; measurement?: Omit<MeasurementObservation, 'id'>;
+  reason: string; evidence?: string[]; warning?: string; measurement?: Omit<MeasurementObservation, 'id'>;
 };
 
 export function csvCell(value: string): string {
@@ -119,36 +119,51 @@ export function sequenceDifference(sequence: string, reference: string): string 
 
 export function reviewReceipt(input: ReceiptInput, choices: Record<number, ReceiptChoice>, project: ProjectDataset,
   newNames: Record<number, string>, fastaKind: 'auto' | SequenceKind): ReceiptDecision[] {
-  const seenSequences = new Set<string>();
   const seenMeasurements = new Set<string>();
-  const componentNames = new Set<string>();
-  return input.rows.map(row => {
+  const byComponent = new Map<string, ReceiptDecision[]>();
+  const bySequence = new Map<string, ReceiptDecision[]>();
+  const decisions = input.rows.map((row): ReceiptDecision => {
     const choice = choices[row.sourceRow] ?? initialChoice(row, project);
     const candidate = project.candidates.find(c => c.id === choice.target);
+    const isSequence = row.type === 'fasta' || row.type === 'sequence';
+    const kind = choice.kind ?? (row.type === 'fasta' && fastaKind !== 'auto' ? fastaKind : row.kind);
     const base: ReceiptDecision = { row, choice, candidate, status: 'Held', reason: choice.reason };
+    if (isSequence && (kind === 'AA' || kind === 'DNA')) {
+      base.choice = { ...choice, kind, component: (choice.component ?? row.component)?.trim() };
+      if (choice.referenceId && !project.components.some(c => c.id === choice.referenceId && c.kind === kind)) {
+        base.choice.referenceId = '';
+        return { ...base, reason: 'Reference unavailable for this type' };
+      }
+    }
     if (choice.target === '__hold__') return base;
     if (!candidate && choice.target !== '__new__') return { ...base, reason: 'Choose a candidate' };
     if (choice.target === '__new__' && !(newNames[row.sourceRow] ?? row.inferredName ?? row.name).trim())
       return { ...base, reason: 'New candidate name is required' };
     if (row.type !== 'fasta' && row.cells.length !== input.headers.length)
       return { ...base, reason: 'Column count does not match header' };
-    if (row.type === 'fasta' || row.type === 'sequence') {
-      const kind = choice.kind ?? (row.type === 'fasta' && fastaKind !== 'auto' ? fastaKind : row.kind);
+    if (isSequence) {
       if (!kind || kind === 'ambiguous') return { ...base, reason: 'Choose AA or DNA' };
       const seq = row.sequence ?? '';
       const valid = kind === 'AA' ? /^[ACDEFGHIKLMNPQRSTVWYBXZJUO*]+$/ : /^[ACGTRYSWKMBDHVN]+$/;
       if (!valid.test(seq)) return { ...base, reason: 'Invalid ' + kind + ' sequence' };
-      const component = choice.component ?? row.component;
+      const component = base.choice.component;
       if (!component) return { ...base, reason: 'Component name is required' };
       const matches = project.components.filter(c => c.kind === kind && c.sequence === seq);
       const key = kind + ':' + seq;
-      const warning = matches.length || seenSequences.has(key) ? 'Identical sequence already present or in this receipt' : undefined;
-      const sameName = candidate && project.components.some(c => c.candidateId === candidate.id && c.label === component);
-      const group = candidate?.id ?? '__new__:' + (newNames[row.sourceRow] ?? row.inferredName ?? row.name).trim();
-      const componentKey = JSON.stringify([group, component]);
-      if (sameName || componentNames.has(componentKey)) return { ...base, reason: 'Component name already exists for this candidate; choose a distinct name' };
-      componentNames.add(componentKey);
-      seenSequences.add(key);
+      const warning = matches.length ? 'Identical sequence already present or in this receipt' : undefined;
+      const componentKey = JSON.stringify([candidate?.id, candidate ? null :
+        (newNames[row.sourceRow] ?? row.inferredName ?? row.name).trim(), component]);
+      base.evidence = matches.map(c => c.candidateId + ' / ' + c.id + ' · Identical sequence');
+      const existing = project.components.filter(c => c.candidateId === candidate?.id && c.label === component);
+      for (const c of existing) {
+        if (!matches.includes(c)) base.evidence.push(c.candidateId + ' / ' + c.id + ' · ' +
+          (kind === c.kind ? sequenceDifference(seq, c.sequence) : c.kind + ' ≠ ' + kind));
+      }
+      if (!byComponent.has(componentKey)) byComponent.set(componentKey, []);
+      byComponent.get(componentKey)!.push(base);
+      if (!bySequence.has(key)) bySequence.set(key, []);
+      bySequence.get(key)!.push(base);
+      if (existing.length) return { ...base, reason: 'Component name already exists' };
       if (warning && !choice.allowDuplicate) return { ...base, warning, reason: 'Confirm the identical sequence or hold this row' };
       return { ...base, status: 'Accepted', reason: choice.reason || 'Candidate confirmed', warning };
     }
@@ -183,11 +198,46 @@ export function reviewReceipt(input: ReceiptInput, choices: Record<number, Recei
     }
     return { ...base, status: 'Accepted', reason: choice.reason || 'Candidate confirmed' };
   });
+
+  // Resolve collisions after the entire receipt, including later pages, is known.
+  const result = new Map(decisions.map(d => [d.row.sourceRow, d]));
+  for (const group of byComponent.values()) {
+    if (group.length < 2) continue;
+    for (const item of group) {
+      const d = result.get(item.row.sourceRow)!;
+      const peer = item === group[0] ? group[1] : group[0];
+      const diff = item.choice.kind === peer.choice.kind
+        ? sequenceDifference(item.row.sequence!, peer.row.sequence!)
+        : peer.choice.kind + ' ≠ ' + item.choice.kind;
+      d.evidence!.push('Row ' + peer.row.sourceRow + ' · ' + diff);
+      d.status = 'Held';
+      d.reason = 'Same component · ' + group.length + ' rows';
+      d.warning = undefined;
+    }
+  }
+  for (const group of bySequence.values()) {
+    if (group.length < 2) continue;
+    for (const item of group) {
+      const peer = item === group[0] ? group[1] : group[0];
+      const link = 'Row ' + peer.row.sourceRow + ' · Identical sequence';
+      if (!item.evidence!.includes(link)) item.evidence!.push(link);
+      const d = result.get(item.row.sourceRow)!;
+      if (d.status === 'Accepted') {
+        d.warning = 'Identical sequence in receipt';
+        if (!d.choice.allowDuplicate) {
+          d.status = 'Held';
+          d.reason = 'Confirm or hold';
+        }
+      }
+    }
+  }
+  return decisions;
 }
 
 export function receiptCsv(input: ReceiptInput, decisions: ReceiptDecision[], metadata: { file: string; version: string; source: string; received: string }, project: ProjectDataset, newNames: Record<number,string>, batch?: ReviewedBatch): string {
   const headers = ['source_row', ...input.headers, 'receipt_file', 'receipt_version', 'receipt_source', 'received_date',
-    'review_status', 'candidate_id', 'candidate_label', 'review_reason', 'review_warning', 'review_component', 'review_kind', 'reference_component_id', 'reference_difference'];
+    'review_status', 'candidate_id', 'candidate_label', 'review_reason', 'review_warning', 'review_component', 'review_kind', 'reference_component_id', 'reference_difference', 'match_evidence', 'review_note', 'imported_component_id'];
+  let imported = 0;
   const rows = decisions.map(d => [String(d.row.sourceRow), ...input.headers.map((_, i) => d.row.cells[i] ?? ''),
     metadata.file, metadata.version, metadata.source, metadata.received, d.status, d.candidate?.id ??
       (d.status === 'Accepted' && d.choice.target === '__new__' ? batch?.candidates.find(c => c.label === (newNames[d.row.sourceRow] ?? d.row.inferredName ?? d.row.name).trim())?.id ?? '' : ''),
@@ -195,8 +245,9 @@ export function receiptCsv(input: ReceiptInput, decisions: ReceiptDecision[], me
     d.choice.component ?? d.row.component ?? '', d.choice.kind ?? d.row.kind ?? '', d.choice.referenceId ?? '',
     d.choice.referenceId ? (() => {
       const ref = project.components.find(c => c.id === d.choice.referenceId);
-      return ref && d.row.sequence ? sequenceDifference(d.row.sequence, ref.sequence) : '';
-    })() : '']);
+      return ref && ref.kind === d.choice.kind && d.row.sequence ? sequenceDifference(d.row.sequence, ref.sequence) : '';
+    })() : '', d.evidence?.join(' | ') ?? '', d.choice.reason,
+    d.status === 'Accepted' && d.row.sequence ? batch?.components[imported++]?.id ?? '' : '']);
   return [headers, ...rows].map(row => row.map(csvCell).join(',')).join('\r\n');
 }
 

@@ -77,13 +77,15 @@ export function ReceiptReview({ text, format, fallback, fastaKind, target, fileN
       onChange={e=>{filterHeld(e.target.checked);setPage(0)}}/>Show held rows only</label>}
     {displayed.slice(safePage * pageSize, (safePage + 1) * pageSize).map(d => {
       const n = d.row.sourceRow, choice = resolved[n], row = d.row;
-      const reference = project.components.find(c => c.id === choice.referenceId);
-      const related = project.components.filter(c => c.candidateId === d.candidate?.id &&
-        (choice.kind ?? (fastaKind !== 'auto' && row.type === 'fasta' ? fastaKind : row.kind)) === c.kind);
+      const kind = d.choice.kind ?? row.kind;
+      const reference = project.components.find(c => c.id === choice.referenceId && c.kind === kind);
+      const related = project.components.filter(c => c.candidateId === d.candidate?.id && kind === c.kind);
       return <div key={n} className="grid gap-1 border-t border-[var(--line)] pt-2">
         <div className="flex justify-between gap-2"><strong>Row {n} · {row.name || '(empty name)'}</strong><span>{d.status}</span></div>
-        {row.type !== 'fasta' && <small className="break-words">{input.headers.map((h, i) => h + ': ' + (row.cells[i] || '—')).join(' · ')}</small>}
-        {row.sequence && <small className="break-all font-mono">{row.sequence.slice(0, 100)}{row.sequence.length > 100 ? '…' : ''} · {row.sequence.length} positions</small>}
+        {row.sequence ? <details>
+          <summary className="break-all font-mono">{row.sequence.slice(0,16)}{row.sequence.length>16?'…':''} · {row.sequence.length} {kind==='AA'?'aa':kind==='DNA'?'nt':'positions'}</summary>
+          <small className="break-all font-mono">{row.type==='fasta'?row.sequence:input.headers.map((h,i)=>h+': '+(row.cells[i]||'—')).join(' · ')}</small>
+        </details> : <small className="break-all">{input.headers.map((h,i)=>h+': '+(row.cells[i]||'—')).join(' · ')}</small>}
         <label className="grid gap-1"><span>Candidate or alias match</span>
           <select value={choice.target} onChange={e => update(n, { target: e.target.value, reason:
             e.target.value === '__hold__' ? 'Held for review' : e.target.value === '__new__' ? 'New candidate selected' : 'Candidate explicitly selected',
@@ -102,26 +104,27 @@ export function ReceiptReview({ text, format, fallback, fastaKind, target, fileN
             <label className="grid gap-1"><span>Component</span><input value={choice.component ?? row.component ?? ''}
               onChange={e => update(n, { component: e.target.value })} /></label>
             <label className="grid gap-1"><span>Type</span><select value={choice.kind ?? (row.type === 'fasta' && fastaKind !== 'auto' ? fastaKind : row.kind ?? '')}
-              onChange={e => update(n, { kind: e.target.value as SequenceKind })}>
+              onChange={e => update(n, { kind: e.target.value as SequenceKind, referenceId: undefined, allowDuplicate: false })}>
               <option value="" disabled>Choose type</option><option value="ambiguous" disabled>Ambiguous</option>
               <option value="AA">AA</option><option value="DNA">DNA</option>
             </select></label>
           </div>
-          <label className="grid gap-1"><span>Compare with registered component</span>
+          <label className="grid gap-1"><span>Reference</span>
             <select value={choice.referenceId ?? ''} onChange={e => update(n, { referenceId: e.target.value })}>
-              <option value="">No reference selected</option>
-              {[...related, ...project.components.filter(c => !related.some(r => r.id === c.id) && c.kind === (choice.kind ?? row.kind))]
+              <option value="">—</option>
+              {[...related, ...project.components.filter(c => !related.some(r => r.id === c.id) && c.kind === kind)]
                 .map(c => <option key={c.id} value={c.id}>{project.candidates.find(p => p.id === c.candidateId)?.label} · {c.label} · {c.id}</option>)}
             </select>
           </label>
           {reference && row.sequence && <small>{sequenceDifference(row.sequence, reference.sequence)}</small>}
         </>}
+        {d.evidence?.map(item => <small className="break-all" key={item}>{item}</small>)}
         <label className="grid gap-1"><span>Review reason</span><input value={choice.reason} onChange={e => update(n, { reason: e.target.value })} /></label>
-        {d.status === 'Held' && <small role="status">{d.reason}</small>}
+        {d.status === 'Held' && !d.warning && <small role="status">{d.reason}</small>}
         {d.warning && <label className="flex gap-2 items-start"><input type="checkbox"
           checked={!!(d.warning.startsWith('SD and SEM') ? choice.allowUncertainty : choice.allowDuplicate)}
           onChange={e => update(n, d.warning?.startsWith('SD and SEM') ? { allowUncertainty: e.target.checked } : { allowDuplicate: e.target.checked })} />
-          <span>{d.warning} · {d.warning.startsWith('SD and SEM') ? 'Confirm reported uncertainty' : 'Confirm independent record'}</span></label>}
+          <span>{d.warning.startsWith('SD and SEM') ? d.warning+' · Confirm' : row.sequence ? 'Confirm independent record' : 'Possible duplicate · Confirm independent reading'}</span></label>}
         {row.type === 'measurement' && !input.headers.some(h => ['kind', 'type'].includes(h.trim().toLowerCase())) &&
           <label className="flex gap-2 items-start"><input type="checkbox" checked={!!choice.allowDefaultKind}
             onChange={e => update(n, { allowDefaultKind: e.target.checked })} /><span>Confirm this is an experimental reading (EXP)</span></label>}
