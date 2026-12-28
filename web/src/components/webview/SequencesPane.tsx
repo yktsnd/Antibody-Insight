@@ -1060,7 +1060,7 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
                     type="button"
                     aria-pressed={isActiveFeat}
                     className="text-[10.5px] !py-0.5 !px-1.5"
-                    title={`${f.label} (${f.type}: ${f.start}..${f.end}${f.strand === -1 ? ' −' : ' +'})`}
+                    title={`${f.label} (${f.type}: ${f.start}..${f.end}${f.strand === -1 ? ' −' : f.strand===1?' +':' ?'})`}
                     onClick={() => onChangePosition(f.start)}
                   >
                     {f.label}
@@ -1321,7 +1321,7 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
                     <span className="font-semibold">
                       {f.label}{' '}
                       <span className="text-[10.5px] font-normal text-[var(--secondary)]">
-                        ({f.strand === -1 ? '−' : '+'})
+                        ({f.strand === -1 ? '−' : f.strand===1?'+':'?'})
                       </span>
                     </span>
                     <span className="font-mono text-[10.5px] tabular-nums">

@@ -1,3 +1,6 @@
+import './sequenceSpreadsheet.checks';
+import './xlsxImport.checks';
+import './snapgeneImport.checks';
 import './visibleCandidateCsv.checks';
 import { encodeView, decodeView, viewLimit } from './sharedView';
 import './structureOrigin.checks';
@@ -674,4 +677,10 @@ test('Full and CDS GC are separate transient measurements and never overwrite ob
   assert.equal(view.measurements.find(m=>m.metric==='Full GC')?.value,50);
   assert.equal(view.measurements.some(m=>m.metric==='CDS GC'),false);
   assert.equal(p.measurements,original);
+});
+
+test('Imported features with an unspecified direction stay unstranded',()=>{
+  const parsed=parseGenBankText('LOCUS       record 3 bp DNA linear\nFEATURES             Location/Qualifiers\n     CDS             1..3\n                     /snapgene_direction="unspecified"\nORIGIN\n  1 acg\n//');
+  assert.equal(parsed?.features[0].strand,undefined);
+  assert.equal(parsed?.features[0].translationVerified,false);
 });

@@ -1,3 +1,4 @@
+import {readImportFile} from '../../domain/importFile';
 import React, { useMemo, useState } from 'react';
 import { invalidFastaRecords, parseFastaText } from '../../domain/sequenceTools';
 import { parsePdbText } from '../../domain/structuralAlignment';
@@ -58,7 +59,7 @@ interface WebViewDialogsProps {
     kind: 'auto' | SequenceKind,
     rawText: string
   ) => void;
-  onImportGenBank: (candidateId: string, text: string) => void;
+  onImportGenBank: (candidateId: string, text: string) => boolean;
   onImportPdb: (componentId: string, label: string, chain: string, pdbText: string, origin: PdbImportOrigin) => void;
   onImportMeasurements: (text: string) => boolean;
 }
@@ -128,6 +129,9 @@ export const WebViewDialogs: React.FC<WebViewDialogsProps> = ({
   const [importMolKind, setImportMolKind] = useState<'auto' | SequenceKind>('auto');
   const [importChain, setImportChain] = useState('H');
   const [importOrigin, setImportOrigin] = useState<PdbImportOrigin>('Unknown');
+  const [importError,setImportError]=useState('');
+  const reading=React.useRef(0);
+  React.useEffect(()=>{setImportError('');return ()=>{reading.current++}},[dialog]);
   const [importText, setImportText] = useState('');
 
   // Candidate details state
@@ -282,7 +286,8 @@ export const WebViewDialogs: React.FC<WebViewDialogsProps> = ({
         {dialog.type === 'import' && (
           <div className="space-y-3 text-[12px]">
             <p>Append to <strong>{project.title}</strong> · For a separate dataset use Menu → New project.</p>
-            <div className="strip" role="group" aria-label="Import format">
+            <div className="strip" role="group" aria-label="Import format"
+                onClickCapture={e=>{if((e.target as HTMLElement).closest('button')){reading.current++;setImportError('')}}}>
                 <button
                   type="button"
                   aria-pressed={importKind === 'fasta'}
@@ -295,7 +300,7 @@ export const WebViewDialogs: React.FC<WebViewDialogsProps> = ({
                   aria-pressed={importKind === 'gb'}
                   onClick={() => setImportKind('gb')}
                 >
-                  GenBank
+                  GenBank / .dna
                 </button>
                 <button
                   type="button"
@@ -309,28 +314,35 @@ export const WebViewDialogs: React.FC<WebViewDialogsProps> = ({
                   aria-pressed={importKind === 'csv'}
                   onClick={() => setImportKind('csv')}
                 >
-                  CSV
+                  CSV / XLSX
                 </button>
                 <label className="ml-auto cursor-pointer">
                   <input
                     type="file"
-                    accept=".fasta,.fa,.txt,.gb,.gbk,.genbank,.pdb,.ent,.csv,.tsv"
+                    accept=".fasta,.fa,.txt,.gb,.gbk,.genbank,.pdb,.ent,.csv,.tsv,.xlsx,.dna"
                     className="hidden"
                     onChange={(e) => {
                       const f = e.target.files?.[0];
                       if (!f) return;
+                      e.target.value='';
+                      const request=++reading.current;
+                      setImportError('');
+                      setImportText('');
                       const lower = f.name.toLowerCase();
                       setImportOrigin('Unknown');
                       setImportLabel(f.name.replace(/\.[^.]+$/, ''));
                       if (lower.endsWith('.pdb') || lower.endsWith('.ent')) setImportKind('pdb');
-                      else if (lower.endsWith('.gb') || lower.endsWith('.gbk') || lower.endsWith('.genbank')) setImportKind('gb');
-                      else if (lower.endsWith('.csv') || lower.endsWith('.tsv')) setImportKind('csv');
+                      else if (lower.endsWith('.gb') || lower.endsWith('.gbk') || lower.endsWith('.genbank') || lower.endsWith('.dna')) setImportKind('gb');
+                      else if (lower.endsWith('.csv') || lower.endsWith('.tsv') || lower.endsWith('.xlsx')) setImportKind('csv');
                       else setImportKind('fasta');
-                      void f.text().then((t) => {
+                      void readImportFile(f).then((t) => {
+                        if(request!==reading.current)return;
                         setImportText(t);
                         if (!candManuallyPicked && (t.match(/^>/gm)?.length ?? 0) >= 2) {
                           setImportCandId('__auto__');
                         }
+                      }).catch(error=>{
+                        if(request===reading.current)setImportError(error instanceof Error?error.message:'Could not read file.');
                       });
                     }}
                   />
@@ -340,6 +352,7 @@ export const WebViewDialogs: React.FC<WebViewDialogsProps> = ({
                 </label>
               </div>
 
+              {importError&&<p role="alert">{importError}</p>}
               {importKind === 'fasta' && (
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                   <label className="grid gap-1 min-w-0">
@@ -473,7 +486,7 @@ export const WebViewDialogs: React.FC<WebViewDialogsProps> = ({
                 value={importText}
                 onChange={(e) => {
                   const val = e.target.value;
-                  setImportText(val);
+                  reading.current++;setImportError('');setImportText(val);
                   if (
                     importKind === 'fasta' &&
                     !candManuallyPicked &&
@@ -484,8 +497,8 @@ export const WebViewDialogs: React.FC<WebViewDialogsProps> = ({
                 }}
               />
               {importKind === 'csv' && <p className="text-[var(--secondary)]">
-                Copy the sample or lot identifier into the sample column and the document reference into source.
-                Candidate, metric and value are required.
+                Measurements · candidate, metric, value. Sequences · candidate, component, kind, sequence.
+                Use one worksheet. Record lot in sample and document version in source.
               </p>}
 
               <div className="strip justify-between items-center">
@@ -519,7 +532,10 @@ export const WebViewDialogs: React.FC<WebViewDialogsProps> = ({
                         importCandId === '__auto__'
                           ? (project.candidates[0]?.id ?? '')
                           : importCandId;
-                      onImportGenBank(candTarget, importText);
+                      if(!onImportGenBank(candTarget, importText)){
+                        setImportError('Could not read the GenBank record. Check LOCUS and ORIGIN.');
+                        return;
+                      }
                       setImportText('');
                       onClose();
                     } else if (importKind === 'csv') {

@@ -1,3 +1,5 @@
+import {sequenceSpreadsheet} from './domain/sequenceSpreadsheet';
+import {readImportFile} from './domain/importFile';
 import {populatedProject} from './domain/webviewData';
 import {Recovery, recoveryLabels, type RecoveryMode} from './Recovery';
 import {legacyRows,previews} from './domain/recovery';
@@ -1004,7 +1006,7 @@ function Workbench({pair,open,back,reset}:{reset?:()=>void;pair?:ProjectDataset;
     const parsed = parseGenBankText(text);
     if (!parsed) {
       setStatusMessage('Invalid GenBank');
-      return;
+      return false;
     }
     const ts = Date.now();
     const dnaId = `gb-dna-${ts}`;
@@ -1044,9 +1046,21 @@ function Workbench({pair,open,back,reset}:{reset?:()=>void;pair?:ProjectDataset;
     setPosition(cds ? cds.start : 1);
     setTab('project');
     setStatusMessage(`Imported ${parsed.label} (${parsed.sequence.length} ${parsed.kind === 'DNA' ? 'bp' : 'aa'})`);
+    return true;
   };
 
   const importMeasurementsPayload = (text: string) => {
+    let batch;
+    try { batch=sequenceSpreadsheet(text,project); }
+    catch(error){window.alert(error instanceof Error?error.message:'Invalid sequence table.');return false;}
+    if(batch){
+      const {components,candidates}=batch;
+      setProject(prev=>({...prev,candidates:[...prev.candidates,...candidates],components:[...prev.components,...components]}));
+      setSelectedComponentId(components[0].id);
+      setPosition(1);setCompareComponentId('');setOverlay(undefined);setTab('project');
+      setStatusMessage('Imported '+components.length+' sequences');
+      return true;
+    }
     const parsedResult = parseMeasurementDelimitedTextDetailed(text, project.candidates);
     const parsed = parsedResult.rows;
     const issueDetails=parsedResult.issues?.map(issue=>
@@ -1139,10 +1153,12 @@ function Workbench({pair,open,back,reset}:{reset?:()=>void;pair?:ProjectDataset;
     let pendingPdb = false;
     for (const file of files) {
       const lower = file.name.toLowerCase();
-      const text = await file.text();
-      if (lower.endsWith('.gb') || lower.endsWith('.gbk') || lower.endsWith('.genbank')) {
+      let text:string;
+      try { text=await readImportFile(file); }
+      catch(error){window.alert(file.name+' · '+(error instanceof Error?error.message:'Could not read file.'));continue;}
+      if (lower.endsWith('.gb') || lower.endsWith('.gbk') || lower.endsWith('.genbank') || lower.endsWith('.dna')) {
         importGenBankPayload(activeComponent.candidateId, text);
-      } else if (lower.endsWith('.csv') || lower.endsWith('.tsv')) {
+      } else if (lower.endsWith('.csv') || lower.endsWith('.tsv') || lower.endsWith('.xlsx')) {
         importMeasurementsPayload(text);
       } else if (lower.endsWith('.pdb') || lower.endsWith('.ent')) {
         if (pendingPdb) {
@@ -1342,7 +1358,7 @@ function Workbench({pair,open,back,reset}:{reset?:()=>void;pair?:ProjectDataset;
       }}
       onDrop={(e) => readOnly ? e.preventDefault() : void handleWorkspaceDrop(e)}
     >
-      {isDraggingFile && <div className="wv-drop-overlay">Drop FASTA / GB / PDB / CSV / JSON</div>}
+      {isDraggingFile && <div className="wv-drop-overlay">Drop FASTA / GB / .dna / PDB / CSV / XLSX / JSON</div>}
       {/* Header Chrome Matching WebView */}
       <header className="wv-header">
         {!readOnly&&recovery&&<Recovery mode={recovery} onClose={()=>setRecovery(undefined)} key={'review-'+projectGeneration} project={project} ready={storage==='saved'} onCopy={copy=>void openSeparate(()=>addProject('local-new',copy))}/>}
@@ -2268,9 +2284,7 @@ function Workbench({pair,open,back,reset}:{reset?:()=>void;pair?:ProjectDataset;
               : `Imported ${batch.components.length} seq (${firstNewComp.sequence.length} ${firstNewComp.kind})`
           );
         }}
-        onImportGenBank={(candidateId, text) => {
-          importGenBankPayload(candidateId, text);
-        }}
+        onImportGenBank={importGenBankPayload}
         onImportMeasurements={importMeasurementsPayload}
         onImportPdb={(componentId, label, chain, pdbText, origin: PdbImportOrigin) => {
           const comp = project.components.find((c) => c.id === componentId);

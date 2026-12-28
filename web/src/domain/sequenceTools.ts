@@ -944,6 +944,7 @@ export function parseGenBankText(text: string): {
       label?: string;
       translation?: string;
       note?: string;
+      direction?: 'both'|'unspecified';
       codonStart?: number;
       translationTable?: number;
     } | null = null;
@@ -967,7 +968,7 @@ export function parseGenBankText(text: string): {
         const joined = `join\\(${range}(?:,${range})*\\)`;
         const locationSupported = new RegExp(`^(?:${range}|${joined}|complement\\((?:${range}|${joined})\\))$`)
           .test(cur.loc);
-        if (cur.type === 'CDS' && !isAa && validCodonStart && translationTable === 1 &&
+        if (!cur.direction && cur.type === 'CDS' && !isAa && validCodonStart && translationTable === 1 &&
           locationSupported) {
           const bases: string[] = [];
           const complementBase: Record<string, string> = { A: 'T', T: 'A', C: 'G', G: 'C', U: 'A' };
@@ -999,14 +1000,14 @@ export function parseGenBankText(text: string): {
           start: Math.min(...intervals.map(([s]) => s)),
           end: Math.max(...intervals.map(([, e]) => e)),
           intervals: intervals.length > 1 ? intervals : undefined,
-          strand,
+          strand:cur.direction?undefined:strand,
           evidence: 'unknown',
           translation: translation ?? verifiedTranslation,
           verifiedTranslation,
           translationVerified,
           codonStart,
           translationTable,
-          qualifierNote: cur.note,
+          qualifierNote: [cur.note,cur.direction&&'Direction: '+cur.direction].filter(Boolean).join(' · ')||undefined,
         });
       }
     };
@@ -1030,6 +1031,8 @@ export function parseGenBankText(text: string): {
           activeTranslation = value.startsWith('"') && !value.endsWith('"');
           cur.translation = value.replace(/^"/, '').replace(/"$/, '').replace(/\s/g, '').toUpperCase();
         }
+        const direction=/^\/snapgene_direction="(both|unspecified)"$/.exec(q);
+        if(direction)cur.direction=direction[1]==='both'?'both':'unspecified';
         const noteMatch = /^\/note="?(.+?)"?$/.exec(q);
         if (noteMatch) cur.note = noteMatch[1];
         const codonStartMatch = /^\/codon_start=(\d+)/.exec(q);
