@@ -45,6 +45,6 @@ export function TapGallery(){
       </select></label></div>
     <div className="tap-grid">{pkg.distributions.map(row=><Distribution key={row.id} row={row} left={match??left}/>)}</div>
     <p><a href={'https://doi.org/'+pkg.dataset.doi} target="_blank" rel="noreferrer">Raybould et al. · TAP-2 source ↗</a> · {pkg.dataset.version}</p>
-    <a href="?example=compare&plot=tap2">Open separate example · C098 vs C099 · Total CDR length only →</a>
+    <a href="?example=compare&plot=tap2">Compare C098 and C099 · Five TAP-2 metrics →</a>
   </main>;
 }

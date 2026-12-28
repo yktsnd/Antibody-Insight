@@ -45,6 +45,19 @@ def verify(executable, fixtures, output):
                 page.on("pageerror", lambda err: errors.append(str(err)))
                 page.on("request", lambda req: errors.append("unexpected POST") if req.method == "POST" else None)
                 page.locator("#archive-id").wait_for()
+                page.goto(origin+"?pdb=1IGT&chain=B")
+                partner = page.get_by_label("Partner chain", exact=True)
+                partner.select_option(index=1)
+                page.get_by_text("B+A · Coordinate results", exact=True).wait_for()
+                cells = page.locator(".tap-five strong")
+                values = cells.evaluate_all("nodes=>nodes.map(n=>Number(n.dataset.value))")
+                assert values == [45, 128.9658, .1174, .1111, 6.82], values
+                cells.nth(1).click()
+                page.get_by_text("Input Fv · No model-based rank", exact=True).wait_for()
+                partner.select_option(index=2)
+                page.get_by_text("No VH–VL contact", exact=False).first.wait_for()
+                assert cells.nth(1).inner_text() == "—"
+                checks.append("1IGT B+A five scores, B+C clears structure values")
                 for name, expected in FIXTURES.items():
                     page.goto(origin)
                     page.locator('input[accept*="pdb"]').first.set_input_files(fixtures / (name+".pdb"))

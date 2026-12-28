@@ -404,3 +404,47 @@ test('Registered and coordinate views keep chain calculations separate from subm
   assert.deepEqual(initialInspection(saved)?.overlay,overlay);
   assert.equal(initialInspection({...saved,defaultComponentId:'c099-l'})?.overlay,undefined);
 });
+
+
+import {observedTap} from './observedTap';
+
+test('TAP 2.0.1 on extracted coordinates matches Oxford scores, including zeroes and partial Fvs',()=>{
+  // CDR aa, PSH, PPC, PNC, SFvCSP and missing residue/atom count.
+  const expected:Record<string,number[]>={
+    '1DBJH+L':[51, 164.1686, 0.0364, 0.0381, -3.2, 0],
+    '1HILB+A':[53, 146.1945, 0.3303, 1.7959, 0, 0],
+    '1HZHH+L':[55, 130.882, 0.246, 1.1355, 5.3, 0],
+    '1HZHK+M':[55, 138.3743, 0.2545, 1.1355, 10.6, 0],
+    '1IGTB+A':[45, 128.9658, 0.1174, 0.1111, 6.82, 0],
+    '1IGTD+C':[45, 144.4065, 0, 0, 4.62, 0],
+    '1IGYB+A':[42, 130.4096, 0, 0.2186, 6.51, 1],
+    '1IGYD+C':[42, 127.3548, 0, 0.2189, 6.51, 1],
+    '1N8ZB+A':[47, 111.7188, 0.2407, 0.1987, 12.4, 4],
+    '5B8CB+A':[51, 156.2158, 0.1487, 0.135, 3, 23],
+    '5JXEG+F':[51, 138.7162, 0.0497, 0.3221, 2, 4],
+    '6BGTB+A':[47, 113.2701, 0.237, 1.2199, 4.2, 0],
+  };
+  const seen:string[]=[];
+  for(const entry of entries){
+    const project=example(entry.id);
+    const pdb=project.structures[0].embeddedPdb!;
+    const domains=coordinateDomains(project,project.id,true);
+    if(entry.id==='3WD5')assert.ok(!domains.some(r=>r.chain==='H'));
+    for(const h of domains.filter(d=>d.role==='H'))for(const l of domains.filter(d=>d.role==='L')){
+      const key=entry.id+h.chain+'+'+l.chain;
+      if(!expected[key]){
+        assert.throws(()=>observedTap(pdb,h,l),/No VH–VL contact/);
+        continue;
+      }
+      const result=observedTap(pdb,l,h);
+      assert.deepEqual([...result.metrics.map(m=>m.value),result.missing.length],expected[key],key);
+      seen.push(key);
+      if(key==='1IGTB+A'){
+        assert.equal(result.mapping.length,225);
+        assert.throws(()=>observedTap(pdb.replace(/^ATOM  .{6} N   .{3} B   1 .*$/m,''),h,l),/backbone/);
+        assert.throws(()=>observedTap(pdb,h,h),/distinct/);
+      }
+    }
+  }
+  assert.deepEqual(seen.sort(),Object.keys(expected).sort());
+});

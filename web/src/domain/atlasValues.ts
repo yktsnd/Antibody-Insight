@@ -4,7 +4,7 @@ import {makeAntibodyDerivedMetrics} from './webviewData';
 import {atlasRole} from './atlasCatalog';
 import type {ProjectDataset,SequenceComponent} from './webviewTypes';
 
-export function coordinateDomains(project:ProjectDataset,candidate:string){
+export function coordinateDomains(project:ProjectDataset,candidate:string,allowMissingFirst=false){
   const bindings=project.structures.filter(s=>s.candidateId===candidate);
   const pdb=bindings[0]?.embeddedPdb;
   if(!pdb)return [];
@@ -30,7 +30,14 @@ export function coordinateDomains(project:ProjectDataset,candidate:string){
     const rows=numberAntibodySequence(seq,undefined,'imgt').filter(r=>r.chain);
     if(!rows.length||rows.some(r=>r.domainIndex!==0||r.chain!==rows[0].chain))return [];
     const role=rows[0].chain==='H'?'H':'L';
-    const domain=getCompleteVariableDomainSequence(seq,role);
+    let domain=getCompleteVariableDomainSequence(seq,role);
+    // Only coordinate scores can carry explicit missing-atom metadata.
+    if(!domain&&allowMissingFirst&&rows[0].schemePos==='2'&&rows[0].seqPos===1&&
+        rows.at(-1)?.schemePos===(role==='H'?'128':'127')&&
+        ['23','104'].every(pos=>rows.find(r=>r.schemePos===pos)?.aa==='C')&&
+        ['F','W'].includes(rows.find(r=>r.schemePos==='118')?.aa??'')){
+      domain=rows.map(r=>r.aa).join('');
+    }
     if(!domain||domain!==rows.map(r=>r.aa).join(''))return [];
     if(observed&&!observed.some(n=>n>=rows[0].seqPos&&n<=rows[rows.length-1].seqPos))return [];
     if(!observed)for(let i=1;i<rows.length;i++){

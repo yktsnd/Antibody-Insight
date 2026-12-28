@@ -25,7 +25,7 @@ const definitions:Record<string,[string,string,number]>={"ALA": ["A", "CB", 1.8]
 type Atom={name:string;x:number;y:number;z:number};
 type Residue={chain:string;key:string;num:number;aa:string;atoms:Atom[];hydro:number;charge:number;required:string[]};
 const ranges=[[27,38],[56,65],[105,117]];
-function parse(text:string,heavy:string,light:string){
+function parse(text:string,heavy:string,light:string,missing?:string[]){
   const residues=new Map<string,Residue>();
   const last=new Map<string,Residue>();
   let models=0;
@@ -58,10 +58,14 @@ function parse(text:string,heavy:string,light:string){
   let length=0;
   for(const chain of ['H','L']){
     const rows=all.filter(r=>r.chain===chain);
-    if(rows.length<80||rows.length>160||rows[0].num!==1||rows[rows.length-1].num<125||
+    if(rows.length<80||rows.length>160||(rows[0].num!==1&&!(missing&&rows[0].num===2))||rows[rows.length-1].num<125||
        rows.map(r=>r.aa).join('')!==(chain==='H'?heavy:light)||
-       rows.some(r=>r.required.some(name=>!r.atoms.some(a=>a.name===name))))
-      throw Error('A complete IMGT H/L model with all standard heavy atoms is required.');
+       rows.some(r=>r.required.slice(0,missing?4:undefined).some(name=>!r.atoms.some(a=>a.name===name))))
+      throw Error(missing?'Incomplete Fv backbone or sequence mismatch.':'A complete IMGT H/L model with all standard heavy atoms is required.');
+    if(missing)for(const r of rows)for(const name of r.required.slice(4)){
+      if(!r.atoms.some(a=>a.name===name))missing.push(r.key+' '+name);
+    }
+    if(missing&&!rows.some(r=>r.atoms.some(a=>a.name==='CB')))throw Error('Side-chain coordinates required.');
     for(const [lo,hi] of ranges){
       const count=rows.filter(r=>r.num>=lo&&r.num<=hi).length;
       if(!count)throw Error('Incomplete CDR coordinates.');
@@ -78,8 +82,8 @@ function distanceSquared(left:Atom[],right:Atom[]){
   return d;
 }
 
-export function modelScores(text:string,heavy:string,light:string){
-  const {length,all}=parse(text,heavy,light);
+export function modelScores(text:string,heavy:string,light:string,missing?:string[]){
+  const {length,all}=parse(text,heavy,light,missing);
   const area=contactArea(text);
   const surface=all.filter(r=>(area.get(r.key)??0)>=7.5);
   const loops=surface.filter(r=>ranges.some(([lo,hi])=>r.num>=lo-2&&r.num<=hi+2));

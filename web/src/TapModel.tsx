@@ -16,10 +16,10 @@ export function tapInput(project:ProjectDataset,component:string){
   const file=originalModel.get(project);
   if(!file)return;
   const rows=project.structures;
-  if(rows.length!==2||!rows.some(s=>s.componentId===component))return;
+  if(rows.some(s=>/file reports (?!THEORETICAL MODEL)/i.test(s.sourceNote??''))||rows.length!==2||!rows.some(s=>s.componentId===component))return;
   const sequence=(chain:string)=>project.components.find(c=>c.id===rows.find(s=>s.chain===chain)?.componentId)?.sequence;
   const heavy=sequence('H'),light=sequence('L');
-  if(heavy&&light)return {file,heavy,light,result:results.get(file)};
+  if(heavy&&light&&heavy.length<=160&&light.length<=160)return {file,heavy,light,result:results.get(file)};
 }
 
 export function TapModel({input,onChange}:{input:NonNullable<ReturnType<typeof tapInput>>;onChange:()=>void}){

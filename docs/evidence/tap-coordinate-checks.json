@@ -1,0 +1,250 @@
+{
+  "method": "Oxford TAP 2.0.1 on identical IMGT Fv coordinates. CDR count by position. PSH/PPC/PNC rounded to four decimals, SFvCSP to two.",
+  "fields": [
+    "CDR length",
+    "PSH",
+    "PPC",
+    "PNC",
+    "SFvCSP"
+  ],
+  "matched": [
+    {
+      "pdb": "1DBJ",
+      "pair": "H+L",
+      "scores": [
+        51,
+        164.1686,
+        0.0364,
+        0.0381,
+        -3.2
+      ],
+      "missing": [],
+      "fv_sha256": "2224cdd924102dd691da85a2ff56fa230a3b2a0bda73868c90ab92ca47c7be3a"
+    },
+    {
+      "pdb": "1HIL",
+      "pair": "B+A",
+      "scores": [
+        53,
+        146.1945,
+        0.3303,
+        1.7959,
+        0
+      ],
+      "missing": [],
+      "fv_sha256": "2d1a2eec2128ef5b2af75fd75edd57dc84f73098e0c8997283e92b0a07365b61"
+    },
+    {
+      "pdb": "1HZH",
+      "pair": "H+L",
+      "scores": [
+        55,
+        130.882,
+        0.246,
+        1.1355,
+        5.3
+      ],
+      "missing": [],
+      "fv_sha256": "aebb708a00974a3314026aae8857efcaba9242b142eecd3c8db8362a9c164280"
+    },
+    {
+      "pdb": "1HZH",
+      "pair": "K+M",
+      "scores": [
+        55,
+        138.3743,
+        0.2545,
+        1.1355,
+        10.6
+      ],
+      "missing": [],
+      "fv_sha256": "b78c4bc93a04e6feeaaffcaa8ef43a230d65dcef54dc0a9d44a78fbe5f783cf8"
+    },
+    {
+      "pdb": "1IGT",
+      "pair": "B+A",
+      "scores": [
+        45,
+        128.9658,
+        0.1174,
+        0.1111,
+        6.82
+      ],
+      "missing": [],
+      "fv_sha256": "7666900e1cd350a58479df703e49660ef700edbb8561422f8ed14741f869a72d"
+    },
+    {
+      "pdb": "1IGT",
+      "pair": "D+C",
+      "scores": [
+        45,
+        144.4065,
+        0,
+        0,
+        4.62
+      ],
+      "missing": [],
+      "fv_sha256": "dabe2a173814db0cf6c43e118c8a36ec9adf125c7c71d4d5528a45f5c9d5ea28"
+    },
+    {
+      "pdb": "1IGY",
+      "pair": "B+A",
+      "scores": [
+        42,
+        130.4096,
+        0,
+        0.2186,
+        6.51
+      ],
+      "missing": [
+        "H:1 residue"
+      ],
+      "fv_sha256": "9e4305fe800acae20e0507700dff9ef26ba4b4eddc7c9f52a885f45dc145a874"
+    },
+    {
+      "pdb": "1IGY",
+      "pair": "D+C",
+      "scores": [
+        42,
+        127.3548,
+        0,
+        0.2189,
+        6.51
+      ],
+      "missing": [
+        "H:1 residue"
+      ],
+      "fv_sha256": "1ffb3b6600c8d44d43de8f8debcd14a75731b384f68e421aed90e7e3aff88720"
+    },
+    {
+      "pdb": "1MCP",
+      "pair": "H+L",
+      "scores": [
+        55,
+        152.8914,
+        0.1029,
+        0.0603,
+        6.3
+      ],
+      "missing": [],
+      "fv_sha256": "bcc3ff9b6e4144da43e21644b55bf02398a30db93908acfbf3b0c5404f5c0326"
+    },
+    {
+      "pdb": "1N8Z",
+      "pair": "B+A",
+      "scores": [
+        47,
+        111.7188,
+        0.2407,
+        0.1987,
+        12.4
+      ],
+      "missing": [
+        "H:35 CG",
+        "H:35 CD",
+        "H:35 CE",
+        "H:35 NZ"
+      ],
+      "fv_sha256": "8bfe17385375447ec34648c33b6ca2ad37f44da71db7e54b2fd4af75d5cfa110"
+    },
+    {
+      "pdb": "5B8C",
+      "pair": "B+A",
+      "scores": [
+        51,
+        156.2158,
+        0.1487,
+        0.135,
+        3
+      ],
+      "missing": [
+        "H:70 CD",
+        "H:70 CE",
+        "H:70 NZ",
+        "H:72 CB",
+        "H:72 CG",
+        "H:72 CD",
+        "H:72 CE",
+        "H:72 NZ",
+        "H:92 CE",
+        "H:92 NZ",
+        "L:1 CD",
+        "L:1 OE1",
+        "L:1 OE2",
+        "L:97 CG",
+        "L:97 CD",
+        "L:97 OE1",
+        "L:97 OE2",
+        "L:109 CG",
+        "L:109 OD1",
+        "L:109 OD2",
+        "L:123 CD",
+        "L:123 CE",
+        "L:123 NZ"
+      ],
+      "fv_sha256": "c3ae95e09257c4fbc1cdc57ed2bcdee9ffbf7fab34de5d2cae96241954240b4f"
+    },
+    {
+      "pdb": "5JXE",
+      "pair": "G+F",
+      "scores": [
+        51,
+        138.7162,
+        0.0497,
+        0.3221,
+        2
+      ],
+      "missing": [
+        "H:72 CG",
+        "H:72 CD",
+        "H:72 CE",
+        "H:72 NZ"
+      ],
+      "fv_sha256": "82f616db2d0a6af2699cacbfb6783e6e6f1b27a9d21b303d9ee972c891d9d1d0"
+    },
+    {
+      "pdb": "6BGT",
+      "pair": "B+A",
+      "scores": [
+        47,
+        113.2701,
+        0.237,
+        1.2199,
+        4.2
+      ],
+      "missing": [],
+      "fv_sha256": "251305f8d55fa03f67784ec406c0221097e9f528cb4a011020b8f5e8705999fb"
+    },
+    {
+      "pdb": "7N3G",
+      "pair": "H+L",
+      "scores": [
+        46,
+        135.3404,
+        0,
+        0.0453,
+        6
+      ],
+      "missing": [],
+      "fv_sha256": "04032b1fa7efb057d2f17b806a86ca41ae13cd01295e0e262cbb39292592f358"
+    },
+    {
+      "pdb": "7N3H",
+      "pair": "H+L",
+      "scores": [
+        46,
+        159.3108,
+        1.1225,
+        0.2372,
+        4
+      ],
+      "missing": [
+        "H:1 residue"
+      ],
+      "fv_sha256": "6b25341176516368fb93ac3bdfa873400f8a8dcf92c1a4a2abda464a9bc90314"
+    }
+  ],
+  "excluded": {
+    "3WD5": "Internal H40 to H42 coordinate gap"
+  }
+}
