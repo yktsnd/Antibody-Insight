@@ -7,7 +7,7 @@
 <p align="center"><b>English</b> · <a href="docs/ja/README.md">日本語</a> · <a href="docs/zh-CN/README.md">简体中文</a> · <a href="docs/zh-TW/README.md">繁體中文</a> · <a href="docs/pt-BR/README.md">Português (BR)</a> · <a href="docs/es/README.md">Español</a></p>
 
 <p align="center"><strong>Explore antibodies. From sequence to structure.</strong></p>
-<p align="center"><a href="https://yktsnd.github.io/Antibody-Insight/"><strong>▶ Try the Web demo</strong></a> · <a href="https://yktsnd.github.io/Antibody-Insight/?example=compare&amp;plot=tap2">TAP-2 comparison</a> · <a href="https://github.com/yktsnd/Antibody-Insight/releases/download/v2026.12.28.2/AntibodyInsight-Windows-x64.zip"><strong>Windows x64 ↓</strong></a></p>
+<p align="center"><a href="https://yktsnd.github.io/Antibody-Insight/"><strong>▶ Try the Web demo</strong></a> · <a href="https://yktsnd.github.io/Antibody-Insight/?example=compare&amp;plot=tap2">TAP-2 comparison</a> · <a href="https://github.com/yktsnd/Antibody-Insight/releases/download/v2026.12.29/AntibodyInsight-Windows-x64.zip"><strong>Windows x64 ↓</strong></a></p>
 <p align="center"><a href="docs/tap2-local.md">Calculate TAP-2 on this device</a></p>
 <p align="center">
   <a href="https://github.com/yktsnd/Antibody-Insight/actions/workflows/web.yml"><img alt="Web UI CI" src="https://github.com/yktsnd/Antibody-Insight/actions/workflows/web.yml/badge.svg?branch=main"></a>
@@ -45,6 +45,8 @@ C098 and C099 land on **46 amino acids** in the TAP-2 distribution. Click either
 
 ![Web workspace with C099 I27 aligned to C098 F27, a TAP-2 distribution and a 3D overlay](docs/assets/comparison.png)
 
+**Plots** · Select DNA to see local GC. Switch to %MinMax or Summary for CAI. [Methods, references and limits](docs/plot-methods.md).
+
 TAP-2 compares 664 clinical-stage Fvs. All three workspaces calculate CDR length, PSH, PPC, PNC and SFvCSP locally for compatible VH/VL coordinates. Select partner A for 1IGT B. Input structures receive raw structural scores without model-based ranks. A percentile cannot establish efficacy.
 
 </details>
@@ -74,7 +76,7 @@ Open the [TAP-2 example](http://127.0.0.1:3000/?example=compare&plot=tap2) or [M
 
 Windows now opens the same four panes as local Web. Use **Import** for single-sheet Excel templates and SnapGene DNA records. Choose **Desktop projects · .ais** for native projects. In a desktop project, use **Menu → Explore selected structure** to inspect a mapped residue in the new workspace.
 
-[Windows x64 (ZIP)](https://github.com/yktsnd/Antibody-Insight/releases/download/v2026.12.28.2/AntibodyInsight-Windows-x64.zip) · [Releases / SHA-256](https://github.com/yktsnd/Antibody-Insight/releases/tag/v2026.12.28.2)
+[Windows x64 (ZIP)](https://github.com/yktsnd/Antibody-Insight/releases/download/v2026.12.29/AntibodyInsight-Windows-x64.zip) · [Releases / SHA-256](https://github.com/yktsnd/Antibody-Insight/releases/tag/v2026.12.29)
 
 Extract the entire ZIP and run `AntibodyInsight.exe` inside the folder. This unsigned preview needs Microsoft Edge WebView2. No Python installation is required for the ZIP.
 
@@ -99,7 +101,7 @@ Use `.ais` for a desktop project and `.aisnap` for a view. Web uses JSON and `.a
 
 Test the handoff between two researchers, make missing coordinates easier to spot and improve the path from annotated DNA to a selected residue. [→ Roadmap](docs/roadmap.md)
 
-**[Free · In development](https://github.com/yktsnd/Antibody-Insight/releases/tag/v2026.12.28.2)**
+**[Free · In development](https://github.com/yktsnd/Antibody-Insight/releases/tag/v2026.12.29)**
 
 What would make your work easier? [Open an issue](https://github.com/yktsnd/Antibody-Insight/issues/new) or [email me](mailto:yukiti.snd@gmail.com) with ideas, bugs or anything that slowed you down. [Pull requests](https://github.com/yktsnd/Antibody-Insight/pulls) are very welcome, including small fixes and translations. Please leave out confidential research data.
 
