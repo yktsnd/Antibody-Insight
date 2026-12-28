@@ -1160,7 +1160,7 @@ function Workbench({pair,open,back,reset}:{reset?:()=>void;pair?:ProjectDataset;
         importGenBankPayload(activeComponent.candidateId, text);
       } else if (lower.endsWith('.csv') || lower.endsWith('.tsv') || lower.endsWith('.xlsx')) {
         importMeasurementsPayload(text);
-      } else if (lower.endsWith('.pdb') || lower.endsWith('.ent')) {
+      } else if (/\.(pdb|ent|cif|mmcif)$/.test(lower)) {
         if (pendingPdb) {
           setStatusMessage('Review one PDB at a time in Import.');
           continue;
@@ -1170,7 +1170,7 @@ function Workbench({pair,open,back,reset}:{reset?:()=>void;pair?:ProjectDataset;
           setStatusMessage(`No polymer chains found in ${file.name}`);
           continue;
         }
-        const label = file.name.replace(/\.(pdb|ent)$/i, '');
+        const label = file.name.replace(/\.(pdb|ent|cif|mmcif)$/i, '');
         pendingPdb = true;
         setDialog({
           type: 'import',

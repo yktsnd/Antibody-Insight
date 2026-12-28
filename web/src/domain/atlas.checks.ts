@@ -122,7 +122,7 @@ import { pdbCode, readArchiveCif } from './pdbArchive';
 import { type Catalog, matchedMetric, marketBins } from './market';
 import type { MeasurementObservation } from './webviewTypes';
 
-test('PDB lookup validates IDs, keeps author insertions and uses one model',()=>{
+test('PDB lookup validates IDs, keeps author insertions and uses one model',async()=>{
   assert.equal(pdbCode(' 1mlc '),'1MLC');
   assert.equal(pdbCode('PDB_00001mlc'),'1MLC');
   assert.equal(pdbCode('pdb_10000001'),'pdb_10000001');
@@ -130,6 +130,12 @@ test('PDB lookup validates IDs, keeps author insertions and uses one model',()=>
   const columns='label_entity_id group_PDB label_comp_id auth_asym_id auth_seq_id label_atom_id type_symbol label_alt_id pdbx_PDB_ins_code Cartn_x Cartn_y Cartn_z occupancy B_iso_or_equiv pdbx_PDB_model_num';
   const cif='data_1ABC\n_entry.id 1ABC\nloop_\n_entity.id\n_entity.pdbx_description\n1 "Fab fragment"\n#\nloop_\n'+columns.split(' ').map(x=>'_atom_site.'+x+'\n').join('')+
     '1 ATOM GLY H 99 CA C . A 1 2 3 1 10 1\n1 ATOM GLY H 99 CA C . A 2 3 4 1 10 2\n#';
+  const local=await openCoordinates(new File([cif.replace('_entry.id 1ABC','')],'private.cif'));
+  assert.equal(local.project.structures[0].origin,'Unknown');
+  assert.equal(local.project.structures[0].pdbUrl,'');
+  assert.equal(local.parsed.residuesByChain.H[0].resiKey,'99A');
+  assert.match(local.project.id,/^atlas-local-/);
+  await assert.rejects(openCoordinates(new File([cif+'\ndata_other\n'],'multi.cif')),/single mmCIF/);
   const result=readArchiveCif('1ABC',cif);
   assert.deepEqual(result.parsed.residuesByChain.H.map(r=>r.resiKey),['99A']);
   assert.match(result.entry.note,/First model/);

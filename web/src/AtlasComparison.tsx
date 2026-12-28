@@ -173,7 +173,7 @@ export function PdbPanel({project,active,position,open,visible,scheme,editable=f
       <h2>{source.label} · {active.label}</h2>
       {!loaded&&<form onSubmit={e=>{e.preventDefault();if(id)void load(id);else if(results.size===1)void load([...results.keys()][0])}}>
         <input type="search" value={query} placeholder="PDB, drug or target" aria-label="Find a structure" onChange={e=>{reset();setQuery(e.target.value)}}/>
-        <label className="drop-pdb">Open .pdb<input type="file" accept=".pdb" onChange={e=>{const f=e.target.files?.[0];if(f)void load(f);e.target.value=''}}/></label>
+        <label className="drop-pdb">Open .pdb / .cif<input type="file" accept=".pdb,.ent,.cif,.mmcif" onChange={e=>{const f=e.target.files?.[0];if(f)void load(f);e.target.value=''}}/></label>
       </form>}
       {error&&<p role="alert">{error}</p>}
       {busy?<p role="status">Opening…</p>:loaded?<section>

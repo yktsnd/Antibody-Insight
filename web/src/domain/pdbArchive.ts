@@ -125,10 +125,19 @@ function polymers(lines:string[],observed:Map<string,Map<string,number>>){
   });
 }
 export function readArchiveCif(id:string,text:string){
+  return decodeCif(id,text);
+}
+
+export function readLocalCif(name:string,text:string){
+  if((text.match(/^data_\S+/gmi)??[]).length>1)throw Error('Choose a single mmCIF data block.');
+  return decodeCif('local-'+crypto.randomUUID(),text,name);
+}
+
+function decodeCif(id:string,text:string,localName?:string){
   const lines=text.split(/\r?\n/);
   const first=lines.findIndex(x=>x.trimStart().startsWith('_atom_site.'));
   const field=(key:string)=>fields(lines.find(x=>x.startsWith(key+' ')||x.startsWith(key+'\t'))??'')[1];
-  if(!pdbCode(id)||pdbCode(field('_entry.id')??'')!==pdbCode(id))throw Error('PDB identifier mismatch.');
+  if(localName===undefined&&(!pdbCode(id)||pdbCode(field('_entry.id')??'')!==pdbCode(id)))throw Error('PDB identifier mismatch.');
   if(first<0)throw Error('No atomic coordinates in this entry.');
   const columns:string[]=[];
   let i=first;
@@ -188,7 +197,19 @@ export function readArchiveCif(id:string,text:string){
     note:[method,ensemble?'First model only':'',modified?'Some unsupported records omitted':'','Observed coordinates'].filter(Boolean).join(' · ')};
   const pdb=[...polymers(lines,observed),...links(lines),...longCodes,...Array.from(hetNames,([id,name])=>'REMARK 952 '+id+' '+name.slice(0,512)),
     ...output.filter(l=>l.startsWith('HETATM')||Object.hasOwn(chains,l[21]))].join('\n')+'\nEND\n';
-  return {entry,...atlasProject(entry,pdb)};
+  if(localName!==undefined){
+    entry.topic=-2;
+    entry.title=localName;
+    entry.note='Local mmCIF · '+entry.note.replace('See PDB entry','Method unknown');
+  }
+  const result=atlasProject(entry,pdb);
+  if(localName!==undefined){
+    result.project.subtitle=localName;
+    for(const binding of result.project.structures){
+      binding.origin='Unknown';binding.pdbUrl='';binding.label=localName;
+    }
+  }
+  return {entry,...result};
 }
 
 export async function getStructure(raw:string,signal:AbortSignal) {

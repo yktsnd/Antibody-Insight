@@ -2,7 +2,7 @@
 
 GitHub Pages, local Web and the Windows workspace calculate the same five metrics on the device. No Python installation or model upload is needed. This is for an existing ABodyBuilder2 Fv model. It cannot predict a structure from a sequence or convert an experimental structure into a model.
 
-1. In **Drop or open .pdb**, select the original file. The model must contain complete IMGT-numbered H and L variable domains with standard heavy atoms only.
+1. In **Drop or open .pdb / .cif**, select the original file. The model must contain complete IMGT-numbered H and L variable domains with standard heavy atoms only.
 2. In **Plots → Reference distributions → TAP-2**, expand **Calculate TAP-2 from this model**. Enter the model version or source ID, then select **Calculate TAP-2**.
 3. Select a metric for its distribution. **Model results → Download TAP results** saves the input digest, values, units, method and source. Results are session-only. Reopen the original model to recalculate. A project JSON contains a display copy of the coordinates, which is insufficient for this calculation.
 

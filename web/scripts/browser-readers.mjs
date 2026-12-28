@@ -4,7 +4,7 @@ import {createRequire} from 'node:module';
 import {build} from 'esbuild';
 const {chromium}=createRequire(import.meta.url)('playwright-core');
 const {outputFiles}=await build({entryPoints:['src/domain/importFile.ts'],bundle:true,
-  write:false,format:'iife',globalName:'readers'});
+  write:false,define:{'import.meta.env.BASE_URL':'"/"'},format:'iife',globalName:'readers'});
 const browser=await chromium.launch({channel:'msedge',headless:true});
 after(()=>browser.close());
 const page=await browser.newPage();

@@ -24,7 +24,7 @@ function Directory({onPreview}:{onPreview:(f:File)=>void}) {
   const [error,setError] = useState('');
   const open = async (files:File[]) => {
     if (!files.length || opening) return;
-    if(files.length===1 && /\.pdb$/i.test(files[0].name)){onPreview(files[0]);return}
+    if(files.length===1 && /\.(pdb|ent|cif|mmcif)$/i.test(files[0].name)){onPreview(files[0]);return}
     setOpening(true);
     setError('');
     try {
@@ -62,7 +62,7 @@ function Directory({onPreview}:{onPreview:(f:File)=>void}) {
       <label htmlFor="archive-id">Open a PDB structure</label>
       <input id="archive-id" placeholder="e.g. 1MLC" value={archive} maxLength={18} onChange={e=>{setArchive(e.target.value);setInvalid(false)}}/>
       <button type="submit">Open in 4 panes →</button>
-      <label className="drop-pdb">Drop or open .pdb<input type="file" accept=".pdb" onChange={e=>{
+      <label className="drop-pdb">Drop or open .pdb / .cif<input type="file" accept=".pdb,.ent,.cif,.mmcif" onChange={e=>{
         const f=e.target.files?.[0];if(!f)return;
         onPreview(f);e.target.value='';
       }}/></label>

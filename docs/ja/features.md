@@ -9,7 +9,7 @@
 | 目的 | 版 | 操作 |
 |---|---|---|
 | 全長抗体・Fab・複合体 | Web | [Examples](https://yktsnd.github.io/Antibody-Insight/) → 1IGT / 1HIL / 1N8Z |
-| 公開構造・手元の構造を一時表示 | Web | PDB ID / drag .pdb |
+| 公開構造・手元の構造を一時表示 | Web | PDB ID / drag .pdb or .cif |
 | 製品・標的・分子形式 | Web | [US / EU / JP](https://yktsnd.github.io/Antibody-Insight/?market=1) → Format → ADC / BsAb / VHH → Apply |
 | 構造や鎖を追加 | Web | + Compare → PDB ID / name → Add all chains |
 | 基準構造の変更・表示切替 | Web | Antibodies → Solo / 👁 |
@@ -52,7 +52,7 @@
 | 書き出した案件を開く | Web | Open project → JSON |
 | 配列・測定表 | Web | My workspace → Import → FASTA / GenBank / .dna / CSV / XLSX |
 | SnapGene・Excel・FASTA・GenBank | Windows | Import → Choose file → Save reviewed records |
-| PDB・mmCIFファイル | Windows | Import → Choose file → .pdb / .cif |
+| PDB・mmCIFファイル | Web | Import → File… → .pdb / .cif |
 | 構成要素・記録済みADC情報 | Windows | Antibodies → candidate → ⓘ |
 | 表示列・並べ替え | Windows | Antibodies → Columns → column heading |
 
@@ -87,3 +87,10 @@
 - **共有**　WebはJSONと .aiview、Windowsは .ais と .aisnap が対応します。復元には一致する案件が必要です。共有前にメモや配列を確認してください。ドロップしたPDBの一時表示は再読み込みで消えます。
 
 [形式と制約](../structure-examples.md) · [保存と再開](../workbench.md) · [参照データ](../../examples/references/README.md)
+
+## 値の読み方とファイルの範囲
+
+- **Antibodies** では数値か REF などの印を押すと、元値、条件、出典を確認できます。CSV は表示中の列と絞り込んだ候補が対象です。
+- **Sequences** の Full は全長、CDS は翻訳を照合できた領域、Local は選択位置の前後10塩基です。線状配列の端で範囲を短縮し、環状配列では原点をまたぎます。GCの分母はA、C、G、Tの合計です。値を押すと除外数も確認できます。
+- **Import** ではExcelの単一シートの配列・測定テンプレートを読みます。数式を評価しません。SnapGeneは塩基配列、形状、対応する注釈を読みます。編集履歴を保持するには元ファイルを残してください。
+- **mmCIF** の表示には先頭モデルを使います。対応範囲は単一データブロック、1文字の英数字の著者鎖IDなど、表示用のPDB形式に変換可能なデータです。ローカルファイルの構造由来は自動判定しません。

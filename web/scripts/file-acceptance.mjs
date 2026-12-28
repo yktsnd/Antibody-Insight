@@ -17,6 +17,18 @@ try{
   a.on('pageerror',e=>errors.push(e.message));
   a.on('dialog',async d=>{errors.push(d.message());await d.dismiss()});
   a.on('request',r=>{if(r.method()==='POST')errors.push('Unexpected upload')});
+  if(fs.existsSync(path.join(output,'external.cif'))){
+    await a.goto(url);
+    await a.locator('input[accept*="mmcif"]').first().setInputFiles(path.join(output,'external.cif'));
+    await a.locator('#activeContext').filter({hasText:'external.cif'}).waitFor();
+    await a.getByRole('button',{name:'Save options',exact:true}).click();
+    const result=a.waitForEvent('download');
+    await a.getByRole('button',{name:'Export project JSON',exact:true}).click();
+    const data=JSON.parse(fs.readFileSync(await (await result).path(),'utf8'));
+    assert.deepEqual(data.components.map(c=>c.sequence.length),[214,218,214,218,129,129]);
+    assert(data.structures.every(s=>s.origin==='Unknown'&&!s.pdbUrl));
+    checks.push('external 1MLC mmCIF');
+  }
   await a.goto(url+'?example=compare');
   const click=name=>a.getByRole('button',{name,exact:true}).click();
   await click('Edit copy');

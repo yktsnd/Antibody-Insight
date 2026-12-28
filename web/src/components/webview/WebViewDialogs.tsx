@@ -319,7 +319,7 @@ export const WebViewDialogs: React.FC<WebViewDialogsProps> = ({
                 <label className="ml-auto cursor-pointer">
                   <input
                     type="file"
-                    accept=".fasta,.fa,.txt,.gb,.gbk,.genbank,.pdb,.ent,.csv,.tsv,.xlsx,.dna"
+                    accept=".fasta,.fa,.txt,.gb,.gbk,.genbank,.pdb,.ent,.cif,.mmcif,.csv,.tsv,.xlsx,.dna"
                     className="hidden"
                     onChange={(e) => {
                       const f = e.target.files?.[0];
@@ -331,7 +331,7 @@ export const WebViewDialogs: React.FC<WebViewDialogsProps> = ({
                       const lower = f.name.toLowerCase();
                       setImportOrigin('Unknown');
                       setImportLabel(f.name.replace(/\.[^.]+$/, ''));
-                      if (lower.endsWith('.pdb') || lower.endsWith('.ent')) setImportKind('pdb');
+                      if (/\.(pdb|ent|cif|mmcif)$/.test(lower)) setImportKind('pdb');
                       else if (lower.endsWith('.gb') || lower.endsWith('.gbk') || lower.endsWith('.genbank') || lower.endsWith('.dna')) setImportKind('gb');
                       else if (lower.endsWith('.csv') || lower.endsWith('.tsv') || lower.endsWith('.xlsx')) setImportKind('csv');
                       else setImportKind('fasta');

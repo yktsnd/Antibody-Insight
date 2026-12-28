@@ -13,7 +13,7 @@ Open **Antibodies** to filter candidates, choose **Columns**, inspect **Values**
 | Task | Edition | Route |
 |---|---|---|
 | Whole antibody, Fab or complex | Web | [Examples](https://yktsnd.github.io/Antibody-Insight/) → 1IGT / 1HIL / 1N8Z |
-| Public structure or local preview | Web | PDB ID / drag .pdb |
+| Public structure or local preview | Web | PDB ID / drag .pdb or .cif |
 | Product, target or molecular format | Web | [US / EU / JP](https://yktsnd.github.io/Antibody-Insight/?market=1) → Format → ADC / BsAb / VHH → Apply |
 | Add structures or chains | Web | + Compare → PDB ID / name → Add all chains |
 | Select the reference or hide an overlay | Web | Antibodies → Solo / 👁 |
@@ -56,7 +56,7 @@ Open **Antibodies** to filter candidates, choose **Columns**, inspect **Values**
 | Recover an exported project | Web | Open project → JSON |
 | Sequences and measurements | Web | My workspace → Import → FASTA / GenBank / .dna / CSV / XLSX |
 | SnapGene, Excel, FASTA or GenBank | Windows | Import → Choose file → Save reviewed records |
-| PDB and mmCIF files | Windows | Import → Choose file → .pdb / .cif |
+| PDB and mmCIF files | Web | Import → File… → .pdb / .cif |
 | Components and recorded ADC details | Windows | Antibodies → candidate → ⓘ |
 | Choose metrics and sort | Windows | Antibodies → Columns → column heading |
 
@@ -119,3 +119,10 @@ Use `sample` for a sample or lot identifier and `source` for the document or URL
 **Other contexts** means a record exists for that candidate and metric under different metadata. Open the axis context selector to inspect it. **Missing** means there is no record for that candidate and metric. Check each axis separately for a paired plot.
 
 A percentile rank counts ties at or below the value. Several reference records can equal the P95 cutoff, so a value at the cutoff can rank above P95. **Reference only** describes a distribution without a calculated value for the selected target.
+
+## Reading values and files
+
+- Select a number or source badge in **Antibodies** for the original value, conditions and source. CSV uses the filtered candidates and visible columns.
+- In **Sequences**, Full covers the whole DNA record, CDS covers the verified coding sequence and Local includes up to ten bases on each side. The window wraps for circular records. Select a GC value for the ACGT denominator and exclusion count.
+- **Import** accepts single-sheet Excel sequence and measurement templates with explicit values. SnapGene import reads the DNA, topology and supported features. Keep original files for history.
+- Local **mmCIF** preview uses the first model in one data block and fields representable in the PDB viewer, including single alphanumeric author chain identifiers. Local origin stays unknown.

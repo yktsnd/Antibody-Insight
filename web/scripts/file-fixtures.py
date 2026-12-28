@@ -21,3 +21,10 @@ header=packet(9,b'SnapGene'+struct.pack('>HHH',1,1,1))+packet(0,bytes([1])+b'ACG
 feature=b'<Features><Feature name="Example" type="misc_feature" directionality="2"><Segment range="13-3"/><Segment range="6-8"/><Q name="note"><V text="A &amp; B"/></Q></Feature></Features>'
 (out/'fixture.dna').write_bytes(header+packet(10,feature))
 (out/'bad.dna').write_bytes(header+packet(10,feature.replace(b'6-8',b'6-19')))
+
+if len(sys.argv)>2:
+    from Bio.PDB import MMCIFIO,PDBParser
+    model=PDBParser(QUIET=True).get_structure('fixture',sys.argv[2])
+    writer=MMCIFIO()
+    writer.set_structure(model)
+    writer.save(str(out/'external.cif'))

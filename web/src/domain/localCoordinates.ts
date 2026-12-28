@@ -1,3 +1,4 @@
+import {readLocalCif} from './pdbArchive';
 import {atlasProject} from './atlas';
 import {AA3_TO_1,parsePdbText} from './structuralAlignment';
 
@@ -29,7 +30,8 @@ export function localPolymer(lines:string[],chain:string,ca:{resiKey:string;aa1:
 }
 
 export async function openCoordinates(file:File){
-  if(!/\.pdb$/i.test(file.name)||file.size>20*1024*1024)throw Error('Choose one .pdb file up to 20 MiB.');
+  if(!/\.(pdb|ent|cif|mmcif)$/i.test(file.name)||file.size>20*1024*1024)throw Error('Choose one PDB or mmCIF file up to 20 MiB.');
+  if(/\.(cif|mmcif)$/i.test(file.name))return readLocalCif(file.name,await file.text());
   const atoms:string[]=[],records:string[]=[];
   const lines=(await file.text()).split(/\r?\n/);
   for(const line of lines){
