@@ -1,4 +1,4 @@
-import {parseReceiptTable} from './receiptReview';
+import {csvCell,parseReceiptTable} from './receiptReview';
 import type {ProjectDataset} from './webviewTypes';
 import {workspaceIdentity,serializeSelection,restoreWorkspaceSelection,type WorkspaceSelection} from './workspaceSelection';
 
@@ -66,14 +66,48 @@ export async function recordDecision(p:ProjectDataset,v:WorkspaceSelection,state
     view:await serializeSelection(evidenceProject(p),v),evidence:await evidenceFor(p,v)};
 }
 
-export async function inspectDecision(p:ProjectDataset,d:Decision){
+export async function inspectDecision(p:ProjectDataset,d:Decision,base=evidenceProject(p)){
   const saved=JSON.parse(d.view) as WorkspaceSelection;
   const current=await evidenceFor(p,saved);
   const changes=Object.keys(current).filter(k=>current[k]!==d.evidence[k]);
-  const base=evidenceProject(p);
+
   // Only allow the same selected IDs, exact evidence, axis rows and coordinate
   // fingerprints. Unrelated additions do not invalidate a checked selection.
   const raw=changes.length ? d.view : JSON.stringify({...saved,digest:await workspaceIdentity(base)});
   const view=await restoreWorkspaceSelection(base,{getItem:()=>raw});
   return {changes,view};
+}
+
+export function additionalDecisions(existing:Decision[],incoming:Decision[]){
+  const key=(d:Decision)=>JSON.stringify([d.date,d.subject,d.state,d.reason,d.view,Object.entries(d.evidence).sort(([a],[b])=>a.localeCompare(b))]);
+  const seen=new Set(existing.map(key));
+  return incoming.filter(d=>{
+    const k=key(d);
+    if(seen.has(k))return false;
+    seen.add(k);
+    return true;
+  });
+}
+
+export async function decisionHistory(project:ProjectDataset){
+  const rows=[];
+  const items=[...project.decisions??[]].reverse().sort((a,b)=>b.date.localeCompare(a.date));
+  const base=evidenceProject(project);
+  for(const item of items){
+    try{
+      const result=await inspectDecision(project,item,base);
+      rows.push({item,...result,check:result.changes.length?result.changes.join(', '):result.view?'':'Selection unavailable'});
+    }catch{
+      rows.push({item,view:undefined,changes:[],check:'Cannot verify evidence'});
+    }
+  }
+  return rows;
+}
+
+export type HistoryRow=Awaited<ReturnType<typeof decisionHistory>>[number];
+
+export function historyCsv(rows:HistoryRow[]){
+  return [['date_utc','decision','reason','original_subject','recheck_reason'],
+    ...rows.map(({item,check})=>[item.date,item.state,item.reason,item.subject,check])]
+    .map(row=>row.map(csvCell).join(',')).join('\r\n');
 }

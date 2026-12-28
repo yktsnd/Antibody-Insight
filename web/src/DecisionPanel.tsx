@@ -2,7 +2,7 @@ import {isProjectDataset} from './domain/webviewData';
 import React,{useEffect,useState} from 'react';
 import type {ProjectDataset} from './domain/webviewTypes';
 import type {WorkspaceSelection} from './domain/workspaceSelection';
-import {inspectDecision,recordDecision,type Decision} from './domain/decisions';
+import {additionalDecisions,decisionHistory,historyCsv,type HistoryRow,recordDecision,type Decision} from './domain/decisions';
 import './decision.css';
 
 export function saveLocalText(name:string, content:string, type='application/json'){
@@ -13,23 +13,43 @@ export function saveLocalText(name:string, content:string, type='application/jso
   setTimeout(()=>URL.revokeObjectURL(link.href),2000);
 }
 
-function DecisionRow({project,item,restore}:{project:ProjectDataset;item:Decision;restore:(v:WorkspaceSelection)=>void}){
-  const [result,setResult]=useState<Awaited<ReturnType<typeof inspectDecision>>>();
+function History({project,restore}:{project:ProjectDataset;restore:(v:WorkspaceSelection)=>void}){
+  const [filter,select]=useState('All');
+  const [query,search]=useState('');
+  const [data,setData]=useState<{project:ProjectDataset;rows:HistoryRow[]}>();
   useEffect(()=>{
     let live=true;
-    setResult(undefined);
-    inspectDecision(project,item).then(r=>{if(live)setResult(r)}).catch(()=>{
-      if(live)setResult({changes:['Cannot verify evidence'],view:undefined})
-    });
+    void decisionHistory(project).then(rows=>{if(live)setData({project,rows})});
     return ()=>{live=false};
-  },[project,item]);
-  return <article>
-    <b>{item.state}</b> · {item.date.slice(0,10)}
-    <p>{item.reason}</p><small>{item.subject}</small>
-    {result && <div>{result.changes.length>0 && <strong>Review changes · {result.changes.join(', ')}</strong>}
-      {result.view && !result.changes.length ? <button onClick={()=>restore(result.view!)}>Reopen selection</button> :
-        <p>Project or coordinates changed. Check the original snapshot before reusing this decision.</p>}</div>}
-  </article>
+  },[project]);
+  if(data?.project!==project)return <progress aria-label="Checking decisions"/>;
+  const matches=data.rows.filter(({item})=>[item.subject,item.reason,item.date].some(
+    text=>text.toLowerCase().includes(query.trim().toLowerCase())));
+  const by=(key:string)=>matches.filter(r=>key==='All'||(key==='Recheck'?r.check:r.item.state===key));
+  const shown=by(filter);
+  return <>
+    <div className="review-tools">
+      <select aria-label="Filter decisions" value={filter} onChange={e=>select(e.target.value)}>
+        {['All','Hold','Recheck','Reviewed','Exclude'].map(k=>
+          <option key={k} value={k}>{k} · {by(k).length}</option>)}
+      </select>
+      <input type="search" aria-label="Search decisions" placeholder="Find…" value={query} onChange={e=>search(e.target.value)}/>
+      <button disabled={!shown.length} aria-label="Export filtered decisions CSV"
+        onClick={()=>saveLocalText('decisions-'+filter+'.csv','\uFEFF'+historyCsv(shown),'text/csv')}>CSV ↓</button>
+    </div>
+    {!shown.length&&<small>No matches</small>}
+    {shown.map(({item,view,check},i)=><article key={item.date+i+filter}>
+      <div className="review-line">
+        <b>{item.state}</b><span title={item.subject}>{item.subject.split(' · ')[0]}</span>
+        {view&&!check&&<button onClick={()=>restore(view)}>Reopen selection</button>}
+      </div>
+      {check&&<strong>Review changes · {check}</strong>}
+      <details>
+        <summary title={item.subject}>{item.reason}</summary>
+        <small>{item.subject}</small><small>{item.date}</small>
+      </details>
+    </article>)}
+  </>;
 }
 
 export function DecisionPanel({project,view,add,restore,backup,close}:{project:ProjectDataset;view:WorkspaceSelection;
@@ -64,8 +84,8 @@ export function DecisionPanel({project,view,add,restore,backup,close}:{project:P
     </form>
     {error&&<p role="alert">{error}</p>}
     <button onClick={async()=>{try{await backup()}catch{report('Could not save the snapshot. Check the selected files.')}}}>Save project + view</button>
-    <details><summary>Check decisions from an earlier project</summary>
-      <p>Choose an earlier project JSON to compare its decisions with the open records. The project data stays separate.</p>
+    <details><summary>Compare earlier decisions</summary>
+      <small>Project JSON · Decisions only</small>
       <input type="file" accept=".json" aria-label="Earlier project" onChange={async e=>{
         const file=e.target.files?.[0];
         e.target.value='';
@@ -73,7 +93,7 @@ export function DecisionPanel({project,view,add,restore,backup,close}:{project:P
         try{
           const old:unknown=JSON.parse(await file.text());
           if(!isProjectDataset(old)||!old.decisions?.length)throw Error();
-          const unique=old.decisions.filter(d=>!project.decisions?.some(o=>o.view===d.view&&o.date===d.date&&o.reason===d.reason));
+          const unique=additionalDecisions(project.decisions??[],old.decisions);
           if(!unique.length){report('These decisions are already here.');return}
           if(window.confirm('Add '+unique.length+' earlier decisions from '+old.title+' for review? No records will be replaced.')){
             unique.forEach(add);report('');
@@ -81,11 +101,11 @@ export function DecisionPanel({project,view,add,restore,backup,close}:{project:P
         }catch{report('Choose a project JSON with recorded decisions.')}
       }}/>
     </details>
-    <small>Local JSON · Includes sequences, measurements, source records and decisions.</small>
+
     {!!project.receipts?.length&&<section><h3>Source records</h3>
       {project.receipts.map((text,i)=><details key={i}><summary>Receipt {i+1}</summary>
         <button onClick={()=>saveLocalText('receipt-'+(i+1)+'.csv',text,'text/csv')}>Download CSV</button>
         <pre>{text}</pre></details>)}</section>}
-    {project.decisions?.slice().reverse().map((item,i)=><DecisionRow key={item.date+i} project={project} item={item} restore={restore}/>)}
+    {!!project.decisions?.length&&<History project={project} restore={restore}/>}
   </dialog>
 }

@@ -14,3 +14,12 @@
 .decision-panel strong{color:var(--accent,#35c8ba)}
 
 .decision-panel input{max-width:100%}
+
+.decision-panel :is(.review-tools,.review-line){display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.decision-panel .review-tools{margin-top:12px;justify-content:space-between}
+.decision-panel .review-line button{margin-left:auto}
+.decision-panel .review-line span{font-size:12px;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.decision-panel .review-tools input{width:5rem;min-width:0;flex:1;padding:7px;border:1px solid var(--strong-line,#647481);border-radius:6px;color:inherit;background:transparent}
+.decision-panel article{margin-top:5px;padding:6px 0}
+.decision-panel article details:not([open]) summary{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.decision-panel article summary{padding:4px 0;white-space:pre-wrap}
