@@ -99,6 +99,7 @@ test('Real 7N3G and 7N3H PDB parsing, sequence mapping, Kabsch superposition, an
   const mapG = mapSequenceToPdb(c098H.sequence, parsedG.residuesByChain['H']);
   const mapH = mapSequenceToPdb(c099H.sequence, parsedH.residuesByChain['H']);
 
+  assert.equal(mapSequenceToPdb(c099H.sequence,parsedH.residuesByChain['H'],true).seqPosToResiKey.get(27),'27');
   // Position 27: F in C098 (7N3G) -> I in C099 (7N3H)
   assert.equal(mapG.seqPosToResiKey.get(27), '27');
   assert.equal(mapH.seqPosToResiKey.get(27), '27');
@@ -713,4 +714,15 @@ test('Kazusa CAI and window profiles agree with independent counts',()=>{
   assert.deepEqual(windows([0,1,0],3,true),[1/3,1/3,1/3]);
   assert.ok(Math.abs(dnaMass('ACGT',false)!-2507.6054)<1e-8);
   assert.deepEqual(series({...c,sequence:'NSWA'},'GC%',1,'Human'),[50,100,0,0]);
+});
+
+test('structure metrics only use matching residue pairs shared by every optimal alignment',()=>{
+  const aligned=(seq:string,obs:string)=>[...mapSequenceToPdb(seq,[...obs].map((aa1,i)=>({
+    aa1,resiKey:String(i+1)
+  })) as Parameters<typeof mapSequenceToPdb>[1],true).seqPosToResiKey];
+  assert.deepEqual(aligned('CAAG','CAG'),[[1,'1'],[4,'3']]);
+  assert.deepEqual(aligned('CAG','CAAG'),[[1,'1'],[3,'4']]);
+  assert.deepEqual(aligned('CAG','CTG'),[[1,'1'],[3,'3']]);
+  assert.deepEqual(aligned('AAA','AA'),[]);
+  assert.deepEqual(aligned('AA','AA'),[[1,'1'],[2,'2']]);
 });

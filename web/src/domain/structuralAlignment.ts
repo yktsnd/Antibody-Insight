@@ -217,7 +217,8 @@ export function parsePdbText(pdbText: string): ParsedPdbStructure {
  */
 export function mapSequenceToPdb(
   sequence: string,
-  chainResidues: PdbChainResidue[]
+  chainResidues: PdbChainResidue[],
+  verifiedOnly = false
 ): SequenceToPdbMapping {
   const seq = sequence.toUpperCase();
   const n = seq.length;
@@ -226,7 +227,11 @@ export function mapSequenceToPdb(
   const resiKeyToSeqPos = new Map<string, number>();
   const unobservedSeqPositions: number[] = [];
 
-  if (n === 0 || m === 0) {
+  if(verifiedOnly&&seq===chainResidues.map(r=>r.aa1).join('')&&new Set(chainResidues.map(r=>r.resiKey)).size===m){
+    chainResidues.forEach((r,i)=>{seqPosToResiKey.set(i+1,r.resiKey);resiKeyToSeqPos.set(r.resiKey,i+1)});
+    return {seqPosToResiKey,resiKeyToSeqPos,unobservedSeqPositions};
+  }
+  if (n === 0 || m === 0 || (verifiedOnly&&n*m>4_000_000)) {
     for (let i = 1; i <= n; i++) unobservedSeqPositions.push(i);
     return { seqPosToResiKey, resiKeyToSeqPos, unobservedSeqPositions };
   }
@@ -262,6 +267,38 @@ export function mapSequenceToPdb(
         trace[i][j] = 2;
       }
     }
+  }
+
+  if(verifiedOnly){
+    // Visit every optimal traceback in reverse topological order. A position
+    // is usable only if all paths consume it with the same exact match.
+    const choices=new Int32Array(n+1);
+    const keys=new Set<string>(),duplicates=new Set<string>();
+    for(const {resiKey} of chainResidues){
+      if(keys.has(resiKey))duplicates.add(resiKey);
+      keys.add(resiKey);
+    }
+    trace[n][m]=3;
+    for(let i=n;i>0;i--){
+      for(let j=m;j>=0;j--){
+        if(trace[i][j]!==3)continue;
+        const best=dp[i][j];
+        if(dp[i-1][j]+GAP===best){trace[i-1][j]=3;choices[i]=-1}
+        if(j&&dp[i][j-1]+GAP===best)trace[i][j-1]=3;
+        if(!j)continue;
+        const same=seq[i-1]===chainResidues[j-1].aa1;
+        if(dp[i-1][j-1]+(same?4:-1)===best){
+          trace[i-1][j-1]=3;
+          choices[i]=same&&(!choices[i]||choices[i]===j)?j:-1;
+        }
+      }
+    }
+    for(let i=1;i<=n;i++){
+      const key=chainResidues[choices[i]-1]?.resiKey;
+      if(!key||duplicates.has(key)){unobservedSeqPositions.push(i);continue}
+      seqPosToResiKey.set(i,key);resiKeyToSeqPos.set(key,i);
+    }
+    return {seqPosToResiKey,resiKeyToSeqPos,unobservedSeqPositions};
   }
 
   let i = n;

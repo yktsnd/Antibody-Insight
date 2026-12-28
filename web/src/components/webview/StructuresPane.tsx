@@ -125,31 +125,6 @@ const originBadge = (binding: StructureBinding) => {
   return binding.originDeclared && binding.origin !== 'Unknown' ? `${short} · user` : short;
 };
 
-// Match the scoring used by mapSequenceToPdb. A tied optimal traceback does
-// not establish residue correspondence, even if one path looks plausible.
-function uniqueCoordinateMapping(sequence: string, observed: string): boolean {
-  const a = sequence.toUpperCase();
-  if (a === observed) return true;
-  if (!a.length || !observed.length || a.length * observed.length > 4_000_000) return false;
-  let scores = new Int32Array(observed.length + 1);
-  let counts = new Uint8Array(observed.length + 1).fill(1);
-  for (let j = 1; j <= observed.length; j++) scores[j] = -2 * j;
-  for (let i = 1; i <= a.length; i++) {
-    const next = new Int32Array(observed.length + 1);
-    const ways = new Uint8Array(observed.length + 1).fill(1);
-    next[0] = -2 * i;
-    for (let j = 1; j <= observed.length; j++) {
-      const diagonal = scores[j - 1] + (a[i - 1] === observed[j - 1] ? 4 : -1);
-      const up = scores[j] - 2, left = next[j - 1] - 2;
-      const best = next[j] = Math.max(diagonal, up, left);
-      ways[j] = Math.min(2, (diagonal === best ? counts[j - 1] : 0) +
-        (up === best ? counts[j] : 0) + (left === best ? ways[j - 1] : 0));
-    }
-    scores = next;
-    counts = ways;
-  }
-  return counts[observed.length] === 1;
-}
 export const StructuresPane: React.FC<StructuresPaneProps> = ({
   captureRef,
   project,
@@ -323,18 +298,8 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
   const analysisMapping = useMemo(() => {
     if (!primaryMapping || !parsedPrimary || !primaryBinding || parsedPrimary.modelCount !== 1) return null;
     const chainResidues = parsedPrimary.residuesByChain[primaryBinding.chain] ?? [];
-    if (!uniqueCoordinateMapping(component.sequence, chainResidues.map(r => r.aa1).join(''))) return null;
-    const residues = new Map(chainResidues.map(r => [r.resiKey, r]));
-    const forward = new Map<number, string>();
-    const reverse = new Map<string, number>();
-    for (const [pos, key] of primaryMapping.seqPosToResiKey) {
-      if (residues.get(key)?.aa1 !== component.sequence[pos - 1]?.toUpperCase() || reverse.has(key)) continue;
-      forward.set(pos, key);
-      reverse.set(key, pos);
-    }
-    if (!forward.size) return null;
-    return {seqPosToResiKey: forward, resiKeyToSeqPos: reverse,
-      unobservedSeqPositions: Array.from({length:component.sequence.length}, (_, i) => i + 1).filter(p => !forward.has(p))};
+    const verified=mapSequenceToPdb(component.sequence,chainResidues,true);
+    return verified.seqPosToResiKey.size?verified:null;
   }, [primaryMapping, parsedPrimary, primaryBinding, component.sequence]);
 
   const features=useMemo(()=>primaryPdbText&&primaryBinding&&parsedPrimary?.modelCount===1

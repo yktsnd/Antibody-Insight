@@ -53,7 +53,8 @@ export function series(c:SequenceComponent,metric:string,width:number,host:Host)
 export function structureSeries(text:string,c:SequenceComponent,chain:string,metric:string):Series{
   const parsed=parsePdbText(text),residues=parsed.residuesByChain[chain];
   if(!residues?.length)return [];
-  const map=mapSequenceToPdb(c.sequence,residues);
+  if(parsed.modelCount!==1)throw Error('Multiple models');
+  const map=mapSequenceToPdb(c.sequence,residues,true);
   const values=new Map<string,number>();
   if(metric==='Static SAP'){
     const sap=computeStaticSap(parsed,chain,c.sequence,map);
