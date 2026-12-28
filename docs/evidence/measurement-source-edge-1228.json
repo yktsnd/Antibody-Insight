@@ -1,0 +1,21 @@
+{
+  "browser": "159.0.4402.78",
+  "before": "Signal source rows · 3 included · 1 excluded · 1 missing\nCSV\nRecord\tCandidate\tValue\tBasis\tContext and source\nRow 2\tTwin\nc0\n\t0 AU\tIncluded\nCalculated mean\nIndividual\n\tEXP · A · Lot 0 · Replicate set Pair 1 · File, \"1\"\nRow 3\tTwin\nc1\n\t13 AU\tExcluded\nOther measurement context\nIndividual\n\tEXP · B · Lot 1 · Replicate set Pair 1 · File, \"1\"\nRow 4\tSummary\t7 AU\tIncluded\nReported mean\nMean\n\tEXP · A · Lot 2 · File, \"1\" · n=2 · SD 0\nRow 5\tTwin\nc0\n\t8 AU\tIncluded\nCalculated mean\nIndividual\n\tEXP · A · Lot 3 · Replicate set Pair 1 · File, \"1\"\n—\tPending\t—\tNo record",
+  "after": "Signal source rows · 1 included · 3 excluded · 1 missing\nCSV\nRecord\tCandidate\tValue\tBasis\tContext and source\nRow 2\tTwin\nc0\n\t0 AU\tExcluded\nOther measurement context\nIndividual\n\tEXP · A · Lot 0 · Replicate set Pair 1 · File, \"1\"\nRow 3\tTwin\nc1\n\t13 AU\tIncluded\nCalculated mean\nIndividual\n\tEXP · B · Lot 1 · Replicate set Pair 1 · File, \"1\"\nRow 4\tSummary\t7 AU\tExcluded\nOther measurement context\nMean\n\tEXP · A · Lot 2 · File, \"1\" · n=2 · SD 0\nRow 5\tTwin\nc0\n\t8 AU\tExcluded\nOther measurement context\nIndividual\n\tEXP · A · Lot 3 · Replicate set Pair 1 · File, \"1\"\n—\tPending\t—\tNo record",
+  "first": [
+    "candidate_id,label,metric,status,basis,record_id,source_row,value,unit,kind,sample,conditions,source,replicate_set,statistic,n,sd,sem,event_time,axis_name,axis_value,axis_unit",
+    "\"c0\",\"Twin\",\"Signal\",\"Included\",\"Calculated mean\",\"m0\",\"2\",\"0\",\"AU\",\"EXP\",\"Lot 0\",\"A\",\"File, \"\"1\"\"\",\"Pair 1\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\"",
+    "\"c1\",\"Twin\",\"Signal\",\"Excluded\",\"Other measurement context\",\"m1\",\"3\",\"13\",\"AU\",\"EXP\",\"Lot 1\",\"B\",\"File, \"\"1\"\"\",\"Pair 1\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\"",
+    "\"c3\",\"Summary\",\"Signal\",\"Included\",\"Reported mean\",\"m2\",\"4\",\"7\",\"AU\",\"EXP\",\"Lot 2\",\"A\",\"File, \"\"1\"\"\",\"\",\"Mean\",\"2\",\"0\",\"\",\"\",\"\",\"\",\"\"",
+    "\"c0\",\"Twin\",\"Signal\",\"Included\",\"Calculated mean\",\"m3\",\"5\",\"8\",\"AU\",\"EXP\",\"Lot 3\",\"A\",\"File, \"\"1\"\"\",\"Pair 1\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\"",
+    "\"c2\",\"Pending\",\"Signal\",\"Missing\",\"No record\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\""
+  ],
+  "second": [
+    "candidate_id,label,metric,status,basis,record_id,source_row,value,unit,kind,sample,conditions,source,replicate_set,statistic,n,sd,sem,event_time,axis_name,axis_value,axis_unit",
+    "\"c0\",\"Twin\",\"Signal\",\"Excluded\",\"Other measurement context\",\"m0\",\"2\",\"0\",\"AU\",\"EXP\",\"Lot 0\",\"A\",\"File, \"\"1\"\"\",\"Pair 1\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\"",
+    "\"c1\",\"Twin\",\"Signal\",\"Included\",\"Calculated mean\",\"m1\",\"3\",\"13\",\"AU\",\"EXP\",\"Lot 1\",\"B\",\"File, \"\"1\"\"\",\"Pair 1\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\"",
+    "\"c3\",\"Summary\",\"Signal\",\"Excluded\",\"Other measurement context\",\"m2\",\"4\",\"7\",\"AU\",\"EXP\",\"Lot 2\",\"A\",\"File, \"\"1\"\"\",\"\",\"Mean\",\"2\",\"0\",\"\",\"\",\"\",\"\",\"\"",
+    "\"c0\",\"Twin\",\"Signal\",\"Excluded\",\"Other measurement context\",\"m3\",\"5\",\"8\",\"AU\",\"EXP\",\"Lot 3\",\"A\",\"File, \"\"1\"\"\",\"Pair 1\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\"",
+    "\"c2\",\"Pending\",\"Signal\",\"Missing\",\"No record\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\""
+  ]
+}
