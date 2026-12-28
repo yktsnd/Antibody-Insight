@@ -1,6 +1,8 @@
 # Plots
 
-Choose **Sequence → Summary** to compare candidates. Select an assay as the other axis to compare it with a property. Pairing is by candidate, not proof of a common lot or experimental condition. Inspect the underlying rows before drawing conclusions. Derived rows are transient. Original observations remain unchanged.
+Choose **DNA** or **Protein** and **Summary** to compare candidates. Use **Preset** to change the four visible metrics. Open **Chart** and select an assay as the other axis to compare it with a property. Pairing is by candidate, not proof of a common lot or experimental condition. Inspect the underlying rows before drawing conclusions. Derived rows are transient. Original observations remain unchanged.
+
+**Structure → Summary** opens the TAP-2 preset. Change the preset for US properties or choose **Profile** for mapped structure metrics. **Assay** has summary charts and a multi-metric profile when the horizontal axis is Candidate.
 
 **Profile** displays one-based positions. Click the trace to move the selection. Overlay traces use the individual sequence indices without alignment. The active sequence defines the horizontal extent. Use Sequences to check alignment and gaps. The download button exports profile values, including empty cells where a value is unavailable.
 
@@ -12,7 +14,7 @@ Choose **Sequence → Summary** to compare candidates. Select an assay as the ot
 | Assay | Recorded values, conditions, replicates and supplied series |
 | [TAP-2](tap2-local.md) | Fv properties and reference distributions. DNA requires a verified link to the protein |
 
-Select DNA for a GC profile. Explicit Assay or compatible TAP-2 selections take precedence. Sequence remembers separate DNA and protein settings. For imported DNA, an annotated, translation-verified standard-code CDS is required for coding statistics. A plain FASTA does not establish the coding region.
+Select DNA for a GC profile. Explicit Assay or compatible TAP-2 selections take precedence. DNA and Protein remember separate settings. The CDS track shows annotated intervals in original DNA coordinates. Dashed edges indicate unverified translation. For imported DNA, an annotated, translation-verified standard-code CDS is required for coding statistics. A plain FASTA does not establish the coding region.
 
 ## DNA
 

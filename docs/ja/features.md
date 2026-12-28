@@ -47,10 +47,10 @@ JSONには配列、受領表の保留行、所見を含む場合がある。共�
 |---|---|---|
 | グラフから候補を選択 | Web | [TAP-2](https://yktsnd.github.io/Antibody-Insight/?example=compare&plot=tap2) → Plots → ◆ → Sequences |
 | 単位・条件・出典 | Web | C098 / C099 → Antibodies → Values → metric |
-| 5指標の参照分布 | Web | 1N8Z → Plots → TAP-2 → CDR aa / PSH / PPC / PNC / SFvCSP |
+| 5指標の参照分布 | Web | 1N8Z → Plots → Structure → Summary → TAP-2 → CDR aa / PSH / PPC / PNC / SFvCSP |
 | 米国の参照分布15指標 | Web | Plots → US properties · [catalog](https://yktsnd.github.io/Antibody-Insight/?market=properties) |
 | 測定・反復・要約値 | Windows | Import → [CSV](../../examples/measurement-series.csv) → Plots → Records |
-| 分布・2軸比較 | Windows | Plots → Bar / Box / Dist / Profile · X / Y |
+| 分布・2軸比較 | Windows | Plots → Assay → Summary / Profile、配列の2軸比較は Summary → Chart |
 | 多変量表示 | Windows | Plots → PCA feature space |
 
 ## 自分の資料を読み込む
@@ -100,6 +100,7 @@ JSONには配列、受領表の保留行、所見を含む場合がある。共�
 ## 値の読み方とファイルの範囲
 
 - **Antibodies** では数値か REF などの印を押すと、元値、条件、出典を確認できます。CSV は表示中の列と絞り込んだ候補が対象です。
-- **Sequences** の Full は全長、CDS は翻訳を照合できた領域、Local は選択位置の前後10塩基です。線状配列の端で範囲を短縮し、環状配列では原点をまたぎます。GCの分母はA、C、G、Tの合計です。値を押すと除外数も確認できます。
+- **Plots** は DNA / Protein / Structure / Assay から対象を選びます。DNA → Summary はGC%・CAI・GC3・Lengthを表示し、Presetで指標セットを変更できます。Profile ではGC%と%MinMaxを直接選び、下のCDSバーで区間を確認できます。
+- **Sequences** の Full は全長、CDS は翻訳を照合できた領域、Local は選択位置を中心に既定で25塩基です。線状配列の端で範囲を短縮し、環状配列では原点をまたぎます。局所GCは曖昧塩基を分数で扱い、全長とCDSはACGTだけを分母にします。
 - **Import** ではExcelの単一シートの配列・測定テンプレートを読みます。数式を評価しません。SnapGeneは塩基配列、形状、対応する注釈を読みます。編集履歴を保持するには元ファイルを残してください。
 - **mmCIF** の表示には先頭モデルを使います。対応範囲は単一データブロック、1文字の英数字の著者鎖IDなど、表示用のPDB形式に変換可能なデータです。ローカルファイルの構造由来は自動判定しません。
