@@ -52,6 +52,8 @@ try {
           const refs=page.locator('td[data-metric*="IC50"] button.provenance.REF');
           await refs.first().waitFor();
           assert.equal(await refs.count(),2);
+          const count=await page.locator('.candidate-row').first().locator('td[data-metric]:visible').count();
+          assert.equal(count,6);
           const ref=refs.first();
           await act(ref);
           assert.equal(await ref.getAttribute('aria-expanded'),'true');
@@ -74,7 +76,16 @@ try {
           assert.match(l,/66\.7%.*14\/21 ACGT/);
           assert.equal((100*527/788).toFixed(1),'66.9');
           assert.equal((100*14/21).toFixed(1),'66.7');
-          return {full:f,local:l};
+          await pane('Plots');
+          await act(page.getByRole('button',{name:'DNA properties',exact:true}));
+          const metric=page.getByLabel('Y-axis metric',{exact:true}).filter({visible:true});
+          await metric.waitFor();
+          assert.equal(await metric.inputValue(),'Full GC');
+          const scopes=await metric.locator('option').evaluateAll(opts=>opts.map(o=>o.value));
+          assert.deepEqual(scopes.sort(),['CDS GC','DNA length','Full GC']);
+          await metric.selectOption('CDS GC');
+          assert.equal(await metric.inputValue(),'CDS GC');
+          return {full:f,local:l,scopes};
         });
         await check('numbered differences and selection',async()=>{
           await pane('Sequences');

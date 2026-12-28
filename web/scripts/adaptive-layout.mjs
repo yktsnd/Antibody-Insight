@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 
 const { chromium } = createRequire(import.meta.url)('playwright-core');
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const outDir = path.resolve(root, process.argv[2] || 'build/qa5-public');
+const outDir = path.resolve(root, process.argv[2] || 'build/qa4-public');
 const html = fs.readFileSync(path.join(outDir, 'index.html'), 'utf8');
 const base = html.includes('/Antibody-Insight/assets/') ? '/Antibody-Insight/' : '/';
 const server = await preview({ configFile: false, base, build: { outDir }, preview: { host: '127.0.0.1', port: 0 } });
@@ -60,4 +60,3 @@ try {
   await server.close();
   console.log(JSON.stringify(results, null, 2));
 }
-

@@ -5,7 +5,7 @@ export function metricText(metric:string,unit:string,value:number|null|undefined
     unit==='%'?1:unit==='pI'||unit==='e'||/\bpI$/.test(metric)?2:
     /GRAVY|\b(PPC|PNC)\b/.test(metric)?3:/\b(PSH|SFvCSP)\b/i.test(metric)?2:undefined;
   function label(n:number,extra:number){
-    if(!n)return '0';
+    if(Number.isSafeInteger(n))return String(n);
     const rounded=decimals==null?Number(n.toPrecision(4+extra)):Number(n.toFixed(decimals+extra));
     if(!rounded||!Number.isFinite(rounded)||Math.abs(n)<1e-4||Math.abs(n)>=1e9)
       return Number(n.toPrecision(4+extra)).toExponential().replace('e+','e');

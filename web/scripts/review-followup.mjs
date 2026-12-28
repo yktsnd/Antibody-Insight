@@ -31,10 +31,12 @@ const load=async name=>{await go('');await a.locator('input[accept*="'+(name.end
 const check=async(name,fn)=>{try{await fn();log(name)}catch(e){errors.push([name,e.message.slice(0,300)]);console.log(name,e.message.slice(0,300));await shot('failure-'+name)}};
 await check('timedExports',async()=>{
  await go('?workspace=1');
+ await a.locator('#projectTitle .storage-dot.saved').waitFor({state:'attached'});
  const csv='candidate,metric,value,unit,kind,conditions,source,event_time,statistic,error_type,error,n\nC098,Signal,4,AU,Measured,Cold,Test,2026-12-20,Mean,SD,1.2,3';
  const conflict=csv.replace('error_type,error','sd,sem').replace('SD,1.2,3','1.2,2,4');
  const bad=await a.evaluateHandle(s=>{const t=new DataTransfer();t.items.add(new File([s],'conflict.csv',{type:'text/csv'}));return t},conflict);
- await a.locator('main').first().dispatchEvent('drop',{dataTransfer:bad});await wait(350);
+ const warning=a.waitForEvent('dialog',{timeout:8000});
+ await a.locator('main').first().dispatchEvent('drop',{dataTransfer:bad});await warning;
  assert(warnings.some(v=>v.includes('SD and SEM differ')));
  const dt=await a.evaluateHandle(s=>{const t=new DataTransfer();t.items.add(new File([s],'test.csv',{type:'text/csv'}));return t},csv);
  await a.locator('main').first().dispatchEvent('drop',{dataTransfer:dt});await wait(1300);await shot('timed');

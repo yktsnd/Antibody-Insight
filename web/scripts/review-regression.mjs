@@ -67,17 +67,17 @@ await check('library',async()=>{
 });
 await check('csv',async()=>{
  await go('?workspace=1');
- await click('Import');await click('CSV');
+ await click('Import');await a.getByRole('group',{name:'Import format'}).getByRole('button',{name:'CSV / XLSX',exact:true}).click();
  const fill=async value=>{await a.locator('textarea:visible').first().fill(value);await a.getByRole('button',{name:'Import',exact:true}).last().click();await wait(250)};
  await fill(fs.readFileSync(path.join(files,'collision.csv'),'utf8'));assert(messages.at(-1)?.includes('Conflicting'));
  await click('FASTA');await a.locator('textarea:visible').first().fill(fs.readFileSync(path.join(files,'mixed.fasta'),'utf8'));await shot('invalid');
  assert((await body()).includes('Beta protein · invalid'));assert(await a.getByRole('button',{name:'Import',exact:true}).last().isDisabled());
  await a.keyboard.press('Escape');
- await load('xy.json');await click('Import');await click('CSV');
+ await load('xy.json');await click('Import');await a.getByRole('group',{name:'Import format'}).getByRole('button',{name:'CSV / XLSX',exact:true}).click();
  const csv=fs.readFileSync(path.join(files,'partial.csv'),'utf8').trim();
  await fill(csv);assert(messages.at(-1)?.includes('Excluded CSV'));
  await fill(csv.split(/\r?\n/).slice(0,3).join('\n'));await wait(600);await shot('measured');assert((await body()).includes('2 readings'));
- await click('Import');await click('CSV');await fill(csv);assert(messages.at(-1)?.includes('duplicate'));await a.keyboard.press('Escape');
+ await click('Import');await a.getByRole('group',{name:'Import format'}).getByRole('button',{name:'CSV / XLSX',exact:true}).click();await fill(csv);assert(messages.at(-1)?.includes('duplicate'));await a.keyboard.press('Escape');
  await click('Menu');await click('Observation card…');await wait(900);await shot('card');
 });
 await check('controls',async()=>{

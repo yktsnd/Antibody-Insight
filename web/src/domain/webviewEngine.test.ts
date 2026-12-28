@@ -643,6 +643,8 @@ test('Review all FASTA headers and respect explicit protein labels',()=>{
 
 import {metricText} from './metricDisplay';
 test('Scientific display retains signs, tiny signals, close comparisons and missingness',()=>{
+  assert.equal(metricText('VL Extinction (oxidized)','M⁻¹ cm⁻¹',17085),'17085');
+  assert.equal(metricText('Count','',1234567890),'1234567890');
   assert.equal(metricText('Chain pI','pI',6.78912),'6.79');
   assert.equal(metricText('GC','%',67.182),'67.2');
   assert.equal(metricText('Chain mass','Da',49241.263),'49241');

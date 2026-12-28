@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 const {chromium}=createRequire(import.meta.url)('playwright-core');
-const dir=process.argv[2] ?? 'build/qa5-public';
+const dir=process.argv[2] ?? 'build/qa4-public';
 const temp=fs.mkdtempSync(path.join(os.tmpdir(),'ai-structure-controls-'));
 let srv,browser;
 const errors=[];
@@ -31,6 +31,8 @@ try {
   const canvas=page.locator('#structures canvas').first();
   await canvas.waitFor();
   await canvas.scrollIntoViewIfNeeded();
+  await page.waitForTimeout(800);
+  const original=await canvas.screenshot();
   const box=await canvas.boundingBox();
   assert(box);
   await page.mouse.move(box.x+box.width/2,box.y+box.height/2);
@@ -38,7 +40,12 @@ try {
   await page.mouse.move(box.x+box.width/2+70,box.y+box.height/2+25,{steps:10});
   await page.mouse.up();
   await page.mouse.wheel(0,-300);
+  await page.mouse.move(0,0);
+  await page.waitForTimeout(300);
+  assert(!(await canvas.screenshot()).equals(original),'Rotation must change the visible view');
   await reset.click();
+  await page.waitForTimeout(300);
+  assert((await canvas.screenshot()).equals(original),'Reset must reproduce the initial view');
   assert.equal(await reset.isEnabled(),true);
   assert.match(await chain.locator('option:checked').innerText(),/Chain D\b/);
   console.log('Selected D and clicked Reset view after drag and wheel.');
@@ -63,4 +70,3 @@ try {
   await srv?.close();
   fs.rmSync(temp,{recursive:true,force:true});
 }
-
