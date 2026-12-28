@@ -60,19 +60,20 @@ def verify(executable, fixtures, output):
                 checks.append("1IGT B+A five scores, B+C clears structure values")
                 page.goto(origin+"?example=compare")
                 page.locator('.component-btn').filter(has_text="pTT5 HC construct").last.click()
-                field = page.get_by_label("Profile metric", exact=True)
+                field = page.get_by_role("group", name="Profile metric", exact=True)
                 field.wait_for()
-                assert field.input_value() == "GC%"
+                assert field.get_by_text("GC%", exact=True).get_attribute("aria-pressed") == "true"
                 assert page.get_by_label("Window", exact=True).input_value() == "25"
-                field.select_option("%MinMax")
+                field.get_by_text("%MinMax", exact=True).click()
                 width = page.get_by_label("Window", exact=True)
                 assert width.input_value() == "18"
                 page.get_by_label("Codon reference").select_option("Chinese hamster")
                 page.locator(".profile-graph .main-svg").first.wait_for()
                 page.locator(".plot-controls").get_by_role("button", name="Summary", exact=True).click()
                 page.locator(".dna-quick button").filter(has_text="CAI").click()
+                page.get_by_text("Chart ▾", exact=True).click()
                 assert page.get_by_label("Y-axis metric", exact=True).input_value() == "CAI"
-                page.get_by_role("group", name="Plot source").get_by_text("TAP-2", exact=True).click()
+                page.get_by_role("group", name="Plot source").get_by_text("Structure", exact=True).click()
                 page.get_by_text("Coordinate results", exact=False).first.wait_for()
                 checks.append("DNA GC, hamster %MinMax and CAI, linked protein TAP-2")
                 for name, expected in FIXTURES.items():
@@ -116,15 +117,15 @@ def verify(executable, fixtures, output):
                 page.locator("#activeContext").filter(has_text="M51").wait_for()
                 checks.append("Decision retained after reload and selection restored")
                 page.locator('.component-btn').filter(has_text="pTT5 HC construct").last.click()
-                page.get_by_role("group", name="Plot source").get_by_text("Sequence", exact=True).click()
-                field.select_option("%MinMax")
+                page.get_by_role("group", name="Plot source").get_by_text("DNA", exact=True).click()
+                field.get_by_text("%MinMax", exact=True).click()
                 width.select_option("17")
                 width.select_option("18")
                 page.get_by_label("Codon reference").select_option("Chinese hamster")
                 page.wait_for_timeout(1400)
                 page.reload()
                 field.wait_for()
-                assert field.input_value() == "%MinMax"
+                assert field.get_by_text("%MinMax", exact=True).get_attribute("aria-pressed") == "true"
                 assert width.input_value() == "18"
                 assert page.get_by_label("Codon reference").input_value() == "Chinese hamster"
                 checks.append("18 codons and reference restored after reload")

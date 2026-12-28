@@ -377,7 +377,7 @@ try {
     await page.getByRole('group',{name:'Numbering scheme'}).getByRole('button',{name:'Kabat'}).click();
     await button('% ID').click();
     await page.getByText(/Shared numbered positions/).waitFor();
-    await button('US properties').click();
+    await page.getByLabel('Preset',{exact:true}).selectOption('us');
     await page.getByLabel('Reference metric',{exact:true}).waitFor();
     await button('Edit copy').click();
     await page.waitForURL(/workspace=1&copy=local-file-/);
@@ -385,10 +385,10 @@ try {
     const selection = page.locator('#structureContext').filter({hasText:'Kabat 93'});
     await selection.waitFor();
     await page.getByLabel('Reference metric',{exact:true}).waitFor();
-    assert.equal(await button('US properties').getAttribute('aria-pressed'),'true');
+    assert.equal(await page.getByLabel('Preset',{exact:true}).inputValue(),'us');
     await button('Assay').click();
-    await button('TAP-2').click();
-    assert.equal(await button('US properties').getAttribute('aria-pressed'),'true');
+    await button('Structure').click();
+    assert.equal(await page.getByLabel('Preset',{exact:true}).inputValue(),'us');
     await page.reload();
     await saved();
     await selection.waitFor();

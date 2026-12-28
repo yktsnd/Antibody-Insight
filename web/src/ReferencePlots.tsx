@@ -205,10 +205,7 @@ export function ReferencePlots({registered=false,palette=sceneColors,tap,project
     return {png:await captureDistribution(svg,annotation),caption};
   });
   return <section className="pane-section reference-plots" id={embedded?undefined:'plots'}>
-    <div className="pane-heading"><h1>Plots</h1>
-      <div className="seg-group">{['Fv','US properties'].map((label,i)=>
-        <button key={label} aria-pressed={us===!!i} onClick={()=>update({us:!!i,field:'',highlight:''})}>{label}</button>)}</div>
-      <a href={(us?'?market=properties':'?tap=cohort')+(highlight?'&highlight='+encodeURIComponent(highlight):'')} target="_blank" rel="noreferrer">All ↗</a>
+    <div className="pane-heading"><a href={(us?'?market=properties':'?tap=cohort')+(highlight?'&highlight='+encodeURIComponent(highlight):'')} target="_blank" rel="noreferrer">All ↗</a>
       <button type="button" title="Save reference PNG" disabled={!metric} onClick={()=>void exportChart('png')}>PNG</button>
       {exportError&&<small role="alert">Export unavailable</small>}
       {onToggleMaximize&&<PaneActions id="plots" isMaximized={isMaximized} onToggleMaximize={onToggleMaximize}

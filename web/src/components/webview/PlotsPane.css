@@ -218,3 +218,30 @@
 .dna-quick button{font-size:11px;border:1px solid var(--line);border-radius:5px;padding:3px;min-width:0}
 .dna-quick b{display:block;font-size:12px}
 .dna-quick button[aria-pressed=true]{border-color:var(--accent,#16b6a4);background:#16b6a417}
+
+.plot-mode-switch{flex-direction:column;align-items:stretch;gap:4px}
+.plot-mode-switch .plot-header{display:flex;justify-content:space-between;align-items:center;min-height:33px;padding:3px 9px;background:var(--panel);border-bottom:1px solid var(--line)}
+.plot-mode-switch .plot-header .pane-actions .pane-focus{display:inline-flex}
+.plot-mode-switch .plot-source{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));width:100%}
+.plot-mode-switch .plot-source button{padding:6px 1px;min-width:0}
+.plot-mode-container .plot-controls{padding:0 5px;gap:4px}
+.plot-controls select[aria-label="Preset"]{margin-left:auto}
+.plot-controls select[aria-label="Codon reference"]{max-width:148px}
+.plot-controls .codon-counts{margin-left:auto}
+.plot-mode-body .plot-extras{font-size:11px;min-height:24px;padding:2px 8px;gap:6px}
+.plot-mode-body .plot-extras button{padding:3px 5px}
+.plot-mode-body .dna-quick button{font-size:12px}
+
+.plot-mode-body .plot-extras:has(.codon-counts){flex-wrap:wrap}
+.plot-extras .codon-counts[open]{order:3;max-height:110px}
+.plot-extras .codon-counts{margin-right:auto}
+.plot-mode-switch .plot-controls{justify-content:space-between}
+.plot-mode-switch .plot-controls select[aria-label="Preset"]{margin-left:0}
+
+@media(min-width:800px){
+  .plot-mode-body .reference-plots .market-plot svg{max-height:clamp(92px,calc(50vh - 272px),175px);width:100%;display:block}
+  .plot-mode-body .reference-plots .pane-heading{min-height:24px;padding:1px 6px}
+  .plot-mode-body .reference-plots .strip{margin:2px 0}
+  .plot-mode-body .reference-plots .market-mark{margin:1px 0}
+  .plot-mode-body .reference-plots small{margin-top:2px}
+}

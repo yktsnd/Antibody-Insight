@@ -79,6 +79,7 @@ try {
           assert.equal('GCTTGCGGCCGCGAATTCGCCACCA'.match(/[GC]/g).length,17);
           await pane('Plots');
           await act(page.getByRole('button',{name:'Summary',exact:true}));
+          await act(page.getByRole('button',{name:/^Chart ▾/}));
           const metric=page.getByLabel('Y-axis metric',{exact:true}).filter({visible:true});
           await metric.waitFor();
           assert.equal(await metric.inputValue(),'Full GC');
@@ -100,9 +101,9 @@ try {
         });
         await check('US properties grid and touch targets',async()=>{
           await pane('Plots');
-          const modes=page.getByRole('button',{name:'TAP-2',exact:true});
+          const modes=page.getByRole('button',{name:'Structure',exact:true});
           if(await modes.isVisible() && await modes.getAttribute('aria-pressed')!=='true')await act(modes);
-          await act(page.getByRole('button',{name:'US properties',exact:true}));
+          await page.getByLabel('Preset',{exact:true}).selectOption('us');
           const grid=page.getByRole('group',{name:'US properties',exact:true});
           await grid.waitFor();
           const buttons=grid.getByRole('button');

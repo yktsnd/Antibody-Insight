@@ -70,7 +70,7 @@ export function overlayForPair(saved: OverlayView | undefined, fixed?: string, m
 
 export type PlotSource='sequence'|'structure'|'assay'|'tap';
 export type PlotPrefs={
-  source?:PlotSource; species?:Host; dnaSummary?:boolean; aaProfile?:boolean;
+  dnaPreset?:string; aaPreset?:string; source?:PlotSource; species?:Host; dnaSummary?:boolean; aaProfile?:boolean;
   dnaField?:string; aaField?:string; structureField?:string;
   dnaMetric?:string; aaMetric?:string; dnaX?:string; aaX?:string; gcWidth?:number; codonWidth?:number; aaWidth?:number;
 };
@@ -89,7 +89,7 @@ export function readInspectionPlot(value:InspectionPlotState|undefined):Inspecti
     if(p.source&&['sequence','structure','assay','tap'].includes(p.source))prefs.source=p.source;
     if(p.species&&hosts.includes(p.species))prefs.species=p.species;
     for(const key of ['dnaSummary','aaProfile'] as const)if(typeof p[key]==='boolean')prefs[key]=p[key];
-    for(const key of ['dnaField','aaField','structureField','dnaMetric','aaMetric','dnaX','aaX'] as const)
+    for(const key of ['dnaPreset','aaPreset','dnaField','aaField','structureField','dnaMetric','aaMetric','dnaX','aaX'] as const)
       if(typeof p[key]==='string'&&p[key]!.length<200)prefs[key]=p[key];
     for(const key of ['gcWidth','codonWidth','aaWidth'] as const)
       if([1,3,5,9,11,15,17,21,25,31,51,101].includes(p[key]!)||(key==="codonWidth"&&p[key]===18))prefs[key]=p[key];

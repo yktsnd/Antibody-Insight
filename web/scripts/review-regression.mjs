@@ -34,7 +34,7 @@ await check('seven',async()=>{
  const t=await body();assert(t.includes('IMGT 28')&&t.includes('H:27')&&t.includes('H+L · 46')&&t.includes('P35'),t.slice(-600));
 });
 await check('metrics',async()=>{
- await load('1DQJ.pdb');await a.getByLabel('Active sequence',{exact:true}).selectOption({index:1});await click('US properties');
+ await load('1DQJ.pdb');await a.getByLabel('Active sequence',{exact:true}).selectOption({index:1});await a.getByLabel('Preset',{exact:true}).selectOption('us');
  const select=a.getByLabel('Reference metric',{exact:true});
  const result=[];
  for(let i=0;i<15;i++){
@@ -84,7 +84,7 @@ await check('controls',async()=>{
  await go('?pdb=1N8Z&chain=Z');await click('B');await wait(900);assert((await body()).includes('1N8Z · B'));
  await go('?market=properties');await a.getByLabel('US reference antibody').selectOption('trastuzumab');await click('TAP-2 cohort →');
  await wait(650);assert.equal((await a.getByLabel('TAP-2 antibody').inputValue()).toLowerCase(),'trastuzumab');
- await go('?example=compare&plot=tap2');await click('US properties');await shot('usref');
+ await go('?example=compare&plot=tap2');await a.getByLabel('Preset',{exact:true}).selectOption('us');await shot('usref');
  assert.equal(await a.locator('.reference-plots .market-mark').count(),2);
 });
 await check('library-digest',async()=>{

@@ -6,7 +6,7 @@ import type { PanelCapture } from '../../domain/observationCard';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Plotly from 'plotly.js-basic-dist-min';
 import { getCandidatePalette } from './AntibodiesPane';
-import { candidateType, PaneActions } from './PaneActions';
+import { candidateType, PaneActions, PlotHeader } from './PaneActions';
 import { MeasurementSourceRows } from './MeasurementSourceRows';
 import { availableAxes, axisContextKey, axisContexts, axisKey, measurementPlotTrace, type MeasurementAxis } from '../../domain/measurementPlotTrace';
 import './PlotsPane.css';
@@ -41,6 +41,9 @@ import type { PlotView } from '../../domain/workspaceSelection';
 import { canUseLogScale, issueDescription, shouldSuggestLogY, valueIssue, type PlotIssue } from '../../domain/plotValueState';
 
 interface PlotsPaneProps {
+  switchMolecule?:(kind:'DNA'|'AA')=>void;
+  quickMetrics?:string[];
+  dnaDetails?:React.ReactNode;
   position?:number;move?:(pos:number)=>void;other?:SequenceComponent;
   chainData?: ProjectDataset;
   summaryX?:string;onSummaryX?:(name:string)=>void;
@@ -171,7 +174,18 @@ function computeHistogramBins(values: number[], numBins = 22) {
   return bins;
 }
 
-// Keep both views mounted so changing views does not discard their controls.
+const dnaPresets={
+  Overview:['Full GC','CAI','GC3','DNA length'],
+  CDS:['CDS GC','GC1','GC2','GC3'],
+  Bases:['A count','C count','G count','T count'],
+  Physical:['DNA length','dsDNA mass','Ambiguous','Full GC']
+};
+const aaPresets={
+  Overview:['Chain length','Chain mass','Chain pI','Chain GRAVY'],
+  Charge:['Chain pI','Charge pH 7.4','Chain GRAVY','Aromatic']
+};
+const quickLabels:Record<string,string>={'Full GC':'GC%','DNA length':'Length','Chain length':'Length','Chain mass':'Mass','Chain pI':'pI','Chain GRAVY':'GRAVY','Charge pH 7.4':'Charge','dsDNA mass':'Mass'};
+
 export const PlotsPane: React.FC<PlotsPaneProps> = props => {
   const [local, setLocal] = useState<InspectionPlotState>(()=>({
     mode:props.atlas&&props.project.inspection?.distribution&&!props.project.measurements.length?'reference':'measurements',
@@ -190,11 +204,15 @@ export const PlotsPane: React.FC<PlotsPaneProps> = props => {
     return palette[props.project.candidates.findIndex(k=>k.id===c.candidateId)%palette.length];
   });
   const p=inspection.prefs??{},dna=a?.active.kind==='DNA';
+  const [header,setHeader]=useState<HTMLDivElement|null>(null);
+  const presets:Record<string,string[]>=dna?dnaPresets:aaPresets;
+  const requested=(dna?p.dnaPreset:p.aaPreset)??'Overview';
+  const preset=Object.hasOwn(presets,requested)?requested:'Overview';
   const previousKind=useRef(a?.active.kind);
   useEffect(()=>{
     const changed=previousKind.current!==a?.active.kind;
     previousKind.current=a?.active.kind;
-    if(changed&&(!p.source||p.source==='structure'||(p.source==='tap'&&!protein)))select('sequence');
+    if(changed&&(!p.source||(p.source==='structure'&&dna)||(p.source==='tap'&&!protein)))select('sequence');
   },[a?.active.kind]);
   const species=p.species??'Human';
   const linked=(c:SequenceComponent)=>c.kind==='AA'?c:props.project.components.find(t=>t.id===c.linkedProteinComponentId&&mappedCodon(c,t,1));
@@ -208,13 +226,17 @@ export const PlotsPane: React.FC<PlotsPaneProps> = props => {
   const reference=source==='tap';
   const sequence=source==='sequence',structure=source==='structure';
   const profile=structure||(sequence&&(dna?!p.dnaSummary:!!p.aaProfile));
-  const current=sequence||structure?'measurements':inspection.mode;
+  const current=reference?'reference':'measurements';
   function patch(change:PlotPrefs){
     update({...inspection,mode:current,prefs:{...p,source,...change}});
   }
   function select(next:PlotSource){
     props.onPlotChains?.(next==='sequence');
-    update({mode:next==='tap'?'reference':'measurements',distribution:next==='tap'?{...inspection.distribution,us:false,field:inspection.distribution.us?'':inspection.distribution.field}:inspection.distribution,prefs:{...p,source:next}});
+    update({mode:next==='tap'?'reference':'measurements',distribution:inspection.distribution,prefs:{...p,source:next}});
+  }
+  function molecule(kind:'DNA'|'AA'){
+    if(dna!==(kind==='DNA'))props.switchMolecule?.(kind);
+    select('sequence');
   }
   const capture=useRef<PanelCapture>(null);
   const measurementCapture=useRef<PanelCapture>(null);
@@ -263,24 +285,36 @@ export const PlotsPane: React.FC<PlotsPaneProps> = props => {
   },[props.chainData,props.project,summary,scores,pairInputs,dna]);
   const wanted=dna?p.dnaMetric:p.aaMetric;
   const y=combined?.measurements.some(m=>m.metric===wanted)?wanted!:combined?.defaultMetric??'';
-  return <div className="plot-mode-container">
-    {a&&<div className="plot-mode-switch">
-      <div className="seg-group plot-source" role="group" aria-label="Plot source">
-        <button aria-pressed={sequence} onClick={()=>select('sequence')}>Sequence</button>
-        <button disabled={!canStructure||dna} aria-pressed={structure} onClick={()=>select('structure')}>Structure</button>
+  const hasDna=dna||!!a?.active.linkedCodingComponentId;
+  return <PlotHeader.Provider value={header}><div className="plot-mode-container">
+    <div className="plot-mode-switch">
+      <div className="pane-heading plot-header"><h1 id="plotsTitle">Plots</h1><div ref={setHeader}/></div>
+      {a&&<div className="seg-group plot-source" role="group" aria-label="Plot source">
+        <button disabled={!hasDna} aria-pressed={sequence&&dna} onClick={()=>molecule('DNA')}>DNA</button>
+        <button disabled={dna&&!a.active.linkedProteinComponentId} aria-pressed={sequence&&!dna} onClick={()=>molecule('AA')}>Protein</button>
+        <button disabled={!protein} aria-pressed={reference||structure} onClick={()=>{if(!structure&&!reference)select('tap')}}>Structure</button>
         <button disabled={a.locked} aria-pressed={source==='assay'} onClick={()=>select('assay')}>Assay</button>
-        <button disabled={!protein} aria-pressed={reference} onClick={()=>select('tap')}>TAP-2</button>
-      </div>
-      {sequence&&<div className="plot-controls">
-        <div className="seg-group">
-          <button aria-pressed={summary} onClick={()=>patch(dna?{dnaSummary:true}:{aaProfile:false})}>Summary</button>
-          <button aria-pressed={profile} onClick={()=>patch(dna?{dnaSummary:false}:{aaProfile:true})}>Profile</button>
-        </div>
-        {dna&&<select aria-label="Codon reference" value={species} onChange={e=>patch({species:e.target.value as Host})}>
-          {hosts.map(h=><option key={h}>{h}</option>)}</select>}
-        {dna&&summary&&<CodonCounts key={a.active.id} component={a.active} host={species}/>}
       </div>}
-    </div>}
+      {a&&source!=='assay'&&<div className="plot-controls">
+        <div className="seg-group" role="group" aria-label="Plot view">
+          <button aria-pressed={summary||reference} onClick={()=>sequence?patch(dna?{dnaSummary:true}:{aaProfile:false}):select('tap')}>Summary</button>
+          <button disabled={!sequence&&!canStructure} aria-pressed={profile} onClick={()=>{
+            if(sequence)patch(dna?{dnaSummary:false}:{aaProfile:true});
+            else {if(dna)props.switchMolecule?.('AA');select('structure')}
+          }}>Profile</button>
+        </div>
+        {summary&&<select aria-label="Preset" value={preset} onChange={e=>{
+          const v=e.target.value,metric=presets[v][0];
+          patch(dna?{dnaPreset:v,dnaMetric:metric,dnaX:'candidate'}:{aaPreset:v,aaMetric:metric,aaX:'candidate'});
+        }}>{Object.keys(presets).map(v=><option key={v} value={v}>{v==='Overview'?'Preset':v}</option>)}</select>}
+        {reference&&<select aria-label="Preset" value={inspection.distribution.us?'us':'tap'} onChange={e=>update({
+          mode:'reference',prefs:{...p,source:'tap'},distribution:{...inspection.distribution,us:e.target.value==='us',field:'',highlight:''}
+        })}><option value="tap">TAP-2</option><option value="us">US properties</option></select>}
+        {dna&&sequence&&(summary||field==='%MinMax')&&<select aria-label="Codon reference" value={species} onChange={e=>patch({species:e.target.value as Host})}>
+          {hosts.map(h=><option key={h}>{h}</option>)}</select>}
+
+      </div>}
+    </div>
     {source==='assay'&&<div className="plot-mode-body">
       <MeasurementPlots {...props} plotChains={false} captureRef={measurementCapture}/>
     </div>}
@@ -291,7 +325,7 @@ export const PlotsPane: React.FC<PlotsPaneProps> = props => {
         setWidth={v=>patch({[widthKey]:v})} captureRef={capture} maximize={props.onToggleMaximize} maximized={props.isMaximized}/>
     </div>}
     {summary&&combined&&<div className="plot-mode-body">
-      <MeasurementPlots {...props} key={dna?'dna':'aa'} plotChains project={combined} selectedMetric={y}
+      <MeasurementPlots {...props} key={(dna?'dna':'aa')+preset} dnaDetails={dna&&a&&<CodonCounts key={a.active.id} component={a.active} host={species}/>} plotChains quickMetrics={presets[preset]} project={combined} selectedMetric={y}
         summaryX={dna?p.dnaX:p.aaX} onSummaryX={v=>patch(dna?{dnaX:v}:{aaX:v})}
         onChangeMetric={v=>patch(dna?{dnaMetric:v}:{aaMetric:v})} initialView={undefined} onViewChange={()=>{}} captureRef={capture}/>
     </div>}
@@ -302,13 +336,13 @@ export const PlotsPane: React.FC<PlotsPaneProps> = props => {
         onDistribution={distribution=>update({...inspection,distribution,prefs:{...p,source:'tap'}})} onPickComponent={props.onPickComponent}
         isMaximized={props.isMaximized} onToggleMaximize={props.onToggleMaximize}/>
     </div>}
-  </div>;
+  </div></PlotHeader.Provider>;
 };
 
 
 const MeasurementPlots: React.FC<PlotsPaneProps> = ({
   captureRef,
-  plotChains,atlas,summaryX,onSummaryX,
+  plotChains,atlas,summaryX,onSummaryX,quickMetrics,dnaDetails,
   project,
   selectedCandidateId,
   selectedMetric,
@@ -335,6 +369,7 @@ const MeasurementPlots: React.FC<PlotsPaneProps> = ({
   const [xTraceOpen, setXTraceOpen] = useState(false);
   const [traceRow, setTraceRow] = useState<string>();
   const [measureMode, setMeasureMode] = useState<MeasureViewMode>(initialView?.measureMode ?? 'SD');
+  const [chartControls,setChartControls]=useState(false);
   const [plotStyle, setPlotStyle] = useState<PlotView['plotStyle']>(initialView?.plotStyle ?? 'bar');
   const [profileScope, setProfileScope] = useState<'tap' | 'all'>(initialView?.profileScope ?? 'tap');
   const [logY, setLogY] = useState(initialView?.logY ?? false);
@@ -1892,7 +1927,6 @@ const MeasurementPlots: React.FC<PlotsPaneProps> = ({
   if (!project.measurements.length && onOpenImport) {
     return <section id="plots" className="pane-section" aria-labelledby="plotsTitle">
       <div className="pane-heading">
-        <h1 id="plotsTitle">Plots</h1>
         <button type="button" className="btn-ghost" onClick={onOpenReference}>TAP-2 reference</button>
         <PaneActions id="plots" isMaximized={isMaximized} onToggleMaximize={onToggleMaximize}
           disabled onExport={() => {}} exportLabel="Save plot SVG" />
@@ -1909,12 +1943,28 @@ const MeasurementPlots: React.FC<PlotsPaneProps> = ({
 
   return (
     <section id="plots" className="pane-section" aria-labelledby="plotsTitle">
-      <div className="pane-heading">
-        <h1 id="plotsTitle">
-          Plots <small title={[counts.caption, activeYContext?.label].filter(Boolean).join(' · ')}>{axisSelection
+      {!plotChains&&<div className="plot-controls">
+        <div className="seg-group" role="group" aria-label="Plot view">
+          <button aria-pressed={plotStyle!=='profile'} onClick={()=>setPlotStyle('bar')}>Summary</button>
+          <button disabled={!!axisSelection||xAxisMode!=='candidate'} aria-pressed={plotStyle==='profile'} onClick={()=>setPlotStyle('profile')}>Profile</button>
+        </div>
+      </div>}
+      {plotChains&&quickMetrics&&<div className="dna-quick">
+        {quickMetrics.map(metric=>{
+          const records=project.measurements.filter(m=>m.metric===metric&&m.kind==='CALC');
+          const row=records.find(m=>m.candidateId===selectedCandidateId);
+          return <button key={metric} aria-pressed={selectedMetric===metric} disabled={!records.length}
+            title={row?row.conditions+' · '+row.source:'Unavailable for this sequence'} onClick={()=>{
+              onChangeMetric(metric);setSelectedAxis(undefined);setYContextKey('');
+              if(xAxisMode===metric)setXAxisMode('candidate');
+            }}>{quickLabels[metric]??metric}<b title={row?.unit}>{row?metricText(metric,row.unit,row.value,records.map(r=>r.value))+(row.unit==='%'?'%':''):'—'}</b></button>;
+        })}
+      </div>}
+      <div className="pane-heading plot-extras">
+        {plotChains?<><button type="button" aria-expanded={chartControls} onClick={()=>setChartControls(x=>!x)}>Chart {chartControls?'▴':'▾'}</button>{dnaDetails}</>:<div className="plot-record-count"><small title={[counts.caption, activeYContext?.label].filter(Boolean).join(' · ')}>{axisSelection
             ? `${traceEntries.filter(e=>e.included).length} readings` : counts.caption}</small>
-        </h1>
-        {plotChains?<small>{metricObs[0]?.conditions}</small>:<button
+        </div>}
+        {!plotChains&&<button
           type="button"
           className="btn-ghost"
           onClick={onOpenRecords}
@@ -1944,24 +1994,13 @@ const MeasurementPlots: React.FC<PlotsPaneProps> = ({
           onExport={() => void handleExport('svg')} exportLabel="Save plot SVG" />
       </div>
 
-      {plotChains&&atlas?.active.kind==='DNA'&&<div className="dna-quick">
-        {['Full GC','CDS GC','GC3','CAI'].map(metric=>{
-          const records=project.measurements.filter(m=>m.metric===metric&&m.kind==='CALC');
-          const row=records.find(m=>m.candidateId===selectedCandidateId);
-          return <button key={metric} aria-pressed={selectedMetric===metric} disabled={!records.length}
-            title={row?row.conditions+' · '+row.source:'Verified CDS required'} onClick={()=>{
-              onChangeMetric(metric);setSelectedAxis(undefined);setYContextKey('');
-              if(xAxisMode===metric)setXAxisMode('candidate');
-            }}>{metric}<b>{row?metricText(metric,row.unit,row.value,records.map(r=>r.value))+(row.unit==='%'?'%':''):'—'}</b></button>;
-        })}
-      </div>}
       {referenceWarning && <div role="status" className="text-[11px] px-2 py-1" id="referenceWarning">
         {referenceWarning}
         {replacement && <button type="button" className="ml-2" onClick={onReplaceReference}>
           Use installed version · {replacement}
         </button>}
       </div>}
-      <div className="strip !mb-1">
+      <div className="strip !mb-1" style={plotChains&&!chartControls?{display:"none"}:undefined}>
         <select
           id="metric"
           aria-label="Y-axis metric"
@@ -2074,7 +2113,7 @@ const MeasurementPlots: React.FC<PlotsPaneProps> = ({
         {!axisSelection && xAxisMode === 'candidate' && (
           <>
             <div className="seg-group" role="group" aria-label="Plot type">
-              {(['bar', 'box', 'dist', 'profile'] as PlotView['plotStyle'][]).map((style) => (
+              {(['bar', 'box', 'dist', 'profile'] as PlotView['plotStyle'][]).filter(style=>plotChains||style!=='profile').map((style) => (
                 <button
                   key={style}
                   type="button"
@@ -2280,7 +2319,7 @@ const MeasurementPlots: React.FC<PlotsPaneProps> = ({
       ) : null}
 
       {exportError && <div role="alert" className="plot-export-error">{exportError}</div>}
-      {dragCandidate && <div className="plot-drag-row">
+      {dragCandidate && (!plotChains||chartControls) && <div className="plot-drag-row">
         <button type="button" draggable
           onDragStart={event => startCandidateDrag(event, dragCandidate.id)}
           onClick={() => onSelectCandidate(dragCandidate.id)}

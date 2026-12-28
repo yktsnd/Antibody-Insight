@@ -4,6 +4,7 @@ import { AppWindow, Download, Maximize2, Minimize2, PanelLeftClose } from 'lucid
 import type { PaneId } from '../../domain/webviewTypes';
 import { t } from '../../workspaceText';
 
+export const PlotHeader = createContext<HTMLDivElement|null>(null);
 const WindowContext = createContext<{ detached: boolean; toggle: () => void } | null>(null);
 
 interface FrameProps {
@@ -117,7 +118,8 @@ export function PaneActions({ id, isMaximized, onToggleMaximize, onExport, expor
   const pane = useContext(WindowContext);
   const popLabel = (pane?.detached ? t('attach') : t('detach')) + ' · ' + t(id);
   const sizeLabel = (isMaximized ? t('restore') : t('maximize')) + ' · ' + t(id);
-  return <div className="pane-actions">
+  const header=useContext(PlotHeader);
+  const actions=<div className="pane-actions">
     <button type="button" title={popLabel} aria-label={popLabel} onClick={pane?.toggle}>
       {pane?.detached ? <PanelLeftClose /> : <AppWindow />}
     </button>
@@ -129,4 +131,5 @@ export function PaneActions({ id, isMaximized, onToggleMaximize, onExport, expor
       <Download />
     </button>
   </div>;
+  return header&&id==='plots'?createPortal(actions,header):actions;
 }

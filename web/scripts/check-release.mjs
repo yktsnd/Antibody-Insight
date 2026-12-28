@@ -37,6 +37,13 @@ const hits=await a.locator('#numberingPanel .region-tab').evaluateAll(els=>els.m
 console.log(hits);assert.equal(hits.filter(Boolean).length,7);
 checks.push('public comparison, mobile region navigation');
 await a.setViewportSize({width:1366,height:768});
+await a.waitForTimeout(850);
+const histogram=await plot.locator('.market-plot svg').first().boundingBox();
+const panel=await plot.boundingBox();
+await shot('desktop-structure');
+assert.ok(histogram.y+histogram.height<=panel.y+panel.height+1,JSON.stringify({histogram,panel}));
+assert.equal(await a.getByText(/SAP, contacts and 3D differences unavailable/).count(),0);
+checks.push('1366x768 histogram and structure mapping');
 const overlay=a.locator('button[title^="Superpose "]');
 assert.equal(await overlay.getAttribute('aria-pressed'),'true');
 await overlay.click();assert.equal(await overlay.getAttribute('aria-pressed'),'false');
@@ -59,7 +66,7 @@ assert.equal(await a.evaluate(()=>document.documentElement.scrollWidth<=390),tru
 checks.push('shared mobile distribution, P35 and P24');
 await a.setViewportSize({width:1366,height:768});
 await a.goto(url+'?pdb=1N8Z&chain=B');
-await a.getByRole('button',{name:'US properties',exact:true}).click();
+await a.getByLabel('Preset',{exact:true}).selectOption('us');
 await a.getByLabel('Reference metric',{exact:true}).selectOption({label:'VH Extinction (reduced)'});
 await a.waitForTimeout(800);
 const ref=await a.locator('.market-plot').innerText();console.log(ref);assert(ref.includes('M⁻¹ cm⁻¹')&&!ref.includes('· —'));

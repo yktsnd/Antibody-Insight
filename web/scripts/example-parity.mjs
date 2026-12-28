@@ -45,11 +45,11 @@ async function review(name,full=true){
  if(full)await shot(name+'-values');
  await a.locator('#antibodies').getByText('Candidates',{exact:true}).click();
  if(name==='pair'||name==='compare'||name==='added'){
-   await pane('Plots');await btn('Sequence').click();
+   await pane('Plots');await btn('Protein').click();
    await a.locator('#plotContainer .main-svg').first().waitFor();await shot(name+'-calculated');
-   await btn('TAP-2').click();
+   await btn('Structure').click();
  }
- for(const [label,id,control] of [['Sequences','sequences','Wrap'],['Plots','plots','TAP-2'],['Structures','structures','Values']]){
+ for(const [label,id,control] of [['Sequences','sequences','Wrap'],['Plots','plots','Structure'],['Structures','structures','Values']]){
    await pane(label);
    const section=label==='Plots'?a.locator('.plot-mode-container'):a.locator('#'+id);
    await section.getByRole('button',{name:control,exact:true}).waitFor();

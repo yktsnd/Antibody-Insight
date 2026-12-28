@@ -1,0 +1,57 @@
+.pos-profile .profile-toolbar {
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  justify-content:space-between;
+  gap:4px;
+  padding:4px 8px;
+}
+.pos-profile .profile-metrics button,
+.pos-profile .profile-toolbar select {
+  min-height:32px;
+  padding:4px 7px;
+  font-size:12px;
+}
+.pos-profile .profile-metrics select:has(option[value=""]:checked) {
+  width:68px;
+}
+.pos-profile .profile-toolbar > select { margin-left:auto; }
+.pos-profile .cds-track {
+  position:relative;
+  flex:0 0 19px;
+  overflow:hidden;
+}
+.pos-profile .cds-segment {
+  position:absolute;
+  box-sizing:border-box;
+  min-width:1px;
+  text-align:center;
+  white-space:nowrap;
+  overflow:hidden;
+  color:var(--accent,#16b6a4);
+  background:#16b6a418;
+  border-width:0 1px;
+  line-height:17px;
+  font-size:11px;
+}
+.pos-profile .cds-track i {
+  position:absolute;
+  top:0;
+  bottom:0;
+  border-left:2px dotted #b783ed;
+}
+.pos-profile .profile-cursor {
+  position:relative;
+  padding:3px 0;
+  min-height:21px;
+}
+.pos-profile .profile-cursor > span {
+  position:absolute;
+  top:3px;
+  transform:translateX(-50%);
+  white-space:nowrap;
+  font-weight:600;
+  font-variant-numeric:tabular-nums;
+}
+.pos-profile .profile-cursor details { cursor:pointer; }
+.pos-profile .profile-cursor details[open] { margin-top:18px; width:100%; }

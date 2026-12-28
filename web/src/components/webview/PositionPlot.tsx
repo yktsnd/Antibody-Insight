@@ -1,3 +1,4 @@
+import './PositionPlot.css';
 import React,{useEffect,useMemo,useRef,useState} from 'react';
 import Plotly from 'plotly.js-basic-dist-min';
 import {dnaMass} from '../../domain/chainTable';
@@ -11,6 +12,33 @@ import type {PanelCapture} from '../../domain/observationCard';
 import {saveLocalText} from '../../DecisionPanel';
 import {PaneActions} from './PaneActions';
 import {csvCell} from '../../domain/receiptReview';
+
+const graphMargin={l:46,r:12,b:43,t:10};
+
+function CdsTrack({component,range,position}:{component:SequenceComponent;range:[number,number];position:number}){
+  // Use annotation coordinates, not concatenated CDS indices: preserve gaps and origin crossings.
+  const segments=(component.features??[]).filter(f=>f.type==='CDS').flatMap(f=>{
+    const spans=f.intervals??[[f.start,f.end]];
+    return spans.filter(([a,b])=>Number.isInteger(a)&&Number.isInteger(b)&&a>=1&&b>=a&&b<=component.sequence.length)
+      .map(([start,end])=>({start,end,strand:f.strand,verified:f.translationVerified}));
+  });
+  if(!segments.length)return null;
+  const percent=(x:number)=>100*(x-range[0])/(range[1]-range[0]);
+  const marker=percent(position);
+  return <div className="cds-track" aria-label={component.label+' · CDS'} role="group"
+    style={{marginLeft:graphMargin.l,marginRight:graphMargin.r}}>
+    {segments.map(({start,end,strand,verified},i)=>{
+      const from=Math.max(0,percent(start-.5)),to=Math.min(100,percent(end+.5));
+      if(to<=from)return null;
+      const label='CDS '+start+'–'+end+' nt'+(strand===-1?' · reverse':strand===1?' · forward':'')+(verified?'':' · translation unverified');
+      return <span className="cds-segment" key={i} role="img" aria-label={label} title={label}
+        style={{left:from+'%',width:(to-from)+'%',borderStyle:verified?'solid':'dashed'}}>
+        {strand===-1?'← ':''}CDS{strand===1?' →':''}
+      </span>;
+    })}
+    {marker>=0&&marker<=100&&<i style={{left:marker+'%'}}/>}
+  </div>;
+}
 
 type Trace={id:string;name:string;values:Series;error?:string};
 type Props={colors:string[];project:ProjectDataset;active:SequenceComponent;other?:SequenceComponent;structural:boolean;
@@ -26,6 +54,7 @@ export function PositionPlot({colors,project,active,other,structural,metric,widt
   const inputs=useMemo(()=>({project,active,other,structural,field,size,host}),[project,active,other,structural,field,size,host]);
   const [out,show]=useState<{inputs:typeof inputs;rows:Trace[]}>();
   const rows=out?.inputs===inputs?out.rows:undefined;
+  const [range,setRange]=useState<[number,number]>([.5,active.sequence.length+.5]);
   const chart=useRef<HTMLDivElement>(null);
   useEffect(()=>{
     let live=true;
@@ -54,7 +83,7 @@ export function PositionPlot({colors,project,active,other,structural,metric,widt
       type:'scatter',mode:'lines',name:r.name,y:r.values as number[],x0:1,dx:1,connectgaps:false,
       line:{color:colors[i],width:1.8,dash:i===0?'solid':'dash'},hovertemplate:'%{x} · %{y:.4g}<extra></extra>'}));
     const color=getComputedStyle(el).color;
-    const layout:Partial<Plotly.Layout>={margin:{l:46,r:12,b:43,t:10},paper_bgcolor:'transparent',plot_bgcolor:'transparent',
+    const layout:Partial<Plotly.Layout>={margin:graphMargin,paper_bgcolor:'transparent',plot_bgcolor:'transparent',
       showlegend:false,font:{color,size:11},hovermode:'x',dragmode:'zoom',
       xaxis:{title:{text:(dna?'nt':'aa')+(rows.length>1?' · unaligned':'')},gridcolor:'#8299aa33',range:[.5,active.sequence.length+.5]},
       yaxis:{gridcolor:'#8299aa33',zerolinecolor:'#8899aa',autorange:true},
@@ -62,6 +91,15 @@ export function PositionPlot({colors,project,active,other,structural,metric,widt
     let live=true;
     void Plotly.react(el,data,layout,{displayModeBar:false,responsive:true,doubleClick:'reset'}).then(g=>{
       if(!live)return;
+      const syncRange=()=>{
+        if(!live)return;
+        const bounds=g.layout.xaxis?.range;
+        const left=Number(bounds?.[0]),right=Number(bounds?.[1]);
+        if(Number.isFinite(left)&&Number.isFinite(right)&&right>left)
+          setRange(old=>old[0]===left&&old[1]===right?old:[left,right]);
+      };
+      syncRange();
+      g.on('plotly_relayout',syncRange);
       g.on('plotly_click',e=>{
         const x=Math.round(Number(e.points[0]?.x));
         if(x>=1&&x<=active.sequence.length)click.current(x);
@@ -80,18 +118,27 @@ export function PositionPlot({colors,project,active,other,structural,metric,widt
     for(const r of rows??[])r.values.forEach((v,i)=>lines.push([r.id,r.name,String(i+1),dna?'nt':'aa',field,windowed?String(size):'',windowed?unit:'',field==='%MinMax'?'Kazusa · '+host:'',v==null?'':String(v)]));
     saveLocalText('profile.csv','\uFEFF'+lines.map(row=>row.map(csvCell).join(',')).join('\r\n'),'text/csv');
   }
+  const marker=(position-range[0])/(range[1]-range[0]);
   return <section className="pane-section pos-profile" id="plots">
-    <div className="pane-heading">
-      <select aria-label="Profile metric" value={field} onChange={e=>setMetric(e.target.value)}>{types.map(t=><option key={t}>{t}</option>)}</select>
-      {windowed&&<select aria-label="Window" value={size} onChange={e=>setWidth(+e.target.value)}>
+    <div className="profile-toolbar">
+      <div className="seg-group profile-metrics" role="group" aria-label="Profile metric">
+        {(dna?types.slice(0,2):types).map(t=><button type="button" key={t} aria-pressed={t===field} onClick={()=>setMetric(t)}>{t}</button>)}
+        {dna&&<select aria-label="More DNA metrics" value={types.indexOf(field)>1?field:''} onChange={e=>setMetric(e.target.value)}>
+          <option value="" disabled>More</option>
+          {types.slice(2).map(t=><option key={t}>{t}</option>)}
+        </select>}
+      </div>
+      {windowed&&<select aria-label="Window" title="Window" value={size} onChange={e=>setWidth(+e.target.value)}>
         {[1,3,5,9,11,15,17,18,21,25,31,51,101].filter(w=>w!==18||field==='%MinMax').map(w=><option key={w} value={w}>{w} {unit}</option>)}</select>}
       <PaneActions id="plots" isMaximized={maximized} onToggleMaximize={maximize} onExport={download} exportLabel="Download profile CSV" disabled={!plotted}/>
     </div>
     <div className="profile-key">{rows?.map((r,i)=><span key={r.id} title={r.id}><b style={{color:colors[i]}}>{i===0?'━':'╍'}</b> {r.name} · {r.error??(r.values[position-1]==null?'—':Number(r.values[position-1]!.toFixed(3)))}</span>)??'Loading…'}</div>
     <div ref={chart} className="profile-graph"/>
-    <div className="profile-key"><span>{dna?'nt':'aa'} {position}</span>
+    <div className="profile-key profile-cursor" style={{marginLeft:graphMargin.l,marginRight:graphMargin.r,justifyContent:marker>.5?'start':'end'}}>
+      <span style={{left:`clamp(30px, ${marker*100}%, 100% - 30px)`}}>{marker<0?'← ':''}{position} {dna?'nt':'aa'}{marker>1?' →':''}</span>
       <details><summary>Method</summary><small>{{'GC%':'IUPAC fractional GC · ends clipped or wrapped for circular DNA','%MinMax':'Kazusa · complete CDS windows · stop excluded · even windows use the right center (10 of 18)',Hydropathy:'Mean Kyte–Doolittle',Charge:'Mean charge at pH 7.4 (e)','Static SAP':'Static SAP · selected chain only',SASA:'Solvent-accessible area (Å²) · first model · 1.4 Å probe','B-factor':'Deposited Cα B column · meaning depends on source',Ambiguity:'1 = non-ACGT', 'Run length':'Identical consecutive bases (nt)'}[field]}</small></details>
     </div>
+    {dna&&plotted&&<CdsTrack component={active} range={range} position={position}/>}
   </section>
 }
 
