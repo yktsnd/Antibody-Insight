@@ -1,3 +1,4 @@
+import {cai} from './codonReadout';
 import { comparisonRole } from './atlasCatalog';
 import initImmunum, { Annotator, regionsFor } from '../vendor/immunum/immunum.js';
 import type { NumberingScheme, SequenceComponent, SequenceKind } from './webviewTypes';
@@ -759,16 +760,9 @@ export function parseFastaText(text: string): FastaParsedEntry[] {
   return entries;
 }
 
-/**
- * CAI is intentionally unavailable in the standalone browser build. The Python
- * application owns the checksummed CoCoPUTs reference; its redistribution
- * license review is still open, so this build must not bundle or approximate it.
- */
-export function calculateHumanCai(_dnaSeq: string): number | null {
-  return null;
-}
+export function calculateHumanCai(dna:string){return cai(dna,'Human')}
 
-function extractCdsMappingBases(dnaComp: SequenceComponent): Array<{ dnaPos: number; base: string }> {
+export function extractCdsMappingBases(dnaComp: SequenceComponent): Array<{ dnaPos: number; base: string }> {
   const seq = dnaComp.sequence.toUpperCase();
   const cdsFeatures = dnaComp.features?.filter((feature) => feature.type === 'CDS') ?? [];
   if (cdsFeatures.length !== 1) return [];

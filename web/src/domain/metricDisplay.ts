@@ -2,7 +2,7 @@
 export function metricText(metric:string,unit:string,value:number|null|undefined,peers:readonly number[]=[]):string {
   if(value==null||!Number.isFinite(value))return '—';
   const decimals=unit==='Da'||unit==='aa'||unit==='nt'?0:
-    unit==='%'?1:unit==='pI'||unit==='e'||/\bpI$/.test(metric)?2:
+    metric==='CAI'?3:unit==='%'?1:unit==='pI'||unit==='e'||/\bpI$/.test(metric)?2:
     /GRAVY|\b(PPC|PNC)\b/.test(metric)?3:/\b(PSH|SFvCSP)\b/i.test(metric)?2:undefined;
   function label(n:number,extra:number){
     if(Number.isSafeInteger(n))return String(n);

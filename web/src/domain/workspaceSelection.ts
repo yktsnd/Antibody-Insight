@@ -1,3 +1,4 @@
+import {hosts,type Host} from './codonReadout';
 import { coordinateKey } from './coordinateSource';
 import { measurementContextKey, findComparableTapDistribution, groupMeasurementsByContext } from './webviewData';
 import { atlasRole } from './atlasCatalog';
@@ -67,7 +68,14 @@ export function overlayForPair(saved: OverlayView | undefined, fixed?: string, m
     return {...saved,fixed,moving};
 }
 
+export type PlotSource='sequence'|'structure'|'assay'|'tap';
+export type PlotPrefs={
+  source?:PlotSource; species?:Host; dnaSummary?:boolean; aaProfile?:boolean;
+  dnaField?:string; aaField?:string; structureField?:string;
+  dnaMetric?:string; aaMetric?:string; dnaX?:string; aaX?:string; gcWidth?:number; codonWidth?:number; aaWidth?:number;
+};
 export interface InspectionPlotState {
+  prefs?:PlotPrefs;
   mode:'measurements'|'reference';
   distribution:NonNullable<NonNullable<ProjectDataset['inspection']>['distribution']>;
 }
@@ -75,7 +83,18 @@ export function readInspectionPlot(value:InspectionPlotState|undefined):Inspecti
   if(!value || (value.mode!=='measurements' && value.mode!=='reference'))return;
   const d=value.distribution;
   if(!d || typeof d.us!=='boolean' || ![d.chosen,d.field,d.highlight].every(v=>typeof v==='string'&&v.length<=512))return;
-  return {mode:value.mode,distribution:{us:d.us,field:d.field,highlight:d.highlight,chosen:d.chosen,...(typeof d.owner==="string"?{owner:d.owner}:{})}};
+  const prefs:PlotPrefs={};
+  const p=value.prefs;
+  if(p){
+    if(p.source&&['sequence','structure','assay','tap'].includes(p.source))prefs.source=p.source;
+    if(p.species&&hosts.includes(p.species))prefs.species=p.species;
+    for(const key of ['dnaSummary','aaProfile'] as const)if(typeof p[key]==='boolean')prefs[key]=p[key];
+    for(const key of ['dnaField','aaField','structureField','dnaMetric','aaMetric','dnaX','aaX'] as const)
+      if(typeof p[key]==='string'&&p[key]!.length<200)prefs[key]=p[key];
+    for(const key of ['gcWidth','codonWidth','aaWidth'] as const)
+      if([1,3,5,9,11,15,17,21,25,31,51,101].includes(p[key]!)||(key==="codonWidth"&&p[key]===18))prefs[key]=p[key];
+  }
+  return {mode:value.mode,...(p?{prefs}:{}),distribution:{us:d.us,field:d.field,highlight:d.highlight,chosen:d.chosen,...(typeof d.owner==="string"?{owner:d.owner}:{})}};
 }
 
 export interface WorkspaceSelection {

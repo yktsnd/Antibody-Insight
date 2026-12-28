@@ -248,9 +248,7 @@ test('IMGT antibody numbering, C098 vs C099 SHM region identity, and sequence an
     'Switching from protein to DNA lands at the first base of the verified codon.');
   assert.equal(mapPositionOnComponentSwitch(dna, c098H, dnaPos27!), 1,
     'Do not interpret a DNA base index as a protein residue when no verified link exists.');
-  assert.equal(calculateHumanCai(dna.sequence.slice(66, 66 + 354)), null,
-    'The browser build must not substitute a different CAI reference or method.');
-
+  assert.ok(Math.abs(calculateHumanCai(dna.sequence.slice(66, 66 + 354))!-.99909477285)<1e-9);
   // GenBank & delimited measurement parsing
   const gbSample = `LOCUS       TestPlasmid 12 bp ds-DNA circular\nFEATURES\n     CDS             1..9\n                     /label="Reporter CDS"\nORIGIN\n        1 ATGGCTTAA\n//`;
   const gbParsed = parseGenBankText(gbSample);
@@ -689,4 +687,30 @@ test('Imported features with an unspecified direction stay unstranded',()=>{
   const parsed=parseGenBankText('LOCUS       record 3 bp DNA linear\nFEATURES             Location/Qualifiers\n     CDS             1..3\n                     /snapgene_direction="unspecified"\nORIGIN\n  1 acg\n//');
   assert.equal(parsed?.features[0].strand,undefined);
   assert.equal(parsed?.features[0].translationVerified,false);
+});
+
+import {cai,hosts,minMax} from './codonReadout';
+import {series,windows} from './positionSeries';
+import {dnaMass} from './chainTable';
+test('Kazusa CAI and window profiles agree with independent counts',()=>{
+  const p=createPublicMaturationProject();
+  const c=p.components.find(c=>c.id==='c099-h-dna')!;
+  assert.equal(dnaTable(p,c).measurements.filter(m=>m.metric==='CAI').length,2);
+  for(const [i,h] of hosts.entries()){
+    const v=dnaTable(p,c,h).measurements.find(m=>m.metric==='CAI'&&m.candidateId===c.candidateId)!;
+    assert.ok(Math.abs(v.value-[.999471851,.999583925,.999486350][i])<1e-9);
+    assert.equal(series(c,'%MinMax',18,h).filter(n=>n!=null).length,639);
+    assert.deepEqual(minMax('TTC'.repeat(18),h,18).map((x,i)=>x===null?null:i+1).filter(Boolean),[10]);
+    assert.ok(minMax('TTC'.repeat(17),h,18).every(x=>x===null));
+    assert.equal(series(c,'%MinMax',11,h).filter(n=>n!=null).length,660);
+    assert.equal(series(c,'%MinMax',17,h).filter(n=>n!=null).length,642);
+    for(const dna of ['','ATG','ATGTGG','CCCNAATAG','ACGT','TAACTG'])assert.equal(cai(dna,h),null);
+    assert.equal(cai('ATGTTCTAA',h),1);
+    assert.deepEqual(minMax('TTCTTT',h,1),[100,-100]);
+    assert.deepEqual(minMax('ATGTGG',h,1),[null,null]);
+  }
+  assert.deepEqual(windows([0,1,0],3),[.5,1/3,.5]);
+  assert.deepEqual(windows([0,1,0],3,true),[1/3,1/3,1/3]);
+  assert.ok(Math.abs(dnaMass('ACGT',false)!-2507.6054)<1e-8);
+  assert.deepEqual(series({...c,sequence:'NSWA'},'GC%',1,'Human'),[50,100,0,0]);
 });

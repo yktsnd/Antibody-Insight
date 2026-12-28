@@ -10,7 +10,7 @@ The WebAssembly file SHA-256 is `C9FE78FAB0CDDBB953062AB21C65D6D5306D687B116C053
 
 Protein molecular weight, pI, charge, GRAVY, extinction and primer Tm use the same published parameter sets and equations as the root Python application (Biopython ProtParam and `DNA_NN4`). No Biopython code is copied into this Web build.
 
-The root Python distribution's Human/Mouse CAI reference data has no explicit redistribution license, and its redistribution/commercial-use review remains pending (see the root `THIRD_PARTY.md`). This browser build therefore does not include those counts or substitute another CAI scale. CAI is displayed as unavailable here; use a Python-calculated result with its retained reference provenance.
+The Python CoCoPUTs counts are not bundled. Browser and Windows workspace plots use independently derived codon statistics, not the Python CAI reference. See below.
 
 ## Antibody product catalog
 
@@ -24,3 +24,9 @@ The [catalog](https://yktsnd.github.io/Antibody-Insight/?market=1) is a dated, n
 US sequence references include single-ingredient 351(a) whole mAb names with an unambiguous sequence pair. A four-letter FDA suffix is ignored for name matching. Each name contributes once per complete Immunum-numbered domain. 111 names contribute to at least one plot, 110 per chain and 109 for combined CDR length. Theoretical variable-domain pI differs from measured formulation pI. Only matching calculations, units, sources and conditions can use the US overlay. The 664 clinical-stage TAP-2 Fvs remain a separate cohort.
 
 From the repository root, with web dependencies and Python openpyxl installed, run `python web/scripts/market.py FDA.csv Thera.csv EMA.xlsx MHLW.xlsx`. The generated JSON records exact input URLs and SHA-256 digests. Rolling source links can change. The builder rejects unreviewed revisions. Source organizations have not endorsed this extract.
+
+## Codon statistics
+
+Nakamura, Y., Gojobori, T. and Ikemura, T. (2000). Codon usage tabulated from the international DNA sequence databases: status for the year 2000. Nucleic Acids Research 28, 292. https://doi.org/10.1093/nar/28.1.292
+
+[Codon Usage Database](https://www.kazusa.or.jp/codon/readme_codon.html), Kazusa DNA Research Institute. Aggregate species records [9606](https://www.kazusa.or.jp/codon/cgi-bin/showcodon.cgi?species=9606), [10090](https://www.kazusa.or.jp/codon/cgi-bin/showcodon.cgi?species=10090), [10029](https://www.kazusa.or.jp/codon/cgi-bin/showcodon.cgi?species=10029). Derived within-family weights and deviations only. No HTML pages, original count tables or CDS datasets are distributed. The citation request does not confer a redistribution license.

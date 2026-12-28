@@ -235,7 +235,7 @@ function exposedAngle(arcs: [number, number][]): number {
   return open + tau - end;
 }
 
-export function contactArea(pdb: string): Map<string, number> {
+export function contactArea(pdb: string, absoluteSasa=false): Map<string, number> {
   const atoms = parseAtoms(pdb);
   const cellSize = 7;
   const grid = new Map<string, number[]>();
@@ -249,7 +249,7 @@ export function contactArea(pdb: string): Map<string, number> {
   const areas = new Map<string, { name: string; area: number }>();
   for (let i = 0; i < atoms.length; i++) {
     const a = atoms[i];
-    if (a.atom === 'N' || a.atom === 'C' || a.atom === 'O') continue;
+    if (!absoluteSasa && (a.atom === 'N' || a.atom === 'C' || a.atom === 'O')) continue;
     const [cx, cy, cz] = cell(a.x, a.y, a.z);
     const r = a.radius + probe;
     const neighbors: { dx: number; dy: number; z: number; r: number; d: number }[] = [];
@@ -294,13 +294,14 @@ export function contactArea(pdb: string): Map<string, number> {
       }
     }
     const key = a.chain + ':' + a.residue;
-    const contact = sasa * (a.radius / r) ** 2;
+    const contact = absoluteSasa ? sasa : sasa * (a.radius / r) ** 2;
     const old = areas.get(key);
     if (old) old.area += contact;
     else areas.set(key, { name: a.name, area: contact });
   }
   const result = new Map<string, number>();
   for (const [key, value] of areas) {
+    if(absoluteSasa){result.set(key,value.area);continue}
     const ref = tables.REFERENCE_SIDE_CHAIN_AREAS[value.name];
     if (ref !== undefined) {
       const percent = 100 * value.area / ref;
