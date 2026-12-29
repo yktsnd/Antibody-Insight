@@ -205,12 +205,8 @@ export function ReferencePlots({registered=false,palette=sceneColors,tap,project
     return {png:await captureDistribution(svg,annotation),caption};
   });
   return <section className="pane-section reference-plots" id={embedded?undefined:'plots'}>
-    <div className="pane-heading"><a href={(us?'?market=properties':'?tap=cohort')+(highlight?'&highlight='+encodeURIComponent(highlight):'')} target="_blank" rel="noreferrer">All ↗</a>
-      <button type="button" title="Save reference PNG" disabled={!metric} onClick={()=>void exportChart('png')}>PNG</button>
-      {exportError&&<small role="alert">Export unavailable</small>}
       {onToggleMaximize&&<PaneActions id="plots" isMaximized={isMaximized} onToggleMaximize={onToggleMaximize}
         onExport={()=>void exportChart('svg')} exportLabel="Save reference plot SVG" disabled={!metric}/>}
-    </div>
     {metric?<><div className="strip">
       <select aria-label="Reference metric" value={metric.metric} onChange={e=>update({field:e.target.value})}>
         {metrics?.map(m=><option key={m.metric}>{m.metric}</option>)}</select>
@@ -221,6 +217,9 @@ export function ReferencePlots({registered=false,palette=sceneColors,tap,project
       {options.length>1&&<select aria-label="Partner chain" value={partner?.id??''} onChange={e=>update({chosen:e.target.value,owner:active.id})}>
         <option value="">Pair with…</option>{options.map(d=><option key={d.id} value={d.id}>{d.chain} · V{d.role} {distances.get(d.id)}</option>)}
       </select>}
+    <a href={(us?'?market=properties':'?tap=cohort')+(highlight?'&highlight='+encodeURIComponent(highlight):'')} target="_blank" rel="noreferrer">All ↗</a>
+      <button type="button" title="Save reference PNG" disabled={!metric} onClick={()=>void exportChart('png')}>PNG</button>
+      {exportError&&<small role="alert">Export unavailable</small>}
     </div>
     {input&&<TapModel key={active.candidateId} input={input} onChange={()=>refresh(n=>n+1)}/>}
     {options.length>1&&<small>{partner?'User-selected pair · unverified':'Choose the partner chain'}</small>}

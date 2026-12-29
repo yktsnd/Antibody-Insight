@@ -1,0 +1,138 @@
+/* Shared visual hierarchy, scoped to workspace controls (including detached panes). */
+.pane-host {
+  --mode-fill:color-mix(in srgb,var(--accent) 15%,var(--surface));
+  --mode-stroke:color-mix(in srgb,var(--accent) 45%,var(--line));
+}
+.pane-host .pane-heading:has(h1) {background:var(--surface); gap:6px; border-radius:0}
+.pane-host .plot-mode-switch .plot-header{margin:0; min-height:34px; padding:3px 8px}
+.pane-host .pane-heading h1 {font-size:14px;letter-spacing:-.015em;align-items:center;gap:5px;line-height:1.3}
+.pane-host .pane-heading h1 small{border:0;padding:0 2px;overflow:hidden;text-overflow:ellipsis;color:var(--secondary);font-weight:500}
+.pane-symbol{flex:none;color:var(--accent);stroke-width:2.1}
+.pane-host .pane-actions{display:flex;gap:2px;padding-left:4px;border-left:1px solid var(--line);align-items:center}
+.pane-host .pane-actions button{color:var(--secondary)}
+.pane-host :is(button,summary,select):not(:disabled){cursor:pointer}
+.pane-host :is(button,summary,select,input,a):focus-visible,.pane-nav button:focus-visible {
+  outline:2px solid var(--accent)!important;outline-offset:-2px;position:relative;z-index:2
+}
+.pane-host .tool-symbol{width:13px;height:13px;vertical-align:-2px;display:inline-block;margin-right:4px;flex:none}
+.pane-host .pane-heading .btn-ghost,.pane-host .view-actions button,.pane-host .plot-extras button{
+  color:var(--secondary);border:0;background:transparent;font-weight:500;white-space:nowrap
+}
+.pane-host .view-actions{display:flex;align-items:center;flex-wrap:wrap;gap:2px}
+.pane-host .view-actions button{padding:3px 5px}
+.pane-host :is(.view-actions,.pane-heading,.strip) button:not(:disabled):hover,
+.pane-host .component-btn:not(:disabled):hover{background:var(--hover);color:var(--accent)}
+.pane-host :is(.strip,.pane-heading,.profile-toolbar,.plot-controls,.candidate-filter-row) :is(select,input:not([type=checkbox])) {
+  border-radius:6px;background-color:var(--subtle);border-color:var(--strong-line);color:var(--ink)
+}
+.pane-host select:enabled:hover{border-color:var(--accent)}
+/* A filled segment chooses a view. One-shot actions never share its track. */
+.pane-host .seg-group:not(.plot-source,.profile-metrics) {
+  padding:2px;gap:1px;background:var(--chrome);border:0;border-radius:7px
+}
+.pane-host .seg-group:not(.plot-source,.profile-metrics) button {
+  font-size:12px;line-height:1.35;border-radius:5px;min-height:22px;
+  padding:2px 7px!important;color:var(--secondary);white-space:nowrap
+}
+.pane-host .seg-group:not(.plot-source,.profile-metrics) button[aria-pressed=true] {
+  color:var(--accent)!important;background:var(--surface)!important;
+  box-shadow:0 1px 3px #1529371c,inset 0 0 0 1px var(--mode-stroke);font-weight:700
+}
+.pane-host .seg-group:not(.plot-source,.profile-metrics) button:not(:disabled):hover{color:var(--accent)!important}
+.pane-host .pane-heading .candidate-mode{flex-shrink:0}
+.pane-host .component-btn[aria-current=true],.pane-host .candidate-summary-btn[aria-current=true]{
+  color:var(--accent);font-weight:650
+}
+.pane-host .component-btn[aria-current=true]{background:var(--mode-fill);border-color:transparent}
+.pane-host .scene-key b{font-weight:550;background:var(--subtle);border-radius:0 4px 4px 0}
+.pane-host .sequence-control-bar,.pane-host .structure-controls{row-gap:4px}
+.pane-host .pane-heading button[aria-pressed=true]:not(.seg-group button),
+.pane-host .strip>button[aria-pressed=true],.pane-host .plot-extras button[aria-expanded=true]{
+  background:var(--mode-fill);color:var(--accent);border-color:var(--mode-stroke)
+}
+/* Navigation uses a baseline rather than a row of boxed options. */
+.pane-host .plot-mode-switch{gap:4px;background:var(--surface)}
+.pane-host .plot-mode-switch .plot-source{
+  background:none;gap:0;border:0;border-radius:0;padding:0;
+  box-shadow:inset 0 -1px var(--line)
+}
+.pane-host .plot-source button,.project-shell .pane-nav button {
+  position:relative;background:transparent!important;border-color:transparent;border-radius:0;
+  color:var(--secondary);font-weight:550;box-shadow:none
+}
+.pane-host .plot-source button{padding:4px 2px!important;font-size:13px;min-height:27px}
+.pane-host .plot-source button[aria-pressed=true],.project-shell .pane-nav button[aria-pressed=true]{
+  color:var(--accent)!important;font-weight:700;box-shadow:none
+}
+.pane-host .plot-source button[aria-pressed=true]::after,.project-shell .pane-nav button[aria-pressed=true]::after{
+  content:"";position:absolute;bottom:0;left:10%;width:80%;height:3px;border-radius:3px 3px 0 0;background:var(--accent)
+}
+.project-shell .pane-nav button[aria-pressed=true]::after{top:0;bottom:auto;border-radius:0 0 3px 3px}
+.pane-host .plot-source button:enabled:hover{background:var(--hover)!important}
+.pane-host .plot-mode-switch .plot-controls{justify-content:flex-start;gap:5px;padding:0 8px}
+.pane-host .plot-mode-switch .plot-controls select:first-of-type{margin-left:auto}
+.pane-host .plot-mode-switch .plot-controls select{padding:3px 4px;min-width:0;max-width:44%}
+.pane-host .plot-mode-switch .plot-controls:has(select+select) select{flex:0 1 auto;max-width:38%}
+/* The selected metric has a distinct value, tint and baseline. */
+.pane-host .dna-quick,.pane-host .tap-five{gap:4px}
+.pane-host :is(.dna-quick,.tap-five,.profile-metrics) button{
+  position:relative;border:0;border-radius:6px;color:var(--secondary);background:var(--subtle)!important;
+  font-size:11.5px;line-height:1.25;padding:4px 2px!important;font-weight:550;box-shadow:none
+}
+.pane-host :is(.dna-quick,.tap-five) button :is(b,strong){font-variant-numeric:tabular-nums}
+.pane-host .dna-quick button b,.pane-host .tap-five button strong{
+  display:block;font-size:14px;font-weight:680;line-height:1.35;color:var(--ink)
+}
+.pane-host :is(.dna-quick,.tap-five,.profile-metrics) button:enabled:hover{background:var(--hover)!important;color:var(--accent)!important}
+.pane-host :is(.dna-quick,.tap-five,.profile-metrics) button[aria-pressed=true]{
+  background:var(--mode-fill)!important;color:var(--accent)!important;
+  box-shadow:inset 0 -3px var(--accent);font-weight:700
+}
+.pane-host :is(.dna-quick,.tap-five) button[aria-pressed=true] :is(b,strong){color:var(--accent)}
+.pane-host .profile-metrics{padding:0;gap:4px;background:transparent;border:0}
+.pane-host .profile-metrics button{font-size:12px;padding:4px 9px!important;min-height:28px}
+.pane-host .plot-mode-body .plot-extras{background:var(--surface);border-bottom:0;margin-bottom:0}
+.pane-host .plot-mode-body .plot-extras button{font-size:12px}
+.pane-host .plot-mode-body .plot-extras button:first-child{color:var(--accent)}
+@media(max-width:800px){
+  .pane-host .pane-heading:has(h1){gap:3px;flex-wrap:wrap}
+  .pane-host .pane-heading h1{font-size:13px}
+  .pane-host .pane-heading .tool-symbol{display:none}
+  .pane-host .pane-heading .seg-group button{padding:2px 5px!important}
+  .pane-host .pane-heading .pane-actions{padding-left:2px;gap:0}
+  .pane-host .seg-group:not(.plot-source,.profile-metrics) button,.pane-host .view-actions button{min-height:30px}
+  .pane-host .plot-source button{min-height:36px;font-size:13px}
+  .pane-host .plot-mode-switch .plot-controls select{min-height:32px}
+  .pane-host .plot-mode-switch{gap:6px}
+  .pane-host .plot-source button:disabled{opacity:.5}
+  .pane-host .dna-quick button,.pane-host .tap-five button{min-height:44px}
+}
+@media(max-width:430px){
+  .pane-host .pane-heading .candidate-mode{order:5;flex-basis:100%;display:flex}
+  .pane-host .candidate-mode button{flex:1}
+}
+
+
+/* A short split pane must scroll rather than crop toolbar hit targets. */
+#sequences .sequence-control-bar,#sequences .domain-strip {flex:none}
+#sequences .sequence-control-bar .chemistry-picker{margin:0;order:0}
+#sequences .sequence-control-bar .chemistry-picker select{max-width:138px}
+#sequences #sequenceBody{min-height:62px}
+#sequences.pane-section{overflow-y:auto}
+#sequences .sequence-detail-bar .seg-group button{padding-inline:5px!important}
+.pane-host .pane-heading .pane-actions button{min-width:23px}
+.project-shell .pane-nav button[aria-pressed=true]{border-color:transparent}
+@container(max-width:520px){
+  #sequences .sequence-control-bar .chemistry-picker{order:5}
+  #sequences .pane-heading h1{flex:1 1 110px}
+  #sequences .pane-heading h1 small{display:none}
+  #sequences .pane-heading .pane-actions{margin-left:auto}
+}
+
+@container(max-width:580px){
+  .candidate-table thead{position:sticky;top:0;z-index:3;background:var(--surface)}
+  .candidate-table thead th{position:static}
+}
+.pane-host .reference-plots .strip>a{white-space:nowrap;font-weight:550}
+.pane-host .reference-plots .strip button[title="Save reference PNG"]{border:none;background:transparent;color:var(--secondary);padding:3px}
+.project-shell .pane-nav button[aria-pressed=true]{border:1px solid transparent!important}

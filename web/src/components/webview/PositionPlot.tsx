@@ -122,13 +122,13 @@ export function PositionPlot({colors,project,active,other,structural,metric,widt
   return <section className="pane-section pos-profile" id="plots">
     <div className="profile-toolbar">
       <div className="seg-group profile-metrics" role="group" aria-label="Profile metric">
-        {(dna?types.slice(0,2):types).map(t=><button type="button" key={t} aria-pressed={t===field} onClick={()=>setMetric(t)}>{t}</button>)}
+        {(dna?types.slice(0,2):types).map(t=><button type="button" key={t} title={'Plot '+t+' by position'} aria-pressed={t===field} onClick={()=>setMetric(t)}>{t}</button>)}
         {dna&&<select aria-label="More DNA metrics" value={types.indexOf(field)>1?field:''} onChange={e=>setMetric(e.target.value)}>
           <option value="" disabled>More</option>
           {types.slice(2).map(t=><option key={t}>{t}</option>)}
         </select>}
       </div>
-      {windowed&&<select aria-label="Window" title="Window" value={size} onChange={e=>setWidth(+e.target.value)}>
+      {windowed&&<select aria-label="Window" title={"Sliding window in "+unit} value={size} onChange={e=>setWidth(+e.target.value)}>
         {[1,3,5,9,11,15,17,18,21,25,31,51,101].filter(w=>w!==18||field==='%MinMax').map(w=><option key={w} value={w}>{w} {unit}</option>)}</select>}
       <PaneActions id="plots" isMaximized={maximized} onToggleMaximize={maximize} onExport={download} exportLabel="Download profile CSV" disabled={!plotted}/>
     </div>

@@ -3,6 +3,7 @@ import App from './App.tsx';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { initializeNumberingEngine } from './domain/sequenceTools';
 import './index.css';
+import './workspace-controls.css';
 
 const rootNode = document.getElementById('root');
 if (!rootNode) throw new Error('Application root is missing.');

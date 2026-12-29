@@ -1,3 +1,4 @@
+import {ListTree, Columns3} from 'lucide-react';
 import {metricText} from '../../domain/metricDisplay';
 import {visibleCandidateCsv} from '../../domain/visibleCandidateCsv';
 import {sourceNames} from '../../domain/comparisonRows';
@@ -107,6 +108,24 @@ export const AntibodiesPane: React.FC<AntibodiesPaneProps> = ({
   onOpenCandidateDetails,
   onToggleMaximize,
 }) => {
+  const listRef=React.useRef<HTMLDivElement>(null);
+  React.useLayoutEffect(()=>{
+    const list=listRef.current;
+    if(!list)return;
+    // Scroll only the table, leaving the other panes and the user's sort unchanged.
+    const reveal=()=>{
+      const current=list.querySelector('.candidate-summary-btn[aria-current="true"]');
+      if(!current||!list.clientHeight)return;
+      const bounds=list.getBoundingClientRect(),row=current.getBoundingClientRect();
+      const top=bounds.top+(list.querySelector('thead')?.getBoundingClientRect().height??0);
+      if(row.top<top||row.bottom>bounds.bottom)
+        list.scrollTop+=row.top-top-4;
+    };
+    const resize=new ResizeObserver(reveal);
+    resize.observe(list);
+    reveal();
+    return ()=>resize.disconnect();
+  },[selectedCandidateId,showValues,project.candidates]);
   const [expandedValue, setExpandedValue] = useState('');
   const [formats,setFormats]=useState<string[]>([]);
   const [filterText, setFilterText] = useState('');
@@ -270,21 +289,21 @@ export const AntibodiesPane: React.FC<AntibodiesPaneProps> = ({
   return (
     <section id="antibodies" className="pane-section" aria-labelledby="antibodiesTitle">
       <div className="pane-heading">
-        <h1 id="antibodiesTitle">
+        <h1 id="antibodiesTitle"><ListTree className="pane-symbol" size={15} aria-hidden="true"/>
           Antibodies <small>{!comparison&&filteredCandidates.length!==project.candidates.length
             ? filteredCandidates.length+'/'+project.candidates.length : project.candidates.length}</small>
         </h1>
-        <button type="button" className="btn-ghost" aria-pressed={showValues}
-          title="Compare candidate values and sources" onClick={()=>setShowValues(!showValues)}>
-          {showValues ? 'Candidates' : 'Values'}
-        </button>
+        <div className="seg-group candidate-mode" role="group" aria-label="Antibody view">
+          <button type="button" aria-pressed={!showValues} title="Show candidates and their chains" onClick={()=>setShowValues(false)}>Candidates</button>
+          <button type="button" aria-pressed={showValues} title="Compare candidate values and sources" onClick={()=>setShowValues(true)}>Values</button>
+        </div>
         {!showValues && <button
           type="button"
           className="btn-ghost"
           onClick={onOpenColumns}
           title="Choose visible table columns"
         >
-          {t('columns')}
+          <Columns3 aria-hidden="true" className="tool-symbol"/>{t('columns')}
         </button>}
         {!showValues && <button type="button" className="btn-ghost" onClick={exportVisibleCsv}
           title="Export filtered candidates and visible columns as CSV" aria-label="Export visible candidates as CSV">
@@ -356,7 +375,7 @@ export const AntibodiesPane: React.FC<AntibodiesPaneProps> = ({
         )}
       </div>
 
-      <div id="candidates">
+      <div id="candidates" ref={listRef}>
         <table key={JSON.stringify(visibleMetrics)} className="candidate-table" aria-label="Antibody candidates">
           <thead>
             <tr>

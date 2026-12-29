@@ -1,3 +1,4 @@
+import {AlignLeft, WrapText} from 'lucide-react';
 import {cai,type Host} from '../../domain/codonReadout';
 import {GcReadout} from './GcReadout';
 import {gcWindow} from '../../domain/gcDisplay';
@@ -662,7 +663,7 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
       onKeyDown={handleSectionKeyDown}
     >
       <div className="pane-heading">
-        <h1 id="sequencesTitle">
+        <h1 id="sequencesTitle"><AlignLeft className="pane-symbol" size={15} aria-hidden="true"/>
           Sequences{' '}
           <small>
             {queryTrackName} · {component.label} ({component.sequence.length})
@@ -679,12 +680,11 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
         <button type="button" className="btn-ghost" title="Export the active sequence only" onClick={handleSaveSvg}>
           SVG
         </button>
-        <button onClick={()=>setWrap(!wrap)} aria-pressed={wrap}>Wrap</button>
+        <button onClick={()=>setWrap(!wrap)} title="Wrap sequence lines" aria-pressed={wrap}><WrapText className="tool-symbol" aria-hidden="true"/>Wrap</button>
         <PaneActions id="sequences" isMaximized={isMaximized} onToggleMaximize={onToggleMaximize}
           onExport={handleSaveFasta} exportLabel="Save active sequence FASTA" disabled={!component.sequence} />
       </div>
 
-      <ChemistryPicker view={chemistryView} jump={onChangePosition}/>
       {/* Primary Sequence Mode & Controls Bar */}
       <div className="strip sequence-control-bar">
         <div className="seg-group sequence-mode" role="group" aria-label="Sequence view mode">
@@ -871,6 +871,7 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
           </div>
         )}
 
+        <ChemistryPicker view={chemistryView} jump={onChangePosition}/>
         <div className="seg-group sequence-view-tools">
           {(!isAtlas||domainBands.length>0) && ((component.kind === 'AA' && (component.sequence.length >= 70 || componentFeatures.length > 0)) ||
             (component.kind === 'DNA' && (componentFeatures.length > 0 || restrictionHits.length > 0))) && (

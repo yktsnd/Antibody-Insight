@@ -1,3 +1,4 @@
+import {ChartColumn, SlidersHorizontal} from 'lucide-react';
 import {metricText} from '../../domain/metricDisplay';
 import {sceneColors} from '../../domain/atlasScene';
 import {readInspectionPlot} from '../../domain/workspaceSelection';
@@ -288,29 +289,29 @@ export const PlotsPane: React.FC<PlotsPaneProps> = props => {
   const hasDna=dna||!!a?.active.linkedCodingComponentId;
   return <PlotHeader.Provider value={header}><div className="plot-mode-container">
     <div className="plot-mode-switch">
-      <div className="pane-heading plot-header"><h1 id="plotsTitle">Plots</h1><div ref={setHeader}/></div>
+      <div className="pane-heading plot-header"><h1 id="plotsTitle"><ChartColumn className="pane-symbol" size={15} aria-hidden="true"/>Plots</h1><div ref={setHeader}/></div>
       {a&&<div className="seg-group plot-source" role="group" aria-label="Plot source">
-        <button disabled={!hasDna} aria-pressed={sequence&&dna} onClick={()=>molecule('DNA')}>DNA</button>
-        <button disabled={dna&&!a.active.linkedProteinComponentId} aria-pressed={sequence&&!dna} onClick={()=>molecule('AA')}>Protein</button>
-        <button disabled={!protein} aria-pressed={reference||structure} onClick={()=>{if(!structure&&!reference)select('tap')}}>Structure</button>
-        <button disabled={a.locked} aria-pressed={source==='assay'} onClick={()=>select('assay')}>Assay</button>
+        <button title={hasDna?"Show DNA properties":"No linked DNA"} disabled={!hasDna} aria-pressed={sequence&&dna} onClick={()=>molecule('DNA')}>DNA</button>
+        <button title={dna&&!a.active.linkedProteinComponentId?"No linked protein":"Show protein properties"} disabled={dna&&!a.active.linkedProteinComponentId} aria-pressed={sequence&&!dna} onClick={()=>molecule('AA')}>Protein</button>
+        <button title="TAP-2, reference distributions and structure profiles" disabled={!protein} aria-pressed={reference||structure} onClick={()=>{if(!structure&&!reference)select('tap')}}>Structure</button>
+        <button title="Plot assay measurements" disabled={a.locked} aria-pressed={source==='assay'} onClick={()=>select('assay')}>Assay</button>
       </div>}
       {a&&source!=='assay'&&<div className="plot-controls">
         <div className="seg-group" role="group" aria-label="Plot view">
-          <button aria-pressed={summary||reference} onClick={()=>sequence?patch(dna?{dnaSummary:true}:{aaProfile:false}):select('tap')}>Summary</button>
-          <button disabled={!sequence&&!canStructure} aria-pressed={profile} onClick={()=>{
+          <button title={sequence?"Compare whole sequences":"Show reference distributions"} aria-pressed={summary||reference} onClick={()=>sequence?patch(dna?{dnaSummary:true}:{aaProfile:false}):select('tap')}>Summary</button>
+          <button title="Plot values by sequence position" disabled={!sequence&&!canStructure} aria-pressed={profile} onClick={()=>{
             if(sequence)patch(dna?{dnaSummary:false}:{aaProfile:true});
             else {if(dna)props.switchMolecule?.('AA');select('structure')}
           }}>Profile</button>
         </div>
-        {summary&&<select aria-label="Preset" value={preset} onChange={e=>{
+        {summary&&<select aria-label="Preset" title="Change the visible metric cards" value={preset} onChange={e=>{
           const v=e.target.value,metric=presets[v][0];
           patch(dna?{dnaPreset:v,dnaMetric:metric,dnaX:'candidate'}:{aaPreset:v,aaMetric:metric,aaX:'candidate'});
-        }}>{Object.keys(presets).map(v=><option key={v} value={v}>{v==='Overview'?'Preset':v}</option>)}</select>}
-        {reference&&<select aria-label="Preset" value={inspection.distribution.us?'us':'tap'} onChange={e=>update({
+        }}>{Object.keys(presets).map(v=><option key={v} value={v}>{v}</option>)}</select>}
+        {reference&&<select aria-label="Preset" title="Choose a reference distribution" value={inspection.distribution.us?'us':'tap'} onChange={e=>update({
           mode:'reference',prefs:{...p,source:'tap'},distribution:{...inspection.distribution,us:e.target.value==='us',field:'',highlight:''}
         })}><option value="tap">TAP-2</option><option value="us">US properties</option></select>}
-        {dna&&sequence&&(summary||field==='%MinMax')&&<select aria-label="Codon reference" value={species} onChange={e=>patch({species:e.target.value as Host})}>
+        {dna&&sequence&&(summary||field==='%MinMax')&&<select aria-label="Codon reference" title="Reference species for CAI and %MinMax" value={species} onChange={e=>patch({species:e.target.value as Host})}>
           {hosts.map(h=><option key={h}>{h}</option>)}</select>}
 
       </div>}
@@ -1949,19 +1950,19 @@ const MeasurementPlots: React.FC<PlotsPaneProps> = ({
           <button disabled={!!axisSelection||xAxisMode!=='candidate'} aria-pressed={plotStyle==='profile'} onClick={()=>setPlotStyle('profile')}>Profile</button>
         </div>
       </div>}
-      {plotChains&&quickMetrics&&<div className="dna-quick">
+      {plotChains&&quickMetrics&&<div className="dna-quick" role="group" aria-label="Summary metric">
         {quickMetrics.map(metric=>{
           const records=project.measurements.filter(m=>m.metric===metric&&m.kind==='CALC');
           const row=records.find(m=>m.candidateId===selectedCandidateId);
           return <button key={metric} aria-pressed={selectedMetric===metric} disabled={!records.length}
-            title={row?row.conditions+' · '+row.source:'Unavailable for this sequence'} onClick={()=>{
+            title={row?'Plot '+metric+' · '+row.conditions+' · '+row.source:'Unavailable for this sequence'} onClick={()=>{
               onChangeMetric(metric);setSelectedAxis(undefined);setYContextKey('');
               if(xAxisMode===metric)setXAxisMode('candidate');
             }}>{quickLabels[metric]??metric}<b title={row?.unit}>{row?metricText(metric,row.unit,row.value,records.map(r=>r.value))+(row.unit==='%'?'%':''):'—'}</b></button>;
         })}
       </div>}
       <div className="pane-heading plot-extras">
-        {plotChains?<><button type="button" aria-expanded={chartControls} onClick={()=>setChartControls(x=>!x)}>Chart {chartControls?'▴':'▾'}</button>{dnaDetails}</>:<div className="plot-record-count"><small title={[counts.caption, activeYContext?.label].filter(Boolean).join(' · ')}>{axisSelection
+        {plotChains?<><button type="button" title="Change axes and chart type" aria-expanded={chartControls} onClick={()=>setChartControls(x=>!x)}><SlidersHorizontal className="tool-symbol" aria-hidden="true"/>Chart {chartControls?'▴':'▾'}</button>{dnaDetails}</>:<div className="plot-record-count"><small title={[counts.caption, activeYContext?.label].filter(Boolean).join(' · ')}>{axisSelection
             ? `${traceEntries.filter(e=>e.included).length} readings` : counts.caption}</small>
         </div>}
         {!plotChains&&<button

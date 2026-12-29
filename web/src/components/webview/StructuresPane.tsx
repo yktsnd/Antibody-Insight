@@ -1,3 +1,4 @@
+import {Box, RotateCcw, Scan, ScanLine, Crosshair} from 'lucide-react';
 import type {SapTask,SapReply} from '../../domain/sapDisplay.worker';
 import {atlasNumbering,elementColor,residueAtoms} from '../../domain/residueInspection';
 import { atlasRole, contactOptions } from '../../domain/atlasCatalog';
@@ -1101,7 +1102,7 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
   return (
     <section id="structures" className="pane-section" aria-labelledby="structuresTitle">
       <div className="pane-heading">
-        <h1 id="structuresTitle">
+        <h1 id="structuresTitle"><Box className="pane-symbol" size={15} aria-hidden="true"/>
           Structures{' '}
           {!primaryBinding&&<small id="structureIdentity">
             Unbound
@@ -1175,28 +1176,28 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
           <option value="sap" disabled={!analysisMapping}>SAP</option>
         </select>
 
-        <div className="seg-group" role="group" aria-label="Structure tools">
+        <div className="view-actions" role="group" aria-label="Structure tools">
           <button
             type="button"
             onClick={handleFit}
             disabled={!primaryPdbText}
             title="Fit selected chain to viewport"
           >
-            {chainControls ? 'Fit chain' : 'Fit'}
+            <ScanLine className="tool-symbol" aria-hidden="true"/>{chainControls ? 'Fit chain' : 'Fit'}
           </button>
           {chainControls && (
             <button type="button" onClick={handleFitAll} disabled={!primaryPdbText}
-              title="Fit all protein chains in the supplied coordinates">Fit all</button>
+              title="Fit all protein chains in the supplied coordinates"><Scan className="tool-symbol" aria-hidden="true"/>Fit all</button>
           )}
           <button type="button" onClick={handleResetView} disabled={!primaryPdbText}
-            title="Restore the initial orientation and zoom">Reset view</button>
+            title="Restore the initial orientation and zoom"><RotateCcw className="tool-symbol" aria-hidden="true"/>Reset view</button>
           <button
             type="button"
             onClick={handleFocusResidue}
             disabled={!primaryPdbText || (!fixedKey && !(focusedFitRow && movingKey && superposition))}
             title="Zoom to active residue"
           >
-            Focus
+            <Crosshair className="tool-symbol" aria-hidden="true"/>Focus
           </button>
         </div>
       </div>
