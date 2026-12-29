@@ -1,0 +1,57 @@
+{
+  "release": "v2026.12.29.5",
+  "branch": "fix/dna-structure-navigation",
+  "unitTests": 116,
+  "metricChecks": 16,
+  "windows": {
+    "checks": [
+      "1IGT B+A five scores, B+C clears structure values",
+      "C099 DNA 403 to M113 and H:108, unmapped base keeps structure",
+      "DNA translation and triplet selection",
+      "CDR1 assignment on DNA profile",
+      "DNA GC, hamster %MinMax and CAI, linked protein TAP-2",
+      "Abagovomab",
+      "Abrilumab",
+      "Cinrebafusp",
+      "Reference, M51 and saved copy",
+      "Review queue by state and reason",
+      "Decision retained after reload and selection restored",
+      "18 codons and reference restored after reload"
+    ],
+    "errors": []
+  },
+  "edge": [
+    "390x844",
+    "1366x768"
+  ],
+  "checks": [
+    "Compare and Unpair keep the candidate list open",
+    "DNA 403 -> Seq M113 -> PDB H:108 with both structures",
+    "nt 1 -> no residue, structure retained",
+    "unpair and select 404 -> same M113"
+  ],
+  "public": [
+    "390 nt 403 · PDB H:108 · Seq M113 · IMGT 123 (FR4) · B 13.7",
+    "Compared · Seq M113 · PDB H:108 (M) Primary · 7N3H · H",
+    "Compared · 7N3G · H",
+    "390 3D to DNA nt 73 · PDB H:3 · Seq Q3",
+    "1366 nt 403 · PDB H:108 · Seq M113 · IMGT 123 (FR4) · B 13.7",
+    "Compared · Seq M113 · PDB H:108 (M) Primary · 7N3H · H",
+    "Compared · 7N3G · H",
+    "1366 3D to DNA nt 76 · PDB H:4 · Seq L4"
+  ],
+  "local": [
+    "390 nt 403 · PDB H:108 · Seq M113 · IMGT 123 (FR4) · B 13.7",
+    "Compared · Seq M113 · PDB H:108 (M) Primary · 7N3H · H",
+    "Compared · 7N3G · H",
+    "1366 nt 403 · PDB H:108 · Seq M113 · IMGT 123 (FR4) · B 13.7",
+    "Compared · Seq M113 · PDB H:108 (M) Primary · 7N3H · H",
+    "Compared · 7N3G · H"
+  ],
+  "sharedFiles": 41,
+  "zipCRC": true,
+  "sha256": [
+    "4cdfbee2ac9bbebaba5e35a591400ea6ead314cd2a8ddd65561c4a218d450e61  AntibodyInsight-Windows-x64.zip",
+    "44b73743891df8ad227708f8f178d0e31be39b2cc3cfb522ecd349494604305f  AntibodyInsight-TAP2-Local-Web.zip"
+  ]
+}
