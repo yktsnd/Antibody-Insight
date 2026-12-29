@@ -1,3 +1,4 @@
+import {translationTrack,substitution} from '../../domain/translationTrack';
 import {AlignLeft, WrapText} from 'lucide-react';
 import {cai,type Host} from '../../domain/codonReadout';
 import {GcReadout} from './GcReadout';
@@ -469,11 +470,27 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
     return { codingSequence, cai: codingSequence ? cai(codingSequence,species) : null };
   }, [component,species]);
 
-  const dnaCursorMap = useMemo(() => {
-    if (component.kind !== 'DNA') return null;
-    return dnaPosToAaPos(component, position, linkedProtComp?.sequence);
-  }, [component, position, linkedProtComp?.sequence]);
-
+  const codons=useMemo(()=>alignment.tracks.map(t=>translationTrack(t.component,project.components,scheme)),[alignment,project.components,scheme]);
+  const dnaCursorMap=codons[0].get(position);
+  const columns=useMemo(()=>{
+    const map=new Map<number,number>();
+    if(component.kind==='DNA')basePositions.forEach((p,i)=>{if(p)map.set(p,i)});
+    return map;
+  },[basePositions,component.kind]);
+  const changes=useMemo(()=>alignment.tracks.map((track,index)=>{
+    const found=new Map<number,string>();
+    if(!index||!track.unique||!codons[index].size)return found;
+    for(const [pos,left] of codons[0]){
+      const column=columns.get(pos);
+      if(column===undefined)continue;
+      const right=codons[index].get(track.positions[column]??0);
+      if(!right)continue;
+      const change=substitution(left,right,columns,track.positions);
+      if(change)found.set(column,change);
+    }
+    return found;
+  }),[alignment,codons,columns]);
+  const activeChange=changes.length===2?changes[1].get(columns.get(position)??-1):undefined;
   const activeAaCodon = useMemo(() => {
     if (component.kind !== 'AA' || !codingComp) return undefined;
     const dnaPos = aaPosToDnaPos(codingComp, position, component.sequence);
@@ -516,23 +533,34 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
     const target = container.querySelector<HTMLElement>(gapFocus === null
       ? `[data-pos="${position}"]` : `[data-column="${gapFocus + 1}"]`);
     if (!target) return;
-    const cRect = container.getBoundingClientRect();
-    const tRect = target.getBoundingClientRect();
-    if (tRect.top < cRect.top + 28) {
-      container.scrollTop -= cRect.top + 36 - tRect.top;
-    } else if (tRect.bottom > cRect.bottom - 12) {
-      container.scrollTop += tRect.bottom - (cRect.bottom - 16);
-    }
-    const rowBlocks = target.closest<HTMLElement>('.aln-blocks');
-    if (rowBlocks) {
-      const bRect = rowBlocks.getBoundingClientRect();
-      if (tRect.left < bRect.left + 8) {
-        rowBlocks.scrollLeft -= bRect.left + 16 - tRect.left;
-      } else if (tRect.right > bRect.right - 8) {
-        rowBlocks.scrollLeft += tRect.right - (bRect.right - 16);
+    const reveal=()=>{
+      const cRect = container.getBoundingClientRect();
+      const tRect = target.getBoundingClientRect();
+      if(component.kind==='DNA'&&codons[0].has(position)){
+        const top=target.querySelector('.aln-res')?.getBoundingClientRect().top??tRect.top;
+        const start=Math.max(tRect.top,top-Math.max(0,cRect.height-(tRect.bottom-top)-3));
+        if(start<cRect.top||tRect.bottom>cRect.bottom)container.scrollTop+=start-cRect.top-1;
+      }else if (tRect.top < cRect.top + 28) {
+        container.scrollTop -= cRect.top + 36 - tRect.top;
+      } else if (tRect.bottom > cRect.bottom - 12) {
+        container.scrollTop += tRect.bottom - (cRect.bottom - 16);
       }
-    }
-  }, [position, component.id, alignment, gapFocus, zoomChunk,wrap]);
+      const rowBlocks = target.closest<HTMLElement>('.aln-blocks');
+      if (rowBlocks) {
+        const bRect = rowBlocks.getBoundingClientRect();
+        if (tRect.left < bRect.left + 8) {
+          rowBlocks.scrollLeft -= bRect.left + 16 - tRect.left;
+        } else if (tRect.right > bRect.right - 8) {
+          rowBlocks.scrollLeft += tRect.right - (bRect.right - 16);
+        }
+      }
+    };
+    reveal();
+    if(component.kind!=='DNA')return;
+    const observer=new ResizeObserver(reveal);
+    observer.observe(container);
+    return ()=>observer.disconnect();
+  }, [position, component.id, alignment, gapFocus, zoomChunk,wrap,codons]);
 
   const stepDiff = (dir: -1 | 1) => {
     if (!alignment.diffColumns.size) return;
@@ -598,16 +626,24 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
   const sequenceRows = useMemo(() => {
     const seq = component.sequence.toUpperCase();
     const rows: Array<{ column: number; startPos: number | string; chars: string[] }> = [];
-    for (let column = 0; column < basePositions.length; column += rowSize) {
-      const positions = basePositions.slice(column, column + rowSize);
+    for (let column = 0; column < basePositions.length;) {
+      let end=Math.min(column+rowSize,basePositions.length);
+      // Keep the active codon intact at a line break.
+      while(end>column+1&&end<basePositions.length){
+        const c=codons[0].get(basePositions[end]??0);
+        if(!c||c!==codons[0].get(basePositions[end-1]??0))break;
+        end--;
+      }
+      const positions = basePositions.slice(column,end);
       rows.push({
         column,
         startPos: positions.find(p => p !== null) ?? '–',
         chars: positions.map(p => p === null ? '-' : seq[p - 1]),
       });
+      column=end;
     }
     return rows;
-  }, [component.sequence, basePositions, rowSize]);
+  }, [component.sequence, basePositions, rowSize,codons]);
 
   const queryTrackName = trackNames.get(component.id) ?? 'Query';
   const compareTrackName = trackNames.get(activeCompare?.id ?? '') ?? 'Ref';
@@ -1060,7 +1096,8 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
           {dnaCursorMap ? (
             <span className="font-mono">
               · {dnaCursorMap.codon}→{dnaCursorMap.aa}
-              {dnaCursorMap.aaPos}
+              {dnaCursorMap.aaPos}{dnaCursorMap.region&&' · '+dnaCursorMap.region}
+              {activeChange&&' · '+activeChange}
             </span>
           ) : activeFeature ? (
             <span>· {activeFeature.label}</span>
@@ -1078,6 +1115,8 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
             </span>
           )}
 
+          {showDomains&&!!(componentFeatures.length||restrictionHits.length)&&<details className="dna-sites">
+            <summary>Features</summary>
           {showDomains && componentFeatures.length > 0 && (
             <div className="seg-group" role="group" aria-label="DNA features">
               {componentFeatures.map((f) => {
@@ -1115,6 +1154,7 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
             </div>
           )}
 
+          </details>}
           {linkedProtComp && onJumpToLinkedProtein && (
             <button
               type="button"
@@ -1389,6 +1429,32 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
         <div className="aln-grid">
           {sequenceRows.map((row) => {
             const blocks = [{ offset: 0, chars: row.chars }];
+            const end=row.column+row.chars.length;
+            const shown=codons.map((map,i)=>map.size>0&&alignment.tracks[i].positions.slice(row.column,end).some(p=>map.has(p??0)));
+            const translationCell=(i:number,col:number)=>{
+              if(!shown[i])return null;
+              const track=alignment.tracks[i],map=codons[i];
+              const residue=(n:number)=>map.get(track.positions[n]??0);
+              const c=residue(col);
+              if(!c||col>row.column&&residue(col-1)===c)return <span className="aa-spacer"/>;
+              let stop=col+1;
+              while(stop<end&&residue(stop)===c)stop++;
+              const span=stop-col;
+              const selected=i===0?c===dnaCursorMap:track.unique&&c===residue(columns.get(position)??-1);
+              const change=changes[i|| (changes.length===2?1:0)].get(col);
+              const label=[c.codon+' → '+c.aa+c.aaPos,c.region,'nt '+c.positions.join(', '),change,c.reverse?'reverse':''].filter(Boolean).join(' · ');
+              const target=track.positions[col]!;
+              return <span className="aa-spacer"><button type="button" className="translation-cell"
+                data-region={c.region} data-change={change} data-aa={c.aaPos} data-track={i}
+                style={{width:'calc('+span+' * var(--sequence-cell-width) - 1px)'}}
+                aria-label={label} title={label} aria-pressed={selected}
+                disabled={i>0&&!onSelectComponent}
+                onClick={()=>{setGapFocus(null);if(i)onSelectComponent?.(track.component.id,target);else onChangePosition(target)}}>
+                {change&&span===3&&<i aria-hidden="true">{change==='Missense'?'≠':'='}</i>}
+                {c.aa}{span>1&&<small>{c.aaPos}</small>}
+              </button></span>;
+            };
+            const gutter=(i:number)=>shown[i]?<div className="aa-gutter">AA {codons[i].values().next().value?.reverse?'←':'→'}</div>:null;
             return (
               <div key={row.column} className="aln-row">
                 {/* Left Track Label Gutter */}
@@ -1400,8 +1466,9 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
                     <span className="truncate sequence-long-name">{queryTrackName}</span>
                     <span className="truncate sequence-short-name">{shortTrackNames.get(component.id) ?? queryTrackName}</span>
                   </div>
-                  {secondaryTracks.map((track) => (
-                    <button
+                  {gutter(0)}
+                  {secondaryTracks.map((track,i) => (
+                    <React.Fragment key={track.comp.id}><button
                       key={track.comp.id}
                       type="button"
                       className="aln-track-label is-ref is-clickable"
@@ -1414,7 +1481,7 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
                       <span className="swatch" style={{ background: track.color }} />
                       <span className="truncate sequence-long-name">{track.candLabel}</span>
                       <span className="truncate sequence-short-name">{shortTrackNames.get(track.comp.id) ?? track.candLabel}</span>
-                    </button>
+                    </button>{gutter(i+1)}</React.Fragment>
                   ))}
                 </div>
 
@@ -1512,6 +1579,7 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
                             {/* Primary Sequence Cell */}
                             <button
                               type="button"
+                              data-triplet={dnaCursorMap&&codons[0].get(pos)===dnaCursorMap?true:undefined}
                               data-sequence-cell={pos || undefined}
                               className={`aln-res ${aaCls} ${isDiff ? 'is-diff' : ''} ${inRange ? 'is-range-selected' : ''} ${
                                 isMotif ? 'is-motif' : ''
@@ -1535,8 +1603,9 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
                               {isDiff && <span className="sequence-diff-dot" aria-hidden="true" />}
                             </button>
 
+                            {translationCell(0,column)}
                             {/* Compared / Stacked Reference Tracks */}
-                            {secondaryTracks.map((track) => {
+                            {secondaryTracks.map((track,i) => {
                               const trackPos = track.positions[column];
                               const mappedCh = trackPos === null ? '-' : track.comp.sequence[trackPos - 1].toUpperCase();
                               const isTrackDiff = mappedCh !== ch;
@@ -1545,7 +1614,7 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
                               else if (isTrackDiff && !pos) detail = ' · insertion';
                               else if (isTrackDiff && track.unique) detail = ` · Δ ${mappedCh}→${ch}`;
                               return (
-                                <button
+                                <React.Fragment key={track.comp.id}><button
                                   key={track.comp.id}
                                   type="button"
                                   className={`aln-ref ${isTrackDiff ? 'is-diff' : ''}`}
@@ -1554,9 +1623,9 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
                                   disabled={trackPos === null || !onSelectComponent}
                                   onClick={() => trackPos !== null && onSelectComponent?.(track.comp.id, trackPos)}
                                 >
-                                  {isTrackDiff || trackPos === null ? mappedCh : '·'}
+                                  {component.kind==='DNA'||isTrackDiff || trackPos === null ? mappedCh : '·'}
                                   {isTrackDiff && <span className="sequence-diff-dot" aria-hidden="true" />}
-                                </button>
+                                </button>{translationCell(i+1,column)}</React.Fragment>
                               );
                             })}
                           </div>

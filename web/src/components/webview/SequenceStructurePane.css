@@ -334,3 +334,32 @@
 #structures .structure-controls select[aria-label="Active structure chain"] {
   max-width: min(220px, 100%);
 }
+
+.aa-gutter,.aa-spacer{display:block;height:24px;flex:none;position:relative}
+.aa-gutter{color:var(--secondary);font-size:10px;text-align:right;line-height:21px}
+#sequences .translation-cell{
+  display:flex;align-items:center;justify-content:center;gap:2px;
+  position:absolute;inset:0 auto auto 0;z-index:1;height:22px;min-height:0;
+  padding:0!important;border:0;border-radius:3px;font:600 12px/1 Consolas,monospace;
+  color:var(--secondary);background:var(--chrome);white-space:nowrap;overflow:hidden
+}
+#sequences .translation-cell[data-region^="FR"]{background:var(--framework);color:var(--ink)}
+#sequences .translation-cell[data-region^="CDR"]{background:var(--cdr);color:var(--cdr-text);border-top:2px solid var(--cdr-text)!important}
+#sequences .translation-cell small{font:500 11px/1 Consolas,monospace}
+#sequences .translation-cell i{font:700 12px/1 sans-serif}
+#sequences .translation-cell[data-change="Missense"]{box-shadow:inset 0 -3px #ee9630}
+#sequences .translation-cell[data-change="Synonymous"]{box-shadow:inset 0 -3px #429add}
+#sequences .translation-cell:is(:hover,[aria-pressed=true]){outline:2px solid var(--accent);outline-offset:0;z-index:2}
+#sequences .aln-res[data-triplet=true]:not([aria-pressed=true]){background:var(--mode-fill)!important;color:var(--accent)!important}
+#sequences .aln-col:has(.translation-cell[data-region])>.aln-res{border-left:1px solid var(--strong-line)!important}
+
+#sequences .dna-sites summary{color:var(--accent);cursor:pointer}
+#sequences .dna-sites[open]{flex-basis:100%;max-height:86px;overflow:auto}
+#sequences .dna-sites .seg-group{display:flex;flex-wrap:wrap}
+#sequences #dnaFeatureStrip{flex:none}
+#sequences .aln-col:has(.aa-spacer) .aln-ref{color:var(--ink)}
+@media(min-width:800px){
+  #sequences:has(#dnaFeatureStrip) .sequence-control-bar .sequence-target-select{width:128px}
+  #sequences:has(#dnaFeatureStrip) .sequence-control-bar{column-gap:3px}
+  #sequences:has(#dnaFeatureStrip) .sequence-control-bar .seg-group button{padding-inline:4px!important}
+}
