@@ -55,3 +55,9 @@
 }
 .pos-profile .profile-cursor details { cursor:pointer; }
 .pos-profile .profile-cursor details[open] { margin-top:18px; width:100%; }
+
+.pos-profile .profile-regions{display:flex;gap:2px;align-items:center;overflow-x:auto;padding:2px 5px;flex:none}
+.pos-profile .profile-regions small{font-size:10px;color:var(--secondary);margin-right:3px}
+.pos-profile .profile-regions button{flex:1;min-width:32px;min-height:24px;font-size:11px;padding:2px 3px;background:var(--framework);color:var(--ink);border:0}
+.pos-profile .profile-regions button[data-cdr=true]{background:var(--cdr);color:var(--cdr-text)}
+.pos-profile .profile-regions button[aria-pressed=true]{box-shadow:inset 0 -3px var(--accent);font-weight:700}

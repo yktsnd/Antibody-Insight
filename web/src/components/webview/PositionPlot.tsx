@@ -1,3 +1,4 @@
+import {profileRegions} from '../../domain/translationTrack';
 import './PositionPlot.css';
 import React,{useEffect,useMemo,useRef,useState} from 'react';
 import Plotly from 'plotly.js-basic-dist-min';
@@ -41,10 +42,10 @@ function CdsTrack({component,range,position}:{component:SequenceComponent;range:
 }
 
 type Trace={id:string;name:string;values:Series;error?:string};
-type Props={colors:string[];project:ProjectDataset;active:SequenceComponent;other?:SequenceComponent;structural:boolean;
+type Props={scheme:import('../../domain/webviewTypes').NumberingScheme;colors:string[];project:ProjectDataset;active:SequenceComponent;other?:SequenceComponent;structural:boolean;
   metric:string;width:number;host:Host;setMetric:(s:string)=>void;setWidth:(n:number)=>void;
   position:number;move:(pos:number)=>void;captureRef:React.Ref<PanelCapture>;maximize:()=>void;maximized:boolean};
-export function PositionPlot({colors,project,active,other,structural,metric,width,host,setMetric,setWidth,position,move,captureRef,maximize,maximized}:Props){
+export function PositionPlot({scheme,colors,project,active,other,structural,metric,width,host,setMetric,setWidth,position,move,captureRef,maximize,maximized}:Props){
   const dna=active.kind==='DNA';
   const types=structural?['Static SAP','SASA','B-factor']:dna?['GC%','%MinMax','Ambiguity','Run length']:['Hydropathy','Charge'];
   const field=types.includes(metric)?metric:types[0];
@@ -52,6 +53,9 @@ export function PositionPlot({colors,project,active,other,structural,metric,widt
   const unit=field==='%MinMax'?'codons':dna?'nt':'aa';
   const size=windowed?width:1;
   const inputs=useMemo(()=>({project,active,other,structural,field,size,host}),[project,active,other,structural,field,size,host]);
+  const regions=useMemo(()=>[active,...(other&&other.id!==active.id&&other.kind===active.kind?[other]:[])]
+    .map(c=>profileRegions(project,c,scheme)),[active,other,project,scheme]);
+  const bands=regions[0].spans;
   const [out,show]=useState<{inputs:typeof inputs;rows:Trace[]}>();
   const rows=out?.inputs===inputs?out.rows:undefined;
   const [range,setRange]=useState<[number,number]>([.5,active.sequence.length+.5]);
@@ -81,7 +85,7 @@ export function PositionPlot({colors,project,active,other,structural,metric,widt
 
     const data:Plotly.Data[]=rows.map((r,i)=>({
       type:'scatter',mode:'lines',name:r.name,y:r.values as number[],x0:1,dx:1,connectgaps:false,
-      line:{color:colors[i],width:1.8,dash:i===0?'solid':'dash'},hovertemplate:'%{x} · %{y:.4g}<extra></extra>'}));
+      line:{color:colors[i],width:1.8,dash:i===0?'solid':'dash'},text:regions[i].labels,hovertemplate:'%{x} %{text} · %{y:.4g}<extra></extra>'}));
     const color=getComputedStyle(el).color;
     const layout:Partial<Plotly.Layout>={margin:graphMargin,paper_bgcolor:'transparent',plot_bgcolor:'transparent',
       showlegend:false,font:{color,size:11},hovermode:'x',dragmode:'zoom',
@@ -108,14 +112,17 @@ export function PositionPlot({colors,project,active,other,structural,metric,widt
     const resize=new ResizeObserver(()=>{if(el.clientWidth&&el.clientHeight)void Plotly.Plots.resize(el)});
     resize.observe(el);
     return ()=>{live=false;resize.disconnect();Plotly.purge(el)};
-  },[rows,plotted,active,field,dna,colors[0],colors[1]]);
+  },[regions,rows,plotted,active,field,dna,colors[0],colors[1]]);
   useEffect(()=>{
-    if(chart.current&&plotted)void Plotly.relayout(chart.current,{shapes:[{type:'line',xref:'x',yref:'paper',x0:position,x1:position,y0:0,y1:1,line:{color:'#b783ed',dash:'dot',width:2}}]});
-  },[rows,position,plotted,colors[0],colors[1]]);
+    if(chart.current&&plotted)void Plotly.relayout(chart.current,{shapes:[...bands.map((b):Partial<Plotly.Shape>=>({
+      type:'rect',xref:'x',yref:'paper',x0:b.start-.5,x1:b.end+.5,y0:0,y1:1,
+      fillcolor:b.name.startsWith('CDR')?'rgba(223,87,148,.20)':'rgba(110,148,194,.09)',layer:'below',line:{width:0}
+    })),{type:'line',xref:'x',yref:'paper',x0:position,x1:position,y0:0,y1:1,line:{color:'#b783ed',dash:'dot',width:2}}]});
+  },[regions,rows,position,plotted,colors[0],colors[1]]);
   React.useImperativeHandle(captureRef,()=>async()=>({caption,png:plotted&&chart.current?await Plotly.toImage(chart.current,{format:'png',width:900,height:450}):undefined}));
   function download(){
-    const lines=[['component','label','position','axis','metric','window','window_unit','reference','value']];
-    for(const r of rows??[])r.values.forEach((v,i)=>lines.push([r.id,r.name,String(i+1),dna?'nt':'aa',field,windowed?String(size):'',windowed?unit:'',field==='%MinMax'?'Kazusa · '+host:'',v==null?'':String(v)]));
+    const lines=[['component','label','position','axis','metric','window','window_unit','reference','value','scheme','region']];
+    for(const [t,r] of (rows??[]).entries())r.values.forEach((v,i)=>lines.push([r.id,r.name,String(i+1),dna?'nt':'aa',field,windowed?String(size):'',windowed?unit:'',field==='%MinMax'?'Kazusa · '+host:'',v==null?'':String(v),scheme.toUpperCase(),regions[t].labels[i]??'']));
     saveLocalText('profile.csv','\uFEFF'+lines.map(row=>row.map(csvCell).join(',')).join('\r\n'),'text/csv');
   }
   const marker=(position-range[0])/(range[1]-range[0]);
@@ -132,11 +139,18 @@ export function PositionPlot({colors,project,active,other,structural,metric,widt
         {[1,3,5,9,11,15,17,18,21,25,31,51,101].filter(w=>w!==18||field==='%MinMax').map(w=><option key={w} value={w}>{w} {unit}</option>)}</select>}
       <PaneActions id="plots" isMaximized={maximized} onToggleMaximize={maximize} onExport={download} exportLabel="Download profile CSV" disabled={!plotted}/>
     </div>
-    <div className="profile-key">{rows?.map((r,i)=><span key={r.id} title={r.id}><b style={{color:colors[i]}}>{i===0?'━':'╍'}</b> {r.name} · {r.error??(r.values[position-1]==null?'—':Number(r.values[position-1]!.toFixed(3)))}</span>)??'Loading…'}</div>
+    <div className="profile-key">{rows?.map((r,i)=><span key={r.id} title={r.id}><b style={{color:colors[i]}}>{i===0?'━':'╍'}</b> {r.name} {regions[i].labels[position-1]} · {r.error??(r.values[position-1]==null?'—':Number(r.values[position-1]!.toFixed(3)))}</span>)??'Loading…'}</div>
+    {plotted&&bands.length>0&&<div className="profile-regions" role="group" aria-label="Active sequence regions">
+      <small>{scheme.toUpperCase()}</small>
+      {bands.map(b=><button type="button" key={b.start} data-cdr={b.name.startsWith('CDR')}
+        aria-pressed={position>=b.start&&position<=b.end}
+        title={active.label+' · '+b.name+' · '+b.start+'–'+b.end+(dna?' nt':' aa')}
+        onClick={()=>move(Math.floor((b.start+b.end)/2))}>{b.name}</button>)}
+    </div>}
     <div ref={chart} className="profile-graph"/>
     <div className="profile-key profile-cursor" style={{marginLeft:graphMargin.l,marginRight:graphMargin.r,justifyContent:marker>.5?'start':'end'}}>
       <span style={{left:`clamp(30px, ${marker*100}%, 100% - 30px)`}}>{marker<0?'← ':''}{position} {dna?'nt':'aa'}{marker>1?' →':''}</span>
-      <details><summary>Method</summary><small>{{'GC%':'IUPAC fractional GC · ends clipped or wrapped for circular DNA','%MinMax':'Kazusa · complete CDS windows · stop excluded · even windows use the right center (10 of 18)',Hydropathy:'Mean Kyte–Doolittle',Charge:'Mean charge at pH 7.4 (e)','Static SAP':'Static SAP · selected chain only',SASA:'Solvent-accessible area (Å²) · first model · 1.4 Å probe','B-factor':'Deposited Cα B column · meaning depends on source',Ambiguity:'1 = non-ACGT', 'Run length':'Identical consecutive bases (nt)'}[field]}</small></details>
+      <details><summary>Method</summary><small>{bands.length>0&&"Shading follows the active sequence. Region at the center position, windows may cross boundaries. " }{{'GC%':'IUPAC fractional GC · ends clipped or wrapped for circular DNA','%MinMax':'Kazusa · complete CDS windows · stop excluded · even windows use the right center (10 of 18)',Hydropathy:'Mean Kyte–Doolittle',Charge:'Mean charge at pH 7.4 (e)','Static SAP':'Static SAP · selected chain only',SASA:'Solvent-accessible area (Å²) · first model · 1.4 Å probe','B-factor':'Deposited Cα B column · meaning depends on source',Ambiguity:'1 = non-ACGT', 'Run length':'Identical consecutive bases (nt)'}[field]}</small></details>
     </div>
     {dna&&plotted&&<CdsTrack component={active} range={range} position={position}/>}
   </section>

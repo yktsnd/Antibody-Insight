@@ -60,11 +60,20 @@ def verify(executable, fixtures, output):
                 checks.append("1IGT B+A five scores, B+C clears structure values")
                 page.goto(origin+"?example=compare")
                 page.locator('.component-btn').filter(has_text="pTT5 HC construct").last.click()
+                translated = page.locator('.translation-cell[data-track="0"][data-aa="27"]').first
+                translated.click()
+                assert "ATC → I27" in translated.get_attribute("title")
+                assert translated.get_attribute("data-change") == "Missense"
+                assert page.locator('[data-triplet=true]').count() == 3
+                checks.append("DNA translation and triplet selection")
                 field = page.get_by_role("group", name="Profile metric", exact=True)
                 field.wait_for()
                 assert field.get_by_text("GC%", exact=True).get_attribute("aria-pressed") == "true"
                 assert page.get_by_label("Window", exact=True).input_value() == "25"
                 field.get_by_text("%MinMax", exact=True).click()
+                region = page.locator('.profile-regions button[aria-pressed=true]')
+                assert region.inner_text() == 'CDR1'
+                checks.append("CDR1 assignment on DNA profile")
                 width = page.get_by_label("Window", exact=True)
                 assert width.input_value() == "18"
                 page.get_by_label("Codon reference").select_option("Chinese hamster")

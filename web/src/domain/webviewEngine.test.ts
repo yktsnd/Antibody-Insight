@@ -1,3 +1,4 @@
+import {translationTrack,substitution,profileRegions} from './translationTrack';
 import './measurementPlotTrace.checks';
 import './comparisonEvidence.test';
 import './receiptReview.test';
@@ -398,6 +399,14 @@ test('FASTA, GenBank, DNA frame and circular restriction boundaries reject unsup
       translationVerified: true, translationTable: 1,
     }],
   };
+  const track=translationTrack(reverseCds,[],'imgt');
+  assert.deepEqual(track.get(11)?.positions,[12,11,10]);
+  assert.deepEqual(track.get(7)?.positions,[9,8,7]);
+  assert.equal(track.size,6);
+  assert.equal(translationTrack({...reverseCds,features:[]},[],'imgt').size,0);
+  const shifted=translationTrack({...reverseCds,features:[{...reverseCds.features[0],codonStart:2,verifiedTranslation:'WL'}]},[],'imgt');
+  assert.deepEqual(shifted.get(3)?.positions,[8,7,3]);
+  assert.equal(shifted.has(12),false);
   assert.equal(getCodingSequence(reverseCds), 'ATGGCTTAA');
   assert.equal(getCodingSequence({
     ...reverseCds,
@@ -725,4 +734,34 @@ test('structure metrics only use matching residue pairs shared by every optimal 
   assert.deepEqual(aligned('CAG','CTG'),[[1,'1'],[3,'3']]);
   assert.deepEqual(aligned('AAA','AA'),[]);
   assert.deepEqual(aligned('AA','AA'),[[1,'1'],[2,'2']]);
+});
+
+test('translation tracks classify complete pairs and leave gaps unclassified',()=>{
+  const project=createPublicMaturationProject();
+  const [left,right]=['c099-h-dna','c098-h-dna'].map(id=>translationTrack(project.components.find(c=>c.id===id)!,project.components,'imgt'));
+  const a=left.get(146)!,b=right.get(146)!;
+  assert.deepEqual([a.aa,a.aaPos,a.region,b.aa],['I',27,'CDR1','F']);
+  assert.ok(left.get(145)===a&&left.get(147)===a&&!left.has(1));
+  const index=new Map([[145,0],[146,1],[147,2]]);
+  assert.equal(substitution(a,b,index,b.positions),'Missense');
+  assert.equal(substitution(a,b,index,[145,null,147]),'');
+  assert.equal(substitution(a,{...a,codon:'ATT'},index,a.positions),'Synonymous');
+  assert.equal(substitution(a,a,index,a.positions),'');
+});
+
+test('profile bands follow the selected numbering and original CDS positions',()=>{
+  const project=createPublicMaturationProject();
+  const dna=project.components.find(c=>c.id==='c099-h-dna')!;
+  const protein=project.components.find(c=>c.id===dna.linkedProteinComponentId)!;
+  for(const scheme of ['imgt','kabat'] as const){
+    const aa=profileRegions(project,protein,scheme);
+    const nt=profileRegions(project,dna,scheme);
+    assert.deepEqual(aa.spans.map(s=>s.name),['FR1','CDR1','FR2','CDR2','FR3','CDR3','FR4']);
+    assert.equal(nt.labels[0],'');
+    assert.deepEqual(nt.labels.slice(144,147),Array(3).fill(aa.labels[26]));
+    for(const span of aa.spans){
+      assert.equal(span.name,numberAntibodySequence(protein.sequence,protein.chainRole,scheme)[span.start-1].region);
+      assert.equal(span.name,aa.labels[span.end-1]);
+    }
+  }
 });

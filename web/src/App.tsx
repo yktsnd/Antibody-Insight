@@ -1859,7 +1859,7 @@ function Workbench({pair,open,back,reset}:{reset?:()=>void;pair?:ProjectDataset;
           {isVisible('plots') && (
             <div className={currentPane === 'plots' ? "workspace-slot current" : "workspace-slot"} style={{ gridColumn: maximizedPane ? '1' : '1', gridRow: maximizedPane ? '1' : '3', minWidth: 0, minHeight: 0, display: 'flex' }}>
               <PaneFrame id="plots" theme={theme} onMessage={setStatusMessage} onCandidate={handleSelectCandidate}>
-                <PlotsPane
+                <PlotsPane scheme={scheme}
                   switchMolecule={kind=>kind==='DNA'?handleJumpToLinkedDna(position):handleJumpToLinkedProtein(position)}
                   onPickComponent={id=>{if(coordinateChain)pickMarker(id);else{
                     const component=project.components.find(c=>c.id===id);

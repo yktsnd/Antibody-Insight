@@ -42,6 +42,7 @@ import type { PlotView } from '../../domain/workspaceSelection';
 import { canUseLogScale, issueDescription, shouldSuggestLogY, valueIssue, type PlotIssue } from '../../domain/plotValueState';
 
 interface PlotsPaneProps {
+  scheme?:import('../../domain/webviewTypes').NumberingScheme;
   switchMolecule?:(kind:'DNA'|'AA')=>void;
   quickMetrics?:string[];
   dnaDetails?:React.ReactNode;
@@ -320,7 +321,7 @@ export const PlotsPane: React.FC<PlotsPaneProps> = props => {
       <MeasurementPlots {...props} plotChains={false} captureRef={measurementCapture}/>
     </div>}
     {profile&&a&&<div className="plot-mode-body">
-      <PositionPlot colors={colors} project={props.project} active={a.active} other={props.other} structural={structure}
+      <PositionPlot scheme={props.scheme??'imgt'} colors={colors} project={props.project} active={a.active} other={props.other} structural={structure}
         metric={field} width={width} host={species} position={props.position??1} move={pos=>props.move?.(pos)}
         setMetric={v=>patch(structure?{structureField:v}:dna?{dnaField:v}:{aaField:v})}
         setWidth={v=>patch({[widthKey]:v})} captureRef={capture} maximize={props.onToggleMaximize} maximized={props.isMaximized}/>
