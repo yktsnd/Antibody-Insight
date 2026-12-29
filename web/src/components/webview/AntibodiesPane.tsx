@@ -1,3 +1,5 @@
+import './CandidateList.css';
+import {BookOpen, Calculator, FlaskConical, FileInput, ArrowLeftRight} from 'lucide-react';
 import {ListTree, Columns3} from 'lucide-react';
 import {metricText} from '../../domain/metricDisplay';
 import {visibleCandidateCsv} from '../../domain/visibleCandidateCsv';
@@ -129,23 +131,21 @@ export const AntibodiesPane: React.FC<AntibodiesPaneProps> = ({
   const [expandedValue, setExpandedValue] = useState('');
   const [formats,setFormats]=useState<string[]>([]);
   const [filterText, setFilterText] = useState('');
-  const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>(() => {
-    const init: Record<string, boolean> = {};
-    const expandAll = project.candidates.length <= 3;
-    for (const c of project.candidates) {
-      init[c.id] = expandAll || c.id === selectedCandidateId;
-    }
-    return init;
-  });
+  // Manual disclosure is independent of the active candidate.
+  const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
+  const [allMetrics,setAllMetrics] = useState(false);
   const [requestedSortCol, setSortCol] = useState('candidate');
   const sortBlocks = useMemo(() => measurementSortBlocks(project.measurements), [project.measurements]);
   const sortCol = sortBlocks.has(requestedSortCol) ? 'candidate' : requestedSortCol;
   const [sortAsc, setSortAsc] = useState(true);
 
   useEffect(() => {
-    setExpandedIds((prev) =>
-      prev[selectedCandidateId] ? prev : { ...prev, [selectedCandidateId]: true }
-    );
+    setExpandedIds(prev => {
+      if (!(selectedCandidateId in prev)) return prev;
+      const next = { ...prev };
+      delete next[selectedCandidateId];
+      return next;
+    });
   }, [selectedCandidateId]);
 
   const measurementGroups = useMemo(() => {
@@ -250,6 +250,11 @@ export const AntibodiesPane: React.FC<AntibodiesPaneProps> = ({
   const current = options.find(key => presets[key].length && presets[key].length === visibleMetrics.length &&
     presets[key].every((metric, index) => visibleMetrics[index] === metric));
 
+  const allExpanded = filteredCandidates.every(c => expandedIds[c.id] ?? (c.id === selectedCandidateId));
+  const tableMetrics = allMetrics || visibleMetrics.length <= 1 ? visibleMetrics :
+    [visibleMetrics.includes(sortCol) ? sortCol : visibleMetrics[0]];
+
+  // Compact display does not change the configured export columns.
   function exportTable() {
     const provenance = (id:string,metric:string)=>{
       const rows=measurementGroups.get(JSON.stringify([id,metric]))??[];
@@ -300,13 +305,13 @@ export const AntibodiesPane: React.FC<AntibodiesPaneProps> = ({
         {!showValues && <button
           type="button"
           className="btn-ghost"
-          onClick={onOpenColumns}
+          onClick={()=>{setAllMetrics(true);onOpenColumns()}}
           title="Choose visible table columns"
         >
           <Columns3 aria-hidden="true" className="tool-symbol"/>{t('columns')}
         </button>}
         {!showValues && <button type="button" className="btn-ghost" onClick={exportVisibleCsv}
-          title="Export filtered candidates and visible columns as CSV" aria-label="Export visible candidates as CSV">
+          title="Export filtered candidates and all configured columns as CSV" aria-label="Export visible candidates as CSV">
           CSV
         </button>}
         <PaneActions id="antibodies" isMaximized={isMaximized} onToggleMaximize={onToggleMaximize}
@@ -325,6 +330,7 @@ export const AntibodiesPane: React.FC<AntibodiesPaneProps> = ({
               setSortCol('candidate');
               setSortAsc(true);
             }
+            setAllMetrics(true);
             onPreset(columns);
           }}>
           <option value="" disabled>{t('custom')}</option>
@@ -348,35 +354,17 @@ export const AntibodiesPane: React.FC<AntibodiesPaneProps> = ({
           <button
             type="button"
             className="btn-ghost text-[11px] !px-1.5"
-            title={
-              filteredCandidates.every(
-                (c) => expandedIds[c.id] ?? (project.candidates.length <= 3 || c.id === selectedCandidateId)
-              )
-                ? 'Collapse to active candidate'
-                : 'Expand all candidates'
-            }
-            onClick={() => {
-              const allExpanded = filteredCandidates.every(
-                (c) => expandedIds[c.id] ?? (project.candidates.length <= 3 || c.id === selectedCandidateId)
-              );
-              const next: Record<string, boolean> = {};
-              for (const c of project.candidates) {
-                next[c.id] = allExpanded ? c.id === selectedCandidateId : true;
-              }
-              setExpandedIds(next);
-            }}
+            title={allExpanded ? 'Collapse to active candidate' : 'Expand all candidates'}
+            onClick={() => setExpandedIds(allExpanded ? {} :
+              Object.fromEntries(filteredCandidates.map(c=>[c.id,true])))}
           >
-            {filteredCandidates.every(
-              (c) => expandedIds[c.id] ?? (project.candidates.length <= 3 || c.id === selectedCandidateId)
-            )
-              ? 'Collapse'
-              : 'Expand'}
+            {allExpanded ? 'Collapse' : 'Expand'}
           </button>
         )}
       </div>
 
       <div id="candidates" ref={listRef}>
-        <table key={JSON.stringify(visibleMetrics)} className="candidate-table" aria-label="Antibody candidates">
+        <table className="candidate-table candidate-list" data-primary={tableMetrics.length===1} aria-label="Antibody candidates">
           <thead>
             <tr>
               <th>
@@ -392,8 +380,13 @@ export const AntibodiesPane: React.FC<AntibodiesPaneProps> = ({
                   <option value="candidate">Name</option>
                   {visibleMetrics.map(m=><option key={m} value={m} disabled={sortBlocks.has(m)}>{shortMetricHeader(m)}</option>)}
                 </select>}
+                {visibleMetrics.length>1 && <button type="button" className="btn-ghost metric-toggle"
+                  aria-pressed={allMetrics} title={allMetrics ? 'Show primary metric' : 'Show all chosen columns'}
+                  onClick={()=>setAllMetrics(!allMetrics)}>
+                  {allMetrics ? 'Primary only' : 'All metrics ('+visibleMetrics.length+')'}
+                </button>}
               </th>
-              {visibleMetrics.map((metric) => {
+              {tableMetrics.map((metric) => {
                 const glossary = getMetricGlossaryEntry(metric);
                 const reason = sortBlocks.get(metric);
                 return (
@@ -417,7 +410,7 @@ export const AntibodiesPane: React.FC<AntibodiesPaneProps> = ({
               const isCandSelected = cand.id === selectedCandidateId;
               const expanded =
                 expandedIds[cand.id] ??
-                (project.candidates.length <= 3 || isCandSelected);
+                isCandSelected;
               const comps = componentsByCandidate.get(cand.id) ?? [];
               const current=comps.find(c=>c.id===scene?.selected.get(cand.id));
               const compatible=(c:SequenceComponent)=>scene?.observed?compatibleChain(scene.active,c):!!scene&&areComponentsComparable(scene.active,c);
@@ -441,7 +434,7 @@ export const AntibodiesPane: React.FC<AntibodiesPaneProps> = ({
                           onClick={() =>
                             setExpandedIds((prev) => ({
                               ...prev,
-                              [cand.id]: !(prev[cand.id] ?? (project.candidates.length <= 3 || isCandSelected)),
+                              [cand.id]: !(prev[cand.id] ?? isCandSelected),
                             }))
                           }
                         >
@@ -459,17 +452,22 @@ export const AntibodiesPane: React.FC<AntibodiesPaneProps> = ({
                           }}
                           onClick={event => {
                             if (event.shiftKey) return onCompareCandidate(cand.id);
-                            setExpandedIds((prev) => ({ ...prev, [cand.id]: true }));
+                            if (isCandSelected && !expanded) setExpandedIds(prev=>({...prev,[cand.id]:true}));
                             onSelectCandidate(cand.id);
                           }}
                         >
                           <span className="swatch" style={{ background: swatch }} />
-                          <span className="truncate">{cand.label}</span>{cand.format&&<small title={cand.format} className="truncate opacity-70">{formatTags(cand.format).join(" · ")}</small>}
+                          <span className="candidate-identity">
+                            <span className="truncate">{cand.label}</span>
+                            <small className="truncate" title={cand.format}>
+                              {[...(cand.format ? formatTags(cand.format) : []), comps.length + (comps.length===1?' sequence':' sequences')].join(' · ')}
+                            </small>
+                          </span>
                         </button>
                         {!isCandSelected && <button type="button" className="compare-trigger"
                           aria-label={`Compare with ${cand.label}`} aria-pressed={compareCandidateId === cand.id}
                           title="Compare with active chain · Shift+click candidate"
-                          onClick={() => onCompareCandidate(cand.id)}>Compare</button>}
+                          onClick={() => onCompareCandidate(cand.id)}><ArrowLeftRight size={14} aria-hidden="true"/><span>Compare</span></button>}
                       </div>
                       <button
                         type="button"
@@ -485,12 +483,14 @@ export const AntibodiesPane: React.FC<AntibodiesPaneProps> = ({
                     {scene&&current&&project.candidates.length>1&&<div className="chain-actions">
                       <button type="button" disabled={isCandSelected||!compatible(current)}
                         aria-pressed={!!shown} aria-label={(shown?'Hide ':'Show ')+cand.label}
-                        onClick={()=>scene.toggle(current.id)}>{shown?<Eye size={14}/>:<EyeOff size={14}/>}{isCandSelected?'Selected':shown?'Hide':'Show'}</button>
+                        onClick={()=>scene.toggle(current.id)}>{shown?<Eye size={14}/>:<EyeOff size={14}/>}{!isCandSelected&&(shown?'Hide':'Show')}</button>
+                      {expanded&&<>
                       <select aria-label={'Chain for '+cand.label} value={current.id} onChange={e=>scene.change(e.target.value)}>
                         {comps.filter(c=>c.kind==='AA'&&project.structures.some(b=>b.componentId===c.id)).map(c=><option key={c.id} value={c.id} disabled={!!shown&&!isCandSelected&&!compatible(c)}>
                           {scene.observed?project.structures.find(b=>b.componentId===c.id)?.chain+' · '+c.label.replace(/ · .$/,''):shortComponentLabel(c.label)}</option>)}
                       </select>
                       <button type="button" aria-label={'Solo '+cand.label} onClick={()=>scene.solo(current.id)}>Solo</button>
+                      </>}
                     </div>}
                     {expanded && (
                       <div className="component-list">
@@ -519,7 +519,7 @@ export const AntibodiesPane: React.FC<AntibodiesPaneProps> = ({
                     )}
                   </td>
 
-                  {visibleMetrics.map((metric) => {
+                  {tableMetrics.map((metric) => {
                     const key = JSON.stringify([cand.id, metric]);
                     const summary = summaryByCandidateMetric.get(key);
                     if (summary === undefined) {
@@ -541,6 +541,7 @@ export const AntibodiesPane: React.FC<AntibodiesPaneProps> = ({
                       );
                     }
                     const obs = rows[0];
+                    const SourceIcon = {REF:BookOpen,CALC:Calculator,EXP:FlaskConical,EXT:FileInput}[obs.kind];
                     const tap = findComparableTapDistribution(tapReference ?? null, metric, rows);
                     const verdict = tap && classifyTapValue(tapValues.get(tap) ?? [], summary.mean);
                     const isOutlier = verdict && verdict.zone !== 'normal';
@@ -567,8 +568,8 @@ export const AntibodiesPane: React.FC<AntibodiesPaneProps> = ({
                             {isOutlier ? '!' : ''}P{verdict.percentile}
                           </span>
                         )}
-                        <button type="button" className={`provenance ${obs.kind}`} title={sourceNames[obs.kind]}
-                          aria-expanded={expandedValue===key} onClick={()=>setExpandedValue(expandedValue===key?'':key)}>{obs.kind}</button>
+                        <button type="button" className={`provenance ${obs.kind}`} title={sourceNames[obs.kind]} aria-label={sourceNames[obs.kind]}
+                          aria-expanded={expandedValue===key} onClick={()=>setExpandedValue(expandedValue===key?'':key)}><SourceIcon size={13} aria-hidden="true"/></button>
                         {expandedValue===key&&<small className="metric-context">{sourceNames[obs.kind]} · {details}</small>}
                       </td>
                     );

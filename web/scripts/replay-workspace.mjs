@@ -131,6 +131,7 @@ try {
     await ready('F');
     await pick('c099');
     await ready('I');
+    if(!await page.getByLabel('Fit last residue').isVisible())await page.locator('#fitSummary').click();
     const first = page.getByLabel('Fit first residue');
     const last = page.getByLabel('Fit last residue');
     await first.fill('10');
@@ -251,6 +252,7 @@ try {
       await select(i);
       await readout.filter({hasText:'PDB H:'+key+' · Seq'}).waitFor();
     }
+    if(!await page.getByLabel('Fit last residue').isVisible())await page.locator('#fitSummary').click();
     await page.getByLabel('Fit last residue').fill('59');
     await page.locator('#fitSummary').filter({hasText:'50 pairs'}).waitFor();
     await menu(/^Bookmarks/);
@@ -267,6 +269,7 @@ try {
     await page.reload();
     await saved();
     await fit.filter({hasText:'50 pairs'}).waitFor();
+    if(!await page.getByLabel('Fit last residue').isVisible())await page.locator('#fitSummary').click();
     assert.equal(await page.getByLabel('Fit last residue').inputValue(),'59');
     await page.locator('#structureContext').filter({hasText:'PDB H:82A · Seq N83'})
       .filter({hasText:'Compared · Seq N83 · PDB H:82A (N)'}).waitFor();
@@ -592,6 +595,7 @@ try {
     await page.locator('#fitSummary').filter({hasText:'51 pairs'}).waitFor();
     await page.locator('.wv-footer').filter({hasText:'H:27 (I)'}).waitFor();
     await checkCard(page,menu,'pair');
+    if(!await page.getByLabel('Fit last residue').isVisible())await page.locator('#fitSummary').click();
     await page.getByLabel('Fit last residue').fill('59');
     await page.locator('#fitSummary').filter({hasText:'50 pairs'}).waitFor();
     await menu('Open JSON…');

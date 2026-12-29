@@ -136,3 +136,22 @@
 .pane-host .reference-plots .strip>a{white-space:nowrap;font-weight:550}
 .pane-host .reference-plots .strip button[title="Save reference PNG"]{border:none;background:transparent;color:var(--secondary);padding:3px}
 .project-shell .pane-nav button[aria-pressed=true]{border:1px solid transparent!important}
+
+.wv-shell button:is(.mobile-actions,.mobile-context){display:none}
+@media(max-width:767px){
+ .wv-shell .wv-header[data-expanded]{display:flex;flex-wrap:wrap;height:auto;gap:5px;padding:5px 8px}
+ .wv-shell .wv-header[data-expanded]>.examples-link{order:-3}
+ .wv-shell .wv-header[data-expanded]>button.project-pill{order:-2;flex:1 1 0;min-width:0;width:auto;max-width:none}
+ .wv-shell .wv-header[data-expanded]>button.project-pill small{display:none}
+ .wv-shell .wv-header[data-expanded]>button.mobile-actions{display:flex;order:-1;min-height:32px;min-width:36px;justify-content:center}
+ .wv-shell .wv-header[data-expanded=false]>:is(button:not(.project-pill,.mobile-actions),.wv-nav,.wv-tabs,a.brand){display:none}
+ .wv-shell .wv-header[data-expanded=true]>.project-pill{flex-basis:calc(100% - 135px)!important}
+ .wv-shell .wv-footer button.mobile-context{display:flex;width:100%;min-height:30px;gap:8px;align-items:center;justify-content:space-between}
+ .mobile-context .context-tag{min-width:0;overflow:hidden}
+ .mobile-context .context-tag span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ .mobile-context code{white-space:nowrap;color:var(--accent);font-size:11px}
+ .wv-shell .wv-footer[data-expanded=false]>:is(#activeContext,small,button:not(.mobile-context)),.wv-shell .wv-footer #status:empty{display:none}
+ .wv-shell .wv-footer[data-expanded=true]{flex-wrap:wrap}
+}
+.pane-host .plot-extras{flex-wrap:wrap}
+.pane-host .plot-record-count small{font-size:12px;color:var(--secondary)}

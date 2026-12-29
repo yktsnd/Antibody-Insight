@@ -332,6 +332,8 @@ function Workbench({pair,open,back,reset}:{reset?:()=>void;pair?:ProjectDataset;
 
   const workspaceRef = useRef<HTMLElement | null>(null);
   const openJsonInputRef = useRef<HTMLInputElement | null>(null);
+  const [actionsOpen,setActionsOpen]=useState(false);
+  const [contextOpen,setContextOpen]=useState(false);
   const menuWrapRef = useRef<HTMLDivElement | null>(null);
 
   // Close header menu on outside click or Escape
@@ -1418,7 +1420,8 @@ function Workbench({pair,open,back,reset}:{reset?:()=>void;pair?:ProjectDataset;
         backup={saveSnapshot}/>}
       {isDraggingFile && <div className="wv-drop-overlay">Drop FASTA / GB / .dna / PDB / CSV / XLSX / JSON</div>}
       {/* Header Chrome Matching WebView */}
-      <header className="wv-header">
+      <header className="wv-header" data-expanded={actionsOpen} onKeyDown={e=>{if(e.key==='Escape')setActionsOpen(false)}}>
+        <button className="mobile-actions" aria-label="More workspace actions" aria-expanded={actionsOpen} onClick={()=>setActionsOpen(v=>!v)}>{actionsOpen?'×':'•••'}</button>
         {!readOnly&&recovery&&<Recovery mode={recovery} onClose={()=>setRecovery(undefined)} key={'review-'+projectGeneration} project={project} ready={storage==='saved'} onCopy={copy=>void openSeparate(()=>addProject('local-new',copy))}/>}
         <a href="?" className="brand" title="All structure examples"><img className="brand-mark" src={import.meta.env.BASE_URL+"antibody-insight.svg"} width="23" height="23" alt="" />Antibody Insight</a>
         <a href="?" className="examples-link">Examples</a>
@@ -2113,7 +2116,12 @@ function Workbench({pair,open,back,reset}:{reset?:()=>void;pair?:ProjectDataset;
       )}
 
       {/* Footer */}
-      <footer className="wv-footer">
+      <footer className="wv-footer" data-expanded={contextOpen}>
+        <button className="mobile-context" aria-label="Selection and save details" aria-expanded={contextOpen} onClick={()=>setContextOpen(v=>!v)}>
+          {candidateTag(activeComponent,t('active'))}
+          <code>{activeComponent.sequence[position-1]}{activeComponent.sequence.length?position:''} {activeNumbered&&scheme.toUpperCase()+' '+activeNumbered.schemePos+' '+activeNumbered.region}</code>
+          {contextOpen?'▾':'▴'}
+        </button>
         <div id="activeContext">
           {candidateTag(activeComponent, t('active'))}
           {compareComponent && <><small>↔</small>{candidateTag(compareComponent, t('compare'))}</>}

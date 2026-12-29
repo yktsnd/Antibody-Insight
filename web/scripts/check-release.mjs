@@ -29,7 +29,9 @@ await a.waitForTimeout(1200);
 await a.screenshot({path:output+'/public-'+dir.split('/').pop()+'.png'});
 const box=await a.getByRole('group',{name:'Antibody regions'}).boundingBox();
 console.log(box);assert(box.width>250&&box.x+box.width<=390);
+await a.getByRole('button',{name:'More workspace actions'}).click();
 assert.equal(await a.getByRole('button',{name:'Edit copy'}).count(),1);
+await a.getByRole('button',{name:'More workspace actions'}).click();
 const hits=await a.locator('#numberingPanel .region-tab').evaluateAll(els=>els.map(el=>{
  const r=el.getBoundingClientRect();
  return el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
@@ -44,7 +46,7 @@ await shot('desktop-structure');
 assert.ok(histogram.y+histogram.height<=panel.y+panel.height+1,JSON.stringify({histogram,panel}));
 assert.equal(await a.getByText(/SAP, contacts and 3D differences unavailable/).count(),0);
 checks.push('1366x768 histogram and structure mapping');
-const overlay=a.locator('button[title^="Superpose "]');
+const overlay=a.locator('button[title^="Superpose "],button[aria-label="Hide overlay"]');
 assert.equal(await overlay.getAttribute('aria-pressed'),'true');
 await overlay.click();assert.equal(await overlay.getAttribute('aria-pressed'),'false');
 await overlay.click();

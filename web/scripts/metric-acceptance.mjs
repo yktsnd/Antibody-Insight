@@ -51,6 +51,7 @@ try {
         await check('REF expands only its own record',async()=>{
           const refs=page.locator('td[data-metric*="IC50"] button.provenance.REF');
           await refs.first().waitFor();
+          await act(page.getByRole('button',{name:'All metrics'}));
           assert.equal(await refs.count(),2);
           const count=await page.locator('.candidate-row').first().locator('td[data-metric]:visible').count();
           assert.equal(count,6);
@@ -66,6 +67,7 @@ try {
           return context;
         });
         await check('DNA GC denominators',async()=>{
+          await act(page.getByRole('button',{name:/Toggle chains for C098/}));
           await act(page.getByRole('button',{name:/pTT5 HC construct/}).first());
           await pane('Sequences');
           const full=page.getByRole('button',{name:/Full GC/});

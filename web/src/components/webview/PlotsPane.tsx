@@ -1963,7 +1963,7 @@ const MeasurementPlots: React.FC<PlotsPaneProps> = ({
         })}
       </div>}
       <div className="pane-heading plot-extras">
-        {plotChains?<><button type="button" title="Change axes and chart type" aria-expanded={chartControls} onClick={()=>setChartControls(x=>!x)}><SlidersHorizontal className="tool-symbol" aria-hidden="true"/>Chart {chartControls?'▴':'▾'}</button>{dnaDetails}</>:<div className="plot-record-count"><small title={[counts.caption, activeYContext?.label].filter(Boolean).join(' · ')}>{axisSelection
+        <button type="button" title="Change axes and chart type" aria-expanded={chartControls} onClick={()=>setChartControls(x=>!x)}><SlidersHorizontal className="tool-symbol" aria-hidden="true"/>Chart {chartControls?'▴':'▾'}</button>{plotChains?dnaDetails:<div className="plot-record-count">{!chartControls&&<strong>{canLogX&&logX?'Log X ':''}{canLogY&&logY?'Log Y ':''}</strong>}<small title={[counts.caption, activeYContext?.label].filter(Boolean).join(' · ')}>{axisSelection
             ? `${traceEntries.filter(e=>e.included).length} readings` : counts.caption}</small>
         </div>}
         {!plotChains&&<button
@@ -2002,7 +2002,7 @@ const MeasurementPlots: React.FC<PlotsPaneProps> = ({
           Use installed version · {replacement}
         </button>}
       </div>}
-      <div className="strip !mb-1" style={plotChains&&!chartControls?{display:"none"}:undefined}>
+      <div className="strip !mb-1" style={!chartControls?{display:"none"}:undefined}>
         <select
           id="metric"
           aria-label="Y-axis metric"
@@ -2321,7 +2321,7 @@ const MeasurementPlots: React.FC<PlotsPaneProps> = ({
       ) : null}
 
       {exportError && <div role="alert" className="plot-export-error">{exportError}</div>}
-      {dragCandidate && (!plotChains||chartControls) && <div className="plot-drag-row">
+      {dragCandidate && chartControls && <div className="plot-drag-row">
         <button type="button" draggable
           onDragStart={event => startCandidateDrag(event, dragCandidate.id)}
           onClick={() => onSelectCandidate(dragCandidate.id)}

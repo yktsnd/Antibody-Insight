@@ -11,6 +11,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { getCandidatePalette } from './AntibodiesPane';
 import { PaneActions } from './PaneActions';
 import './SequenceStructurePane.css';
+import './QuietSequences.css';
 import { alignSequences, mappedPosition } from '../../domain/alignment';
 import { SequenceComparisonEvidence } from './ComparisonEvidence';
 import {
@@ -184,6 +185,7 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
   );
   const [searchText, setSearchText] = useState('');
   const [showIdentityTable, setShowIdentityTable] = useState(false);
+  const [showSequenceTools, setShowSequenceTools] = useState(false);
   const [showComparisonEvidence, setShowComparisonEvidence] = useState(false);
   const [showProperties, setShowProperties] = useState(false);
   const [showRisks, setShowRisks] = useState(false);
@@ -832,21 +834,6 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
             {alignment.error && <small role="status">{alignment.error}</small>}
             {uncertain && <small className="sequence-uncertain" role="status">Ambiguous alignment</small>}
             {gapFocus !== null && <small role="status">Base gap</small>}
-            {activeCompare && <button type="button" aria-label="Sequence comparison evidence"
-              aria-expanded={showComparisonEvidence} onClick={() => setShowComparisonEvidence(v => !v)}>
-              {component.sequence.toUpperCase() === activeCompare.sequence.toUpperCase()
-                ? 'Full record equal' : 'Full record differs'}
-            </button>}
-            {alignment.method && (
-              <details className="sequence-alignment-info">
-                <summary title="Alignment method and uncertainty" aria-label="Alignment method">ⓘ</summary>
-                <div>{alignment.method}{uncertain ? ' · Multiple optimal paths' : ''}{gapFocus !== null ? ' · Base gap' : ''}
-                  <p>{isAtlas || (activeCompare && atlasComponentIds.has(activeCompare.id))
-                    ? 'Coordinate sequences use pairwise alignment (+2 match, −1 mismatch, −5 gap open, −1 extend). IMGT/Kabat annotations do not alter the fit.'
-                    : 'Shared domains use chain and scheme positions. Unnumbered spans use independent global pairs to the first row (+2 match, −1 mismatch, −5 gap open, −1 extend).'}</p>
-                </div>
-              </details>
-            )}
             {alignment.diffColumns.size > 0 && (
               <div className="seg-group sequence-diff-step" title="Different columns, including insertions and deletions">
                 <button
@@ -925,62 +912,89 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
               Regions
             </button>
           )}
-          {component.kind === 'AA' && component.sequence.length >= 70 && (!isAtlas || numbered.some(r => r.region !== 'Unassigned')) && (
-            <button
-              type="button"
-              aria-pressed={showRisks}
-              onClick={() => setShowRisks((p) => !p)}
-              title="Flag chemical instability motifs (deamidation NG/NS, isomerization DG, N-glycosylation, unpaired Cys)"
-            >
-              Risk{liabilityHits.length > 0 ? ` ${liabilityHits.length}` : ''}
-            </button>
-          )}
-          {effectiveViewMode === 'align' && activeCompare && component.kind === 'AA' && (
-            <button
-              type="button"
-              aria-pressed={showIdentityTable}
-              onClick={() => setShowIdentityTable((p) => !p)}
-              title="Region-by-region % sequence identity breakdown"
-            >
-              % ID
-            </button>
-          )}
-          <button
-            type="button"
-            aria-pressed={showProperties}
-            onClick={() => setShowProperties((p) => !p)}
-            title={
-              component.kind === 'AA'
-                ? 'Calculated molecular weight, isoelectric point (pI), net charge, and hydrophobicity'
-                : 'Calculate DNA primer annealing melting temperature (Tm)'
-            }
-          >
-            Props
+          <button type="button" className="sequence-tools-toggle"
+            title="Sequence tools and details"
+            aria-controls="sequenceTools" aria-expanded={showSequenceTools}
+            onClick={() => setShowSequenceTools(open => !open)}>
+            More <span aria-hidden="true">{showSequenceTools ? '▴' : '▾'}</span>
           </button>
-          {component.kind === 'DNA' && (
+        </div>
+        <div id="sequenceTools" hidden={!showSequenceTools}>
+          <div className="seg-group">
+            {component.kind === 'AA' && component.sequence.length >= 70 && (!isAtlas || numbered.some(r => r.region !== 'Unassigned')) && (
+              <button
+                type="button"
+                aria-pressed={showRisks}
+                onClick={() => setShowRisks((p) => !p)}
+                title="Flag chemical instability motifs (deamidation NG/NS, isomerization DG, N-glycosylation, unpaired Cys)"
+              >
+                Risk{liabilityHits.length > 0 ? ` ${liabilityHits.length}` : ''}
+              </button>
+            )}
+            {effectiveViewMode === 'align' && activeCompare && component.kind === 'AA' && (
+              <button
+                type="button"
+                aria-pressed={showIdentityTable}
+                onClick={() => setShowIdentityTable((p) => !p)}
+                title="Region-by-region % sequence identity breakdown"
+              >
+                % ID
+              </button>
+            )}
             <button
               type="button"
-              aria-pressed={showMap}
-              onClick={() => setShowMap((p) => !p)}
-              title="Circular/linear plasmid feature map and restriction cut sites"
+              aria-pressed={showProperties}
+              onClick={() => setShowProperties((p) => !p)}
+              title={
+                component.kind === 'AA'
+                  ? 'Calculated molecular weight, isoelectric point (pI), net charge, and hydrophobicity'
+                  : 'Calculate DNA primer annealing melting temperature (Tm)'
+              }
             >
-              Map
+              Props
             </button>
-          )}
-        </div>
-        <details className="sequence-identity-details">
-          <summary aria-label="Full sequence and candidate identities">Names</summary>
-          <div>
-            <strong>Active</strong>
-            <span>{candidateLabel(component)} · {component.label}</span>
-            <small>{component.candidateId} · {component.id}</small>
-            {activeCompare && <>
-              <strong>Compare</strong>
-              <span>{candidateLabel(activeCompare)} · {activeCompare.label}</span>
-              <small>{activeCompare.candidateId} · {activeCompare.id}</small>
-            </>}
+            {component.kind === 'DNA' && (
+              <button
+                type="button"
+                aria-pressed={showMap}
+                onClick={() => setShowMap((p) => !p)}
+                title="Circular/linear plasmid feature map and restriction cut sites"
+              >
+                Map
+              </button>
+            )}
           </div>
-        </details>
+          {effectiveViewMode === 'align' && <>
+            {activeCompare && <button type="button" aria-label="Sequence comparison evidence"
+              aria-expanded={showComparisonEvidence} onClick={() => setShowComparisonEvidence(v => !v)}>
+              {component.sequence.toUpperCase() === activeCompare.sequence.toUpperCase()
+                ? 'Full record equal' : 'Full record differs'}
+            </button>}
+            {alignment.method && (
+              <details className="sequence-alignment-info">
+                <summary title="Alignment method and uncertainty" aria-label="Alignment method">ⓘ</summary>
+                <div>{alignment.method}{uncertain ? ' · Multiple optimal paths' : ''}{gapFocus !== null ? ' · Base gap' : ''}
+                  <p>{isAtlas || (activeCompare && atlasComponentIds.has(activeCompare.id))
+                    ? 'Coordinate sequences use pairwise alignment (+2 match, −1 mismatch, −5 gap open, −1 extend). IMGT/Kabat annotations do not alter the fit.'
+                    : 'Shared domains use chain and scheme positions. Unnumbered spans use independent global pairs to the first row (+2 match, −1 mismatch, −5 gap open, −1 extend).'}</p>
+                </div>
+              </details>
+            )}
+          </>}
+          <details className="sequence-identity-details">
+            <summary aria-label="Full sequence and candidate identities">Names</summary>
+            <div>
+              <strong>Active</strong>
+              <span>{candidateLabel(component)} · {component.label}</span>
+              <small>{component.candidateId} · {component.id}</small>
+              {activeCompare && <>
+                <strong>Compare</strong>
+                <span>{candidateLabel(activeCompare)} · {activeCompare.label}</span>
+                <small>{activeCompare.candidateId} · {activeCompare.id}</small>
+              </>}
+            </div>
+          </details>
+        </div>
       </div>
 
       {effectiveViewMode === 'align' && activeCompare && showComparisonEvidence &&
@@ -1446,12 +1460,11 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
               const target=track.positions[col]!;
               return <span className="aa-spacer"><button type="button" className="translation-cell"
                 data-region={c.region} data-change={change} data-aa={c.aaPos} data-track={i}
-                style={{width:'calc('+span+' * var(--sequence-cell-width) - 1px)'}}
+                style={{width:'calc('+span+' * var(--sequence-cell-width))'}}
                 aria-label={label} title={label} aria-pressed={selected}
                 disabled={i>0&&!onSelectComponent}
                 onClick={()=>{setGapFocus(null);if(i)onSelectComponent?.(track.component.id,target);else onChangePosition(target)}}>
-                {change&&span===3&&<i aria-hidden="true">{change==='Missense'?'≠':'='}</i>}
-                {c.aa}{span>1&&<small>{c.aaPos}</small>}
+                {c.aa}{span>1&&(selected||c.aaPos%10===0)&&<small>{c.aaPos}</small>}
               </button></span>;
             };
             const gutter=(i:number)=>shown[i]?<div className="aa-gutter">AA {codons[i].values().next().value?.reverse?'←':'→'}</div>:null;
@@ -1600,7 +1613,7 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
                               }}
                             >
                               {ch}
-                              {isDiff && <span className="sequence-diff-dot" aria-hidden="true" />}
+                              {component.kind==='AA' && isDiff && <span className="sequence-diff-dot" aria-hidden="true" />}
                             </button>
 
                             {translationCell(0,column)}
@@ -1624,7 +1637,7 @@ export const SequencesPane: React.FC<SequencesPaneProps> = ({
                                   onClick={() => trackPos !== null && onSelectComponent?.(track.comp.id, trackPos)}
                                 >
                                   {component.kind==='DNA'||isTrackDiff || trackPos === null ? mappedCh : '·'}
-                                  {isTrackDiff && <span className="sequence-diff-dot" aria-hidden="true" />}
+                                  {component.kind==='AA' && isTrackDiff && <span className="sequence-diff-dot" aria-hidden="true" />}
                                 </button>{translationCell(i+1,column)}</React.Fragment>
                               );
                             })}

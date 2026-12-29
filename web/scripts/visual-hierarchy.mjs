@@ -44,6 +44,10 @@ for(const [width,height,colorScheme] of [[1280,720,'dark'],[1366,768,'light'],[3
   assert.notEqual(await wrap.getAttribute('aria-pressed'),before);
   await wrap.click();
   await shot('sequence');
+  const more=page.locator('.sequence-tools-toggle');
+  await more.click();
+  assert.equal(await more.getAttribute('aria-expanded'),'true');
+  await more.click();
   for(const control of [btn('IMGT'),btn('Kabat'),page.getByLabel('Color scheme',{exact:true})]){
     assert.ok(await control.evaluate(el=>{
       const r=el.getBoundingClientRect();
@@ -53,6 +57,15 @@ for(const [width,height,colorScheme] of [[1280,720,'dark'],[1366,768,'light'],[3
   await pane('Structures');
   await btn('Reset view').click();
   await shot('structures');
+  const fraction=await page.locator('#structureViewport').evaluate(el=>el.clientHeight/el.closest('#structures').clientHeight);
+  console.log(width,'3D',fraction);
+  if(mobile)assert.ok(fraction>=.60);
+  for(const selector of ['#structureAnalysisToggle','#fitSummary']){
+    const toggle=page.locator(selector);
+    await toggle.click();
+    assert.equal(await toggle.getAttribute('aria-expanded'),'true');
+    await toggle.click();
+  }
   await pane('Plots');
   const source=page.locator('.plot-source');
   await page.locator('.tap-five button').first().waitFor();
@@ -67,6 +80,19 @@ for(const [width,height,colorScheme] of [[1280,720,'dark'],[1366,768,'light'],[3
   assert.equal(await page.locator('.plot-source button[aria-pressed=true]').innerText(),'DNA');
   await page.keyboard.press('Tab');
   assert.ok(await page.evaluate(()=>document.activeElement.matches(':focus-visible')));
+  await btn('Assay',source).click();
+  const count=page.locator('.plot-record-count small');
+  await count.waitFor();
+  assert.ok(await count.evaluate(el=>parseFloat(getComputedStyle(el).fontSize)>=12));
+  await shot('assay');
+  if(mobile){
+    for(const [toggle,content] of [['More workspace actions','.edit-copy'],['Selection and save details','#activeContext']]){
+      await btn(toggle).click();
+      await page.locator(content).waitFor();
+      await btn(toggle).click();
+      assert.ok(!await page.locator(content).isVisible());
+    }
+  }
   console.log(width,colorScheme,'ok');
   await page.close();
 }

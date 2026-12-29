@@ -23,11 +23,12 @@ const btn=name=>a.getByRole('button',{name,exact:true});
 const pane=async name=>{if(a.viewportSize().width<600)await btn(name).click();await a.waitForTimeout(140)};
 const shot=async name=>a.screenshot({path:output+'/'+(live?'live-':'')+name+'.png'});
 const go=async q=>{await a.goto(url+'?'+q);await a.locator('#projectTitle').waitFor()};
+const actions=async()=>{if(await a.locator('.mobile-actions[aria-expanded=false]').isVisible())await a.locator('.mobile-actions').click()};
 async function review(name,full=true){
  console.log('opening',name);
  await pane('Antibodies');
  await a.locator('#candidateFilter').waitFor();
- const header=a.locator('.wv-header');
+ const header=a.locator('.wv-header');await actions();
  for(const action of ['Examples','Save','Reset','+ Compare'])assert((await header.innerText()).includes(action),action);
  for(const b of ['Values','Columns'])await a.locator('#antibodies').getByRole('button',{name:b,exact:true}).waitFor();
  const mobile=a.viewportSize().width<600;
@@ -68,15 +69,16 @@ for(const [name,query] of [['compare','example=compare&plot=tap2'],['normal','ex
 await a.goto(url);
 await a.locator('#archive-id').fill('1IGT');await a.locator('.archive-open button').click();await review('archive',false);
 await go('pdb=1IGT&chain=B');
-const add=async()=>{await btn('+ Compare').click();await a.locator('.structure-results button').filter({hasText:'1IGY'}).click()};
+const add=async()=>{await actions();await btn('+ Compare').click();await a.locator('.structure-results button').filter({hasText:'1IGY'}).click()};
 await add();await btn('Add all chains').click();await a.locator('.candidate-row').nth(1).waitFor();
 await review('added');
 await pane('Antibodies');await a.getByRole('button',{name:/Show 1IGY/}).click();
 await pane('Structures');await a.locator('#fitSummary').filter({hasText:'pairs'}).waitFor();
 await pane('Antibodies');await a.getByRole('button',{name:/Hide 1IGY/}).click();
+if(!await a.getByRole('button',{name:/Solo 1IGY/}).isVisible())await a.getByRole('button',{name:/Toggle chains for 1IGY/}).click();
 await a.getByRole('button',{name:/Solo 1IGY/}).click();
-await a.locator('#activeContext').filter({hasText:'1IGY'}).waitFor();
-await btn('Reset').click();await a.locator('#activeContext').filter({hasText:'1IGT'}).waitFor();
+if(await a.locator('.mobile-context[aria-expanded=false]').isVisible())await a.locator('.mobile-context').click();await a.locator('#activeContext').filter({hasText:'1IGY'}).waitFor();
+await btn('Reset').click();if(await a.locator('.mobile-context[aria-expanded=false]').isVisible())await a.locator('.mobile-context').click();await a.locator('#activeContext').filter({hasText:'1IGT'}).waitFor();
 checks.push('Show, hide, solo and reset');
 await go('pdb=1IGT&chain=B');await add();
 await a.locator('.fit-chains button').filter({hasText:'B · Heavy'}).click();await btn('Overlay B ↔ B').click();
@@ -86,11 +88,11 @@ await pane('Antibodies');
 const field=a.getByLabel('Filter candidates');
 await field.fill('1IGY');assert.equal(await a.locator('.candidate-row').count(),1);await field.fill('');
 const select=a.getByRole('combobox',{name:/Chain for 1IGT/});
-await select.selectOption('atlas-1IGT-D');await a.locator('#activeContext').filter({hasText:'1IGT · D'}).waitFor();
+await select.selectOption('atlas-1IGT-D');if(await a.locator('.mobile-context[aria-expanded=false]').isVisible())await a.locator('.mobile-context').click();await a.locator('#activeContext').filter({hasText:'1IGT · D'}).waitFor();
 await a.locator('#antibodies').getByText('Values',{exact:true}).click();
 await a.getByRole('button',{name:'Plot Chain length',exact:true}).click();
 await a.locator('#plotContainer .main-svg').first().waitFor();
-await btn('Save options').click();
+await actions();await btn('Save options').click();
 const [d]=await Promise.all([a.waitForEvent('download'),btn('Export project JSON').click()]);
 const saved=JSON.parse(fs.readFileSync(await d.path(),'utf8'));assert.equal(saved.measurements.length,0);assert.equal(saved.defaultComponentId,'atlas-1IGT-D');
 checks.push('Filter, switch chain, plot calculated length and export without writing calculated values');
@@ -115,9 +117,10 @@ for(const [name,q] of [['desktop','example=compare&plot=tap2'],['desktopPair','p
  await go(q);await review(name);
 }
 await go('example=compare');
+await a.getByRole('button',{name:/Toggle chains for C098/}).click();
 await a.locator('#antibodies .component-btn').filter({hasText:'Light chain'}).first().click();
-await a.locator('#activeContext').filter({hasText:'Light chain'}).waitFor();
-await btn('Save options').click();
+if(await a.locator('.mobile-context[aria-expanded=false]').isVisible())await a.locator('.mobile-context').click();await a.locator('#activeContext').filter({hasText:'Light chain'}).waitFor();
+await actions();await btn('Save options').click();
 const [projectFile]=await Promise.all([a.waitForEvent('download'),btn('Export project JSON').click()]);
 const copy=JSON.parse(fs.readFileSync(await projectFile.path(),'utf8'));
 assert.equal(copy.defaultComponentId,'c098-l');
@@ -129,7 +132,7 @@ if(!live && process.argv[5]){
  try {
   await a.goto('http://127.0.0.1:'+local.httpServer.address().port+'/');
   await a.locator('input[accept*="json"]').first().setInputFiles({name:'reopened.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(copy))});
-  await a.locator('#activeContext').filter({hasText:/C098.*Light chain.*C099.*Light chain/s}).waitFor();
+  if(await a.locator('.mobile-context[aria-expanded=false]').isVisible())await a.locator('.mobile-context').click();await a.locator('#activeContext').filter({hasText:/C098.*Light chain.*C099.*Light chain/s}).waitFor();
   checks.push('Reopen both light chains in Local Web');
  } finally {await local.close()}
 }

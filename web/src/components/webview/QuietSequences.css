@@ -1,0 +1,66 @@
+#sequences #sequenceTools:not([hidden]) {
+  order: 10;
+  display: flex;
+  flex: 1 0 100%;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+}
+#sequenceTools .sequence-identity-details {
+  display: block;
+}
+#sequences #sequenceTools .sequence-alignment-info {
+  position: static;
+}
+#sequences #sequenceTools .sequence-alignment-info > div {
+  left: auto;
+  right: 0;
+  max-width: 100%;
+}
+#sequences .sequence-tools-toggle[aria-expanded=true] {
+  color: var(--accent);
+  background: var(--mode-fill);
+}
+
+/* Codons share a continuous region band. Only the active triplet gets a frame. */
+#sequences .aln-row .translation-cell {
+  border: 0 !important;
+  border-radius: 0;
+  background: transparent;
+  color: var(--secondary);
+  font-weight: 500;
+}
+#sequences .aln-row .translation-cell[data-region^="CDR"] {
+  background: var(--cdr);
+  color: var(--cdr-text);
+}
+#sequences .aln-row .aln-col:has(.translation-cell[data-region]) > .aln-res {
+  border-left: 0 !important;
+}
+#sequences .aln-row .translation-cell small {
+  font-size: 10px;
+}
+#sequences .aln-row .translation-cell[data-change] {
+  box-shadow: none;
+}
+#sequences .aln-row .translation-cell[data-change]::after {
+  content: "";
+  position: absolute;
+  inset: auto 2px 1px;
+  border-bottom: 2px solid #df8825;
+}
+#sequences .aln-row .translation-cell[data-change="Synonymous"]::after {
+  border-bottom: 2px dashed #429add;
+}
+#sequences .aln-row .translation-cell:hover {
+  background: var(--hover);
+  color: var(--ink);
+  outline: none;
+}
+#sequences .aln-row .translation-cell:is([aria-pressed=true], :focus-visible) {
+  font-weight: bold;
+  color: var(--accent);
+  background: var(--mode-fill);
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+}

@@ -222,7 +222,6 @@ export function ReferencePlots({registered=false,palette=sceneColors,tap,project
       {exportError&&<small role="alert">Export unavailable</small>}
     </div>
     {input&&<TapModel key={active.candidateId} input={input} onChange={()=>refresh(n=>n+1)}/>}
-    {options.length>1&&<small>{partner?'User-selected pair · unverified':'Choose the partner chain'}</small>}
     {metrics&&<div className={us?'tap-five property-grid':'tap-five'} role="group" aria-label={us?'US properties':'TAP-2 metrics'}>
       <span>{source?.label} · {model?'TAP '+model.version:fv?modelNote:!primary?'Unavailable':!partner?'Single domain':primary.observed?'PDB sequence':'Calculated'}</span>
       {metrics.map(m=>{
@@ -252,10 +251,9 @@ export function ReferencePlots({registered=false,palette=sceneColors,tap,project
     </details>}
     <CoordinateDetails result={fv}/>
     {model&&calc&&<small>TAP {model.version} · 2024 reference · versions may differ</small>}
-    {!model&&!fv&&calc&&<small>Calculated · {us?'US reference':'TAP-2'}</small>}
     {!us&&!model&&!fv&&!structural&&(!options.length||partner)&&<small>{reason}</small>}
-    {options.length>1&&<small>{registered?'Verify pair':'Verify partner in 3D'} · {primary?.chain} + {partner?.chain??'?'} {!!distances.size&&' · min Cα distance '+(distances.get(chosen)??'')} · pairing unverified</small>}
-    {!registered&&observed.valid&&<details className="chain-properties" open={!calc}><summary>{source?.label} · {source?.chain} · observed chain ({active.sequence.length} aa)</summary>
+    {options.length>1&&partner&&<small>{registered?'Verify pair':'Verify partner in 3D'} · {primary?.chain} + {partner?.chain??'?'} {!!distances.size&&' · min Cα distance '+(distances.get(chosen)??'')} · pairing unverified</small>}
+    {!registered&&observed.valid&&<details className="chain-properties"><summary>{source?.label} · {source?.chain} · observed chain ({active.sequence.length} aa)</summary>
       <small>{source?.sourceNote} · {primary?.observed?'Numbering from verified polymer correspondence · '+primary.seq.length+' aa':'Observed sequence only · no verified polymer projection'}</small>
       <span>{active.sequence.length} aa · whole observed chain pI {observed.theoreticalPi?.toFixed(2)??'—'} · {observed.molecularWeightDa.toFixed(0)} Da · GRAVY {observed.gravy.toFixed(2)}</span>
     </details>}

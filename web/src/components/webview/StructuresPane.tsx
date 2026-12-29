@@ -1,4 +1,4 @@
-import {Box, RotateCcw, Scan, ScanLine, Crosshair} from 'lucide-react';
+import {Box, ChevronDown, RotateCcw, Scan, ScanLine, Crosshair} from 'lucide-react';
 import type {SapTask,SapReply} from '../../domain/sapDisplay.worker';
 import {atlasNumbering,elementColor,residueAtoms} from '../../domain/residueInspection';
 import { atlasRole, contactOptions } from '../../domain/atlasCatalog';
@@ -13,6 +13,7 @@ import { PaneActions } from './PaneActions';
 import { ContactComparisonEvidence, FitComparisonEvidence } from './ComparisonEvidence';
 import { contactEvidence, fitRowKey } from '../../domain/comparisonEvidence';
 import './SequenceStructurePane.css';
+import './StructureFocus.css';
 import {
 
   findInterfaceContacts,
@@ -145,6 +146,8 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
   chemistryView,onFeatures,onInterfaceSeqPositionsChange,
   onStructureContext,
 }) => {
+  const [analysisOpen, setAnalysisOpen] = useState(false);
+  const [fitOpen, setFitOpen] = useState(false);
   const [representation, setRepresentation] = useState<StructureRepresentation>('Cartoon');
   const [colorMode, setColorMode] = useState<StructureColorMode>('default');
   const showOverlay = Boolean(overlayView);
@@ -1126,7 +1129,7 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
       {primaryBinding&&<div className="scene-key" aria-label="Displayed models">
           {primaryBinding&&<b style={colorMode==='default'?{borderColor:isAtlas?sceneColors[0]:candidateColor(primaryBinding.candidateId)}:undefined}>Primary · {primaryBinding.label} · {primaryBinding.chain}</b>}
           {referencePartner&&<b style={{borderColor:'#a658b2'}}>Plot partner · {referencePartner}{!showAssembly?' · hidden':colorMode!=='default'?' · property colors':''}</b>}
-          {showOverlay&&compareBinding&&<b style={colorMode==='default'?{borderColor:atlasComparison?sceneColors[1]:candidateColor(compareBinding.candidateId)}:undefined}>Compared · {compareBinding.label} · {compareBinding.chain}{superposition?.rmsd!=null?' · '+superposition.rmsd.toFixed(2)+' Å':''}{!superposition?' (no fit)':compLayout==='parallel'?' (split)':''}</b>}
+          {showOverlay&&compareBinding&&<b style={colorMode==='default'?{borderColor:atlasComparison?sceneColors[1]:candidateColor(compareBinding.candidateId)}:undefined}>Compared · {compareBinding.label} · {compareBinding.chain}{!superposition?' (no fit)':compLayout==='parallel'?' (split)':''}</b>}
           {layers.map(l=><b key={l.id} style={colorMode==='default'?{borderColor:l.color}:undefined} title={l.count+' pairs · RMSD '+l.rmsd+' Å'+(l.unique?'':' · One of multiple alignments')}>{l.label} · {l.chain} · {l.rmsd.toFixed(2)} Å{l.unique?'':' · ambiguous fit'}</b>)}
         </div>}
       {/* Single Compact Structure Controls Strip */}
@@ -1176,83 +1179,76 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
           <option value="sap" disabled={!analysisMapping}>SAP</option>
         </select>
 
-        <div className="view-actions" role="group" aria-label="Structure tools">
-          <button
-            type="button"
-            onClick={handleFit}
-            disabled={!primaryPdbText}
-            title="Fit selected chain to viewport"
-          >
-            <ScanLine className="tool-symbol" aria-hidden="true"/>{chainControls ? 'Fit chain' : 'Fit'}
-          </button>
-          {chainControls && (
-            <button type="button" onClick={handleFitAll} disabled={!primaryPdbText}
-              title="Fit all protein chains in the supplied coordinates"><Scan className="tool-symbol" aria-hidden="true"/>Fit all</button>
-          )}
-          <button type="button" onClick={handleResetView} disabled={!primaryPdbText}
-            title="Restore the initial orientation and zoom"><RotateCcw className="tool-symbol" aria-hidden="true"/>Reset view</button>
-          <button
-            type="button"
-            onClick={handleFocusResidue}
-            disabled={!primaryPdbText || (!fixedKey && !(focusedFitRow && movingKey && superposition))}
-            title="Zoom to active residue"
-          >
-            <Crosshair className="tool-symbol" aria-hidden="true"/>Focus
-          </button>
-        </div>
-      </div>
-      <ChemistryPicker view={chemistryView} jump={onChangePosition}/>
-      <div className="analysis-controls" role="group" aria-label="Structure analysis">
-        <div className="seg-group">
-          {contact.options.length>0&&!contact.automatic&&
-            <select aria-label={contactLabel+' chain'} value={contactChain??''}
-              onChange={e=>{setSelectedContact(e.target.value);setContacts(null)}}>
-              <option value="">{contact.known?contactLabel:'Chain'}…</option>
-              {contact.options.map(o=><option key={o.id} value={o.id}>{o.label}</option>)}
-            </select>}
-          {contactChain && (
-            <button
-              type="button"
-              aria-pressed={contacts !== null}
-              onClick={handleFindContacts}
-              disabled={!analysisMapping}
-              title={`Mapped residues within 4.5 Å of chain ${contactChain} · nearest heavy-atom contact`}
-            >
-              {contactLabel}{contact.automatic?' · '+contact.options[0].label:''}
-            </button>
-          )}
-          {mappedDiffPositions.size > 0 && (
-            <button
-              type="button"
-              aria-pressed={showMutations}
-              onClick={() => setShowMutations((p) => !p)}
-              disabled={!primaryPdbText}
-              title="Highlight all sequence differences vs compared chain on the 3D fold"
-            >
-              Differences {mappedDiffPositions.size} mapped / {diffPositions.size} substitutions{!alignment?.tracks[1]?.unique?' *':''}
-            </button>
-          )}
-        </div>
-
         {colorMode==='sap'&&partnerOptions.length > 1 && <select aria-label="SAP context chain"
           value={partnerChain ?? ''} onChange={e => { setSelectedPartner(e.target.value); }}>
           <option value="">Select partner</option>
           {partnerOptions.map(chain => <option key={chain} value={chain}>Partner {chain}</option>)}
         </select>}
 
-
-        {compareBinding && (
-          <button
-            type="button"
-            aria-pressed={showOverlay}
-            onClick={onToggleOverlay}
-            title={`Superpose ${compareBinding.label} onto ${primaryBinding?.label ?? 'primary'}`}
-          >
-            {showOverlay?'Hide overlay':'Overlay'}
+        {primaryPdbText && (chemistryView.features.length > 0 || contact.options.length > 0 || mappedDiffPositions.size > 0 || atoms.length > 0 || analysisOpen) && (
+          <button id="structureAnalysisToggle" type="button" aria-controls="structureAnalysisPanel"
+            aria-expanded={analysisOpen} onClick={() => setAnalysisOpen(!analysisOpen)}
+            title="Modifications, contacts, differences and atoms">
+            Analysis{(feature || selectedAtom || contacts || (showMutations && mappedDiffPositions.size)) ? ' \u2022' : ''}
+              <ChevronDown aria-hidden="true" size={13}/>
           </button>
         )}
+        {!showOverlay && compareBinding && (
+          <button type="button" aria-pressed={false} onClick={onToggleOverlay}
+            title={`Superpose ${compareBinding.label} onto ${primaryBinding?.label ?? 'primary'}`}>Overlay</button>
+        )}
       </div>
-
+      <div id="structureAnalysisPanel" hidden={!analysisOpen}>
+        <ChemistryPicker view={chemistryView} jump={onChangePosition}/>
+        <div className="analysis-controls" role="group" aria-label="Structure analysis">
+          <div className="seg-group">
+            {contact.options.length>0&&!contact.automatic&&
+              <select aria-label={contactLabel+' chain'} value={contactChain??''}
+                onChange={e=>{setSelectedContact(e.target.value);setContacts(null)}}>
+                <option value="">{contact.known?contactLabel:'Chain'}…</option>
+                {contact.options.map(o=><option key={o.id} value={o.id}>{o.label}</option>)}
+              </select>}
+            {contactChain && (
+              <button
+                type="button"
+                aria-pressed={contacts !== null}
+                onClick={handleFindContacts}
+                disabled={!analysisMapping}
+                title={`Mapped residues within 4.5 Å of chain ${contactChain} · nearest heavy-atom contact`}
+              >
+                {contactLabel}{contact.automatic?' · '+contact.options[0].label:''}
+              </button>
+            )}
+            {mappedDiffPositions.size > 0 && (
+              <button
+                type="button"
+                aria-pressed={showMutations}
+                onClick={() => setShowMutations((p) => !p)}
+                disabled={!primaryPdbText}
+                title="Highlight all sequence differences vs compared chain on the 3D fold"
+              >
+                Differences {mappedDiffPositions.size} mapped / {diffPositions.size} substitutions{!alignment?.tracks[1]?.unique?' *':''}
+              </button>
+            )}
+          </div>
+        </div>
+        {primaryBinding&&!focusedFitRow&&activeResiKey&&atoms.length>0&&<div className="atom-inspector">
+          <details key={primaryBinding.id+':'+activeResiKey}>
+            <summary>Atoms
+              {selectedAtom&&<strong>{selectedAtom.name}</strong>}
+            </summary>
+            <div className="atom-list">
+              {[false,true].map(backbone=><div key={String(backbone)}><small>{backbone?'Backbone':'Side chain'}</small>
+                {atoms.filter(a=>a.backbone===backbone).map(a=><button key={a.name}
+                  aria-pressed={a===selectedAtom} title={a.name+' · '+a.element+(a.altLoc?' · alt '+a.altLoc:'')}
+                  onClick={()=>setPicked(a===selectedAtom?undefined:{binding:primaryBinding.id,key:activeResiKey,name:a.name})}>
+                  <i style={{background:elementColor(a.element)}}/>{a.name}</button>)}
+                {!atoms.some(a=>a.backbone===backbone)&&<span>—</span>}
+              </div>)}
+            </div>
+          </details>
+        </div>}
+      </div>
       {showMutations && mappedDiffPositions.size>0 && !alignment?.tracks[1]?.unique &&
         <small role="status">* Shown alignment only · other alignments possible</small>}
       {colorMode==='sap' && !!tasks.length && <small role="status" className="sap-progress">
@@ -1285,42 +1281,47 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
             </button>
           </div>
 
-          <span id="overlayRange" className="flex items-center gap-1 text-[11px] text-[var(--secondary)]">
-            Author
-            <input
-              type="number"
-              title="First author residue number on the active structure"
-              aria-label="Fit first residue"
-              placeholder="1st"
-              className="!w-12 !py-0.5 text-center tabular-nums"
-              value={fitFirst}
-              onChange={(e) => updateOverlay({first:e.target.value})}
-            />
-            –
-            <input
-              type="number"
-              title="Last author residue number on the active structure"
-              aria-label="Fit last residue"
-              placeholder="Last"
-              className="!w-12 !py-0.5 text-center tabular-nums"
-              value={fitLast}
-              onChange={(e) => updateOverlay({last:e.target.value})}
-            />
-          </span>
-
-          <button type="button" onClick={() => {
-            const detail = fitEvidenceRef.current;
-            if (detail) { detail.open = true; detail.scrollIntoView({block:'nearest'}); }
-          }} disabled={!fit}>Fit rows</button>
-
-          <span id="fitSummary" title="Fit range uses active structure author numbers. Alternate Cα positions use occupancy selection." className="text-[11.5px] font-semibold text-[var(--accent)] tabular-nums">
-            {layers.length?null:fit
+          <button id="fitSummary" type="button" aria-expanded={fitOpen} aria-controls="fitSettings"
+            onClick={() => setFitOpen(!fitOpen)} title="Fit range uses active structure author numbers. Alternate Cα positions use occupancy selection." className="text-[11.5px] font-semibold text-[var(--accent)] tabular-nums">
+            {layers.length?"Fit range":fit
               ? fit.rmsd === null
                 ? `${fit.pairedCount} matched Cα · need at least 3`
                 : `RMSD ${fit.rmsd.toFixed(3)} Å · ${fit.pairedCount} pairs` +
                   (fit.alternatePairCount ? ` · ${fit.alternatePairCount} alt` : '')
               : comparisonFailed ? 'Comparison structure unavailable' : 'Aligning…'}
-          </span>
+            <ChevronDown aria-hidden="true" size={13}/>
+          </button>
+          <button type="button" aria-label="Hide overlay" aria-pressed={true} onClick={onToggleOverlay}
+            title="Hide compared model">Hide</button>
+          <div id="fitSettings" hidden={!fitOpen}>
+            <span id="overlayRange" className="flex items-center gap-1 text-[11px] text-[var(--secondary)]">
+              Author
+              <input
+                type="number"
+                title="First author residue number on the active structure"
+                aria-label="Fit first residue"
+                placeholder="1st"
+                className="!w-12 !py-0.5 text-center tabular-nums"
+                value={fitFirst}
+                onChange={(e) => updateOverlay({first:e.target.value})}
+              />
+              –
+              <input
+                type="number"
+                title="Last author residue number on the active structure"
+                aria-label="Fit last residue"
+                placeholder="Last"
+                className="!w-12 !py-0.5 text-center tabular-nums"
+                value={fitLast}
+                onChange={(e) => updateOverlay({last:e.target.value})}
+              />
+            </span>
+
+            <button type="button" onClick={() => {
+              const detail = fitEvidenceRef.current;
+              if (detail) { detail.open = true; detail.scrollIntoView({block:'nearest'}); }
+            }} disabled={!fit}>Fit rows</button>
+          </div>
         </div>
       )}
 
@@ -1362,22 +1363,6 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
         </button>)}
       </div>}
 
-      {primaryBinding&&!focusedFitRow&&activeResiKey&&atoms.length>0&&<div className="atom-inspector">
-        <details key={primaryBinding.id+':'+activeResiKey}>
-          <summary>Atoms
-            {selectedAtom&&<strong>{selectedAtom.name}</strong>}
-          </summary>
-          <div className="atom-list">
-            {[false,true].map(backbone=><div key={String(backbone)}><small>{backbone?'Backbone':'Side chain'}</small>
-              {atoms.filter(a=>a.backbone===backbone).map(a=><button key={a.name}
-                aria-pressed={a===selectedAtom} title={a.name+' · '+a.element+(a.altLoc?' · alt '+a.altLoc:'')}
-                onClick={()=>setPicked(a===selectedAtom?undefined:{binding:primaryBinding.id,key:activeResiKey,name:a.name})}>
-                <i style={{background:elementColor(a.element)}}/>{a.name}</button>)}
-              {!atoms.some(a=>a.backbone===backbone)&&<span>—</span>}
-            </div>)}
-          </div>
-        </details>
-      </div>}
       {primaryPdbText && colorScale && (
         <div className="structure-scale-bar" role="group" aria-label="Structure color scale">
           <strong>{colorScale.label}</strong>
@@ -1392,6 +1377,31 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
       )}
       {/* 3Dmol Viewer Canvas Container */}
       <div id="structureViewport">
+        <div className="view-actions" hidden={!primaryPdbText} role="group" aria-label="Structure tools">
+          <button
+            aria-label={chainControls ? 'Fit chain' : 'Fit'} type="button"
+            onClick={handleFit}
+            disabled={!primaryPdbText}
+            title="Fit selected chain to viewport"
+          >
+            <ScanLine className="tool-symbol" aria-hidden="true"/>
+          </button>
+          {chainControls && (
+            <button aria-label="Fit all" type="button" onClick={handleFitAll} disabled={!primaryPdbText}
+              title="Fit all protein chains in the supplied coordinates"><Scan className="tool-symbol" aria-hidden="true"/></button>
+          )}
+          <button aria-label="Reset view" type="button" onClick={handleResetView} disabled={!primaryPdbText}
+            title="Restore the initial orientation and zoom"><RotateCcw className="tool-symbol" aria-hidden="true"/></button>
+          <button
+            aria-label="Focus" type="button"
+            onClick={handleFocusResidue}
+            disabled={!primaryPdbText || (!fixedKey && !(focusedFitRow && movingKey && superposition))}
+            title="Zoom to active residue"
+          >
+            <Crosshair className="tool-symbol" aria-hidden="true"/>
+          </button>
+        </div>
+
         <div className="mol-box">
           {primaryBinding && primaryPdbText && (
             <div className="mol-label-overlay">
@@ -1409,16 +1419,6 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
               >
                 {originBadge(primaryBinding)}
               </span>
-            </div>
-          )}
-
-          {/* Floating RMSD chip (top-right) when overlay is active */}
-          {showOverlay && compLayout === 'overlay' && superposition && superposition.rmsd !== null && (
-            <div
-              className="mol-coord-pill"
-              style={{ left: 'auto', right: 8, bottom: 'auto', top: 8 }}
-            >
-              RMSD {superposition.rmsd.toFixed(2)} Å · {superposition.pairedCount} Cα
             </div>
           )}
 

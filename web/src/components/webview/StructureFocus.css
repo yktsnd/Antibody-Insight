@@ -1,0 +1,102 @@
+#structures {
+  overflow-y: auto;
+  container-type: inline-size;
+}
+#structureViewport {
+  position: relative;
+  isolation: isolate;
+}
+#structureViewport .view-actions[hidden] { display: none; }
+#structureViewport .view-actions {
+  display: flex;
+  position: absolute;
+  z-index: 5;
+  top: 6px;
+  right: 6px;
+  gap: 1px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--surface) 90%, transparent);
+}
+#structureViewport .view-actions button {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  min-height: 32px;
+  padding: 0;
+}
+#structureViewport .tool-symbol {
+  width: 17px;
+  height: 17px;
+  margin: 0;
+}
+#structureViewport .mol-label-overlay {
+  max-width: calc(100% - 152px);
+  overflow-wrap: anywhere;
+}
+#structureViewport:has(#overlayMolecule) .mol-label-overlay {
+  max-width: calc(100% - 16px);
+}
+#structureViewport:has(#overlayMolecule) .view-actions {
+  top: 50%;
+  transform: translateY(-50%);
+  flex-direction: column;
+}
+#structureAnalysisToggle, #fitSummary {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+#structureAnalysisToggle[aria-expanded=true] svg, #fitSummary[aria-expanded=true] svg {
+  transform: rotate(180deg);
+}
+#structureAnalysisPanel {
+  flex: none;
+  padding: 4px 0;
+}
+#fitSettings:not([hidden]) {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  flex-basis: 100%;
+  gap: 6px;
+}
+#fitSummary {
+  color: var(--accent);
+  white-space: normal;
+  font-size: 11.5px;
+}
+@container (max-width: 470px) {
+  #structures .structure-controls select[aria-label="Active structure chain"] {
+    max-width: 32%;
+  }
+  #structures .structure-controls select[aria-label="Structure coloring"] {
+    max-width: 26%;
+  }
+  #structures .structure-controls, #overlayControls {
+    gap: 3px;
+  }
+  #structures .structure-controls :is(select,button), #overlayControls button {
+    padding-inline: 5px;
+  }
+  #structures .scene-key {
+    gap: 3px;
+    margin-bottom: 3px;
+  }
+  #structureViewport {
+    min-height: max(250px, 60%);
+  }
+}
+@media (max-width: 767px) {
+  #structureViewport:has(#overlayMolecule) .view-actions {
+    top: 6px;
+    transform: none;
+    flex-direction: row;
+  }
+  #structureViewport:has(#overlayMolecule) .view-actions + .mol-box .mol-label-overlay {
+    max-width: calc(100% - 152px);
+  }
+  #structureViewport:has(#overlayMolecule) {
+    min-height: max(305px, 60%);
+  }
+}

@@ -11,10 +11,10 @@ const base=dir.includes('public')?'/Antibody-Insight/':'/';
 const srv=live?null:await preview({configFile:false,base,build:{outDir:dir},preview:{host:'127.0.0.1',port:0}});
 const url=live?'https://yktsnd.github.io/Antibody-Insight/':'http://127.0.0.1:'+srv.httpServer.address().port+base;
 const errors=[];
-let browser;
+let browser,a;
 try{
 browser=await chromium.launch({channel:'msedge',headless:true,args:['--enable-unsafe-swiftshader']});
-const a=await browser.newPage({colorScheme:'dark',hasTouch:true,viewport:{width:390,height:844}});
+a=await browser.newPage({colorScheme:'dark',hasTouch:true,viewport:{width:390,height:844}});
 a.setDefaultTimeout(40000);
 a.on('pageerror',e=>errors.push(e.message));
 const src=name=>a.getByRole('group',{name:'Plot source'}).getByRole('button',{name,exact:true});
@@ -28,6 +28,7 @@ const read=()=>plot.evaluate(el=>el.data.map(t=>[t.name,t.line.color,t.y.filter(
 await a.goto(url+'?example=compare');
 await btn('Plots').click();
 await src('Assay').click();
+await a.getByRole('button',{name:/^Chart ▾/}).click();
 const x=label('X-axis dimension');
 const opts=await x.locator('option').evaluateAll(nodes=>nodes.map(n=>n.value));
 const h=opts.find(s=>s.includes('GRAVY'));
@@ -102,7 +103,10 @@ for(const key of ['Static SAP','SASA','B-factor']){
   assert((await read()).every(t=>t[2]>200));
 }
 if(!live){
+  if(!await btn('Edit copy').isVisible())await btn('More workspace actions').click();
   await btn('Edit copy').click();
+  await a.locator('.wv-shell:not(.sample-only)').waitFor();
+  if(await btn('Selection and save details').isVisible())await btn('Selection and save details').click();
   await a.getByText('Saved in browser',{exact:false}).first().waitFor();
   await btn('Antibodies').click();
   await a.locator('.component-btn').filter({hasText:'pTT5 HC construct'}).last().click();
