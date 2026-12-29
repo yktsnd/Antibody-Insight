@@ -60,6 +60,14 @@ def verify(executable, fixtures, output):
                 checks.append("1IGT B+A five scores, B+C clears structure values")
                 page.goto(origin+"?example=compare")
                 page.locator('.component-btn').filter(has_text="pTT5 HC construct").last.click()
+                page.locator('[data-sequence-cell="403"]').first.click()
+                projection = page.locator("#structureContext")
+                projection.filter(has_text="nt 403 · PDB H:108 · Seq M113").wait_for()
+                assert "A403" in page.locator("#activeContext").text_content()
+                page.locator('[data-sequence-cell="1"]').first.click()
+                projection.filter(has_text="nt 1 · No mapped residue").wait_for()
+                assert page.locator("#structureViewport canvas").count() > 0
+                checks.append("C099 DNA 403 to M113 and H:108, unmapped base keeps structure")
                 translated = page.locator('.translation-cell[data-track="0"][data-aa="27"]').first
                 translated.click()
                 assert "ATC → I27" in translated.get_attribute("title")

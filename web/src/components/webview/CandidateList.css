@@ -8,7 +8,6 @@
   color: var(--secondary);
   font-weight: normal;
 }
-.candidate-list .compare-trigger svg { display: none; }
 .candidate-list .metric-toggle { margin-left: 6px; font-size: 11px; }
 .candidate-list .metric-number { font-size: 14px; font-weight: 650; }
 .candidate-list .provenance {
@@ -25,8 +24,6 @@
 .candidate-list .provenance[aria-expanded=true] { background: var(--row-active); }
 @container (max-width:580px) {
   .candidate-list .compact-sort { max-width: 32%; }
-  .candidate-list .compare-trigger svg { display: inline-block; }
-  .candidate-list .compare-trigger span { display: none; }
   .candidate-list .candidate-row > td:first-child { min-width: 0; }
   .candidate-list .candidate-row > td:first-child > div:first-child { min-width: 0; }
 }

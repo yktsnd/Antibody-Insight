@@ -1,5 +1,5 @@
 import './CandidateList.css';
-import {BookOpen, Calculator, FlaskConical, FileInput, ArrowLeftRight} from 'lucide-react';
+import {BookOpen, Calculator, FlaskConical, FileInput} from 'lucide-react';
 import {ListTree, Columns3} from 'lucide-react';
 import {metricText} from '../../domain/metricDisplay';
 import {visibleCandidateCsv} from '../../domain/visibleCandidateCsv';
@@ -465,9 +465,9 @@ export const AntibodiesPane: React.FC<AntibodiesPaneProps> = ({
                           </span>
                         </button>
                         {!isCandSelected && <button type="button" className="compare-trigger"
-                          aria-label={`Compare with ${cand.label}`} aria-pressed={compareCandidateId === cand.id}
-                          title="Compare with active chain · Shift+click candidate"
-                          onClick={() => onCompareCandidate(cand.id)}><ArrowLeftRight size={14} aria-hidden="true"/><span>Compare</span></button>}
+                          aria-label={compareCandidateId===cand.id?'Stop comparing '+cand.label:'Compare with '+cand.label} aria-pressed={compareCandidateId === cand.id}
+                          title={compareCandidateId===cand.id?'Stop comparing':'Compare with active chain'}
+                          onClick={() => onCompareCandidate(cand.id)}>{compareCandidateId===cand.id?'Unpair':'Compare'}</button>}
                       </div>
                       <button
                         type="button"

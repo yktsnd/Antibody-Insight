@@ -427,15 +427,31 @@ function Workbench({pair,open,back,reset}:{reset?:()=>void;pair?:ProjectDataset;
     () => project.components.find((c) => c.id === compareComponentId && areComponentsComparable(activeComponent, c)),
     [project.components, compareComponentId, activeComponent]
   );
-  const fixed = boundStructure(project.structures,activeComponent)?.id;
+  // Project the structure only. The selected sequence and saved position stay in DNA coordinates.
+  function linkedChain(dna:SequenceComponent){
+    return project.components.find(c=>c.kind==='AA' && c.candidateId===dna.candidateId &&
+      c.id===dna.linkedProteinComponentId && c.linkedCodingComponentId===dna.id);
+  }
+  const linked=activeComponent.kind==='DNA'?linkedChain(activeComponent):undefined;
+  const mappedBase=useMemo(()=>linked?dnaPosToAaPos(activeComponent,position,linked.sequence):null,
+    [linked,activeComponent,position]);
+  const projected=linked&&boundStructure(project.structures,linked)?linked:undefined;
+  // Structure positions are one-based. Zero means no residue, including outside the CDS.
+  const projectedPosition=useMemo(()=>projected&&mappedBase&&
+    mappedCodon(activeComponent,projected,mappedBase.aaPos)?.positions.includes(position)
+      ?mappedBase.aaPos:0,[activeComponent,projected,mappedBase,position]);
+  const structureChain=projected??activeComponent;
+  const otherChain=projected&&compareComponent?linkedChain(compareComponent):compareComponent;
+  const structureCompare=otherChain&&areComponentsComparable(structureChain,otherChain)?otherChain:undefined;
+  const fixed = boundStructure(project.structures,structureChain)?.id;
   const atlasLocation=useMemo(()=>{
-    if(!fixed?.startsWith('atlas-'))return undefined;
+    if(projected||!fixed?.startsWith('atlas-'))return undefined;
     const binding=boundStructure(project.structures,activeComponent);
     if(!binding?.embeddedPdb)return undefined;
     return {pdb:binding.label,chain:binding.chain,residues:parsePdbText(binding.embeddedPdb).residuesByChain[binding.chain]};
   },[fixed,project,activeComponent]);
   const atlasURL=atlasLocation?'?'+new URLSearchParams({pdb:atlasLocation.pdb,chain:atlasLocation.chain,residue:atlasLocation.residues[position-1]?.resiKey??''}):'?';
-  const coordinateChain=!!fixed?.startsWith('atlas-');
+  const coordinateChain=!projected&&!!fixed?.startsWith('atlas-');
   const defaultDistribution=project.inspection?.distribution??{us:false,field:'',highlight:'',chosen:''};
   const currentDistribution=inspectionPlot?.distribution??defaultDistribution;
   const validChoice=!currentDistribution.chosen||(currentDistribution.owner??project.defaultComponentId)===activeComponent.id;
@@ -444,7 +460,7 @@ function Workbench({pair,open,back,reset}:{reset?:()=>void;pair?:ProjectDataset;
   useEffect(()=>{
     if(!validChoice)setInspectionPlot(prev=>({...prev,mode,distribution}));
   },[validChoice,activeComponent.id]);
-  const moving = compareComponent && boundStructure(project.structures,compareComponent)?.id;
+  const moving = structureCompare && boundStructure(project.structures,structureCompare)?.id;
   const coordinatePair=coordinateChain && !!moving?.startsWith('atlas-');
   const overlay = useMemo(() => overlayForPair(requestedOverlay,fixed,moving),[requestedOverlay,fixed,moving]);
   useEffect(() => {
@@ -704,15 +720,21 @@ function Workbench({pair,open,back,reset}:{reset?:()=>void;pair?:ProjectDataset;
     if(scene){
       const rest=visibleModels.slice(1).filter(key=>project.components.find(c=>c.id===key)?.candidateId!==reference.candidateId);
       chooseObjects([reference.id,...rest]);
-      focusPane('sequences');return;
+      return;
     }
     setCompareComponentId(reference.id);
-    const binding=boundStructure(project.structures,reference);
-    if(readOnly&&fixed&&binding)setOverlay({fixed,moving:binding.id,layout:'overlay',first:'',last:''});
+    const binding=boundStructure(project.structures,projected?linkedChain(reference)??reference:reference);
+    if(fixed&&binding)setOverlay({fixed,moving:binding.id,layout:'overlay',first:'',last:''});
     setAlignRequest(n => n + 1);
     setStatusMessage('Ready');
     dismissHint();
-    focusPane('sequences');
+  }
+
+  function toggleComparison(candidateId:string){
+    if(compareComponent?.candidateId!==candidateId)return requestComparison(candidateId);
+    if(scene)chooseObjects(visibleModels.slice(1).filter(id=>id!==compareComponent.id));
+    else {setCompareComponentId('');setOverlay(undefined)}
+    setStatusMessage('Ready');
   }
 
   function requestComparison(candidateId: string) {
@@ -1760,7 +1782,7 @@ function Workbench({pair,open,back,reset}:{reset?:()=>void;pair?:ProjectDataset;
                   isMaximized={maximizedPane === 'antibodies'}
                   onSelectComponent={scene?inspectModel:handleSelectComponent}
                   onSelectCandidate={handleSelectCandidate}
-                  onCompareCandidate={requestComparison}
+                  onCompareCandidate={toggleComparison}
                   onOpenColumns={() => setDialog({ type: 'columns' })}
                   onOpenRecords={() => setDialog({ type: 'records' })}
                   onOpenCandidateDetails={(cand) =>
@@ -1811,8 +1833,8 @@ function Workbench({pair,open,back,reset}:{reset?:()=>void;pair?:ProjectDataset;
                   showDomains={showDomains}
                   inspectedReferenceActive={Boolean(inspectedRefSnapshot)}
                   isMaximized={maximizedPane === 'sequences'}
-                  chemistryView={chemistryView}
-                  interfaceSeqPositions={interfacePositions}
+                  chemistryView={projected?undefined:chemistryView}
+                  interfaceSeqPositions={projected?undefined:interfacePositions}
                   onChangePosition={setPosition}
                   onSelectComponent={(id,pos)=>{
                     if(coordinateChain&&visibleModels.includes(id))inspectModel(id,pos);
@@ -1913,16 +1935,20 @@ function Workbench({pair,open,back,reset}:{reset?:()=>void;pair?:ProjectDataset;
                     s.componentId===distribution.chosen)?.chain} layers={layers} atlasComparison={coordinatePair} editableComparison={coordinatePair}
                   key={projectGeneration}
                   project={project}
-                  component={activeComponent}
-                  compareComponent={compareComponent}
-                  position={position}
-                  rangeAnchor={rangeAnchor}
+                  component={structureChain}
+                  compareComponent={structureCompare}
+                  position={projected?projectedPosition:position}
+                  dnaPosition={projected?position:undefined}
+                  rangeAnchor={projected?undefined:rangeAnchor}
                   scheme={scheme}
                   theme={theme}
                   overlayView={overlay}
                   onOverlayChange={setOverlay}
                   isMaximized={maximizedPane === 'structures'}
-                  onChangePosition={setPosition}
+                  onChangePosition={projected?aa=>{
+                    const nt=mappedCodon(activeComponent,projected,aa)?.positions[0];
+                    if(nt && aa!==projectedPosition)setPosition(nt);
+                  }:setPosition}
                   onToggleOverlay={() => setOverlay(overlay || !fixed || !moving ? undefined :
                     {fixed,moving,first:'',last:'',layout:'overlay'})}
                   onOpenStructureValues={(binding, sapTotal) =>

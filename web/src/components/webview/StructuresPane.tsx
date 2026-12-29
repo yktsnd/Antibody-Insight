@@ -61,6 +61,7 @@ interface StructuresPaneProps {
   atlasComparison?: boolean;
   editableComparison?: boolean;
   position: number;
+  dnaPosition?: number;
   rangeAnchor?: number;
   scheme: NumberingScheme;
   theme: 'light' | 'dark';
@@ -132,7 +133,7 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
   project,
   component,
   focusLink,referencePartner, compareComponent, editableComparison=false, atlasComparison=false,layers=emptyLayers,
-  position, rangeAnchor,
+  position, dnaPosition, rangeAnchor,
   scheme,
   theme,
   overlayView, onOverlayChange,
@@ -1065,7 +1066,7 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
       .map(async binding => binding && (await coordinateSource(binding)).digest));
     const fingerprints = hashes[0] && 'PDB SHA-256 · '+hashes[0].slice(0,12)+
       (hashes[1] ? ' · compared '+hashes[1].slice(0,12) : '');
-    const caption = [...layers.map(l=>l.label+' '+l.chain+' · '+l.count+' pairs · RMSD '+l.rmsd+' Å'),'Seq '+activeAa+position+' · '+origin, mappedRange?.label, primaryBinding.sourceNote,
+    const caption = [...layers.map(l=>l.label+' '+l.chain+' · '+l.count+' pairs · RMSD '+l.rmsd+' Å'),(position?'Seq '+activeAa+position:'No mapped residue')+' · '+origin, mappedRange?.label, primaryBinding.sourceNote,
       activeContact && 'Contact · '+contactEvidence(activeContact)+' · shortest observed heavy-atom distance ≤4.5 Å · '+primaryBinding.label,
       focusedFitRow && 'Fit row · '+fitRowKey(focusedFitRow)+' · '+focusedFitRow.status,
       showOverlay && !superposition && 'Overlay unavailable · primary only',
@@ -1107,7 +1108,7 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
       <div className="pane-heading">
         <h1 id="structuresTitle"><Box className="pane-symbol" size={15} aria-hidden="true"/>
           Structures{' '}
-          {!primaryBinding&&<small id="structureIdentity">
+          {component.kind==="AA"&&!primaryBinding&&<small id="structureIdentity">
             Unbound
           </small>}
         </h1>
@@ -1425,6 +1426,7 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
           {/* Floating Active Coordinate Readout */}
           {primaryBinding && primaryPdbText && (
             <div id="structureContext" role="status" aria-live="polite" className="mol-coord-pill structure-coordinate-readout">
+              {dnaPosition && <span>nt {dnaPosition} · </span>}
               {mappedRange && <span>{mappedRange.label} · </span>}
               {focusedFitRow ? <strong>Fit · {fitLabel(focusedFitRow.fixed)}{focusedFitRow.status !== 'no aligned partner' && ' · '+focusedFitRow.status}</strong> : activeResiKey ? (
                 <>
@@ -1446,10 +1448,10 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
                 </>
               ) : (
                 <span>
-                  {isAtlas ? 'Coordinate mapping unavailable' : `Seq ${activeAa}${position} · No mapped coordinates`}
+                  {!position?'No mapped residue':isAtlas ? 'Coordinate mapping unavailable' : `Seq ${activeAa}${position} · No mapped coordinates`}
                 </span>
               )}
-              {showOverlay && superposition && compareBinding && compLayout === 'overlay' &&
+              {position>0 && showOverlay && superposition && compareBinding && compLayout === 'overlay' &&
                 <div>Compared · {otherPosition}</div>}
             </div>
           )}
@@ -1462,8 +1464,12 @@ export const StructuresPane: React.FC<StructuresPaneProps> = ({
               <span className="structure-empty-title">
                 {component.kind === 'AA'
                   ? 'No structure bound'
-                  : 'Select an amino-acid chain'}
+                  : component.linkedProteinComponentId?'No structure mapped to this base':'No protein linked to this DNA'}
               </span>
+              {component.kind==='DNA' && onChangeChain && project.components.filter(c=>
+                c.kind==='AA' && c.candidateId===component.candidateId && boundStructure(project.structures,c)
+              ).map(c=><button type="button" className="structure-import-button" key={c.id}
+                onClick={()=>onChangeChain(c.id)}>View {c.label}</button>)}
               {component.kind === 'AA' && <span className="structure-empty-caption">{component.label}</span>}
               {component.kind === 'AA' && onOpenImport && (
                 <button type="button" onClick={onOpenImport} className="structure-import-button">
