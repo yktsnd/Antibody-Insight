@@ -1,0 +1,161 @@
+{
+  "release": "v2026.12.29.3",
+  "unitTests": 116,
+  "sharedWebFilesIdentical": 41,
+  "checksums": [
+    "94d2468162495ab28477f2e1f987339564598d04372e5516bf7b5a117552f91b  AntibodyInsight-Windows-x64.zip",
+    "a441cafc699e5ee560fd2d55ad05631f4411e372da2a13d4db87a9a816eab806  AntibodyInsight-TAP2-Local-Web.zip"
+  ],
+  "runner": "web/scripts/translation-track.mjs",
+  "profiles": {
+    "tap-web": [
+      "390 ATC \u2192 I27 \u00b7 CDR1 \u00b7 nt 145, 146, 147 \u00b7 Missense A145",
+      "\u00b7 ATC\u2192I27 \u00b7 CDR1 \u00b7 Missense",
+      "Full GC 67.0% \u00b7 CDS GC 67.4% \u00b7 Local GC 72.0% \u00b7 CAI 0.999",
+      "Features",
+      "AA \u2197",
+      "1366 ATC \u2192 I27 \u00b7 CDR1 \u00b7 nt 145, 146, 147 \u00b7 Missense A145",
+      "\u00b7 ATC\u2192I27 \u00b7 CDR1 \u00b7 Missense",
+      "Full GC 67.0% \u00b7 CDS GC 67.4% \u00b7 Local GC 72.0% \u00b7 CAI 0.999",
+      "Features",
+      "AA \u2197"
+    ],
+    "context-public": [
+      "390 ATC \u2192 I27 \u00b7 CDR1 \u00b7 nt 145, 146, 147 \u00b7 Missense A145",
+      "\u00b7 ATC\u2192I27 \u00b7 CDR1 \u00b7 Missense",
+      "Full GC 67.0% \u00b7 CDS GC 67.4% \u00b7 Local GC 72.0% \u00b7 CAI 0.999",
+      "Features",
+      "AA \u2197",
+      "1366 ATC \u2192 I27 \u00b7 CDR1 \u00b7 nt 145, 146, 147 \u00b7 Missense A145",
+      "\u00b7 ATC\u2192I27 \u00b7 CDR1 \u00b7 Missense",
+      "Full GC 67.0% \u00b7 CDS GC 67.4% \u00b7 Local GC 72.0% \u00b7 CAI 0.999",
+      "Features",
+      "AA \u2197"
+    ]
+  },
+  "web": [
+    {
+      "build": "build/context-public",
+      "width": 1366,
+      "check": "REF expands only its own record",
+      "pass": true
+    },
+    {
+      "build": "build/context-public",
+      "width": 1366,
+      "check": "DNA GC denominators",
+      "pass": true
+    },
+    {
+      "build": "build/context-public",
+      "width": 1366,
+      "check": "numbered differences and selection",
+      "pass": true
+    },
+    {
+      "build": "build/context-public",
+      "width": 1366,
+      "check": "US properties grid and touch targets",
+      "pass": true
+    },
+    {
+      "build": "build/context-public",
+      "width": 390,
+      "check": "REF expands only its own record",
+      "pass": true
+    },
+    {
+      "build": "build/context-public",
+      "width": 390,
+      "check": "DNA GC denominators",
+      "pass": true
+    },
+    {
+      "build": "build/context-public",
+      "width": 390,
+      "check": "numbered differences and selection",
+      "pass": true
+    },
+    {
+      "build": "build/context-public",
+      "width": 390,
+      "check": "US properties grid and touch targets",
+      "pass": true
+    },
+    {
+      "build": "build/tap-web",
+      "width": 1366,
+      "check": "REF expands only its own record",
+      "pass": true
+    },
+    {
+      "build": "build/tap-web",
+      "width": 1366,
+      "check": "DNA GC denominators",
+      "pass": true
+    },
+    {
+      "build": "build/tap-web",
+      "width": 1366,
+      "check": "numbered differences and selection",
+      "pass": true
+    },
+    {
+      "build": "build/tap-web",
+      "width": 1366,
+      "check": "US properties grid and touch targets",
+      "pass": true
+    },
+    {
+      "build": "build/tap-web",
+      "width": 390,
+      "check": "REF expands only its own record",
+      "pass": true
+    },
+    {
+      "build": "build/tap-web",
+      "width": 390,
+      "check": "DNA GC denominators",
+      "pass": true
+    },
+    {
+      "build": "build/tap-web",
+      "width": 390,
+      "check": "numbered differences and selection",
+      "pass": true
+    },
+    {
+      "build": "build/tap-web",
+      "width": 390,
+      "check": "US properties grid and touch targets",
+      "pass": true
+    }
+  ],
+  "public": {
+    "checks": [
+      "public comparison, mobile region navigation",
+      "1366x768 histogram and structure mapping",
+      "whole and individual chains, split, 211 pairs",
+      "shared mobile distribution, P35 and P24",
+      "US extinction unit and candidate",
+      "catalog back"
+    ],
+    "errors": []
+  },
+  "windows": {
+    "checks": [
+      "1IGT B+A five scores, B+C clears structure values",
+      "DNA translation and triplet selection",
+      "CDR1 assignment on DNA profile",
+      "DNA GC, hamster %MinMax and CAI, linked protein TAP-2",
+      "Abagovomab",
+      "Abrilumab",
+      "Cinrebafusp",
+      "Reference, M51 and saved copy",
+      "Review queue by state and reason",
+      "Decision retained after reload and selection restored",
+      "18 codons and reference restored after reload"
+    ],
+    "errors": []
+  }
+}

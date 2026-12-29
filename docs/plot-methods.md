@@ -39,3 +39,9 @@ The release includes derived coefficients. Original databases and source HTML ar
 ## Coordinates
 
 Static SAP reuses the single-chain calculation on mapped heavy atoms and omits positions missing required side-chain atoms. It is not a dynamics average. SASA is absolute solvent-accessible area in Å² for the loaded first model, with a 1.4 Å probe and 20 Lee–Richards slices. Its environment includes other chains and non-water heteroatoms. The B-factor plot reads the deposited Cα B column, which may instead hold confidence on predicted models. Neither confidence nor units are inferred from the numbers.
+
+## Translation and regions
+
+Sequences places each verified amino acid below its original DNA bases. Numbers are one-based protein sequence positions (or translation positions for a CDS without a linked protein). Arrows show strand direction. Select a base to highlight the complete codon. The feature and cut-site shortcuts are under **Features**. In a comparison, **=** marks a synonymous change and **≠** a missense change. Both require three corresponding bases in coding order and an unambiguous alignment. Unclassified differences keep their base markers.
+
+In **Plots → Protein → Profile → Hydropathy**, pink bands mark CDRs, blue bands mark frameworks, and unassigned positions remain unshaded. Select a region to move the cursor to its midpoint. The active sequence defines the bands. Each trace and CSV row uses its own assignment and the numbering scheme chosen in Sequences. A sliding average is assigned by its center and may include flanking regions. The traces share an index axis, without realignment. DNA positions inherit regions through verified codons only.

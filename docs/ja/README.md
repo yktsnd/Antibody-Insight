@@ -7,7 +7,7 @@
 <p align="center"><a href="../../README.md">English</a> · <b>日本語</b> · <a href="../zh-CN/README.md">简体中文</a> · <a href="../zh-TW/README.md">繁體中文</a> · <a href="../pt-BR/README.md">Português (BR)</a> · <a href="../es/README.md">Español</a></p>
 
 <p align="center"><strong>抗体を、配列から立体構造まで。</strong></p>
-<p align="center"><a href="https://yktsnd.github.io/Antibody-Insight/"><strong>▶ Web版を試す</strong></a> · <a href="https://yktsnd.github.io/Antibody-Insight/?example=compare&amp;plot=tap2">TAP-2比較</a> · <a href="https://github.com/yktsnd/Antibody-Insight/releases/download/v2026.12.29.2/AntibodyInsight-Windows-x64.zip"><strong>Windows版 ↓</strong></a></p>
+<p align="center"><a href="https://yktsnd.github.io/Antibody-Insight/"><strong>▶ Web版を試す</strong></a> · <a href="https://yktsnd.github.io/Antibody-Insight/?example=compare&amp;plot=tap2">TAP-2比較</a> · <a href="https://github.com/yktsnd/Antibody-Insight/releases/download/v2026.12.29.3/AntibodyInsight-Windows-x64.zip"><strong>Windows版 ↓</strong></a></p>
 <p align="center"><a href="../tap2-local.md">端末内でTAP-2を計算</a></p>
 <p align="center">
   <a href="https://github.com/yktsnd/Antibody-Insight/actions/workflows/web.yml"><img alt="Web UI CI" src="https://github.com/yktsnd/Antibody-Insight/actions/workflows/web.yml/badge.svg?branch=main"></a>
@@ -45,6 +45,8 @@ TAP-2の分布で、C098とC099はどちらも**総CDR長46残基**に重なり�
 
 ![同じ画面でTAP-2の分布、重鎖27番のFとI、構造の重ね合わせを確認](../assets/comparison.png)
 
+**Sequences** で確認済みコドンの真下にアミノ酸と残基番号を表示します。**Protein → Profile** では疎水性グラフのFR・CDRを選択できます。
+
 **Plots** でDNAを選択すると局所GCを表示します。%MinMaxとSummaryのCAIは確認済みCDSが対象です。[計算方法・参照表](../plot-methods.md)
 
 TAP-2の参照集団は臨床開発段階の664件のFvです。3版とも対応するVH/VL座標から総CDR長・PSH・PPC・PNC・SFvCSPを端末内で計算します。1IGTのB鎖では相手にA鎖を選択します。入力座標から直接計算した構造4指標にはモデル由来の順位を付けません。順位から薬効は判断できません。
@@ -76,7 +78,7 @@ npm run dev -- --host 127.0.0.1 --strictPort
 
 Windows版もローカルWeb版と同じ4ペインで起動します。単一シートのExcelテンプレートとSnapGeneのDNAファイルは **Import** から、既存の .ais 案件は **Desktop projects · .ais** から開きます。案件の **Menu → Explore selected structure** で、選択中の構造と対応する残基を新画面で確認できます。
 
-[Windows版 (x64 ZIP)](https://github.com/yktsnd/Antibody-Insight/releases/download/v2026.12.29.2/AntibodyInsight-Windows-x64.zip) · [Releases / SHA-256](https://github.com/yktsnd/Antibody-Insight/releases/tag/v2026.12.29.2)
+[Windows版 (x64 ZIP)](https://github.com/yktsnd/Antibody-Insight/releases/download/v2026.12.29.3/AntibodyInsight-Windows-x64.zip) · [Releases / SHA-256](https://github.com/yktsnd/Antibody-Insight/releases/tag/v2026.12.29.3)
 
 ZIP全体を展開し、フォルダー内の `AntibodyInsight.exe` を起動します。未署名のプレビュー版です。Microsoft Edge WebView2が必要です。ZIP版にPythonは不要です。
 
@@ -101,7 +103,7 @@ Windows版の案件は `.ais`、表示は `.aisnap` です。Web版はJSONと `.
 
 研究者同士で観察を引き継げるかを検証し、座標の欠測表示と、注釈付きDNAから残基までの移動を改善します。 [→ 開発予定](../roadmap.md)
 
-**[無料・開発中](https://github.com/yktsnd/Antibody-Insight/releases/tag/v2026.12.29.2)**
+**[無料・開発中](https://github.com/yktsnd/Antibody-Insight/releases/tag/v2026.12.29.3)**
 
 「ここが使いにくい」「こんな機能がほしい」など、改善のご提案を大募集中です。[Issue](https://github.com/yktsnd/Antibody-Insight/issues/new) または [メール](mailto:yukiti.snd@gmail.com) でお気軽にお知らせください。小さな修正や翻訳も含め、[プルリクエスト（PR）](https://github.com/yktsnd/Antibody-Insight/pulls) も大歓迎です！ 機密の研究データは含めないでください。
 
