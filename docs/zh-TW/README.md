@@ -107,4 +107,4 @@ Windows 版使用 `.ais` 儲存專案、`.aisnap` 儲存檢視畫面。網頁版
 
 影片來源 · [1IGT](https://www.rcsb.org/structure/1IGT) · [7N3G](https://www.rcsb.org/structure/7N3G) · [7N3H](https://www.rcsb.org/structure/7N3H) · [1N8Z](https://www.rcsb.org/structure/1N8Z) · [9YZZ](https://www.rcsb.org/structure/9YZZ)
 
-[操作指南（英文）](../workbench.md) · [Windows 指南](../desktop-guide.md) · [參考資料](../../examples/references/README.md) · [驗證紀錄](../../DEVELOPMENT.md) · [第三方聲明](../../THIRD_PARTY.md) · [授權條款](../../LICENSE)
+[操作指南（英文）](../workbench.md) · [Windows 指南](../desktop-guide.md) · [參考資料](../../examples/references/README.md) · [貢獻指南](../../.github/CONTRIBUTING.md) · [第三方聲明](../../THIRD_PARTY.md) · [授權條款](../../LICENSE)

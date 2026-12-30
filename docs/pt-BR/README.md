@@ -107,4 +107,4 @@ O que facilitaria seu trabalho? [Abra uma issue](https://github.com/yktsnd/Antib
 
 Fontes do vídeo · [1IGT](https://www.rcsb.org/structure/1IGT) · [7N3G](https://www.rcsb.org/structure/7N3G) · [7N3H](https://www.rcsb.org/structure/7N3H) · [1N8Z](https://www.rcsb.org/structure/1N8Z) · [9YZZ](https://www.rcsb.org/structure/9YZZ)
 
-[Guia de uso em inglês](../workbench.md) · [Guia do Windows](../desktop-guide.md) · [Referências](../../examples/references/README.md) · [Verificação](../../DEVELOPMENT.md) · [Avisos de terceiros](../../THIRD_PARTY.md) · [Licença](../../LICENSE)
+[Guia de uso em inglês](../workbench.md) · [Guia do Windows](../desktop-guide.md) · [Referências](../../examples/references/README.md) · [Como contribuir](../../.github/CONTRIBUTING.md) · [Avisos de terceiros](../../THIRD_PARTY.md) · [Licença](../../LICENSE)

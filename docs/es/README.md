@@ -107,4 +107,4 @@ Evaluar cómo dos investigadores retoman una observación, destacar las coordena
 
 Fuentes del vídeo · [1IGT](https://www.rcsb.org/structure/1IGT) · [7N3G](https://www.rcsb.org/structure/7N3G) · [7N3H](https://www.rcsb.org/structure/7N3H) · [1N8Z](https://www.rcsb.org/structure/1N8Z) · [9YZZ](https://www.rcsb.org/structure/9YZZ)
 
-[Guía en inglés](../workbench.md) · [Windows](../desktop-guide.md) · [Referencias](../../examples/references/README.md) · [Verificación](../../DEVELOPMENT.md) · [Avisos](../../THIRD_PARTY.md) · [Licencia](../../LICENSE)
+[Guía en inglés](../workbench.md) · [Windows](../desktop-guide.md) · [Referencias](../../examples/references/README.md) · [Contribuir](../../.github/CONTRIBUTING.md) · [Avisos](../../THIRD_PARTY.md) · [Licencia](../../LICENSE)

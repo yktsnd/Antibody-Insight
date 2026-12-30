@@ -1,5 +1,5 @@
 // Run from web/ with a built local Web folder, a fixture directory and an empty evidence folder.
-// Fixture inputs are documented in docs/ja/DEVELOPMENT.md. No research files are needed.
+// Fixture inputs are documented in web/scripts/replay-fixtures.md. No research files are needed.
 import {preview} from 'vite';
 import {createRequire} from 'node:module';
 import fs from 'node:fs';

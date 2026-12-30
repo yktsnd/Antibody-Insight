@@ -107,4 +107,4 @@ Windows 版使用 `.ais` 保存项目、`.aisnap` 保存视图。Web 版使用 J
 
 视频来源 · [1IGT](https://www.rcsb.org/structure/1IGT) · [7N3G](https://www.rcsb.org/structure/7N3G) · [7N3H](https://www.rcsb.org/structure/7N3H) · [1N8Z](https://www.rcsb.org/structure/1N8Z) · [9YZZ](https://www.rcsb.org/structure/9YZZ)
 
-[操作指南（英文）](../workbench.md) · [Windows 指南](../desktop-guide.md) · [参考数据](../../examples/references/README.md) · [验证记录](../../DEVELOPMENT.md) · [第三方声明](../../THIRD_PARTY.md) · [许可证](../../LICENSE)
+[操作指南（英文）](../workbench.md) · [Windows 指南](../desktop-guide.md) · [参考数据](../../examples/references/README.md) · [贡献指南](../../.github/CONTRIBUTING.md) · [第三方声明](../../THIRD_PARTY.md) · [许可证](../../LICENSE)

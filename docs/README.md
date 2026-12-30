@@ -9,10 +9,5 @@
 | Share or reopen a selection | [Workbench](workbench.md) |
 | Import lab files on Windows | [Desktop](desktop-guide.md) · [CD20 example](cd20-tap2-walkthrough.md) |
 | Check provenance | [Reference distributions](../examples/references/README.md) · [Structures](../web/public/structures/atlas/SOURCES.md) · [Product catalog](../web/THIRD_PARTY.md#antibody-product-catalog) |
-| Contribute | [Roadmap](roadmap.md) · [Verification](../DEVELOPMENT.md) · [Requirements](requirements/Product_Requirements_Public.md) |
-
-## Engineering archive
-
-[Design history](future/README.md) · [Evidence](evidence/) · [UI decisions in Japanese](ja/scientific-ui.md) · [Japanese development checklist](ja/development-checklist.md)
-
-Historical screenshots and proposals describe the versions under review at the time. Use the feature guide for current controls.
+| Check calculations | [Plot methods](plot-methods.md) |
+| Suggest a change | [Roadmap](roadmap.md) · [Contributing](../.github/CONTRIBUTING.md) |

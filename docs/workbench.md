@@ -122,12 +122,10 @@ On Windows, press **Ctrl+K** to find a candidate, component, metric or command. 
 
 **Share view** saves a local `.aisnap` file. Open the matching project before using **Restore view**. Keep the project separately. The snapshot carries selected view fields, not notes or project records. Changed datasets and legacy v1 snapshots are rejected.
 
-[Design proposals](future/README.md) · [Feature guide](features.md) · [Desktop guide](desktop-guide.md)
+[Feature guide](features.md) · [Desktop guide](desktop-guide.md)
 
 ## Verification
 
 The [Web UI workflow](https://github.com/yktsnd/Antibody-Insight/actions/workflows/web.yml?query=branch%3Amain) checks TypeScript, builds the Web preview, and runs the Web domain tests on Ubuntu with Node.js 24.
 
-The [December 15, 2026 Linux run](evidence/linux/selection-and-reference-source-20261215.json) passed 384 Python tests and 33 Web tests. The CD20 images show the desktop source running on Linux with public records. For subsequent checks, see the development record.
-
-[Reference data and licenses](../examples/references/README.md) · [Development record](../DEVELOPMENT.md) · [Design rules](design/DESIGN_SPEC.ja.md) · [Apache 2.0](../LICENSE)
+[Reference data and licenses](../examples/references/README.md) · [Contributing](../.github/CONTRIBUTING.md) · [Apache 2.0](../LICENSE)

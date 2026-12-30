@@ -111,4 +111,4 @@ What would make your work easier? [Open an issue](https://github.com/yktsnd/Anti
 
 Film sources · [1IGT](https://www.rcsb.org/structure/1IGT) · [7N3G](https://www.rcsb.org/structure/7N3G) · [7N3H](https://www.rcsb.org/structure/7N3H) · [1N8Z](https://www.rcsb.org/structure/1N8Z) · [9YZZ](https://www.rcsb.org/structure/9YZZ)
 
-[Workbench guide](docs/workbench.md) · [Desktop guide](docs/desktop-guide.md) · [Reference data](examples/references/README.md) · [Verification](DEVELOPMENT.md) · [Third-party notices](THIRD_PARTY.md) · [License](LICENSE)
+[Workbench guide](docs/workbench.md) · [Desktop guide](docs/desktop-guide.md) · [Reference data](examples/references/README.md) · [Contributing](.github/CONTRIBUTING.md) · [Third-party notices](THIRD_PARTY.md) · [License](LICENSE)

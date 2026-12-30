@@ -16,4 +16,4 @@ These are priorities for evaluation. Timing depends on researcher feedback. Both
 - Improve offline recovery when a project, a reference dataset or its coordinates change.
 - Evaluate natural-language search only after finding a recurring question that the existing filters cannot answer.
 
-We keep the original observations, units and sources visible. The researcher decides which candidates to pursue. The [design archive](future/README.md) includes alternatives that have not been scheduled.
+We keep the original observations, units and sources visible. The researcher decides which candidates to pursue.

@@ -74,4 +74,4 @@ The build produces `dist/AntibodyInsight/AntibodyInsight.exe` and `dist/Antibody
 .\.venv\Scripts\python.exe -B .\tests\selection_replay.py .\dist\selection-replay.json --executable .\dist\AntibodyInsight\AntibodyInsight.exe
 ```
 
-Keep at least 1 GiB free in the build and temporary locations, and 256 MiB free at both the replay output and temporary locations. See the [development record](../DEVELOPMENT.md) for what ran and what remains unverified. The Linux source replay is not a Windows package result.
+Keep at least 1 GiB free in the build and temporary locations, and 256 MiB free at both the replay output and temporary locations. See [Contributing](../.github/CONTRIBUTING.md) for regression checks. The Linux source replay is not a Windows package result.

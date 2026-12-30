@@ -111,4 +111,4 @@ Windows版の案件は `.ais`、表示は `.aisnap` です。Web版はJSONと `.
 
 動画の出典 · [1IGT](https://www.rcsb.org/structure/1IGT) · [7N3G](https://www.rcsb.org/structure/7N3G) · [7N3H](https://www.rcsb.org/structure/7N3H) · [1N8Z](https://www.rcsb.org/structure/1N8Z) · [9YZZ](https://www.rcsb.org/structure/9YZZ)
 
-[操作ガイド（英語）](../workbench.md) · [Windows版（英語）](../desktop-guide.md) · [参照データ](../../examples/references/README.md) · [開発記録](../ja/DEVELOPMENT.md) · [第三者の権利表記](../../THIRD_PARTY.md) · [ライセンス](../../LICENSE)
+[操作ガイド（英語）](../workbench.md) · [Windows版（英語）](../desktop-guide.md) · [参照データ](../../examples/references/README.md) · [貢献ガイド（英語）](../../.github/CONTRIBUTING.md) · [第三者の権利表記](../../THIRD_PARTY.md) · [ライセンス](../../LICENSE)
