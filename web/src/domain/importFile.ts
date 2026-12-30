@@ -3,7 +3,12 @@ import {snapgeneToGenbank} from './snapgeneImport';
 import {xlsxToCsv} from './xlsxImport';
 
 // Decode the selected local file once. Both drop and File use the same path.
+import {count} from '../usage';
 export function readImportFile(file:File):Promise<string>{
+  return decodeLocalFile(file).then(result=>{count('file_read');return result},error=>{count('file_error');throw error});
+}
+
+async function decodeLocalFile(file:File):Promise<string>{
   const name=file.name.toLowerCase();
   if(name.endsWith('.dna'))return snapgeneToGenbank(file);
   if(name.endsWith('.xlsx'))return xlsxToCsv(file);

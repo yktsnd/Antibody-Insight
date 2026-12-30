@@ -51,6 +51,8 @@ TAP-2 參考集包括 664 個臨床開發階段的 Fv。網頁版可為符合條
 
 ## Web
 
+[隱私權與使用統計](https://yktsnd.github.io/Antibody-Insight/privacy.html) · 預設關閉。僅在您同意後才向 Cloudflare 傳送預設的操作和來源代碼，不包含檔名或研究資料。可在 **Usage counts** 中變更設定。
+
 [美國、歐盟和日本抗體藥物](https://yktsnd.github.io/Antibody-Insight/?market=1) · [美國參考分布（15 項）](https://yktsnd.github.io/Antibody-Insight/?market=properties) · [PDB 1MLC](https://yktsnd.github.io/Antibody-Insight/?pdb=1MLC)
 
 輸入公開的 PDB ID，或拖入一個 .pdb 檔案暫時檢視。私人專案請使用本機網頁版或 Windows 版。 檢視內建的十個範例以外的結構時，瀏覽器會將公開的 PDB 編號傳送至 RCSB 或 PDBe。

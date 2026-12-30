@@ -51,6 +51,8 @@ TAP-2 reúne 664 Fv en desarrollo clínico. La web calcula la longitud total de 
 
 ## Web
 
+[Privacidad y estadísticas de uso](https://yktsnd.github.io/Antibody-Insight/privacy.html) · Desactivadas por defecto. Solo con tu permiso se envían códigos de acción y campaña a Cloudflare. No se incluyen nombres de archivos ni datos de investigación. Puedes cambiar tu elección en **Usage counts**.
+
 [Productos de EE. UU., la UE y Japón](https://yktsnd.github.io/Antibody-Insight/?market=1) · [15 distribuciones de referencia de EE. UU.](https://yktsnd.github.io/Antibody-Insight/?market=properties) · [PDB 1MLC](https://yktsnd.github.io/Antibody-Insight/?pdb=1MLC)
 
 Introduce un ID público del PDB o arrastra un archivo .pdb para una vista temporal. Para proyectos privados, usa la versión web local o Windows. Fuera de los diez ejemplos, el navegador envía el identificador PDB a RCSB o PDBe.

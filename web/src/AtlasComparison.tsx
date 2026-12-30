@@ -1,3 +1,4 @@
+import {count} from './usage';
 import {compatibleChain,sceneColors} from './domain/atlasScene';
 import {areComponentsComparable} from './domain/sequenceTools';
 import {useMarket} from './Market';
@@ -103,7 +104,7 @@ export function PdbPanel({project,active,position,open,visible,scheme,editable=f
     const c=new AbortController();request.current=c;
     setBusy(true);
     try{
-      const next=typeof input==='string'?await getStructure(input,c.signal):await openCoordinates(input);
+      const next=typeof input==='string'?await getStructure(input,c.signal):await openCoordinates(input).then(r=>{count('file_read');return r},e=>{count('file_error');throw e});
       if(c.signal.aborted)return;
       if(project.candidates.some(c=>c.id===next.project.id))throw Error('Already open. Pick a different structure.');
       setLoaded(next);

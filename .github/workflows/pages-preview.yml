@@ -38,6 +38,7 @@ jobs:
       - run: npm run build
         env:
           VITE_PUBLIC_DEMO: 'true'
+          VITE_USAGE_ENDPOINT: ${{ vars.USAGE_ENDPOINT }}
       - name: Check project path and include attribution
         run: |
           grep -q '/Antibody-Insight/assets/' dist/index.html

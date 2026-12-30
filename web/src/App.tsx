@@ -129,6 +129,7 @@ function loadPrefs(): SavedPrefs {
   return { theme: systemDark ? 'dark' : 'light', splitWidthPct: 39, splitHeightPct: null };
 }
 
+import {count,markReady} from './usage';
 const route = new URLSearchParams(location.search);
 const openPlots = route.get('plot') === 'tap2';
 const synthetic = route.get('example') === 'synthetic';
@@ -136,6 +137,7 @@ const atlasExample = route.get('example') === 'atlas' || (route.has('pdb') && !r
 const exampleOnly = atlasExample || synthetic || route.get('example') === 'compare';
 
 export function App() {
+  useEffect(()=>{if(!exampleOnly)markReady(false)},[]);
   const [preview,setPreview]=useState<ProjectDataset>();
   const [resetKey,resetPreview]=useState(0);
   const [history,setHistory]=useState<ProjectDataset[]>([]);
@@ -145,8 +147,8 @@ export function App() {
     void takeSelection().then(p=>{if(p)setPreview(p)}).catch(e=>setNotice(String(e.message)));
   },[]);
   async function previewFile(file:File){
-    try{setPreview((await openCoordinates(file)).project);setNotice('')}
-    catch(e){setNotice((e as Error).message)}
+    try{setPreview((await openCoordinates(file)).project);count('file_read');setNotice('')}
+    catch(e){count('file_error');setNotice((e as Error).message)}
   }
   useEffect(()=>{
     if(!exampleOnly||preview||atlasExample)return;
@@ -158,9 +160,9 @@ export function App() {
       e.preventDefault();e.stopPropagation();
       try{
         if(files.length!==1)throw Error('Drop one PDB at a time.');
-        const result=await openCoordinates(files[0]);
+        const result=await openCoordinates(files[0]);count('file_read');
         if(active){setNotice('');setPreview(result.project)}
-      }catch(err){if(active)setNotice((err as Error).message)}
+      }catch(err){count('file_error');if(active)setNotice((err as Error).message)}
     };
     window.addEventListener('dragover',drag,true);
     window.addEventListener('drop',drop,true);
@@ -179,6 +181,7 @@ export function App() {
 
 function Workbench({pair,open,back,reset}:{reset?:()=>void;pair?:ProjectDataset;open?:(p:ProjectDataset,previous:ProjectDataset)=>void;back?:()=>void}) {
   // A private file opened on the local home page must never autosave over a workspace.
+  useEffect(()=>{if(exampleOnly)markReady(true)},[]);
   const readOnly = exampleOnly || !!pair;
   const [inspectionPlot,setInspectionPlot]=useState<InspectionPlotState>();
   const differences=useRef<HTMLDetailsElement>(null);
@@ -716,6 +719,7 @@ function Workbench({pair,open,back,reset}:{reset?:()=>void;pair?:ProjectDataset;
 
   function compareWith(reference: SequenceComponent) {
     if (!areComponentsComparable(activeComponent, reference)) return;
+    count('sequence');
     setInspectedRefSnapshot(null);
     if(scene){
       const rest=visibleModels.slice(1).filter(key=>project.components.find(c=>c.id===key)?.candidateId!==reference.candidateId);
@@ -1758,6 +1762,7 @@ function Workbench({pair,open,back,reset}:{reset?:()=>void;pair?:ProjectDataset;
                   referenceWarning={referenceWarning}
                   plotIndex={plotView?.yRow}
                   onPlotRow={(index,reference) => {
+                    count('plot');
                     if(chainData){
                       setChainMetric(chainData.measurements[index].metric);setPlotChains(true);
                       setInspectionPlot(prev=>({mode:'measurements',distribution,prefs:{...prev?.prefs,source:'sequence',aaMetric:chainData.measurements[index].metric,aaProfile:false}}));setPlotGeneration(n=>n+1);focusPane('plots');return;
@@ -1820,7 +1825,7 @@ function Workbench({pair,open,back,reset}:{reset?:()=>void;pair?:ProjectDataset;
             <div className={currentPane === 'sequences' ? "workspace-slot current" : "workspace-slot"} style={{ gridColumn: maximizedPane ? '1' : '3', gridRow: maximizedPane ? '1' : '1', minWidth: 0, minHeight: 0, display: 'flex' }}>
               <PaneFrame id="sequences" theme={theme} onMessage={setStatusMessage} onCandidate={handleSelectCandidate}>
                 <SequencesPane gcWidth={inspectionPlot?.prefs?.gcWidth??25} species={species} differences={tab==='project'&&activeComponent.kind==='AA'&&compareComponent&&<details ref={differences} className="sequence-changes"><summary>Differences</summary>
-          <DifferenceMap key={activeComponent.id+compareComponent.id} close={()=>{if(differences.current)differences.current.open=false}} active={activeComponent} other={compareComponent} position={position} select={pos=>{if(differences.current)differences.current.open=false;setPosition(pos);focusPane('structures')}}/></details>} layerIds={coordinateChain?extraIds:undefined}
+          <DifferenceMap key={activeComponent.id+compareComponent.id} close={()=>{if(differences.current)differences.current.open=false}} active={activeComponent} other={compareComponent} position={position} select={pos=>{count('residue');if(differences.current)differences.current.open=false;setPosition(pos);focusPane('structures')}}/></details>} layerIds={coordinateChain?extraIds:undefined}
                   key={projectGeneration}
                   project={project}
                   component={activeComponent}
@@ -1835,15 +1840,16 @@ function Workbench({pair,open,back,reset}:{reset?:()=>void;pair?:ProjectDataset;
                   isMaximized={maximizedPane === 'sequences'}
                   chemistryView={projected?undefined:chemistryView}
                   interfaceSeqPositions={projected?undefined:interfacePositions}
-                  onChangePosition={setPosition}
+                  onChangePosition={pos=>{count('residue');setPosition(pos)}}
                   onSelectComponent={(id,pos)=>{
+                    count('residue');
                     if(coordinateChain&&visibleModels.includes(id))inspectModel(id,pos);
                     else if(scene)inspectModel(id,pos);
                     else handleSelectComponent(id,pos);
                   }}
-                  onChangeCompare={scene?id=>{if(id)chooseObjects([id,...visibleModels.slice(1).filter(key=>project.components.find(c=>c.id===key)?.candidateId!==project.components.find(c=>c.id===id)?.candidateId)]);else chooseObjects([])}:id=>{setExtraIds([]);setCompareComponentId(id)}}
+                  onChangeCompare={scene?id=>{count('sequence');if(id)chooseObjects([id,...visibleModels.slice(1).filter(key=>project.components.find(c=>c.id===key)?.candidateId!==project.components.find(c=>c.id===id)?.candidateId)]);else chooseObjects([])}:id=>{count('sequence');setExtraIds([]);setCompareComponentId(id)}}
                   onSwapCompare={handleSwapCompare}
-                  onChangeScheme={setScheme}
+                  onChangeScheme={next=>{if(next!==scheme)count('scheme');setScheme(next)}}
                   onToggleDomains={() => setShowDomains((p) => !p)}
                   onInspectAlignedReference={pos=>{handleInspectAlignedReference(pos);focusPane('structures')}}
                   onOpenInDesign={readOnly ? undefined : (compId) => {
@@ -1886,14 +1892,14 @@ function Workbench({pair,open,back,reset}:{reset?:()=>void;pair?:ProjectDataset;
               <PaneFrame id="plots" theme={theme} onMessage={setStatusMessage} onCandidate={handleSelectCandidate}>
                 <PlotsPane scheme={scheme}
                   switchMolecule={kind=>kind==='DNA'?handleJumpToLinkedDna(position):handleJumpToLinkedProtein(position)}
-                  onPickComponent={id=>{if(coordinateChain)pickMarker(id);else{
+                  onPickComponent={id=>{count('plot');if(coordinateChain)pickMarker(id);else{
                     const component=project.components.find(c=>c.id===id);
                     if(component)handleSelectCandidate(component.candidateId);
                     focusPane('sequences');
                   }}}
                   chainData={propertyData} plotChains={chainPlot} onPlotChains={setPlotChains}
                   chainMetric={propertyData?.measurements.some(row=>row.metric===chainMetric)?chainMetric:propertyData?.defaultMetric} onChainMetric={setChainMetric}
-                  position={position} move={setPosition} other={compareComponent} inspectionState={{mode,distribution,prefs:inspectionPlot?.prefs}} onInspectionChange={setInspectionPlot}
+                  position={position} move={setPosition} other={compareComponent} inspectionState={{mode,distribution,prefs:inspectionPlot?.prefs}} onInspectionChange={next=>{count('plot');setInspectionPlot(next)}}
                   atlas={{active:activeComponent,visible:coordinateChain?visibleModels:[activeComponent.id,...(compareComponent?[compareComponent.id]:[])],registered:!coordinateChain,locked:!!pair&&!project.measurements.length}}
                   onOpenImport={readOnly ? undefined : () => setDialog({ type:'import' })}
                   key={projectGeneration+'-'+plotGeneration}
@@ -1915,7 +1921,7 @@ function Workbench({pair,open,back,reset}:{reset?:()=>void;pair?:ProjectDataset;
                   theme={theme}
                   tapReference={tapReference}
                   isMaximized={maximizedPane === 'plots'}
-                  onChangeMetric={setSelectedMetric}
+                  onChangeMetric={metric=>{count('plot');setSelectedMetric(metric)}}
                   onSelectCandidate={handleSelectCandidate}
                   onOpenRecords={() => setDialog({ type: 'records' })}
                   onOpenReference={() => setDialog({ type: 'reference' })}
@@ -1945,12 +1951,14 @@ function Workbench({pair,open,back,reset}:{reset?:()=>void;pair?:ProjectDataset;
                   overlayView={overlay}
                   onOverlayChange={setOverlay}
                   isMaximized={maximizedPane === 'structures'}
-                  onChangePosition={projected?aa=>{
+                  onChangePosition={aa=>{
+                    count('structure');
+                    if(!projected){setPosition(aa);return}
                     const nt=mappedCodon(activeComponent,projected,aa)?.positions[0];
                     if(nt && aa!==projectedPosition)setPosition(nt);
-                  }:setPosition}
-                  onToggleOverlay={() => setOverlay(overlay || !fixed || !moving ? undefined :
-                    {fixed,moving,first:'',last:'',layout:'overlay'})}
+                  }}
+                  onToggleOverlay={() => {count('structure');setOverlay(overlay || !fixed || !moving ? undefined :
+                    {fixed,moving,first:'',last:'',layout:'overlay'})}}
                   onOpenStructureValues={(binding, sapTotal) =>
                     setDialog({ type: 'structureValues', binding, sapTotal })
                   }

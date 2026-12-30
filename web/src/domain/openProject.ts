@@ -12,7 +12,12 @@ export async function loadReference(signal?:AbortSignal) {
 
 // Resolve every input before writing anything. Never turn a mismatched pair into
 // a successful project-only open, or import mixed drops into the previous project.
+import {count} from '../usage';
 export async function openProjectFiles(files:File[]) {
+  return saveProjectFiles(files).then(result=>{count('file_read');return result},error=>{count('file_error');throw error});
+}
+
+async function saveProjectFiles(files:File[]) {
   const projects = files.filter(f=>/\.(json|aip)$/i.test(f.name));
   const views = files.filter(f=>/\.aiview$/i.test(f.name));
   if (views.length === 1 && files.length === 1)

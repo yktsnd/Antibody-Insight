@@ -1,3 +1,5 @@
+import {UsageChoice} from './UsageChoice';
+import {begin,loadError} from './usage';
 import {createRoot} from 'react-dom/client';
 import App from './App.tsx';
 import { ErrorBoundary } from './components/ErrorBoundary';
@@ -9,6 +11,7 @@ const rootNode = document.getElementById('root');
 if (!rootNode) throw new Error('Application root is missing.');
 
 const root = createRoot(rootNode);
+begin();
 root.render(
   <main role="status" className="app-loading-screen">
     <span className="app-loading-name">Antibody Insight</span>
@@ -16,10 +19,14 @@ root.render(
   </main>
 );
 void initializeNumberingEngine()
-  .then(() => root.render(<ErrorBoundary><App /></ErrorBoundary>))
-  .catch(() => root.render(
+  .then(() => root.render(<><UsageChoice/><ErrorBoundary><App /></ErrorBoundary></>))
+  .catch(() => {
+    loadError();
+    root.render(<>
+    <UsageChoice/>
     <main role="alert" className="app-loading-screen">
       <span className="app-loading-name" style={{color: 'var(--danger, #dc2626)'}}>Load Error</span>
       <span className="app-loading-status">Local sequence tools could not be loaded. Restart Antibody Insight and try again.</span>
     </main>
-  ));
+    </>);
+  });

@@ -55,6 +55,8 @@ TAP-2の参照集団は臨床開発段階の664件のFvです。3版とも対応
 
 ## Web
 
+[プライバシーと利用状況の集計](https://yktsnd.github.io/Antibody-Insight/privacy.html) · 初期設定はオフです。同意した場合だけ、決められた操作と流入元のコードをCloudflareへ送信します。ファイル名や研究データは集計に送りません。設定は **Usage counts** で変更できます。
+
 [米国・EU・日本の抗体医薬品](https://yktsnd.github.io/Antibody-Insight/?market=1) · [米国の参照分布15指標](https://yktsnd.github.io/Antibody-Insight/?market=properties) · [PDB 1MLC](https://yktsnd.github.io/Antibody-Insight/?pdb=1MLC)
 
 公開PDB IDを入力するか、手元の .pdb を1件ドロップして一時表示できます。**Edit copy** でこのブラウザーに保存できます。バックアップにはJSONを使います。 同梱10例以外の構造を開くと、ブラウザーが公開PDB IDをRCSBまたはPDBeに送ります。
