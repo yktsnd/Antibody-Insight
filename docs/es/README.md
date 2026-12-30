@@ -97,7 +97,7 @@ Windows usa `.ais` para el proyecto y `.aisnap` para la vista. La versión web u
 
 ## Próximos pasos
 
-Evaluar cómo dos investigadores retoman una observación, destacar las coordenadas ausentes y facilitar el paso del ADN anotado al residuo. [→ Próximos pasos](../roadmap.md)
+¿Qué mediciones se usaron para calcular esta media? Primero haremos más visibles las condiciones del ensayo, el número de réplicas y el motivo por el que falta una barra. Después nos centraremos en conservar el punto de lectura al cambiar de ventana o volver a abrir un proyecto. [→ Próximos pasos](../roadmap.md)
 
 **[Gratis · En desarrollo](https://github.com/yktsnd/Antibody-Insight/releases/tag/v2026.12.27.4)**
 

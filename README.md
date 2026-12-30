@@ -101,7 +101,7 @@ Use `.ais` for a desktop project and `.aisnap` for a view. Web uses JSON and `.a
 
 ## Next up
 
-Test the handoff between two researchers, make missing coordinates easier to spot and improve the path from annotated DNA to a selected residue. [→ Roadmap](docs/roadmap.md)
+Which measurements went into this bar? We’ll start by making the assay conditions, replicate counts and reasons for missing bars easier to see. Next we’ll focus on keeping your place across windows and when reopening a project. [→ Roadmap](docs/roadmap.md)
 
 **[Free · In development](https://github.com/yktsnd/Antibody-Insight/releases/tag/v2026.12.29.5)**
 

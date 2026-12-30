@@ -97,7 +97,7 @@ No Windows, o projeto usa `.ais` e a visualização usa `.aisnap`. Na web, os fo
 
 ## Próximos passos
 
-Testar a troca de observações entre pesquisadores, destacar coordenadas ausentes e facilitar a navegação do DNA anotado até o resíduo. [→ Próximos passos](../roadmap.md)
+Quais medições entraram no cálculo desta média? Primeiro, vamos destacar as condições do ensaio, o número de réplicas e por que uma barra não aparece. Depois, vamos facilitar a retomada da análise no mesmo ponto ao trocar de janela ou reabrir um projeto. [→ Próximos passos](../roadmap.md)
 
 **[Gratuito · Em desenvolvimento](https://github.com/yktsnd/Antibody-Insight/releases/tag/v2026.12.27.4)**
 

@@ -2,18 +2,28 @@
 
 [Available today](features.md) · [Suggest a workflow](https://github.com/yktsnd/Antibody-Insight/issues/new)
 
-These are priorities for evaluation. Timing depends on researcher feedback. Both Web and Windows remain free.
+These are our current priorities for testing with researchers. Feedback will guide the order and timing. Both Web and Windows remain free.
 
-| Priority | Research question | How we will check |
-| --- | --- | --- |
-| 1 · Share an observation | Can a colleague pick up where I stopped? | Have two researchers exchange a view, inspect another residue and return a second observation without a walkthrough. |
-| 2 · Explain gaps | Why is this site or number missing? | Check whether a first-time user can tell an unobserved residue, an ambiguous alignment and an unavailable metric apart. |
-| 3 · Trace the source | Which annotated DNA interval produced this residue? | Follow a verified translation back to its source codon and annotation across files from different labs. |
+## 1. See which measurements went into a plot
 
-## Under consideration
+A table shows 13 AU for an antibody, but the plot has no bar for it. Was the sample never measured, or was it measured under a different condition?
 
-- Make it easier to inspect the data source and coverage behind each product and structure link.
-- Improve offline recovery when a project, a reference dataset or its coordinates change.
-- Evaluate natural-language search only after finding a recurring question that the existing filters cannot answer.
+The [measurement source rows](features.md#compare-measurements) already show why a reading was included or excluded. We want to make that distinction clear while reading the table and plot together.
 
-We keep the original observations, units and sources visible. The researcher decides which candidates to pursue.
+- Show which assay condition the plot uses and show whether a missing bar means a different condition or no measurement.
+- Make it clear how many readings went into a mean and whether the error bars show SD or SEM. Distinguish a reported summary from a mean calculated from individual readings.
+- Check that changing conditions keeps the same antibody selected, even when two entries share a name. Follow the selection back to its sequence and structure.
+
+## 2. Keep the main window in view (Windows)
+
+When you select a residue in a separate Sequences window, the main window should stay on the tab you were using. We’ll check that the position stays in sync in both directions, including after reopening a Library comparison and docking the window again.
+
+## 3. Make saving and resuming clearer on the Web
+
+On a narrow screen, you should be able to tell when a project has been saved in the browser and what you can recover. We’ll test whether you can return to the same candidate, residue and tab after a reload, and clarify when to save a project file or a separate view.
+
+## Further checks
+
+- Verify the source sequences and dataset versions when reference values differ for the same antibody name.
+- Ask two researchers to exchange a saved view and return a second observation without a walkthrough.
+- Check whether users can distinguish missing coordinates, ambiguous alignments and unavailable metrics, and trace a residue back to its annotated DNA interval.
