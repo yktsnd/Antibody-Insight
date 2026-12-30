@@ -129,7 +129,7 @@ function loadPrefs(): SavedPrefs {
   return { theme: systemDark ? 'dark' : 'light', splitWidthPct: 39, splitHeightPct: null };
 }
 
-import {count,markReady} from './usage';
+import {count,markReady,paneOpened} from './usage';
 const route = new URLSearchParams(location.search);
 const openPlots = route.get('plot') === 'tap2';
 const synthetic = route.get('example') === 'synthetic';
@@ -1311,6 +1311,7 @@ function Workbench({pair,open,back,reset}:{reset?:()=>void;pair?:ProjectDataset;
   const currentPane = maximizedPane ?? (hiddenPanes.includes(mobilePane)
     ? paneOrder.find(id => !hiddenPanes.includes(id)) : mobilePane);
   function focusPane(id: PaneId) {
+    paneOpened(id);
     setMobilePane(id);
     setTab('project');
     setHiddenPanes(previous => previous.filter(pane => pane !== id));
@@ -1507,7 +1508,7 @@ function Workbench({pair,open,back,reset}:{reset?:()=>void;pair?:ProjectDataset;
             role="tab"
             aria-selected={tab === 'library'}
             tabIndex={tab === 'library' ? 0 : -1}
-            onClick={() => setTab('library')}
+            onClick={() => {paneOpened('library');setTab('library')}}
           >
             {t('library')}
           </button>
@@ -1849,7 +1850,7 @@ function Workbench({pair,open,back,reset}:{reset?:()=>void;pair?:ProjectDataset;
                   }}
                   onChangeCompare={scene?id=>{count('sequence');if(id)chooseObjects([id,...visibleModels.slice(1).filter(key=>project.components.find(c=>c.id===key)?.candidateId!==project.components.find(c=>c.id===id)?.candidateId)]);else chooseObjects([])}:id=>{count('sequence');setExtraIds([]);setCompareComponentId(id)}}
                   onSwapCompare={handleSwapCompare}
-                  onChangeScheme={next=>{if(next!==scheme)count('scheme');setScheme(next)}}
+                  onChangeScheme={next=>{if(next!==scheme)count('scheme',next);setScheme(next)}}
                   onToggleDomains={() => setShowDomains((p) => !p)}
                   onInspectAlignedReference={pos=>{handleInspectAlignedReference(pos);focusPane('structures')}}
                   onOpenInDesign={readOnly ? undefined : (compId) => {

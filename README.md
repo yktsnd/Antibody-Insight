@@ -55,7 +55,7 @@ TAP-2 compares 664 clinical-stage Fvs. All three workspaces calculate CDR length
 
 ## Web
 
-[Privacy and usage counts](https://yktsnd.github.io/Antibody-Insight/privacy.html) · Optional, off by default. If you allow counting, Cloudflare receives fixed event and campaign codes. File names and research data stay out of these requests. Change your choice in **Usage counts**.
+[Privacy and usage counts](https://yktsnd.github.io/Antibody-Insight/privacy.html) · Counts are on by default. Only **Share steps** records the order of actions during a visit for 30 days. No files or sequences are sent to analytics. Turn off in **Usage → Change**.
 
 [US, EU & Japan products](https://yktsnd.github.io/Antibody-Insight/?market=1) · [15 US reference distributions](https://yktsnd.github.io/Antibody-Insight/?market=properties) · [PDB 1MLC](https://yktsnd.github.io/Antibody-Insight/?pdb=1MLC)
 

@@ -51,7 +51,7 @@ O TAP-2 reúne 664 Fvs em desenvolvimento clínico. A versão web calcula o comp
 
 ## Web
 
-[Privacidade e contagens de uso](https://yktsnd.github.io/Antibody-Insight/privacy.html) · Desativadas por padrão. Com sua permissão, enviamos códigos de ação e campanha à Cloudflare, sem nomes de arquivos nem dados de pesquisa. Altere sua escolha em **Usage counts**.
+[Privacidade e contagens de uso](https://yktsnd.github.io/Antibody-Insight/privacy.html) · Contagens ativas por padrão. Só a opção Share steps registra a ordem das ações por 30 dias. Sem arquivos nem sequências biológicas. Desative em Usage → Change.
 
 [Produtos dos EUA, da UE e do Japão](https://yktsnd.github.io/Antibody-Insight/?market=1) · [15 distribuições de referência dos EUA](https://yktsnd.github.io/Antibody-Insight/?market=properties) · [PDB 1MLC](https://yktsnd.github.io/Antibody-Insight/?pdb=1MLC)
 

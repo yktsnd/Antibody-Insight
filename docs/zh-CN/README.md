@@ -51,7 +51,7 @@ TAP-2 参考集包括 664 个临床开发阶段的 Fv。网页版可为符合条
 
 ## Web
 
-[隐私与使用统计](https://yktsnd.github.io/Antibody-Insight/privacy.html) · 默认关闭。仅在您同意后才向 Cloudflare 发送预设的操作和来源代码，不包含文件名或研究数据。可在 **Usage counts** 中更改设置。
+[隐私与使用统计](https://yktsnd.github.io/Antibody-Insight/privacy.html) · 默认开启计数。仅在选择 Share steps 后保存访问期间的操作顺序，保留30天。不发送文件或序列。可在 Usage → Change 关闭。
 
 [美国、欧盟和日本抗体药物](https://yktsnd.github.io/Antibody-Insight/?market=1) · [美国参考分布（15 项）](https://yktsnd.github.io/Antibody-Insight/?market=properties) · [PDB 1MLC](https://yktsnd.github.io/Antibody-Insight/?pdb=1MLC)
 

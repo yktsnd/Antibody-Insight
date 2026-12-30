@@ -1,14 +1,24 @@
-.usage-strip {
-  display:flex;align-items:center;justify-content:center;flex-wrap:wrap;
-  gap:2px 12px;padding:2px 10px;background:#112d38;color:#f2f9fb;
-  font:12px/1.35 system-ui,sans-serif;text-align:center;
+.usage-strip{
+  display:flex;align-items:center;justify-content:center;gap:12px;flex:none;
+  padding:1px 10px;background:#112d38;color:#f2f9fb;font:12px/1.35 system-ui,sans-serif
 }
-.usage-strip button,.usage-strip a {
-  background:transparent;border:0;padding:4px;color:#afece1;
-  font:inherit;text-decoration:underline;cursor:pointer;
+.usage-strip button,.usage-strip a{background:transparent;border:0;padding:4px;color:#afece1;font:inherit;text-decoration:underline;cursor:pointer}
+.usage-strip :focus-visible{outline:2px solid #f5a736;outline-offset:1px}
+#root:has(> .usage-strip){display:flex;flex-direction:column;height:100dvh;overflow:auto}
+#root > .usage-strip ~ .wv-shell{height:auto;min-height:0;flex:1}
+.usage-pop{
+  position:fixed;z-index:12000;bottom:44px;right:16px;width:min(396px,calc(100vw - 24px));
+  padding:18px;border-radius:16px;color:#163740;background:white;
+  box-shadow:0 8px 36px #03252f36;border:1px solid #cadae0;text-align:left;line-height:1.45;
+  max-height:85dvh;overflow:auto
 }
-.usage-strip :focus-visible { outline:2px solid white }
-#root:has(> .usage-strip) {display:flex;flex-direction:column;height:100dvh;overflow:auto}
-#root > .usage-strip {flex:none}
-#root > .usage-strip ~ .wv-shell {height:auto;min-height:0;flex:1}
-@media print { .usage-strip {display:none} }
+.usage-pop strong{font-size:16px;display:block;margin-right:20px;letter-spacing:-.025em}
+.usage-pop p{font-size:13px;color:#435e67;margin:7px 0 14px}
+.usage-pop a{color:#08665a;white-space:nowrap;padding:0}
+.usage-pop .usage-close{position:absolute;top:6px;right:6px;color:#416069;font-size:23px;text-decoration:none;width:36px;height:36px;padding:0}
+.usage-pop div{display:flex;gap:6px;flex-wrap:wrap}
+.usage-pop div button{font-size:13px;color:#09584f;font-weight:600;background:#eaf7f4;flex:1 0 auto;
+  text-decoration:none;min-height:42px;padding:7px;border:1px solid #9fcfc8;border-radius:9px}
+.usage-pop div button:hover{background:#106e64;color:white}
+@media(max-width:560px){.usage-pop{right:12px;bottom:calc(65px + env(safe-area-inset-bottom));padding:15px}}
+@media print{.usage-strip{display:none}}
